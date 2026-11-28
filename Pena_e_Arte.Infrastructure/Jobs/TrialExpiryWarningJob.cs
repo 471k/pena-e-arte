@@ -76,7 +76,7 @@ public class TrialExpiryWarningJob(
             Channel = NotificationChannel.Email,
             Subject = subject,
             Body = emailBody,
-            SentAt = clock.GetUtcNow().UtcDateTime,
+            SentAt = DateTime.UtcNow,
             IsSuccess = success
         };
         db.NotificationLogs.Add(log);
