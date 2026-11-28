@@ -13,7 +13,7 @@ public class TrialExpiryJobTests(DatabaseFixture fixture)
 {
     private readonly ListLogger<TrialExpiryJob> _logger = new();
 
-    private TrialExpiryJob CreateSut(AppDbContext db) => new(db, _logger);
+    private TrialExpiryJob CreateSut(AppDbContext db) => new(db, TimeProvider.System, _logger);
 
     [Fact]
     public async Task ExecuteAsync_TrialingSubscription_TransitionsToGracePeriod()
@@ -83,7 +83,41 @@ public class TrialExpiryJobTests(DatabaseFixture fixture)
         otherSub!.Status.Should().Be(SubscriptionStatus.Trialing);
     }
 
-    private async Task<Guid> SeedSubscription(SubscriptionStatus status)
+    [Fact]
+    public async Task ExecuteAsync_TrialEndMovedIntoTheFuture_SkipsAndKeepsTrialing()
+    {
+        DateTime movedEnd = DateTime.UtcNow.AddDays(30);
+        Guid studioId = await SeedSubscription(SubscriptionStatus.Trialing, trialExpiresAt: movedEnd);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).ExecuteAsync(studioId);
+
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        Subscription? sub = await verify.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId);
+        sub!.Status.Should().Be(SubscriptionStatus.Trialing);
+        _logger.Messages(LogLevel.Information).Should().ContainSingle()
+            .Which.Should().StartWith($"TrialExpiryJob {studioId}: skipped, trial end moved to {sub.TrialExpiresAt:yyyy-MM-dd}");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TrialingWithNoTrialEnd_KeepsTheOldBehaviour_AndSaysSo()
+    {
+        Guid studioId = await SeedSubscription(SubscriptionStatus.Trialing, trialExpiresAt: null);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).ExecuteAsync(studioId);
+
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        Subscription? sub = await verify.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId);
+        sub!.Status.Should().Be(SubscriptionStatus.GracePeriod);
+        _logger.Messages(LogLevel.Information).Should().ContainSingle()
+            .Which.Should().Be($"TrialExpiryJob {studioId}: trial ended, no trial end stored, moved to GracePeriod");
+    }
+
+    private Task<Guid> SeedSubscription(SubscriptionStatus status) =>
+        SeedSubscription(status, DateTime.UtcNow.AddDays(-1));
+
+    private async Task<Guid> SeedSubscription(SubscriptionStatus status, DateTime? trialExpiresAt)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
 
@@ -102,7 +136,7 @@ public class TrialExpiryJobTests(DatabaseFixture fixture)
         {
             StudioId = studio.Id,
             Status = status,
-            TrialExpiresAt = DateTime.UtcNow.AddDays(-1),
+            TrialExpiresAt = trialExpiresAt,
             GracePeriodEnd = DateTime.UtcNow.AddDays(6),
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(-1)
         });

@@ -9,12 +9,31 @@ using Pena_e_Arte.Infrastructure.Persistence;
 
 namespace Pena_e_Arte.Infrastructure.Jobs;
 
+/// <summary>
+/// Scheduled once per trial, 48 hours before the end (JobScheduler, at registration). The stored date wins over
+/// the schedule (28 Nov, Phi's decision): ExtendTrialHandler moves the trial end and schedules nothing, so this
+/// job can fire for an end that is no longer true. It sends only while the subscription is Trialing and its
+/// stored TrialExpiresAt is still ahead and at most WarningLead + WindowTolerance away; otherwise it logs why and
+/// sends nothing (no email, no NotificationLog, no bell). The date in the email is the subscription's, which is
+/// the one access reads (TenantMiddleware).
+/// </summary>
 public class TrialExpiryWarningJob(
     INotificationService notifications,
     AppDbContext db,
     IRealtimeNotifier realtime,
+    TimeProvider clock,
     ILogger<TrialExpiryWarningJob> logger)
 {
+    /// <summary>What the email promises: "expires in 48 hours".</summary>
+    internal static readonly TimeSpan WarningLead = TimeSpan.FromHours(48);
+
+    /// <summary>
+    /// Slack above WarningLead. Hangfire never runs a scheduled job early, so at the scheduled time the end is at
+    /// most 48 hours away; the hour only absorbs clock differences between the scheduling pod and this one. A trial
+    /// that was extended moves its end by at least a day (ExtendTrialValidator: 1-90 days), far outside it.
+    /// </summary>
+    internal static readonly TimeSpan WindowTolerance = TimeSpan.FromHours(1);
+
     public async Task ExecuteAsync(Guid studioId, CancellationToken ct = default)
     {
         Studio? studio = await db.Studios.FindAsync([studioId], ct);
@@ -24,10 +43,19 @@ public class TrialExpiryWarningJob(
             return;
         }
 
+        Subscription? subscription = await db.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
+        string? skipReason = SkipReason(subscription, clock.GetUtcNow().UtcDateTime);
+        if (skipReason is not null)
+        {
+            logger.LogInformation("TrialExpiryWarningJob {StudioId}: skipped, {Reason}", studioId, skipReason);
+            return;
+        }
+
+        DateTime trialEnd = subscription!.TrialExpiresAt!.Value;
         string? yearlySavingParagraph = await BuildYearlySavingParagraphAsync(ct);
 
         string subject = "Your TattooOS trial expires in 48 hours";
-        string emailBody = BuildEmailBody(studio, yearlySavingParagraph);
+        string emailBody = BuildEmailBody(studio, trialEnd, yearlySavingParagraph);
 
         bool success = false;
         try
@@ -48,7 +76,7 @@ public class TrialExpiryWarningJob(
             Channel = NotificationChannel.Email,
             Subject = subject,
             Body = emailBody,
-            SentAt = DateTime.UtcNow,
+            SentAt = clock.GetUtcNow().UtcDateTime,
             IsSuccess = success
         };
         db.NotificationLogs.Add(log);
@@ -60,6 +88,16 @@ public class TrialExpiryWarningJob(
 
         logger.LogInformation("TrialExpiryWarningJob {StudioId}: warning email {Outcome}",
             studioId, success ? "sent" : "failed");
+    }
+
+    private static string? SkipReason(Subscription? subscription, DateTime now)
+    {
+        if (subscription is null) return "no subscription";
+        if (subscription.Status != SubscriptionStatus.Trialing) return $"status is {subscription.Status}";
+        if (subscription.TrialExpiresAt is not DateTime trialEnd) return "no trial end stored";
+        if (trialEnd <= now) return $"trial end {trialEnd:O} has passed";
+        if (trialEnd - now > WarningLead + WindowTolerance) return $"trial end moved to {trialEnd:O}";
+        return null;
     }
 
     private static NotificationLogResponse ToResponse(NotificationLog log, string? recipientName) => new(
@@ -120,7 +158,7 @@ public class TrialExpiryWarningJob(
         return $"<p>Yearly billing is available on {tierNames} — {savingText}.</p>";
     }
 
-    private static string BuildEmailBody(Studio studio, string? yearlySavingParagraph) =>
+    private static string BuildEmailBody(Studio studio, DateTime trialEnd, string? yearlySavingParagraph) =>
         $"""
         <!DOCTYPE html>
         <html>
@@ -128,7 +166,7 @@ public class TrialExpiryWarningJob(
           <h2 style="color:#c0392b">Your free trial ends in 48 hours</h2>
           <p>Hi {studio.Name} team,</p>
           <p>Your 14-day free trial of <strong>TattooOS</strong> expires on
-             <strong>{studio.TrialExpiresAt:dddd, dd MMMM yyyy 'at' HH:mm} UTC</strong>.</p>
+             <strong>{trialEnd:dddd, dd MMMM yyyy 'at' HH:mm} UTC</strong>.</p>
           <p>After your trial ends you'll have a 7-day read-only grace period before your account
              is suspended. Subscribe now to keep full access and avoid any interruption.</p>
           <p style="margin:2em 0">

@@ -1,0 +1,316 @@
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Pena_e_Arte.Application.Platform.Commands;
+using Pena_e_Arte.Contracts.Requests;
+using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Infrastructure.Jobs;
+using Pena_e_Arte.Infrastructure.Persistence;
+using Pena_e_Arte.Infrastructure.Services;
+
+namespace Pena_e_Arte.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// Its own database (a separate collection), because the sweep reads every Subscription row: in the shared
+/// "Database" collection its counts would depend on what other test classes left behind, and Apply would move
+/// their rows. Each test empties the subscription tables first, so counts are exact.
+///
+/// "Day N" is N days after a registration made 10 days before the test starts (base = real now = day 10), so the
+/// original trial ends on day 14 and grace on day 21. ExtendTrialHandler reads the real clock, so the base must be
+/// real now; the jobs take a TestClock moved forward from it.
+/// </summary>
+[CollectionDefinition("SubscriptionSweepDatabase")]
+public class SubscriptionSweepDatabaseCollection : ICollectionFixture<DatabaseFixture> { }
+
+[Collection("SubscriptionSweepDatabase")]
+public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyncLifetime
+{
+    private readonly DateTime _day10 = DateTime.UtcNow;
+    private readonly ListLogger<SubscriptionLifecycleSweepJob> _sweepLogger = new();
+    private readonly ListLogger<TrialExpiryJob> _trialLogger = new();
+    private readonly ListLogger<GracePeriodEndJob> _graceLogger = new();
+
+    private DateTime Day(int n) => _day10.AddDays(n - 10);
+
+    public async Task InitializeAsync()
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await db.SubscriptionRevenueEvents.ExecuteDeleteAsync();
+        await db.SubscriptionRefunds.ExecuteDeleteAsync();
+        await db.SubscriptionInvoicePayments.ExecuteDeleteAsync();
+        await db.Subscriptions.ExecuteDeleteAsync();
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    // ── Decision (b): the old one-shot jobs skip a date that moved ─────────────
+
+    [Fact]
+    public async Task ExtendOnDay10_OldJobsFireOnDays14And21_BothSkipAndStatusStaysTrialing()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(14), graceEnd: Day(21));
+        await ExtendAsync(studioId, days: 30); // trial end day 44, grace end day 51
+
+        await RunTrialExpiryJobAsync(studioId, Day(14).AddMinutes(1));
+        await RunGracePeriodEndJobAsync(studioId, Day(21).AddMinutes(1));
+
+        Subscription sub = await LoadAsync(studioId);
+        sub.Status.Should().Be(SubscriptionStatus.Trialing);
+        sub.TrialExpiresAt.Should().BeCloseTo(Day(44), TimeSpan.FromSeconds(5));
+        _trialLogger.Messages(LogLevel.Information).Should().ContainSingle()
+            .Which.Should().StartWith($"TrialExpiryJob {studioId}: skipped, trial end moved to ");
+        _graceLogger.Messages(LogLevel.Information).Should().ContainSingle()
+            .Which.Should().Be($"GracePeriodEndJob {studioId}: skipped, status is Trialing");
+    }
+
+    [Fact]
+    public async Task ExtendByThreeDays_SweepMovesToGraceOnDay17_OldGraceJobOnDay21Skips_SweepCancelsOnDay24()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(14), graceEnd: Day(21));
+        await ExtendAsync(studioId, days: 3); // trial end day 17, grace end day 24
+
+        await RunTrialExpiryJobAsync(studioId, Day(14).AddMinutes(1));
+        await RunSweepAsync("Apply", Day(17).AddMinutes(1));
+        (await LoadAsync(studioId)).Status.Should().Be(SubscriptionStatus.GracePeriod);
+
+        await RunGracePeriodEndJobAsync(studioId, Day(21).AddMinutes(1));
+        (await LoadAsync(studioId)).Status.Should().Be(SubscriptionStatus.GracePeriod);
+        _graceLogger.Messages(LogLevel.Information).Should().ContainSingle()
+            .Which.Should().StartWith($"GracePeriodEndJob {studioId}: skipped, grace end moved to ");
+
+        await RunSweepAsync("Apply", Day(24).AddMinutes(1));
+        (await LoadAsync(studioId)).Status.Should().Be(SubscriptionStatus.Cancelled);
+    }
+
+    // ── Decision (c): the sweep moves rows by date ─────────────────────────────
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Apply_ExtendedTrial_MovesToGraceAtNewEnd_CancelsAtNewGraceEnd_ChurnOnlyWhenPaid(bool paid)
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(14), graceEnd: Day(21),
+            billedUnitAmount: 59m, withPaidInvoice: paid);
+        await ExtendAsync(studioId, days: 30); // trial end day 44, grace end day 51
+
+        await RunSweepAsync("Apply", Day(44).AddMinutes(-1));
+        (await LoadAsync(studioId)).Status.Should().Be(SubscriptionStatus.Trialing);
+
+        await RunSweepAsync("Apply", Day(44).AddMinutes(1));
+        (await LoadAsync(studioId)).Status.Should().Be(SubscriptionStatus.GracePeriod);
+
+        await RunSweepAsync("Apply", Day(51).AddMinutes(1));
+        (await LoadAsync(studioId)).Status.Should().Be(SubscriptionStatus.Cancelled);
+
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        List<SubscriptionRevenueEvent> events =
+            await verify.SubscriptionRevenueEvents.Where(e => e.StudioId == studioId).ToListAsync();
+        if (paid)
+        {
+            SubscriptionRevenueEvent churn = events.Should().ContainSingle().Subject;
+            churn.Type.Should().Be(RevenueEventType.Churn);
+            churn.MrrBefore.Should().Be(59m);
+            churn.MrrAfter.Should().Be(0m);
+            churn.Source.Should().Be(nameof(SubscriptionLifecycleSweepJob));
+        }
+        else
+        {
+            events.Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task Apply_GracePeriodStudioExtendedByAdmin_MovedToGraceWhenItsNewTrialEndPasses()
+    {
+        // Trial ended two days ago, grace runs five more days; the admin extends by 10 days from now.
+        Guid studioId = await SeedAsync(SubscriptionStatus.GracePeriod, trialEnd: Day(8), graceEnd: Day(15));
+        await ExtendAsync(studioId, days: 10); // back to Trialing, trial end day 20, grace end day 27, no job scheduled
+
+        await RunSweepAsync("Apply", Day(15).AddMinutes(1)); // the old grace end means nothing now
+        (await LoadAsync(studioId)).Status.Should().Be(SubscriptionStatus.Trialing);
+
+        await RunSweepAsync("Apply", Day(20).AddMinutes(1));
+        (await LoadAsync(studioId)).Status.Should().Be(SubscriptionStatus.GracePeriod);
+    }
+
+    [Fact]
+    public async Task Apply_StaleRowsAJobNeverReached_AreMoved_BothDatesPastCascadesToCancelled()
+    {
+        Guid trialPast = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(8), graceEnd: Day(15));
+        Guid bothPast = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(0), graceEnd: Day(7));
+
+        await RunSweepAsync("Apply", Day(10));
+
+        (await LoadAsync(trialPast)).Status.Should().Be(SubscriptionStatus.GracePeriod);
+        (await LoadAsync(bothPast)).Status.Should().Be(SubscriptionStatus.Cancelled);
+    }
+
+    [Theory]
+    [InlineData("ReportOnly")]
+    [InlineData("Apply")]
+    public async Task TrialingWithNoTrialEnd_IsNeverChanged_AndIsCounted(string mode)
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: null, graceEnd: Day(5)); // grace end past too
+
+        await RunSweepAsync(mode, Day(10));
+
+        (await LoadAsync(studioId)).Status.Should().Be(SubscriptionStatus.Trialing);
+        _sweepLogger.Messages(LogLevel.Information).Should().ContainSingle().Which.Should().Contain(
+            "0 trial(s) past end (active studio 0, inactive 0), " +
+            "0 grace period(s) past end (active studio 0, inactive 0), " +
+            "1 trialing with no trial end, left alone (active studio 1, inactive 0); nothing to change");
+    }
+
+    // ── Report-only (the default) ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task ReportOnly_ChangesNoRow_LogsOneLineWithCountsSplitByIsActive()
+    {
+        Guid trialPastActive = await SeedAsync(SubscriptionStatus.Trialing, Day(9), Day(16));
+        Guid trialPastInactive = await SeedAsync(SubscriptionStatus.Trialing, Day(9), Day(16), isActive: false);
+        Guid bothPastInactive = await SeedAsync(SubscriptionStatus.Trialing, Day(1), Day(8), isActive: false);
+        Guid gracePastActive = await SeedAsync(SubscriptionStatus.GracePeriod, Day(2), Day(9));
+        Guid nullInactive = await SeedAsync(SubscriptionStatus.Trialing, null, Day(30), isActive: false);
+        Guid trialFuture = await SeedAsync(SubscriptionStatus.Trialing, Day(12), Day(19));
+        Guid active = await SeedAsync(SubscriptionStatus.Active, null, Day(5));
+
+        await RunSweepAsync(mode: null, Day(10));
+
+        (await LoadAsync(trialPastActive)).Status.Should().Be(SubscriptionStatus.Trialing);
+        (await LoadAsync(trialPastInactive)).Status.Should().Be(SubscriptionStatus.Trialing);
+        (await LoadAsync(bothPastInactive)).Status.Should().Be(SubscriptionStatus.Trialing);
+        (await LoadAsync(gracePastActive)).Status.Should().Be(SubscriptionStatus.GracePeriod);
+        (await LoadAsync(nullInactive)).Status.Should().Be(SubscriptionStatus.Trialing);
+        (await LoadAsync(trialFuture)).Status.Should().Be(SubscriptionStatus.Trialing);
+        (await LoadAsync(active)).Status.Should().Be(SubscriptionStatus.Active);
+
+        _sweepLogger.Entries.Should().ContainSingle().Which.Message.Should().Be(
+            "SubscriptionLifecycleSweepJob (report-only) scanned 7 subscription(s): " +
+            "3 trial(s) past end (active studio 1, inactive 2), " +
+            "2 grace period(s) past end (active studio 1, inactive 1), " +
+            "1 trialing with no trial end, left alone (active studio 0, inactive 1); " +
+            "nothing changed (report-only)");
+    }
+
+    [Fact]
+    public async Task UnknownMode_RunsReportOnly_AndWarnsOnce()
+    {
+        Guid trialPast = await SeedAsync(SubscriptionStatus.Trialing, Day(9), Day(16));
+
+        await RunSweepAsync("Aply", Day(10));
+
+        (await LoadAsync(trialPast)).Status.Should().Be(SubscriptionStatus.Trialing);
+        _sweepLogger.Messages(LogLevel.Warning).Should().ContainSingle()
+            .Which.Should().Contain("SubscriptionLifecycleSweep:Mode is 'Aply'");
+        _sweepLogger.Messages(LogLevel.Information).Should().ContainSingle()
+            .Which.Should().StartWith("SubscriptionLifecycleSweepJob (report-only)");
+    }
+
+    // ── Idempotence ────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Apply_SecondRunOnTheSameData_ChangesNothingAndSaysSo()
+    {
+        Guid trialPast = await SeedAsync(SubscriptionStatus.Trialing, Day(9), Day(16));
+        Guid gracePast = await SeedAsync(SubscriptionStatus.GracePeriod, Day(2), Day(9),
+            billedUnitAmount: 59m, withPaidInvoice: true);
+
+        await RunSweepAsync("Apply", Day(10));
+        _sweepLogger.Messages(LogLevel.Information).Last().Should().EndWith("moved, 1 churn row(s) recorded");
+
+        await RunSweepAsync("Apply", Day(10).AddMinutes(5));
+
+        (await LoadAsync(trialPast)).Status.Should().Be(SubscriptionStatus.GracePeriod);
+        (await LoadAsync(gracePast)).Status.Should().Be(SubscriptionStatus.Cancelled);
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        (await verify.SubscriptionRevenueEvents.CountAsync()).Should().Be(1);
+        _sweepLogger.Messages(LogLevel.Information).Last().Should().Be(
+            "SubscriptionLifecycleSweepJob (apply) scanned 2 subscription(s): " +
+            "0 trial(s) past end (active studio 0, inactive 0), " +
+            "0 grace period(s) past end (active studio 0, inactive 0), " +
+            "0 trialing with no trial end, left alone (active studio 0, inactive 0); nothing to change");
+    }
+
+    // ── Helpers ────────────────────────────────────────────────────────────────
+
+    private async Task RunSweepAsync(string? mode, DateTime at)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        SubscriptionLifecycleSweepJob sweep = new(db, new TestClock(at),
+            Options.Create(new SubscriptionLifecycleSweepOptions { Mode = mode }), _sweepLogger);
+        await sweep.RunAsync();
+    }
+
+    private async Task RunTrialExpiryJobAsync(Guid studioId, DateTime at)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await new TrialExpiryJob(db, new TestClock(at), _trialLogger).ExecuteAsync(studioId);
+    }
+
+    private async Task RunGracePeriodEndJobAsync(Guid studioId, DateTime at)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await new GracePeriodEndJob(db, new TestClock(at), _graceLogger).ExecuteAsync(studioId);
+    }
+
+    private async Task ExtendAsync(Guid studioId, int days)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await new ExtendTrialHandler(db).Handle(
+            new ExtendTrialCommand(studioId, new ExtendTrialRequest(days)), CancellationToken.None);
+    }
+
+    private async Task<Subscription> LoadAsync(Guid studioId)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        return await db.Subscriptions.AsNoTracking().SingleAsync(s => s.StudioId == studioId);
+    }
+
+    private async Task<Guid> SeedAsync(
+        SubscriptionStatus status, DateTime? trialEnd, DateTime graceEnd, bool isActive = true,
+        decimal? billedUnitAmount = null, bool withPaidInvoice = false)
+    {
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+
+        Studio studio = new()
+        {
+            Name = $"Studio {Guid.NewGuid():N}"[..20],
+            Slug = $"sw-{Guid.NewGuid():N}"[..20],
+            City = "Tirane",
+            IsActive = isActive,
+            TrialExpiresAt = trialEnd ?? Day(14),
+        };
+        ctx.Studios.Add(studio);
+
+        Subscription subscription = new()
+        {
+            StudioId = studio.Id,
+            Status = status,
+            TrialExpiresAt = trialEnd,
+            GracePeriodEnd = graceEnd,
+            CurrentPeriodEnd = trialEnd ?? graceEnd,
+            BilledUnitAmount = billedUnitAmount,
+            BilledQuantity = billedUnitAmount is null ? null : 1,
+            BilledCurrency = billedUnitAmount is null ? null : "eur",
+        };
+        ctx.Subscriptions.Add(subscription);
+
+        if (withPaidInvoice)
+        {
+            ctx.SubscriptionInvoicePayments.Add(new SubscriptionInvoicePayment
+            {
+                SubscriptionId = subscription.Id,
+                StudioId = studio.Id,
+                StripeInvoiceId = $"in_{Guid.NewGuid():N}",
+                AmountPaid = billedUnitAmount ?? 0m,
+                Currency = "eur",
+                PaidAt = Day(-20),
+            });
+        }
+
+        await ctx.SaveChangesAsync();
+        return studio.Id;
+    }
+}
