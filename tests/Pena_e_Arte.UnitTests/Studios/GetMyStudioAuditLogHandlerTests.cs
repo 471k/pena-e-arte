@@ -19,6 +19,43 @@ public class GetMyStudioAuditLogHandlerTests
 
     private GetMyStudioAuditLogHandler CreateSut() => new(_db, _tenant);
 
+    private async Task<AuditLogEntry> SeedAt(DateTime createdAtUtc)
+    {
+        AuditLogEntry entry = AuditLogEntry.Create(
+            Guid.NewGuid(), "owner", "Studio.Suspended", "Studio", Guid.NewGuid(), _studioId, "{}");
+        _db.AuditLogEntries.Add(entry);
+        _db.Entry(entry).Property(e => e.CreatedAt).CurrentValue = createdAtUtc;
+        await _db.SaveChangesAsync();
+        return entry;
+    }
+
+    [Fact]
+    public async Task To_CoversTheWholeEndDay_InUtc()
+    {
+        await SeedAt(new DateTime(2026, 11, 14, 0, 0, 0, DateTimeKind.Utc));
+        await SeedAt(new DateTime(2026, 11, 14, 23, 59, 59, DateTimeKind.Utc));
+        AuditLogEntry nextDay = await SeedAt(new DateTime(2026, 11, 15, 0, 0, 0, DateTimeKind.Utc));
+
+        AuditLogPageResponse result = await CreateSut().Handle(
+            new GetMyStudioAuditLogQuery(To: new DateTime(2026, 11, 14)), default);
+
+        // Before this fix it ended at 00:00 on the 14th and returned only that first entry.
+        result.TotalCount.Should().Be(2);
+        result.Items.Should().NotContain(i => i.Id == nextDay.Id);
+    }
+
+    [Fact]
+    public async Task From_StartsAtTheBeginningOfItsDay_EvenWithATimePart()
+    {
+        await SeedAt(new DateTime(2026, 11, 13, 23, 59, 59, DateTimeKind.Utc));
+        AuditLogEntry startOfDay = await SeedAt(new DateTime(2026, 11, 14, 0, 0, 0, DateTimeKind.Utc));
+
+        AuditLogPageResponse result = await CreateSut().Handle(
+            new GetMyStudioAuditLogQuery(From: new DateTime(2026, 11, 14, 15, 30, 0)), default);
+
+        result.Items.Should().ContainSingle().Which.Id.Should().Be(startOfDay.Id);
+    }
+
     private async Task Seed(string action, Guid? studioId)
     {
         AuditLogEntry entry = AuditLogEntry.Create(
