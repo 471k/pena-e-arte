@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Pena_e_Arte.Contracts.Responses;
@@ -18,8 +18,92 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
 
-    private TrialExpiryWarningJob CreateSut(AppDbContext db) =>
-        new(_notifications, db, _realtime, NullLogger<TrialExpiryWarningJob>.Instance);
+    private readonly ListLogger<TrialExpiryWarningJob> _logger = new();
+
+    private TrialExpiryWarningJob CreateSut(AppDbContext db, TimeProvider? clock = null) =>
+        new(_notifications, db, _realtime, clock ?? TimeProvider.System, _logger);
+
+    // ── Stored date and status win over the schedule (28 Nov) ────────────────────
+
+    [Fact]
+    public async Task ExecuteAsync_SubscriptionNotTrialing_SendsNothing()
+    {
+        Guid studioId = await SeedStudio("owner@grace.com", status: SubscriptionStatus.GracePeriod);
+
+        await RunAndExpectSkip(studioId, "status is GracePeriod");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TrialEndMovedOutsideTheWindow_SendsNothing()
+    {
+        // An admin extended the trial by 30 days after this job was scheduled for the old end.
+        Guid studioId = await SeedStudio("owner@extended.com", trialEnd: DateTime.UtcNow.AddDays(32));
+
+        await RunAndExpectSkip(studioId, "trial end moved to ");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TrialEndAlreadyPassed_SendsNothing()
+    {
+        Guid studioId = await SeedStudio("owner@late.com", trialEnd: DateTime.UtcNow.AddMinutes(-5));
+
+        await RunAndExpectSkip(studioId, "has passed");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SubscriptionMissing_SendsNothing()
+    {
+        Guid studioId = await SeedStudio("owner@nosub.com", withSubscription: false);
+
+        await RunAndExpectSkip(studioId, "no subscription");
+    }
+
+    [Theory]
+    [InlineData(59, true)]   // 48 h 59 min ahead: inside WarningLead + WindowTolerance
+    [InlineData(61, false)]  // 49 h 1 min ahead: outside
+    public async Task ExecuteAsync_WindowEdge_IsFortyEightHoursPlusOneHourTolerance(int minutesPastFortyEight, bool sends)
+    {
+        DateTime trialEnd = DateTime.UtcNow.AddDays(10);
+        Guid studioId = await SeedStudio($"owner@edge{minutesPastFortyEight}.com", trialEnd: trialEnd);
+        TestClock clock = new(trialEnd.AddHours(-48).AddMinutes(-minutesPastFortyEight));
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db, clock).ExecuteAsync(studioId);
+
+        await _notifications.Received(sends ? 1 : 0).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_EmailShowsTheSubscriptionTrialEnd()
+    {
+        DateTime trialEnd = new DateTime(DateTime.UtcNow.Year + 1, 3, 9, 14, 30, 0, DateTimeKind.Utc);
+        Guid studioId = await SeedStudio("owner@date.com", trialEnd: trialEnd, studioTrialEnd: trialEnd.AddDays(-5));
+        TestClock clock = new(trialEnd.AddHours(-47));
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db, clock).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Is<string>(body => body.Contains($"{trialEnd:dddd, dd MMMM yyyy} at 14:30 UTC")),
+            Arg.Any<CancellationToken>());
+    }
+
+    private async Task RunAndExpectSkip(Guid studioId, string reason)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).ExecuteAsync(studioId);
+
+        await _notifications.DidNotReceive().SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _realtime.DidNotReceive().NotifyStudioAsync(
+            Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.NotificationLogs.CountAsync()).Should().Be(0);
+        _logger.Messages(LogLevel.Information).Should().ContainSingle()
+            .Which.Should().StartWith($"TrialExpiryWarningJob {studioId}: skipped, ").And.Contain(reason);
+    }
 
     [Fact]
     public async Task ExecuteAsync_ValidStudio_SendsEmailToOwner()
@@ -234,10 +318,14 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
         await db.SaveChangesAsync();
     }
 
-    private async Task<Guid> SeedStudio(string ownerEmail, string name = "Test Studio")
+    private async Task<Guid> SeedStudio(
+        string ownerEmail, string name = "Test Studio",
+        SubscriptionStatus status = SubscriptionStatus.Trialing, DateTime? trialEnd = null,
+        bool withSubscription = true, DateTime? studioTrialEnd = null)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
 
+        DateTime end = trialEnd ?? DateTime.UtcNow.AddDays(2);
         Studio studio = new()
         {
             Name = name,
@@ -245,18 +333,21 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
             City = "Porto",
             OwnerEmail = ownerEmail,
             IsActive = true,
-            TrialExpiresAt = DateTime.UtcNow.AddDays(2)
+            TrialExpiresAt = studioTrialEnd ?? end
         };
         ctx.Studios.Add(studio);
 
-        ctx.Subscriptions.Add(new Subscription
+        if (withSubscription)
         {
-            StudioId = studio.Id,
-            Status = SubscriptionStatus.Trialing,
-            TrialExpiresAt = studio.TrialExpiresAt,
-            GracePeriodEnd = studio.TrialExpiresAt.AddDays(7),
-            CurrentPeriodEnd = studio.TrialExpiresAt
-        });
+            ctx.Subscriptions.Add(new Subscription
+            {
+                StudioId = studio.Id,
+                Status = status,
+                TrialExpiresAt = end,
+                GracePeriodEnd = end.AddDays(7),
+                CurrentPeriodEnd = end
+            });
+        }
 
         await ctx.SaveChangesAsync();
         return studio.Id;

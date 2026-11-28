@@ -177,6 +177,8 @@ public static class InfrastructureServiceExtensions
         services.AddTransient<StoredObjectReferenceReader>();
         services.Configure<OrphanedObjectSweepOptions>(configuration.GetSection(OrphanedObjectSweepOptions.Section));
         services.AddTransient<OrphanedObjectSweepJob>();
+        services.Configure<SubscriptionLifecycleSweepOptions>(configuration.GetSection(SubscriptionLifecycleSweepOptions.Section));
+        services.AddTransient<SubscriptionLifecycleSweepJob>();
 
         // Secrets backend (Vault by default — see docs/infra/ADR-0002-secrets-management.md).
         // Real VaultClient construction is deferred to first use via LazyVaultClient — its

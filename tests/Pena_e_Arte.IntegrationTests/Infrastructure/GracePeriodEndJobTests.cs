@@ -11,7 +11,7 @@ namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 [Collection("Database")]
 public class GracePeriodEndJobTests(DatabaseFixture fixture)
 {
-    private GracePeriodEndJob CreateSut(AppDbContext db) => new(db, NullLogger<GracePeriodEndJob>.Instance);
+    private GracePeriodEndJob CreateSut(AppDbContext db) => new(db, TimeProvider.System, NullLogger<GracePeriodEndJob>.Instance);
 
     [Fact]
     public async Task ExecuteAsync_GracePeriodSubscription_TransitionsToCancelled()
@@ -76,8 +76,23 @@ public class GracePeriodEndJobTests(DatabaseFixture fixture)
         otherSub!.Status.Should().Be(SubscriptionStatus.GracePeriod);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_GraceEndMovedIntoTheFuture_SkipsAndKeepsGracePeriod()
+    {
+        Guid studioId = await SeedSubscription(SubscriptionStatus.GracePeriod, gracePeriodEnd: DateTime.UtcNow.AddDays(3));
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).ExecuteAsync(studioId);
+
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        Subscription? sub = await verify.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId);
+        sub!.Status.Should().Be(SubscriptionStatus.GracePeriod);
+        (await verify.SubscriptionRevenueEvents.CountAsync(e => e.StudioId == studioId)).Should().Be(0);
+    }
+
     private async Task<Guid> SeedSubscription(
-        SubscriptionStatus status, decimal? billedUnitAmount = null, bool withPaidInvoice = false)
+        SubscriptionStatus status, decimal? billedUnitAmount = null, bool withPaidInvoice = false,
+        DateTime? gracePeriodEnd = null)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
 
@@ -97,7 +112,7 @@ public class GracePeriodEndJobTests(DatabaseFixture fixture)
             StudioId = studio.Id,
             Status = status,
             TrialExpiresAt = DateTime.UtcNow.AddDays(-7),
-            GracePeriodEnd = DateTime.UtcNow.AddDays(-1),
+            GracePeriodEnd = gracePeriodEnd ?? DateTime.UtcNow.AddDays(-1),
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(-7),
             BilledUnitAmount = billedUnitAmount,
             BilledQuantity = billedUnitAmount is null ? null : 1,

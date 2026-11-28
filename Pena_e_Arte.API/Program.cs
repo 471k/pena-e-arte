@@ -173,6 +173,14 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 5, minute: 30));
 
+        // Moves Trialing/GracePeriod rows whose stored date has passed (the one-shot trial jobs skip a date that moved,
+        // and ExtendTrial schedules none). Report-only by default; SubscriptionLifecycleSweep:Mode=Apply makes the moves.
+        // Hourly, so Status trails the dates access already reads by at most an hour once Apply is on.
+        recurringJobs.AddOrUpdate<SubscriptionLifecycleSweepJob>(
+            "subscription-lifecycle-sweep",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Hourly(minute: 17)); // off :00 and :30, where every daily job above starts
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),
