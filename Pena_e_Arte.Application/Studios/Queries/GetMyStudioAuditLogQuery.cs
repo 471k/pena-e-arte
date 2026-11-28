@@ -13,6 +13,11 @@ namespace Pena_e_Arte.Application.Studios.Queries;
 /// (see architecture.md), so this handler is the only thing standing between an owner and
 /// every other studio's audit rows. Never trust the absence of a global filter to do this
 /// scoping automatically.
+///
+/// From and To are calendar DAYS in UTC, both inclusive, the same rule as the admin GetAuditLogQuery (#403, D01):
+/// To = 2026-11-14 covers that whole UTC day, up to but not including 00:00 on the 15th. Only the date part of
+/// either value is used. Before 28 Nov this compared CreatedAt &lt;= to, so a date-only To ended at 00:00 and
+/// dropped its own day (latent: the owner card sends no dates).
 /// </summary>
 public record GetMyStudioAuditLogQuery(
     string? Action = null,
@@ -34,9 +39,16 @@ public class GetMyStudioAuditLogHandler(IAppDbContext db, ICurrentTenant tenant)
         if (!string.IsNullOrWhiteSpace(query.Action))
             q = q.Where(a => a.Action == query.Action);
         if (query.From is DateTime from)
-            q = q.Where(a => a.CreatedAt >= from);
+        {
+            DateTime fromDay = DateTime.SpecifyKind(from.Date, DateTimeKind.Utc);
+            q = q.Where(a => a.CreatedAt >= fromDay);
+        }
         if (query.To is DateTime to)
-            q = q.Where(a => a.CreatedAt <= to);
+        {
+            // Exclusive upper bound at the START of the next day, so the whole end day is included.
+            DateTime dayAfterTo = DateTime.SpecifyKind(to.Date.AddDays(1), DateTimeKind.Utc);
+            q = q.Where(a => a.CreatedAt < dayAfterTo);
+        }
 
         int totalCount = await q.CountAsync(ct);
 
