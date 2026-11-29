@@ -27,3 +27,11 @@ data:
   # refunded against POK production with an ordinary E-payments key. Only takes effect while card deposits are
   # on (PokPaymentProvider ANDs the two); to turn saved cards off alone, set this back to "false".
   Payments__SavedCardsEnabled: "true"
+  # Subscription lifecycle sweep (#488, SubscriptionLifecycleSweepJob): Apply in production since 2026-11-29, on
+  # Phi's go of 29 Nov (overnight run), after the report-only counts were read: every hourly run since the 28 Nov
+  # 22:17 UTC deploy reported 1 subscription scanned, 0 trials past end, 0 grace periods past end, 0 trialing with
+  # no end ("nothing to change"). Hourly, it moves Trialing past TrialExpiresAt -> GracePeriod, then GracePeriod
+  # past GracePeriodEnd -> Cancelled (GracePeriodEndJob.CancelAtGraceEndAsync); Trialing with no trial end is
+  # counted, never changed. Access already follows those dates (TenantMiddleware): this only brings Status in line,
+  # at most an hour late. To put it back: set "ReportOnly", or remove this line (no value = report-only).
+  SubscriptionLifecycleSweep__Mode: "Apply"
