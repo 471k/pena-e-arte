@@ -8474,3 +8474,28 @@ being specced to feed it, and one stale-premise error this week (the false "unde
 Server-side search, filter, sort and paging with a total is what every back office in the benchmark set
 has (Vagaro, Fresha, Boulevard, Mindbody, Zenoti), so the build moves the product onto that standard. It
 was not forced by load, and nobody reading this should conclude the list was slow.
+
+## `GET /api/v1/platform/subscriptions` keeps its unbounded read (Phi, 30 Nov) — 2026-11-30
+
+- **Decision:** leave it as it is. With no `studioId` it returns every studio's subscription row (12 fields
+  each) for the admin dashboard and the Subscriptions oversight page. It was outside D08's acceptance and
+  outside the D08 run.
+- **Why leaving it is safe today:** it measured 10–186 ms server-side at every size up to 500 studios on
+  25 Nov, and 19.9 / 25.9 / 33.6 ms at 20 / 100 / 500 on staging on 29 Nov (the entry above). The kept
+  `admin-list-p95-slow` alert, repointed in #500, watches this route as well as
+  `POST /api/v1/platform/studios/search`: p95 above 1 s over an hour with at least 3 requests. If it
+  degrades, there is a signal.
+- **Option not taken:** page it on the server the way D08 paged the studio list (search, filter, sort,
+  page and total in SQL). That is the benchmark shape and stays the fix once the alert or a measurement
+  asks for it. Nobody has, so this is not a TODO.
+- **What is still unbounded, so whoever revisits this knows the whole set.** This route was briefed as
+  the last read that returns every studio. Checked against `8fb0f948`, it is the last **full-row**
+  read that a page lists and the only one the alert watches, but there are two others:
+  - `GET /api/v1/platform/plan-usage-report` (Industry Reports page, `GetPlanUsageReportHandler`,
+    `IgnoreQueryFilters()` #25). It loads every studio as a full entity with its subscription and plan,
+    plus three grouped counts, and returns one 11-field row per studio that has a plan. It is not paged,
+    not projected, and no alert watches it. It is the likelier of the two to need attention first,
+    because it materialises whole entities.
+  - `GET /api/v1/platform/studios/options` (#498): `{ id, name, isActive }` for every studio. It is
+    unbounded by design: a dropdown needs every choice, and three fields stay small.
+- **Help-sync:** none. No user-visible surface changed.
