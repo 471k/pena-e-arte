@@ -11,8 +11,7 @@ import authReducer from "@/features/auth/authSlice";
 import { platformApi } from "@/features/platform/platformApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { PlatformReferralPage } from "@/features/platform/components/PlatformReferralPage";
-import type { PlatformReferralCodeResponse } from "@/features/platform/platform.types";
-import type { StudioResponse } from "@/features/studios/studiosApi";
+import type { PlatformReferralCodeResponse, PlatformStudioOption } from "@/features/platform/platform.types";
 import { toast } from "sonner";
 
 // ── Seed data ──────────────────────────────────────────────────────────────────
@@ -56,33 +55,9 @@ const CODES: PlatformReferralCodeResponse[] = [
   },
 ];
 
-const STUDIOS: StudioResponse[] = [
-  {
-    id:                   "s1",
-    name:                 "Ink Soul",
-    slug:                 "ink-soul",
-    city:                 "Porto",
-    latitude:             41.1,
-    longitude:            -8.6,
-    showPlatformBranding: true,
-    allowBrandingRemoval: false, allowApiAccess: false,
-    trialExpiresAt:       new Date(Date.now() + 14 * 86_400_000).toISOString(),
-    createdAt:            "2024-01-01T00:00:00Z",
-    isActive:             true,
-    slugLockedAt:         null,
-    phoneNumber:          null,
-    instagramHandle:      null,
-    nipt:                 null,
-    isSolo:               false,
-    isPublished:          true,
-    timezone:             "Europe/Tirane",
-    addressLine1:         null,
-    addressLine2:         null,
-    postalCode:           null,
-    countryCode: "AL",
-    currency: "EUR",
-    currencyLocked: false,
-  },
+// The generate form's dropdown reads the slim options endpoint (D08): id, name, active only.
+const STUDIOS: PlatformStudioOption[] = [
+  { id: "s1", name: "Ink Soul", isActive: true },
 ];
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
@@ -91,7 +66,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/platform/referral-codes", () =>
     HttpResponse.json(CODES),
   ),
-  http.get("http://localhost/api/v1/studios", () => HttpResponse.json(STUDIOS)),
+  http.get("http://localhost/api/v1/platform/studios/options", () => HttpResponse.json(STUDIOS)),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -409,6 +384,26 @@ describe("PlatformReferralPage", () => {
 
     const studioSelect = screen.getByLabelText(/studio/i);
     expect(await within(studioSelect).findByText("Ink Soul")).toBeInTheDocument();
+  });
+
+  it("the studio selector reads the slim options endpoint and never the wide studio list (D08)", async () => {
+    let wideListFetched = false;
+    let optionsFetched = 0;
+    server.use(
+      http.get("http://localhost/api/v1/studios", () => { wideListFetched = true; return HttpResponse.json([]); }),
+      http.get("http://localhost/api/v1/platform/studios/options", () => { optionsFetched++; return HttpResponse.json(STUDIOS); }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("INK2026");
+    await user.click(screen.getByRole("button", { name: /generate new referral code/i }));
+
+    const studioSelect = screen.getByLabelText(/studio/i);
+    await within(studioSelect).findByText("Ink Soul");
+    // The option carries the studio by id, as the generate request needs.
+    expect(within(studioSelect).getByRole("option", { name: "Ink Soul" })).toHaveValue("s1");
+    expect(optionsFetched).toBeGreaterThan(0);
+    expect(wideListFetched).toBe(false);
   });
 
   it("Generate button is disabled until a studio is selected", async () => {

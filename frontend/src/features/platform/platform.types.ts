@@ -26,6 +26,13 @@ export type SubscriptionStatus =
   | "GracePeriod"
   | "NoSubscription";
 
+/** One studio as a platform-admin dropdown option (D08): never the wide studio row. */
+export interface PlatformStudioOption {
+  id:       string;
+  name:     string;
+  isActive: boolean;
+}
+
 export interface PlatformSubscriptionResponse {
   studioId:        string;
   studioName:      string;
