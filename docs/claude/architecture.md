@@ -455,7 +455,7 @@ Frontend:    VerifiedSocialBadge (shared/components/) — same badge variant as
 | 30 | Client Self-Service Cancel/Reschedule | Reuses `Appointment`, `DepositRule` (+ Phase 1's new cancellation-policy fields) | `ClientCancellationPolicy` domain service | Per-tenant |
 | 31 | Owner Revenue & Trend Reporting | No entity (aggregate reads over `Payment`/`Appointment`) | None — standard tenant-scoped read | Per-tenant |
 | 32 | Structured Admin/Audit Log | `AuditLogEntry` (no tenant filter, `StudioId` nullable) | `IAuditableCommand` marker + `AuditLogBehavior` (MediatR pipeline) | Per-tenant (owner read), Admin-level (cross-tenant read) |
-| 33 | NIPT Business Verification | `Studio.Nipt` | None — format validation only, no external registry call | Per-tenant (owner write), Admin-level (read via existing `GetStudiosQuery`/`GetStudioByIdQuery`) |
+| 33 | NIPT Business Verification | `Studio.Nipt` | None — format validation only, no external registry call | Per-tenant (owner write), Admin-level (read via `GetStudioByIdQuery`; the admin list stopped carrying it when `GetStudiosQuery` was deleted, D08, 2026-11-29) |
 | 34 | Live Site Traffic Analytics | `TrafficEvent`, `TrafficDailyAggregate` (both no tenant filter, `StudioId` nullable) | Redis presence (`traffic:presence:*`) + `TrafficHub` SignalR + `TrafficBroadcastService` (5s), `TrafficRollupJob` (Hangfire daily), MaxMind GeoLite2 (`MaxMind.GeoIP2`) + `UAParser.Core`, `IgnoreQueryFilters()` — 41st approved usage | Admin-level |
 | 35 | Manual Client Reminders | `ManualReminder` | Hangfire + Twilio (reused) + Redis (quota) | Per-tenant |
 | 36 | Social Media Verification | `SocialAccountLink` (polymorphic Artist/Studio subject, no tenant filter — same shape as `InstagramConnection`) | `ISocialOAuthProvider`/`ISocialOAuthProviderFactory` (5 platforms), `ISocialBioChecker`/`ISocialBioCheckerFactory` (4 of 5 — TikTok has no suitable public-read API), `ISocialOAuthStateSigner` (separate key from `IInstagramStateSigner`) | Per-tenant (Artist subject resolves the artist's real tenant; Studio subject is self-referential — `StudioId == SubjectId`) |
@@ -1220,7 +1220,7 @@ Never add a new one without updating this table and the Decisions Log.
 | 51 | `ArtistAvailabilityExtensions` (`IsAnyArtistAvailableAsync`, `CheckArtistScheduleAsync`, `CheckArtistSlotAvailabilityAsync`, `StudioTimezoneAsync`) + `AvailableSlots.FindAvailableSlotsAsync` (C03 slot list, called by `GetAvailableSlotsHandler` and `GetPublicAvailableSlotsHandler`, 2026-11-19) + `CreateAppointmentCommand.CreateAppointmentCoreAsync` | Cross-tenant `Artist`/`ArtistSchedule`/`ArtistTimeOff`/`Appointment`/`StudioClosure`/`StudioHours`/`Studio` (timezone)/`DepositRule` queries (`StudioHours` and `Studio` were read this way since 2026-09-09 but not named here until the slice 7 widening), every one explicitly scoped by an `studioId` parameter rather than the ambient tenant filter — required because these are shared by both an authenticated caller (`CreateAppointmentCommand`, `RescheduleAppointmentCommand`, `CheckSlotAvailabilityQuery` — real `ICurrentTenant.StudioId`) and an anonymous one (`CreateGuestAppointmentHandler`, `CheckPublicSlotAvailabilityHandler` — no JWT at all, `ICurrentTenant.StudioId` defaults to `Guid.Empty`). Found as a real bug during the guest-checkout prompt (2026-08-31): without `IgnoreQueryFilters()`, EF Core's global filter (`StudioId == tenant.StudioId`) still ANDs against the explicit predicate, silently zeroing every result for an anonymous caller regardless of the real studio — caught by a real-`AppDbContext` integration test (`GuestCheckoutBookingIntegrationTests`), not unit tests, since the unit-test `FakeDbContext` never registers query filters at all | Authenticated (`ClientAndAbove`) + Anonymous |
 | 52 | `StartImpersonationHandler`, `EndImpersonationSessionHandler`, `GetImpersonationSessionsHandler` | AdminOnly cross-tenant `Studio`/`ImpersonationSession` lookups — the calling admin's own JWT carries no `tenant_id` claim while starting/ending/browsing sessions (they are not impersonating yet, or ever, for these three commands themselves), so the normal tenant filter would match nothing | AdminOnly |
 | 53 | `GetNotificationsQuery` (admin branch) | Cross-tenant `NotificationLog` read — the admin's own `tenant_id` claim would otherwise silently scope this to one arbitrary studio instead of returning every `RecipientType.Admin` row platform-wide | AdminOnly |
-| 54 | `StudioCurrencyLock.IsLockedAsync` (`Payment`, `GiftCard`, `PackagePurchase`, `BoothRentCharge`) | The tenant filter also hides soft-deleted rows, but a soft-deleted payment/gift-card/package-purchase/booth-rent-charge still means money moved in this currency — the lock must see those rows too. Mitigation: explicit `StudioId == tenant.StudioId` predicate on every one of the four queries; read-only `AnyAsync`; no data returned. Used by `UpdateStudioCurrencyCommand` (rejects a change once locked) and every single-studio `StudioResponse` builder, `GET /studios/me` and `GET /studios/{id}` included (`CurrencyLocked` field). The admin list `GET /studios` deliberately does not call it (D08, 2026-11-27): it ran four queries per row, and none of the list's callers reads the field, so the list returns `CurrencyLocked: false` meaning "not computed" (pinned by `StudioListIntegrationTests`) | OwnerOnly (the change) / whoever can already read the StudioResponse (the read) |
+| 54 | `StudioCurrencyLock.IsLockedAsync` (`Payment`, `GiftCard`, `PackagePurchase`, `BoothRentCharge`) | The tenant filter also hides soft-deleted rows, but a soft-deleted payment/gift-card/package-purchase/booth-rent-charge still means money moved in this currency — the lock must see those rows too. Mitigation: explicit `StudioId == tenant.StudioId` predicate on every one of the four queries; read-only `AnyAsync`; no data returned. Used by `UpdateStudioCurrencyCommand` (rejects a change once locked) and every single-studio `StudioResponse` builder, `GET /studios/me` and `GET /studios/{id}` included (`CurrencyLocked` field). The old admin list `GET /studios` deliberately stopped calling it (D08, 2026-11-27: four queries per row, for a field none of its callers read) and was deleted on 2026-11-29 (D08 finished): no list builds a `StudioResponse` any more. The detail read's lock is pinned by `StudioDetailCurrencyLockIntegrationTests` | OwnerOnly (the change) / whoever can already read the StudioResponse (the read) |
 | 55 | `StoredObjectReferenceReader.ReadAsync` (`PortfolioImage`, `TattooRecord`, `DesignRevision`, `AppointmentAttachment`, `IntakeForm`, `ConsentForm`, `Artist`, and since 24 Nov `BookingDraftAttachment`, source 12) | Cross-tenant, platform-wide read of the stored-object reference columns (Phase 0 table) for `OrphanedObjectSweepJob`, a Hangfire job with no tenant: under the filter every object would look unreferenced. **Deliberately WITHOUT `DeletedAt == null`**, the stated exception to the 14 Nov rule: a soft-deleted row still points at its object and can be restored, so it must protect it (same choice as `GuestPendingUploadCleanupJob`). Mitigation: projects the URL columns only, returns a set of object keys, nothing per row; never reaches an endpoint; proved on real MySQL under job conditions (`StoredObjectReferenceReaderIntegrationTests`) | Hangfire job (no caller) |
 | 56 | `BookingDraftExpiryJob.RunAsync` (`BookingDraft`, `BookingDraftAttachment`) | Cross-tenant delete of booking drafts past their seven days (S04, Phi's decision) by a Hangfire job with no tenant: under the filter it would find nothing and drafts would outlive their promised life. Mitigation: one predicate (`ExpiresAt <= now`), deletes only, returns a count; never reaches an endpoint | Hangfire job (no caller) |
 | 57 | `ClientDataErasure.ExecuteAsync` (`BookingDraft`, `BookingDraftAttachment`) | Erasure deletes the person's saved booking drafts at once in **every** studio, the same fan-out as the consent forms and profiles above it (Phi's decision: erasure deletes drafts immediately). Mitigation: scoped by the erased login's `UserId`, deletes only; reached only through the two existing erasure commands (OwnerOnly for a studio's client, ClientOnly for one's own) | OwnerOnly / ClientOnly |
@@ -8400,3 +8400,77 @@ Supersedes the booth-rent half of the 2026-11-24 entry above ("booth rent's date
 - **`admin-list-p95-slow` is still dormant, not healthy:** production only, at least 3 requests an hour, and no
   production traffic on those routes. It and its thresholds are unchanged.
 - **Raw data and scripts** are outside the repo, in `code-session-scratch-2026-11-29/admin-list-2026-11-29/`.
+
+## D08 finished: the admin studio list is paged on the server, and GET /api/v1/studios is gone — 2026-11-29
+
+Three PRs, each merged and deployed before the next: **#498** (picker endpoint), **#499** (paged list) and
+**PR_PHASE5** (deletion and trigger retirement). Slice 8's D08 row moves from Partial to Present.
+
+**What was built.**
+- `GET /api/v1/platform/studios/options` (AdminOnly through the `/platform` group): `{ id, name, isActive }`
+  per studio, by name, projected in SQL. The audit log's and the referral page's studio dropdowns read it.
+  Never paged: a select of names stays small, and it needs its "All studios" choice.
+- `POST /api/v1/platform/studios/search` (AdminOnly), parameters in a JSON body: `search`, `status`, `plan`,
+  `sort`, `page`, `pageSize` (1-100), `focus`. It returns the page's rows, the matching total, the
+  every-studio total and the page actually served. Search, filters, sort and paging are all SQL: one count
+  plus one page query, plus a second count when a filter is on. Rows carry the seven studio fields plus
+  the five subscription fields the row renders (status, plan, subscription trial end, period end,
+  cancel-at-period-end). Spec drift: the spec said status and plan only. The row's period line and trial
+  date read the other three, so dropping them would have changed the page.
+- **POST, not GET:** the search text can be a person's name. The 20 Nov entry above left this open (ingress
+  and Cloudflare access logs may keep query strings) and the slice 8 backlog row settled it: "search in a
+  POST body, never the URL". #499's first push used a query string and was corrected before merge.
+- `GET /api/v1/studios`, `GetStudiosQuery`/`GetStudiosHandler`, the `getStudios` RTK endpoint and its hook
+  are deleted. The verified consumers were exactly the three pages above. `ExternalApiEndpoints` maps only
+  `/appointments`, `/clients` and `/revenue`, and the e2e route on `**/api/v1/studios` fulfils POST
+  (registration) only. `StudioListIntegrationTests` went with its subject. Its detail-read half was the
+  only test pinning `GET /studios/{id}`'s `CurrencyLocked`, so it is kept as
+  `StudioDetailCurrencyLockIntegrationTests`. `StudioResponse`, `GET /studios/me` and
+  `GET /studios/{id}` are unchanged.
+
+**The three behaviour details, and how each was resolved.**
+1. **The focused row** (Back from a studio, the dashboard's at-risk link). The browser can no longer scan
+   the full list, so `focus=<id>` with no `page` makes the server find the studio's position under the
+   current filters and sort. It counts the rows ordered strictly before it: earlier ranks, then the same
+   rank with an earlier name (by the column collation), then same-named ties by id, which is the same
+   total order the page query uses. An explicit page wins; a focus the filters exclude serves page 1.
+   Tested at each side of a page boundary, across ranks and with same-named ties, on MySQL.
+2. **Sorting by status.** `STATUS_SORT_ORDER` became one SQL CASE (`GetAdminStudioListHandler.WithRank`):
+   Suspended 0, PastDue 1, GracePeriod 2, Trialing 3, Active 4, NoSubscription 5, Cancelled 6; `?? 9` is
+   the ELSE. Name breaks ties, as before, and the id is added last so page boundaries are stable. The name
+   tiebreak is now the column collation (`utf8mb4_0900_ai_ci`), not `localeCompare`. Search became
+   accent-insensitive for the same reason.
+3. **"Unknown".** The row's status comes from the join, and a studio with no subscription row reads
+   `NoSubscription` as before. `Unknown` is gone as a value, because the failure it stood for (the
+   subscriptions call failing while the studios call worked) can't happen with one query. The page shows
+   "Failed to load studios." with Retry instead. The studio detail page keeps its own D02 "Subscription
+   unknown".
+
+**Optimistic suspend/reinstate** moved to the new query's cache. Every cached page holding the row is
+patched and undone on failure, and the list's tag is invalidated on success: a suspension moves the
+studio between status groups and filters, so only the server knows its new page.
+
+**The trigger is retired; the alert stays as a latency alert.** `admin-list-p95-slow` was the p95 half of
+"page the list when it gets slow". With no unbounded list read left, there is nothing for a paging or
+studio-count trigger to watch. The studio-count gauge specced on 29 Nov
+(`desktop-spec-d08-trigger-and-studio-count-gauge-2026-11-29.md`) is **superseded and not built**. The rule
+is kept, but its route matcher had to change, not stay "unchanged" as proposed: its
+`/api/v1/studios/?` would have kept matching `POST /api/v1/studios` (studio registration) once the GET was
+gone. It now watches `POST /api/v1/platform/studios/search` and `GET /api/v1/platform/subscriptions`. The
+configmap's old comment said the count half was dropped because the dashboard's studio count leaves out
+suspended studios. That was false (`GetPlatformStatsQuery`'s `totalStudios` counts every studio), and the
+comment now says what is true.
+
+**What is still unbounded, and deliberately not part of this:** `GET /api/v1/platform/subscriptions` with no
+`studioId` still reads every studio (12 fields each) for the admin dashboard and Subscriptions oversight.
+It was not in D08's acceptance or this run's spec. It measured 10-186 ms server-side at every size up to
+500 studios on 25 Nov, and the alert above now watches it.
+
+**Why it was built when the numbers did not demand it.** The 29 Nov re-measure, after the per-row currency
+lock was removed, served the old list in 13.5 / 20.5 / 33 ms at 20 / 100 / 500 studios, with ~636 bytes
+per studio. The inferred revisit point was about 1,600 studios. Paging was premature on performance.
+Phi asked for closure anyway, and the deferral had its own cost: a trigger that needed watching, a gauge
+being specced to feed it, and one stale-premise error this week (the false "undercounts" claim above).
+Server-side search, filter, sort and paging with a total is what every back office in the benchmark set
+has (Vagaro, Fresha, Boulevard, Mindbody, Zenoti), so the build moves the product onto that standard. It
+was not forced by load, and nobody reading this should conclude the list was slow.
