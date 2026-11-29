@@ -8328,3 +8328,24 @@ Supersedes the booth-rent half of the 2026-11-24 entry above ("booth rent's date
   `viewBox` and no `<title>`. Copied unchanged. Chrome scales the powered-by badge correctly at 124px (checked at
   4x device scale against the native 104x28), so it ships at the package's 124px; Firefox and Safari were not
   available to check.
+
+## Manual sample addresses wrapped against Cloudflare email obfuscation — 2026-11-29
+
+- **The defect:** Cloudflare's Email Address Obfuscation (zone-wide, on) rewrites anything address-shaped in
+  served HTML into an `<a href="/cdn-cgi/l/email-protection#…">` wrapper and injects `email-decode.min.js`. In
+  HTML that is invisible to a reader. The standalone manual (`frontend/public/user-manual/index.html`) holds four
+  invented sample addresses, all inside SVG `<text>` elements in illustration mockups, where the rewrite breaks
+  the label. Measured on 29 Nov before the change: 4 `/cdn-cgi/l/email-protection` links and 1 injected decode
+  script on both `app.tattooos.co/user-manual/` and `staging.tattooos.co/user-manual/`.
+- **Route taken (Phi's ruling, 29 Nov: fix it):** each address is wrapped in `<!--email_off-->` …
+  `<!--/email_off-->` inside its existing `<text>` element, the per-span opt-out Cloudflare documents. Chosen over
+  a Configuration Rule for `/user-manual/*` because it is in version control, needs no dashboard login, and keeps
+  the zone-wide protection on for the real addresses on the marketing and support surfaces. No SVG artwork,
+  attribute or coordinate changed. `docs/user-manual.html` (the older copy) holds no addresses and is untouched.
+- **Guard:** `frontend/src/features/help/__tests__/manualEmailObfuscation.test.ts` strips every wrapped span and
+  asserts no address survives in the rest, and that at least one marker is present, so deleting both does not
+  pass vacuously. Mutation-checked: unwrapping one address fails the first test; removing every marker fails both.
+- **Served-page check:** CI cannot see the CDN, so the result is read from the served page after the deploy and
+  recorded below. If the comment is not honoured inside inline SVG, the fallback is Phi's to click (a
+  Configuration Rule scoped to `/user-manual/*` with Email Address Obfuscation off, zone setting left alone), not
+  an SVG restructure.
