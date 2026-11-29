@@ -441,7 +441,7 @@ export function AdminStudioListPage() {
 
   // One server-paged query (D08): the server filters, sorts and pages, and with a focus and no page it serves the
   // page holding that studio. An explicit ?page= wins, as it always did. The search box is debounced so typing is
-  // not a request per keystroke; its text goes to the API as a query parameter but never into the page's URL.
+  // not a request per keystroke; its text goes to the API in a POST body, so it is in no URL at all (C08).
   const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const pageFromUrl = (() => {
     const fromUrl = Number.parseInt(params.get("page") ?? "", 10);

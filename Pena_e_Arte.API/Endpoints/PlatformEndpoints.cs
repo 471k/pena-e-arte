@@ -21,8 +21,9 @@ public static class PlatformEndpoints
         group.MapGet("studios/{studioId:guid}/summary", GetStudioSummary);
         // D08: the studio dropdowns' options (id, name, active), never the wide studio rows.
         group.MapGet("studios/options", GetStudioOptions);
-        // D08: the admin studio list, filtered, sorted and paged in SQL (never the whole table).
-        group.MapGet("studios", GetStudioList);
+        // D08: the admin studio list, filtered, sorted and paged in SQL (never the whole table). A POST with the
+        // parameters in the body, so the search text (possibly a person's name) is never in a URL.
+        group.MapPost("studios/search", SearchStudios);
         group.MapGet("mrr-history", GetMrrHistory);
         group.MapGet("mrr-movements", GetMrrMovements);
         group.MapGet("revenue-retention", GetRevenueRetention);
@@ -73,19 +74,14 @@ public static class PlatformEndpoints
         return Results.Ok(result);
     }
 
-    private static async Task<IResult> GetStudioList(
+    private static async Task<IResult> SearchStudios(
+        AdminStudioListRequest request,
         ISender mediator,
-        CancellationToken ct,
-        string? search = null,
-        string? status = null,
-        string? plan = null,
-        string? sort = null,
-        int? page = null,
-        int? pageSize = null,
-        Guid? focus = null)
+        CancellationToken ct)
     {
         AdminStudioListResponse result = await mediator.Send(new GetAdminStudioListQuery(
-            search, status, plan, sort, page, pageSize ?? GetAdminStudioListQuery.DefaultPageSize, focus), ct);
+            request.Search, request.Status, request.Plan, request.Sort, request.Page,
+            request.PageSize ?? GetAdminStudioListQuery.DefaultPageSize, request.Focus), ct);
         return Results.Ok(result);
     }
 

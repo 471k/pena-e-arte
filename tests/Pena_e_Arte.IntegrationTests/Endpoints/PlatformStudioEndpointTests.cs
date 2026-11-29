@@ -24,6 +24,7 @@ using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.API.Middleware;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -46,31 +47,31 @@ public class PlatformStudioEndpointTests(DatabaseFixture fixture)
     private const string SigningKeyValue = "platform-studio-endpoint-test-signing-key-32b!";
 
     [Theory]
-    [InlineData("/api/v1/platform/studios/options")]
-    [InlineData("/api/v1/platform/studios")]
-    public async Task WithoutAToken_Returns401(string path)
+    [InlineData("GET", "/api/v1/platform/studios/options")]
+    [InlineData("POST", "/api/v1/platform/studios/search")]
+    public async Task WithoutAToken_Returns401(string method, string path)
     {
         using IHost host = await BuildHost();
         using HttpClient client = host.GetTestServer().CreateClient();
 
-        HttpResponseMessage response = await client.GetAsync(path);
+        HttpResponseMessage response = await client.SendAsync(Request(method, path, token: null));
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Theory]
-    [InlineData("/api/v1/platform/studios/options", "owner")]
-    [InlineData("/api/v1/platform/studios/options", "artist")]
-    [InlineData("/api/v1/platform/studios/options", "client")]
-    [InlineData("/api/v1/platform/studios", "owner")]
-    [InlineData("/api/v1/platform/studios", "artist")]
-    [InlineData("/api/v1/platform/studios", "client")]
-    public async Task WithANonAdminToken_Returns403(string path, string role)
+    [InlineData("GET", "/api/v1/platform/studios/options", "owner")]
+    [InlineData("GET", "/api/v1/platform/studios/options", "artist")]
+    [InlineData("GET", "/api/v1/platform/studios/options", "client")]
+    [InlineData("POST", "/api/v1/platform/studios/search", "owner")]
+    [InlineData("POST", "/api/v1/platform/studios/search", "artist")]
+    [InlineData("POST", "/api/v1/platform/studios/search", "client")]
+    public async Task WithANonAdminToken_Returns403(string method, string path, string role)
     {
         using IHost host = await BuildHost();
         using HttpClient client = host.GetTestServer().CreateClient();
 
-        HttpResponseMessage response = await client.SendAsync(WithToken(path, BuildToken(role)));
+        HttpResponseMessage response = await client.SendAsync(Request(method, path, BuildToken(role)));
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
@@ -281,8 +282,7 @@ public class PlatformStudioEndpointTests(DatabaseFixture fixture)
         using IHost host = await BuildHost();
         using HttpClient client = host.GetTestServer().CreateClient();
 
-        HttpResponseMessage response = await client.SendAsync(
-            WithToken($"/api/v1/platform/studios?{queryString}", BuildToken("admin")));
+        HttpResponseMessage response = await client.SendAsync(SearchRequest(queryString, BuildToken("admin")));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }
@@ -296,14 +296,12 @@ public class PlatformStudioEndpointTests(DatabaseFixture fixture)
 
         using IHost host = await BuildHost(counter);
         using HttpClient client = host.GetTestServer().CreateClient();
-        HttpResponseMessage unfiltered = await client.SendAsync(
-            WithToken("/api/v1/platform/studios?pageSize=10", BuildToken("admin")));
+        HttpResponseMessage unfiltered = await client.SendAsync(SearchRequest("pageSize=10", BuildToken("admin")));
         unfiltered.StatusCode.Should().Be(HttpStatusCode.OK);
         counter.Count.Should().Be(2, "no filter: the count, then the page");
 
         counter.Count = 0;
-        HttpResponseMessage searched = await client.SendAsync(
-            WithToken($"/api/v1/platform/studios?search={p}&pageSize=10", BuildToken("admin")));
+        HttpResponseMessage searched = await client.SendAsync(SearchRequest($"search={p}&pageSize=10", BuildToken("admin")));
         searched.StatusCode.Should().Be(HttpStatusCode.OK);
         counter.Count.Should().Be(3, "with a filter: the matching count, the every-studio count, then the page");
     }
@@ -361,15 +359,39 @@ public class PlatformStudioEndpointTests(DatabaseFixture fixture)
     {
         using IHost host = await BuildHost();
         using HttpClient client = host.GetTestServer().CreateClient();
-        HttpResponseMessage response = await client.SendAsync(
-            WithToken($"/api/v1/platform/studios?{queryString}", BuildToken("admin")));
+        HttpResponseMessage response = await client.SendAsync(SearchRequest(queryString, BuildToken("admin")));
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return (await response.Content.ReadFromJsonAsync<AdminStudioListResponse>())!;
     }
 
-    private static HttpRequestMessage WithToken(string path, string token)
+    private static HttpRequestMessage WithToken(string path, string token) => Request("GET", path, token);
+
+    private static HttpRequestMessage Request(string method, string path, string? token)
     {
-        HttpRequestMessage request = new(HttpMethod.Get, path);
+        HttpRequestMessage request = new(new HttpMethod(method), path);
+        if (method == "POST") request.Content = JsonContent.Create(new AdminStudioListRequest());
+        if (token is not null) request.Headers.Add("Authorization", $"Bearer {token}");
+        return request;
+    }
+
+    /// <summary>
+    /// POST /api/v1/platform/studios/search with the parameters as a JSON body. The tests write the parameters as a
+    /// query string ("search=x&amp;pageSize=10") because it reads compactly; this turns them into the body. Values are
+    /// sent with the JSON type the API binds (numbers as numbers), so a bad number reaches the validator.
+    /// </summary>
+    private static HttpRequestMessage SearchRequest(string parameters, string token)
+    {
+        Dictionary<string, object?> body = [];
+        foreach (string pair in parameters.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] kv = pair.Split('=', 2);
+            string value = Uri.UnescapeDataString(kv[1]);
+            body[kv[0]] = kv[0] is "page" or "pageSize" ? int.Parse(value) : value;
+        }
+        HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/platform/studios/search")
+        {
+            Content = JsonContent.Create(body),
+        };
         request.Headers.Add("Authorization", $"Bearer {token}");
         return request;
     }

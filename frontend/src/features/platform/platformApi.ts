@@ -72,12 +72,14 @@ export const platformApi = createApi({
       providesTags: ["PlatformStudioOptions"],
     }),
     // The admin studio list, one page at a time: search, filters, sort and paging resolve on the server (D08).
-    // "PlatformSubscription" so the subscription actions (extend, activate, cancel, dunning) refresh it, as they
-    // refreshed the subscriptions it used to merge; "AdminStudioList" for suspend and reinstate (studiosApi).
+    // A query sent as POST with a body, so the search text (possibly a person's name) is never in a URL, not even
+    // the API's. "PlatformSubscription" so the subscription actions (extend, activate, cancel, dunning) refresh it,
+    // as they refreshed the subscriptions it used to merge; "AdminStudioList" for suspend and reinstate (studiosApi).
     getAdminStudioList: builder.query<AdminStudioListResponse, AdminStudioListParams>({
       query: (params) => ({
-        url: "platform/studios",
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== "")),
+        url: "platform/studios/search",
+        method: "POST",
+        body: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== "")),
       }),
       providesTags: ["PlatformSubscription", "AdminStudioList"],
     }),

@@ -12,6 +12,7 @@ namespace Pena_e_Arte.Application.Platform.Queries;
 /// The platform admin's studio list, one page at a time (D08, 29 Nov 2026). AdminOnly, cross-tenant.
 /// Replaces the page's old client-side merge of GET /api/v1/studios (every studio, 27 fields) with
 /// GET /api/v1/platform/subscriptions (every studio again): search, filters, sort and paging all resolve in SQL.
+/// Served by POST /api/v1/platform/studios/search, parameters in the body (AdminStudioListRequest says why).
 /// </summary>
 /// <param name="Search">Case-insensitive substring of the studio's name or slug, as the page always matched.</param>
 /// <param name="Status">The EFFECTIVE status: "Suspended" for an inactive studio whatever its subscription says,

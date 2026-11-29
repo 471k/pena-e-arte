@@ -132,7 +132,7 @@ function makeManyStudios(count: number): {
 }
 
 // ── Fake list endpoint ─────────────────────────────────────────────────────────
-// Since D08 went server-paged the page reads GET /api/v1/platform/studios only. This stands in for the server
+// Since D08 went server-paged the page reads POST /api/v1/platform/studios/search only (parameters in the body). This stands in for the server
 // with the same rules (GetAdminStudioListHandler, proven against MySQL in PlatformStudioEndpointTests): merge,
 // effective status, search on name/slug, status and plan filters, the at-risk-first order, focus, paging, clamp.
 // The fixtures stay in the shapes the two old endpoints returned, so each test still reads as it did.
@@ -155,17 +155,24 @@ function toRow(st: StudioResponse, sub: PlatformSubscriptionResponse | undefined
   };
 }
 
-/** Every request the fake list endpoint received, as URLs, newest last (reset per test). */
+/**
+ * Every request the fake list endpoint received, newest last (reset per test). The JSON body's fields are copied
+ * onto the URL's searchParams so a test can read them; the real request's URL carries none of them.
+ */
 let listRequests: URL[] = [];
 afterEach(() => { listRequests = []; });
 
 function fakeList(studios: StudioResponse[], subs: PlatformSubscriptionResponse[]) {
-  return http.get("http://localhost/api/v1/platform/studios", fakeListResolver(studios, subs));
+  return http.post("http://localhost/api/v1/platform/studios/search", fakeListResolver(studios, subs));
 }
 
 function fakeListResolver(studios: StudioResponse[], subs: PlatformSubscriptionResponse[]) {
-  return ({ request }: { request: Request }) => {
+  return async ({ request }: { request: Request }) => {
     const url = new URL(request.url);
+    // The search text must never be in the URL: the page sends it in the body.
+    expect(url.search).toBe("");
+    const sent = (await request.json()) as Record<string, string | number>;
+    for (const [k, v] of Object.entries(sent)) url.searchParams.set(k, String(v));
     listRequests.push(url);
     const q = url.searchParams;
     const rows = studios.map((st) => toRow(st, subs.find((x) => x.studioId === st.id)));
@@ -454,7 +461,7 @@ describe("AdminStudioListPage", () => {
     let calls = 0;
     const ok = fakeListResolver(DEFAULT_STUDIOS, DEFAULT_SUBS);
     server.use(
-      http.get("http://localhost/api/v1/platform/studios", (info) => {
+      http.post("http://localhost/api/v1/platform/studios/search", (info) => {
         calls += 1;
         return calls === 1 ? HttpResponse.json({ message: "Server error" }, { status: 500 }) : ok(info);
       }),
@@ -902,7 +909,7 @@ describe("AdminStudioListPage", () => {
 
   describe("subscriptions known or failed (D02, after D08)", () => {
     it("never shows a half-loaded list: studios and subscriptions are one request, and 'Subscription unknown' is gone", async () => {
-      server.use(http.get("http://localhost/api/v1/platform/studios", () =>
+      server.use(http.post("http://localhost/api/v1/platform/studios/search", () =>
         HttpResponse.json({ message: "boom" }, { status: 500 })));
       renderPage();
       expect(await screen.findByRole("alert")).toHaveTextContent(/failed to load studios/i);
