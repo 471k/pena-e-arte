@@ -1,4 +1,5 @@
 using FluentAssertions;
+using FluentValidation.Results;
 using NSubstitute;
 using Pena_e_Arte.Application.Studios.Queries;
 using Pena_e_Arte.Contracts.Responses;
@@ -107,5 +108,33 @@ public class GetMyStudioAuditLogHandlerTests
             new GetMyStudioAuditLogQuery(Action: "Studio.Suspended"), default);
 
         result.Items.Should().ContainSingle(i => i.Action == "Studio.Suspended");
+    }
+
+    [Fact]
+    public void Validator_RejectsAnEndDayBeforeTheStartDay_ButAllowsTheSameDay()
+    {
+        GetMyStudioAuditLogValidator validator = new();
+
+        ValidationResult reversed = validator.Validate(
+            new GetMyStudioAuditLogQuery(From: new DateTime(2026, 11, 14), To: new DateTime(2026, 11, 13)));
+        reversed.IsValid.Should().BeFalse();
+        reversed.Errors.Should().ContainSingle().Which.ErrorMessage.Should().Be("'to' must not be before 'from'.");
+
+        // Same day, From later in the day than To: only the date part counts, so this is one whole day.
+        validator.Validate(new GetMyStudioAuditLogQuery(From: new DateTime(2026, 11, 14, 18, 0, 0), To: new DateTime(2026, 11, 14)))
+            .IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void Validator_AcceptsARangeWithEitherEndMissing(bool hasFrom, bool hasTo)
+    {
+        GetMyStudioAuditLogQuery query = new(
+            From: hasFrom ? new DateTime(2026, 11, 14) : null,
+            To: hasTo ? new DateTime(2026, 11, 13) : null);
+
+        new GetMyStudioAuditLogValidator().Validate(query).IsValid.Should().BeTrue();
     }
 }
