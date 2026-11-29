@@ -279,11 +279,6 @@ export const studiosApi = createApi({
     inviteSoloArtistToJoin: builder.mutation<StudioJoinInviteResponse, InviteSoloArtistToJoinRequest>({
       query: (body) => ({ url: "studios/me/join-invites", method: "POST", body }),
     }),
-    // Admin: list all studios
-    getStudios: builder.query<StudioResponse[], void>({
-      query: () => "studios",
-      providesTags: ["Studio"],
-    }),
     // Admin: get single studio by id
     getStudioById: builder.query<StudioResponse, string>({
       query: (id) => `studios/${id}`,
@@ -450,7 +445,6 @@ export const {
   useDeleteWebhookMutation,
   useSendTestWebhookEventMutation,
   useGetWebhookDeliveriesQuery,
-  useGetStudiosQuery,
   useGetStudioByIdQuery,
   useSuspendStudioMutation,
   useUnsuspendStudioMutation,

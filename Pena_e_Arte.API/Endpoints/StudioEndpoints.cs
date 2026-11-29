@@ -71,8 +71,9 @@ public static class StudioEndpoints
         group.MapGet("/me/pay-model", GetPayModel).RequireAuthorization("OwnerOnly");
         group.MapPut("/me/pay-model", UpdatePayModel).RequireAuthorization("OwnerOnly");
 
-        // Admin: list all studios + suspension controls
-        group.MapGet("/", GetStudios).RequireAuthorization("AdminOnly");
+        // Admin: one studio + suspension controls. There is deliberately no "every studio" read here any more:
+        // the admin list is GET /api/v1/platform/studios (paged in SQL) and the dropdowns use
+        // GET /api/v1/platform/studios/options (D08, 29 Nov 2026).
         group.MapGet("{id:guid}", GetStudioById).RequireAuthorization("AdminOnly");
         group.MapPatch("{id:guid}/suspend", SuspendStudio).RequireAuthorization("AdminOnly");
         group.MapPatch("{id:guid}/unsuspend", UnsuspendStudio).RequireAuthorization("AdminOnly");
@@ -141,14 +142,6 @@ public static class StudioEndpoints
     {
         StudioResponse result = await mediator.Send(
             new UpdateStudioBrandingCommand(id, request.ShowPlatformBranding), ct);
-        return Results.Ok(result);
-    }
-
-    private static async Task<IResult> GetStudios(
-        ISender mediator,
-        CancellationToken ct)
-    {
-        List<StudioResponse> result = await mediator.Send(new GetStudiosQuery(), ct);
         return Results.Ok(result);
     }
 
