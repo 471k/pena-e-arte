@@ -8,6 +8,7 @@ import type {
   BackfillRevenueLedgerResponse,
   PlatformStatsResponse,
   PlatformSubscriptionResponse,
+  PlatformStudioOption,
   PlatformReferralCodeResponse,
   IndustryReportSummary,
   AdminStudioSummaryResponse,
@@ -30,7 +31,7 @@ import type { SubscriptionResponse } from "@/features/billing/billing.types";
 export const platformApi = createApi({
   reducerPath: "platformApi",
   baseQuery,
-  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds"],
+  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "PlatformStudioOptions"],
   endpoints: (builder) => ({
     getPlatformStats: builder.query<PlatformStatsResponse, void>({
       query: () => "platform/stats",
@@ -61,6 +62,12 @@ export const platformApi = createApi({
     backfillRevenueLedger: builder.mutation<BackfillRevenueLedgerResponse, void>({
       query: () => ({ url: "platform/subscriptions/backfill-revenue-ledger", method: "POST" }),
       invalidatesTags: ["MrrHistory"],
+    }),
+    // Every studio as { id, name, isActive }, ordered by name: the studio dropdowns' options (D08).
+    // Never paged: a select of names stays small, and it needs its "All studios" choice.
+    getPlatformStudioOptions: builder.query<PlatformStudioOption[], void>({
+      query: () => "platform/studios/options",
+      providesTags: ["PlatformStudioOptions"],
     }),
     // Every studio's subscription, or one studio's with { studioId } (the detail page, D08).
     getPlatformSubscriptions: builder.query<PlatformSubscriptionResponse[], { studioId?: string } | void>({
@@ -233,6 +240,7 @@ export const {
   useBackfillBilledAmountsMutation,
   useBackfillRevenueLedgerMutation,
   useGetPlatformSubscriptionsQuery,
+  useGetPlatformStudioOptionsQuery,
   useExtendTrialMutation,
   useGetIndustryReportsQuery,
   useTriggerIndustryReportMutation,

@@ -13,13 +13,13 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Label } from "@/shared/components/ui/label";
-import { useGetStudiosQuery } from "@/features/studios/studiosApi";
 import {
   useGetPlatformReferralCodesQuery,
   useDeactivateReferralCodeMutation,
   useReactivateReferralCodeMutation,
   useDeleteReferralCodeMutation,
   useGenerateReferralCodeForStudioMutation,
+  useGetPlatformStudioOptionsQuery,
 } from "@/features/platform/platformApi";
 import type { PlatformReferralCodeResponse } from "@/features/platform/platform.types";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
@@ -301,7 +301,8 @@ interface GenerateFormProps {
 function GenerateCodeForm({ onClose }: GenerateFormProps) {
   const [studioId,  setStudioId]  = useState("");
   const [expiresAt, setExpiresAt] = useState("");
-  const { data: studios = [] } = useGetStudiosQuery();
+  // id + name only (D08): the slim options endpoint, not the wide studio list.
+  const { data: studios = [] } = useGetPlatformStudioOptionsQuery();
   const [generate, { isLoading }] = useGenerateReferralCodeForStudioMutation();
   const reportReceipt = useReportReceipt();
 

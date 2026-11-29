@@ -33,12 +33,12 @@ const PAGE: AuditLogPageResponse = {
 };
 
 const VOCAB = { actions: ["Plan.Updated", "Studio.Suspended"], targetTypes: ["Plan", "Platform", "Studio"] };
-const STUDIOS = [{ id: "s-001", name: "Ink & Iron" }, { id: "s-002", name: "Black Rose" }];
+const STUDIOS = [{ id: "s-001", name: "Ink & Iron", isActive: true }, { id: "s-002", name: "Black Rose", isActive: false }];
 
 const server = setupServer(
   http.get("http://localhost/api/v1/platform/audit-log/vocabulary", () => HttpResponse.json(VOCAB)),
   http.get("http://localhost/api/v1/platform/audit-log", () => HttpResponse.json(PAGE)),
-  http.get("http://localhost/api/v1/studios", () => HttpResponse.json(STUDIOS)),
+  http.get("http://localhost/api/v1/platform/studios/options", () => HttpResponse.json(STUDIOS)),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -310,5 +310,21 @@ describe("AuditLogPage", () => {
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("studioId=s-002"));
     // The studio is carried by id; its name never reaches the URL.
     expect(screen.getByTestId("location")).not.toHaveTextContent(/Black|Rose/);
+  });
+
+  it("fills the studio dropdown from the slim options endpoint, sorted by name, never the wide list (D08)", async () => {
+    let wideListFetched = false;
+    let optionsFetched = 0;
+    server.use(
+      http.get("http://localhost/api/v1/studios", () => { wideListFetched = true; return HttpResponse.json([]); }),
+      http.get("http://localhost/api/v1/platform/studios/options", () => { optionsFetched++; return HttpResponse.json(STUDIOS); }),
+    );
+    renderPage();
+    await screen.findByRole("option", { name: "Black Rose" });
+    const names = within(screen.getByLabelText(/^studio$/i)).getAllByRole("option").map((o) => o.textContent);
+    // "All studios" first, then localeCompare order (the endpoint's order is not relied on).
+    expect(names).toEqual(["All studios", "Black Rose", "Ink & Iron"]);
+    expect(optionsFetched).toBeGreaterThan(0);
+    expect(wideListFetched).toBe(false);
   });
 });

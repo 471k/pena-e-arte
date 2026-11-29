@@ -6,8 +6,7 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
-import { useGetAuditLogQuery, useGetAuditLogVocabularyQuery } from "@/features/platform/platformApi";
-import { useGetStudiosQuery } from "@/features/studios/studiosApi";
+import { useGetAuditLogQuery, useGetAuditLogVocabularyQuery, useGetPlatformStudioOptionsQuery } from "@/features/platform/platformApi";
 import type { AuditLogEntryResponse } from "@/features/platform/platform.types";
 
 export const AUDIT_PAGE_SIZE = 50;
@@ -205,7 +204,8 @@ export function AuditLogPage() {
   const anyFilter = FILTER_KEYS.some((key) => params.has(key));
 
   const { data: vocabulary } = useGetAuditLogVocabularyQuery();
-  const { data: studios } = useGetStudiosQuery();
+  // id + name only (D08): the slim options endpoint, not the wide studio list.
+  const { data: studios } = useGetPlatformStudioOptionsQuery();
   const studioOptions = [...(studios ?? [])].sort((a, b) => a.name.localeCompare(b.name));
 
   const { data, isLoading, isFetching, isError, refetch } = useGetAuditLogQuery({

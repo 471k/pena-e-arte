@@ -19,6 +19,8 @@ public static class PlatformEndpoints
 
         group.MapGet("stats", GetStats);
         group.MapGet("studios/{studioId:guid}/summary", GetStudioSummary);
+        // D08: the studio dropdowns' options (id, name, active), never the wide studio rows.
+        group.MapGet("studios/options", GetStudioOptions);
         group.MapGet("mrr-history", GetMrrHistory);
         group.MapGet("mrr-movements", GetMrrMovements);
         group.MapGet("revenue-retention", GetRevenueRetention);
@@ -57,6 +59,15 @@ public static class PlatformEndpoints
         CancellationToken ct)
     {
         PlatformStatsResponse result = await mediator.Send(new GetPlatformStatsQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetStudioOptions(
+        ISender mediator,
+        CancellationToken ct)
+    {
+        List<PlatformStudioOptionResponse> result =
+            await mediator.Send(new GetPlatformStudioOptionsQuery(), ct);
         return Results.Ok(result);
     }
 
