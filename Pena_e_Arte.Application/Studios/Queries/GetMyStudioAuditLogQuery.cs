@@ -1,3 +1,4 @@
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Persistence;
@@ -26,6 +27,22 @@ public record GetMyStudioAuditLogQuery(
     int Page = 1,
     int PageSize = 20)
     : IRequest<AuditLogPageResponse>;
+
+/// <summary>
+/// The admin GetAuditLogValidator's range rule, copied: a To day before the From day is refused (422 through
+/// ValidationBehavior) instead of silently returning an empty page. Days compare by date only, like the handler.
+/// Page and PageSize need no rule: the handler clamps them (Page at least 1, PageSize 1..100), as the admin one does.
+/// </summary>
+public class GetMyStudioAuditLogValidator : AbstractValidator<GetMyStudioAuditLogQuery>
+{
+    public GetMyStudioAuditLogValidator()
+    {
+        RuleFor(x => x.To!.Value.Date)
+            .GreaterThanOrEqualTo(x => x.From!.Value.Date)
+            .When(x => x.From.HasValue && x.To.HasValue)
+            .WithMessage("'to' must not be before 'from'.");
+    }
+}
 
 public class GetMyStudioAuditLogHandler(IAppDbContext db, ICurrentTenant tenant)
     : IRequestHandler<GetMyStudioAuditLogQuery, AuditLogPageResponse>
