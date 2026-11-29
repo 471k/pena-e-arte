@@ -8404,7 +8404,7 @@ Supersedes the booth-rent half of the 2026-11-24 entry above ("booth rent's date
 ## D08 finished: the admin studio list is paged on the server, and GET /api/v1/studios is gone — 2026-11-29
 
 Three PRs, each merged and deployed before the next: **#498** (picker endpoint), **#499** (paged list) and
-**PR_PHASE5** (deletion and trigger retirement). Slice 8's D08 row moves from Partial to Present.
+**#500** (deletion and trigger retirement). Slice 8's D08 row moves from Partial to Present.
 
 **What was built.**
 - `GET /api/v1/platform/studios/options` (AdminOnly through the `/platform` group): `{ id, name, isActive }`
