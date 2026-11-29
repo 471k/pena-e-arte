@@ -1,28 +1,9 @@
 import type { JSX } from "react";
 import { cn } from "@/shared/utils/cn";
 import "./TattooOSLogo.css";
+import { TATTOOOS_LOGO_VARIANTS as VARIANTS, tattooOSLogoSrc, type TattooOSLogoVariant } from "./tattooOSLogoVariants";
 
-/** Brand master 1.0.0 (After Hours). The files under this root are byte-exact package copies. */
-const ASSET_ROOT = "/brand/after-hours/1.0.0";
-
-/**
- * The package's variant table, verbatim. `width`/`height` are each SVG's own intrinsic size
- * (they go on the <img> so the browser reserves the right box before the file loads);
- * `displayHeight` is the size the package specifies for that use.
- */
-const VARIANTS = {
-  micro: { folder: "marks", file: "cartridge-micro", width: 128, height: 128, displayHeight: 20 },
-  compact: { folder: "marks", file: "cartridge-compact", width: 128, height: 128, displayHeight: 32 },
-  contour: { folder: "marks", file: "cartridge-contour", width: 128, height: 128, displayHeight: 96 },
-  small: { folder: "lockups", file: "small", width: 141, height: 24, displayHeight: 24 },
-  header: { folder: "lockups", file: "header", width: 189, height: 32, displayHeight: 32 },
-  signature: { folder: "lockups", file: "signature", width: 321, height: 72, displayHeight: 72 },
-  wordmark: { folder: "lockups", file: "wordmark", width: 458, height: 82, displayHeight: 40 },
-  // 124 px wide by default: 124 * 28 / 104 = 33.38 px tall.
-  poweredBy: { folder: "lockups", file: "powered-by", width: 104, height: 28, displayHeight: (124 * 28) / 104 },
-} as const;
-
-export type TattooOSLogoVariant = keyof typeof VARIANTS;
+export type { TattooOSLogoVariant };
 
 /** The BACKGROUND the logo sits on, not the ink colour. */
 export type TattooOSLogoSurface = "auto" | "light" | "dark";
@@ -37,12 +18,6 @@ export interface TattooOSLogoProps {
   decorative?: boolean;
   /** Spacing and placement only. Do not put display utilities here: TattooOSLogo.css sets `display`. */
   className?: string;
-}
-
-/** Path of one tone of a variant, e.g. `/brand/after-hours/1.0.0/lockups/small-on-dark.svg`. */
-function tattooOSLogoSrc(variant: TattooOSLogoVariant, tone: "light" | "dark"): string {
-  const asset = VARIANTS[variant];
-  return `${ASSET_ROOT}/${asset.folder}/${asset.file}-on-${tone}.svg`;
 }
 
 /**
