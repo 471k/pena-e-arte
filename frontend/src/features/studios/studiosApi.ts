@@ -1,6 +1,7 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import type { AuditLogPageResponse, AuditLogQueryParams } from "@/features/platform/platform.types";
+import { platformApi } from "@/features/platform/platformApi";
 
 export interface RegisterStudioRequest {
   name:          string;
@@ -202,6 +203,40 @@ export interface UpdateStudioPayModelRequest {
   flatFeePerSession: number | null;
 }
 
+type PlatformRootState = Parameters<typeof platformApi.util.selectCachedArgsForQuery>[0];
+
+/**
+ * Suspend/reinstate feedback on the admin studio list (D08, server-paged). The list lives in platformApi's cache,
+ * one entry per page/filter combination, so the studio's row is flipped in every cached page that holds it, at
+ * once, and put back if the request fails. On success the list's tag is invalidated as well: a suspension moves
+ * the studio to another status group and in or out of a status filter, so only the server can say which page it
+ * belongs on now. A studio on no cached page gets no patch, and the invalidation alone refreshes the list.
+ */
+async function patchAdminStudioListOptimistically(
+  id: string,
+  isActive: boolean,
+  dispatch: (action: unknown) => unknown,
+  getState: () => unknown,
+  queryFulfilled: Promise<unknown>,
+): Promise<void> {
+  const state = getState() as Partial<Record<string, unknown>>;
+  const cachedArgs = state[platformApi.reducerPath]
+    ? platformApi.util.selectCachedArgsForQuery(state as PlatformRootState, "getAdminStudioList")
+    : [];
+  const patches = cachedArgs.map((args) => dispatch(
+    platformApi.util.updateQueryData("getAdminStudioList", args, (draft) => {
+      const row = draft.items.find((x) => x.id === id);
+      if (row) row.isActive = isActive;
+    }),
+  ) as { undo: () => void });
+  try {
+    await queryFulfilled;
+    dispatch(platformApi.util.invalidateTags(["AdminStudioList"]));
+  } catch {
+    patches.forEach((p) => p.undo());
+  }
+}
+
 export const studiosApi = createApi({
   reducerPath: "studiosApi",
   baseQuery,
@@ -297,27 +332,15 @@ export const studiosApi = createApi({
     suspendStudio: builder.mutation<void, string>({
       query: (id) => ({ url: `studios/${id}/suspend`, method: "PATCH" }),
       invalidatesTags: ["Studio"],
-      async onQueryStarted(id, { dispatch, queryFulfilled }) {
-        const patch = dispatch(
-          studiosApi.util.updateQueryData("getStudios", undefined, (draft) => {
-            const s = draft.find((x) => x.id === id);
-            if (s) s.isActive = false;
-          }),
-        );
-        try { await queryFulfilled; } catch { patch.undo(); }
+      async onQueryStarted(id, { dispatch, getState, queryFulfilled }) {
+        await patchAdminStudioListOptimistically(id, false, dispatch, getState, queryFulfilled);
       },
     }),
     unsuspendStudio: builder.mutation<void, string>({
       query: (id) => ({ url: `studios/${id}/unsuspend`, method: "PATCH" }),
       invalidatesTags: ["Studio"],
-      async onQueryStarted(id, { dispatch, queryFulfilled }) {
-        const patch = dispatch(
-          studiosApi.util.updateQueryData("getStudios", undefined, (draft) => {
-            const s = draft.find((x) => x.id === id);
-            if (s) s.isActive = true;
-          }),
-        );
-        try { await queryFulfilled; } catch { patch.undo(); }
+      async onQueryStarted(id, { dispatch, getState, queryFulfilled }) {
+        await patchAdminStudioListOptimistically(id, true, dispatch, getState, queryFulfilled);
       },
     }),
     getStudioQrCode: builder.query<string, { id: string; format?: "png" | "svg" }>({

@@ -9,6 +9,8 @@ import type {
   PlatformStatsResponse,
   PlatformSubscriptionResponse,
   PlatformStudioOption,
+  AdminStudioListResponse,
+  AdminStudioListParams,
   PlatformReferralCodeResponse,
   IndustryReportSummary,
   AdminStudioSummaryResponse,
@@ -31,7 +33,7 @@ import type { SubscriptionResponse } from "@/features/billing/billing.types";
 export const platformApi = createApi({
   reducerPath: "platformApi",
   baseQuery,
-  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "PlatformStudioOptions"],
+  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "PlatformStudioOptions", "AdminStudioList"],
   endpoints: (builder) => ({
     getPlatformStats: builder.query<PlatformStatsResponse, void>({
       query: () => "platform/stats",
@@ -68,6 +70,16 @@ export const platformApi = createApi({
     getPlatformStudioOptions: builder.query<PlatformStudioOption[], void>({
       query: () => "platform/studios/options",
       providesTags: ["PlatformStudioOptions"],
+    }),
+    // The admin studio list, one page at a time: search, filters, sort and paging resolve on the server (D08).
+    // "PlatformSubscription" so the subscription actions (extend, activate, cancel, dunning) refresh it, as they
+    // refreshed the subscriptions it used to merge; "AdminStudioList" for suspend and reinstate (studiosApi).
+    getAdminStudioList: builder.query<AdminStudioListResponse, AdminStudioListParams>({
+      query: (params) => ({
+        url: "platform/studios",
+        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== "")),
+      }),
+      providesTags: ["PlatformSubscription", "AdminStudioList"],
     }),
     // Every studio's subscription, or one studio's with { studioId } (the detail page, D08).
     getPlatformSubscriptions: builder.query<PlatformSubscriptionResponse[], { studioId?: string } | void>({
@@ -241,6 +253,7 @@ export const {
   useBackfillRevenueLedgerMutation,
   useGetPlatformSubscriptionsQuery,
   useGetPlatformStudioOptionsQuery,
+  useGetAdminStudioListQuery,
   useExtendTrialMutation,
   useGetIndustryReportsQuery,
   useTriggerIndustryReportMutation,

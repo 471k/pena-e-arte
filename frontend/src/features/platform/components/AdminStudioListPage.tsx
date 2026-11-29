@@ -22,15 +22,12 @@ import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import {
-  useGetStudiosQuery,
   useSuspendStudioMutation,
   useUnsuspendStudioMutation,
 } from "@/features/studios/studiosApi";
-import type { StudioResponse } from "@/features/studios/studiosApi";
-import {
-  useGetPlatformSubscriptionsQuery,
-} from "@/features/platform/platformApi";
-import type { PlatformSubscriptionResponse } from "@/features/platform/platform.types";
+import { useGetAdminStudioListQuery } from "@/features/platform/platformApi";
+import type { AdminStudioListItem } from "@/features/platform/platform.types";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { useGetAdminPlansQuery } from "@/features/billing/billingApi";
 import type { PlanResponse } from "@/features/billing/billing.types";
 import { ActivationReceiptNotice, CashActivationForm, type ActivationReceipt } from "./CashActivationForm";
@@ -51,7 +48,6 @@ const STATUS_CLASSES: Record<string, string> = {
   Cancelled:      "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300",
   NoSubscription: "bg-muted text-muted-foreground",
   Suspended:      "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
-  Unknown:        "border border-dashed text-muted-foreground",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -62,20 +58,13 @@ const STATUS_LABELS: Record<string, string> = {
   Cancelled:      "Cancelled",
   NoSubscription: "No Subscription",
   Suspended:      "Suspended",
-  Unknown:        "Subscription unknown",
 };
 const CANCELLABLE      = new Set(["Active", "PastDue", "Trialing", "GracePeriod"]);
 
-const STATUS_SORT_ORDER: Record<string, number> = {
-  Suspended:      0,
-  PastDue:        1,
-  GracePeriod:    2,
-  Trialing:       3,
-  Active:         4,
-  NoSubscription: 5,
-  Cancelled:      6,
-  Unknown:        7,
-};
+// The list's order (Suspended, Past due, Grace period, In trial, Active, No subscription, Cancelled, then name)
+// is applied on the server since D08 went server-paged: GetAdminStudioListHandler.WithRank. It was
+// STATUS_SORT_ORDER here. The old "Unknown" status is gone with the failure it stood for: the list and the
+// subscriptions are one query now, so it either loads or the page shows its error state.
 
 const ALL_FILTER_STATUSES = [
   "Active", "Trialing", "GracePeriod", "PastDue",
@@ -83,6 +72,7 @@ const ALL_FILTER_STATUSES = [
 ] as const;
 
 const PAGE_SIZE = 10;
+const SEARCH_DEBOUNCE_MS = 300;
 
 // The at-risk and suspended views D08 asks to be reusable; each is just a status filter in the URL.
 const QUICK_VIEWS: ReadonlyArray<{ status: (typeof ALL_FILTER_STATUSES)[number]; label: string }> = [
@@ -127,23 +117,24 @@ function StudioRowSkeleton() {
 // ── Row ───────────────────────────────────────────────────────────────────────
 
 interface StudioRowProps {
-  studio: StudioResponse;
-  sub:    PlatformSubscriptionResponse | undefined;
+  /** The studio merged with its subscription, as the server pages it (D08). */
+  studio: AdminStudioListItem;
   plans:  PlanResponse[];
   /** The list's own query with this studio as focus, so the detail page's Back link returns here (D08). */
   listSearch?: string;
   onOpen?: () => void;
-  /** D02: whether the platform's subscriptions are known, loading or failed. Never "No subscription" when unknown. */
+  /** D02: what the page knows about the subscription. A row only exists once the list loaded, so it is known. */
   knowledge: SubscriptionKnowledge;
   subsChecking: boolean;
   onRecheckSubs: () => void;
 }
 
-function StudioRow({ studio, sub, plans, listSearch, onOpen, knowledge, subsChecking, onRecheckSubs }: StudioRowProps) {
+function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking, onRecheckSubs }: StudioRowProps) {
   const isSuspended = !studio.isActive;
   const subKnown    = knowledge.kind === "known";
-  const subStatus   = knowledge.kind === "known" ? knowledge.status : "Unknown";
+  const subStatus   = knowledge.kind === "known" ? knowledge.status : studio.subscriptionStatus;
   const badgeStatus = isSuspended ? "Suspended" : subStatus;
+  const periodEnd   = studio.currentPeriodEnd;
 
   // Platform actions
   const [confirmPlatform, setConfirmPlatform] = useState<"suspend" | "unsuspend" | null>(null);
@@ -164,7 +155,7 @@ function StudioRow({ studio, sub, plans, listSearch, onOpen, knowledge, subsChec
 
   // D04: the receipt goes to the page, because the row can leave a filtered list after the action.
   const reportReceipt = useReportReceipt();
-  const trialDate    = sub?.trialExpiresAt ?? studio.trialExpiresAt;
+  const trialDate    = studio.subscriptionTrialExpiresAt ?? studio.trialExpiresAt;
   const trialExpired = new Date(trialDate) < new Date();
 
   async function executePlatform() {
@@ -185,27 +176,27 @@ function StudioRow({ studio, sub, plans, listSearch, onOpen, knowledge, subsChec
     if (!subKnown) return "Plan unknown";
     if (subStatus === "Trialing") return "In Trial";
     if (subStatus === "NoSubscription") return "No subscription";
-    return sub?.planName ?? "No plan assigned";
+    return studio.planName ?? "No plan assigned";
   })();
 
   const periodText = (() => {
-    if (sub?.status === "Active" && sub?.currentPeriodEnd && !isSuspended && sub?.cancelAtPeriodEnd) {
-      return `Cancels: ${fmt(sub.currentPeriodEnd)}`;
+    if (subStatus === "Active" && periodEnd && !isSuspended && studio.cancelAtPeriodEnd) {
+      return `Cancels: ${fmt(periodEnd)}`;
     }
-    if (sub?.status === "Active" && sub?.currentPeriodEnd && !isSuspended) {
-      return `Renews: ${fmt(sub.currentPeriodEnd)}`;
+    if (subStatus === "Active" && periodEnd && !isSuspended) {
+      return `Renews: ${fmt(periodEnd)}`;
     }
-    if (sub?.status === "GracePeriod") {
-      return `Grace ends: ${fmt(sub.currentPeriodEnd)}`;
+    if (subStatus === "GracePeriod" && periodEnd) {
+      return `Grace ends: ${fmt(periodEnd)}`;
     }
-    if (sub?.status === "PastDue" && sub?.currentPeriodEnd) {
-      return `Overdue since: ${fmt(sub.currentPeriodEnd)}`;
+    if (subStatus === "PastDue" && periodEnd) {
+      return `Overdue since: ${fmt(periodEnd)}`;
     }
-    if (sub?.status === "Cancelled") {
-      return `Cancelled — ended ${sub.currentPeriodEnd ? fmt(sub.currentPeriodEnd) : ""}`.trim();
+    if (subStatus === "Cancelled") {
+      return `Cancelled — ended ${periodEnd ? fmt(periodEnd) : ""}`.trim();
     }
     // Trial dates only for trial-relevant states
-    const isTrialState = subKnown && (!sub || sub.status === "Trialing" || sub.status === "NoSubscription");
+    const isTrialState = subKnown && (subStatus === "Trialing" || subStatus === "NoSubscription");
     if (isTrialState && trialDate) {
       return trialExpired ? `Trial expired: ${fmt(trialDate)}` : `Trial ends: ${fmt(trialDate)}`;
     }
@@ -247,7 +238,7 @@ function StudioRow({ studio, sub, plans, listSearch, onOpen, knowledge, subsChec
               {studio.city}
               {" · "}Registered {fmt(studio.createdAt)}
               {" · "}{planDisplay}
-              {subStatus !== "Trialing" && subStatus !== "NoSubscription" && !sub?.planName && (
+              {subStatus !== "Trialing" && subStatus !== "NoSubscription" && !studio.planName && (
                 <span
                   title="Active subscription has no linked plan — check billing data"
                   className="inline-flex items-center ml-1 text-warning-text"
@@ -448,73 +439,36 @@ export function AdminStudioListPage() {
     setParams(new URLSearchParams(searchWithFocus(studioId)), { replace: true });
   }
 
-  const { data: studios,       isLoading: studiosLoading, isError: studiosError } =
-    useGetStudiosQuery();
-  const subsQuery = useGetPlatformSubscriptionsQuery(undefined, { refetchOnMountOrArgChange: true });
-  const { data: subscriptions, isLoading: subsLoading } = subsQuery;
+  // One server-paged query (D08): the server filters, sorts and pages, and with a focus and no page it serves the
+  // page holding that studio. An explicit ?page= wins, as it always did. The search box is debounced so typing is
+  // not a request per keystroke; its text goes to the API as a query parameter but never into the page's URL.
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+  const pageFromUrl = (() => {
+    const fromUrl = Number.parseInt(params.get("page") ?? "", 10);
+    return fromUrl >= 1 ? fromUrl : undefined;
+  })();
+  const listQuery = useGetAdminStudioListQuery({
+    search:   debouncedSearch || undefined,
+    status:   statusFilter === "all" ? undefined : statusFilter,
+    plan:     planFilter === "all" ? undefined : planFilter,
+    page:     pageFromUrl,
+    pageSize: PAGE_SIZE,
+    focus:    pageFromUrl ? undefined : (highlightId ?? undefined),
+  }, { refetchOnMountOrArgChange: true });
+  const { data: list, isLoading, isError: listError, isFetching } = listQuery;
   const { data: plans = [] } = useGetAdminPlansQuery();
 
-  const subMap = useMemo(() => {
-    const m = new Map<string, PlatformSubscriptionResponse>();
-    subscriptions?.forEach((s) => m.set(s.studioId, s));
-    return m;
-  }, [subscriptions]);
-
-  const filtered = useMemo(() => {
-    if (!studios) return [];
-    const q = search.trim().toLowerCase();
-    return studios
-      .filter((s) => {
-        const sub             = subMap.get(s.id);
-        // With subscriptions failed, every unsuspended studio is "Unknown", never "No subscription" (D02).
-        const subStatus       = subsQuery.isError ? "Unknown" : (sub?.status ?? "NoSubscription");
-        const effectiveStatus = !s.isActive ? "Suspended" : subStatus;
-
-        const matchesSearch = !q ||
-          s.name.toLowerCase().includes(q) ||
-          s.slug.toLowerCase().includes(q);
-        const matchesStatus =
-          statusFilter === "all" || effectiveStatus === statusFilter;
-        const matchesPlan = (() => {
-          if (planFilter === "all") return true;
-          if (planFilter === "none") return sub?.planName == null;
-          return sub?.planName === planFilter;
-        })();
-
-        return matchesSearch && matchesStatus && matchesPlan;
-      })
-      .sort((a, b) => {
-        const subA     = subMap.get(a.id);
-        const subB     = subMap.get(b.id);
-        const statusA  = !a.isActive ? "Suspended" : (subsQuery.isError ? "Unknown" : (subA?.status ?? "NoSubscription"));
-        const statusB  = !b.isActive ? "Suspended" : (subsQuery.isError ? "Unknown" : (subB?.status ?? "NoSubscription"));
-        const orderDiff = (STATUS_SORT_ORDER[statusA] ?? 9) - (STATUS_SORT_ORDER[statusB] ?? 9);
-        return orderDiff !== 0 ? orderDiff : a.name.localeCompare(b.name);
-      });
-  }, [studios, subMap, search, statusFilter, planFilter, subsQuery.isError]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-
-  // The page is derived, not synced: an explicit ?page= wins; otherwise the page holding the focused studio;
-  // and it is clamped when the filters shrink the list below it.
-  const requestedPage = (() => {
-    const fromUrl = Number.parseInt(params.get("page") ?? "", 10);
-    if (fromUrl >= 1) return fromUrl;
-    const focusIndex = highlightId ? filtered.findIndex((st) => st.id === highlightId) : -1;
-    return focusIndex >= 0 ? Math.floor(focusIndex / PAGE_SIZE) + 1 : 1;
-  })();
-  const page = Math.min(requestedPage, totalPages);
-
-  const pageStudios = useMemo(
-    () => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [filtered, page],
-  );
+  const items          = useMemo(() => list?.items ?? [], [list]);
+  const totalCount     = list?.totalCount ?? 0;
+  const unfiltered     = list?.unfilteredCount ?? 0;
+  const totalPages     = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  // The page actually served: the server clamps a page past the end, and resolves a focus to its page.
+  const page           = list?.page ?? pageFromUrl ?? 1;
 
   const groups = useMemo(() => {
-    const result: Array<{ status: string; items: StudioResponse[] }> = [];
-    for (const s of pageStudios) {
-      const sub  = subMap.get(s.id);
-      const eff  = !s.isActive ? "Suspended" : (subsQuery.isError ? "Unknown" : (sub?.status ?? "NoSubscription"));
+    const result: Array<{ status: string; items: AdminStudioListItem[] }> = [];
+    for (const s of items) {
+      const eff  = !s.isActive ? "Suspended" : s.subscriptionStatus;
       const last = result.at(-1);
       if (last?.status === eff) {
         last.items.push(s);
@@ -523,7 +477,7 @@ export function AdminStudioListPage() {
       }
     }
     return result;
-  }, [pageStudios, subMap, subsQuery.isError]);
+  }, [items]);
 
   // Scroll to and highlight the focused studio (the dashboard's at-risk link, or Back from its detail page).
   useEffect(() => {
@@ -534,20 +488,18 @@ export function AdminStudioListPage() {
     setDimHighlight(false);
     const timer = setTimeout(() => setDimHighlight(true), 1800);
     return () => clearTimeout(timer);
-  }, [highlightId, filtered.length, page]);
-
-  const isLoading = studiosLoading || subsLoading;
+  }, [highlightId, items, page]);
 
   return (
     <div className="min-h-screen bg-background">
       <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
         <Building2 className="h-5 w-5" />
         <span className="font-semibold tracking-tight">Studios</span>
-        {studios && (
+        {list && (
           <span className="ml-auto text-xs text-muted-foreground">
-            {filtered.length === studios.length
-              ? `${studios.length} studio${studios.length !== 1 ? "s" : ""}`
-              : `${filtered.length} of ${studios.length}`}
+            {totalCount === unfiltered
+              ? `${unfiltered} studio${unfiltered !== 1 ? "s" : ""}`
+              : `${totalCount} of ${unfiltered}`}
           </span>
         )}
       </header>
@@ -608,22 +560,18 @@ export function AdminStudioListPage() {
           </div>
         )}
 
-        {studiosError && (
-          <p className="text-center text-sm text-destructive-text py-16">
-            Failed to load studios.
-          </p>
-        )}
-
-        {!studiosError && subsQuery.isError && (
-          <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-dashed px-3 py-2 text-xs">
-            <span>Subscription statuses couldn't be loaded, so each studio shows "Subscription unknown" and its subscription actions are hidden.</span>
-            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void subsQuery.refetch()}>
+        {/* Studios and their subscriptions are one query (D08), so a failure is the whole list's, never a
+            half-loaded list with unknown statuses. Nothing stale is shown under the error. */}
+        {listError && (
+          <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center">
+            <p className="text-sm text-destructive-text">Failed to load studios.</p>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void listQuery.refetch()}>
               Retry
             </Button>
           </div>
         )}
 
-        {!isLoading && !studiosError && studios?.length === 0 && (
+        {!isLoading && !listError && list && unfiltered === 0 && (
           <div className="flex flex-col items-center gap-4 py-20 text-center">
             <Building2 className="h-10 w-10 text-muted-foreground/50" />
             <div className="space-y-1">
@@ -635,15 +583,16 @@ export function AdminStudioListPage() {
           </div>
         )}
 
-        {!isLoading && !studiosError && (studios?.length ?? 0) > 0 && filtered.length === 0 && (
+        {!isLoading && !listError && list && unfiltered > 0 && totalCount === 0 && (
           <p className="text-center text-sm text-muted-foreground py-16">
             No studios match your filters.
           </p>
         )}
 
-        <div ref={listRef} className="space-y-4">
+        <div ref={listRef} className={`space-y-4 transition-opacity ${isFetching && !isLoading ? "opacity-60" : ""}`}
+          aria-busy={isFetching}>
           <ActionReceiptArea>
-          {!isLoading && !studiosError && groups.map((group) => (
+          {!isLoading && !listError && groups.map((group) => (
             <div key={group.status} className="space-y-3">
               {groups.length > 1 && (
                 <div className="flex items-center gap-2 pt-1">
@@ -666,11 +615,11 @@ export function AdminStudioListPage() {
                       : ""
                   }`}
                 >
-                  <StudioRow studio={s} sub={subMap.get(s.id)} plans={plans}
+                  <StudioRow studio={s} plans={plans}
                     listSearch={searchWithFocus(s.id)} onOpen={() => openStudio(s.id)}
-                    knowledge={knowSubscriptionStatus(subsQuery, subMap.get(s.id))}
-                    subsChecking={subsQuery.isFetching}
-                    onRecheckSubs={() => void subsQuery.refetch()} />
+                    knowledge={knowSubscriptionStatus(listQuery, { status: s.subscriptionStatus })}
+                    subsChecking={isFetching}
+                    onRecheckSubs={() => void listQuery.refetch()} />
                 </div>
               ))}
             </div>
@@ -678,7 +627,7 @@ export function AdminStudioListPage() {
           </ActionReceiptArea>
         </div>
 
-        {!isLoading && !studiosError && totalPages > 1 && (
+        {!isLoading && !listError && totalPages > 1 && (
           <div className="flex items-center justify-between pt-4">
             <Button
               size="sm" variant="outline" className="h-7 text-xs gap-1"
