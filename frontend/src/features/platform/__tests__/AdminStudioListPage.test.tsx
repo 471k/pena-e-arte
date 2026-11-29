@@ -160,7 +160,11 @@ let listRequests: URL[] = [];
 afterEach(() => { listRequests = []; });
 
 function fakeList(studios: StudioResponse[], subs: PlatformSubscriptionResponse[]) {
-  return http.get("http://localhost/api/v1/platform/studios", ({ request }) => {
+  return http.get("http://localhost/api/v1/platform/studios", fakeListResolver(studios, subs));
+}
+
+function fakeListResolver(studios: StudioResponse[], subs: PlatformSubscriptionResponse[]) {
+  return ({ request }: { request: Request }) => {
     const url = new URL(request.url);
     listRequests.push(url);
     const q = url.searchParams;
@@ -184,7 +188,7 @@ function fakeList(studios: StudioResponse[], subs: PlatformSubscriptionResponse[
       totalCount: filtered.length, unfilteredCount: rows.length, page, pageSize,
     };
     return HttpResponse.json(body);
-  });
+  };
 }
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
@@ -448,11 +452,11 @@ describe("AdminStudioListPage", () => {
 
   it("shows error state when the list fails, and Retry loads it", async () => {
     let calls = 0;
-    const ok = fakeList(DEFAULT_STUDIOS, DEFAULT_SUBS);
+    const ok = fakeListResolver(DEFAULT_STUDIOS, DEFAULT_SUBS);
     server.use(
       http.get("http://localhost/api/v1/platform/studios", (info) => {
         calls += 1;
-        return calls === 1 ? HttpResponse.json({ message: "Server error" }, { status: 500 }) : ok.resolver(info);
+        return calls === 1 ? HttpResponse.json({ message: "Server error" }, { status: 500 }) : ok(info);
       }),
     );
     const user = userEvent.setup();
