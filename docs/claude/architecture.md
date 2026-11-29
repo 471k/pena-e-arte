@@ -8264,6 +8264,11 @@ Supersedes the booth-rent half of the 2026-11-24 entry above ("booth rent's date
 
 ## D08's paging trigger, measured: the admin studio list passes 1 s at about 20 studios, and the cause is a per-row query — 2026-11-25
 
+> **Forward pointer (added 2026-11-29):** the per-row `StudioCurrencyLock.IsLockedAsync` call described below was
+> removed from the list on 27 Nov by `e6f3bd76` (PR #473, merge `20015829`). The list is no longer 51 ms per studio:
+> re-measured on staging on 29 Nov at 33 ms server-side for 500 studios. See "Admin studio list measured again after
+> the per-row currency-lock call was removed" further down. The findings below are left as they were measured.
+
 - **What changed:** documentation only. D08's backlog row (slice 8's end-of-slice report) said "~300 studios, or the
   list endpoint's p95 over 1 s". Neither half had been measured: the list has never been opened in production.
   Measured on staging on 25 Nov (studios seeded with subscriptions and no images, the staging bucket listed before
@@ -8349,3 +8354,49 @@ Supersedes the booth-rent half of the 2026-11-24 entry above ("booth rent's date
   recorded below. If the comment is not honoured inside inline SVG, the fallback is Phi's to click (a
   Configuration Rule scoped to `/user-manual/*` with Email Address Obfuscation off, zone setting left alone), not
   an SVG restructure.
+- **Served-page result (29 Nov, after #493 deployed as `5ab59a3b`):** the comment is honoured inside inline SVG. On
+  both `app.tattooos.co/user-manual/` and `staging.tattooos.co/user-manual/`, three fresh loads each: 0
+  `/cdn-cgi/l/email-protection` links, 0 `email-decode.min.js`, all 4 sample addresses served as plain text.
+  Cloudflare strips the `email_off` markers themselves on the way out (0 in the served HTML), so their absence there
+  is expected. **Route in force: the in-markup `email_off` wrap. No Configuration Rule was needed and none exists for
+  this; Email Address Obfuscation stays on zone-wide.**
+
+## Admin studio list measured again after the per-row currency-lock call was removed: no problem at 500 studios — 2026-11-29
+
+- **What changed:** documentation only. The 25 Nov entry above measured `GET /api/v1/studios` at about 51 ms per
+  studio, caused by a per-row `StudioCurrencyLock.IsLockedAsync`. That call was removed on 27 Nov (`e6f3bd76`,
+  PR #473, merge `20015829`) and re-measured then on a local MySQL only (0.36 s at 500, 2 statements per request).
+  This is the first staging measurement since, run on 29 Nov with the 25 Nov procedure unchanged so the numbers
+  compare: studios seeded with subscriptions and no images (slug `d08-seed-NNN`, no URL column written), a
+  temporary admin, the staging bucket listed before and after and identical (43 objects, 9,106,935 B, same
+  SHA-256 over key|size|ETag; the private bucket empty both times), **every seeded row and the temporary admin
+  removed afterwards** (staging back to 5 studios / 5 subscriptions; a sweep of every `*UserId`/`*ActorId` column
+  and every `StudioId` table found nothing left). Seeded rows lived 15:27–15:36 UTC, outside every scheduled job.
+- **Results (server time = Serilog `Elapsed` from staging Loki, median of 30 calls; browser = page ready, median
+  of 3, Playwright Chromium from Phi's PC, as on 25 Nov):**
+
+  | Studios | `GET /studios` server | per studio | body decoded / gzip | `GET /platform/subscriptions` server | Studio list page ready, 1x / 4x CPU | Subscription page ready, 1x / 4x CPU |
+  |---|---|---|---|---|---|---|
+  | 5 (baseline) | 13.3 ms | — | 3,319 B / 800 B | — | — | — |
+  | 20 | 13.5 ms | — | 12,859 B / 1,135 B | 19.9 ms | 0.32 s / 1.58 s | 0.30 s / 1.66 s |
+  | 100 | 20.5 ms | ~0.09 ms added | 63,743 B / 2,452 B | 25.9 ms | 0.35 s / 1.68 s | 0.33 s / 1.66 s |
+  | 500 | 33.0 ms (p90 40.6) | ~0.04 ms added | 318,163 B / 8,660 B | 33.6 ms | 0.33 s / 1.82 s | 0.31 s / 1.68 s |
+
+  25 Nov, same procedure, for comparison: 1.0 s at 20, 5.0 s at 100, 25.3 s at 500. About 750x faster at 500.
+- **SQL per request:** one statement. Measured with `performance_schema.events_statements_summary_by_digest`
+  around 30 calls at each size against an equal quiet window: the list's `SELECT … FROM studios … ORDER BY Name`
+  digest rose by exactly 30 every time, and nothing else rose with it except `SET NAMES utf8mb4`, about one per
+  request. That `SET NAMES` is MySqlConnector re-initialising a pooled connection on open. It is app-wide, not
+  this list's, and does not grow with the row count. So it is 2 database round trips per request, matching the
+  27 Nov local count; the per-connection `SET NAMES` was already flagged that day as a separate, undiagnosed item.
+- **Payload:** about 636 B per studio decoded (27 fields on `StudioResponse`; `AdminStudioListPage.tsx` reads 7). At 500 that is
+  318 KB decoded. The gzip figures flatter it: the seeded rows are near-identical, so real data compresses less.
+- **Reading:** the list no longer has a server-side problem at 500 studios. Page ready time is flat from 20 to
+  500 at both CPU speeds, so app start-up, not the data, sets it. Search typing (~31 ms per key at 1x, ~90 ms at
+  4x) and Next page (<40 ms) are flat too. Neither D08 follow-up (a 7-field list response, or a server-paged
+  joined endpoint) is argued by these numbers yet. Server paging is the benchmark shape for a cross-tenant admin
+  list and stays the right design once scale asks for it. Extrapolating linearly, the decoded body passes about
+  1 MB near 1,600 studios, a sensible point to revisit; that is an inference, not a measurement.
+- **`admin-list-p95-slow` is still dormant, not healthy:** production only, at least 3 requests an hour, and no
+  production traffic on those routes. It and its thresholds are unchanged.
+- **Raw data and scripts** are outside the repo, in `code-session-scratch-2026-11-29/admin-list-2026-11-29/`.
