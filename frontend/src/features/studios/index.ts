@@ -5,7 +5,6 @@ export {
   useGetStudioMapQuery,
   useGetMyStudioQuery,
   useUpdateMyStudioMutation,
-  useGetStudiosQuery,
   useSuspendStudioMutation,
   useUnsuspendStudioMutation,
 } from "./studiosApi";
