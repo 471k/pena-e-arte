@@ -13,7 +13,7 @@ import { studiosApi } from "@/features/studios/studiosApi";
 import { billingApi } from "@/features/billing/billingApi";
 import { AdminStudioListPage } from "@/features/platform/components/AdminStudioListPage";
 import type { StudioResponse } from "@/features/studios/studiosApi";
-import type { PlatformSubscriptionResponse } from "@/features/platform/platform.types";
+import type { AdminStudioListItem, AdminStudioListResponse, PlatformSubscriptionResponse } from "@/features/platform/platform.types";
 import type { PlanResponse } from "@/features/billing/billing.types";
 import { toast } from "sonner";
 
@@ -131,15 +131,77 @@ function makeManyStudios(count: number): {
   return { studios, subs };
 }
 
+// ── Fake list endpoint ─────────────────────────────────────────────────────────
+// Since D08 went server-paged the page reads POST /api/v1/platform/studios/search only (parameters in the body). This stands in for the server
+// with the same rules (GetAdminStudioListHandler, proven against MySQL in PlatformStudioEndpointTests): merge,
+// effective status, search on name/slug, status and plan filters, the at-risk-first order, focus, paging, clamp.
+// The fixtures stay in the shapes the two old endpoints returned, so each test still reads as it did.
+
+const DEFAULT_STUDIOS = [STUDIO_ACTIVE, STUDIO_SUSPENDED, STUDIO_TRIALING];
+const DEFAULT_SUBS = [SUB_ACTIVE, SUB_TRIALING];
+const RANK: Record<string, number> = {
+  Suspended: 0, PastDue: 1, GracePeriod: 2, Trialing: 3, Active: 4, NoSubscription: 5, Cancelled: 6,
+};
+
+function toRow(st: StudioResponse, sub: PlatformSubscriptionResponse | undefined): AdminStudioListItem {
+  return {
+    id: st.id, name: st.name, slug: st.slug, city: st.city, createdAt: st.createdAt,
+    trialExpiresAt: st.trialExpiresAt, isActive: st.isActive,
+    subscriptionStatus:         sub?.status ?? "NoSubscription",
+    planName:                   sub?.planName ?? null,
+    subscriptionTrialExpiresAt: sub?.trialExpiresAt ?? null,
+    currentPeriodEnd:           sub ? sub.currentPeriodEnd : null,
+    cancelAtPeriodEnd:          sub?.cancelAtPeriodEnd ?? false,
+  };
+}
+
+/**
+ * Every request the fake list endpoint received, newest last (reset per test). The JSON body's fields are copied
+ * onto the URL's searchParams so a test can read them; the real request's URL carries none of them.
+ */
+let listRequests: URL[] = [];
+afterEach(() => { listRequests = []; });
+
+function fakeList(studios: StudioResponse[], subs: PlatformSubscriptionResponse[]) {
+  return http.post("http://localhost/api/v1/platform/studios/search", fakeListResolver(studios, subs));
+}
+
+function fakeListResolver(studios: StudioResponse[], subs: PlatformSubscriptionResponse[]) {
+  return async ({ request }: { request: Request }) => {
+    const url = new URL(request.url);
+    // The search text must never be in the URL: the page sends it in the body.
+    expect(url.search).toBe("");
+    const sent = (await request.json()) as Record<string, string | number>;
+    for (const [k, v] of Object.entries(sent)) url.searchParams.set(k, String(v));
+    listRequests.push(url);
+    const q = url.searchParams;
+    const rows = studios.map((st) => toRow(st, subs.find((x) => x.studioId === st.id)));
+    const eff = (r: AdminStudioListItem) => (!r.isActive ? "Suspended" : r.subscriptionStatus);
+    const search = (q.get("search") ?? "").toLowerCase();
+    const status = q.get("status");
+    const plan = q.get("plan");
+    const filtered = rows
+      .filter((r) => !search || r.name.toLowerCase().includes(search) || r.slug.toLowerCase().includes(search))
+      .filter((r) => !status || eff(r) === status)
+      .filter((r) => !plan || (plan === "none" ? r.planName == null : r.planName === plan))
+      .sort((a, b) => ((RANK[eff(a)] ?? 9) - (RANK[eff(b)] ?? 9)) || a.name.localeCompare(b.name));
+    const pageSize = Number(q.get("pageSize") ?? "10");
+    const lastPage = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const focusIndex = filtered.findIndex((r) => r.id === q.get("focus"));
+    const requested = q.has("page") ? Number(q.get("page")) : focusIndex >= 0 ? Math.floor(focusIndex / pageSize) + 1 : 1;
+    const page = Math.min(requested, lastPage);
+    const body: AdminStudioListResponse = {
+      items: filtered.slice((page - 1) * pageSize, page * pageSize),
+      totalCount: filtered.length, unfilteredCount: rows.length, page, pageSize,
+    };
+    return HttpResponse.json(body);
+  };
+}
+
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
 const server = setupServer(
-  http.get("http://localhost/api/v1/studios", () =>
-    HttpResponse.json([STUDIO_ACTIVE, STUDIO_SUSPENDED, STUDIO_TRIALING]),
-  ),
-  http.get("http://localhost/api/v1/platform/subscriptions", () =>
-    HttpResponse.json([SUB_ACTIVE, SUB_TRIALING]),
-  ),
+  fakeList(DEFAULT_STUDIOS, DEFAULT_SUBS),
   http.get("http://localhost/api/v1/billing/plans", () =>
     HttpResponse.json(PLANS),
   ),
@@ -251,8 +313,9 @@ describe("AdminStudioListPage", () => {
 
     await user.type(screen.getByPlaceholderText(/search by name or slug/i), "ink");
 
+    // Server-side search (D08): the result arrives after the debounce and the request.
+    await waitFor(() => expect(screen.queryByText("Suspended Studio")).not.toBeInTheDocument());
     expect(screen.getByText("Ink Soul")).toBeInTheDocument();
-    expect(screen.queryByText("Suspended Studio")).not.toBeInTheDocument();
   });
 
   it("shows 'No studios match your filters' when search has no results", async () => {
@@ -262,7 +325,7 @@ describe("AdminStudioListPage", () => {
 
     await user.type(screen.getByPlaceholderText(/search by name or slug/i), "zzznomatch");
 
-    expect(screen.getByText(/no studios match your filters/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no studios match your filters/i)).toBeInTheDocument();
   });
 
   it("shows Suspend button for active studios", async () => {
@@ -394,14 +457,23 @@ describe("AdminStudioListPage", () => {
     await waitFor(() => expect(extendSpy).toHaveBeenCalledWith({ additionalDays: 7 }));
   });
 
-  it("shows error state when studios fetch fails", async () => {
+  it("shows error state when the list fails, and Retry loads it", async () => {
+    let calls = 0;
+    const ok = fakeListResolver(DEFAULT_STUDIOS, DEFAULT_SUBS);
     server.use(
-      http.get("http://localhost/api/v1/studios", () =>
-        HttpResponse.json({ message: "Server error" }, { status: 500 }),
-      ),
+      http.post("http://localhost/api/v1/platform/studios/search", (info) => {
+        calls += 1;
+        return calls === 1 ? HttpResponse.json({ message: "Server error" }, { status: 500 }) : ok(info);
+      }),
     );
+    const user = userEvent.setup();
     renderPage();
-    expect(await screen.findByText(/failed to load studios/i)).toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/failed to load studios/i);
+    expect(screen.queryByText("Ink Soul")).not.toBeInTheDocument();
+    await user.click(within(alert).getByRole("button", { name: /retry/i }));
+    expect(await screen.findByText("Ink Soul")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows 'In Trial' badge instead of 'Trialing'", async () => {
@@ -480,8 +552,7 @@ describe("AdminStudioListPage", () => {
 
   it("shows 'No studios registered yet' when there are genuinely zero studios (not just filtered out)", async () => {
     server.use(
-      http.get("http://localhost/api/v1/studios", () => HttpResponse.json([])),
-      http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json([])),
+      fakeList([], []),
     );
     renderPage();
     expect(await screen.findByText(/no studios registered yet/i)).toBeInTheDocument();
@@ -566,12 +637,7 @@ describe("AdminStudioListPage", () => {
       cancelAtPeriodEnd: false,
     };
     server.use(
-      http.get("http://localhost/api/v1/studios", () =>
-        HttpResponse.json([STUDIO_NO_PLAN]),
-      ),
-      http.get("http://localhost/api/v1/platform/subscriptions", () =>
-        HttpResponse.json([SUB_NO_PLAN]),
-      ),
+      fakeList([STUDIO_NO_PLAN], [SUB_NO_PLAN]),
     );
     renderPage();
     expect(await screen.findByText("No Plan Studio")).toBeInTheDocument();
@@ -586,11 +652,7 @@ describe("AdminStudioListPage", () => {
       slug: "no-plan-studio-2",
     };
     server.use(
-      http.get("http://localhost/api/v1/studios", () =>
-        HttpResponse.json([STUDIO_NO_PLAN]),
-      ),
-      http.get("http://localhost/api/v1/platform/subscriptions", () =>
-        HttpResponse.json([{
+      fakeList([STUDIO_NO_PLAN], [{
           studioId: "s-noplan2", studioName: "No Plan Studio 2",
           studioSlug: "no-plan-studio-2", subscriptionId: "sub-np2",
           status: "Active", planName: null, trialExpiresAt: "",
@@ -598,7 +660,6 @@ describe("AdminStudioListPage", () => {
           isSuspended: false,
           cancelAtPeriodEnd: false,
         }]),
-      ),
     );
     renderPage();
     await screen.findByText("No Plan Studio 2");
@@ -652,16 +713,11 @@ describe("AdminStudioListPage", () => {
 
   it("Activate button for a Cancelled studio is an outline button, not filled", async () => {
     server.use(
-      http.get("http://localhost/api/v1/studios", () =>
-        HttpResponse.json([STUDIO_ACTIVE]),
-      ),
-      http.get("http://localhost/api/v1/platform/subscriptions", () =>
-        HttpResponse.json([{
+      fakeList([STUDIO_ACTIVE], [{
           ...SUB_ACTIVE,
           status: "Cancelled",
           isSuspended: false,
         }]),
-      ),
     );
     renderPage();
     await screen.findByText("Ink Soul");
@@ -672,8 +728,7 @@ describe("AdminStudioListPage", () => {
 
   it("a studio with no subscription row is not offered Extend trial, and keeps Activate (24 Nov)", async () => {
     server.use(
-      http.get("http://localhost/api/v1/studios", () => HttpResponse.json([STUDIO_ACTIVE])),
-      http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json([])),
+      fakeList([STUDIO_ACTIVE], []),
     );
     renderPage();
     await screen.findByText("Ink Soul");
@@ -693,17 +748,13 @@ describe("AdminStudioListPage", () => {
 
   it("expired trial shows 'Grant Extension (+7 days)' label", async () => {
     server.use(
-      http.get("http://localhost/api/v1/studios", () =>
-        HttpResponse.json([{
+      fakeList([{
           ...STUDIO_ACTIVE,
           id:             "s-expired",
           name:           "Expired Trial Studio",
           slug:           "expired-trial",
           trialExpiresAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
-        }]),
-      ),
-      http.get("http://localhost/api/v1/platform/subscriptions", () =>
-        HttpResponse.json([{
+        }], [{
           ...SUB_ACTIVE,
           studioId:       "s-expired",
           studioName:     "Expired Trial Studio",
@@ -712,7 +763,6 @@ describe("AdminStudioListPage", () => {
           trialExpiresAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
           isSuspended:    false,
         }]),
-      ),
     );
     renderPage();
     await screen.findByText("Expired Trial Studio");
@@ -732,8 +782,7 @@ describe("AdminStudioListPage", () => {
   it("shows pagination controls and correct page count when results exceed page size", async () => {
     const { studios, subs } = makeManyStudios(15);
     server.use(
-      http.get("http://localhost/api/v1/studios", () => HttpResponse.json(studios)),
-      http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json(subs)),
+      fakeList(studios, subs),
     );
     renderPage();
     await screen.findByText("Studio 01");
@@ -745,8 +794,7 @@ describe("AdminStudioListPage", () => {
   it("Previous button is disabled on the first page", async () => {
     const { studios, subs } = makeManyStudios(15);
     server.use(
-      http.get("http://localhost/api/v1/studios", () => HttpResponse.json(studios)),
-      http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json(subs)),
+      fakeList(studios, subs),
     );
     renderPage();
     await screen.findByText("Studio 01");
@@ -757,8 +805,7 @@ describe("AdminStudioListPage", () => {
     const user = userEvent.setup();
     const { studios, subs } = makeManyStudios(15);
     server.use(
-      http.get("http://localhost/api/v1/studios", () => HttpResponse.json(studios)),
-      http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json(subs)),
+      fakeList(studios, subs),
     );
     renderPage();
     await screen.findByText("Studio 01");
@@ -776,8 +823,7 @@ describe("AdminStudioListPage", () => {
     const user = userEvent.setup();
     const { studios, subs } = makeManyStudios(15);
     server.use(
-      http.get("http://localhost/api/v1/studios", () => HttpResponse.json(studios)),
-      http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json(subs)),
+      fakeList(studios, subs),
     );
     renderPage();
     await screen.findByText("Studio 01");
@@ -788,7 +834,8 @@ describe("AdminStudioListPage", () => {
     await user.type(screen.getByPlaceholderText(/search by name or slug/i), "Studio 0");
 
     expect(await screen.findByText("Studio 01")).toBeInTheDocument();
-    expect(screen.queryByText(/page \d+ of \d+/i)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/page \d+ of \d+/i)).not.toBeInTheDocument());
+    expect(screen.getByText("Studio 09")).toBeInTheDocument();
   });
 
   // ── D08: shareable list state ──────────────────────────────────────────────
@@ -797,8 +844,7 @@ describe("AdminStudioListPage", () => {
     function useManyStudios(count: number) {
       const { studios, subs } = makeManyStudios(count);
       server.use(
-        http.get("http://localhost/api/v1/studios", () => HttpResponse.json(studios)),
-        http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json(subs)),
+        fakeList(studios, subs),
       );
     }
 
@@ -861,28 +907,118 @@ describe("AdminStudioListPage", () => {
     });
   });
 
-  describe("subscriptions known or failed (D02)", () => {
-    it("failed subscriptions never read as 'No subscription', and hide the subscription actions", async () => {
-      let calls = 0;
-      server.use(http.get("http://localhost/api/v1/platform/subscriptions", () => {
-        calls += 1;
-        return calls === 1
-          ? HttpResponse.json({ message: "boom" }, { status: 500 })
-          : HttpResponse.json([SUB_ACTIVE, SUB_TRIALING]);
+  describe("subscriptions known or failed (D02, after D08)", () => {
+    it("never shows a half-loaded list: studios and subscriptions are one request, and 'Subscription unknown' is gone", async () => {
+      server.use(http.post("http://localhost/api/v1/platform/studios/search", () =>
+        HttpResponse.json({ message: "boom" }, { status: 500 })));
+      renderPage();
+      expect(await screen.findByRole("alert")).toHaveTextContent(/failed to load studios/i);
+      expect(screen.queryByText("Ink Soul")).not.toBeInTheDocument();
+      expect(screen.queryByText(/subscription unknown/i)).not.toBeInTheDocument();
+      expect(screen.queryAllByText(/^no subscription$/i).filter((el) => el.tagName !== "OPTION")).toHaveLength(0);
+      expect(screen.queryByRole("button", { name: /^activate$/i })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("server paging (D08)", () => {
+    it("asks the server for the filters, the page size and the URL's page, never the search in the page URL", async () => {
+      const user = userEvent.setup();
+      renderPage("?status=Active&plan=Pro&page=2");
+      await waitFor(() => expect(listRequests.length).toBeGreaterThan(0));
+      const first = listRequests[0].searchParams;
+      expect(first.get("status")).toBe("Active");
+      expect(first.get("plan")).toBe("Pro");
+      expect(first.get("page")).toBe("2");
+      expect(first.get("pageSize")).toBe("10");
+      expect(first.has("focus")).toBe(false);
+
+      await user.type(screen.getByLabelText("Search studios by name or slug"), "ink");
+      await waitFor(() => expect(listRequests.at(-1)!.searchParams.get("search")).toBe("ink"));
+      // The search goes to the API, but the page's own URL never carries it (C08), and it returned to page 1.
+      expect(screen.getByTestId("location")).not.toHaveTextContent(/ink|page=/);
+      expect(listRequests.at(-1)!.searchParams.has("page")).toBe(false);
+    });
+
+    it("debounces the search: typing a word is one search request, not one per keystroke", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText("Ink Soul");
+      await user.type(screen.getByLabelText("Search studios by name or slug"), "trialing");
+      await waitFor(() => expect(listRequests.at(-1)!.searchParams.get("search")).toBe("trialing"));
+      const searched = listRequests.filter((u) => u.searchParams.has("search")).map((u) => u.searchParams.get("search"));
+      expect(searched).toEqual(["trialing"]);
+      expect(await screen.findByText("Trialing Studio")).toBeInTheDocument();
+      expect(screen.queryByText("Ink Soul")).not.toBeInTheDocument();
+    });
+
+    it("Back from a studio lands on the page the server says holds it, highlighted (focus, no page)", async () => {
+      const { studios, subs } = makeManyStudios(25);
+      server.use(fakeList(studios, subs));
+      renderPage("?status=Active&focus=m17");
+      expect(await screen.findByText("Page 2 of 3")).toBeInTheDocument();
+      const sent = listRequests[0].searchParams;
+      expect(sent.get("focus")).toBe("m17");
+      expect(sent.has("page")).toBe(false);
+      const row = document.querySelector<HTMLElement>('[data-studio-id="m17"]');
+      expect(row).not.toBeNull();
+      expect(row!.className).toContain("ring-2");
+    });
+
+    it("a quick view link asks the server for that status and shows only its studios", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText("Ink Soul");
+      await user.click(within(screen.getByRole("navigation", { name: "Quick views" })).getByRole("link", { name: "Suspended" }));
+      expect(await screen.findByText("Suspended Studio")).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText("Ink Soul")).not.toBeInTheDocument());
+      expect(listRequests.at(-1)!.searchParams.get("status")).toBe("Suspended");
+      expect(screen.getByTestId("location")).toHaveTextContent("status=Suspended");
+    });
+
+    it("the header counts the matches against every studio, from the server's totals", async () => {
+      renderPage("?status=Suspended");
+      expect(await screen.findByText("1 of 3")).toBeInTheDocument();
+    });
+
+    it("suspend flips the row at once (optimistic), then refetches the list for its new place", async () => {
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      server.use(http.patch("http://localhost/api/v1/studios/s1/suspend", async () => {
+        await gate;
+        return new HttpResponse(null, { status: 204 });
       }));
       const user = userEvent.setup();
       renderPage();
+      await screen.findByText("Ink Soul");
+      // The patched row moves to the Suspended group, so React mounts it afresh: always re-query it.
+      const row = () => document.querySelector<HTMLElement>('[data-studio-id="s1"]')!;
+      const before = listRequests.length;
+      await user.click(within(row()).getByRole("button", { name: /^suspend$/i }));
+      await user.click(within(row()).getByRole("button", { name: /yes/i }));
+      // Before the server answers, the row already reads Suspended, in the Suspended group.
+      await waitFor(() => expect(within(row()).getByText("Suspended")).toBeInTheDocument());
+      expect(listRequests.length).toBe(before);
+      release();
+      await waitFor(() => expect(listRequests.length).toBeGreaterThan(before));
+    });
 
-      const banner = await screen.findByRole("alert");
-      expect(banner).toHaveTextContent(/subscription statuses couldn't be loaded/i);
-      const row = (await screen.findByText("Ink Soul")).closest("[data-studio-id]") as HTMLElement;
-      expect(within(row).getByText("Subscription unknown")).toBeInTheDocument();
-      expect(screen.queryAllByText(/^no subscription$/i).filter((el) => el.tagName !== "OPTION")).toHaveLength(0);
-      expect(within(row).queryByRole("button", { name: /^activate$/i })).not.toBeInTheDocument();
-      expect(within(row).queryByRole("button", { name: /cancel subscription/i })).not.toBeInTheDocument();
-
-      await user.click(within(banner).getByRole("button", { name: /retry/i }));
-      await waitFor(() => expect(screen.queryByText("Subscription unknown")).not.toBeInTheDocument());
+    it("a failed suspend puts the row back as it was (undo)", async () => {
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      server.use(http.patch("http://localhost/api/v1/studios/s1/suspend", async () => {
+        await gate;
+        return HttpResponse.json({ message: "No." }, { status: 422 });
+      }));
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText("Ink Soul");
+      const row = () => document.querySelector<HTMLElement>('[data-studio-id="s1"]')!;
+      await user.click(within(row()).getByRole("button", { name: /^suspend$/i }));
+      await user.click(within(row()).getByRole("button", { name: /yes/i }));
+      await waitFor(() => expect(within(row()).getByText("Suspended")).toBeInTheDocument());
+      release();
+      await waitFor(() => expect(within(row()).getByText("Active")).toBeInTheDocument());
+      expect(within(row()).queryByText("Suspended")).not.toBeInTheDocument();
     });
   });
 });

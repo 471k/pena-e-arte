@@ -26,6 +26,46 @@ export type SubscriptionStatus =
   | "GracePeriod"
   | "NoSubscription";
 
+/**
+ * One row of the platform admin's studio list (D08, server-paged): the seven studio fields and the five
+ * subscription fields the row renders, nothing else. `subscriptionStatus` is "NoSubscription" when the studio has
+ * no subscription row; suspension is `isActive`, and the page shows "Suspended" from it whatever the status says.
+ */
+export interface AdminStudioListItem {
+  id:                         string;
+  name:                       string;
+  slug:                       string;
+  city:                       string;
+  createdAt:                  string;
+  trialExpiresAt:             string;
+  isActive:                   boolean;
+  subscriptionStatus:         string;
+  planName:                   string | null;
+  subscriptionTrialExpiresAt: string | null;
+  currentPeriodEnd:           string | null;
+  cancelAtPeriodEnd:          boolean;
+}
+
+/** One page of the admin studio list. `page` is the page actually served (clamped, or the focused studio's). */
+export interface AdminStudioListResponse {
+  items:           AdminStudioListItem[];
+  totalCount:      number;
+  unfilteredCount: number;
+  page:            number;
+  pageSize:        number;
+}
+
+/** The list's server parameters. Status is the EFFECTIVE status ("Suspended" for an inactive studio). */
+export interface AdminStudioListParams {
+  search?:   string;
+  status?:   string;
+  plan?:     string;
+  sort?:     "status" | "name";
+  page?:     number;
+  pageSize?: number;
+  focus?:    string;
+}
+
 /** One studio as a platform-admin dropdown option (D08): never the wide studio row. */
 export interface PlatformStudioOption {
   id:       string;
