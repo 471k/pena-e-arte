@@ -11,7 +11,6 @@ public record ResendArtistInviteCommand(Guid Id) : IRequest;
 
 public class ResendArtistInviteHandler(
     IAppDbContext db,
-    ICurrentTenant tenant,
     IJobScheduler scheduler,
     IIdentityService identity)
     : IRequestHandler<ResendArtistInviteCommand>
@@ -33,6 +32,6 @@ public class ResendArtistInviteHandler(
                     "This artist profile belongs to the studio owner's own account — there is no invite to resend.");
         }
 
-        scheduler.EnqueueArtistInvite(artist.Email, artist.FirstName, tenant.StudioId);
+        scheduler.EnqueueArtistInvite(artist.Id);
     }
 }

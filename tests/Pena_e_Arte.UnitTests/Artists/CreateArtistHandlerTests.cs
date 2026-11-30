@@ -1,5 +1,6 @@
 using FluentAssertions;
 using NSubstitute;
+using NSubstitute.Core;
 using Pena_e_Arte.Application.Artists.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -185,7 +186,7 @@ public class CreateArtistHandlerTests
 
         try { await CreateSut().Handle(new CreateArtistCommand(new("New", "Artist", email, null)), default); } catch { }
 
-        _scheduler.DidNotReceiveWithAnyArgs().EnqueueArtistInvite(default!, default!, default);
+        _scheduler.DidNotReceiveWithAnyArgs().EnqueueArtistInvite(default);
     }
 
     [Fact]
@@ -311,9 +312,9 @@ public class CreateArtistHandlerTests
         _identity.GetTenantIdsAsync(freedUserId, Arg.Any<CancellationToken>())
             .Returns(new List<Guid>());
 
-        await CreateSut().Handle(new CreateArtistCommand(new("Rejoined", "Artist", email, null)), default);
+        ArtistResponse result = await CreateSut().Handle(new CreateArtistCommand(new("Rejoined", "Artist", email, null)), default);
 
-        _scheduler.Received(1).EnqueueArtistInvite(email, "Rejoined", _studioId, true);
+        _scheduler.Received(1).EnqueueArtistInvite(result.Id, true);
     }
 
     [Fact]
@@ -321,8 +322,25 @@ public class CreateArtistHandlerTests
     {
         CreateArtistRequest req = new("Rui", "Tavares", "rui@studio.com", null);
 
-        await CreateSut().Handle(new CreateArtistCommand(req), default);
+        ArtistResponse result = await CreateSut().Handle(new CreateArtistCommand(req), default);
 
-        _scheduler.Received(1).EnqueueArtistInvite("rui@studio.com", "Rui", _studioId, false);
+        _scheduler.Received(1).EnqueueArtistInvite(result.Id, false);
+    }
+
+    [Fact]
+    public async Task Handle_EmojiInFirstName_SavesTheArtist_AndPassesNoTypedTextToTheScheduler()
+    {
+        // The hangfire_ tables are 3-byte utf8: before 30 Nov 2026 this name reached job storage, the enqueue
+        // threw after the save, and no invite was queued. Checked on the recorded call, not the signature, so a
+        // string parameter added back later fails here.
+        CreateArtistRequest req = new("Ana 🌸", "Lima", "ana@studio.com", null);
+
+        ArtistResponse result = await CreateSut().Handle(new CreateArtistCommand(req), default);
+
+        _db.Artists.Should().ContainSingle(a => a.Id == result.Id && a.FirstName == "Ana 🌸");
+        ICall call = _scheduler.ReceivedCalls()
+            .Single(c => c.GetMethodInfo().Name == nameof(IJobScheduler.EnqueueArtistInvite));
+        call.GetArguments().Should().NotContain(a => a is string, "only ids and flags may reach job storage");
+        call.GetArguments()[0].Should().Be(result.Id);
     }
 }
