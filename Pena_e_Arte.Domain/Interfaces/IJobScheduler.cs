@@ -16,8 +16,10 @@ public interface IJobScheduler
     /// working login credentials (a previously-removed artist being added to a new studio) —
     /// the email copy differs from a brand-new account's "set your password" invite since the
     /// recipient does not need to set anything to already be able to sign in.
+    /// Ids only, never typed text: the hangfire_ tables are 3-byte utf8, so a name with an emoji
+    /// cannot be stored as a job argument. The job reads the name, address and studio itself.
     /// </summary>
-    void EnqueueArtistInvite(string email, string firstName, Guid studioId, bool isRejoiningArtist = false);
+    void EnqueueArtistInvite(Guid artistId, bool isRejoiningArtist = false);
 
     string ScheduleManualReminder(Guid manualReminderId, DateTimeOffset sendAt);
     void CancelJob(string jobId);

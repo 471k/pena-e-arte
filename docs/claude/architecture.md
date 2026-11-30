@@ -1224,6 +1224,7 @@ Never add a new one without updating this table and the Decisions Log.
 | 55 | `StoredObjectReferenceReader.ReadAsync` (`PortfolioImage`, `TattooRecord`, `DesignRevision`, `AppointmentAttachment`, `IntakeForm`, `ConsentForm`, `Artist`, and since 24 Nov `BookingDraftAttachment`, source 12) | Cross-tenant, platform-wide read of the stored-object reference columns (Phase 0 table) for `OrphanedObjectSweepJob`, a Hangfire job with no tenant: under the filter every object would look unreferenced. **Deliberately WITHOUT `DeletedAt == null`**, the stated exception to the 14 Nov rule: a soft-deleted row still points at its object and can be restored, so it must protect it (same choice as `GuestPendingUploadCleanupJob`). Mitigation: projects the URL columns only, returns a set of object keys, nothing per row; never reaches an endpoint; proved on real MySQL under job conditions (`StoredObjectReferenceReaderIntegrationTests`) | Hangfire job (no caller) |
 | 56 | `BookingDraftExpiryJob.RunAsync` (`BookingDraft`, `BookingDraftAttachment`) | Cross-tenant delete of booking drafts past their seven days (S04, Phi's decision) by a Hangfire job with no tenant: under the filter it would find nothing and drafts would outlive their promised life. Mitigation: one predicate (`ExpiresAt <= now`), deletes only, returns a count; never reaches an endpoint | Hangfire job (no caller) |
 | 57 | `ClientDataErasure.ExecuteAsync` (`BookingDraft`, `BookingDraftAttachment`) | Erasure deletes the person's saved booking drafts at once in **every** studio, the same fan-out as the consent forms and profiles above it (Phi's decision: erasure deletes drafts immediately). Mitigation: scoped by the erased login's `UserId`, deletes only; reached only through the two existing erasure commands (OwnerOnly for a studio's client, ClientOnly for one's own) | OwnerOnly / ClientOnly |
+| 58 | `SendArtistInviteJob.SendAsync(Guid artistId, …)` (`Artist`) | The invite job takes only the artist id (the `hangfire_` tables are 3-byte utf8, so a typed name with an emoji could not be stored as a job argument) and reads the address, first name and studio from the row. A Hangfire job has no tenant, so the `Artist` filter would match nothing. Mitigation: a single row by primary key; `DeletedAt == null` restored as an explicit predicate, because dropping the filter drops its soft-delete half too (an artist removed between enqueue and run is not invited); projects three fields; nothing is returned to a caller. The job's studio-name read stays under #36 | Hangfire job (no caller) |
 
 Entries #27–#38 were added 2026-07-20 during the Final self-review checklist pass of
 the full-app master audit — they were all pre-existing, legitimate `IgnoreQueryFilters()`
@@ -8545,3 +8546,32 @@ was not forced by load, and nobody reading this should conclude the list was slo
 - **If it fires on this route:** the agreed next step is to project and page it the way D08 did the studio
   list. Until then it stays unbounded by design, and that is not a TODO.
 - **Help-sync:** none. An alert rule is invisible to every role.
+
+## The artist invite is enqueued by id, not by name and email (Phi, 30 Nov) — 2026-11-30
+
+- **The defect (pre-existing):** the `hangfire_` tables are `utf8` (3-byte) by the `AddHangfireSchema` migration,
+  so a job argument containing an emoji cannot be stored (found during the MySqlConnector pin, entry above).
+  `EnqueueArtistInvite(email, firstName, studioId, rejoining)` was the only `IJobScheduler` method taking text a
+  user typed. `CreateArtistCommand` saves the artist before it enqueues, so an owner adding "Ana 🌸" got the artist
+  in the list, an error, no queued invite, and a Resend that failed the same way every time.
+- **Decision (Phi, 30 Nov, option (a) of three):** pass the artist id. `EnqueueArtistInvite(Guid artistId, bool
+  isRejoiningArtist)`; `SendArtistInviteJob` reads the email, first name and studio from the artist row, so a Guid
+  and a bool are all that reach job storage. It also takes the address and name out of `hangfire_job.Arguments`.
+- **Why not (b), migrating the `hangfire_` tables to utf8mb4:** a schema change to a third-party library's tables
+  to carry data that never needed to be there. The id-based call removes the failure by construction.
+- **The read:** `IgnoreQueryFilters()` usage #58, with `DeletedAt == null` restored explicitly. A missing or
+  removed artist logs a warning with the artist id only and returns, never throws: a missing row never succeeds on
+  retry, and Hangfire's retries are for send failures, which still propagate.
+- **The old signature stays, for now:** `SendAsync(string, string, Guid, bool, CancellationToken)` remains as a
+  pass-through so invites already in `hangfire_job` at deploy time (queued, or waiting on a retry) still bind;
+  Hangfire resolves a stored job by method name and parameter types and fails it outright if none matches.
+  Nothing enqueues it. Delete it once no job with that signature is left.
+- **Known limitation, kept:** the `hangfire_` tables are still 3-byte utf8. Any future job that needs free text as
+  an argument must either pass an id instead or do the utf8mb4 migration first.
+- **Tests:** `SendArtistInviteJobTests` (real MySQL, no tenant: emoji name sends, soft-deleted and missing artists
+  are not sent, send failures propagate, the old signature still sends); handler tests assert no string reaches the
+  scheduler; `ArtistInviteHangfireStorageIntegrationTests` creates an emoji-named artist through the real handler
+  and `JobScheduler` into real Hangfire MySQL storage on a migrated database and runs the stored job on a real
+  server. Mutation-checked: putting the typed name back into the job arguments fails it with the original
+  "Incorrect string value ... for column 'InvocationData'".
+- **Help-sync:** none. Help already says adding an artist sends an invite; this restores that behaviour.

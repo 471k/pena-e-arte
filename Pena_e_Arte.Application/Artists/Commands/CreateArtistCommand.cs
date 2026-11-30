@@ -114,8 +114,9 @@ public class CreateArtistHandler(
         // this studio reflects this new artist immediately instead of up to 30s later.
         await planLimits.InvalidateUsageCacheAsync(QuotaType.Artists, ct);
 
-        // Fire-and-forget via Hangfire so the HTTP response returns immediately
-        scheduler.EnqueueArtistInvite(req.Email, req.FirstName, tenant.StudioId, isFreedArtist);
+        // Fire-and-forget via Hangfire so the HTTP response returns immediately. By id: the job reads
+        // the name and address from the row saved above, so no typed text reaches job storage.
+        scheduler.EnqueueArtistInvite(artist.Id, isFreedArtist);
 
         return Map(artist);
     }

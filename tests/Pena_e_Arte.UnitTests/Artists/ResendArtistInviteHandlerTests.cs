@@ -1,5 +1,6 @@
 using FluentAssertions;
 using NSubstitute;
+using NSubstitute.Core;
 using Pena_e_Arte.Application.Artists.Commands;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
@@ -11,17 +12,11 @@ namespace Pena_e_Arte.UnitTests.Artists;
 public class ResendArtistInviteHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
-    private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
     private readonly IJobScheduler _scheduler = Substitute.For<IJobScheduler>();
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    public ResendArtistInviteHandlerTests()
-    {
-        _tenant.StudioId.Returns(_studioId);
-    }
-
-    private ResendArtistInviteHandler CreateSut() => new(_db, _tenant, _scheduler, _identity);
+    private ResendArtistInviteHandler CreateSut() => new(_db, _scheduler, _identity);
 
     private async Task<Artist> SeedArtist(string email, string firstName = "Rui")
     {
@@ -32,13 +27,28 @@ public class ResendArtistInviteHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExistingArtist_EnqueuesInviteForArtistEmail()
+    public async Task Handle_ExistingArtist_EnqueuesInviteByArtistId()
     {
         Artist artist = await SeedArtist("rui@studio.com");
 
         await CreateSut().Handle(new ResendArtistInviteCommand(artist.Id), default);
 
-        _scheduler.Received(1).EnqueueArtistInvite("rui@studio.com", "Rui", _studioId);
+        _scheduler.Received(1).EnqueueArtistInvite(artist.Id);
+    }
+
+    [Fact]
+    public async Task Handle_EmojiInFirstName_PassesNoTypedTextToTheScheduler()
+    {
+        // The hangfire_ tables are 3-byte utf8: a name like this one cannot be stored as a job argument.
+        // Checked on the recorded call, not the signature, so a string parameter added back later fails here.
+        Artist artist = await SeedArtist("ana@studio.com", firstName: "Ana 🌸");
+
+        await CreateSut().Handle(new ResendArtistInviteCommand(artist.Id), default);
+
+        ICall call = _scheduler.ReceivedCalls()
+            .Single(c => c.GetMethodInfo().Name == nameof(IJobScheduler.EnqueueArtistInvite));
+        call.GetArguments().Should().NotContain(a => a is string, "only ids and flags may reach job storage");
+        call.GetArguments()[0].Should().Be(artist.Id);
     }
 
     [Fact]
@@ -54,7 +64,7 @@ public class ResendArtistInviteHandlerTests
     {
         try { await CreateSut().Handle(new ResendArtistInviteCommand(Guid.NewGuid()), default); } catch { }
 
-        _scheduler.DidNotReceiveWithAnyArgs().EnqueueArtistInvite(default!, default!, default);
+        _scheduler.DidNotReceiveWithAnyArgs().EnqueueArtistInvite(default);
     }
 
     [Fact]
@@ -98,7 +108,7 @@ public class ResendArtistInviteHandlerTests
 
         try { await CreateSut().Handle(new ResendArtistInviteCommand(artist.Id), default); } catch { }
 
-        _scheduler.DidNotReceiveWithAnyArgs().EnqueueArtistInvite(default!, default!, default);
+        _scheduler.DidNotReceiveWithAnyArgs().EnqueueArtistInvite(default);
     }
 
     [Fact]
@@ -120,6 +130,6 @@ public class ResendArtistInviteHandlerTests
 
         await CreateSut().Handle(new ResendArtistInviteCommand(artist.Id), default);
 
-        _scheduler.Received(1).EnqueueArtistInvite("artist@studio.com", "Rui", _studioId);
+        _scheduler.Received(1).EnqueueArtistInvite(artist.Id);
     }
 }
