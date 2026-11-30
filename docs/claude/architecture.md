@@ -8499,3 +8499,24 @@ was not forced by load, and nobody reading this should conclude the list was slo
   - `GET /api/v1/platform/studios/options` (#498): `{ id, name, isActive }` for every studio. It is
     unbounded by design: a dropdown needs every choice, and three fields stay small.
 - **Help-sync:** none. No user-visible surface changed.
+
+## `plan-usage-report` is watched by the admin latency alert, renamed to match (Phi, 30 Nov) — 2026-11-30
+
+- **Decision (Phi, 30 Nov):** watch `GET /api/v1/platform/plan-usage-report` now and page it later only if the
+  alert fires. The entry above names it as the heaviest unbounded read left (every studio as a full entity with
+  its subscription and plan, `IgnoreQueryFilters()` #25, not paged or projected) and notes that no alert
+  watched it.
+- **What changed:** the `admin-list-p95-slow` rule in `k8s/observability/grafana-alerting-configmap.yaml` now
+  matches `/api/v1/platform/plan-usage-report` in both `expr` legs, beside `/api/v1/platform/studios/search`
+  and `/api/v1/platform/subscriptions/?`. The template is the one Prometheus emits: checked against the live
+  series on 30 Nov, it is `/api/v1/platform/plan-usage-report` (GET, production, no trailing slash), as the
+  source implies (`group.MapGet("plan-usage-report", ...)` under `/api/v1/platform`).
+- **Renamed:** the title is now "Admin platform reads are slow" (was "Admin studio list is slow"). It watches
+  three admin reads, two of them unbounded, and a title that hides its scope is how the stale comment fixed in
+  #500 came about. The uid stays, so Grafana updates the rule in place. Comment, annotation and
+  `docs/infra/alerting-runbook.md` (table row and "what to do" item 6) say the same thing.
+- **Unchanged:** the 1 s p95 threshold, the 1-hour range, the at-least-3-requests condition, warning severity,
+  production only, and every other rule.
+- **If it fires on this route:** the agreed next step is to project and page it the way D08 did the studio
+  list. Until then it stays unbounded by design, and that is not a TODO.
+- **Help-sync:** none. An alert rule is invisible to every role.
