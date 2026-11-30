@@ -423,8 +423,8 @@ jobs:
             --from-literal=Social__StateSigningKey="${{ secrets.STAGING_SOCIAL_STATE_SIGNING_KEY }}" \
             --from-literal=Google__ClientId="${{ secrets.VITE_GOOGLE_CLIENT_ID }}" \
             --from-literal=Apple__ClientId="${{ secrets.VITE_APPLE_CLIENT_ID }}" \
-            --from-literal=Hangfire__DashboardUsername="${{ secrets.HANGFIRE_DASHBOARD_USERNAME }}" \
-            --from-literal=Hangfire__DashboardPassword="${{ secrets.HANGFIRE_DASHBOARD_PASSWORD }}" \
+            --from-literal=Hangfire__DashboardUsername="${{ secrets.STAGING_HANGFIRE_DASHBOARD_USERNAME }}" \
+            --from-literal=Hangfire__DashboardPassword="${{ secrets.STAGING_HANGFIRE_DASHBOARD_PASSWORD }}" \
             --from-literal=ForwardedHeaders__TrustedProxyCidr="${{ secrets.FORWARDED_HEADERS_TRUSTED_PROXY_CIDR }}" \
             --from-literal=GeoIpUpdate__AccountId="${{ secrets.MAXMIND_ACCOUNT_ID }}" \
             --from-literal=GeoIpUpdate__LicenseKey="${{ secrets.MAXMIND_LICENSE_KEY }}" \
