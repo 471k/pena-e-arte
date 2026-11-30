@@ -8500,6 +8500,31 @@ was not forced by load, and nobody reading this should conclude the list was slo
     unbounded by design: a dropdown needs every choice, and three fields stay small.
 - **Help-sync:** none. No user-visible surface changed.
 
+## MySqlConnector pinned to 2.6.1: a prerequisite, not a patched vulnerability (Phi, 30 Nov) — 2026-11-30
+
+- **Decision (Phi, 30 Nov):** pin it now. One direct `<PackageReference Include="MySqlConnector" Version="2.6.1" />`
+  in `Pena_e_Arte.Infrastructure.csproj`, beside the other database packages. Phi's package-change OK covered
+  this one package.
+- **Not a vulnerability fix.** GHSA-473q-m89c-ghf8 (MySqlConnector 2.4.0) only bites with `SslMode=VerifyCA` or
+  `VerifyFull` and no `SslCa`. Production and staging run `SslMode=Required` (read from the live secrets on
+  29-30 Nov), so it was not reachable. The pin is hygiene and the **prerequisite for hardening `SslMode` to
+  `VerifyCA` later**, which would otherwise walk straight into the advisory.
+- **Two routes in, both resolve 2.6.1:** `Pomelo.EntityFrameworkCore.MySql` 9.0.0 (`>= 2.4.0`) and
+  `Hangfire.MySqlStorage` 2.0.3 (`>= 1.0.0`, no upper bound). Both resolved 2.4.0 before. Nothing else in the
+  solution references the connector (`Testcontainers.MySql` does not).
+- **Checked four ways:** full backend suite; every migration applied from an empty database (a MySQL 8.4 with
+  `sql_require_primary_key=ON`, as on DigitalOcean); Hangfire start-up on the production storage options (server
+  registration, 21 recurring jobs, a job through Enqueued -> Processing -> Succeeded in the real app); charset
+  round trips. New `MySqlConnectorPinIntegrationTests` keeps the migrations, connector-version, Hangfire and
+  charset checks in CI.
+- **Found while testing, pre-existing, not changed:** the `hangfire_` tables are `utf8` (3-byte,
+  `utf8mb3_general_ci`) by the `AddHangfireSchema` migration's design, so a job argument containing an emoji is
+  rejected on enqueue ("Incorrect string value ... for column 'InvocationData'"). Same on 2.4.0 and 2.6.1. The
+  app's own tables are utf8mb4 and round-trip emoji fine.
+- **Not touched:** connection handling (the connection-reset fix is Desktop's spec, before launch), every other
+  package, and the Dependabot branches.
+- **Help-sync:** none. No user-visible surface changed.
+
 ## `plan-usage-report` is watched by the admin latency alert, renamed to match (Phi, 30 Nov) — 2026-11-30
 
 - **Decision (Phi, 30 Nov):** watch `GET /api/v1/platform/plan-usage-report` now and page it later only if the
