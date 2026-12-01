@@ -8575,3 +8575,54 @@ was not forced by load, and nobody reading this should conclude the list was slo
   server. Mutation-checked: putting the typed name back into the job arguments fails it with the original
   "Incorrect string value ... for column 'InvocationData'".
 - **Help-sync:** none. Help already says adding an artist sends an invite; this restores that behaviour.
+
+## `staging_user` narrowed to its own schema on the shared cluster (Phi, 30 Nov) — 2026-12-01
+
+- **Before:** `staging_user` was created in the DigitalOcean console, so it carried the same grant set as `doadmin`:
+  `SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, RELOAD, PROCESS, REFERENCES, INDEX, ALTER, SHOW DATABASES, CREATE
+  TEMPORARY TABLES, LOCK TABLES, EXECUTE, REPLICATION SLAVE, REPLICATION CLIENT, CREATE VIEW, SHOW VIEW, CREATE
+  ROUTINE, ALTER ROUTINE, CREATE USER, EVENT, TRIGGER, CREATE ROLE, DROP ROLE ON *.* WITH GRANT OPTION`, plus
+  `REPLICATION_APPLIER, ROLE_ADMIN ON *.* WITH GRANT OPTION`, and partial revokes of the write rights on `mysql.*`,
+  `sys.*` and `metrics_user_telegraf.*`. So the staging credential in the staging namespace could read, change and
+  drop `pena_e_arte_prod`, and could create users. Found in the connection-scope Phase 0 (30 Nov).
+- **Decision (Phi, 30 Nov 19:50, late form):** revoke and re-grant, on staging only.
+- **After (1 Dec, 00:12 UTC, as `doadmin`):** `REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'staging_user'@'%'`, then
+  `GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, ALTER, INDEX, REFERENCES, CREATE ROUTINE, ALTER ROUTINE,
+  EXECUTE ON pena_e_arte_staging.* TO 'staging_user'@'%'`. `SHOW GRANTS` now reads `USAGE ON *.*` plus that one
+  line. No `GRANT OPTION`, no `CREATE USER`, nothing global.
+- **Why those rights and no others:** data rights for the app and Hangfire; `CREATE`/`DROP`/`ALTER`/`INDEX`/
+  `REFERENCES` for migrations (foreign keys need `REFERENCES`); the routine rights because one migration
+  (`20260629000001_DropArtistUniqueConstraints`) creates, calls and drops a procedure, and Pomelo uses temporary
+  procedures for some primary-key changes. Temporary tables, `LOCK TABLES`, views, events and triggers are not
+  granted: nothing in the app, the migrations or `Hangfire.MySqlStorage` 2.0.3 uses them (the library's SQL
+  strings were scanned).
+- **What was checked before the revoke:** CI and the nightly clock sweep use their own `mysql:8.4` container, never
+  the cluster. CD only writes `STAGING_DB_CONNECTION_STRING` into the namespace secret. The staging migration Job
+  runs `MigrateAsync` with the API image and the same secret, inside its own schema. The only other pod reading
+  `tattooos-api-secrets` in `tattooos-staging` is the geoip cron job, which reads the MaxMind keys only. The one
+  consumer that needed more was Code's own diagnostic route (`sq.sh`), which read `performance_schema` digests
+  and the full process list. Server-wide diagnostics now run as `doadmin` instead (same pod pattern, prod
+  namespace). `staging_user` was not widened for them, because `performance_schema` samples carry production
+  query text.
+- **Proof it works:** the staging API was restarted after the change, because MySQL leaves global privileges in
+  place on connections that are already open. Then `/health/live`, `/health/ready` and `/health` returned 200. The
+  staging migration Job re-ran with the deployed image (`5d8247b1`), migrated (nothing pending), seeded and
+  registered recurring jobs. A probe as `staging_user` created a table with a foreign key, altered it, indexed
+  it, wrote to it, created, called and dropped a procedure, and dropped the table. Hangfire job 15420 ran to
+  `Succeeded` at 00:15:02 UTC on the new pod.
+- **Proof it is closed (the negative test):** as `staging_user`, on a fresh connection,
+  `SELECT COUNT(*) FROM pena_e_arte_prod.__EFMigrationsHistory` now fails with
+  `ERROR 1142 (42000): SELECT command denied to user 'staging_user'@'49.13.66.15' for table '__EFMigrationsHistory'`,
+  where the same query had returned a count of 112 one minute before the change. `USE pena_e_arte_prod` fails with `ERROR 1044 (42000):
+  Access denied for user 'staging_user'@'%' to database 'pena_e_arte_prod'`. `SHOW DATABASES` lists only
+  `information_schema`, `pena_e_arte_staging` and `performance_schema`.
+- **Undo (as `doadmin`):** `REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'staging_user'@'%'`, re-issue the two global
+  `GRANT ... ON *.* ... WITH GRANT OPTION` lines above, then the three partial `REVOKE INSERT, UPDATE, DELETE,
+  CREATE, DROP, REFERENCES, INDEX, ALTER, CREATE TEMPORARY TABLES, LOCK TABLES, EXECUTE, CREATE VIEW, SHOW VIEW,
+  CREATE ROUTINE, ALTER ROUTINE, EVENT, TRIGGER ON <schema>.*` for `mysql`, `sys` and `metrics_user_telegraf`. The
+  verbatim `SHOW GRANTS` from before is in `claude-shared/handoffs/code-report-grants-and-pool-caps-2026-11-30.md`.
+- **Not fixed here:** production still connects as `doadmin`, which holds every right above, including over
+  `pena_e_arte_staging`. The permanent fix is still to split staging onto its own cluster (database-hosting TODO,
+  item 1). Until then, this re-grant is the isolation. If staging_user is ever re-created or reset in the
+  DigitalOcean console, check `SHOW GRANTS` again.
+- **Help-sync:** none. Nothing a user sees changes.
