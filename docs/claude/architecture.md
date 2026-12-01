@@ -8689,3 +8689,37 @@ was not forced by load, and nobody reading this should conclude the list was slo
   Mutation-checked: a prod app cap of 30 fails the budget test (189 of 151), and a Hangfire cap of 8 fails the
   integration test.
 - **Help-sync:** none. Nothing a user sees changes.
+## One database connection per marked handler (Phi, 30 Nov, option ii) — 2026-12-01
+
+- **The cost being cut:** EF Core opens and closes the connection per query, and MySqlConnector resets a pooled
+  connection on every open (one round trip Hetzner to DigitalOcean, ~5.5 ms, plus a pipelined `SET NAMES`). The
+  public studio page runs 6 queries, so it paid that 6 times. On 30 Nov the server median was 76 ms, ~33 ms of it
+  handshakes. Re-measured on 1 Dec before this change: 80.8 ms median, p90 103.9 ms, exactly 6 app statements per
+  call (30 calls, staging, Loki `Elapsed`).
+- **Phase 0, the ceiling (answered by "Every connection pool has a real cap", above):** every pool now has a cap, and
+  both environments at their worst moment fit in 138 of `max_connections` 151. Holding one connection per marked
+  request does not raise that bound: a request still uses at most one connection at a time, and holds it for one
+  handshake plus its queries instead of six handshakes plus its queries.
+- **What it is:** `OneConnectionBehavior` (MediatR, registered last, so it wraps only the handler) opens the request's
+  `AppDbContext` connection before the handler and closes it afterwards, through `IAppDbConnectionScope`
+  (Application) / `AppDbConnectionScope` (Infrastructure, `Database.OpenConnectionAsync` / `CloseConnectionAsync`). It
+  opens only a closed connection and closes only what it opened, so a transaction or an outer hold is untouched. It
+  closes in a `finally` (`await using`), starts no transaction and changes none, and does nothing for an unmarked
+  request.
+- **Opt-in, never global:** only requests that implement `IHoldsOneConnection` get it. A handler that makes an
+  external call (payment provider, email or SMS, R2/S3, any HTTP call) would hold a pool slot for the whole of that
+  call. With a marker, the list below shows at a glance that no marked handler does. **Standing rule: never mark a
+  handler that makes an external call.**
+- **Marked requests:**
+  - `GetPublicStudioQuery`: six reads (studio by slug, artists with portfolio, artist review totals, studio review
+    total, social links, hours). No external call. It is the page a prospective client lands on from a link.
+- **Not touched:** the connection string, `Connection Reset`, `SslMode`, `IAppDbContextFactory` /
+  `AppDbContextRuntimeFactory` (its scopes have their own contexts, so a hold never reaches them), and the three
+  existing behaviours.
+- **Tests:** `OneConnectionBehaviorTests` (holds around the handler and releases after; releases when the handler
+  throws; no-op without the marker; passes the token). `OneConnectionPerHandlerIntegrationTests` on real MySQL: opens
+  a closed connection and closes it; leaves a connection it did not open open; does not disturb a transaction; the
+  marked public studio query returns the same response on **1** opened connection against **6** without the
+  behaviour, and the connection is closed afterwards; closed after a handler that throws. Mutation-checked: unmarking
+  the query fails the 1-open assertion (6), and a no-op close fails three tests.
+- **Help-sync:** none. Same pages, same data, sooner. Nothing a user sees, does or is told changes.

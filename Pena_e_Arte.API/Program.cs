@@ -38,6 +38,8 @@ try
     builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
     builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(PlanLimitBehavior<,>));
     builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
+    // Last, so it wraps only the handler: one open connection for requests marked IHoldsOneConnection.
+    builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(OneConnectionBehavior<,>));
 
     builder.Services.AddApiAuthentication(builder.Configuration);
     builder.Services.AddApiAuthorization();
