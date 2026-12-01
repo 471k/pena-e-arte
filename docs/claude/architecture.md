@@ -8304,8 +8304,11 @@ Supersedes the booth-rent half of the 2026-11-24 entry above ("booth rent's date
 - **Assets:** 45 files copied byte for byte from the package's `deployment-map.json`: the 36 mark and lockup SVGs,
   `favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, the two `any` and two maskable manifest icons,
   `public/og-image.png` and its committed source `frontend/brand-assets/after-hours-1.0.0/link-preview.png`. The
-  map's 46th entry, `engraved-master.png`, is marked optional and was not copied. Every destination's SHA-256
-  equals the map's, in the working copy and in the committed blob (table in the implementation report).
+  map's 46th entry, `engraved-master.png`, is marked optional and was not copied. At integration every
+  destination's SHA-256 equaled the map's, in the working copy and in the committed blob (table in the
+  implementation report). **Since 1 Dec 2026 that holds for 37 of the 45:** the eight `lockups/powered-by-*` and
+  `lockups/stacked-*` SVGs were patched in the app (see "Brand master 1.0.0: eight lockups patched in the app",
+  below). Never re-copy a brand release over `public/brand` blindly.
   `frontend/public/.gitattributes` sets `-text` on `favicon.svg` and `brand/**` because the root `text=auto` would
   let a Windows checkout rewrite the SVGs' line endings and break that equality.
 - **Chrome colour `#19161D`:** `index.html` `theme-color` (was `#7c3aed`) and `manifest.json` `theme_color` and
@@ -8738,3 +8741,37 @@ was not forced by load, and nobody reading this should conclude the list was slo
 - **Widening:** not done yet. Each further request type must be read and confirmed to make no external call while
   holding the connection, then named in this list. Until then, the public studio page is the only marked request.
 - **Help-sync:** none. Same pages, same data, sooner. Nothing a user sees, does or is told changes.
+## Brand master 1.0.0: eight lockups patched in the app (Phi, 30 Nov) — 2026-12-01
+
+- **NEVER RE-COPY A BRAND RELEASE OVER `frontend/public/brand` BLINDLY: our eight patched lockups no longer equal
+  the package, and a package that still lacks their `viewBox` silently reverts this fix.** Guard C in
+  `brandAssetGuards.test.tsx` fails the build if any SVG under the brand root loses its `viewBox` or `<title>`.
+- **The defect:** brand master 1.0.0 shipped eight lockups from a different export path than the other sixteen:
+  `powered-by-{mono,on}-{dark,light}.svg` and `stacked-{mono,on}-{dark,light}.svg` had `width` and `height` but no
+  `viewBox` and no `<title>`. Inert in the app (TattooOSLogo renders every mark as an `<img>` with both dimensions
+  set and supplies the `alt`), but a trap for any other use, and the reason `stacked` was never offered as a variant.
+  Defect report and 1.0.1 request: `claude-shared/handoffs/desktop-brand-1-0-1-request-2026-11-29.md`.
+- **Decision (Phi, 30 Nov 22:02):** "I want it closed now." Fix our copies instead of waiting for 1.0.1. Earlier
+  briefs said the assets' SHA-256 was checked against the package's `deployment-map.json`. It is not: the map is not
+  in the repo, and nothing hashes the brand SVGs (only the OG image is hashed, in `generateOgImage.test.ts`). The
+  hash equality was documented, never enforced.
+- **The edit, per file:** `viewBox="0 0 104 28"` (`powered-by-*`) or `viewBox="0 0 320 197"` (`stacked-*`), equal
+  to the file's own `width` and `height`, so the mapping is identity. Then `<title>TattooOS powered-by badge</title>`
+  or `<title>TattooOS stacked lockup</title>` as the first child, in the voice of the sixteen good lockups. Nothing
+  else changed: 61 inserted bytes per file, same XML prolog, same unused `xlink` namespace, same paths. The other
+  37 assets, `TattooOSLogo.tsx`, the variant table's data and `frontend/public/.gitattributes` are unchanged.
+- **Rendering, measured** (Chrome, device scale 2, each file before and after, five cases: natural size, the
+  component's own box (`powered-by` at 124 x 33.38), the component at height 48, height only, width only).
+  At natural size the screenshots are byte-identical. Every scaled case keeps the same box and geometry, and differs
+  only in anti-aliasing at shape edges: at most 33/255 on one channel, one pixel over 32 in ~22,000. Without a
+  `viewBox`, Chrome rasterises at the intrinsic size and scales that bitmap. With one, it scales the vectors, so
+  the badge is if anything slightly crisper. Firefox was not available to the run.
+- **Guards:** `KNOWN_DEFECTIVE_1_0_0` and `REVIEWED_IN_USE_EXEMPTIONS` are gone. Guard B is unconditional (every file
+  the variant table points at exists and has a `viewBox`). New Guard C: every SVG under
+  `/brand/after-hours/1.0.0/` has a `viewBox` and a `<title>` as the first child of `<svg>`. Guard A (both
+  dimensions, non-empty `alt` unless decorative) is unchanged. Mutation-checked: putting the package's bytes back
+  for `stacked-on-dark.svg` fails Guard C, and for `powered-by-on-light.svg` it fails Guards B and C.
+- **The 1.0.1 request still stands.** It is now about fixing the source and the export path in the branding
+  project, not about unblocking the app. When 1.0.1 arrives, diff it against our copies first: if its eight files
+  carry a `viewBox` and a `<title>`, copy them and record the new hashes. If not, keep ours.
+- **Help-sync:** none. Nothing a user sees or does changes.

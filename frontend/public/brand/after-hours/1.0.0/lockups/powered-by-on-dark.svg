@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="104" height="28">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="104" height="28" viewBox="0 0 104 28"><title>TattooOS powered-by badge</title>
 	<path fill="#F5F1E8" transform="matrix(0.119324 0.119324 -0.119324 0.119324 10 -5.27351)" d="M59 20L59 9Q64 5 69 9L69 20L59 20Z"/>
 	<ellipse fill="#F5F1E8" transform="matrix(0.119324 0.119324 -0.119324 0.119324 10 -5.27351)" cx="64" cy="23" rx="18" ry="3"/>
 	<path fill="#863BFF" transform="matrix(0.119324 0.119324 -0.119324 0.119324 10 -5.27351)" d="M46 23Q64 29 82 23L82 31Q64 37 46 31L46 23Z"/>

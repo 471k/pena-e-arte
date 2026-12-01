@@ -1,5 +1,7 @@
 /**
- * Brand master 1.0.0 (After Hours). The files under this root are byte-exact package copies.
+ * Brand master 1.0.0 (After Hours). The files under this root are package copies, byte for byte except
+ * the eight `powered-by-*` and `stacked-*` lockups, patched in the app on 1 Dec 2026 (viewBox + <title>).
+ * Never re-copy a brand release over them blindly; see docs/claude/architecture.md.
  *
  * Kept in its own module (not in TattooOSLogo.tsx) so the brand guard tests can iterate the REAL
  * table rather than a restated copy, without breaking fast refresh's component-only-module rule.
@@ -11,9 +13,8 @@ export const TATTOOOS_LOGO_ASSET_ROOT = "/brand/after-hours/1.0.0";
  * (they go on the <img> so the browser reserves the right box before the file loads);
  * `displayHeight` is the size the package specifies for that use.
  *
- * Adding a variant here: `brandAssetGuards.test.ts` checks that every file it points at has a
- * `viewBox`, or is one of the eight known-defective 1.0.0 lockups. The four `stacked-*` lockups are
- * on that list, so adding `stacked` while the package is still 1.0.0 fails the build on purpose.
+ * Adding a variant here: `brandAssetGuards.test.tsx` checks that every file it points at exists and
+ * has a `viewBox`, and that every SVG under this root has a `viewBox` and a `<title>`.
  */
 export const TATTOOOS_LOGO_VARIANTS = {
   micro: { folder: "marks", file: "cartridge-micro", width: 128, height: 128, displayHeight: 20 },
