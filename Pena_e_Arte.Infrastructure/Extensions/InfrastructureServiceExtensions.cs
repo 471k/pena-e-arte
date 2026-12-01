@@ -43,6 +43,7 @@ public static class InfrastructureServiceExtensions
                 mysql => mysql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName))
             .AddInterceptors(sp.GetRequiredService<SubscriptionCacheInvalidationInterceptor>()));
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddScoped<IAppDbConnectionScope, AppDbConnectionScope>();
 
         // IAppDbContextFactory hands out independent IAppDbContext instances for code that needs
         // to run several queries concurrently (a single DbContext can't serve overlapping
