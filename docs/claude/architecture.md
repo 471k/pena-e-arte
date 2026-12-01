@@ -8646,6 +8646,11 @@ was not forced by load, and nobody reading this should conclude the list was slo
   both pods**. Three workers per pod give production 6, twice that peak. The count is now pinned in code
   (`DatabasePoolCaps.HangfireWorkersPerServer`), because Hangfire's default (`min(ProcessorCount x 5, 20)`) follows
   the pod's CPU limit and would silently outgrow the cap.
+- **3 workers is Phi's call, not a Code deviation (1 Dec 12:32, afternoon form: "keep `WorkerCount` 3").** Code
+  chose the number on 30 Nov because the numbers were left to it. Phi confirmed it on 1 Dec, over the option of
+  going back to 5. The reasons he accepted: the old 5 was Hangfire's own `ProcessorCount x 5` default, not a
+  choice, so any CPU resize would have silently broken any cap; and production's own 24.5-hour record never had
+  more than 3 jobs running at once across both pods.
 - **The numbers:**
 
   | Pool | Cap per pod | Set in |
@@ -8738,3 +8743,84 @@ was not forced by load, and nobody reading this should conclude the list was slo
 - **Widening:** not done yet. Each further request type must be read and confirmed to make no external call while
   holding the connection, then named in this list. Until then, the public studio page is the only marked request.
 - **Help-sync:** none. Same pages, same data, sooner. Nothing a user sees, does or is told changes.
+## Production connects as `prod_app`, not the cluster superuser (Phi, 1 Dec) — 2026-12-01
+
+- **Before:** production's connection string (GitHub secret `PROD_DB_CONNECTION_STRING`, written by CD into
+  `tattooos-api-secrets` on every deploy) used `User=doadmin`. The API pods, Hangfire and the migration Job all ran as
+  the DigitalOcean cluster's superuser: every right on every schema, including `pena_e_arte_staging`, plus `CREATE
+  USER` and `GRANT OPTION`. Staging had been narrowed to its own schema the night before ("`staging_user` narrowed",
+  above); production was the other half.
+- **Decision (Phi, 1 Dec 12:32, afternoon form):** "`prod_app` now". He did not take the option that would also add
+  a read-only diagnostics user.
+- **What `prod_app` holds** (created by `doadmin` with SQL, 1 Dec 2026 ~12:03 UTC):
+
+  ```
+  GRANT USAGE ON *.* TO "prod_app"@"49.13.66.15"
+  GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, REFERENCES, INDEX, ALTER, EXECUTE, CREATE ROUTINE,
+        ALTER ROUTINE ON "pena_e_arte_prod".* TO "prod_app"@"49.13.66.15"
+  ```
+
+  Staging's shape on production's schema, and nothing global: no `GRANT OPTION`, no `CREATE USER`, no `*.*`.
+  `caching_sha2_password`, like every account on the cluster.
+- **Why the host is `49.13.66.15` and not `%`:** the server sees every connection from the cluster as coming from
+  the Hetzner node's public address (`USER()` = `doadmin@49.13.66.15` from a pod). That covers both API pods and the
+  migration Job, since the cluster has one node. The cluster's DigitalOcean trusted source already pins the same
+  address, so this adds no new failure mode. **If the node's IPv4 ever changes (a rebuild, a second node, a move),
+  `prod_app` stops matching at the same moment the trusted source does.** Re-create it for the new address
+  (`CREATE USER ... ; GRANT ...` above, as `doadmin`) alongside the trusted-source change.
+- **Proof before the switch** (throwaway pods in namespace `tattooos`, connecting as `prod_app`, before any secret
+  changed):
+  - Reads: `__EFMigrationsHistory` (112 rows, latest `20261125120630_AddBookingDraftClaimedAt`), `hangfire_Job`,
+    `hangfire_Server`, `hangfire_Hash`, `studios`, `payments`.
+  - Writes: a scratch table with a foreign key, insert, update, index, `ALTER TABLE`, delete, a stored procedure
+    created, called and dropped, then both tables dropped. Inside a rolled-back transaction: an insert into
+    `hangfire_Counter`, zero-row updates and deletes on `hangfire_Server`, `hangfire_DistributedLock`,
+    `hangfire_JobQueue` (plus a `SELECT ... FOR UPDATE`), `__EFMigrationsHistory` and `studios`. The counter row was
+    visible inside the transaction and gone after the rollback.
+  - Start-up: EF's lock and history statements (`GET_LOCK`, `CREATE TABLE IF NOT EXISTS __EFMigrationsHistory`, read,
+    `RELEASE_LOCK`). Then **a clone of the real migration Job** (same image `50f2dd58`, same ConfigMap and Secret,
+    only `ConnectionStrings__Default` overridden to `prod_app`) ran `MigrateAsync` ("No migrations were applied"),
+    role, admin and plan seeding and Hangfire's recurring-job registration, and exited 0 in 8 s. Its log was the
+    deploy's own: the same 10 EF model warnings, no errors, no denials.
+  - **Refused outside its schema, quoted:**
+    `SELECT COUNT(*) FROM pena_e_arte_staging.__EFMigrationsHistory` gives
+    `ERROR 1142 (42000): SELECT command denied to user 'prod_app'@'49.13.66.15' for table '__EFMigrationsHistory'`.
+    `USE pena_e_arte_staging` gives
+    `ERROR 1044 (42000): Access denied for user 'prod_app'@'49.13.66.15' to database 'pena_e_arte_staging'`.
+    `CREATE USER` gives `ERROR 1227 (42000): Access denied; you need (at least one of) the CREATE USER privilege(s)`.
+    `GRANT SELECT ON pena_e_arte_prod.* TO staging_user` gives `ERROR 1044`. `mysql.user` and `performance_schema`
+    digests give `ERROR 1142`. `SHOW DATABASES` lists only `information_schema`, `pena_e_arte_prod` and
+    `performance_schema`.
+- **The switch started at GitHub, not at Kubernetes:** CD rebuilds `tattooos-api-secrets` from
+  `PROD_DB_CONNECTION_STRING` on every deploy, so a cluster-only change would have reverted at the next merge. The new
+  value was piped from the proven Kubernetes Secret into `gh secret set` on stdin (never echoed), and the last CD run
+  was re-run so CD rebuilt the Secret and restarted the pods (`kubectl rollout restart`).
+- **Proof after the switch:** CD re-run 46632728204 (attempt 2, `50f2dd58`) succeeded for production and staging.
+  `tattooos-api-secrets` then hashed equal to the `prod_app` string, and both API pods were new (12:07:28 and 12:07:39
+  UTC), 0 restarts, 0 Error or Fatal lines, 0 denials. `/health/live` 200. Read path: `GET /api/v1/public/studios/{slug}`
+  and `/api/v1/public/plans` 200. Write path: a navigation traffic beacon wrote its `traffic_events` row (the beacon
+  returns 204 even when the write fails, so the row is the proof; the row is on the prod cleanup list). Hangfire: both
+  servers announced and heartbeating, and in the first 15 minutes `VaultHealthCheckJob` x3 and
+  `SubscriptionLifecycleSweepJob` (a writing job) ran to `Succeeded`, with 0 `Failed` states. CD's own migration Job ran
+  on the new credential ("No migrations were applied", setup complete).
+- **Rollback (available, not needed):** the doadmin string, byte for byte, is in the Kubernetes
+  Secret `tattooos-db-rollback-doadmin` (namespace `tattooos`, which CD never writes). Its hash was checked equal to
+  the live secret before the switch. To roll back:
+  `kubectl -n tattooos get secret tattooos-db-rollback-doadmin -o jsonpath='{.data.ConnectionStrings__Default}' | base64 -d | gh secret set PROD_DB_CONNECTION_STRING`,
+  then re-run the latest CD run. It is also recoverable from the DigitalOcean console (doadmin's connection details).
+  `doadmin` itself was not changed and remains the admin route.
+- **Still open:**
+  - **Diagnostics still run as `doadmin`.** Code's `dq.sh` / `sq.sh` pods read the doadmin string (now from
+    `tattooos-db-rollback-doadmin`, since `tattooos-api-secrets` no longer holds it) to read `performance_schema` and
+    the process list. Phi declined a separate read-only diagnostics user, so this is an accepted gap.
+  - **The permanent answer to both is the cluster split** (database-hosting TODO, item 1). With staging on its own
+    cluster, neither app user shares a server with the other environment.
+  - **A DigitalOcean console reset of `prod_app` re-applies the full default set** (DO's managed-user defaults are
+    global), as it does for `staging_user`. `prod_app` was created with SQL, so it may not appear in the console's
+    user list at all. If it is ever reset or re-created there, run `SHOW GRANTS FOR 'prod_app'@'49.13.66.15'` again and
+    re-issue the narrow grant.
+  - **A future migration that needs a privilege outside the twelve** (`TRIGGER`, `EVENT`, `CREATE VIEW`, `LOCK
+    TABLES`, `CREATE TEMPORARY TABLES`) will fail in the migration Job, before the API rolls out, so production keeps
+    running the old pods. Grant that one privilege on `pena_e_arte_prod.*` deliberately; do not widen to `*.*`. No
+    current migration uses one (checked: the only routine is a `CREATE PROCEDURE`, covered by `CREATE ROUTINE`).
+- **Help-sync:** none. Nothing a user sees changes.
