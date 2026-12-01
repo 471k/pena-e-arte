@@ -35,3 +35,8 @@ data:
   # counted, never changed. Access already follows those dates (TenantMiddleware): this only brings Status in line,
   # at most an hour late. To put it back: set "ReportOnly", or remove this line (no value = report-only).
   SubscriptionLifecycleSweep__Mode: "Apply"
+  # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.
+  # Sized with staging's value and the Hangfire cap in code (DatabasePoolCaps) so every pod on the shared DO cluster,
+  # deploy surge pods included, stays 13 under max_connections 151 (docs/claude/architecture.md, "Every connection
+  # pool has a real cap"; MaxConnectionsBudgetTests checks the sum). Change it together with the other numbers.
+  Database__AppMaxPoolSize: "13"

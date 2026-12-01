@@ -8575,3 +8575,68 @@ was not forced by load, and nobody reading this should conclude the list was slo
   server. Mutation-checked: putting the typed name back into the job arguments fails it with the original
   "Incorrect string value ... for column 'InvocationData'".
 - **Help-sync:** none. Help already says adding an artist sends an invite; this restores that behaviour.
+
+## Every connection pool has a real cap (Phi, 30 Nov) — 2026-12-01
+
+- **The problem (connection-scope Phase 0, 30 Nov):** `max_connections` is 151 on the one DigitalOcean cluster that
+  production and staging share. The configured caps added up to about 250: the app pool at 50 per prod pod and 25 on
+  staging (`Maximum Pool Size` in the connection-string secrets), plus Hangfire's pool. `BuildHangfireConnectionString`
+  changes the string, so MySqlConnector gives Hangfire a second pool, and it inherited the same cap. Nobody had counted
+  that pool. A deploy alone has reached 80 connections (17 Nov).
+- **Decision (Phi, 30 Nov 19:50, late form):** "Cap the pools now". The numbers were left to Code.
+- **What Hangfire actually needs, measured** (`HangfirePoolCapIntegrationTests`: real MySQL, a migrated database, the
+  real `BuildHangfireConnectionString`, peaks read from MySqlConnector's own pool metrics). Every busy worker holds its
+  fetched job's connection for the length of the job and takes more for each state change (a distributed lock plus
+  the write). The server's processes (heartbeat, watchdog, schedulers, expiration, counters) take short ones. Peak in
+  use, workers busy and every process polling once a second: 1 worker 6, 3 workers 10-12, 5 workers 15. Add a burst of
+  request-style enqueues, dashboard reads and recurring triggers, and 5 workers reach 21-22. Roughly 2 Hangfire
+  connections per worker plus about 5. Each worker's job also runs its EF Core queries on the app pool.
+- **Why `WorkerCount` went from 5 to 3:** with 5 workers, every pod needs at least 20 for Hangfire, and 5 pods at the
+  worst moment would take 100 of the 151 before a single request. No split leaves headroom. Production's own record:
+  339 jobs in the 24.5 h `hangfire_State` keeps, average 154 ms, longest 731 ms, **at most 3 running at once across
+  both pods**. Three workers per pod give production 6, twice that peak. The count is now pinned in code
+  (`DatabasePoolCaps.HangfireWorkersPerServer`), because Hangfire's default (`min(ProcessorCount x 5, 20)`) follows
+  the pod's CPU limit and would silently outgrow the cap.
+- **The numbers:**
+
+  | Pool | Cap per pod | Set in |
+  |---|---|---|
+  | Hangfire, both environments | 16 (3 workers; measured peak 11-12) | `DatabasePoolCaps.HangfireMaxPoolSizePerPod` |
+  | Prod app (EF Core) | 13 | `k8s/overlays/production/api-config-patch.yaml`, `Database__AppMaxPoolSize` |
+  | Staging app (EF Core) | 7 | `k8s/overlays/staging/api-config-patch.yaml`, `Database__AppMaxPoolSize` |
+
+- **The arithmetic, at the worst moment for both environments at once.** Every replica plus the surge pod
+  (`maxSurge: 1`, `maxUnavailable: 0`). The migration Job runs while the old pods are still up, so it counts like a
+  surge pod, not on top of one:
+  - prod: (2 + 1) pods x (13 + 16) = **87**
+  - staging: (1 + 1) pods x (7 + 16) = **46**
+  - reserved = **5**: the `event_scheduler` thread, DO's short-lived `root` and telegraf logins, and two human or
+    diagnostic sessions
+  - **total 138 of 151, so 13 to spare**, against about 250 before. `MaxConnectionsBudgetTests` reads these numbers
+    from the manifests and the code, and fails if the sum comes within 10 of 151.
+- **Why the app caps are enough:** production peaked at 6 requests in flight across both pods (Prometheus, 30 Nov). A
+  request uses one connection at a time, and a pod's 3 workers add up to 3 more. So 13 per prod pod is roughly
+  double the busiest observed moment. Staging traffic is test traffic.
+- **The failure mode these numbers choose:** past a cap, a request **waits in its own pod's pool** for up to the
+  Connection Timeout (15 s, MySqlConnector's default; neither secret sets it). If nothing frees up in time, that one
+  request fails with `Connect Timeout expired. All pooled connections are in use.` The alternative was every pool
+  together pushing the server past `max_connections`. MySQL would then refuse new connections to everyone:
+  production, staging, Hangfire and the migration Job at once. The new caps keep any overload local to one pod and
+  one environment, and bounded in time.
+- **What a cap that starves Hangfire looks like,** for whoever revisits this: the test at cap 8 with 3 workers logged
+  7 pool wait timeouts (jobs finished only through retries). At cap 8 with 5 workers, a request-style `Enqueue` failed
+  outright with the timeout above, which in production is a user's request failing.
+- **Where the caps live:** `DatabasePoolCaps.From` builds both connection strings at start-up. `Database:AppMaxPoolSize`
+  replaces the secret's `Maximum Pool Size` (the secrets still say 50 and 25, overridden, and are not touched). The
+  Hangfire string always gets its own cap. Unset, as in local runs and CI, the connection string's value applies. The
+  API logs the effective numbers at start-up: `Database pool caps: app {AppMaxPoolSize}, Hangfire
+  {HangfireMaxPoolSize}, Hangfire workers {HangfireWorkerCount}`. Numbers only, never the strings.
+- **Change them together:** raising a replica count, a cap or `maxSurge`, moving to a bigger plan, or moving staging
+  off the cluster changes the sum. Redo the arithmetic here and in `MaxConnectionsBudgetTests`. Moving staging to its
+  own cluster (database-hosting TODO, item 1) frees 46.
+- **Tests:** `HangfirePoolCapIntegrationTests` (phase A: busy workers and every background process peak at least 2
+  under the cap; phase B: a burst far beyond production on top queues at most and never times out),
+  `DatabasePoolCapsTests`, `MaxConnectionsBudgetTests`. The existing `HangfireConnectionStringTests` still pass.
+  Mutation-checked: a prod app cap of 30 fails the budget test (189 of 151), and a Hangfire cap of 8 fails the
+  integration test.
+- **Help-sync:** none. Nothing a user sees changes.
