@@ -37,7 +37,7 @@ public class GetMyEarningsHandlerTests
     {
         Guid artistId = await SeedArtistAsync(commissionRate: 60m);
         Guid apptId = await SeedAppointment(artistId, DateTime.UtcNow.AddDays(-1));
-        await SeedPayment(apptId, 10_000m, PaymentStatus.Paid, DateTime.UtcNow.AddHours(-1), "Client", "One");
+        await SeedPayment(apptId, 10_000m, PaymentStatus.Paid, EarlierThisMonth(DateTime.UtcNow), "Client", "One");
 
         ArtistEarningsResponse result = await CreateSut().Handle(new GetMyEarningsQuery(), default);
 
@@ -70,7 +70,7 @@ public class GetMyEarningsHandlerTests
     {
         Guid artistId = await SeedArtistAsync();
         Guid apptId = await SeedAppointment(artistId, DateTime.UtcNow.AddDays(1));
-        await SeedPayment(apptId, 80m, PaymentStatus.Paid, DateTime.UtcNow, "Client", "One");
+        await SeedPayment(apptId, 80m, PaymentStatus.Paid, EarlierThisMonth(DateTime.UtcNow), "Client", "One");
 
         ArtistEarningsResponse result = await CreateSut().Handle(new GetMyEarningsQuery(), default);
 
@@ -111,7 +111,7 @@ public class GetMyEarningsHandlerTests
     {
         Guid artistId = await SeedArtistAsync();
         Guid apptId = await SeedAppointment(artistId, DateTime.UtcNow.AddDays(1));
-        await SeedPayment(apptId, 100m, PaymentStatus.Refunded, DateTime.UtcNow, "Client", "One", refundedAmount: 40m);
+        await SeedPayment(apptId, 100m, PaymentStatus.Refunded, EarlierThisMonth(DateTime.UtcNow), "Client", "One", refundedAmount: 40m);
 
         ArtistEarningsResponse result = await CreateSut().Handle(new GetMyEarningsQuery(), default);
 
@@ -228,7 +228,7 @@ public class GetMyEarningsHandlerTests
         // Registration's default: Commission with no rate, and no rate of the artist's own.
         Guid artistId = await SeedArtistAsync();
         Guid apptId = await SeedAppointment(artistId, DateTime.UtcNow.AddDays(-1));
-        await SeedPayment(apptId, 10_000m, PaymentStatus.Paid, DateTime.UtcNow.AddHours(-1), "Client", "One");
+        await SeedPayment(apptId, 10_000m, PaymentStatus.Paid, EarlierThisMonth(DateTime.UtcNow), "Client", "One");
 
         ArtistEarningsResponse result = await CreateSut().Handle(new GetMyEarningsQuery(), default);
 
@@ -246,7 +246,7 @@ public class GetMyEarningsHandlerTests
         await SetStudioTerms(ArtistPayArrangement.BoothRent);
         Guid artistId = await SeedArtistAsync();
         Guid apptId = await SeedAppointment(artistId, DateTime.UtcNow.AddDays(-1));
-        await SeedPayment(apptId, 10_000m, PaymentStatus.Paid, DateTime.UtcNow.AddHours(-1), "Client", "One");
+        await SeedPayment(apptId, 10_000m, PaymentStatus.Paid, EarlierThisMonth(DateTime.UtcNow), "Client", "One");
 
         ArtistEarningsResponse result = await CreateSut().Handle(new GetMyEarningsQuery(), default);
 
@@ -260,7 +260,7 @@ public class GetMyEarningsHandlerTests
         await SetStudioTerms(ArtistPayArrangement.Salaried);
         Guid artistId = await SeedArtistAsync();
         Guid apptId = await SeedAppointment(artistId, DateTime.UtcNow.AddDays(-1));
-        await SeedPayment(apptId, 10_000m, PaymentStatus.Paid, DateTime.UtcNow.AddHours(-1), "Client", "One");
+        await SeedPayment(apptId, 10_000m, PaymentStatus.Paid, EarlierThisMonth(DateTime.UtcNow), "Client", "One");
 
         ArtistEarningsResponse result = await CreateSut().Handle(new GetMyEarningsQuery(), default);
 
@@ -275,7 +275,7 @@ public class GetMyEarningsHandlerTests
         await SetStudioTerms(ArtistPayArrangement.Commission, rate: 50m);
         Guid artistId = await SeedArtistAsync(commissionRate: 70m);
         Guid apptId = await SeedAppointment(artistId, DateTime.UtcNow.AddDays(-1));
-        await SeedPayment(apptId, 1_000m, PaymentStatus.Paid, DateTime.UtcNow.AddHours(-1), "Client", "One", refundedAmount: 200m);
+        await SeedPayment(apptId, 1_000m, PaymentStatus.Paid, EarlierThisMonth(DateTime.UtcNow), "Client", "One", refundedAmount: 200m);
 
         ArtistEarningsResponse result = await CreateSut().Handle(new GetMyEarningsQuery(), default);
 
@@ -292,7 +292,7 @@ public class GetMyEarningsHandlerTests
         Guid artistId = await SeedArtistAsync();
         Guid eurAppt = await SeedAppointment(artistId, DateTime.UtcNow.AddDays(-1));
         Guid allAppt = await SeedAppointment(artistId, DateTime.UtcNow.AddDays(-2));
-        await SeedPayment(eurAppt, 80m, PaymentStatus.Paid, DateTime.UtcNow.AddHours(-1), "Client", "One");
+        await SeedPayment(eurAppt, 80m, PaymentStatus.Paid, EarlierThisMonth(DateTime.UtcNow), "Client", "One");
         Guid allPayment = await SeedPayment(allAppt, 5_000m, PaymentStatus.Paid, DateTime.UtcNow.AddHours(-2), "Client", "Two");
         _db.Payments.Single(p => p.Id == allPayment).Currency = "ALL";
         await _db.SaveChangesAsync();
@@ -302,6 +302,54 @@ public class GetMyEarningsHandlerTests
         result.ExcludedOtherCurrencyCount.Should().Be(1);
         result.PeriodTotal.Should().Be(40m);
         result.ClientPaidTotal.Should().Be(80m);
+    }
+
+    // ── Seeds that cannot straddle a month boundary ─────────────────────────
+
+    // The handler buckets by the current UTC month and lists the last 30 days, both from its own clock.
+    // The old seed, "now minus an hour", is in the previous month from 00:00 to 01:00 UTC on the 1st, so
+    // every test asserting this month's bucket failed in that hour (1 Dec 2026). Halfway between the start
+    // of this month and now is in this month, not in the future, and at most ~15.5 days back, whatever
+    // the time of day. Same rule as the clock-sweep fixes: fix the seed, not the handler.
+    private static DateTime EarlierThisMonth(DateTime now)
+    {
+        DateTime monthStart = new(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        return monthStart + TimeSpan.FromTicks((now - monthStart).Ticks / 2);
+    }
+
+    [Fact]
+    public void EarlierThisMonth_At0030OnThe1st_IsInThisMonthAndThePeriod()
+    {
+        // The hour that broke the old seed: 00:30 UTC on the 1st, a year boundary included.
+        foreach (DateTime now in new[]
+                 {
+                     new DateTime(2026, 12, 1, 0, 30, 0, DateTimeKind.Utc),
+                     new DateTime(2027, 1, 1, 0, 30, 0, DateTimeKind.Utc),
+                     new DateTime(2028, 3, 1, 0, 30, 0, DateTimeKind.Utc),
+                 })
+        {
+            now.AddHours(-1).Month.Should().NotBe(now.Month, "the old seed lands in the previous month here");
+            AssertIsInThisMonthAndThePeriod(now, EarlierThisMonth(now));
+        }
+    }
+
+    [Fact]
+    public void EarlierThisMonth_EveryHourOfThreeYears_IsInThisMonthAndThePeriod()
+    {
+        // Month ends of every length, a leap day, and both edges of each month.
+        for (DateTime now = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+             now < new DateTime(2029, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+             now = now.AddMinutes(59))
+        {
+            AssertIsInThisMonthAndThePeriod(now, EarlierThisMonth(now));
+        }
+    }
+
+    private static void AssertIsInThisMonthAndThePeriod(DateTime now, DateTime paidAt)
+    {
+        (paidAt.Year, paidAt.Month).Should().Be((now.Year, now.Month), $"now = {now:O}");
+        paidAt.Should().BeOnOrBefore(now, $"now = {now:O}");
+        paidAt.Should().BeOnOrAfter(now.AddDays(-30), $"the handler's default period, now = {now:O}");
     }
 
     private async Task SetStudioTerms(ArtistPayArrangement arrangement, decimal? rate = null, decimal? fee = null)
