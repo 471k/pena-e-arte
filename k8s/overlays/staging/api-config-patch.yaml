@@ -47,3 +47,8 @@ data:
   # 4 trials past both dates, all active studios). Moves past-date Trialing -> GracePeriod -> Cancelled.
   # Production stays report-only (no value = ReportOnly) until Phi says otherwise.
   SubscriptionLifecycleSweep__Mode: "Apply"
+  # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.
+  # Staging shares production's DO cluster (max_connections 151), so this is sized with production's value and the
+  # Hangfire cap in code (DatabasePoolCaps); docs/claude/architecture.md, "Every connection pool has a real cap";
+  # MaxConnectionsBudgetTests checks the sum. Change it together with the other numbers.
+  Database__AppMaxPoolSize: "7"
