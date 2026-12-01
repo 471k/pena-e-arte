@@ -8722,4 +8722,19 @@ was not forced by load, and nobody reading this should conclude the list was slo
   marked public studio query returns the same response on **1** opened connection against **6** without the
   behaviour, and the connection is closed afterwards; closed after a handler that throws. Mutation-checked: unmarking
   the query fails the 1-open assertion (6), and a no-op close fails three tests.
+- **Phase 2 result (staging, 1 Dec, 30 sequential calls each, Loki `Elapsed`, digest deltas against an equal quiet
+  window, clear of the :00/:15/:30/:45 cron bursts):**
+
+  | `public/studios/{slug}` | Server median | p90 | `SET NAMES` per call | App statements per call |
+  |---|---|---|---|---|
+  | Before (caps deployed, behaviour not yet), 02:21 UTC | 85.4 ms | 91.1 ms | 6.4 | 6 |
+  | After (`9c58bb7f`), 02:57 UTC, first calls on a fresh pod | 55.0 ms | 78.1 ms | 1.0 | 6 |
+  | After, 03:02 UTC | **54.0 ms** | **55.8 ms** | 1.2 | 6 |
+
+  About **31 ms off a page that took ~85**, against the ~27-28 ms the spec expected (five handshakes of ~5.5 ms).
+  The queries are unchanged; only the handshakes went. The unmarked control `public/plans` stayed at 14.5 ms
+  (14.6 ms before). The 30 Nov figure was 76 ms and the 1 Dec 01:13 UTC one 80.8 ms: staging moves by a few ms
+  between runs, so the same-session before/after pair is the comparison.
+- **Widening:** not done yet. Each further request type must be read and confirmed to make no external call while
+  holding the connection, then named in this list. Until then, the public studio page is the only marked request.
 - **Help-sync:** none. Same pages, same data, sooner. Nothing a user sees, does or is told changes.
