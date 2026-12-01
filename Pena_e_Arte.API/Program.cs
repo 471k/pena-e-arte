@@ -63,6 +63,13 @@ try
 
     WebApplication app = builder.Build();
 
+    // The effective pool caps, so a deploy can be checked against the max_connections arithmetic in
+    // docs/claude/architecture.md. Numbers only: the connection strings themselves carry the password.
+    DatabasePoolCaps poolCaps = app.Services.GetRequiredService<DatabasePoolCaps>();
+    Log.Information(
+        "Database pool caps: app {AppMaxPoolSize}, Hangfire {HangfireMaxPoolSize}, Hangfire workers {HangfireWorkerCount}",
+        poolCaps.AppMaxPoolSize, poolCaps.HangfireMaxPoolSize, poolCaps.HangfireWorkerCount);
+
     // Refuses to start with per-pod Data Protection keys (see DataProtectionExtensions).
     DataProtectionExtensions.EnsureSharedKeyRepository(app.Services);
 

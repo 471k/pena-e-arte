@@ -33,7 +33,17 @@ public static class InfrastructureServiceExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("Default")!;
+        // Every MySqlConnector pool gets a cap set here, in git, rather than one inherited from the secret's
+        // "Maximum Pool Size". Production and staging share one DigitalOcean cluster with max_connections 151, and the
+        // per-environment app cap (Database:AppMaxPoolSize, set in each overlay's ConfigMap) plus the fixed Hangfire
+        // cap below are sized together so that every pod, including a deploy's surge pod, fits under it. The
+        // arithmetic is in docs/claude/architecture.md ("Every connection pool has a real cap"). Unset (local runs,
+        // CI), the connection string's own value applies.
+        DatabasePoolCaps poolCaps = DatabasePoolCaps.From(
+            configuration.GetConnectionString("Default")!,
+            configuration.GetValue<int?>(DatabasePoolCaps.AppMaxPoolSizeKey));
+        string connectionString = poolCaps.AppConnectionString;
+        services.AddSingleton(poolCaps);
 
         services.AddScoped<SubscriptionCacheInvalidationInterceptor>();
         services.AddDbContext<AppDbContext>((sp, options) =>
@@ -78,7 +88,7 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<IConnectionMultiplexer>(
             ConnectionMultiplexer.Connect(redisConnectionString + ",abortConnect=false"));
 
-        string hangfireConnectionString = BuildHangfireConnectionString(connectionString);
+        string hangfireConnectionString = poolCaps.HangfireConnectionString;
 
         services.AddHangfire((serviceProvider, config) => config
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
@@ -99,7 +109,9 @@ public static class InfrastructureServiceExtensions
             }))
             .UseFilter(new HangfireJobOutcomeLogFilter(
                 serviceProvider.GetRequiredService<ILogger<HangfireJobOutcomeLogFilter>>())));
-        services.AddHangfireServer();
+        // WorkerCount is pinned rather than left to Hangfire's default (min(ProcessorCount x 5, 20)): the default
+        // follows the pod's CPU limit, and the Hangfire pool cap is sized for this many workers.
+        services.AddHangfireServer(options => options.WorkerCount = DatabasePoolCaps.HangfireWorkersPerServer);
 
         // Redis backplane: production runs two API replicas, so a hub message sent from one pod
         // (a chat message, a notification, a live-traffic snapshot) must also reach the clients
@@ -316,12 +328,21 @@ public static class InfrastructureServiceExtensions
     //   by the 15 Oct migration Job held staging's hangfire_Set for 13 days, so every new recurring
     //   job and scheduled job insert there timed out. A plain transaction is rolled back by the server
     //   when its connection drops; Hangfire uses one connection per scope, so it needs nothing more.
-    internal static string BuildHangfireConnectionString(string connectionString) =>
-        new MySqlConnectionStringBuilder(connectionString)
+    // - MaximumPoolSize: the options above make this a different connection string from the app's, so MySqlConnector
+    //   gives Hangfire a pool of its own. Until 1 Dec 2026 that pool inherited the app's cap (50 per pod in
+    //   production), which nobody had counted against max_connections. It now has its own, sized for
+    //   DatabasePoolCaps.HangfireWorkersPerServer workers plus the server's background processes (HangfirePoolCapIntegrationTests).
+    internal static string BuildHangfireConnectionString(string connectionString)
+    {
+        MySqlConnectionStringBuilder builder = new(connectionString)
         {
             AllowUserVariables = true,
             UseXaTransactions = false,
-        }.ConnectionString;
+            MaximumPoolSize = DatabasePoolCaps.HangfireMaxPoolSizePerPod,
+        };
+        builder.MinimumPoolSize = Math.Min(builder.MinimumPoolSize, builder.MaximumPoolSize);
+        return builder.ConnectionString;
+    }
 
     // AWSSDK.S3 4.x defaults both checksum settings to WHEN_SUPPORTED, which sends uploads as
     // STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER. Cloudflare R2 does not implement that and
