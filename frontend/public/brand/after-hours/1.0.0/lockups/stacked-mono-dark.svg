@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="197">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="197" viewBox="0 0 320 197"><title>TattooOS stacked lockup</title>
 	<path fill="none" stroke="#F5F1E8" stroke-width="2.5999999" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.596621 0.596621 -0.596621 0.596621 160 -22.3675)" d="M59 20L59 9Q64 5 69 9L69 20M48 33Q64 37 80 33L80 59Q84 61 84 64L84 66Q84 69 80 69L73 92Q72 97 69 102L68 112L60 112L59 102Q56 97 55 92L48 69Q44 69 44 66L44 64Q44 61 48 59L48 33Z"/>
 	<path fill="none" stroke="#F5F1E8" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.596621 0.596621 -0.596621 0.596621 160 -22.3675)" d="M48 59Q64 65 80 59M45 66Q64 72 83 66M58 98Q64 101 70 98M60 109L68 109"/>
 	<path fill="none" stroke="#F5F1E8" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" transform="matrix(0.596621 0.596621 -0.596621 0.596621 160 -22.3675)" d="M53 71C52 63 76 63 75 71L71 85C69 92 59 92 57 85L53 71Z"/>

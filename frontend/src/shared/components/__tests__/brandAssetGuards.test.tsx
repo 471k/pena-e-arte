@@ -9,22 +9,25 @@ import {
   type TattooOSLogoVariant,
 } from "@/shared/components/tattooOSLogoVariants";
 
-// Brand guards (29 Nov 2026). Brand master 1.0.0 ships eight lockups with no `viewBox` and no
-// `<title>`: the four `powered-by-*` and the four `stacked-*` (defect report and 1.0.1 request:
-// claude-shared/handoffs/desktop-brand-1-0-1-request-2026-11-29.md). We do NOT fix them in the app:
-// every brand file is a byte-exact package copy whose SHA-256 is checked against the package's
-// deployment-map.json, so an edit here would break that check and be reverted by the next release.
+// Brand guards (29 Nov 2026, rewritten 1 Dec 2026). Brand master 1.0.0 shipped eight lockups with no
+// `viewBox` and no `<title>`: the four `powered-by-*` and the four `stacked-*` (defect report and 1.0.1
+// request: claude-shared/handoffs/desktop-brand-1-0-1-request-2026-11-29.md). On 30 Nov Phi chose to fix
+// our copies in the app instead of waiting for 1.0.1: each got `viewBox="0 0 <width> <height>"` (its own
+// intrinsic size, so the mapping is identity) and a `<title>` as first child, and nothing else in the
+// file changed. Those eight no longer equal the package's bytes; the other files under the brand root
+// still do. Nothing hashes the brand SVGs (only the OG image is hashed, in generateOgImage.test.ts).
 //
-// The defect is inert today because TattooOSLogo always sets BOTH dimensions (on the <img> and on its
-// <picture> box) and supplies the accessible name itself. An SVG without a `viewBox` has no intrinsic
-// aspect ratio, so a render that sets only one dimension would stretch or clip it. These guards make
-// the two ways of hitting the defect by accident fail the build instead:
-//   A. "simplifying" the component to set one dimension, or dropping its alt;
-//   B. adding a variant (e.g. `stacked`) that points at a defective file while the package is 1.0.0.
+// So the rule for the next brand release: do NOT re-copy the package over public/brand blindly. A
+// package that still lacks a `viewBox` would silently revert the fix; Guard C below fails the build if
+// it does. See docs/claude/architecture.md, "Brand master 1.0.0: eight lockups patched in the app".
 //
-// When 1.0.1 arrives (re-exported files with a `viewBox`), KNOWN_DEFECTIVE_1_0_0 and
-// REVIEWED_IN_USE_EXEMPTIONS empty and Guard B becomes an unconditional assertion: every file the
-// variant table points at must have a `viewBox`.
+// An SVG without a `viewBox` has no box to scale from, so a render that sizes it away from its
+// intrinsic size draws a scaled bitmap rather than scaled vectors. TattooOSLogo also sets BOTH
+// dimensions (on the <img> and on its <picture> box) and supplies the accessible name itself:
+//   A. TattooOSLogo always sets both dimensions and a name (do not "simplify" it to one);
+//   B. every file the variant table points at exists and has a `viewBox`, unconditionally;
+//   C. every SVG under the brand root has a `viewBox` and a `<title>`, so the eight patched lockups
+//      cannot quietly go back to the package's defective bytes.
 
 const VARIANT_NAMES = Object.keys(TATTOOOS_LOGO_VARIANTS) as TattooOSLogoVariant[];
 
@@ -76,65 +79,36 @@ function svgAt(urlPath: string): string | undefined {
   return BRAND_SVGS[`/public${urlPath}`];
 }
 
-// The eight brand master 1.0.0 lockups with no `viewBox` (and no `<title>`). Pinned as still defective
-// so that the day the app moves to 1.0.1 a test fails and says to empty these lists.
-const KNOWN_DEFECTIVE_1_0_0: readonly string[] = [
-  "/brand/after-hours/1.0.0/lockups/powered-by-mono-dark.svg",
-  "/brand/after-hours/1.0.0/lockups/powered-by-mono-light.svg",
-  "/brand/after-hours/1.0.0/lockups/powered-by-on-dark.svg",
-  "/brand/after-hours/1.0.0/lockups/powered-by-on-light.svg",
-  "/brand/after-hours/1.0.0/lockups/stacked-mono-dark.svg",
-  "/brand/after-hours/1.0.0/lockups/stacked-mono-light.svg",
-  "/brand/after-hours/1.0.0/lockups/stacked-on-dark.svg",
-  "/brand/after-hours/1.0.0/lockups/stacked-on-light.svg",
-];
-
-// The subset of those eight the component already renders, reviewed on 29 Nov 2026 as safe ONLY
-// because Guard A holds (both dimensions set, alt supplied). Deliberately NOT all eight: exempting the
-// `stacked-*` files too would let a new `stacked` variant through, which is the trap this guard is for.
-// Never add to this list to make a test pass; wait for 1.0.1 instead.
-const REVIEWED_IN_USE_EXEMPTIONS: readonly string[] = [
-  "/brand/after-hours/1.0.0/lockups/powered-by-on-dark.svg",
-  "/brand/after-hours/1.0.0/lockups/powered-by-on-light.svg",
-];
-
 const HAS_VIEWBOX = /<svg\b[^>]*\bviewBox\s*=/;
+const HAS_TITLE = /<svg\b[^>]*>\s*<title>[^<]+<\/title>/;
 
 const REFERENCED = VARIANT_NAMES.flatMap((variant) =>
   TATTOOOS_LOGO_TONES.map((tone) => ({ variant, tone, path: tattooOSLogoSrc(variant, tone) })),
 );
 
-describe("Guard B: no variant points at a viewBox-less file except the reviewed powered-by pair", () => {
+const UNDER_ROOT = Object.keys(BRAND_SVGS)
+  .filter((p) => p.startsWith(`/public${TATTOOOS_LOGO_ASSET_ROOT}/`))
+  .sort();
+
+describe("Guard B: every file the variant table points at exists and has a viewBox", () => {
   it("can see the brand folder (the glob is not silently empty)", () => {
-    const underRoot = Object.keys(BRAND_SVGS).filter((p) => p.startsWith(`/public${TATTOOOS_LOGO_ASSET_ROOT}/`));
-    expect(underRoot.length).toBeGreaterThanOrEqual(36);
+    expect(UNDER_ROOT.length).toBeGreaterThanOrEqual(36);
   });
 
-  it.each(REFERENCED)("$variant on-$tone: file exists and has a viewBox (or is a reviewed exemption)", ({ path }) => {
+  it.each(REFERENCED)("$variant on-$tone: file exists and has a viewBox", ({ path }) => {
     const svg = svgAt(path);
     expect(svg, `${path} is referenced by the variant table but is not in public/brand`).toBeDefined();
-    if (REVIEWED_IN_USE_EXEMPTIONS.includes(path)) return;
-    expect(
-      HAS_VIEWBOX.test(svg ?? ""),
-      `${path} has no viewBox. Brand master 1.0.0 ships eight lockups without one (powered-by-*, ` +
-        "stacked-*); do not edit the file, its SHA-256 is checked against the package's " +
-        "deployment-map.json. See claude-shared/handoffs/desktop-brand-1-0-1-request-2026-11-29.md " +
-        "and wait for brand master 1.0.1.",
-    ).toBe(true);
+    expect(HAS_VIEWBOX.test(svg ?? ""), `${path} has no viewBox`).toBe(true);
   });
+});
 
-  it("every reviewed exemption is one of the known-defective eight and is actually rendered", () => {
-    const rendered = new Set(REFERENCED.map((r) => r.path));
-    for (const path of REVIEWED_IN_USE_EXEMPTIONS) {
-      expect(KNOWN_DEFECTIVE_1_0_0).toContain(path);
-      expect(rendered.has(path), `${path} is exempt but no variant renders it; remove the exemption`).toBe(true);
-    }
-  });
-
-  it.each(KNOWN_DEFECTIVE_1_0_0)("%s is still defective (empty both lists once 1.0.1 fixes it)", (path) => {
-    const svg = svgAt(path);
-    // A file that has left the tree (the app moved to 1.0.1) no longer needs listing.
-    expect(svg, `${path} is gone; remove it from KNOWN_DEFECTIVE_1_0_0`).toBeDefined();
-    expect(HAS_VIEWBOX.test(svg ?? ""), `${path} now has a viewBox; remove it from both lists`).toBe(false);
+describe("Guard C: every brand SVG has a viewBox and a <title> (the 1 Dec patch stays applied)", () => {
+  it.each(UNDER_ROOT)("%s", (file) => {
+    const svg = BRAND_SVGS[file];
+    const hint =
+      "Brand master 1.0.0's powered-by-* and stacked-* were patched in the app on 1 Dec 2026 (viewBox + " +
+      "<title>). If a brand release was just copied in, it reverted that; see docs/claude/architecture.md.";
+    expect(HAS_VIEWBOX.test(svg), `${file} has no viewBox. ${hint}`).toBe(true);
+    expect(HAS_TITLE.test(svg), `${file} has no <title> as the first child of <svg>. ${hint}`).toBe(true);
   });
 });
