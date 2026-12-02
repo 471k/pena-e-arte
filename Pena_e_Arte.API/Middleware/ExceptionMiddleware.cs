@@ -67,6 +67,11 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             ManualReminderQuotaExceededException => (StatusCodes.Status429TooManyRequests, ex.Message, "MANUAL_REMINDER_QUOTA_EXCEEDED"),
             PasswordResetTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "RESET_TOKEN_INVALID"),
             ChangeEmailTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CHANGE_EMAIL_TOKEN_INVALID"),
+            // POK's 55-day refund window and the 50-day card-deposit rule (CardRefundWindow). Each has its own code so
+            // the page can say what to do; two carry the instant they refer to (added to the body below).
+            CardRefundWindowClosedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_REFUND_WINDOW_CLOSED"),
+            CardPaymentNotYetOpenException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_PAYMENT_NOT_YET_OPEN"),
+            CardDepositDateLimitException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_DEPOSIT_DATE_LIMIT"),
             BusinessRuleViolationException => (StatusCodes.Status422UnprocessableEntity, ex.Message, null),
             PaymentProviderNotConnectedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAYMENT_PROVIDER_NOT_CONNECTED"),
             ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, ex.Message, null),
@@ -82,9 +87,13 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
 
-        object body = code is not null
-            ? new { status = statusCode, message, code }
-            : new { status = statusCode, message };
+        object body = ex switch
+        {
+            CardPaymentNotYetOpenException notYet => new { status = statusCode, message, code, cardPaymentOpensAt = notYet.CardPaymentOpensAtUtc },
+            CardDepositDateLimitException limit => new { status = statusCode, message, code, latestStart = limit.LatestStartUtc },
+            _ when code is not null => new { status = statusCode, message, code },
+            _ => new { status = statusCode, message },
+        };
 
         await context.Response.WriteAsync(JsonSerializer.Serialize(body));
     }

@@ -42,7 +42,7 @@ public class PayDepositWithSavedCardHandlerTests
         _db.ChangeTracker.Clear();
     }
 
-    private PayDepositWithSavedCardHandler CreateSut() => new(_db, _tenant, _currentUser, _provider, _cardTokens, _jobs, _referenceAmounts);
+    private PayDepositWithSavedCardHandler CreateSut() => new(_db, _tenant, _currentUser, _provider, _cardTokens, _jobs, _referenceAmounts, TimeProvider.System);
 
     [Fact]
     public async Task Handle_SavedCardsSwitchedOff_RefusesBeforeAnyHoldOrPokCall()

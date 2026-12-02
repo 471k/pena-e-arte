@@ -88,7 +88,7 @@ public class PackageHandlerIntegrationTests(DatabaseFixture fixture)
         clientUser.UserId.Returns(userId);
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        CreateAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _locker, _jobs, _realtime, _sender, _planLimits);
+        CreateAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
 
         AppointmentResponse result = await handler.Handle(new CreateAppointmentCommand(
             new CreateAppointmentRequest(artistId, clientId, DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null,

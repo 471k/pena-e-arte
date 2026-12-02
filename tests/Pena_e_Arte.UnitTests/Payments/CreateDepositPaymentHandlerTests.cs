@@ -37,7 +37,7 @@ public class CreateDepositPaymentHandlerTests
         _db.ChangeTracker.Clear();
     }
 
-    private CreateDepositPaymentHandler CreateSut() => new(_db, _tenant, _currentUser, _provider, _jobs, _referenceAmounts);
+    private CreateDepositPaymentHandler CreateSut() => new(_db, _tenant, _currentUser, _provider, _jobs, _referenceAmounts, TimeProvider.System);
 
     [Fact]
     public async Task Handle_OwnAppointment_CreatesPendingCardPayment()
@@ -430,7 +430,7 @@ public class CreateDepositPaymentHandlerTests
         _db.ChangeTracker.Clear();
         Guid clientId = await SeedClient(_clientUserId);
         Guid appointmentId = await SeedAppointment(clientId, depositAmount: 50m);
-        CreateDepositPaymentHandler sut = new(_db, _tenant, _currentUser, _provider, _jobs, ReferenceSnapshots.With(90.74m));
+        CreateDepositPaymentHandler sut = new(_db, _tenant, _currentUser, _provider, _jobs, ReferenceSnapshots.With(90.74m), TimeProvider.System);
 
         await sut.Handle(new CreateDepositPaymentCommand(appointmentId), default);
 
@@ -450,7 +450,7 @@ public class CreateDepositPaymentHandlerTests
     {
         Guid clientId = await SeedClient(_clientUserId);
         Guid appointmentId = await SeedAppointment(clientId, depositAmount: 5000m);
-        CreateDepositPaymentHandler sut = new(_db, _tenant, _currentUser, _provider, _jobs, ReferenceSnapshots.With(90.74m));
+        CreateDepositPaymentHandler sut = new(_db, _tenant, _currentUser, _provider, _jobs, ReferenceSnapshots.With(90.74m), TimeProvider.System);
 
         await sut.Handle(new CreateDepositPaymentCommand(appointmentId), default);
 

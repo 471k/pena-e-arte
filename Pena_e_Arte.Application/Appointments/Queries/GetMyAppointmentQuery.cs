@@ -53,6 +53,7 @@ public class GetMyAppointmentHandler(
             .OrderByDescending(r => r.UpdatedAt)
             .FirstOrDefaultAsync(ct);
 
+        DateTime nowUtc = DateTime.UtcNow;
         Dictionary<Guid, ReadinessFacts> readiness = await AppointmentReadinessReader.LoadAsync(
             db, db.Appointments.Where(a => a.Id == id), ct);
         ReadinessFacts facts = readiness[id];
@@ -68,7 +69,8 @@ public class GetMyAppointmentHandler(
             SafetyNotes = null,
             SelfService = new AppointmentSelfServiceResponse(
                 ClientCancellationPolicy.NoticeWindowHours(rule),
-                ClientCancellationPolicy.IsWithinNoticeWindow(rule, appointment.Date, DateTime.UtcNow)),
+                ClientCancellationPolicy.IsWithinNoticeWindow(rule, appointment.Date, nowUtc),
+                CardRefundWindow.CardPaymentOpensLater(appointment.DepositAmount, appointment.Date, nowUtc)),
             Readiness = AppointmentReadinessReader.Summarize(items),
         };
 

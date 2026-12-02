@@ -38,7 +38,8 @@ public class CreateAppointmentPackageBookingTests
     }
 
     private CreateAppointmentHandler CreateSut() =>
-        new(_db, _tenant, _user, _locker, _jobs, _realtime, _sender, _planLimits);
+        new(_db, _tenant, _user, _locker, _jobs, _realtime, _sender, _planLimits,
+            Substitute.For<IPaymentProvider>(), TimeProvider.System);
 
     [Fact]
     public async Task Handle_PackageCoveredBooking_DecrementsSessionsRemainingByOne()

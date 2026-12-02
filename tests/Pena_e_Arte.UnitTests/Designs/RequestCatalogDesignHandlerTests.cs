@@ -34,7 +34,8 @@ public class RequestCatalogDesignHandlerTests
     }
 
     private RequestCatalogDesignHandler CreateSut(FakeCurrentUser user) =>
-        new(_db, _tenant, user, _locker, _jobs, _realtime, _sender, _planLimits);
+        new(_db, _tenant, user, _locker, _jobs, _realtime, _sender, _planLimits,
+            Substitute.For<IPaymentProvider>(), TimeProvider.System);
 
     private Guid SeedCatalogDesignWithSchedule(out Guid artistId)
     {

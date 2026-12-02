@@ -1,5 +1,6 @@
 import type { AvailableSlotsResponse } from "./appointment.types";
 import { addWallDays, studioWallDate, type WallDate } from "@/shared/utils/studioDay";
+import { formatStudioTime, type StudioZone } from "@/shared/utils/formatInStudioTimezone";
 
 /**
  * Helpers for the slot list (C03). The list is a preview, not a reservation: nothing here decides whether a time can
@@ -62,4 +63,33 @@ export function isSlotTaken(error: unknown): boolean {
   return status === 409
     && typeof data === "object" && data !== null
     && (data as { code?: unknown }).code === "SLOT_ALREADY_BOOKED";
+}
+
+/**
+ * The 50-day card-deposit limit (2 Dec 2026): the save refuses a start after the latest one with 422
+ * CARD_DEPOSIT_DATE_LIMIT, carrying its message and that latest start. Null for any other error.
+ */
+export function cardDepositDateLimit(error: unknown): { message: string; latestStart: string } | null {
+  if (typeof error !== "object" || error === null) return null;
+  const { status, data } = error as { status?: unknown; data?: unknown };
+  if (status !== 422 || typeof data !== "object" || data === null) return null;
+  const { code, message, latestStart } = data as { code?: unknown; message?: unknown; latestStart?: unknown };
+  return code === "CARD_DEPOSIT_DATE_LIMIT" && typeof message === "string" && typeof latestStart === "string"
+    ? { message, latestStart }
+    : null;
+}
+
+/** True when a typed start falls after the latest one the server said it accepts (the save would refuse it). */
+export function isAfterLatestStart(instant: Date, latestIso: string | null | undefined): boolean {
+  return !!latestIso && instant.getTime() > new Date(latestIso).getTime();
+}
+
+const DAY_TIME: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+
+/** What the 50-day card-deposit limit means for this list, in the studio's time. */
+export function slotLimitNote(latestIso: string, kind: "booking" | "move", zone: StudioZone): string {
+  const when = formatStudioTime(latestIso, DAY_TIME, zone);
+  return kind === "move"
+    ? `Because its deposit was paid by card, this booking can move to a time up to ${when}. For a later date, contact the studio.`
+    : `Bookings with a deposit can start up to ${when}, because a card deposit can only be refunded for a limited time. For a later date, contact the studio.`;
 }

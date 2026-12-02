@@ -240,6 +240,9 @@ public class AppointmentArtistEndpointAuthorizationTests(DatabaseFixture fixture
                     services.AddSingleton(notifications);
                     services.AddSingleton(prefs);
                     services.AddSingleton(r2);
+                    // CreateAppointmentHandler's 50-day card-deposit check (2 Dec 2026); production registers both.
+                    services.AddSingleton(Substitute.For<IPaymentProvider>());
+                    services.AddSingleton(TimeProvider.System);
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));

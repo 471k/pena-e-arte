@@ -8,6 +8,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.Money;
+using Pena_e_Arte.Domain.Services;
 
 namespace Pena_e_Arte.Application.Payments.Commands;
 
@@ -25,7 +26,8 @@ public class RefundPaymentHandler(
     IAppDbContext db,
     IPaymentProvider paymentProvider,
     IRealtimeNotifier realtime,
-    ISender sender)
+    ISender sender,
+    TimeProvider time)
     : IRequestHandler<RefundPaymentCommand, PaymentResponse>
 {
     public async Task<PaymentResponse> Handle(RefundPaymentCommand command, CancellationToken ct)
@@ -57,6 +59,12 @@ public class RefundPaymentHandler(
                 : "Refund amount cannot exceed the original payment amount.");
         if (!CurrencyCatalog.HasAtMostMinorUnits(refundAmount, payment.Currency))
             throw new BusinessRuleViolationException($"Amount has more decimal places than {payment.Currency} allows.");
+
+        // POK refuses a refund more than 55 days after the order (CardRefundWindow): say so plainly instead of
+        // passing on POK's error. PokPaymentProvider maps POK's own refusal to the same exception, in case POK counts
+        // from something else. This is the studio's screen, so the studio's wording.
+        if (!CardRefundWindow.IsOpen(payment, time.GetUtcNow().UtcDateTime))
+            throw new CardRefundWindowClosedException();
 
         await paymentProvider.RefundAsync(
             payment.StudioId, payment.ProviderReferenceId, refundAmount, payment.Currency, ct);

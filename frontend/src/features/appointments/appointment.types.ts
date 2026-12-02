@@ -170,6 +170,12 @@ export interface ClientAppointmentContact {
 export interface AppointmentSelfServiceResponse {
   noticeWindowHours:    number;
   isWithinNoticeWindow: boolean;
+  /**
+   * When a deposit is due but the appointment is more than 50 days away, the UTC instant card payment opens (50 days
+   * before the start; POK refuses refunds after 55 days). Null when card payment is open or no deposit is due. Whether
+   * the studio takes card at all is the payment capabilities' answer.
+   */
+  cardPaymentOpensAt?:  string | null;
 }
 
 /** What the server says cancelling would do with the client's money (CancellationClientOutcome). */
@@ -179,6 +185,8 @@ export const CancellationOutcome = {
   PartiallyRefunded: "PartiallyRefunded",
   DepositKept:       "DepositKept",
   SettledWithStudio: "SettledWithStudio",
+  /** The card deposit is older than POK's 55-day refund window: the cancellation is refused, not committed. */
+  CardRefundWindowClosed: "CardRefundWindowClosed",
   Unknown:           "Unknown",
 } as const;
 export type CancellationOutcome = (typeof CancellationOutcome)[keyof typeof CancellationOutcome];
@@ -297,7 +305,8 @@ export interface SlotAvailabilityResponse {
  * GET /appointments/available-slots and its public sibling (C03). A preview, not a reservation: a start offered here
  * can be booked by someone else before it's submitted. `days[].date` is a studio-local date ("YYYY-MM-DD");
  * `starts` are UTC instants to show on the studio's clock. `nextAvailable` is the first start on or after `from`
- * within 60 days, or null.
+ * within 60 days, or null. `latestStart` (UTC) is set when the 50-day card-deposit rule limits this booking or move:
+ * no start after it is listed, and the save refuses one.
  */
 export interface AvailableSlotsResponse {
   from:            string;
@@ -306,6 +315,7 @@ export interface AvailableSlotsResponse {
   stepMinutes:     number;
   days:            { date: string; starts: string[] }[];
   nextAvailable:   string | null;
+  latestStart?:    string | null;
 }
 
 export interface AvailableSlotsParams {
@@ -316,6 +326,8 @@ export interface AvailableSlotsParams {
   durationMinutes: number;
   /** The appointment being rescheduled: its own slot doesn't block it, and starts may be any future time. */
   excludeAppointmentId?: string;
+  /** The booking will ask for a deposit: the server cuts the list at the 50-day card-deposit limit when it applies. */
+  cardDepositExpected?: boolean;
 }
 
 export interface CheckSlotAvailabilityParams {
@@ -404,4 +416,6 @@ export interface ReschedulePreviewResponse {
   message:             string | null;
   noticeWindowHours:   number;
   noticeWindowApplies: boolean;
+  /** With a charged card deposit, the latest new start the save accepts (UTC, 50 days after the payment); else null. */
+  latestNewStart?:     string | null;
 }

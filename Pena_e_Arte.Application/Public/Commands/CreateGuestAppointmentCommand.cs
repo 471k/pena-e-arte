@@ -38,7 +38,8 @@ public class CreateGuestAppointmentHandler(
     IAppSettings appSettings,
     IBookingDraftResumeTokens resumeTokens,
     TimeProvider time,
-    ILogger<CreateGuestAppointmentHandler> logger)
+    ILogger<CreateGuestAppointmentHandler> logger,
+    IPaymentProvider paymentProvider)
     : IRequestHandler<CreateGuestAppointmentCommand, GuestBookingAckResponse>
 {
     private static readonly GuestBookingAckResponse Ack =
@@ -74,6 +75,12 @@ public class CreateGuestAppointmentHandler(
         // the real studio is resolved, before any writes (Identity user included) happen. Found
         // via /code-review, 2026-09-01.
         await planLimits.EnsureWithinLimitAsync(studio.Id, QuotaType.AppointmentsPerMonth, ct);
+
+        // The 50-day card-deposit limit (CardRefundWindow), before anything is written: refusing it after the login
+        // below is created would orphan the login and turn the guest's next try into the email-collision path.
+        // Same date for every caller, so it says nothing about whether the email has an account.
+        await CreateAppointmentHandler.EnsureRequestWithinCardDepositLimitAsync(
+            db, paymentProvider, studio.Id, req.Booking, time.GetUtcNow().UtcDateTime, ct);
 
         // Duplicate-email handling (Decision #3), revised 2026-09-01 per /code-review finding:
         // the original design rejected a colliding email with a distinct 409
@@ -200,7 +207,8 @@ public class CreateGuestAppointmentHandler(
             // — logged below for manual cleanup; residual risk accepted, see overnight prompt
             // Part 3c.
             await CreateAppointmentHandler.CreateAppointmentCoreAsync(
-                db, studio.Id, client.Id, req.Booking, slotLocker, jobs, realtime, sender, planLimits, ct);
+                db, studio.Id, client.Id, req.Booking, slotLocker, jobs, realtime, sender, planLimits,
+                paymentProvider, selfBooking: true, time.GetUtcNow().UtcDateTime, ct);
 
             if (isNewClient)
                 jobs.EnqueueWebhookDelivery(studio.Id, "client.created", client.Id);

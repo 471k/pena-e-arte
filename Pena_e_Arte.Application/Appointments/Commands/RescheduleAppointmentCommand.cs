@@ -71,6 +71,16 @@ public class RescheduleAppointmentHandler(
         RescheduleAppointmentRequest req = command.Request;
         DateTime newEnd = req.NewDate.AddMinutes(req.NewDurationMinutes);
 
+        // A booking holding a charged card deposit can't move more than 50 days after the deposit's order, for any
+        // caller: a cancellation before the new start must stay inside POK's 55-day refund window. The preview and
+        // the reschedule slot list read the same RescheduleEligibility.LatestNewStart.
+        Domain.Entities.Payment? payment = await db.Payments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.AppointmentId == appointment.Id, ct);
+        if (!RescheduleEligibility.IsWithinCardDepositLimit(payment, req.NewDate))
+            throw new CardDepositDateLimitException(
+                RescheduleEligibility.CardDepositLimitMessage, RescheduleEligibility.LatestNewStart(payment)!.Value);
+
         // The artist must actually be working then: studio closures and hours, the artist's own hours
         // and time off, the same schedule check booking makes before its lock and the reschedule preview
         // shows (Phi, 2026-11-05). Until now the save checked only overlaps for an assigned artist, so an

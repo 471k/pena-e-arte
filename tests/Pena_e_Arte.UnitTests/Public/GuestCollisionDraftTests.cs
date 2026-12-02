@@ -58,7 +58,7 @@ public class GuestCollisionDraftTests
     private CreateGuestAppointmentHandler Sut() => new(
         _db, _tenant, _identity, Substitute.For<ISlotLocker>(), Substitute.For<IJobScheduler>(),
         Substitute.For<IRealtimeNotifier>(), Substitute.For<MediatR.ISender>(), Substitute.For<IPlanLimitService>(),
-        _emailRenderer, _notifications, _appSettings, _tokens, _time, _logger);
+        _emailRenderer, _notifications, _appSettings, _tokens, _time, _logger, Substitute.For<IPaymentProvider>());
 
     private static CreateGuestAppointmentRequest Request(string? safetyNotes = "Allergic to latex") => new(
         "Jamie", "Guest", Email, "+355691234567", MarketingOptIn: false,

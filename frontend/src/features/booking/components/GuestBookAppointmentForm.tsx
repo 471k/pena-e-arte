@@ -20,7 +20,9 @@ import {
 } from "@/shared/utils/studioDay";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { SlotPicker } from "@/features/appointments/components/SlotPicker";
-import { isSlotTaken, slotRange } from "@/features/appointments/slotList";
+import {
+  cardDepositDateLimit, isAfterLatestStart, isSlotTaken, slotLimitNote, slotRange,
+} from "@/features/appointments/slotList";
 import { FormErrorSummary, type FormErrorItem } from "@/shared/components/FormErrorSummary";
 import { UnsavedChangesGuard } from "@/shared/components/UnsavedChangesGuard";
 import { extraErrorItem, rhfErrorItems } from "@/shared/utils/formErrorItems";
@@ -249,16 +251,6 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
   const serviceUnchosen = !watchedServiceId && !customLength && (services ?? []).length > 0;
   const canListSlots = rangeStart !== null && watchedDuration > 0 && !serviceUnchosen
     && (watchedBookAnyArtist || !!watchedArtistId);
-  const slotsQuery = useGetPublicAvailableSlotsQuery(
-    canListSlots && rangeStart
-      ? {
-          slug,
-          artistId: watchedBookAnyArtist ? undefined : (watchedArtistId ?? undefined),
-          ...slotRange(rangeStart),
-          durationMinutes: watchedDuration,
-        }
-      : skipToken,
-  );
   const pickedIso = watchedDate ? studioWallInstant(watchedDate, studioTz)?.toISOString() ?? null : null;
 
   function pickSlot(iso: string) {
@@ -279,6 +271,21 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
     hourlyRate:      selectedArtist?.hourlyRate ?? null,
     durationMinutes: watchedDuration,
   });
+  // The 50-day card-deposit rule (2 Dec 2026), as on the signed-in form: a booking that asks for a deposit (or may, when
+  // the studio assigns the artist under a percent rule) asks the server to cut the list where the rule applies.
+  const cardDepositExpected = depositEstimate.kind === "amount" || depositEstimate.kind === "awaiting-artist";
+  const slotsQuery = useGetPublicAvailableSlotsQuery(
+    canListSlots && rangeStart
+      ? {
+          slug,
+          artistId: watchedBookAnyArtist ? undefined : (watchedArtistId ?? undefined),
+          ...slotRange(rangeStart),
+          durationMinutes: watchedDuration,
+          ...(cardDepositExpected ? { cardDepositExpected: true } : {}),
+        }
+      : skipToken,
+  );
+  const latestStart = canListSlots ? (slotsQuery.data?.latestStart ?? null) : null;
   const reviewGroups = buildReviewGroups();
 
   function buildReviewGroups(): ReviewGroup[] {
@@ -382,6 +389,9 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
     if (!at.ok) {
       setError("scheduledAt", { message: studioTimeProblem(at.reason, "Appointment must be in the future") });
       valid = false;
+    } else if (latestStart && isAfterLatestStart(at.instant, latestStart)) {
+      setError("scheduledAt", { message: slotLimitNote(latestStart, "booking", zone) });
+      valid = false;
     }
     if (!valid || !at.ok) return;
 
@@ -435,6 +445,9 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
       setTakenIso(at.instant.toISOString());
       setError("scheduledAt", { message: "That time was just booked. Choose another time." });
       if (canListSlots) void slotsQuery.refetch();
+    } else if (cardDepositDateLimit(result.error)) {
+      const limit = cardDepositDateLimit(result.error)!;
+      setError("scheduledAt", { message: slotLimitNote(limit.latestStart, "booking", zone) });
     } else {
       const errMsg = (result.error as { data?: { message?: string } } | undefined)?.data?.message;
       setSubmitError(errMsg ?? "Failed to book appointment. Please try again.");

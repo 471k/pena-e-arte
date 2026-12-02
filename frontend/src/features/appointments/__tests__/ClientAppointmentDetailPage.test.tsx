@@ -124,6 +124,9 @@ const server = setupServer(
   http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json(STUDIO)),
   http.get("http://localhost/api/v1/artists", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/payments/appointment/:id", () => HttpResponse.json(null)),
+  http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json({
+    cardPaymentsAvailable: true, pokEnvironment: "staging", currency: "EUR", cardUnavailableReason: null, savedCardsAvailable: false,
+  })),
   http.get("http://localhost/api/v1/saved-payment-methods", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/appointments/mine/:id", () => HttpResponse.json(detail())),
   http.get("http://localhost/api/v1/appointments/:id/cancellation-preview", () => HttpResponse.json(preview())),
@@ -442,6 +445,26 @@ describe("ClientAppointmentDetailPage — progressive disclosure", () => {
     expect(screen.getByText("Pending")).toBeInTheDocument(); // deposit status badge
     const pay = await screen.findByRole("button", { name: /pay deposit/i });
     expect(pay).not.toHaveClass("truncate");
+  });
+});
+
+describe("ClientAppointmentDetailPage — card payment opens later (2 Dec 2026)", () => {
+  const OPENS = { noticeWindowHours: 48, isWithinNoticeWindow: true, cardPaymentOpensAt: "2030-10-21T09:00:00.000Z" };
+
+  it("the next step says when card payment opens, and keeps the way to pay cash", async () => {
+    server.use(detailReturns(detail({ selfService: OPENS }, [item("DepositPaid", false)])));
+    renderPage();
+    await loaded();
+    expect(await screen.findByText(/card payment for this booking opens on .*21 october 2030.*cash at the studio/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /pay deposit/i })).toBeInTheDocument();
+  });
+
+  it("the deposit item under Before your appointment says the same when it isn't the next step", async () => {
+    server.use(detailReturns(detail({ selfService: OPENS }, [item("DepositPaid", false, { available: false })])));
+    renderPage();
+    await loaded();
+    const list = await screen.findByRole("list", { name: /still to do/i });
+    expect(await within(list).findByText(/card payment for this booking opens on .*21 october 2030/i)).toBeInTheDocument();
   });
 });
 

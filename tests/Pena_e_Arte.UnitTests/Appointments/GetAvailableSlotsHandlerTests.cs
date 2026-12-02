@@ -48,7 +48,7 @@ public class GetAvailableSlotsHandlerTests
         _db.SaveChanges();
     }
 
-    private GetAvailableSlotsHandler Handler() => new(_db, _tenant, _user, _clock);
+    private GetAvailableSlotsHandler Handler() => new(_db, _tenant, _user, _clock, Substitute.For<IPaymentProvider>());
 
     private static DateTime TodayAt(int hour, int minute) => new(2027, 6, 7, hour, minute, 0, DateTimeKind.Utc);
 
@@ -93,7 +93,7 @@ public class GetAvailableSlotsHandlerTests
     [Fact]
     public async Task The_public_list_reads_the_published_studio_by_slug_and_keeps_the_booking_lead()
     {
-        AvailableSlotsResult result = await new GetPublicAvailableSlotsHandler(_db, _clock)
+        AvailableSlotsResult result = await new GetPublicAvailableSlotsHandler(_db, _clock, Substitute.For<ICurrentTenant>(), Substitute.For<IPaymentProvider>())
             .Handle(new GetPublicAvailableSlotsQuery("slot-studio", _artistId, Today, Today, 30), default);
 
         result.Days.Single().Starts.First().Should().Be(TodayAt(11, 0));
@@ -102,7 +102,7 @@ public class GetAvailableSlotsHandlerTests
     [Fact]
     public async Task The_public_list_for_an_unknown_studio_is_not_found()
     {
-        Func<Task> act = () => new GetPublicAvailableSlotsHandler(_db, _clock)
+        Func<Task> act = () => new GetPublicAvailableSlotsHandler(_db, _clock, Substitute.For<ICurrentTenant>(), Substitute.For<IPaymentProvider>())
             .Handle(new GetPublicAvailableSlotsQuery("no-such-studio", null, Today, Today, 30), default);
 
         await act.Should().ThrowAsync<NotFoundException>();

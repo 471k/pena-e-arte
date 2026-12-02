@@ -67,8 +67,21 @@ public sealed class PokAuthClient(
         if (allow409 && response.StatusCode == System.Net.HttpStatusCode.Conflict)
             return default!;
 
-        if (response.StatusCode == System.Net.HttpStatusCode.BadRequest
-            && await IsAmountLimitRefusalAsync(response, ct))
+        string? badRequestMessage = response.StatusCode == System.Net.HttpStatusCode.BadRequest
+            ? await ReadErrorMessageAsync(response, ct)
+            : null;
+
+        if (badRequestMessage?.Contains("NOT ELIGIBLE FOR REFUND", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            // POK's refund age limit: 400 "SDKORDER NOT ELIGIBLE FOR REFUND AFTER 55 DAYS" (staging, 2 Dec 2026, day 60
+            // after capture). Not an outage: the money can't go back to the card through POK any more, so the caller
+            // tells the studio to pay the client back another way (CardRefundWindow). Warning, not error. The log line
+            // and the exception carry no POK order id (POK's public read serves the whole order to anyone holding it).
+            logger.LogWarning("POK refused a refund older than its refund window for studio {StudioId}", studioId);
+            throw new CardRefundWindowClosedException();
+        }
+
+        if (badRequestMessage?.Contains("maximum amount", StringComparison.OrdinalIgnoreCase) == true)
         {
             // POK refuses any single order above its per-payment maximum (production 2,500 EUR, compared in
             // ALL at POK's own rate) with 400 "The maximum amount of 1000 EUR per transaction was exceeded"
@@ -84,19 +97,19 @@ public sealed class PokAuthClient(
     }
 
     /// <summary>
-    /// True when a 400's "message" is POK's per-payment amount limit. The body is only matched, never
-    /// logged or returned (POK error payloads can carry billing details — CLAUDE.md rule 3).
+    /// A 400's "message", to recognise POK's per-payment amount limit and its refund age limit. The body is
+    /// only matched, never logged or returned (POK error payloads can carry billing details — CLAUDE.md rule 3).
     /// </summary>
-    private static async Task<bool> IsAmountLimitRefusalAsync(HttpResponseMessage response, CancellationToken ct)
+    private static async Task<string?> ReadErrorMessageAsync(HttpResponseMessage response, CancellationToken ct)
     {
         try
         {
             PokErrorBody? body = await response.Content.ReadFromJsonAsync<PokErrorBody>(cancellationToken: ct);
-            return body?.Message?.Contains("maximum amount", StringComparison.OrdinalIgnoreCase) == true;
+            return body?.Message;
         }
         catch (System.Text.Json.JsonException)
         {
-            return false;
+            return null;
         }
     }
 

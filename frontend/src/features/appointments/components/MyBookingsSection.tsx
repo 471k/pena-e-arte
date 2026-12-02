@@ -11,7 +11,7 @@ import {
   useGetCancellationPreviewQuery,
 } from "../appointmentsApi";
 import { useGetArtistsQuery } from "@/features/artists/artistsApi";
-import { useGetPaymentByAppointmentQuery } from "@/features/payments/paymentsApi";
+import { useGetPaymentByAppointmentQuery, useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
 import { describeDeposit } from "@/features/payments/depositOutcome";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { Money } from "@/shared/components/Money";
@@ -20,6 +20,8 @@ import { useStudioCurrency } from "@/shared/hooks/useStudioCurrency";
 import { formatNoticeWindow } from "@/shared/utils/noticeWindow";
 import { cn } from "@/shared/utils/cn";
 import { PaymentMethodSelector } from "@/features/payments/components/PaymentMethodSelector";
+import { cardPaymentOpensText } from "@/features/payments/cardPaymentOpens";
+import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { AppointmentStatusBadge } from "./AppointmentStatusBadge";
 import { RescheduleDialog } from "./RescheduleDialog";
 import { CancellationOutcome, DepositStatus } from "../appointment.types";
@@ -84,6 +86,10 @@ export function RescheduleArea({ appt }: { appt: AppointmentResponse }) {
 }
 
 // ── Cancel appointment ────────────────────────────────────────────────────
+
+// The 55-day note (2 Dec 2026): POK can't refund this card deposit any more, so the app won't cancel the booking on
+// its own (the deposit would be lost). The client is pointed at the studio, which settles the money another way.
+const CARD_REFUND_WINDOW_CLOSED_TEXT = "This deposit can't go back to your card any more.";
 
 // What the server projects for the deposit, in the client's words. Never claims a refund has
 // happened — it hasn't yet; once the cancellation is committed, DepositArea shows what actually did.
@@ -150,13 +156,15 @@ export function CancelArea({ appt }: { appt: AppointmentResponse }) {
 
   // Confirming is only offered once the server has said what will happen. A failed preview, or an
   // outcome the server can't tell, points the client at the studio — never at a locally computed guess.
-  const outcomeKnown = preview !== undefined && preview.outcome !== CancellationOutcome.Unknown;
+  const refundWindowClosed = preview?.outcome === CancellationOutcome.CardRefundWindowClosed;
+  const outcomeKnown = preview !== undefined && preview.outcome !== CancellationOutcome.Unknown && !refundWindowClosed;
   const canConfirm = !previewLoading && !previewFailed && outcomeKnown;
 
   async function handleCancel() {
     const result = await cancelAppointment(appt.id);
     if ("error" in result) {
-      toast.error("Failed to cancel appointment.");
+      // The server's own reason (e.g. the card deposit passed POK's refund window since the preview).
+      toast.error(extractErrorMessage(result.error, "Failed to cancel appointment."));
       return;
     }
     // Deliberately no money wording here: the deposit line now shows what the server actually did,
@@ -198,6 +206,10 @@ export function CancelArea({ appt }: { appt: AppointmentResponse }) {
         ) : previewFailed ? (
           <p className="text-xs">
             We couldn&apos;t check what cancelling would mean for your deposit. <StudioContact />
+          </p>
+        ) : refundWindowClosed ? (
+          <p className="text-xs">
+            {CARD_REFUND_WINDOW_CLOSED_TEXT} <StudioContact />
           </p>
         ) : !outcomeKnown ? (
           <p className="text-xs">
@@ -250,6 +262,11 @@ const BOOKING_TIME: Intl.DateTimeFormatOptions = {
 // page, when paying the deposit is the next thing to do). The bookings list keeps the outline button.
 export function DepositArea({ appt, prominent = false }: { appt: AppointmentResponse; prominent?: boolean }) {
   const [paying, setPaying] = useState(false);
+  const { zone } = useStudioZone();
+  const { data: capabilities } = useGetPaymentCapabilitiesQuery(undefined, { skip: appt.depositAmount <= 0 });
+  // The 50-day card-deposit rule: card opens later for this booking (only said where the studio takes card at all).
+  const cardPaymentOpensAt = appt.selfService?.cardPaymentOpensAt ?? null;
+  const cardOpensLater = !!cardPaymentOpensAt && capabilities?.cardPaymentsAvailable === true;
 
   const { data: payment, isLoading } = useGetPaymentByAppointmentQuery(appt.id, {
     skip: appt.depositAmount <= 0,
@@ -314,6 +331,7 @@ export function DepositArea({ appt, prominent = false }: { appt: AppointmentResp
           appointmentId={appt.id}
           amount={appt.depositAmount}
           countryCode={studioCountry}
+          cardPaymentOpensAt={cardPaymentOpensAt}
           onSuccess={(method) => {
             setPaying(false);
             toast.success(
@@ -352,16 +370,23 @@ export function DepositArea({ appt, prominent = false }: { appt: AppointmentResp
   }
 
   // No payment yet, an unauthorised card intent, or a failed attempt
-  return (
+  const payButton = (
     <Button size="sm" variant={prominent ? "default" : "outline"} className="h-8 gap-1.5 text-xs"
       onClick={() => setPaying(true)}>
-      <CreditCard className="h-3.5 w-3.5" />
+      {cardOpensLater ? <Banknote className="h-3.5 w-3.5" /> : <CreditCard className="h-3.5 w-3.5" />}
       {payment?.status === "Pending"
         ? "Finish deposit payment"
         : depositCurrency
           ? <>Pay deposit — <Money amount={appt.depositAmount} currency={depositCurrency} studio={moneyStudio} frozen={payment} /></>
           : "Pay deposit"}
     </Button>
+  );
+  if (!cardOpensLater || !cardPaymentOpensAt) return payButton;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs text-muted-foreground">{cardPaymentOpensText(cardPaymentOpensAt, zone)}</p>
+      {payButton}
+    </div>
   );
 }
 

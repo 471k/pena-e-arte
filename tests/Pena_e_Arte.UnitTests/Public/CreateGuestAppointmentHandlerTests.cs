@@ -32,7 +32,7 @@ public class CreateGuestAppointmentHandlerTests
 
     private CreateGuestAppointmentHandler CreateSut() => new(
         _db, _tenant, _identity, _slotLocker, _jobs, _realtime, _sender, _planLimits,
-        _emailRenderer, _notifications, _appSettings, _resumeTokens, _time, _logger);
+        _emailRenderer, _notifications, _appSettings, _resumeTokens, _time, _logger, Substitute.For<IPaymentProvider>());
 
     public CreateGuestAppointmentHandlerTests()
     {

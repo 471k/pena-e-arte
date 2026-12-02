@@ -17,6 +17,8 @@ import { aftercareIntro, aftercareTextLine } from "./clientAftercareCopy";
 import { useStudioZone } from "@/features/studios/useStudioZone";
 import { useCreateConversationMutation, useSendMessageMutation } from "@/features/messaging/messagingApi";
 import { useGetMyAppointmentQuery } from "../appointmentsApi";
+import { useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
+import { cardPaymentOpensText } from "@/features/payments/cardPaymentOpens";
 import { AppointmentStatus, ReadinessKey } from "../appointment.types";
 import type {
   AppointmentReadinessItem,
@@ -250,10 +252,12 @@ function NextAction({ appt, item }: { appt: AppointmentResponse; item: Appointme
 }
 
 function Preparation({
-  items, next,
+  items, next, depositNote = null,
 }: {
   items: AppointmentReadinessItem[];
   next: AppointmentReadinessItem | undefined;
+  /** Overrides the deposit item's note: when card payment opens later (the 50-day rule, A5 of 2 Dec 2026). */
+  depositNote?: string | null;
 }) {
   // The next action is shown once, above; it is not repeated here.
   const outstanding = items.filter((i) => !i.satisfied && i.key !== next?.key);
@@ -280,7 +284,11 @@ function Preparation({
                 ) : (
                   <p>{item.actionLabel}</p>
                 )}
-                {item.note && <p className="text-xs text-muted-foreground">{item.note}</p>}
+                {(item.key === ReadinessKey.DepositPaid && depositNote ? depositNote : item.note) && (
+                  <p className="text-xs text-muted-foreground">
+                    {item.key === ReadinessKey.DepositPaid && depositNote ? depositNote : item.note}
+                  </p>
+                )}
               </div>
             </li>
           ))}
@@ -558,6 +566,10 @@ function AppointmentView({
 }) {
   const { zone } = useStudioZone();
   const appt = data.appointment;
+  // The 50-day card-deposit rule: card payment opens later for this booking, said only where the studio takes card.
+  const { data: capabilities } = useGetPaymentCapabilitiesQuery(undefined, { skip: appt.depositAmount <= 0 });
+  const opensAt = appt.selfService?.cardPaymentOpensAt ?? null;
+  const depositNote = opensAt && capabilities?.cardPaymentsAvailable === true ? cardPaymentOpensText(opensAt, zone) : null;
   const upcoming = UPCOMING.has(appt.status);
 
   // The server lists requirements in priority order; the first outstanding one the client can act on
@@ -585,7 +597,7 @@ function AppointmentView({
         zone={zone}
       />
       {next && <NextAction appt={appt} item={next} />}
-      {upcoming && data.readiness.length > 0 && <Preparation items={data.readiness} next={next} />}
+      {upcoming && data.readiness.length > 0 && <Preparation items={data.readiness} next={next} depositNote={depositNote} />}
       {appt.status === AppointmentStatus.Completed && data.aftercare && (
         <Aftercare aftercare={data.aftercare} zone={zone} />
       )}

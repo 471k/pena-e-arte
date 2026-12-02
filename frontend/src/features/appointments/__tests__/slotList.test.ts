@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isSlotTaken, nearestStarts, rangeStartContaining, slotRange } from "../slotList";
+import {
+  cardDepositDateLimit, isAfterLatestStart, isSlotTaken, nearestStarts, rangeStartContaining, slotRange,
+} from "../slotList";
 import type { AvailableSlotsResponse } from "../appointment.types";
 
 const data = (starts: string[]): AvailableSlotsResponse => ({
@@ -39,5 +41,22 @@ describe("slotList (C03)", () => {
     // 22:30 UTC on 16 June is already 17 June in Tokyo: the 14-20 June window is the right one.
     expect(rangeStartContaining(new Date("2027-06-16T22:30:00Z"), today, "Asia/Tokyo")).toEqual({ year: 2027, month: 6, day: 14 });
     expect(rangeStartContaining(new Date("2027-06-08T01:00:00Z"), today, "Asia/Tokyo")).toEqual(today);
+  });
+});
+
+describe("the 50-day card-deposit limit (2 Dec 2026)", () => {
+  it("reads the server's refusal with its latest start, and nothing else", () => {
+    const refusal = { status: 422, data: { code: "CARD_DEPOSIT_DATE_LIMIT", message: "Choose an earlier date.", latestStart: "2027-07-27T10:10:00Z" } };
+    expect(cardDepositDateLimit(refusal)).toEqual({ message: "Choose an earlier date.", latestStart: "2027-07-27T10:10:00Z" });
+    expect(cardDepositDateLimit({ status: 422, data: { code: "VALIDATION_FAILED", message: "x" } })).toBeNull();
+    expect(cardDepositDateLimit({ status: 409, data: { code: "CARD_DEPOSIT_DATE_LIMIT", message: "x", latestStart: "y" } })).toBeNull();
+    expect(cardDepositDateLimit(undefined)).toBeNull();
+  });
+
+  it("a typed start exactly at the latest one is fine; a second later is not; no limit means none", () => {
+    const latest = "2027-07-27T10:10:00.000Z";
+    expect(isAfterLatestStart(new Date(latest), latest)).toBe(false);
+    expect(isAfterLatestStart(new Date(Date.parse(latest) + 1000), latest)).toBe(true);
+    expect(isAfterLatestStart(new Date("2030-01-01T00:00:00Z"), null)).toBe(false);
   });
 });

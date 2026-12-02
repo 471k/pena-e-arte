@@ -27,6 +27,7 @@ public class PaymentReconciliationJobTests
     }
 
     private PaymentReconciliationJob CreateSut() => new(_db, _stripe, _jobs, NullLogger<PaymentReconciliationJob>.Instance);
+    private PaymentReconciliationJob CreateSut(ILogger<PaymentReconciliationJob> logger) => new(_db, _stripe, _jobs, logger);
 
     // ── Held deposits (PaymentStatus.Captured) ───────────────────────────────────
 
@@ -149,6 +150,28 @@ public class PaymentReconciliationJobTests
 
         _db.Payments.Find(payment.Id)!.Status.Should().Be(PaymentStatus.Pending);
         _jobs.DidNotReceive().EnqueueDepositPaidNotification(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task RunAsync_PokRefusesTheRefundForItsAgeLimit_LeavesItPending_AndLogsAWarningWithoutTheOrder()
+    {
+        // 2 Dec 2026 (55-day note, row 4): POK refuses a refund older than 55 days for good. The row stays in the
+        // owner's "Not settled yet" list, and the log says why at Warning, apart from an outage, without the order id.
+        Guid appointmentId = await SeedAppointment(
+            DateTime.UtcNow.AddDays(5), DepositStatus.Pending, AppointmentStatus.Cancelled);
+        Payment payment = await SeedPayment(PaymentStatus.Pending, "pok-order-too-old", appointmentId);
+        _stripe.GetStatusAsync(_studioId, "pok-order-too-old", Arg.Any<CancellationToken>())
+               .Returns(PaymentProviderStatus.Captured);
+        _stripe.RefundAsync(_studioId, "pok-order-too-old", 50m, Arg.Any<string>(), Arg.Any<CancellationToken>())
+               .Returns<Task<string>>(_ => throw new CardRefundWindowClosedException());
+        ListLogger<PaymentReconciliationJob> logger = new();
+
+        await CreateSut(logger).RunAsync();
+
+        _db.Payments.Find(payment.Id)!.Status.Should().Be(PaymentStatus.Pending);
+        logger.Messages(LogLevel.Warning).Should().ContainSingle(m => m.Contains(payment.Id.ToString()) && m.Contains("refund window"));
+        logger.Entries.Should().NotContain(e => e.Message.Contains("pok-order-too-old"));
+        logger.Messages(LogLevel.Error).Should().NotContain(m => m.Contains(payment.Id.ToString()));
     }
 
     [Fact]

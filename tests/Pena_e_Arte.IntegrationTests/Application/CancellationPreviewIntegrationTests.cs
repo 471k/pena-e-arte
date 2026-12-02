@@ -160,7 +160,7 @@ public class CancellationPreviewIntegrationTests(DatabaseFixture fixture)
     private async Task<CancellationPreviewResponse> Preview(Seeded s)
     {
         await using AppDbContext db = fixture.CreateDbContext(s.StudioId);
-        return await new GetCancellationPreviewHandler(db, _user)
+        return await new GetCancellationPreviewHandler(db, _user, TimeProvider.System)
             .Handle(new GetCancellationPreviewQuery(s.AppointmentId), default);
     }
 
@@ -171,7 +171,7 @@ public class CancellationPreviewIntegrationTests(DatabaseFixture fixture)
         tenant.SetTenant(s.StudioId);
         CancelAppointmentHandler handler = new(
             db, tenant, _user, Substitute.For<IRealtimeNotifier>(), _sender, Substitute.For<IJobScheduler>(),
-            _provider, NullLogger<CancelAppointmentHandler>.Instance);
+            _provider, NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
         await handler.Handle(new CancelAppointmentCommand(s.AppointmentId), default);
     }
 

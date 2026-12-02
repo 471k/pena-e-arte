@@ -12,6 +12,8 @@ public sealed record AvailableSlotsDay(DateOnly Date, IReadOnlyList<DateTime> St
 /// <summary>
 /// The bookable starts for a duration over a range of studio-local days, plus the first start at or after
 /// the range's beginning within <see cref="AvailableSlots.NextAvailableHorizonDays"/> days.
+/// <paramref name="LatestStart"/>: the latest start the booking or move accepts, when the 50-day card-deposit rule
+/// limits it (<see cref="Domain.Services.CardRefundWindow"/>); the list holds no start after it. Null = no limit.
 /// </summary>
 public sealed record AvailableSlotsResult(
     DateOnly From,
@@ -19,7 +21,22 @@ public sealed record AvailableSlotsResult(
     int DurationMinutes,
     int StepMinutes,
     IReadOnlyList<AvailableSlotsDay> Days,
-    DateTime? NextAvailable);
+    DateTime? NextAvailable,
+    DateTime? LatestStart = null)
+{
+    /// <summary>
+    /// The same list with every start after <paramref name="latestStartUtc"/> removed, and the limit recorded so the
+    /// page can explain it. NextAvailable is the first start at all, so one after the limit means none before it.
+    /// </summary>
+    public AvailableSlotsResult CutAt(DateTime? latestStartUtc) => latestStartUtc is not DateTime latest
+        ? this
+        : this with
+        {
+            Days = Days.Select(d => d with { Starts = d.Starts.Where(s => s <= latest).ToList() }).ToList(),
+            NextAvailable = NextAvailable <= latest ? NextAvailable : null,
+            LatestStart = latest,
+        };
+}
 
 /// <summary>
 /// C03 (slice 7): the slot list. <b>A preview, not a reservation.</b> CreateAppointmentCoreAsync's claim-then-check
@@ -216,7 +233,8 @@ public static class AvailableSlots
         result.DurationMinutes,
         result.StepMinutes,
         result.Days.Select(d => new AvailableSlotsDayResponse(d.Date, d.Starts)).ToList(),
-        result.NextAvailable);
+        result.NextAvailable,
+        result.LatestStart);
 
     private sealed record BookedInterval(Guid ArtistId, DateTime Start, DateTime End);
 

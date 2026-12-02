@@ -69,7 +69,7 @@ public class GuestCollisionResumeIntegrationTests
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, Locker(), Substitute.For<IJobScheduler>(), Substitute.For<IRealtimeNotifier>(),
             Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), _emailRenderer, _notifications, _appSettings,
-            _tokens, TimeProvider.System, NullLogger<CreateGuestAppointmentHandler>.Instance);
+            _tokens, TimeProvider.System, NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
         return await handler.Handle(new CreateGuestAppointmentCommand(studio.Slug, request), default);
     }
 

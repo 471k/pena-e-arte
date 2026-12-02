@@ -174,7 +174,7 @@ public class ServiceHandlerIntegrationTests(DatabaseFixture fixture)
         CreateAppointmentHandler handler = new(
             db, tenant, user,
             Substitute.For<ISlotLocker>(), Substitute.For<IJobScheduler>(), Substitute.For<IRealtimeNotifier>(),
-            Substitute.For<ISender>(), Substitute.For<IPlanLimitService>());
+            Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), Substitute.For<IPaymentProvider>(), TimeProvider.System);
 
         Func<Task> act = () => handler.Handle(new CreateAppointmentCommand(req), default);
 
