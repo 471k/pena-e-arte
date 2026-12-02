@@ -85,7 +85,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/platform/subscriptions", () =>
     HttpResponse.json(SUBS),
   ),
-  http.get("http://localhost/api/v1/billing/plans", () =>
+  http.get("http://localhost/api/v1/platform/plans", () =>
     HttpResponse.json(PLANS),
   ),
 );

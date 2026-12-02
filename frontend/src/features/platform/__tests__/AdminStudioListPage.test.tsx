@@ -202,7 +202,7 @@ function fakeListResolver(studios: StudioResponse[], subs: PlatformSubscriptionR
 
 const server = setupServer(
   fakeList(DEFAULT_STUDIOS, DEFAULT_SUBS),
-  http.get("http://localhost/api/v1/billing/plans", () =>
+  http.get("http://localhost/api/v1/platform/plans", () =>
     HttpResponse.json(PLANS),
   ),
 );

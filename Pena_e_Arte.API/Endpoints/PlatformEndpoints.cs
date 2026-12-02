@@ -1,5 +1,6 @@
 using MediatR;
 using Pena_e_Arte.Application.Billing.Commands;
+using Pena_e_Arte.Application.Billing.Queries;
 using Pena_e_Arte.Application.Platform.Commands;
 using Pena_e_Arte.Application.Platform.Queries;
 using Pena_e_Arte.Application.Support.Commands;
@@ -18,6 +19,9 @@ public static class PlatformEndpoints
             .RequireAuthorization("AdminOnly");
 
         group.MapGet("stats", GetStats);
+        // W7: the admin's plan catalogue, retired plans included, with subscriber counts and Stripe price ids.
+        // Owners read GET /api/v1/billing/plans, which has neither.
+        group.MapGet("plans", GetPlans);
         group.MapGet("studios/{studioId:guid}/summary", GetStudioSummary);
         // D08: the studio dropdowns' options (id, name, active), never the wide studio rows.
         group.MapGet("studios/options", GetStudioOptions);
@@ -62,6 +66,14 @@ public static class PlatformEndpoints
         CancellationToken ct)
     {
         PlatformStatsResponse result = await mediator.Send(new GetPlatformStatsQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetPlans(
+        ISender mediator,
+        CancellationToken ct)
+    {
+        List<PlanResponse> result = await mediator.Send(new GetPlatformPlansQuery(), ct);
         return Results.Ok(result);
     }
 

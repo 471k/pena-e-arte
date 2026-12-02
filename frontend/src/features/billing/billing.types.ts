@@ -1,3 +1,4 @@
+// The admin's shape of a plan price (GET /platform/plans), with its Stripe price id for the plan editor.
 export interface PlanPriceResponse {
   id:            string;
   interval:      "Monthly" | "Yearly";
@@ -21,6 +22,8 @@ export interface SubscriptionResponse {
   cancelAtPeriodEnd:      boolean;
 }
 
+// The admin's shape of a plan (GET /platform/plans): retired plans included, with the platform-wide
+// subscriber count. Owners get OwnerPlanResponse instead (W7, 2 Dec 2026).
 export interface PlanResponse {
   id:                       string;
   name:                     string;
@@ -44,6 +47,22 @@ export interface PlanResponse {
   // The platform's one billing currency (MrrRules.PlatformCurrency, uppercased) — read this
   // instead of hardcoding a currency per component. See shared/utils/formatCurrency.ts.
   currency:                 string;
+}
+
+// An owner's plan price (GET /billing/plans): no Stripe price id. isPurchasable is true when the price is on
+// sale and either free or linked to a Stripe price, so the subscribe page can offer it.
+export interface OwnerPlanPriceResponse {
+  id:            string;
+  interval:      "Monthly" | "Yearly";
+  price:         number;
+  isActive:      boolean;
+  isPurchasable: boolean;
+}
+
+// An owner's plan (GET /billing/plans): no subscriber count (a platform-wide number about other studios),
+// no Stripe price ids, never a retired plan.
+export interface OwnerPlanResponse extends Omit<PlanResponse, "subscriberCount" | "prices"> {
+  prices: OwnerPlanPriceResponse[];
 }
 
 export interface CreateSubscriptionRequest {
@@ -106,16 +125,19 @@ export function toConfirmation(quote: CancellationQuoteResponse): ConfirmCancell
 
 // Returns the active price for the given plan at the given billing interval, or
 // undefined when the tier doesn't offer that interval (or it's currently disabled).
-export function priceFor(plan: PlanResponse, interval: "Monthly" | "Yearly"): PlanPriceResponse | undefined {
+export function priceFor<P extends { interval: "Monthly" | "Yearly"; isActive: boolean }>(
+  plan: { prices: P[] },
+  interval: "Monthly" | "Yearly",
+): P | undefined {
   return plan.prices.find((p) => p.interval === interval && p.isActive);
 }
 
-// Same as priceFor, but a paid price with no linked Stripe price isn't purchasable yet
-// (checkout would fail with "This plan is not available for online checkout"). Free
-// (price === 0) is always purchasable once active. Used by the subscribe flow only —
-// BillingPage keeps priceFor so it can still display a current plan even if unlinked.
-export function purchasablePriceFor(plan: PlanResponse, interval: "Monthly" | "Yearly"): PlanPriceResponse | undefined {
+// Same as priceFor, but only a price the server marks purchasable: a paid price with no linked
+// Stripe price isn't (checkout would fail with "This plan is not available for online checkout");
+// free is, once active. The server decides (OwnerPlanPriceResponse.isPurchasable), so the owner
+// never needs the Stripe id. Used by the subscribe flow only — BillingPage keeps priceFor so it
+// can still display a current plan even if unlinked.
+export function purchasablePriceFor(plan: OwnerPlanResponse, interval: "Monthly" | "Yearly"): OwnerPlanPriceResponse | undefined {
   const price = priceFor(plan, interval);
-  if (!price) return undefined;
-  return price.price === 0 || price.stripePriceId !== null ? price : undefined;
+  return price?.isPurchasable ? price : undefined;
 }

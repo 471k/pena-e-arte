@@ -1,6 +1,6 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
-import type { SubscriptionResponse, PlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest } from "./billing.types";
+import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest } from "./billing.types";
 
 export interface PlanPriceRequest {
   interval:       string;
@@ -44,7 +44,8 @@ export const billingApi = createApi({
   baseQuery,
   tagTypes: ["Subscription", "Plan"],
   endpoints: (builder) => ({
-    getPlans: builder.query<PlanResponse[], void>({
+    // The owner's catalogue: no subscriber counts, no Stripe price ids, no retired plans (W7).
+    getPlans: builder.query<OwnerPlanResponse[], void>({
       query: () => "billing/plans",
       providesTags: ["Plan"],
     }),
@@ -101,9 +102,9 @@ export const billingApi = createApi({
     createPortalSession: builder.mutation<BillingPortalResponse, { returnUrl: string }>({
       query: (body) => ({ url: "billing/portal", method: "POST", body }),
     }),
-    // Admin plan management
+    // Admin plan management: the full catalogue, retired plans included, with counts and Stripe ids.
     getAdminPlans: builder.query<PlanResponse[], void>({
-      query: () => "billing/plans",
+      query: () => "platform/plans",
       providesTags: ["Plan"],
     }),
     createPlan: builder.mutation<PlanResponse, CreatePlanRequest>({

@@ -41,7 +41,7 @@ const PLANS: PlanResponse[] = [
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
 const server = setupServer(
-  http.get("http://localhost/api/v1/billing/plans", () => HttpResponse.json(PLANS)),
+  http.get("http://localhost/api/v1/platform/plans", () => HttpResponse.json(PLANS)),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
