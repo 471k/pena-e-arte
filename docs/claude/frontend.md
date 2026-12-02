@@ -520,7 +520,7 @@ success) live in the shared primitives, so use them rather than re-creating them
   - **Why it was not fixed** (so the next person does not build the handler before finding this): the pinned chrome
     is measured at runtime, not written down. `usePinnedChromeScrollPadding.ts` writes `--pinned-top` /
     `--pinned-bottom` and `index.css` turns them into `scroll-padding` on `html`, with the structural floor above.
-    79 component files declare sticky chrome, from a 49px header to Discover's 234px at 400%. **`scroll-margin`**
+    79 component files declare sticky chrome, from the 56px shell header to Discover's 234px at 400%. **`scroll-margin`**
     ("better supported in Gecko") belongs to the *target*, not the scroller: matching the measured mechanism would
     mean a measured, chrome-dependent `scroll-margin` on every focusable element in the app, which is a much larger
     change than the one that exists, not a smaller one. **A `focusin` handler** that scrolls again when the focused
