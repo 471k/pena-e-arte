@@ -53,11 +53,11 @@ for (const width of [390, 1280]) {
 
 const PLANS = [{
   id: "plan-2", name: "Pro", yearlyDiscountPercent: 17, currency: "EUR", yearlySavingAmount: null, yearlyMonthsFree: null,
-  allowBrandingRemoval: true, subscriberCount: 0, maxArtists: null, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: null,
+  allowBrandingRemoval: true, maxArtists: null, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: null,
   maxStorageGb: null, maxLocations: null, allowApiAccess: false, prioritySupport: false, allowMarketingCampaigns: false,
   prices: [
-    { id: "p2-m", interval: "Monthly", price: 79, stripePriceId: "price_m", isActive: true },
-    { id: "p2-y", interval: "Yearly", price: 790, stripePriceId: "price_y", isActive: true },
+    { id: "p2-m", interval: "Monthly", price: 79, isActive: true, isPurchasable: true },
+    { id: "p2-y", interval: "Yearly", price: 790, isActive: true, isPurchasable: true },
   ],
 }];
 

@@ -62,7 +62,7 @@ const PLANS: PlanResponse[] = [
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
 const server = setupServer(
-  http.get("http://localhost/api/v1/billing/plans", () =>
+  http.get("http://localhost/api/v1/platform/plans", () =>
     HttpResponse.json(PLANS),
   ),
 );
@@ -217,7 +217,7 @@ describe("PlanManagementPage", () => {
 
   it("shows error state when plans fetch fails", async () => {
     server.use(
-      http.get("http://localhost/api/v1/billing/plans", () =>
+      http.get("http://localhost/api/v1/platform/plans", () =>
         HttpResponse.json({ message: "Server error" }, { status: 500 }),
       ),
     );
@@ -227,7 +227,7 @@ describe("PlanManagementPage", () => {
 
   it("shows empty state when no plans exist", async () => {
     server.use(
-      http.get("http://localhost/api/v1/billing/plans", () =>
+      http.get("http://localhost/api/v1/platform/plans", () =>
         HttpResponse.json([]),
       ),
     );
@@ -280,7 +280,7 @@ describe("PlanManagementPage", () => {
 
   it("clicking empty state CTA links to /platform/plans/new", async () => {
     server.use(
-      http.get("http://localhost/api/v1/billing/plans", () =>
+      http.get("http://localhost/api/v1/platform/plans", () =>
         HttpResponse.json([]),
       ),
     );
@@ -333,7 +333,7 @@ describe("PlanManagementPage", () => {
 
   it("ghost tile appears even when plan count is a multiple of 3", async () => {
     server.use(
-      http.get("http://localhost/api/v1/billing/plans", () =>
+      http.get("http://localhost/api/v1/platform/plans", () =>
         HttpResponse.json([
           ...PLANS,
           {
@@ -403,7 +403,7 @@ describe("PlanManagementPage", () => {
 
   it("Yearly-only plan shows 'Billed yearly only' label", async () => {
     server.use(
-      http.get("http://localhost/api/v1/billing/plans", () =>
+      http.get("http://localhost/api/v1/platform/plans", () =>
         HttpResponse.json([{
           id:                    "plan-yearly",
           name:                  "Annual",

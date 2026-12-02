@@ -12,7 +12,6 @@ using Pena_e_Arte.Infrastructure.Services;
 using Stripe;
 using Stripe.Checkout;
 using System.Collections.Generic;
-using System.Security.Claims;
 
 namespace Pena_e_Arte.API.Endpoints;
 
@@ -23,6 +22,8 @@ public static class BillingEndpoints
         RouteGroupBuilder billingGroup = app.MapGroup("/api/v1/billing")
             .RequireAuthorization();
 
+        // The owner's catalogue (OwnerPlanResponse: no subscriber counts, no Stripe price ids, no retired plans).
+        // The admin's full view is GET /api/v1/platform/plans (W7, 2 Dec 2026).
         billingGroup.MapGet("/plans", GetPlans).RequireAuthorization("OwnerOnly");
         billingGroup.MapPost("/plans", CreatePlan).RequireAuthorization("AdminOnly");
         billingGroup.MapPut("/plans/{id:guid}", UpdatePlan).RequireAuthorization("AdminOnly");
@@ -49,12 +50,10 @@ public static class BillingEndpoints
     }
 
     private static async Task<IResult> GetPlans(
-        ClaimsPrincipal user,
         ISender mediator,
         CancellationToken ct)
     {
-        List<PlanResponse> result = await mediator.Send(
-            new GetPlansQuery(IncludeRetired: user.IsInRole("admin")), ct);
+        List<OwnerPlanResponse> result = await mediator.Send(new GetOwnerPlansQuery(), ct);
         return Results.Ok(result);
     }
 
