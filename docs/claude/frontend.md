@@ -505,6 +505,29 @@ success) live in the shared primitives, so use them rather than re-creating them
   tallest header, Discover at 320px wide, is 49% of the height. Use the same variant for any new header that wraps
   tall. **The quick-book bar is not under this rule** and stays fixed everywhere: it is the booking path.
   `e2e/public-page-breakpoints.spec.ts` pins the public headers at 256, 390, 479, 481 and 844px of height.
+- **Known engine difference, not fixed on purpose: Gecko leaves focus partly under pinned chrome at 320x256
+  (2026-12-02).** The slice 9 Firefox capture (#514, build `477c46bd`, Playwright Firefox 159) found, at 400% zoom
+  (320x256), three focused controls ending partly under pinned chrome: "Powered by TattooOS" on `/artist/{slug}`
+  **15 of 16px** under the quick-book bar, two portfolio links on `/s/{slug}` **69 of 100px** under the bar, and 14
+  Schedule card buttons (Confirm, Decline, Reschedule, Cancel, Mark no-show, Complete) **6 of 44px** under the 56px
+  header on Shift+Tab. Chromium 159 on the same build shows 0 partly covered and 0 entirely hidden. `scroll-padding`
+  computes the same in both engines (top 56px, bottom 69px), so the cause appears to be that Gecko does not apply
+  `scroll-padding` in full when focus scrolls a control into view. **That cause is inferred, not verified.**
+  - **It passes 2.4.11 Focus Not Obscured (Minimum, AA):** that criterion fails only a control that is *entirely*
+    hidden, and nothing is. This project's earlier fails were scored the same way: the 25 Nov retest counted the 27
+    entirely hidden Schedule stops as the fail and recorded the 38 partly covered beside them without counting them.
+    It would fail 2.4.12 (Enhanced, AAA, fully visible focus), which this project does not target.
+  - **Why it was not fixed** (so the next person does not build the handler before finding this): the pinned chrome
+    is measured at runtime, not written down. `usePinnedChromeScrollPadding.ts` writes `--pinned-top` /
+    `--pinned-bottom` and `index.css` turns them into `scroll-padding` on `html`, with the structural floor above.
+    79 component files declare sticky chrome, from the 56px shell header to Discover's 234px at 400%. **`scroll-margin`**
+    ("better supported in Gecko") belongs to the *target*, not the scroller: matching the measured mechanism would
+    mean a measured, chrome-dependent `scroll-margin` on every focusable element in the app, which is a much larger
+    change than the one that exists, not a smaller one. **A `focusin` handler** that scrolls again when the focused
+    element overlaps the pinned chrome would add app-wide behaviour on every focus event in every engine to correct
+    an AAA-level gap in one, and it would race the browser's own focus scroll. Neither is worth it. Revisit only if
+    the project starts targeting 2.4.12, or if a Gecko release changes the behaviour (re-run the slice 9 400% probe
+    in Firefox to check).
 
 ---
 
