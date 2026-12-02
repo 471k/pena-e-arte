@@ -45,6 +45,24 @@ export default defineConfig({
       name: "chromium-dark",
       use: { ...devices["Desktop Chrome"], colorScheme: "dark" },
     },
+    // Firefox (Playwright's Gecko build, a real engine, not an emulation): the slice 9 matrix's Firefox row.
+    // Light and dark for the same reason as Chromium above: the public pages render from
+    // `prefers-color-scheme`, and axe's contrast checks differ between the two.
+    // Opt-in, so CI (which installs Chromium only and runs every listed project) is unchanged:
+    //   corepack pnpm exec playwright install firefox
+    //   PLAYWRIGHT_FIREFOX=1 corepack pnpm exec playwright test --project=firefox-light --project=firefox-dark
+    ...(process.env.PLAYWRIGHT_FIREFOX
+      ? [
+          {
+            name: "firefox-light",
+            use: { ...devices["Desktop Firefox"], colorScheme: "light" as const },
+          },
+          {
+            name: "firefox-dark",
+            use: { ...devices["Desktop Firefox"], colorScheme: "dark" as const },
+          },
+        ]
+      : []),
   ],
   webServer: {
     command: "pnpm dev",
