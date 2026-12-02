@@ -27,7 +27,7 @@ import {
   useKeepSubscriptionMutation,
 } from "../billingApi";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
-import { priceFor, toConfirmation, type SubscriptionResponse, type PlanResponse, type PlanUsageDimension, type PlanUsageResponse } from "../billing.types";
+import { priceFor, toConfirmation, type SubscriptionResponse, type OwnerPlanResponse, type PlanUsageDimension, type PlanUsageResponse } from "../billing.types";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 
 // GetCancellationQuoteQuery's response has no currency field of its own (there's only ever
@@ -171,7 +171,7 @@ function statusConfig(status: SubscriptionResponse["status"]): StatusConfig {
   }
 }
 
-function pendingPlanName(sub: SubscriptionResponse, plans: PlanResponse[]): string | null {
+function pendingPlanName(sub: SubscriptionResponse, plans: OwnerPlanResponse[]): string | null {
   if (!sub.pendingPlanId) return null;
   return plans.find((p) => p.id === sub.pendingPlanId)?.name ?? null;
 }
@@ -292,7 +292,7 @@ export function BillingPage() {
 
   // Resolve the full PlanResponse so we can show price information.
   // Must be before early returns to satisfy Rules of Hooks.
-  const currentPlan = useMemo<PlanResponse | null>(
+  const currentPlan = useMemo<OwnerPlanResponse | null>(
     () => (sub?.planId && plans ? (plans.find((p) => p.id === sub.planId) ?? null) : null),
     [sub, plans],
   );

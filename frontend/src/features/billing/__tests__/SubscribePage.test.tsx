@@ -11,13 +11,13 @@ import authReducer from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
 import { billingApi } from "@/features/billing/billingApi";
 import { SubscribePage } from "@/features/billing/components/SubscribePage";
-import type { SubscriptionResponse, PlanResponse } from "@/features/billing/billing.types";
+import type { SubscriptionResponse, OwnerPlanResponse } from "@/features/billing/billing.types";
 
 // ── Seed data ──────────────────────────────────────────────────────────────────
 
 // Starter offers Monthly only — used to prove a tier without a Yearly price stays
 // visible (disabled) rather than being silently dropped when the cycle switches.
-const PLAN_STARTER: PlanResponse = {
+const PLAN_STARTER: OwnerPlanResponse = {
   id:                    "plan-starter",
   name:                  "Starter",
   yearlyDiscountPercent: 0,
@@ -25,7 +25,6 @@ const PLAN_STARTER: PlanResponse = {
   yearlySavingAmount:    null,
   yearlyMonthsFree:      null,
   allowBrandingRemoval:  false,
-  subscriberCount:       0,
   maxArtists:               null,
   maxAppointmentsPerMonth:  null,
   maxNotificationsPerMonth: null,
@@ -35,13 +34,13 @@ const PLAN_STARTER: PlanResponse = {
   prioritySupport:          false,
   allowMarketingCampaigns: false,
   prices: [
-    { id: "price-starter-m", interval: "Monthly", price: 29, stripePriceId: "price_starter_m", isActive: true },
+    { id: "price-starter-m", interval: "Monthly", price: 29, isActive: true, isPurchasable: true },
   ],
 };
 
 // Premium offers both intervals — used for the per-month breakdown and the
 // same-tier interval-only switch.
-const PLAN_PREMIUM: PlanResponse = {
+const PLAN_PREMIUM: OwnerPlanResponse = {
   id:                    "plan-premium",
   name:                  "Premium",
   yearlyDiscountPercent: 17,
@@ -49,7 +48,6 @@ const PLAN_PREMIUM: PlanResponse = {
   yearlySavingAmount:    null,
   yearlyMonthsFree:      null,
   allowBrandingRemoval:  true,
-  subscriberCount:       0,
   maxArtists:               null,
   maxAppointmentsPerMonth:  null,
   maxNotificationsPerMonth: null,
@@ -59,15 +57,15 @@ const PLAN_PREMIUM: PlanResponse = {
   prioritySupport:          false,
   allowMarketingCampaigns: false,
   prices: [
-    { id: "price-premium-m", interval: "Monthly", price: 49, stripePriceId: "price_premium_m", isActive: true },
-    { id: "price-premium-y", interval: "Yearly", price: 490, stripePriceId: "price_premium_y", isActive: true },
+    { id: "price-premium-m", interval: "Monthly", price: 49, isActive: true, isPurchasable: true },
+    { id: "price-premium-y", interval: "Yearly", price: 490, isActive: true, isPurchasable: true },
   ],
 };
 
-// Growth offers a Yearly PlanPrice row, but it's unlinked to Stripe yet (StripePriceId
-// null) — must render disabled with the "not available" text, distinct from Starter's
-// case above where the Yearly row is missing entirely.
-const PLAN_GROWTH_UNLINKED_YEARLY: PlanResponse = {
+// Growth offers a Yearly PlanPrice row, but it's unlinked to Stripe yet, so the server marks it
+// isPurchasable: false (the owner never sees the Stripe id, W7) — must render disabled with the
+// "not available" text, distinct from Starter's case above where the Yearly row is missing entirely.
+const PLAN_GROWTH_UNLINKED_YEARLY: OwnerPlanResponse = {
   id:                    "plan-growth",
   name:                  "Growth",
   yearlyDiscountPercent: 17,
@@ -75,7 +73,6 @@ const PLAN_GROWTH_UNLINKED_YEARLY: PlanResponse = {
   yearlySavingAmount:    null,
   yearlyMonthsFree:      null,
   allowBrandingRemoval:  true,
-  subscriberCount:       0,
   maxArtists:               null,
   maxAppointmentsPerMonth:  null,
   maxNotificationsPerMonth: null,
@@ -85,14 +82,14 @@ const PLAN_GROWTH_UNLINKED_YEARLY: PlanResponse = {
   prioritySupport:          false,
   allowMarketingCampaigns: true,
   prices: [
-    { id: "price-growth-m", interval: "Monthly", price: 59, stripePriceId: "price_growth_m", isActive: true },
-    { id: "price-growth-y", interval: "Yearly", price: 590, stripePriceId: null, isActive: true },
+    { id: "price-growth-m", interval: "Monthly", price: 59, isActive: true, isPurchasable: true },
+    { id: "price-growth-y", interval: "Yearly", price: 590, isActive: true, isPurchasable: false },
   ],
 };
 
-const PLANS: PlanResponse[] = [PLAN_STARTER, PLAN_PREMIUM];
+const PLANS: OwnerPlanResponse[] = [PLAN_STARTER, PLAN_PREMIUM];
 
-const FREE_PLAN: PlanResponse = {
+const FREE_PLAN: OwnerPlanResponse = {
   id:                    "plan-free",
   name:                  "Free",
   yearlyDiscountPercent: 0,
@@ -100,7 +97,6 @@ const FREE_PLAN: PlanResponse = {
   yearlySavingAmount:    null,
   yearlyMonthsFree:      null,
   allowBrandingRemoval:  false,
-  subscriberCount:       0,
   maxArtists:               1,
   maxAppointmentsPerMonth:  15,
   maxNotificationsPerMonth: 50,
@@ -110,7 +106,7 @@ const FREE_PLAN: PlanResponse = {
   prioritySupport:          false,
   allowMarketingCampaigns: false,
   prices: [
-    { id: "price-free-m", interval: "Monthly", price: 0, stripePriceId: null, isActive: true },
+    { id: "price-free-m", interval: "Monthly", price: 0, isActive: true, isPurchasable: true },
   ],
 };
 

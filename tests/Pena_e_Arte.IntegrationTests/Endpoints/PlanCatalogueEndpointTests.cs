@@ -1,0 +1,286 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Reflection;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using FluentAssertions;
+using FluentValidation;
+using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
+using NSubstitute;
+using Pena_e_Arte.API.Endpoints;
+using Pena_e_Arte.API.Extensions;
+using Pena_e_Arte.API.Middleware;
+using Pena_e_Arte.Application.Common.Behaviors;
+using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Infrastructure.Persistence;
+using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.IntegrationTests.Infrastructure;
+
+namespace Pena_e_Arte.IntegrationTests.Endpoints;
+
+// W7 (2 Dec 2026), closing Batch 1's 23 Sep finding: GET /billing/plans told every owner how many studios
+// platform-wide were on each plan (Subscription has no tenant filter) and every price's Stripe price id.
+// Checked on the SERIALISED response through the real pipeline against real MySQL, as #371 did for adminNote:
+// the keys must be absent from the JSON, not merely null. The admin's full view moved to GET /platform/plans.
+// Same host setup as FeedbackSubmitterEndpointTests, with both endpoint groups mapped.
+[Collection("Database")]
+public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
+{
+    private const string SigningKeyValue = "plan-catalogue-endpoint-test-signing-key-32b!!";
+
+    [Fact]
+    public async Task Owner_BillingPlans_JsonHasNoSubscriberCountOrStripePriceIdKeys_AndNoRetiredPlan()
+    {
+        Seeded seeded = await SeedCatalogueAsync();
+
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        HttpResponseMessage response = await SendAsync(client, "/api/v1/billing/plans", BuildToken("owner", seeded.StudioId));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        string raw = await response.Content.ReadAsStringAsync();
+        using JsonDocument doc = JsonDocument.Parse(raw);
+        List<JsonElement> ours = Ours(doc, seeded);
+
+        ours.Select(p => p.GetProperty("id").GetGuid()).Should().BeEquivalentTo([seeded.OnSalePlanId]);
+        JsonElement plan = ours.Single();
+        PropertyNames(plan).Should().Contain("name");
+        PropertyNames(plan).Should().NotContain(n => n.Equals("subscriberCount", StringComparison.OrdinalIgnoreCase));
+        foreach (JsonElement price in plan.GetProperty("prices").EnumerateArray())
+        {
+            PropertyNames(price).Should().Contain("isPurchasable");
+            PropertyNames(price).Should().NotContain(n => n.Equals("stripePriceId", StringComparison.OrdinalIgnoreCase));
+        }
+        raw.Should().NotContain(seeded.StripePriceId);
+    }
+
+    [Fact]
+    public async Task Owner_BillingPlans_IsPurchasable_ForFreeLinkedUnlinkedAndInactivePrices()
+    {
+        Seeded seeded = await SeedCatalogueAsync();
+
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        HttpResponseMessage response = await SendAsync(client, "/api/v1/billing/plans", BuildToken("owner", seeded.StudioId));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        // Every price of the seeded plans the owner sees: the plan on sale and the free plan.
+        Dictionary<Guid, bool> purchasable = doc.RootElement.EnumerateArray()
+            .Where(p => p.GetProperty("id").GetGuid() == seeded.OnSalePlanId || p.GetProperty("id").GetGuid() == seeded.FreePlanId)
+            .SelectMany(p => p.GetProperty("prices").EnumerateArray())
+            .ToDictionary(p => p.GetProperty("id").GetGuid(), p => p.GetProperty("isPurchasable").GetBoolean());
+
+        purchasable.Should().BeEquivalentTo(new Dictionary<Guid, bool>
+        {
+            [seeded.FreePriceId] = true,          // free
+            [seeded.LinkedPriceId] = true,        // paid and linked
+            [seeded.UnlinkedPaidPriceId] = false, // paid, not linked: checkout would refuse it
+            [seeded.InactivePriceId] = false,     // linked but switched off
+        });
+    }
+
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("artist")]
+    [InlineData("client")]
+    public async Task NonAdmin_PlatformPlans_Returns403(string role)
+    {
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await SendAsync(client, "/api/v1/platform/plans", BuildToken(role, Guid.NewGuid()));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Admin_PlatformPlans_ReturnsCountsAndStripeIds_RetiredPlansIncluded()
+    {
+        Seeded seeded = await SeedCatalogueAsync();
+
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        HttpResponseMessage response = await SendAsync(client, "/api/v1/platform/plans", BuildToken("admin", tenantId: null));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        List<JsonElement> ours = Ours(doc, seeded);
+
+        ours.Select(p => p.GetProperty("id").GetGuid()).Should().BeEquivalentTo([seeded.OnSalePlanId, seeded.RetiredPlanId]);
+        JsonElement onSale = ours.Single(p => p.GetProperty("id").GetGuid() == seeded.OnSalePlanId);
+        onSale.GetProperty("subscriberCount").GetInt32().Should().Be(1);
+        onSale.GetProperty("prices").EnumerateArray()
+            .Single(p => p.GetProperty("id").GetGuid() == seeded.LinkedPriceId)
+            .GetProperty("stripePriceId").GetString().Should().Be(seeded.StripePriceId);
+        ours.Single(p => p.GetProperty("id").GetGuid() == seeded.RetiredPlanId)
+            .GetProperty("subscriberCount").GetInt32().Should().Be(0);
+    }
+
+    // ── Seeding ──────────────────────────────────────────────────────────────────
+
+    private sealed record Seeded(
+        Guid StudioId, Guid OnSalePlanId, Guid RetiredPlanId, Guid FreePlanId,
+        Guid LinkedPriceId, Guid UnlinkedPaidPriceId, Guid FreePriceId, Guid InactivePriceId, string StripePriceId);
+
+    /// <summary>
+    /// One plan on sale (Monthly linked, Yearly unlinked and paid), one retired plan (no active price), one free
+    /// plan (Monthly free, Yearly linked but switched off), and one studio subscribed to the plan on sale. Names and the Stripe
+    /// id are unique per call, because the catalogue is platform-wide and shared with other tests.
+    /// </summary>
+    private async Task<Seeded> SeedCatalogueAsync()
+    {
+        string tag = Guid.NewGuid().ToString("N")[..10];
+        string stripePriceId = $"price_test_{tag}";
+        Guid studioId = Guid.NewGuid();
+
+        PlanPrice linked = new() { Interval = BillingInterval.Monthly, Price = 49m, StripePriceId = stripePriceId };
+        PlanPrice unlinkedPaid = new() { Interval = BillingInterval.Yearly, Price = 490m };
+        Plan onSale = new() { Name = $"OnSale-{tag}" };
+        onSale.Prices.Add(linked);
+        onSale.Prices.Add(unlinkedPaid);
+
+        Plan retired = new() { Name = $"Retired-{tag}" };
+        retired.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 99m, IsActive = false });
+
+        // One row per plan and interval (ux_plan_prices_plan_id_interval), so the switched-off price is the free
+        // plan's Yearly row: linked, but not on sale.
+        PlanPrice freeMonthly = new() { Interval = BillingInterval.Monthly, Price = 0m };
+        PlanPrice inactive = new() { Interval = BillingInterval.Yearly, Price = 590m, StripePriceId = $"{stripePriceId}_old", IsActive = false };
+        Plan free = new() { Name = $"Free-{tag}" };
+        free.Prices.Add(freeMonthly);
+        free.Prices.Add(inactive);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        db.Studios.Add(new Studio { Id = studioId, Name = $"Plans {tag}", Slug = $"plans-{tag}", City = string.Empty });
+        db.Plans.AddRange(onSale, retired, free);
+        db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studioId,
+            PlanId = onSale.Id,
+            Status = SubscriptionStatus.Active,
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+            GracePeriodEnd = DateTime.UtcNow.AddDays(37),
+        });
+        await db.SaveChangesAsync();
+
+        return new Seeded(studioId, onSale.Id, retired.Id, free.Id, linked.Id, unlinkedPaid.Id, freeMonthly.Id, inactive.Id, stripePriceId);
+    }
+
+    private static List<JsonElement> Ours(JsonDocument doc, Seeded seeded)
+    {
+        HashSet<Guid> ids = [seeded.OnSalePlanId, seeded.RetiredPlanId];
+        return doc.RootElement.EnumerateArray().Where(p => ids.Contains(p.GetProperty("id").GetGuid())).ToList();
+    }
+
+    private static List<string> PropertyNames(JsonElement element) =>
+        element.EnumerateObject().Select(p => p.Name).ToList();
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string url, string token)
+    {
+        HttpRequestMessage request = new(HttpMethod.Get, url);
+        request.Headers.Add("Authorization", $"Bearer {token}");
+        return await client.SendAsync(request);
+    }
+
+    // ── Host ─────────────────────────────────────────────────────────────────────
+
+    private async Task<IHost> BuildHost()
+    {
+        // TenantMiddleware's method-injected parameter is resolved on every request.
+        ISubscriptionAccessService subscriptions = Substitute.For<ISubscriptionAccessService>();
+        subscriptions.IsStudioActiveAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        subscriptions.GetSnapshotAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new SubscriptionSnapshot(SubscriptionStatus.Active, null, DateTime.MinValue));
+
+        IHostBuilder builder = new HostBuilder()
+            .UseDefaultServiceProvider(options =>
+            {
+                options.ValidateOnBuild = false;
+                options.ValidateScopes = false;
+            })
+            .ConfigureWebHost(webBuilder =>
+            {
+                webBuilder.UseTestServer();
+                webBuilder.ConfigureServices(services =>
+                {
+                    services.AddRouting();
+                    services.AddHttpContextAccessor();
+                    services.AddScoped<ICurrentTenant, CurrentTenantService>();
+                    services.AddScoped<ICurrentUser, CurrentUserService>();
+                    services.AddSingleton(subscriptions);
+                    services.AddSingleton(Substitute.For<IIdentityService>());
+                    services.AddSingleton(Substitute.For<IPlanLimitService>());
+
+                    services.AddDbContext<AppDbContext>(options =>
+                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+                    services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+                    Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
+                    services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
+                    services.AddValidatorsFromAssembly(applicationAssembly);
+                    services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+
+                    services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                        .AddJwtBearer(o =>
+                        {
+                            o.TokenValidationParameters = new TokenValidationParameters
+                            {
+                                ValidIssuer = "iss",
+                                ValidAudience = "aud",
+                                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
+                                ClockSkew = TimeSpan.Zero,
+                            };
+                        });
+                    services.AddApiAuthorization();
+                });
+                webBuilder.Configure(app =>
+                {
+                    app.UseMiddleware<ExceptionMiddleware>();
+                    app.UseRouting();
+                    app.UseAuthentication();
+                    app.UseMiddleware<TenantMiddleware>();
+                    app.UseAuthorization();
+                    app.UseEndpoints(endpoints =>
+                    {
+                        endpoints.MapBillingEndpoints();
+                        endpoints.MapPlatformEndpoints();
+                    });
+                });
+            });
+
+        return await builder.StartAsync();
+    }
+
+    // A platform admin has no tenant_id claim, matching a real admin account.
+    private static string BuildToken(string role, Guid? tenantId)
+    {
+        List<Claim> claims =
+        [
+            new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+            new Claim(ClaimTypes.Role, role),
+        ];
+        if (tenantId is Guid tenant)
+            claims.Add(new Claim("tenant_id", tenant.ToString()));
+
+        return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+            issuer: "iss", audience: "aud",
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
+                SecurityAlgorithms.HmacSha256)));
+    }
+}

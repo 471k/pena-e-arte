@@ -122,7 +122,7 @@ const REFERRAL_CODE: PlatformReferralCodeResponse = {
 const server = setupServer(
   http.get("http://localhost/api/v1/studios/s1", () => HttpResponse.json(STUDIO)),
   http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json([SUB])),
-  http.get("http://localhost/api/v1/billing/plans", () => HttpResponse.json(PLANS)),
+  http.get("http://localhost/api/v1/platform/plans", () => HttpResponse.json(PLANS)),
   http.get("http://localhost/api/v1/platform/studios/s1/summary", () =>
     HttpResponse.json({
       ownerEmail:       "owner@ink-soul.test",

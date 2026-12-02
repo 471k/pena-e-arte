@@ -1,3 +1,4 @@
+using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -9,17 +10,24 @@ using Pena_e_Arte.Domain.Entities;
 
 namespace Pena_e_Arte.Application.Billing.Queries;
 
-public record GetPlansQuery(bool IncludeRetired = false) : IRequest<List<PlanResponse>>;
+/// <summary>
+/// GET /api/v1/platform/plans (AdminOnly): every plan, retired ones included (no active price), with the
+/// platform-wide subscriber count and each price's Stripe price id, for the admin's plan screens. Owners read
+/// <see cref="GetOwnerPlansQuery"/> instead, which has neither (W7, 2 Dec 2026).
+/// </summary>
+public record GetPlatformPlansQuery : IRequest<List<PlanResponse>>;
 
-public class GetPlansHandler(IAppDbContext db, ILogger<GetPlansHandler> logger)
-    : IRequestHandler<GetPlansQuery, List<PlanResponse>>
+public class GetPlatformPlansValidator : AbstractValidator<GetPlatformPlansQuery>
 {
-    public async Task<List<PlanResponse>> Handle(GetPlansQuery query, CancellationToken ct)
+    // No input: the admin always sees the whole catalogue, retired plans included.
+}
+
+public class GetPlatformPlansHandler(IAppDbContext db, ILogger<GetPlatformPlansHandler> logger)
+    : IRequestHandler<GetPlatformPlansQuery, List<PlanResponse>>
+{
+    public async Task<List<PlanResponse>> Handle(GetPlatformPlansQuery query, CancellationToken ct)
     {
         IQueryable<Plan> plans = db.Plans.Include(p => p.Prices);
-
-        if (!query.IncludeRetired)
-            plans = plans.Where(p => p.Prices.Any(pp => pp.IsActive));
 
         List<PlanResponse> results = await plans
             .OrderBy(p => p.Prices.Min(pp => pp.Price))
@@ -57,20 +65,7 @@ public class GetPlansHandler(IAppDbContext db, ILogger<GetPlansHandler> logger)
     {
         PlanPriceResponse? monthly = plan.Prices.FirstOrDefault(p => p.Interval == "Monthly" && p.IsActive);
         PlanPriceResponse? yearly = plan.Prices.FirstOrDefault(p => p.Interval == "Yearly" && p.IsActive);
-
-        if (monthly is null || yearly is null || monthly.Price == 0)
-            return plan;
-
-        decimal saving = monthly.Price * 12 - yearly.Price;
-        decimal? monthsFree = YearlySavingCalculator.MonthsFree(monthly.Price, yearly.Price);
-        if (monthsFree is null)
-        {
-            logger.LogWarning(
-                "Plan {PlanId} yearly price does not save against monthly (computed saving {Saving})",
-                plan.Id, saving);
-            return plan;
-        }
-
-        return plan with { YearlySavingAmount = saving, YearlyMonthsFree = monthsFree };
+        (decimal? savingAmount, decimal? monthsFree) = PlanYearlySaving.For(plan.Id, monthly?.Price, yearly?.Price, logger);
+        return savingAmount is null ? plan : plan with { YearlySavingAmount = savingAmount, YearlyMonthsFree = monthsFree };
     }
 }

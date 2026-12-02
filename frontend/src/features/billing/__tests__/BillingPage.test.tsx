@@ -12,7 +12,7 @@ import uiReducer from "@/features/ui/uiSlice";
 import { billingApi } from "@/features/billing/billingApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { BillingPage } from "@/features/billing/components/BillingPage";
-import type { SubscriptionResponse, PlanResponse, PlanUsageResponse, CancellationQuoteResponse } from "@/features/billing/billing.types";
+import type { SubscriptionResponse, OwnerPlanResponse, PlanUsageResponse, CancellationQuoteResponse } from "@/features/billing/billing.types";
 import type { StudioResponse } from "@/features/studios/studiosApi";
 import { toast } from "sonner";
 
@@ -20,7 +20,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // ── Seed data ──────────────────────────────────────────────────────────────────
 
-const PLANS: PlanResponse[] = [
+const PLANS: OwnerPlanResponse[] = [
   {
     id:                    "plan-1",
     name:                  "Starter",
@@ -29,7 +29,6 @@ const PLANS: PlanResponse[] = [
     yearlySavingAmount:    null,
     yearlyMonthsFree:      null,
     allowBrandingRemoval:  false,
-    subscriberCount:       0,
     maxArtists:               null,
     maxAppointmentsPerMonth:  null,
     maxNotificationsPerMonth: null,
@@ -39,7 +38,7 @@ const PLANS: PlanResponse[] = [
     prioritySupport:          false,
     allowMarketingCampaigns: false,
     prices: [
-      { id: "price-1-m", interval: "Monthly", price: 29, stripePriceId: null, isActive: true },
+      { id: "price-1-m", interval: "Monthly", price: 29, isActive: true, isPurchasable: false },
     ],
   },
   {
@@ -50,7 +49,6 @@ const PLANS: PlanResponse[] = [
     yearlySavingAmount:    null,
     yearlyMonthsFree:      null,
     allowBrandingRemoval:  true,
-    subscriberCount:       0,
     maxArtists:               null,
     maxAppointmentsPerMonth:  null,
     maxNotificationsPerMonth: null,
@@ -60,8 +58,8 @@ const PLANS: PlanResponse[] = [
     prioritySupport:          false,
     allowMarketingCampaigns: false,
     prices: [
-      { id: "price-2-m", interval: "Monthly", price: 49, stripePriceId: null, isActive: true },
-      { id: "price-2-y", interval: "Yearly", price: 490, stripePriceId: null, isActive: true },
+      { id: "price-2-m", interval: "Monthly", price: 49, isActive: true, isPurchasable: false },
+      { id: "price-2-y", interval: "Yearly", price: 490, isActive: true, isPurchasable: false },
     ],
   },
 ];
@@ -120,7 +118,7 @@ const SUB_ACTIVE_YEARLY_CARD: SubscriptionResponse = {
 };
 const SUB_ACTIVE_FREE: SubscriptionResponse = { ...BASE_SUB, status: "Active", planId: "plan-free", stripeSubscriptionId: null };
 
-const FREE_PLAN: PlanResponse = {
+const FREE_PLAN: OwnerPlanResponse = {
   id:                    "plan-free",
   name:                  "Free",
   yearlyDiscountPercent: 0,
@@ -128,7 +126,6 @@ const FREE_PLAN: PlanResponse = {
   yearlySavingAmount:    null,
   yearlyMonthsFree:      null,
   allowBrandingRemoval:  false,
-  subscriberCount:       0,
   maxArtists:               1,
   maxAppointmentsPerMonth:  15,
   maxNotificationsPerMonth: 50,
@@ -138,7 +135,7 @@ const FREE_PLAN: PlanResponse = {
   prioritySupport:          false,
   allowMarketingCampaigns: false,
   prices: [
-    { id: "price-free-m", interval: "Monthly", price: 0, stripePriceId: null, isActive: true },
+    { id: "price-free-m", interval: "Monthly", price: 0, isActive: true, isPurchasable: true },
   ],
 };
 const SUB_TRIALING: SubscriptionResponse    = { ...BASE_SUB, status: "Trialing",    planId: null };

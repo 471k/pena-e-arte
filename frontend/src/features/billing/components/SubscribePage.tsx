@@ -13,14 +13,14 @@ import {
   useChangePlanMutation,
   useCreateSubscriptionMutation,
 } from "../billingApi";
-import { priceFor, purchasablePriceFor, type PlanResponse, type PlanPriceResponse } from "../billing.types";
+import { priceFor, purchasablePriceFor, type OwnerPlanResponse, type OwnerPlanPriceResponse } from "../billing.types";
 import { yearlySavingLabel, yearlySavingPercentFloor } from "../utils/yearlySavingLabel";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 
 // Purchasable price for a plan card at the given cycle. Free is a special case: it has
 // no Yearly PlanPrice row (D5) but must still render as a selectable "Free" card while
 // the toggle is on Yearly, so we fall back to its Monthly ($0) price for that one card.
-function purchasableCardPrice(plan: PlanResponse, cycle: "Monthly" | "Yearly"): PlanPriceResponse | undefined {
+function purchasableCardPrice(plan: OwnerPlanResponse, cycle: "Monthly" | "Yearly"): OwnerPlanPriceResponse | undefined {
   if (cycle === "Yearly") {
     const monthly = purchasablePriceFor(plan, "Monthly");
     if (monthly && monthly.price === 0) return monthly;
@@ -37,8 +37,8 @@ function PlanCard({
   isCurrent = false,
   deferredUntilLabel,
 }: {
-  plan:                PlanResponse;
-  price:               PlanPriceResponse | undefined;
+  plan:                OwnerPlanResponse;
+  price:               OwnerPlanPriceResponse | undefined;
   selected:            boolean;
   onSelect:            () => void;
   disabled:            boolean;
