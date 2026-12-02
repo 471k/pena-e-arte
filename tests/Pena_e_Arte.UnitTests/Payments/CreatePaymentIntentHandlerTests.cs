@@ -34,7 +34,7 @@ public class CreatePaymentIntentHandlerTests
     }
 
     private CreatePaymentIntentHandler CreateSut() =>
-        new(_db, _tenant, _stripe, _realtime, _referenceAmounts);
+        new(_db, _tenant, _stripe, _realtime, _referenceAmounts, TimeProvider.System);
 
     [Fact]
     public async Task Handle_ValidRequest_ReturnsClientToken()
@@ -160,7 +160,7 @@ public class CreatePaymentIntentHandlerTests
     public async Task Handle_AlbanianEuroStudio_FreezesTheLekReference()
     {
         await SeedStudioAndAppointment();
-        CreatePaymentIntentHandler sut = new(_db, _tenant, _stripe, _realtime, ReferenceSnapshots.With(90.74m));
+        CreatePaymentIntentHandler sut = new(_db, _tenant, _stripe, _realtime, ReferenceSnapshots.With(90.74m), TimeProvider.System);
 
         await sut.Handle(new CreatePaymentIntentCommand(ValidRequest()), default);
 
@@ -174,7 +174,7 @@ public class CreatePaymentIntentHandlerTests
     public async Task Handle_AlbanianEuroStudio_NoRateYet_StillCreatesThePayment()
     {
         await SeedStudioAndAppointment();
-        CreatePaymentIntentHandler sut = new(_db, _tenant, _stripe, _realtime, ReferenceSnapshots.With(null));
+        CreatePaymentIntentHandler sut = new(_db, _tenant, _stripe, _realtime, ReferenceSnapshots.With(null), TimeProvider.System);
 
         PaymentIntentResponse result = await sut.Handle(new CreatePaymentIntentCommand(ValidRequest()), default);
 

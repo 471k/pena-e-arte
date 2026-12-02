@@ -27,4 +27,9 @@ public enum CancellationClientOutcome
     /// <summary>The platform cannot tell what will happen (a card deposit marked held or paid with no
     /// provider reference). The client is pointed at the studio instead of shown a guess.</summary>
     Unknown,
+
+    /// <summary>The deposit was charged to a card more than POK's 55-day refund window ago, so it can't go back
+    /// to the card (<see cref="Services.CardRefundWindow"/>). The cancellation is refused: a client is pointed at
+    /// the studio, the studio is told to pay the client back another way.</summary>
+    CardRefundWindowClosed,
 }

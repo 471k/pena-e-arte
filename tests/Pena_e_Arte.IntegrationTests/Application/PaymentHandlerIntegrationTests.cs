@@ -547,7 +547,7 @@ public class PaymentHandlerIntegrationTests
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
         CurrentTenantService tenant = new();
         tenant.SetTenant(tenantId);
-        CreatePaymentIntentHandler handler = new(db, tenant, _stripe, _realtime, Substitute.For<IReferenceAmountSnapshotter>());
+        CreatePaymentIntentHandler handler = new(db, tenant, _stripe, _realtime, Substitute.For<IReferenceAmountSnapshotter>(), TimeProvider.System);
         return await handler.Handle(
             new CreatePaymentIntentCommand(new CreatePaymentIntentRequest(appointmentId, clientId, amount)),
             default);
@@ -567,7 +567,7 @@ public class PaymentHandlerIntegrationTests
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
         CurrentTenantService tenant = new();
         tenant.SetTenant(tenantId);
-        RefundPaymentHandler handler = new(db, _stripe, _realtime, _sender);
+        RefundPaymentHandler handler = new(db, _stripe, _realtime, _sender, TimeProvider.System);
         return await handler.Handle(new RefundPaymentCommand(paymentId, refundAmount), default);
     }
 }

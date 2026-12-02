@@ -5,7 +5,9 @@ import { cn } from "@/shared/utils/cn";
 import { formatStudioTime, type StudioZone } from "@/shared/utils/formatInStudioTimezone";
 import { addWallDays, formatWallDate, sameWallDate, studioWallDate, type WallDate } from "@/shared/utils/studioDay";
 import type { AvailableSlotsResponse } from "../appointment.types";
-import { SLOT_RANGE_DAYS, nearestStarts, parseWallDateKey, rangeStartContaining, wallDateKey } from "../slotList";
+import {
+  SLOT_RANGE_DAYS, nearestStarts, parseWallDateKey, rangeStartContaining, slotLimitNote, wallDateKey,
+} from "../slotList";
 
 export interface SlotListQuery {
   data?:      AvailableSlotsResponse;
@@ -30,6 +32,11 @@ interface SlotPickerProps {
   onPick:      (iso: string) => void;
   /** The time the person chose and someone else booked first; the picker offers the nearest open times. */
   takenIso?:   string | null;
+  /**
+   * Why the list may stop at `latestStart` (the 50-day card-deposit rule): a new booking with a deposit, or a move of
+   * a booking whose deposit was paid by card. Only worded here; the server decides whether there is a limit.
+   */
+  limitKind?:  "booking" | "move";
 }
 
 const DAY_LABEL: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric" };
@@ -43,7 +50,7 @@ const DAY_TIME: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric",
  * list is empty or can't load.
  */
 export function SlotPicker({
-  id, zone, today, rangeStart, onRangeStart, query, waitingFor, selectedIso, onPick, takenIso = null,
+  id, zone, today, rangeStart, onRangeStart, query, waitingFor, selectedIso, onPick, takenIso = null, limitKind = "booking",
 }: SlotPickerProps) {
   // Which day's times are shown. Kept per range, so moving to another week starts on its first open day.
   const [shownDay, setShownDay] = useState<{ range: string; day: string } | null>(null);
@@ -56,6 +63,12 @@ export function SlotPicker({
   const day = days.find((d) => d.date === dayKey) ?? null;
   const anyInRange = days.some((d) => d.starts.length > 0);
   const timeZone = zone.status === "ready" ? zone.timeZone : null;
+  // The 50-day card-deposit limit, when the server applied one: no later range holds a start, so "Later dates" stops.
+  const latestIso = data?.latestStart ?? null;
+  const latestDay = latestIso && timeZone ? studioWallDate(new Date(latestIso), timeZone) : null;
+  const followingRange = rangeStart ? addWallDays(rangeStart, SLOT_RANGE_DAYS) : null;
+  const atLimit = latestDay !== null && followingRange !== null
+    && Date.UTC(followingRange.year, followingRange.month - 1, followingRange.day) > Date.UTC(latestDay.year, latestDay.month - 1, latestDay.day);
 
   function jumpTo(iso: string) {
     if (!today || !timeZone) return;
@@ -93,6 +106,7 @@ export function SlotPicker({
             <Button
               type="button" variant="ghost" size="sm" className="h-7 w-7 p-0"
               aria-label="Later dates"
+              disabled={atLimit}
               onClick={() => onRangeStart(addWallDays(rangeStart, SLOT_RANGE_DAYS))}
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -100,6 +114,10 @@ export function SlotPicker({
           </div>
         )}
       </div>
+
+      {latestIso && (
+        <p className="text-xs text-muted-foreground">{slotLimitNote(latestIso, limitKind, zone)}</p>
+      )}
 
       {takenIso && (
         <div role="alert" className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs">
@@ -198,6 +216,10 @@ export function SlotPicker({
               <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => jumpTo(data.nextAvailable!)}>
                 Next open time: {formatStudioTime(data.nextAvailable, DAY_TIME, zone)}
               </Button>
+            ) : latestIso ? (
+              <p className="text-xs text-muted-foreground">
+                No open times up to {formatStudioTime(latestIso, DAY_TIME, zone)}, the latest this booking can take.
+              </p>
             ) : (
               <p className="text-xs text-muted-foreground">
                 No open times in the next 60 days. You can still type a time below to ask.

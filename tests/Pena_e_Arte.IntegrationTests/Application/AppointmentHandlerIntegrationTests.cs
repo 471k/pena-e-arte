@@ -142,7 +142,7 @@ public class AppointmentHandlerIntegrationTests
 
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
         CancelAppointmentHandler handler = new(db, TenantFor(tenantId), _user, _realtime, _sender, _jobs, _stripe,
-            NullLogger<CancelAppointmentHandler>.Instance);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
         await handler.Handle(new CancelAppointmentCommand(apptId), default);
 
         await using AppDbContext verify = _fixture.CreateDbContext(tenantId);
@@ -157,7 +157,7 @@ public class AppointmentHandlerIntegrationTests
         Guid tenantId = Guid.NewGuid();
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
         CancelAppointmentHandler handler = new(db, TenantFor(tenantId), _user, _realtime, _sender, _jobs, _stripe,
-            NullLogger<CancelAppointmentHandler>.Instance);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
 
         Func<Task> act = () => handler.Handle(new CancelAppointmentCommand(Guid.NewGuid()), default);
 
@@ -176,7 +176,7 @@ public class AppointmentHandlerIntegrationTests
 
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
         CancelAppointmentHandler handler = new(db, TenantFor(tenantId), _user, _realtime, _sender, _jobs, _stripe,
-            NullLogger<CancelAppointmentHandler>.Instance);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
 
         Func<Task> act = () => handler.Handle(new CancelAppointmentCommand(apptId), default);
 
@@ -199,7 +199,7 @@ public class AppointmentHandlerIntegrationTests
 
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
         CancelAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _realtime, _sender, _jobs, _stripe,
-            NullLogger<CancelAppointmentHandler>.Instance);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
         await handler.Handle(new CancelAppointmentCommand(apptId), default);
 
         await using AppDbContext verify = _fixture.CreateDbContext(tenantId);
@@ -226,7 +226,7 @@ public class AppointmentHandlerIntegrationTests
 
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
         CancelAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _realtime, _sender, _jobs, _stripe,
-            NullLogger<CancelAppointmentHandler>.Instance);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
 
         Func<Task> act = () => handler.Handle(new CancelAppointmentCommand(apptId), default);
 
@@ -264,7 +264,7 @@ public class AppointmentHandlerIntegrationTests
 
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
         CancelAppointmentHandler handler = new(db, TenantFor(tenantId), _user, _realtime, _sender, _jobs, _stripe,
-            NullLogger<CancelAppointmentHandler>.Instance);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
         await handler.Handle(new CancelAppointmentCommand(apptId), default);
 
         await _stripe.Received(1).CancelAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -495,7 +495,7 @@ public class AppointmentHandlerIntegrationTests
     private async Task<AppointmentResponse> RunCreateHandler(Guid tenantId, CreateAppointmentRequest req)
     {
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
-        CreateAppointmentHandler handler = new(db, TenantFor(tenantId), _user, _locker, _jobs, _realtime, _sender, _planLimits);
+        CreateAppointmentHandler handler = new(db, TenantFor(tenantId), _user, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
         return await handler.Handle(new CreateAppointmentCommand(req), default);
     }
 

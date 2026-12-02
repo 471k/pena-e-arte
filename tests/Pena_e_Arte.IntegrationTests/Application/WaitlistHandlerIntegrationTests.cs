@@ -131,7 +131,7 @@ public class WaitlistHandlerIntegrationTests(DatabaseFixture fixture)
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
         CancelAppointmentHandler handler = new(db, TenantFor(tenantId), staffUser, _realtime, _sender, _jobs, _stripe,
-            NullLogger<CancelAppointmentHandler>.Instance);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
         await handler.Handle(new CancelAppointmentCommand(apptId), default);
 
         await using AppDbContext verify = fixture.CreateDbContext(tenantId);
@@ -158,7 +158,7 @@ public class WaitlistHandlerIntegrationTests(DatabaseFixture fixture)
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
         CancelAppointmentHandler handler = new(db, TenantFor(tenantId), staffUser, _realtime, _sender, _jobs, _stripe,
-            NullLogger<CancelAppointmentHandler>.Instance);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
         await handler.Handle(new CancelAppointmentCommand(apptId), default);
 
         await using AppDbContext verify = fixture.CreateDbContext(tenantId);

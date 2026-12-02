@@ -48,7 +48,8 @@ public class PokPaymentProviderTests
     }
 
     private PokPaymentProvider CreateSut(FakeHttpMessageHandler handler, PokOptions? options = null, bool cardDepositsEnabled = true,
-        string appBaseUrl = "https://app.example.test", bool savedCardsEnabled = false, ILogger<PokPaymentProvider>? logger = null)
+        string appBaseUrl = "https://app.example.test", bool savedCardsEnabled = false, ILogger<PokPaymentProvider>? logger = null,
+        ILogger<PokAuthClient>? authLogger = null)
     {
         IAppSettings appSettings = Substitute.For<IAppSettings>();
         appSettings.BaseUrl.Returns(appBaseUrl);
@@ -61,7 +62,7 @@ public class PokPaymentProviderTests
         PokAuthClient authClient = new(
             _db, _secrets,
             Options.Create(options ?? new PokOptions { BaseUrl = "https://api-staging.pokpay.io" }),
-            factory, redis, NullLogger<PokAuthClient>.Instance);
+            factory, redis, authLogger ?? NullLogger<PokAuthClient>.Instance);
 
         return new PokPaymentProvider(
             authClient,
@@ -340,6 +341,29 @@ public class PokPaymentProviderTests
 
         await act.Should().NotThrowAsync();
         handler.Requests.Should().Contain(r => r.Path.EndsWith("/capture"));
+    }
+
+    [Fact]
+    public async Task RefundAsync_PokRefusesForItsAgeLimit_ThrowsTheRefundWindowException_WithoutTheOrderId()
+    {
+        // 2 Dec 2026: POK staging answered this exact 400 to a refund of an order older than 55 days. Before, it was the
+        // generic "POK request failed (400)." and the staff member had no idea what to do.
+        await SeedConnectedStudioAsync();
+        FakeHttpMessageHandler handler = new(req => req.RequestUri!.AbsolutePath switch
+        {
+            "/auth/sdk/login" => JsonResponse("""{"data":{"accessToken":"tok","expiresAt":"2099-01-01T00:00:00Z"}}"""),
+            var p when p.EndsWith("/refund") => StatusResponse(HttpStatusCode.BadRequest,
+                """{"statusCode":400,"message":"SDKORDER NOT ELIGIBLE FOR REFUND AFTER 55 DAYS","errors":[]}"""),
+            _ => throw new InvalidOperationException($"Unexpected call to {req.RequestUri}"),
+        });
+        ListLogger<PokAuthClient> authLogger = new();
+
+        Func<Task> act = () => CreateSut(handler, authLogger: authLogger).RefundAsync(_studioId, "order-old-123", 50m, "EUR", default);
+
+        (await act.Should().ThrowAsync<CardRefundWindowClosedException>())
+            .Which.Message.Should().Be(CardRefundWindowClosedException.StaffMessage).And.NotContain("order-old-123");
+        authLogger.Messages(LogLevel.Warning).Should().ContainSingle(m => m.Contains("refund window") && m.Contains(_studioId.ToString()));
+        authLogger.Entries.Should().NotContain(e => e.Message.Contains("order-old-123"));
     }
 
     [Fact]

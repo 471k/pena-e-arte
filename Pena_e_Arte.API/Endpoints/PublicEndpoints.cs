@@ -616,11 +616,12 @@ public static class PublicEndpoints
         DateOnly from,
         DateOnly to,
         int durationMinutes,
+        bool? cardDepositExpected,
         ISender mediator,
         CancellationToken ct)
     {
         AvailableSlotsResult result = await mediator.Send(
-            new GetPublicAvailableSlotsQuery(slug, artistId, from, to, durationMinutes), ct);
+            new GetPublicAvailableSlotsQuery(slug, artistId, from, to, durationMinutes, cardDepositExpected ?? false), ct);
         return Results.Ok(result.ToResponse());
     }
 

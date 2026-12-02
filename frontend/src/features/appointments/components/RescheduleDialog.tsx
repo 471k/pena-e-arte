@@ -19,7 +19,7 @@ import {
   useGetAvailableSlotsQuery,
 } from "../appointmentsApi";
 import type { AppointmentResponse } from "../appointment.types";
-import { isSlotTaken, slotRange } from "../slotList";
+import { isAfterLatestStart, isSlotTaken, slotLimitNote, slotRange } from "../slotList";
 import { useStudioZone } from "@/features/studios/useStudioZone";
 import { StudioDateTimeNote } from "@/shared/components/StudioDateTimeNote";
 import {
@@ -76,6 +76,10 @@ export function RescheduleDialog({ appointment, open, onOpenChange, description 
   // rather than after submitting. Refetched on every opening: the notice window moves with the clock.
   const eligibility = useGetReschedulePreviewQuery(appointment.id, { skip: !open, refetchOnMountOrArgChange: true });
   const eligible = eligibility.data?.canReschedule === true;
+  // With a charged card deposit, the latest new start the save accepts (50 days after the payment, so POK can still
+  // refund it if the booking is cancelled; 2 Dec 2026). The same function decides the save; here it only warns early.
+  const latestNewStart = eligibility.data?.latestNewStart ?? null;
+  const pastLatest = pickedInstant !== null && isAfterLatestStart(pickedInstant, latestNewStart);
 
   // Reset the form to the appointment's current values every time the dialog is (re)opened —
   // otherwise a cancelled edit followed by reopening shows stale draft values. Adjusted during
@@ -212,6 +216,7 @@ export function RescheduleDialog({ appointment, open, onOpenChange, description 
               selectedIso={pickedIso}
               onPick={(iso) => { if (studioTz) setEditedDate(toStudioInputValue(new Date(iso), studioTz)); }}
               takenIso={takenIso !== null && takenIso === pickedIso ? takenIso : null}
+              limitKind="move"
             />
 
             <div className="space-y-1.5">
@@ -240,6 +245,12 @@ export function RescheduleDialog({ appointment, open, onOpenChange, description 
                 />
               )}
               <StudioDateTimeNote id="reschedule-date-note" zone={zone} value={newDate} showZoneError={false} />
+              {pastLatest && latestNewStart && (
+                <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive-text">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {slotLimitNote(latestNewStart, "move", zone)}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -270,7 +281,7 @@ export function RescheduleDialog({ appointment, open, onOpenChange, description 
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={isLoading || !eligible || !pickedIso || slotStatus?.available === false}
+            disabled={isLoading || !eligible || !pickedIso || pastLatest || slotStatus?.available === false}
           >
             {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm reschedule"}
           </Button>

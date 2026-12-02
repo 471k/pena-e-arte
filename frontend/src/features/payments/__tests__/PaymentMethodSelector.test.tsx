@@ -10,6 +10,7 @@ import authReducer from "@/features/auth/authSlice";
 import { paymentsApi } from "@/features/payments/paymentsApi";
 import { giftCardsApi } from "@/features/gift-cards/giftCardsApi";
 import { savedPaymentMethodsApi } from "@/features/saved-payment-methods/savedPaymentMethodsApi";
+import { studiosApi } from "@/features/studios/studiosApi";
 import { PaymentMethodSelector } from "@/features/payments/components/PaymentMethodSelector";
 import type {
   PaymentResponse,
@@ -138,8 +139,10 @@ function makeStore() {
       [paymentsApi.reducerPath]: paymentsApi.reducer,
       [giftCardsApi.reducerPath]: giftCardsApi.reducer,
       [savedPaymentMethodsApi.reducerPath]: savedPaymentMethodsApi.reducer,
+      [studiosApi.reducerPath]: studiosApi.reducer,
     },
-    middleware: (gd) => gd().concat(paymentsApi.middleware, giftCardsApi.middleware, savedPaymentMethodsApi.middleware),
+    middleware: (gd) => gd().concat(
+      paymentsApi.middleware, giftCardsApi.middleware, savedPaymentMethodsApi.middleware, studiosApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u1", email: "client@test.com" }, token: "fake", tenantId: "t1", role: "Client" } as any,
@@ -150,6 +153,7 @@ function makeStore() {
 function renderSelector(
   onSuccess = vi.fn(),
   onError   = vi.fn(),
+  cardPaymentOpensAt: string | null = null,
 ) {
   const store = makeStore();
   const tree = () => (
@@ -159,6 +163,7 @@ function renderSelector(
         amount={AMOUNT}
         onSuccess={onSuccess}
         onError={onError}
+        cardPaymentOpensAt={cardPaymentOpensAt}
       />
     </Provider>
   );
@@ -579,5 +584,40 @@ describe("PaymentMethodSelector", () => {
 
       expect(await screen.findByTestId("pok-checkout-form")).toBeInTheDocument();
     });
+  });
+});
+
+describe("PaymentMethodSelector: card payment not open yet (2 Dec 2026)", () => {
+  // 50 days before the appointment; POK refuses refunds after 55 days, so no card order is made before then.
+  const OPENS_AT = "2027-07-27T10:00:00.000Z";
+
+  it("offers cash only, says when card opens in the studio's calendar, and asks for no card order", async () => {
+    let depositRequested = false;
+    server.use(
+      http.post("http://localhost/api/v1/payments/deposit", () => {
+        depositRequested = true;
+        return HttpResponse.json(INTENT_RESP);
+      }),
+      http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json({ id: "s1", timezone: "Europe/Tirane" })),
+    );
+
+    renderSelector(vi.fn(), vi.fn(), OPENS_AT);
+
+    expect(await screen.findByText(/card payment for this booking opens on tue,? 27 july 2027.*pay the deposit in cash/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^card$/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/pay at the studio/i)).toBeInTheDocument();
+    expect(depositRequested).toBe(false);
+  });
+
+  it("at a studio without card, says nothing about card opening later", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/payments/capabilities", () =>
+        HttpResponse.json({ ...CAPABILITIES_AVAILABLE, cardPaymentsAvailable: false, pokEnvironment: null, cardUnavailableReason: "not_connected" })),
+    );
+
+    renderSelector(vi.fn(), vi.fn(), OPENS_AT);
+
+    expect(await screen.findByText(/card payments are temporarily unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByText(/card payment for this booking opens/i)).not.toBeInTheDocument();
   });
 });

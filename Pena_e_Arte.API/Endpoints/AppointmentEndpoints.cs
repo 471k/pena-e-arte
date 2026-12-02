@@ -245,11 +245,12 @@ public static class AppointmentEndpoints
         DateOnly to,
         int durationMinutes,
         Guid? excludeAppointmentId,
+        bool? cardDepositExpected,
         ISender mediator,
         CancellationToken ct)
     {
         AvailableSlotsResult result = await mediator.Send(
-            new GetAvailableSlotsQuery(artistId, from, to, durationMinutes, excludeAppointmentId), ct);
+            new GetAvailableSlotsQuery(artistId, from, to, durationMinutes, excludeAppointmentId, cardDepositExpected ?? false), ct);
         return Results.Ok(result.ToResponse());
     }
 }

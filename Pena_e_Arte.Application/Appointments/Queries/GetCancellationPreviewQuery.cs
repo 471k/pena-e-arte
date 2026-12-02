@@ -5,6 +5,7 @@ using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.Services;
@@ -18,7 +19,7 @@ namespace Pena_e_Arte.Application.Appointments.Queries;
 /// </summary>
 public record GetCancellationPreviewQuery(Guid AppointmentId) : IRequest<CancellationPreviewResponse>;
 
-public class GetCancellationPreviewHandler(IAppDbContext db, ICurrentUser currentUser)
+public class GetCancellationPreviewHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<GetCancellationPreviewQuery, CancellationPreviewResponse>
 {
     public async Task<CancellationPreviewResponse> Handle(GetCancellationPreviewQuery query, CancellationToken ct)
@@ -44,7 +45,7 @@ public class GetCancellationPreviewHandler(IAppDbContext db, ICurrentUser curren
             .OrderByDescending(r => r.UpdatedAt)
             .FirstOrDefaultAsync(ct);
 
-        DateTime nowUtc = DateTime.UtcNow;
+        DateTime nowUtc = time.GetUtcNow().UtcDateTime;
         int refundPercent = isClient
             ? ClientCancellationPolicy.ResolveRefundPercent(rule, appointment.Date, nowUtc)
             : 100;
@@ -53,6 +54,12 @@ public class GetCancellationPreviewHandler(IAppDbContext db, ICurrentUser curren
             .FirstOrDefaultAsync(p => p.AppointmentId == appointment.Id, ct);
 
         CancellationDecision decision = CancellationOutcome.Decide(payment, refundPercent);
+
+        // The same check CancelAppointmentHandler makes before refunding: a card refund POK would refuse makes the
+        // cancellation refuse, so the preview says so instead of promising a refund. Nothing moves.
+        if (CardRefundWindow.BlocksRefund(decision, payment, nowUtc))
+            decision = new CancellationDecision(
+                CancellationProviderAction.None, 0m, 0m, null, null, CancellationClientOutcome.CardRefundWindowClosed);
 
         string currency = payment?.Currency is { Length: > 0 } paymentCurrency
             ? paymentCurrency

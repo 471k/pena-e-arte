@@ -7,6 +7,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Services;
 
 namespace Pena_e_Arte.Application.Payments.Commands;
 
@@ -25,19 +26,22 @@ public class CreateDepositPaymentHandler(
     ICurrentUser currentUser,
     IPaymentProvider paymentProvider,
     IJobScheduler jobs,
-    IReferenceAmountSnapshotter referenceAmounts)
+    IReferenceAmountSnapshotter referenceAmounts,
+    TimeProvider time)
     : IRequestHandler<CreateDepositPaymentCommand, PaymentIntentResponse>
 {
     // Matches the Postman/REST example (expiresAfterMinutes: 1440) — a full day for the client to
     // complete the card step before the hold self-expires. PaymentReconciliationJob's 3-day stale
-    // sweep is the backstop if this and POK's own expiry both somehow miss.
-    internal const int HoldDurationMinutes = 1440;
+    // sweep is the backstop if this and POK's own expiry both somehow miss. The value lives in Domain because
+    // CardRefundWindow.OrderAnchor reads a payment's age from it (HoldExpiresAt minus this = the order's mint).
+    internal const int HoldDurationMinutes = CardRefundWindow.OrderLifetimeMinutes;
 
     public async Task<PaymentIntentResponse> Handle(CreateDepositPaymentCommand command, CancellationToken ct)
     {
         Appointment appointment = await ResolveOwnAppointmentAsync(db, currentUser, command.AppointmentId, ct);
         (Guid paymentId, string clientToken, PaymentStatus status) =
-            await ResolveOrCreateHoldAsync(db, tenant, paymentProvider, jobs, referenceAmounts, appointment, ct);
+            await ResolveOrCreateHoldAsync(
+                db, tenant, paymentProvider, jobs, referenceAmounts, appointment, time.GetUtcNow().UtcDateTime, ct);
         Payment payment = await db.Payments.AsNoTracking().FirstAsync(p => p.Id == paymentId, ct);
         return new PaymentIntentResponse(paymentId, clientToken, status.ToString(), payment.Amount, payment.Currency);
     }
@@ -74,11 +78,12 @@ public class CreateDepositPaymentHandler(
     /// still needs the client to complete payment; Captured/Paid means the deposit is already
     /// settled and the caller should report that directly, with no further POK interaction.
     /// A freshly minted order freezes the lek reference (Albanian EUR studios, spec D3); a resumed
-    /// order keeps the reference frozen when it was created.
+    /// order keeps the reference frozen when it was created. <paramref name="nowUtc"/> (the caller's injected clock)
+    /// is used only by the 50-day card-payment rule.
     /// </summary>
     internal static async Task<(Guid PaymentId, string ClientToken, PaymentStatus Status)> ResolveOrCreateHoldAsync(
         IAppDbContext db, ICurrentTenant tenant, IPaymentProvider paymentProvider, IJobScheduler jobs,
-        IReferenceAmountSnapshotter referenceAmounts, Appointment appointment, CancellationToken ct)
+        IReferenceAmountSnapshotter referenceAmounts, Appointment appointment, DateTime nowUtc, CancellationToken ct)
     {
         if (appointment.DepositAmount <= 0)
             throw new BusinessRuleViolationException("This appointment does not require a deposit.");
@@ -166,6 +171,11 @@ public class CreateDepositPaymentHandler(
         string currency = studio.Currency;
         CardCurrencyGuard.EnsureSupported(paymentProvider, currency);
 
+        // No new card order more than 50 days before the start: a later refund could fall outside POK's 55-day
+        // window (CardRefundWindow). Fires routinely for a staff booking made further ahead, so the refusal says when
+        // card payment opens. Resuming or healing an order (above) is unchanged: that money is already moving.
+        EnsureCardPaymentOpen(appointment.Date, nowUtc);
+
         Guid paymentId = existing?.Id ?? Guid.NewGuid();
 
         (string providerReferenceId, string clientToken) = await paymentProvider.CreatePaymentHoldAsync(
@@ -219,5 +229,13 @@ public class CreateDepositPaymentHandler(
 
         await db.SaveChangesAsync(ct);
         return (paymentId, clientToken, PaymentStatus.Pending);
+    }
+
+    /// <summary>Refuses to mint a card order for an appointment more than 50 days away, with when it opens.
+    /// Shared with CreatePaymentIntentHandler (the owner's payment link).</summary>
+    internal static void EnsureCardPaymentOpen(DateTime appointmentStartUtc, DateTime nowUtc)
+    {
+        if (!CardRefundWindow.CanTakeCardDepositFor(appointmentStartUtc, nowUtc))
+            throw new CardPaymentNotYetOpenException(CardRefundWindow.CardPaymentOpensAt(appointmentStartUtc));
     }
 }

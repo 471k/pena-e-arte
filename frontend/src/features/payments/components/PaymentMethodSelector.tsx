@@ -4,6 +4,8 @@ import type { PaymentErrorResponse } from "@nebula-ltd/pok-payments-js";
 import { AlertCircle, Banknote, CheckCircle2, CreditCard, Loader2, Star } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
+import { cardPaymentOpensText } from "@/features/payments/cardPaymentOpens";
+import { useStudioZone } from "@/features/studios/useStudioZone";
 import { lekReferenceApplies } from "@/shared/utils/formatCurrency";
 import { CARD_CHARGED_IN_EUR_TEXT } from "@/features/payments/components/DepositCheckoutPage";
 import { Money } from "@/shared/components/Money";
@@ -28,6 +30,17 @@ interface PaymentMethodSelectorProps {
   countryCode?:  string | null;
   onSuccess:     (method: "card" | "cash") => void;
   onError:       (message: string) => void;
+  /**
+   * When card payment for this booking opens (UTC; 50 days before the appointment, because POK refuses refunds after
+   * 55 days). Until then only cash is offered: the server refuses a card order anyway (CARD_PAYMENT_NOT_YET_OPEN).
+   */
+  cardPaymentOpensAt?: string | null;
+}
+
+// Its own component so the studio (for its zone) is only read when card opens later.
+function CardOpensLaterNote({ opensAtIso }: { opensAtIso: string }) {
+  const { zone } = useStudioZone();
+  return <p className="text-sm text-muted-foreground">{cardPaymentOpensText(opensAtIso, zone)}</p>;
 }
 
 // ── Card tab ──────────────────────────────────────────────────────────────
@@ -492,6 +505,7 @@ export function PaymentMethodSelector({
   countryCode,
   onSuccess,
   onError,
+  cardPaymentOpensAt = null,
 }: PaymentMethodSelectorProps) {
   const { data: capabilities } = useGetPaymentCapabilitiesQuery();
   // Saved cards are switched off platform-wide until C-9 (Payments:SavedCardsEnabled); while off,
@@ -509,13 +523,16 @@ export function PaymentMethodSelector({
   // this appointment, so both card tabs are hidden rather than shown-then-erroring.
   const cardCurrencyUnsupported =
     capabilities?.cardUnavailableReason === CardUnavailableReasons.ProviderUnsupportedCurrency;
+  // The 50-day card-deposit rule: card exists for this studio, but not yet for this booking. Only said when card is
+  // otherwise available, so a studio without card never reads that card "opens" later.
+  const cardNotYetOpen = !!cardPaymentOpensAt && capabilities?.cardPaymentsAvailable === true;
 
   // Derived, not effect-driven: defaults to the saved-card tab once we know the client has one,
   // until they explicitly click a different tab (setTab below) — a client removing their last
   // saved card mid-session doesn't yank them off whichever tab they're already on, since a
   // non-null tab always wins over this default.
   const [tab, setTab] = useState<Tab | null>(null);
-  const effectiveTab: Tab = cardCurrencyUnsupported ? "cash" : tab ?? (hasSavedMethods ? "saved" : "card");
+  const effectiveTab: Tab = cardCurrencyUnsupported || cardNotYetOpen ? "cash" : tab ?? (hasSavedMethods ? "saved" : "card");
 
   const tabClass = (active: boolean) =>
     cn(
@@ -534,6 +551,8 @@ export function PaymentMethodSelector({
           Card payments aren't available in {capabilities?.currency} for this studio yet — you can
           pay the deposit in cash.
         </p>
+      ) : cardNotYetOpen && cardPaymentOpensAt ? (
+        <CardOpensLaterNote opensAtIso={cardPaymentOpensAt} />
       ) : (
         <div className="flex gap-1 rounded-lg bg-muted p-1">
           {hasSavedMethods && (

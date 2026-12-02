@@ -26,7 +26,7 @@ public class RefundPaymentHandlerTests
             .Returns("re_test_123");
     }
 
-    private RefundPaymentHandler CreateSut() => new(_db, _stripe, _realtime, _sender);
+    private RefundPaymentHandler CreateSut() => new(_db, _stripe, _realtime, _sender, TimeProvider.System);
 
     [Fact]
     public async Task Handle_PaidPayment_ReturnsRefundedStatus()

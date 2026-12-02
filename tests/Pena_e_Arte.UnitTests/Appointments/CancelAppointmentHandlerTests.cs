@@ -33,7 +33,7 @@ public class CancelAppointmentHandlerTests
 
     private CancelAppointmentHandler CreateSut() =>
         new(_db, _tenant, _currentUser, _realtime, _sender, _jobs, _stripe,
-            NullLogger<CancelAppointmentHandler>.Instance);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System);
 
     [Fact]
     public async Task Handle_PendingAppointment_SetsStatusToCancelled()

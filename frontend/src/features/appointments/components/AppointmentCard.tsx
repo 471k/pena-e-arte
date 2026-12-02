@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { CalendarClock, Check, CreditCard, ImageIcon, Loader2, Trash2, UserX } from "lucide-react";
@@ -92,7 +93,8 @@ export function AppointmentCard({ appointment, showArtist = false }: Appointment
     const result = isPending ? await decline(appointment.id) : await cancel(appointment.id);
     setConfirmCancel(false);
     if ("data" in result) toast.success(isPending ? "Request declined." : "Appointment cancelled.");
-    else                  toast.error(isPending ? "Failed to decline the request." : "Failed to cancel appointment.");
+    // The server's own reason (e.g. a card deposit past POK's 55-day refund window: settle it another way).
+    else                  toast.error(extractErrorMessage(result.error, isPending ? "Failed to decline the request." : "Failed to cancel appointment."));
   }
 
   async function handleConfirm() {

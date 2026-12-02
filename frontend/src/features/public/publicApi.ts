@@ -251,6 +251,8 @@ export interface PublicAvailableSlotsArgs {
   from:            string;
   to:              string;
   durationMinutes: number;
+  /** The booking will ask for a deposit: the server cuts the list at the 50-day card-deposit limit when it applies. */
+  cardDepositExpected?: boolean;
 }
 
 export interface PublicCheckSlotAvailabilityArgs {
@@ -496,9 +498,15 @@ export const publicApi = createApi({
     }),
     // The guest page's slot list (C03), the public sibling of appointments/available-slots. A preview, never cached.
     getPublicAvailableSlots: builder.query<AvailableSlotsResponse, PublicAvailableSlotsArgs>({
-      query: ({ slug, artistId, from, to, durationMinutes }) => ({
+      query: ({ slug, artistId, from, to, durationMinutes, cardDepositExpected }) => ({
         url:    `studios/${slug}/booking/available-slots`,
-        params: { ...(artistId ? { artistId } : {}), from, to, durationMinutes },
+        params: {
+          ...(artistId ? { artistId } : {}),
+          from,
+          to,
+          durationMinutes,
+          ...(cardDepositExpected ? { cardDepositExpected: true } : {}),
+        },
       }),
       keepUnusedDataFor: 0,
     }),

@@ -23,7 +23,7 @@ public class GetCancellationPreviewHandlerTests
         _db.ChangeTracker.Clear();
     }
 
-    private GetCancellationPreviewHandler CreateSut() => new(_db, _currentUser);
+    private GetCancellationPreviewHandler CreateSut() => new(_db, _currentUser, TimeProvider.System);
 
     private Task<CancellationPreviewResponse> Preview(Guid appointmentId) =>
         CreateSut().Handle(new GetCancellationPreviewQuery(appointmentId), default);

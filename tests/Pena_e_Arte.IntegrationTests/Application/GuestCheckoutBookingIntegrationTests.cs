@@ -120,7 +120,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
 
         GuestBookingAckResponse result = await handler.Handle(
             new CreateGuestAppointmentCommand(studio.Slug, request), default);
@@ -181,7 +181,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
 
         CreateGuestAppointmentRequest request = new(
             "Jamie", "Guest", email, "+351912345678", MarketingOptIn: false,
@@ -219,7 +219,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance);
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
 
         GuestBookingAckResponse result = await handler.Handle(
             new CreateGuestAppointmentCommand(studio.Slug, request), default);

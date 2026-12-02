@@ -223,7 +223,7 @@ public class WaitlistClaimJourneyIntegrationTests(DatabaseFixture fixture)
         tenant.SetTenant(studioId);
         await using AppDbContext db = fixture.CreateDbContext(tenant);
         await new CancelAppointmentHandler(db, tenant, staff, _realtime, Substitute.For<ISender>(), _jobs, _payments,
-            NullLogger<CancelAppointmentHandler>.Instance).Handle(new CancelAppointmentCommand(appointmentId), default);
+            NullLogger<CancelAppointmentHandler>.Instance, TimeProvider.System).Handle(new CancelAppointmentCommand(appointmentId), default);
     }
 
     private async Task BookAsGuest(Studio studio, Guid artistId, string email, DateTime start, string token)
@@ -248,7 +248,7 @@ public class WaitlistClaimJourneyIntegrationTests(DatabaseFixture fixture)
             new Pena_e_Arte.Infrastructure.Services.BookingDrafts.BookingDraftResumeTokens(
                 new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()),
             TimeProvider.System,
-            NullLogger<CreateGuestAppointmentHandler>.Instance);
+            NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
 
         await handler.Handle(new CreateGuestAppointmentCommand(studio.Slug, new CreateGuestAppointmentRequest(
             "Jamie", "Guest", email, "+351912345678", MarketingOptIn: false,
@@ -261,7 +261,7 @@ public class WaitlistClaimJourneyIntegrationTests(DatabaseFixture fixture)
         CurrentTenantService tenant = new();
         tenant.SetTenant(studioId);
         await using AppDbContext db = fixture.CreateDbContext(tenant);
-        CreateAppointmentHandler handler = new(db, tenant, client, Locker(), _jobs, _realtime, RoutingSender(db), _planLimits);
+        CreateAppointmentHandler handler = new(db, tenant, client, Locker(), _jobs, _realtime, RoutingSender(db), _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
 
         await handler.Handle(new CreateAppointmentCommand(new CreateAppointmentRequest(
             artistId, clientId, start, 60, null, "A small rose", WaitlistClaimToken: token)), default);

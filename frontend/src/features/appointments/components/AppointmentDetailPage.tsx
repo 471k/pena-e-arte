@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { useGoBack } from "@/shared/hooks";
 import {
   ArrowLeft, CalendarClock, CalendarDays, Check, CreditCard, Download, Loader2, MessageCircle, Send, Trash2, UserRound, UserX,
@@ -170,7 +171,8 @@ export function AppointmentDetailPage() {
       toast.success(isPending ? "Request declined." : "Appointment cancelled.");
       goBack();
     } else {
-      toast.error(isPending ? "Failed to decline the request." : "Failed to cancel appointment.");
+      // The server's own reason (e.g. a card deposit past POK's 55-day refund window: settle it another way).
+      toast.error(extractErrorMessage(result.error, isPending ? "Failed to decline the request." : "Failed to cancel appointment."));
     }
   }
 

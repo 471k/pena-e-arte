@@ -29,25 +29,15 @@ public class GetPaymentCapabilitiesHandler(IPaymentProvider paymentProvider, IAp
             .Select(s => s.Currency)
             .SingleAsync(ct);
 
-        // The platform kill switch (C-13) and a provider without auth/capture both mean "no card
-        // payments on this platform right now" — the same reason, checked before anything per-studio.
-        if (!paymentProvider.Capabilities.CardPaymentsEnabled || !paymentProvider.Capabilities.SupportsAuthCapture)
+        // The platform kill switch (C-13) and a provider without auth/capture both mean "no card payments on this
+        // platform right now", checked before anything per-studio; then the currency, then the studio's POK connection.
+        // CardDepositAvailability holds the one copy of these checks (the 50-day booking limit reuses it).
+        string? unavailableReason = await CardDepositAvailability.UnavailableReasonAsync(
+            db, paymentProvider, tenant.StudioId, currency, ct);
+        if (unavailableReason is not null)
         {
             return new PaymentCapabilitiesResponse(
-                CardPaymentsAvailable: false, Currency: currency, CardUnavailableReason: CardUnavailableReasons.ProviderDisabled);
-        }
-
-        if (!paymentProvider.Capabilities.SupportedCurrencies.Contains(currency, StringComparer.OrdinalIgnoreCase))
-        {
-            return new PaymentCapabilitiesResponse(
-                CardPaymentsAvailable: false, Currency: currency, CardUnavailableReason: CardUnavailableReasons.ProviderUnsupportedCurrency);
-        }
-
-        (bool connected, _) = await PokConnectionCheck.ResolveAsync(db, tenant.StudioId, ct);
-        if (!connected)
-        {
-            return new PaymentCapabilitiesResponse(
-                CardPaymentsAvailable: false, Currency: currency, CardUnavailableReason: CardUnavailableReasons.ProviderNotConnected);
+                CardPaymentsAvailable: false, Currency: currency, CardUnavailableReason: unavailableReason);
         }
 
         return new PaymentCapabilitiesResponse(

@@ -29,7 +29,9 @@ public class CreateAppointmentHandler(
     IJobScheduler jobs,
     IRealtimeNotifier realtime,
     ISender sender,
-    IPlanLimitService planLimits)
+    IPlanLimitService planLimits,
+    IPaymentProvider paymentProvider,
+    TimeProvider time)
     : IRequestHandler<CreateAppointmentCommand, AppointmentResponse>
 {
     public async Task<AppointmentResponse> Handle(CreateAppointmentCommand command, CancellationToken ct)
@@ -50,8 +52,11 @@ public class CreateAppointmentHandler(
             clientId = req.ClientId;
         }
 
+        // A client booking for themselves is held to the 50-day card-deposit limit; staff booking for a client are
+        // not (the client's card payment then opens 50 days before, CreateDepositPaymentCommand).
         AppointmentResponse response = await CreateAppointmentCoreAsync(
-            db, tenant.StudioId, clientId, req, slotLocker, jobs, realtime, sender, planLimits, ct);
+            db, tenant.StudioId, clientId, req, slotLocker, jobs, realtime, sender, planLimits,
+            paymentProvider, selfBooking: currentUser.Role == "client", time.GetUtcNow().UtcDateTime, ct);
 
         // C09: a booking started from a waitlist claim closes that offer. Never fails the booking.
         if (!string.IsNullOrWhiteSpace(req.WaitlistClaimToken))
@@ -69,6 +74,11 @@ public class CreateAppointmentHandler(
     /// Takes studioId explicitly rather than reading ICurrentTenant — the guest caller has no
     /// ambient tenant scope (no JWT) — same shape GetPublicStudioQuery and friends already use
     /// for every other public handler.
+    /// <paramref name="selfBooking"/>: true when the client books for themselves (a signed-in client, or a guest).
+    /// Each caller states it: the core is shared with the anonymous guest path and can't tell who is calling. A self
+    /// booking that needs a deposit, at a studio that can take card deposits, can't start more than 50 days ahead
+    /// (<see cref="CardRefundWindow"/>); staff bookings aren't limited here. <paramref name="nowUtc"/> is the caller's
+    /// injected clock, used only by that limit.
     /// </summary>
     internal static async Task<AppointmentResponse> CreateAppointmentCoreAsync(
         IAppDbContext db,
@@ -80,6 +90,9 @@ public class CreateAppointmentHandler(
         IRealtimeNotifier realtime,
         ISender sender,
         IPlanLimitService planLimits,
+        IPaymentProvider paymentProvider,
+        bool selfBooking,
+        DateTime nowUtc,
         CancellationToken ct)
     {
         // Loaded once up front — every deposit/discount rounding below rounds to this studio's
@@ -192,27 +205,28 @@ public class CreateAppointmentHandler(
                 depositAmount = 0;
                 depositStatus = DepositStatus.PrePaid;
             }
-            else if (service?.DepositAmount is decimal serviceDeposit)
-            {
-                // A service-specific deposit REPLACES the studio's DepositRule calculation
-                // entirely for this booking — it does not stack with it (Vagaro/Fresha
-                // convention: a service's own deposit is the policy for that service).
-                depositAmount = serviceDeposit;
-                depositStatus = DepositStatus.Pending;
-            }
             else
             {
                 // Single-active is enforced by the deposit rule handlers; ordering by
-                // UpdatedAt keeps selection deterministic even against legacy data.
-                DepositRule? rule = await db.DepositRules
-                    .IgnoreQueryFilters()
-                    .Where(r => r.StudioId == studioId && r.DeletedAt == null && r.IsActive)
-                    .OrderByDescending(r => r.UpdatedAt)
-                    .FirstOrDefaultAsync(ct);
+                // UpdatedAt keeps selection deterministic even against legacy data. Only read when
+                // no service deposit replaces the rule.
+                DepositRule? rule = service?.DepositAmount is null
+                    ? await db.DepositRules
+                        .IgnoreQueryFilters()
+                        .Where(r => r.StudioId == studioId && r.DeletedAt == null && r.IsActive)
+                        .OrderByDescending(r => r.UpdatedAt)
+                        .FirstOrDefaultAsync(ct)
+                    : null;
 
-                depositAmount = DepositCalculator.Calculate(rule, artist?.HourlyRate, durationMinutes, studioCurrency);
+                depositAmount = BaseDeposit(service, rule, artist?.HourlyRate, durationMinutes, studioCurrency);
                 depositStatus = DepositStatus.Pending;
             }
+
+            // The 50-day card-deposit limit (CardRefundWindow), judged on the deposit before codes and credit, the
+            // same figure the booking forms estimate and the slot list is cut by.
+            if (selfBooking)
+                await EnsureWithinCardDepositLimitAsync(
+                    db, paymentProvider, studioId, depositAmount, req.Date, nowUtc, ct);
 
             // ── Discount stacking order (documented once, here, rather than scattered across
             // uncoordinated edits): promo code → gift card → referral-code redemption →
@@ -409,6 +423,68 @@ public class CreateAppointmentHandler(
                 await slotLocker.ReleaseLockAsync(studioId, unlockArtistId, req.Date, ct);
         }
     }
+
+    /// <summary>
+    /// A booking's deposit before any promo code, referral code or credit: the service's own deposit, which REPLACES
+    /// the studio's DepositRule entirely (Vagaro/Fresha convention: a service's own deposit is the policy for that
+    /// service), else the rule through DepositCalculator. A package-covered booking has none and doesn't come here.
+    /// </summary>
+    internal static decimal BaseDeposit(
+        Service? service, DepositRule? rule, decimal? artistHourlyRate, int durationMinutes, string currency) =>
+        service?.DepositAmount ?? DepositCalculator.Calculate(rule, artistHourlyRate, durationMinutes, currency);
+
+    /// <summary>
+    /// Refuses a self booking that would take a card deposit more than 50 days before its start (POK's 55-day refund
+    /// window, <see cref="CardRefundWindow"/>). Only when a deposit is due and the studio can take card deposits right
+    /// now (<see cref="Payments.CardDepositAvailability"/>): with no deposit, or cash only, there is no limit. A studio
+    /// that connects POK later is still covered: CreateDepositPaymentCommand won't mint a card order until 50 days
+    /// before the start.
+    /// </summary>
+    internal static async Task EnsureWithinCardDepositLimitAsync(
+        IAppDbContext db, IPaymentProvider paymentProvider, Guid studioId, decimal baseDeposit,
+        DateTime startUtc, DateTime nowUtc, CancellationToken ct)
+    {
+        if (baseDeposit <= 0m || CardRefundWindow.CanTakeCardDepositFor(startUtc, nowUtc))
+            return;
+        if (!await Payments.CardDepositAvailability.IsPossibleAsync(db, paymentProvider, studioId, ct))
+            return;
+
+        throw new CardDepositDateLimitException(CardDepositTooFarAheadMessage, CardRefundWindow.LatestCardDepositStart(nowUtc));
+    }
+
+    /// <summary>
+    /// The same limit, judged from a request before anything is written: the guest path calls it before it creates
+    /// the guest's login, so a refused booking never leaves an orphaned account (which would also turn the guest's
+    /// next try into the "email already has an account" path). Needs the studio's tenant scope already set, as the
+    /// guest handler does; a service or artist that doesn't exist is left for the core to refuse.
+    /// </summary>
+    internal static async Task EnsureRequestWithinCardDepositLimitAsync(
+        IAppDbContext db, IPaymentProvider paymentProvider, Guid studioId, CreateAppointmentRequest req,
+        DateTime nowUtc, CancellationToken ct)
+    {
+        if (req.PackagePurchaseId is not null || CardRefundWindow.CanTakeCardDepositFor(req.Date, nowUtc))
+            return;
+
+        Service? service = req.ServiceId is Guid serviceId
+            ? await db.Services.FirstOrDefaultAsync(s => s.Id == serviceId && s.IsActive, ct)
+            : null;
+        decimal? hourlyRate = req.ArtistId is Guid artistId
+            ? await db.Artists.Where(a => a.Id == artistId).Select(a => a.HourlyRate).FirstOrDefaultAsync(ct)
+            : null;
+        DepositRule? rule = service?.DepositAmount is null
+            ? await db.DepositRules.Where(r => r.IsActive).OrderByDescending(r => r.UpdatedAt).FirstOrDefaultAsync(ct)
+            : null;
+        string currency = await db.Studios.Where(s => s.Id == studioId).Select(s => s.Currency).SingleAsync(ct);
+        int durationMinutes = service?.DurationMinutes ?? req.DurationMinutes;
+
+        await EnsureWithinCardDepositLimitAsync(
+            db, paymentProvider, studioId, BaseDeposit(service, rule, hourlyRate, durationMinutes, currency),
+            req.Date, nowUtc, ct);
+    }
+
+    internal const string CardDepositTooFarAheadMessage =
+        "Bookings with a deposit can be made up to 50 days ahead. Choose an earlier date, or contact the studio to " +
+        "book further ahead.";
 
     internal static AppointmentResponse Map(
         Appointment a, string? clientName = null, string? artistName = null, Guid? clientUserId = null,

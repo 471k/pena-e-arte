@@ -34,7 +34,9 @@ public class RequestCatalogDesignHandler(
     IJobScheduler jobs,
     IRealtimeNotifier realtime,
     ISender sender,
-    IPlanLimitService planLimits)
+    IPlanLimitService planLimits,
+    IPaymentProvider paymentProvider,
+    TimeProvider time)
     : IRequestHandler<RequestCatalogDesignCommand, AppointmentResponse>
 {
     public async Task<AppointmentResponse> Handle(RequestCatalogDesignCommand command, CancellationToken ct)
@@ -101,6 +103,7 @@ public class RequestCatalogDesignHandler(
         // DesignRevision added above in the same transaction as the Appointment — no separate
         // save needed here.
         return await CreateAppointmentHandler.CreateAppointmentCoreAsync(
-            db, tenant.StudioId, clientId, bookingRequest, slotLocker, jobs, realtime, sender, planLimits, ct);
+            db, tenant.StudioId, clientId, bookingRequest, slotLocker, jobs, realtime, sender, planLimits,
+            paymentProvider, selfBooking: currentUser.Role == "client", time.GetUtcNow().UtcDateTime, ct);
     }
 }

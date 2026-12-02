@@ -55,3 +55,43 @@ describe("SlotPicker (C03)", () => {
     expect(screen.getByText("Choose an artist first.")).toBeInTheDocument();
   });
 });
+
+describe("SlotPicker: the 50-day card-deposit limit (2 Dec 2026)", () => {
+  // Limit on Wed 9 Jun 2027 at 12:00 Paris (10:00 UTC): this week holds it, so the next week can't be shown.
+  const latest = "2027-06-09T10:00:00.000Z";
+  const limited = (nextAvailable: string | null): AvailableSlotsResponse => ({ ...emptyWeek(nextAvailable), latestStart: latest });
+
+  it("says where a booking with a deposit stops, and won't go to later dates past it", () => {
+    render(
+      <SlotPicker id="t" zone={zone} today={today} rangeStart={today} onRangeStart={vi.fn()}
+        query={query(limited("2027-06-08T08:00:00.000Z"))} selectedIso={null} onPick={vi.fn()} />,
+    );
+    expect(screen.getByText(/bookings with a deposit can start up to wed 9 jun, 12:00.*contact the studio/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /later dates/i })).toBeDisabled();
+  });
+
+  it("words a move of a card-paid booking as a move", () => {
+    render(
+      <SlotPicker id="t" zone={zone} today={today} rangeStart={today} onRangeStart={vi.fn()} limitKind="move"
+        query={query(limited("2027-06-08T08:00:00.000Z"))} selectedIso={null} onPick={vi.fn()} />,
+    );
+    expect(screen.getByText(/because its deposit was paid by card, this booking can move to a time up to wed 9 jun, 12:00/i)).toBeInTheDocument();
+  });
+
+  it("with nothing open before the limit it names the limit, not the 60 days, and doesn't invite typing a later time", () => {
+    render(
+      <SlotPicker id="t" zone={zone} today={today} rangeStart={today} onRangeStart={vi.fn()}
+        query={query(limited(null))} selectedIso={null} onPick={vi.fn()} />,
+    );
+    expect(screen.getByText(/no open times up to wed 9 jun, 12:00, the latest this booking can take/i)).toBeInTheDocument();
+    expect(screen.queryByText(/next 60 days/i)).not.toBeInTheDocument();
+  });
+
+  it("a limit further out leaves later dates open until the week that holds it", () => {
+    render(
+      <SlotPicker id="t" zone={zone} today={today} rangeStart={today} onRangeStart={vi.fn()}
+        query={query({ ...emptyWeek(null), latestStart: "2027-06-20T10:00:00.000Z" })} selectedIso={null} onPick={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: /later dates/i })).toBeEnabled();
+  });
+});

@@ -48,6 +48,24 @@ public static class RescheduleEligibility
     }
 
     /// <summary>
+    /// The latest start this appointment may move to, for every caller (staff included), or null when nothing limits
+    /// it: a booking holding a charged card deposit can't move more than 50 days after the deposit's order, or a
+    /// cancellation before the new start could fall outside POK's 55-day refund window (<see cref="CardRefundWindow"/>).
+    /// The reschedule save, its preview and the reschedule slot list all use it, so none of them disagree.
+    /// </summary>
+    public static DateTime? LatestNewStart(Payment? payment) =>
+        CardRefundWindow.IsRefundableCardDeposit(payment) ? CardRefundWindow.LatestStartFor(payment!) : null;
+
+    /// <summary>True when <paramref name="newStartUtc"/> is allowed by <see cref="LatestNewStart"/>.</summary>
+    public static bool IsWithinCardDepositLimit(Payment? payment, DateTime newStartUtc) =>
+        LatestNewStart(payment) is not DateTime latest || newStartUtc <= latest;
+
+    /// <summary>The refusal text for a new start after <see cref="LatestNewStart"/>.</summary>
+    public const string CardDepositLimitMessage =
+        "This booking has a deposit paid by card, so it can only move to a time within 50 days of that payment. " +
+        "Choose an earlier time, or contact the studio.";
+
+    /// <summary>
     /// The refusal text, word for word what the save path has always thrown, so the preview and a
     /// refused save say the same thing. Null when the move is allowed.
     /// </summary>

@@ -41,8 +41,11 @@ public record AppointmentAttachmentResponse(string Url, string Category);
 /// GET /api/v1/appointments/mine/{id}; null elsewhere.
 /// The frontend never recomputes it (G-3/G-17). The money detail of a cancellation is in
 /// GET /api/v1/appointments/{id}/cancellation-preview.
+/// CardPaymentOpensAt (UTC): a deposit is due but the appointment is more than 50 days away, so card payment opens
+/// then (POK's 55-day refund window, CardRefundWindow); until then the client can pay cash at the studio. Null when no
+/// deposit is due or card payment is open.
 /// </summary>
-public record AppointmentSelfServiceResponse(int NoticeWindowHours, bool IsWithinNoticeWindow);
+public record AppointmentSelfServiceResponse(int NoticeWindowHours, bool IsWithinNoticeWindow, DateTime? CardPaymentOpensAt = null);
 
 /// <summary>
 /// How many of the preparation requirements the appointment's service turns on are met (DEC03),

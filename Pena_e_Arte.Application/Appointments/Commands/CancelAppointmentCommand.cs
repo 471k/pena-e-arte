@@ -36,7 +36,8 @@ public class CancelAppointmentHandler(
     ISender sender,
     IJobScheduler jobs,
     IPaymentProvider paymentProvider,
-    ILogger<CancelAppointmentHandler> logger)
+    ILogger<CancelAppointmentHandler> logger,
+    TimeProvider time)
     : IRequestHandler<CancelAppointmentCommand>
 {
     public async Task Handle(CancelAppointmentCommand command, CancellationToken ct)
@@ -122,6 +123,13 @@ public class CancelAppointmentHandler(
             // provider I/O the decision implies, exactly as before the extraction.
             CancellationDecision decision = CancellationOutcome.Decide(payment, refundPercent);
 
+            // A card refund POK would refuse (older than its 55-day window, CardRefundWindow) refuses the
+            // cancellation with a clear message instead of POK's error, in the caller's own words. The preview asks
+            // the same question, so it shows this before the caller confirms. Mostly data from before the 50-day
+            // booking limit, or POK counting differently from us.
+            if (CardRefundWindow.BlocksRefund(decision, payment, time.GetUtcNow().UtcDateTime))
+                throw new CardRefundWindowClosedException(RefundWindowClosedMessage(isClient));
+
             switch (decision.ProviderAction)
             {
                 case CancellationProviderAction.ReleaseHold:
@@ -134,7 +142,16 @@ public class CancelAppointmentHandler(
                 case CancellationProviderAction.Refund:
                     // An already-charged card deposit (Paid), full or partial refund.
                     // Explicit amount even for a full refund: POK rejects a refund without one.
-                    await paymentProvider.RefundAsync(payment.StudioId, payment.ProviderReferenceId!, decision.RefundAmount, payment.Currency, ct);
+                    try
+                    {
+                        await paymentProvider.RefundAsync(payment.StudioId, payment.ProviderReferenceId!, decision.RefundAmount, payment.Currency, ct);
+                    }
+                    catch (CardRefundWindowClosedException)
+                    {
+                        // POK refused for its refund age limit although our own check passed (POK counts from
+                        // something else). Same refusal, in the caller's words; never the provider's text.
+                        throw new CardRefundWindowClosedException(RefundWindowClosedMessage(isClient));
+                    }
                     ApplyStatuses(payment, appointment, decision);
                     payment.RefundedAmount = decision.RefundAmount;
                     refundedNow = decision.RefundAmount;
@@ -268,6 +285,11 @@ public class CancelAppointmentHandler(
         payment.RefundedAmount = decision.RefundAmount;
     }
 
+    // A client is never shown the studio's instructions (pay the client back another way).
+    internal static string RefundWindowClosedMessage(bool isClient) => isClient
+        ? CardRefundWindowClosedException.ClientMessage
+        : CardRefundWindowClosedException.StaffCancelMessage;
+
     // Writes the statuses the decision settled on; a null status means "leave it as it is".
     private static void ApplyStatuses(
         Domain.Entities.Payment payment, Domain.Entities.Appointment appointment, CancellationDecision decision)
@@ -286,6 +308,6 @@ public class CancelAppointmentHandler(
             .OrderByDescending(r => r.UpdatedAt)
             .FirstOrDefaultAsync(ct);
 
-        return ClientCancellationPolicy.ResolveRefundPercent(rule, appointment.Date, DateTime.UtcNow);
+        return ClientCancellationPolicy.ResolveRefundPercent(rule, appointment.Date, time.GetUtcNow().UtcDateTime);
     }
 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.Services;
@@ -160,6 +161,16 @@ public class PaymentReconciliationJob(
                 if (tellClientPaid)
                     QueueDepositPaidNotification(payment);
             }
+            catch (CardRefundWindowClosedException)
+            {
+                // POK refuses this refund for good (older than its 55-day window, CardRefundWindow). Nothing was saved,
+                // so the row is tried again next run and stays in the owner's "Not settled yet" list. Its own message
+                // at Warning, to tell it apart from an outage; never ex (no POK order id in logs).
+                logger.LogWarning(
+                    "POK refused to refund held payment {PaymentId} for studio {StudioId}: older than POK's refund window. Retried next run; the owner sees it as not settled.",
+                    payment.Id, payment.StudioId);
+                failed++;
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // One studio's provider failure must not abort reconciliation for every other studio.
@@ -297,6 +308,14 @@ public class PaymentReconciliationJob(
                 // Only after Paid is saved, so the notification finds it.
                 if (tellClientPaid)
                     QueueDepositPaidNotification(payment);
+            }
+            catch (CardRefundWindowClosedException)
+            {
+                // As in ReconcileHeldAsync: a permanent POK refusal, retried next run, logged on its own without ex.
+                logger.LogWarning(
+                    "POK refused to refund pending payment {PaymentId} for studio {StudioId}: older than POK's refund window. Retried next run; the owner sees it as not settled.",
+                    payment.Id, payment.StudioId);
+                failed++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

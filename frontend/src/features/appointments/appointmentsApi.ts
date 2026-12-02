@@ -170,7 +170,7 @@ export const appointmentsApi = createApi({
     // The slot list (C03). Never cached between uses: it's a snapshot of a moving calendar, and the
     // taken-slot path refetches it explicitly.
     getAvailableSlots: builder.query<AvailableSlotsResponse, AvailableSlotsParams>({
-      query: ({ artistId, from, to, durationMinutes, excludeAppointmentId }) => ({
+      query: ({ artistId, from, to, durationMinutes, excludeAppointmentId, cardDepositExpected }) => ({
         url:    "appointments/available-slots",
         params: {
           ...(artistId ? { artistId } : {}),
@@ -178,6 +178,7 @@ export const appointmentsApi = createApi({
           to,
           durationMinutes,
           ...(excludeAppointmentId ? { excludeAppointmentId } : {}),
+          ...(cardDepositExpected ? { cardDepositExpected: true } : {}),
         },
       }),
       keepUnusedDataFor: 0,

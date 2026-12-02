@@ -181,7 +181,7 @@ public class ClientReferralFlowIntegrationTests(DatabaseFixture fixture)
         ICurrentUser artistUser = Substitute.For<ICurrentUser>();
         artistUser.Role.Returns("artist");
         CreateAppointmentHandler handler = new(
-            db, TenantFor(studioId), artistUser, _locker, _jobs, _realtime, _sender, _planLimits);
+            db, TenantFor(studioId), artistUser, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
         return await handler.Handle(new CreateAppointmentCommand(req), default);
     }
 

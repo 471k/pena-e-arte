@@ -18,16 +18,19 @@ public class CreatePaymentIntentHandler(
     ICurrentTenant tenant,
     IPaymentProvider paymentProvider,
     IRealtimeNotifier realtime,
-    IReferenceAmountSnapshotter referenceAmounts)
+    IReferenceAmountSnapshotter referenceAmounts,
+    TimeProvider time)
     : IRequestHandler<CreatePaymentIntentCommand, PaymentIntentResponse>
 {
     public async Task<PaymentIntentResponse> Handle(CreatePaymentIntentCommand command, CancellationToken ct)
     {
         CreatePaymentIntentRequest req = command.Request;
 
-        bool appointmentExists = await db.Appointments
-            .AnyAsync(a => a.Id == req.AppointmentId && a.ClientId == req.ClientId, ct);
-        if (!appointmentExists)
+        DateTime? appointmentStart = await db.Appointments
+            .Where(a => a.Id == req.AppointmentId && a.ClientId == req.ClientId)
+            .Select(a => (DateTime?)a.Date)
+            .FirstOrDefaultAsync(ct);
+        if (appointmentStart is null)
             throw new NotFoundException(nameof(Appointment), req.AppointmentId);
 
         // Single payment row per appointment (unique index) — failed attempts are
@@ -43,6 +46,8 @@ public class CreatePaymentIntentHandler(
             .SingleAsync(ct);
         string currency = studio.Currency;
         CardCurrencyGuard.EnsureSupported(paymentProvider, currency);
+        // The same 50-day rule as the client's own card deposit (CardRefundWindow).
+        CreateDepositPaymentHandler.EnsureCardPaymentOpen(appointmentStart.Value, time.GetUtcNow().UtcDateTime);
 
         if (!CurrencyCatalog.HasAtMostMinorUnits(req.Amount, currency))
             throw new BusinessRuleViolationException($"Amount has more decimal places than {currency} allows.");

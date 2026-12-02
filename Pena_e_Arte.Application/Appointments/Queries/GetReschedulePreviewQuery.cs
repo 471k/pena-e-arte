@@ -45,13 +45,19 @@ public class GetReschedulePreviewHandler(IAppDbContext db, ICurrentUser currentU
         RescheduleEligibilityDecision decision = RescheduleEligibility.Decide(
             appointment.Status, isClient, rule, appointment.Date, DateTime.UtcNow);
 
+        // The same limit the save applies to the new time (a charged card deposit, CardRefundWindow).
+        Payment? payment = await db.Payments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.AppointmentId == appointment.Id, ct);
+
         return new ReschedulePreviewResponse(
             appointment.Id,
             decision.Allowed,
             decision.Allowed ? null : decision.Block.ToString(),
             RescheduleEligibility.Message(decision, appointment.Status),
             decision.NoticeWindowHours,
-            decision.NoticeWindowApplies);
+            decision.NoticeWindowApplies,
+            RescheduleEligibility.LatestNewStart(payment));
     }
 }
 

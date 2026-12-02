@@ -170,6 +170,10 @@ const PRESIGN_PUBLIC_URL = "https://cdn.example.com/appointments/pending/ref.png
 
 const server = setupServer(
   http.get("http://localhost/api/v1/studios/me",              () => HttpResponse.json(STUDIO)),
+  // DepositArea reads it to know whether "card payment opens on …" applies (2 Dec 2026): card available by default.
+  http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json({
+    cardPaymentsAvailable: true, pokEnvironment: "staging", currency: "EUR", cardUnavailableReason: null, savedCardsAvailable: false,
+  })),
   http.get("http://localhost/api/v1/artists",                 () => HttpResponse.json([ARTIST])),
   http.get("http://localhost/api/v1/clients/me",              () => HttpResponse.json(MY_CLIENT)),
   http.get("http://localhost/api/v1/clients",                 () => HttpResponse.json([MY_CLIENT, STAFF_CLIENT])),
@@ -1369,15 +1373,73 @@ describe("MyBookingsSection", () => {
   it("shows an error toast when cancellation fails", async () => {
     server.use(
       http.get("http://localhost/api/v1/appointments/mine", () => HttpResponse.json([APPT_UPCOMING])),
-      http.delete("http://localhost/api/v1/appointments/:id", () =>
-        HttpResponse.json({ message: "error" }, { status: 500 }),
-      ),
+      http.delete("http://localhost/api/v1/appointments/:id", () => new HttpResponse(null, { status: 500 })),
     );
     const user = userEvent.setup();
     renderMyBookings();
     await user.click(await screen.findByText("Cancel appointment"));
     await confirmCancel(user);
     expect(await screen.findByText("Failed to cancel appointment.")).toBeInTheDocument();
+  });
+
+  // 2 Dec 2026: the card deposit passed POK's 55-day refund window between the preview and the click. The server
+  // refuses and says why; the toast says the same instead of a bare failure.
+  it("a cancellation the server refuses shows the server's reason", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/appointments/mine", () => HttpResponse.json([APPT_UPCOMING])),
+      http.delete("http://localhost/api/v1/appointments/:id", () =>
+        HttpResponse.json({ status: 422, code: "CARD_REFUND_WINDOW_CLOSED",
+          message: "This deposit can't go back to your card any more. Please contact the studio." }, { status: 422 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderMyBookings();
+    await user.click(await screen.findByText("Cancel appointment"));
+    await confirmCancel(user);
+    expect(await screen.findByText(/this deposit can't go back to your card any more\. please contact the studio\./i)).toBeInTheDocument();
+  });
+
+  // 2 Dec 2026: more than 50 days ahead, card payment isn't open yet (POK refuses refunds after 55 days).
+  it.each([
+    ["a studio that takes card", true, true],
+    ["a cash-only studio", false, false],
+  ])("a deposit due more than 50 days ahead at %s: says when card opens only where card exists", async (_name, card, says) => {
+    server.use(
+      http.get("http://localhost/api/v1/appointments/mine", () =>
+        HttpResponse.json([{ ...APPT_UPCOMING, depositAmount: 50,
+          selfService: { noticeWindowHours: 48, isWithinNoticeWindow: true, cardPaymentOpensAt: "2027-07-27T10:00:00.000Z" } }]),
+      ),
+      http.get("http://localhost/api/v1/payments/appointment/:id", () => HttpResponse.json(null)),
+      http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json({
+        cardPaymentsAvailable: card, pokEnvironment: card ? "staging" : null, currency: "EUR",
+        cardUnavailableReason: card ? null : "not_connected", savedCardsAvailable: false,
+      })),
+    );
+    renderMyBookings();
+    expect(await screen.findByRole("button", { name: /pay deposit/i })).toBeInTheDocument();
+    if (says) {
+      expect(await screen.findByText(/card payment for this booking opens on .*27 july 2027.*cash at the studio/i)).toBeInTheDocument();
+    } else {
+      await new Promise((r) => setTimeout(r, 50));
+      expect(screen.queryByText(/card payment for this booking opens/i)).not.toBeInTheDocument();
+    }
+  });
+
+  it("a card deposit past POK's refund window: the client is told to contact the studio and can't confirm", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/appointments/mine", () =>
+        HttpResponse.json([{ ...APPT_UPCOMING, depositAmount: 50 }]),
+      ),
+      http.get("http://localhost/api/v1/payments/appointment/:id", () => HttpResponse.json(null)),
+      previewReturns(preview({ outcome: "CardRefundWindowClosed", refundAmount: 0 })),
+    );
+    const user = userEvent.setup();
+    renderMyBookings();
+    await user.click(await screen.findByText("Cancel appointment"));
+    const dialog = await screen.findByRole("alertdialog", { name: /cancel this appointment/i });
+    await waitFor(() => expect(within(dialog).getByText(/this deposit can't go back to your card any more/i)).toBeInTheDocument());
+    expect(within(dialog).getByText(/please contact the studio to cancel/i)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /yes, cancel/i })).toBeDisabled();
   });
 
   // ── DEC04: the consequence comes from the server, never from the browser ───

@@ -217,7 +217,7 @@ public class RequestCatalogDesignHandlerIntegrationTests
         await using AppDbContext db = _fixture.CreateDbContext(tenantId);
         CurrentTenantService tenant = new();
         tenant.SetTenant(tenantId);
-        RequestCatalogDesignHandler handler = new(db, tenant, _user, _locker, _jobs, _realtime, _sender, _planLimits);
+        RequestCatalogDesignHandler handler = new(db, tenant, _user, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
         return await handler.Handle(new RequestCatalogDesignCommand(catalogDesignId, booking), default);
     }
 }

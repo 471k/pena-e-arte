@@ -130,14 +130,14 @@ public class BookingRaceIntegrationTests(DatabaseFixture fixture)
         ICurrentUser staff = Substitute.For<ICurrentUser>();
         staff.Role.Returns("owner");
         await using AppDbContext db = fixture.CreateDbContext(studioId);
-        return await new GetAvailableSlotsHandler(db, tenant, staff, TimeProvider.System)
+        return await new GetAvailableSlotsHandler(db, tenant, staff, TimeProvider.System, Substitute.For<IPaymentProvider>())
             .Handle(new GetAvailableSlotsQuery(artistId, day, day, 60), default);
     }
 
     private async Task<AvailableSlotsResult> ListPublic(string slug, Guid artistId, DateOnly day)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        return await new GetPublicAvailableSlotsHandler(db, TimeProvider.System)
+        return await new GetPublicAvailableSlotsHandler(db, TimeProvider.System, Substitute.For<ICurrentTenant>(), Substitute.For<IPaymentProvider>())
             .Handle(new GetPublicAvailableSlotsQuery(slug, artistId, day, day, 60), default);
     }
 
@@ -248,7 +248,7 @@ public class BookingRaceIntegrationTests(DatabaseFixture fixture)
         ICurrentUser staff = Substitute.For<ICurrentUser>();
         staff.Role.Returns("owner");
         await using AppDbContext db = CreateGatedDbContext(tenant, gate);
-        CreateAppointmentHandler handler = new(db, tenant, staff, locker, _jobs, _realtime, _sender, _planLimits);
+        CreateAppointmentHandler handler = new(db, tenant, staff, locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
         await handler.Handle(new CreateAppointmentCommand(req), default);
     }
 
@@ -278,7 +278,7 @@ public class BookingRaceIntegrationTests(DatabaseFixture fixture)
             new Pena_e_Arte.Infrastructure.Services.BookingDrafts.BookingDraftResumeTokens(
                 new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()),
             TimeProvider.System,
-            NullLogger<CreateGuestAppointmentHandler>.Instance);
+            NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
         await handler.Handle(new CreateGuestAppointmentCommand(slug, request), default);
     }
 

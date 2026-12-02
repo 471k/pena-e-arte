@@ -24,7 +24,7 @@ public record PayDepositWithSavedCardCommand(PayWithSavedCardRequest Request) : 
 public class PayDepositWithSavedCardHandler(
     IAppDbContext db, ICurrentTenant tenant, ICurrentUser currentUser,
     IPaymentProvider paymentProvider, IPokCardTokenService cardTokens, IJobScheduler jobs,
-    IReferenceAmountSnapshotter referenceAmounts)
+    IReferenceAmountSnapshotter referenceAmounts, TimeProvider time)
     : IRequestHandler<PayDepositWithSavedCardCommand, PayWithSavedCardSetupResponse>
 {
     public async Task<PayWithSavedCardSetupResponse> Handle(PayDepositWithSavedCardCommand command, CancellationToken ct)
@@ -48,7 +48,7 @@ public class PayDepositWithSavedCardHandler(
 
         (Guid paymentId, string clientToken, PaymentStatus status) =
             await CreateDepositPaymentHandler.ResolveOrCreateHoldAsync(
-                db, tenant, paymentProvider, jobs, referenceAmounts, appointment, ct);
+                db, tenant, paymentProvider, jobs, referenceAmounts, appointment, time.GetUtcNow().UtcDateTime, ct);
 
         if (status != PaymentStatus.Pending)
         {

@@ -45,7 +45,7 @@ import {
   useGetAvailableSlotsQuery,
 } from "../appointmentsApi";
 import { SlotPicker } from "./SlotPicker";
-import { isSlotTaken, slotRange } from "../slotList";
+import { cardDepositDateLimit, isAfterLatestStart, isSlotTaken, slotLimitNote, slotRange } from "../slotList";
 import { FormErrorSummary, type FormErrorItem } from "@/shared/components/FormErrorSummary";
 import { UnsavedChangesGuard } from "@/shared/components/UnsavedChangesGuard";
 import { extraErrorItem, rhfErrorItems } from "@/shared/utils/formErrorItems";
@@ -433,15 +433,6 @@ export function BookAppointmentForm() {
     && (services ?? []).some((svc) => svc.isActive);
   const canListSlots = studioReady && rangeStart !== null && watchedDuration > 0 && !serviceUnchosen
     && (watchedBookAnyArtist || !!watchedArtistId);
-  const slotsQuery = useGetAvailableSlotsQuery(
-    canListSlots && rangeStart
-      ? {
-          artistId: watchedBookAnyArtist ? undefined : (watchedArtistId ?? undefined),
-          ...slotRange(rangeStart),
-          durationMinutes: watchedDuration,
-        }
-      : skipToken,
-  );
   const pickedIso = watchedDate ? studioWallInstant(watchedDate, studioTz)?.toISOString() ?? null : null;
 
   function pickSlot(iso: string) {
@@ -485,6 +476,22 @@ export function BookAppointmentForm() {
     hourlyRate:      selectedArtist?.hourlyRate ?? null,
     durationMinutes: watchedDuration,
   });
+  // The 50-day card-deposit rule (2 Dec 2026) limits a client's own booking that asks for a deposit; the server decides
+  // whether it applies (the studio takes card) and cuts the list. "awaiting-artist": a percent rule whose artist the
+  // studio assigns, so the amount isn't known yet; asking for the cut is the side that never offers a refused time.
+  const cardDepositExpected = isClientRole
+    && (depositEstimate.kind === "amount" || depositEstimate.kind === "awaiting-artist");
+  const slotsQuery = useGetAvailableSlotsQuery(
+    canListSlots && rangeStart
+      ? {
+          artistId: watchedBookAnyArtist ? undefined : (watchedArtistId ?? undefined),
+          ...slotRange(rangeStart),
+          durationMinutes: watchedDuration,
+          ...(cardDepositExpected ? { cardDepositExpected: true } : {}),
+        }
+      : skipToken,
+  );
+  const latestStart = canListSlots ? (slotsQuery.data?.latestStart ?? null) : null;
   const reviewGroups = buildReviewGroups();
 
   function buildReviewGroups(): ReviewGroup[] {
@@ -653,6 +660,10 @@ export function BookAppointmentForm() {
       setError("scheduledAt", { message: studioTimeProblem(at.reason, "Appointment must be in the future") });
       return;
     }
+    if (latestStart && isAfterLatestStart(at.instant, latestStart)) {
+      setError("scheduledAt", { message: slotLimitNote(latestStart, "booking", zone) });
+      return;
+    }
 
     const clientId = isClientRole ? (myClient?.id ?? values.clientId) : values.clientId;
     const images = [
@@ -715,6 +726,10 @@ export function BookAppointmentForm() {
       setTakenIso(at.instant.toISOString());
       setError("scheduledAt", { message: "That time was just booked. Choose another time." });
       if (canListSlots) void slotsQuery.refetch();
+    } else if (cardDepositDateLimit(result.error)) {
+      // The 50-day card-deposit rule, decided by the server: say where the limit is, on the time field.
+      const limit = cardDepositDateLimit(result.error)!;
+      setError("scheduledAt", { message: slotLimitNote(limit.latestStart, "booking", zone) });
     } else {
       const errMsg =
         (result.error as { data?: { message?: string } } | undefined)?.data?.message
