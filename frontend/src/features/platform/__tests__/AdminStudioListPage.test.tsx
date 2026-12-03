@@ -947,8 +947,10 @@ describe("AdminStudioListPage", () => {
       await waitFor(() => expect(listRequests.at(-1)!.searchParams.get("search")).toBe("trialing"));
       const searched = listRequests.filter((u) => u.searchParams.has("search")).map((u) => u.searchParams.get("search"));
       expect(searched).toEqual(["trialing"]);
-      expect(await screen.findByText("Trialing Studio")).toBeInTheDocument();
-      expect(screen.queryByText("Ink Soul")).not.toBeInTheDocument();
+      // Wait for the searched list itself: "Trialing Studio" is already in the unfiltered list, so finding it proves
+      // nothing, and checking "Ink Soul" at once raced the response (red in the nightly clock sweep since 30 Nov).
+      await waitFor(() => expect(screen.queryByText("Ink Soul")).not.toBeInTheDocument());
+      expect(screen.getByText("Trialing Studio")).toBeInTheDocument();
     });
 
     it("Back from a studio lands on the page the server says holds it, highlighted (focus, no page)", async () => {
