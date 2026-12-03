@@ -1865,6 +1865,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "When card payments go through POK, \"Continue to secure payment\" takes you to POK's secure payment page and brings you back to TattooOS afterwards. Your plan activates within a minute or two of paying; the page you come back to tells you when it has.",
       "Prices by card are in your studio's currency, which must be ALL or EUR. If it's something else, the page links you to Studio settings, Money to set it first.",
       "Left the payment page without paying? Choosing the same plan again within 30 minutes reopens the same page. Choosing a different plan replaces it, so only one payment can ever go through.",
+      "After paying, the page you come back to may say \"We couldn't find that payment\". That happens when the link belongs to another studio's account or an old checkout: open Billing to see your own plan.",
       "Paying cash for a period that hasn't ended yet? You can switch to card payment from the day it ends.",
     ],
     warnings: [

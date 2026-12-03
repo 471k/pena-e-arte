@@ -39,16 +39,18 @@ export function PokReturnPage({
   const timedOut = last.fulfilledTimeStamp !== undefined && last.fulfilledTimeStamp - startedAt >= giveUpMs;
   const keepPolling = !skip && !timedOut && !last.isError && (last.data === undefined || last.data.status === "pending");
 
-  const { data, isError, isFetching, refetch } = useFinalizePokCheckoutQuery(arg, {
+  const { data, error, isError, isFetching, refetch } = useFinalizePokCheckoutQuery(arg, {
     skip,
     pollingInterval: keepPolling ? pollMs : 0,
   });
+  // 404: the id isn't this studio's own checkout (another studio's link, or an old one). Retrying can't help.
+  const notFound = isError && typeof error === "object" && error !== null && "status" in error && error.status === 404;
 
   return (
     <main className="max-w-lg mx-auto px-4 py-12">
       <Card>
         <CardContent className="p-6 space-y-4 text-sm" aria-live="polite">
-          {!subscriptionId && !failedRedirect ? (
+          {(!subscriptionId && !failedRedirect) || notFound ? (
             <Outcome icon={<XCircle className="h-6 w-6 text-destructive-text" />} title="We couldn't find that payment">
               <p className="text-muted-foreground">Open Billing to see your plan.</p>
               <Button asChild><Link to="/billing">Go to Billing</Link></Button>

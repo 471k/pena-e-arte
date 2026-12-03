@@ -289,6 +289,19 @@ describe("BillingPage", () => {
     expect(await screen.findByText(/cash-billed subscription/i)).toBeInTheDocument();
   });
 
+  it("cash card in Stripe mode keeps its copy about managing the plan yourself", async () => {
+    renderPage();
+    expect(await screen.findByText(/manage your plan yourself/i)).toBeInTheDocument();
+  });
+
+  it("cash card in Pok mode says the owner pays on POK's page, without promising self-serve plan changes", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/subscription", () =>
+      HttpResponse.json({ ...SUB_ACTIVE_CASH, billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: null })));
+    renderPage();
+    expect(await screen.findByText(/you pay on POK's secure page/i)).toBeInTheDocument();
+    expect(screen.queryByText(/manage your plan yourself/i)).not.toBeInTheDocument();
+  });
+
   it("Switch to card billing button navigates to /billing/subscribe", async () => {
     const user = userEvent.setup();
     renderPage();
