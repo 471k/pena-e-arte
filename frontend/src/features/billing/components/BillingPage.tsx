@@ -622,8 +622,9 @@ export function BillingPage() {
                 Cash-billed subscription
               </p>
               <p className="text-muted-foreground">
-                Your subscription is settled in cash. Want to pay by card instead and manage
-                your plan yourself? Switch to card billing below.
+                {sub.billingProvider === "Pok"
+                  ? "Your subscription is settled in cash. Want to pay by card instead? Switch to card billing below: you pay on POK's secure page and your plan renews automatically from the end of your paid period."
+                  : "Your subscription is settled in cash. Want to pay by card instead and manage your plan yourself? Switch to card billing below."}
               </p>
               <Button
                 size="sm"

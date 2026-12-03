@@ -103,6 +103,15 @@ describe("PokReturnPage", () => {
     expect(finalizeCalls).toBe(0);
   });
 
+  it("says it can't find the payment when the id isn't this studio's own checkout (404), with no retry", async () => {
+    server.use(http.post(FINALIZE, () => HttpResponse.json({ message: "Not found." }, { status: 404 })));
+    renderAt("/billing/pok-return?subscriptionId=someone-elses");
+
+    expect(await screen.findByText(/couldn't find that payment/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /go to billing/i })).toHaveAttribute("href", "/billing");
+  });
+
   it("offers a retry when the check fails", async () => {
     server.use(http.post(FINALIZE, () => HttpResponse.json({ message: "POK is unavailable" }, { status: 503 })));
     const user = userEvent.setup();
