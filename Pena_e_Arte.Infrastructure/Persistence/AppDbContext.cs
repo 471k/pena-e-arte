@@ -73,6 +73,8 @@ public class AppDbContext(
     public DbSet<SubscriptionInvoicePayment> SubscriptionInvoicePayments => Set<SubscriptionInvoicePayment>();
     public DbSet<SubscriptionRefund> SubscriptionRefunds => Set<SubscriptionRefund>();
     public DbSet<SubscriptionRevenueEvent> SubscriptionRevenueEvents => Set<SubscriptionRevenueEvent>();
+    public DbSet<PokSubscriptionPlan> PokSubscriptionPlans => Set<PokSubscriptionPlan>();
+    public DbSet<PokSubscriptionEvent> PokSubscriptionEvents => Set<PokSubscriptionEvent>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();
 
