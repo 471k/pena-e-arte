@@ -2,6 +2,7 @@ using MediatR;
 using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Billing.Commands.CreateBillingPortal;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Billing.Queries;
 using Pena_e_Arte.Application.Payments.Commands;
 using Pena_e_Arte.Application.Plans.Commands;
@@ -47,6 +48,31 @@ public static class BillingEndpoints
 
         webhookGroup.MapPost("/billing", HandleBillingWebhook).AllowAnonymous();
         webhookGroup.MapPost("/connect", HandleConnectWebhook).AllowAnonymous();
+
+        // POK Subscriptions (W1): POK's servers, no JWT. Every event is HMAC-signed with its plan's secret and
+        // checked before anything is stored (AllowAnonymous Exceptions table, architecture.md). No rate limit, like
+        // the Stripe rows: a billing run sends bursts from one source, and a 429 would use up POK's only two retries.
+        app.MapPost("/api/v1/webhooks/pok/subscriptions", HandlePokSubscriptionWebhook).AllowAnonymous();
+    }
+
+    private static async Task<IResult> HandlePokSubscriptionWebhook(HttpRequest httpRequest, ISender mediator, CancellationToken ct)
+    {
+        // Read at most one byte past the cap: the validator refuses anything larger without buffering it all.
+        using MemoryStream buffer = new();
+        byte[] chunk = new byte[8192];
+        int read;
+        while ((read = await httpRequest.Body.ReadAsync(chunk, ct)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > ReceivePokSubscriptionWebhookValidator.MaxBodyBytes)
+                break;
+        }
+
+        PokWebhookReceipt receipt = await mediator.Send(new ReceivePokSubscriptionWebhookCommand(
+            buffer.ToArray(), httpRequest.Headers["X-RPay-Signature"].ToString()), ct);
+
+        // A refused event gets 400 so POK records the failure (and retries, in case our secret was being rotated).
+        return receipt == PokWebhookReceipt.Rejected ? Results.BadRequest() : Results.Ok();
     }
 
     private static async Task<IResult> GetPlans(

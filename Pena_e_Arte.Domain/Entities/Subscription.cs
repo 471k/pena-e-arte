@@ -31,6 +31,18 @@ public class Subscription
     public DateTime CurrentPeriodEnd { get; set; }
     public DateTime GracePeriodEnd { get; set; }
     public string? StripeSubscriptionId { get; set; }
+
+    /// <summary>POK's subscription id when this studio is billed through POK (W1). Null on Stripe-billed,
+    /// trial-only and cash-billed subscriptions.</summary>
+    public string? PokSubscriptionId { get; set; }
+
+    /// <summary>The POK merchant the POK subscription lives under, kept per subscription so studios can be
+    /// moved to another merchant (the future company account) one re-subscription at a time.</summary>
+    public string? PokMerchantId { get; set; }
+
+    /// <summary>The <see cref="Entities.PokSubscriptionPlan"/> the POK subscription was created on.</summary>
+    public Guid? PokSubscriptionPlanId { get; set; }
+
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
 
     /// <summary>When Status most recently transitioned into PastDue. Null when not currently

@@ -14,6 +14,8 @@ public class SubscriptionConfiguration : IEntityTypeConfiguration<Subscription>
         builder.Property(s => s.Status)
                .HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(s => s.StripeSubscriptionId).HasMaxLength(255);
+        builder.Property(s => s.PokSubscriptionId).HasMaxLength(64);
+        builder.Property(s => s.PokMerchantId).HasMaxLength(64);
 
         builder.Property(s => s.BillingInterval)
                .HasConversion<string>().HasMaxLength(32).IsRequired().HasDefaultValue(Domain.Enums.BillingInterval.Monthly);
@@ -46,5 +48,14 @@ public class SubscriptionConfiguration : IEntityTypeConfiguration<Subscription>
 
         builder.HasIndex(s => s.StudioId).IsUnique().HasDatabaseName("ix_subscriptions_studio_id");
         builder.HasIndex(s => s.StripeSubscriptionId).HasDatabaseName("ix_subscriptions_stripe_id");
+        // Every POK webhook finds its studio through this id; at most one studio per POK subscription.
+        builder.HasIndex(s => s.PokSubscriptionId).IsUnique().HasDatabaseName("ix_subscriptions_pok_subscription_id");
+
+        builder.HasOne<PokSubscriptionPlan>()
+               .WithMany()
+               .HasForeignKey(s => s.PokSubscriptionPlanId)
+               .HasConstraintName("fk_subscriptions_pok_subscription_plans")
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.Restrict);
     }
 }
