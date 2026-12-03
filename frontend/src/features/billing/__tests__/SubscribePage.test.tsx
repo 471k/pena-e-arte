@@ -123,6 +123,9 @@ const BASE_SUB: SubscriptionResponse = {
   gracePeriodEnd:         new Date(Date.now() + 7 * 86_400_000).toISOString(),
   stripeSubscriptionId:   null,
   cancelAtPeriodEnd:      false,
+  billingProvider:        "Stripe",
+  pokCurrency:            null,
+  pokSubscriptionState:   null,
 };
 
 const SUB_TRIALING: SubscriptionResponse = { ...BASE_SUB, status: "Trialing" };

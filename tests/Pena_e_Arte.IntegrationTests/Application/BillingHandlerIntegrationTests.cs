@@ -229,7 +229,7 @@ public class BillingHandlerIntegrationTests(DatabaseFixture fixture)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         ICurrentTenant tenant = TenantFor(studioId);
-        GetSubscriptionHandler handler = new(db, tenant);
+        GetSubscriptionHandler handler = new(db, tenant, Substitute.For<IBillingProviderSettings>(), TimeProvider.System);
         return await handler.Handle(new GetSubscriptionQuery(), default);
     }
 

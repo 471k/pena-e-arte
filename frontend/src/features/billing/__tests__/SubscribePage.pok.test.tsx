@@ -1,0 +1,193 @@
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Provider } from "react-redux";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { configureStore } from "@reduxjs/toolkit";
+import { http, HttpResponse, delay } from "msw";
+import { setupServer } from "msw/node";
+
+import authReducer from "@/features/auth/authSlice";
+import uiReducer from "@/features/ui/uiSlice";
+import { billingApi } from "@/features/billing/billingApi";
+import { SubscribePage } from "@/features/billing/components/SubscribePage";
+import type { OwnerPlanResponse, SubscriptionResponse } from "@/features/billing/billing.types";
+
+// W1 S2: SubscribePage when Billing:Provider = Pok. Prices come from the POK plan rows in the studio's own currency,
+// founding plans never show, and paying sends the owner to the confirmUrl the server returned.
+
+const BASE_PLAN: Omit<OwnerPlanResponse, "id" | "name" | "prices" | "pokPrices"> = {
+  yearlyDiscountPercent: 0, currency: "EUR", yearlySavingAmount: null, yearlyMonthsFree: null,
+  allowBrandingRemoval: false, maxArtists: null, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: null,
+  maxStorageGb: null, maxLocations: null, allowApiAccess: false, prioritySupport: false, allowMarketingCampaigns: false,
+};
+
+const SOLO: OwnerPlanResponse = {
+  ...BASE_PLAN, id: "plan-solo", name: "Solo",
+  prices: [{ id: "p-solo-m", interval: "Monthly", price: 20, isActive: true, isPurchasable: false }],
+  pokPrices: [
+    { interval: "Monthly", amount: 2000, currency: "ALL" },
+    { interval: "Yearly", amount: 20000, currency: "ALL" },
+  ],
+};
+// Provisioned nowhere yet in this currency: shown, but not selectable.
+const STUDIO: OwnerPlanResponse = {
+  ...BASE_PLAN, id: "plan-studio", name: "Studio",
+  prices: [{ id: "p-studio-m", interval: "Monthly", price: 45, isActive: true, isPurchasable: false }],
+  pokPrices: [],
+};
+
+const SUB: SubscriptionResponse = {
+  id: "sub-1", studioId: "studio-1", planId: null, billingInterval: "Monthly", pendingPlanId: null,
+  pendingBillingInterval: null, status: "Trialing", trialExpiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+  currentPeriodEnd: new Date(Date.now() + 5 * 86_400_000).toISOString(), gracePeriodEnd: new Date(Date.now() + 12 * 86_400_000).toISOString(),
+  stripeSubscriptionId: null, cancelAtPeriodEnd: false,
+  billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: null,
+};
+
+let checkoutBody: unknown = null;
+const server = setupServer(
+  http.get("http://localhost/api/v1/billing/plans", () => HttpResponse.json([SOLO, STUDIO])),
+  http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(SUB)),
+  http.post("http://localhost/api/v1/billing/subscription/pok-checkout", async ({ request }) => {
+    checkoutBody = await request.json();
+    return HttpResponse.json({ confirmUrl: "https://checkout.pok.example/confirm/abc" });
+  }),
+);
+
+const realLocation = window.location;
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeEach(() => {
+  checkoutBody = null;
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: { ...realLocation, origin: "http://localhost", href: "http://localhost/billing/subscribe" },
+  });
+});
+afterEach(() => {
+  server.resetHandlers();
+  cleanup();
+  Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+});
+afterAll(() => server.close());
+
+function renderPage() {
+  const store = configureStore({
+    reducer: { auth: authReducer, ui: uiReducer, [billingApi.reducerPath]: billingApi.reducer },
+    middleware: (gd) => gd().concat(billingApi.middleware),
+    preloadedState: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      auth: { user: { id: "u3", email: "owner@ink.test" }, token: "t", tenantId: "t1", role: "owner", pendingReferralCode: null, impersonation: null } as any,
+      ui: { readOnlyError: null, sessionExpired: false, studioSuspended: false, planLimitError: null, impersonationScopeError: null, impersonationSessionExpired: false },
+    },
+  });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={["/billing/subscribe"]}>
+        <Routes>
+          <Route path="/billing/subscribe" element={<SubscribePage />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+function withSub(patch: Partial<SubscriptionResponse>) {
+  server.use(http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json({ ...SUB, ...patch })));
+}
+
+describe("SubscribePage in Pok mode", () => {
+  it("shows the POK prices in the studio's currency and says where the owner pays", async () => {
+    renderPage();
+
+    const solo = await screen.findByRole("button", { name: /solo/i });
+    expect(solo).toHaveTextContent(/ALL/);
+    expect(solo).toHaveTextContent(/2,000|2\.000|2 000/);
+    expect(screen.getByText(/pay on POK's secure page, in ALL/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /studio/i })).toBeDisabled();
+  });
+
+  it("never shows a founding plan (the server doesn't send one, and nothing else is invented)", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: /solo/i });
+    expect(screen.queryByText(/founding/i)).not.toBeInTheDocument();
+  });
+
+  it("sends the owner to the confirmUrl the server returned", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /solo/i }));
+    await user.click(screen.getByRole("button", { name: /continue to secure payment/i }));
+
+    await waitFor(() => expect(window.location.href).toBe("https://checkout.pok.example/confirm/abc"));
+    expect(checkoutBody).toEqual({ planId: "plan-solo", billingInterval: "Monthly" });
+  });
+
+  it("shows the loading copy while the payment page is being prepared", async () => {
+    server.use(http.post("http://localhost/api/v1/billing/subscription/pok-checkout", async () => {
+      await delay("infinite");
+      return HttpResponse.json({});
+    }));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /solo/i }));
+    await user.click(screen.getByRole("button", { name: /continue to secure payment/i }));
+
+    expect(await screen.findByText(/opening POK's secure payment page/i)).toBeInTheDocument();
+  });
+
+  it.each([
+    "Your paid period runs until 9 Jan 2027. You can switch to card payment from that date.",
+    "This plan isn't available yet. Please try again later or contact us.",
+    "We're still confirming your last payment. Please refresh the Billing page in a minute.",
+  ])("shows the server's refusal: %s", async (message) => {
+    server.use(http.post("http://localhost/api/v1/billing/subscription/pok-checkout", () =>
+      HttpResponse.json({ message }, { status: 422 })));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /solo/i }));
+    await user.click(screen.getByRole("button", { name: /continue to secure payment/i }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(window.location.href).toBe("http://localhost/billing/subscribe");
+  });
+
+  it("shows a fallback error when the server gives no message", async () => {
+    server.use(http.post("http://localhost/api/v1/billing/subscription/pok-checkout", () => HttpResponse.error()));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /solo/i }));
+    await user.click(screen.getByRole("button", { name: /continue to secure payment/i }));
+
+    expect(await screen.findByText(/could not start the card payment/i)).toBeInTheDocument();
+  });
+
+  it("asks for an ALL or EUR studio currency first, with a link to the setting", async () => {
+    withSub({ pokCurrency: null });
+    renderPage();
+
+    expect(await screen.findByText(/must be ALL or EUR/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /studio settings, money/i })).toHaveAttribute("href", "/studios/me?section=money");
+    expect(screen.queryByRole("button", { name: /continue to secure payment/i })).not.toBeInTheDocument();
+  });
+
+  it("tells a studio already paying through POK that changing plan isn't online yet", async () => {
+    withSub({ status: "Active", planId: "plan-solo", pokSubscriptionState: "active" });
+    renderPage();
+
+    expect(await screen.findByText(/already pays by card/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /continue to secure payment/i })).not.toBeInTheDocument();
+  });
+
+  it("explains a checkout started earlier and still lets the owner continue", async () => {
+    withSub({ pokSubscriptionState: "pending" });
+    renderPage();
+
+    expect(await screen.findByText(/you started a card payment earlier/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue to secure payment/i })).toBeInTheDocument();
+  });
+});

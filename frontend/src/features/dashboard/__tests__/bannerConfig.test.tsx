@@ -18,6 +18,9 @@ function sub(status: SubscriptionResponse["status"]): SubscriptionResponse {
     gracePeriodEnd:         new Date(Date.now() + 7 * 86_400_000).toISOString(),
     stripeSubscriptionId:   null,
     cancelAtPeriodEnd:      false,
+    billingProvider:        "Stripe",
+    pokCurrency:            null,
+    pokSubscriptionState:   null,
   };
 }
 

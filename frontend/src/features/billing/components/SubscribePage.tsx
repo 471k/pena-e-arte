@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Banknote, CheckCircle, Loader2, RefreshCw, Zap } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, Banknote, CheckCircle, Loader2, Lock, RefreshCw, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
@@ -10,12 +10,26 @@ import {
   useGetPlansQuery,
   useGetSubscriptionQuery,
   useCreateCheckoutMutation,
+  useCreatePokCheckoutMutation,
   useChangePlanMutation,
   useCreateSubscriptionMutation,
 } from "../billingApi";
 import { priceFor, purchasablePriceFor, type OwnerPlanResponse, type OwnerPlanPriceResponse } from "../billing.types";
 import { yearlySavingLabel, yearlySavingPercentFloor } from "../utils/yearlySavingLabel";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
+
+// W1 S2: in Pok mode a paid card shows the POK price in the studio's own currency (ALL or EUR), shaped like a plan
+// price so PlanCard renders it unchanged. Free keeps its own (zero) price: it's activated without a checkout.
+function pokCardPrice(plan: OwnerPlanResponse, cycle: "Monthly" | "Yearly"): OwnerPlanPriceResponse | undefined {
+  const pok = plan.pokPrices?.find((p) => p.interval === cycle);
+  return pok
+    ? { id: `pok-${plan.id}-${cycle}`, interval: cycle, price: pok.amount, isActive: true, isPurchasable: true }
+    : undefined;
+}
+
+function isFreePlan(plan: OwnerPlanResponse): boolean {
+  return purchasablePriceFor(plan, "Monthly")?.price === 0;
+}
 
 // Purchasable price for a plan card at the given cycle. Free is a special case: it has
 // no Yearly PlanPrice row (D5) but must still render as a selectable "Free" card while
@@ -36,6 +50,8 @@ function PlanCard({
   disabled,
   isCurrent = false,
   deferredUntilLabel,
+  currency,
+  monthlyReference,
 }: {
   plan:                OwnerPlanResponse;
   price:               OwnerPlanPriceResponse | undefined;
@@ -44,13 +60,18 @@ function PlanCard({
   disabled:            boolean;
   isCurrent?:          boolean;
   deferredUntilLabel?: string | null;
+  /** The currency the price is in (POK: the studio's own); defaults to the plan's platform currency. */
+  currency?:           string;
+  /** The monthly price the yearly saving is measured against, in the same currency as the price. */
+  monthlyReference?:   number | null;
 }) {
   const unavailable = price === undefined;
   const isYearly    = price?.interval === "Yearly";
   const perMonth    = price ? (isYearly ? price.price / 12 : price.price) : 0;
-  const monthlyPrice = priceFor(plan, "Monthly");
-  const label = !unavailable && isYearly && monthlyPrice && price.price > 0
-    ? yearlySavingLabel(monthlyPrice.price, price.price)
+  const shownCurrency = currency ?? plan.currency;
+  const monthly = monthlyReference === undefined ? priceFor(plan, "Monthly")?.price ?? null : monthlyReference;
+  const label = !unavailable && isYearly && monthly && price.price > 0
+    ? yearlySavingLabel(monthly, price.price)
     : null;
 
   return (
@@ -86,11 +107,11 @@ function PlanCard({
           {unavailable ? null : price.price === 0 ? (
             <p className="font-semibold text-success-text dark:text-green-400">Free</p>
           ) : (
-            <p className="font-semibold">{formatCurrency(price.price, plan.currency)}<span className="text-xs font-normal text-muted-foreground">/{isYearly ? "yr" : "mo"}</span></p>
+            <p className="font-semibold">{formatCurrency(price.price, shownCurrency)}<span className="text-xs font-normal text-muted-foreground">/{isYearly ? "yr" : "mo"}</span></p>
           )}
           {!unavailable && isYearly && price.price > 0 && (
             <p className="text-xs text-success-text dark:text-green-400">
-              {formatCurrency(perMonth, plan.currency)}/mo{label ? ` · ${label}` : ""}
+              {formatCurrency(perMonth, shownCurrency)}/mo{label ? ` · ${label}` : ""}
             </p>
           )}
           {!unavailable && !isYearly && deferredUntilLabel && (
@@ -118,6 +139,7 @@ export function SubscribePage() {
     useGetPlansQuery(undefined, { refetchOnMountOrArgChange: true });
   const { data: sub } = useGetSubscriptionQuery(undefined, { refetchOnMountOrArgChange: true });
   const [createCheckout,     { isLoading: checkingOut }] = useCreateCheckoutMutation();
+  const [createPokCheckout,  { isLoading: pokCheckingOut }] = useCreatePokCheckoutMutation();
   const [changePlan,         { isLoading: switching }]   = useChangePlanMutation();
   const [activateFree,       { isLoading: activating }]  = useCreateSubscriptionMutation();
 
@@ -131,7 +153,17 @@ export function SubscribePage() {
   const isCardBilled      = isActive && sub.stripeSubscriptionId !== null;
   const isCashBilled      = isActive && sub.stripeSubscriptionId === null;
   const hasPendingChange  = isCardBilled && sub.pendingPlanId !== null;
-  const busy              = checkingOut || switching || activating;
+  const busy              = checkingOut || pokCheckingOut || switching || activating;
+
+  // W1 S2: Billing:Provider = Pok. New card subscriptions go through POK, in the studio's own currency.
+  // Stripe-billed studios keep changing plan through Stripe; a POK subscriber changes plan in S4 (not yet here).
+  const isPok              = sub?.billingProvider === "Pok";
+  const pokCurrency        = isPok ? sub.pokCurrency : null;
+  const pokActive          = isPok && sub.pokSubscriptionState === "active";
+  const pokPending         = isPok && sub.pokSubscriptionState === "pending";
+  const needsCurrency      = isPok && pokCurrency === null && !isCardBilled;
+  // The plan list and button are hidden while one of these blocks a new choice.
+  const blocked            = hasPendingChange || pokActive || needsCurrency;
 
   // D7 — a card-billed Yearly studio can't switch to Monthly immediately (it always waits
   // for the paid year to end), so every Monthly card says so while browsing Monthly prices.
@@ -144,12 +176,19 @@ export function SubscribePage() {
   // Only paid tiers with a *purchasable* Yearly price count. All of them agreeing on one
   // label shows that label; disagreeing labels fall back to "Save up to N%" using the
   // highest floored percent; no purchasable Yearly price anywhere hides the badge.
+  // In Pok mode a paid plan's prices are its POK prices (studio currency); Stripe-billed studios keep theirs.
+  const usePokPrices = isPok && !isCardBilled;
+  const cardPrice = (p: OwnerPlanResponse, cycle: "Monthly" | "Yearly"): OwnerPlanPriceResponse | undefined =>
+    usePokPrices && !isFreePlan(p) ? pokCardPrice(p, cycle) : purchasableCardPrice(p, cycle);
+  const monthlyReferenceFor = (p: OwnerPlanResponse): number | null =>
+    usePokPrices && !isFreePlan(p) ? pokCardPrice(p, "Monthly")?.price ?? null : priceFor(p, "Monthly")?.price ?? null;
+
   const yearlyLabels = plans
     .map((p) => {
-      const yearly = purchasablePriceFor(p, "Yearly");
-      const monthly = priceFor(p, "Monthly");
-      if (!yearly || yearly.price <= 0 || !monthly) return null;
-      return yearlySavingLabel(monthly.price, yearly.price);
+      const yearly = cardPrice(p, "Yearly");
+      const monthly = monthlyReferenceFor(p);
+      if (!yearly || yearly.interval !== "Yearly" || yearly.price <= 0 || !monthly) return null;
+      return yearlySavingLabel(monthly, yearly.price);
     })
     .filter((label): label is string => label !== null);
   const uniqueYearlyLabels = [...new Set(yearlyLabels)];
@@ -160,10 +199,10 @@ export function SubscribePage() {
   } else if (uniqueYearlyLabels.length > 1) {
     const percents = plans
       .map((p) => {
-        const yearly = purchasablePriceFor(p, "Yearly");
-        const monthly = priceFor(p, "Monthly");
-        return yearly && yearly.price > 0 && monthly
-          ? yearlySavingPercentFloor(monthly.price, yearly.price)
+        const yearly = cardPrice(p, "Yearly");
+        const monthly = monthlyReferenceFor(p);
+        return yearly && yearly.interval === "Yearly" && yearly.price > 0 && monthly
+          ? yearlySavingPercentFloor(monthly, yearly.price)
           : null;
       })
       .filter((n): n is number => n !== null);
@@ -174,10 +213,10 @@ export function SubscribePage() {
   // the current cycle (missing entirely, or a paid price with no linked Stripe price)
   // renders disabled instead of being silently dropped from the list or offered for a
   // checkout that would fail.
-  const plansWithPrice = plans.map((p) => ({ plan: p, price: purchasableCardPrice(p, billingCycle) }));
+  const plansWithPrice = plans.map((p) => ({ plan: p, price: cardPrice(p, billingCycle) }));
 
   const selectedPlan       = plans.find((p) => p.id === selectedPlanId) ?? null;
-  const selectedPrice      = selectedPlan ? purchasableCardPrice(selectedPlan, billingCycle) : undefined;
+  const selectedPrice      = selectedPlan ? cardPrice(selectedPlan, billingCycle) : undefined;
   const isFreePlanSelected = selectedPrice?.price === 0;
 
   // A studio already on an active Free plan is "cash-billed" in the existing model
@@ -225,6 +264,18 @@ export function SubscribePage() {
         toast.success("Plan upgraded — the prorated difference has been charged.");
       }
       navigate("/billing");
+      return;
+    }
+
+    // W1 S2, Pok mode: the server creates the POK subscription and returns POK's own secure page.
+    if (usePokPrices) {
+      const result = await createPokCheckout({ planId: selectedPlanId, billingInterval: billingCycle });
+      if ("error" in result) {
+        const err = result.error as { data?: { message?: string } } | undefined;
+        setSubmitError(err?.data?.message ?? "Could not start the card payment. Please try again.");
+        return;
+      }
+      window.location.href = result.data.confirmUrl;
       return;
     }
 
@@ -277,10 +328,46 @@ export function SubscribePage() {
             ? "Upgrades apply immediately (you pay only the prorated difference). Downgrades take effect at the end of your current billing period."
             : isFreePlanActive
               ? "You're on the Free plan. Choose a paid plan to unlock higher limits and additional features."
-              : isCashBilled
-                ? "Switch from cash to automatic card billing. Pick a plan and pay securely by card — you stay active throughout."
-                : "Select a plan to unlock full access for your studio."}
+              : isCashBilled && usePokPrices
+                ? "Switch from cash to automatic card billing once your paid period ends. Pick a plan and pay on POK's secure page."
+                : isCashBilled
+                  ? "Switch from cash to automatic card billing. Pick a plan and pay securely by card — you stay active throughout."
+                  : usePokPrices && pokCurrency
+                    ? `Select a plan to unlock full access for your studio. You pay on POK's secure page, in ${pokCurrency}.`
+                    : "Select a plan to unlock full access for your studio."}
         </p>
+
+        {pokActive && (
+          <Card>
+            <CardContent className="p-5 text-sm text-muted-foreground">
+              Your studio already pays by card. Changing plan online isn't available yet: contact us and we'll
+              change it for you.
+            </CardContent>
+          </Card>
+        )}
+
+        {needsCurrency && (
+          <Card>
+            <CardContent className="p-5 space-y-2 text-sm">
+              <p className="text-muted-foreground">
+                Card payments are charged in your studio's currency, which must be ALL or EUR. Set it first, then
+                come back to choose a plan.
+              </p>
+              <Link to="/studios/me?section=money" className="font-medium underline underline-offset-4">
+                Open Studio settings, Money
+              </Link>
+            </CardContent>
+          </Card>
+        )}
+
+        {pokPending && !blocked && (
+          <Card>
+            <CardContent className="p-5 text-sm text-muted-foreground">
+              You started a card payment earlier. If you paid, your plan activates within a minute or two: check the
+              Billing page. If you didn't finish, choose a plan below; the same plan reopens the same payment page.
+            </CardContent>
+          </Card>
+        )}
 
         {hasPendingChange && (
           <Card>
@@ -309,7 +396,7 @@ export function SubscribePage() {
           </Card>
         )}
 
-        {plans.length > 0 && !hasPendingChange && (
+        {plans.length > 0 && !blocked && (
           <div className="space-y-3">
             {/* Monthly / Yearly billing cycle toggle */}
             <div
@@ -353,6 +440,8 @@ export function SubscribePage() {
                 disabled={busy}
                 isCurrent={isCardBilled && plan.id === sub?.planId && billingCycle === sub?.billingInterval}
                 deferredUntilLabel={deferredUntilLabel}
+                currency={usePokPrices && !isFreePlan(plan) && pokCurrency ? pokCurrency : undefined}
+                monthlyReference={monthlyReferenceFor(plan)}
               />
             ))}
           </div>
@@ -362,7 +451,7 @@ export function SubscribePage() {
           <p className="text-sm text-destructive-text">{submitError}</p>
         )}
 
-        {!hasPendingChange && (
+        {!blocked && (
           <Button
             className="w-full gap-1.5"
             disabled={!selectedPlanId || busy || loadingPlans}
@@ -375,7 +464,9 @@ export function SubscribePage() {
                   ? "Activating…"
                   : isCardBilled
                     ? "Switching…"
-                    : "Redirecting to checkout…"}
+                    : usePokPrices
+                      ? "Opening POK's secure payment page…"
+                      : "Redirecting to checkout…"}
               </>
             ) : isFreePlanSelected ? (
               <>
@@ -386,6 +477,11 @@ export function SubscribePage() {
               <>
                 <RefreshCw className="h-4 w-4" />
                 Switch plan
+              </>
+            ) : usePokPrices ? (
+              <>
+                <Lock className="h-4 w-4" />
+                Continue to secure payment
               </>
             ) : (
               <>

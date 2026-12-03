@@ -37,6 +37,12 @@ public static class BillingEndpoints
             .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
         billingGroup.MapPost("/subscription/checkout/finalize", FinalizeCheckout)
             .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
+        // W1 S2: POK checkout (404 unless Billing:Provider = Pok). The finalize id is checked against the caller's own
+        // stored POK subscription, never trusted from the URL.
+        billingGroup.MapPost("/subscription/pok-checkout", CreatePokCheckout)
+            .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
+        billingGroup.MapPost("/subscription/pok-checkout/finalize", FinalizePokCheckout)
+            .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
         billingGroup.MapPut("/subscription/plan", ChangePlan).RequireAuthorization("OwnerOnly");
         billingGroup.MapDelete("/subscription/plan/pending", CancelPlanChange).RequireAuthorization("OwnerOnly");
         billingGroup.MapGet("/subscription/cancel/quote", GetCancellationQuote).RequireAuthorization("OwnerOnly");
@@ -156,6 +162,24 @@ public static class BillingEndpoints
 
         // Null = checkout not yet completed at Stripe; tell the client to keep waiting.
         return result is null ? Results.Accepted() : Results.Ok(result);
+    }
+
+    private static async Task<IResult> CreatePokCheckout(
+        CreatePokCheckoutRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PokCheckoutResponse result = await mediator.Send(new CreatePokSubscriptionCheckoutCommand(request), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> FinalizePokCheckout(
+        FinalizePokCheckoutRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PokCheckoutStatusResponse result = await mediator.Send(new FinalizePokCheckoutCommand(request.SubscriptionId), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> ChangePlan(

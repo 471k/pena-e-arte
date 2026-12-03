@@ -226,6 +226,8 @@ public static class InfrastructureServiceExtensions
         // Flow B (W1): TattooOS's own billing through POK Subscriptions, as a platform merchant.
         services.Configure<PokSubscriptionOptions>(configuration.GetSection(PokSubscriptionOptions.Section));
         services.AddScoped<IPokSubscriptionClient, PokSubscriptionClient>();
+        services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section));
+        services.AddSingleton<IBillingProviderSettings, BillingProviderSettings>();
         services.AddScoped<IStripeBillingService, StripeBillingService>();
         services.AddScoped<IStripeDiscountService, StripeDiscountService>();
         services.AddScoped<IReferralRewardService, ReferralRewardService>();

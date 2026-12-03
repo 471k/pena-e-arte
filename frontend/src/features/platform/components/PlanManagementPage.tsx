@@ -11,6 +11,7 @@ import { priceFor, type PlanResponse } from "@/features/billing/billing.types";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { ActionReceiptArea } from "./ActionReceipt";
+import { PokPlansPanel } from "./PokPlansPanel";
 import { AUDIT_ACTIONS, makeReceipt, receiptFromState, useReportReceipt } from "./receipts";
 
 // null = unlimited on the plan
@@ -267,6 +268,9 @@ export function PlanManagementPage() {
             </Link>
           </div>
         )}
+
+        {/* W1 S2: the POK card plans (15) of the active POK business. */}
+        <PokPlansPanel />
         </ActionReceiptArea>
       </main>
     </div>

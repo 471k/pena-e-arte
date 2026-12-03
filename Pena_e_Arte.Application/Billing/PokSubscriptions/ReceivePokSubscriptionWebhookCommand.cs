@@ -50,6 +50,7 @@ public class ReceivePokSubscriptionWebhookHandler(
     IAppDbContext db,
     ISecretsProvider secrets,
     TimeProvider clock,
+    IJobScheduler jobs,
     ILogger<ReceivePokSubscriptionWebhookHandler> logger)
     : IRequestHandler<ReceivePokSubscriptionWebhookCommand, PokWebhookReceipt>
 {
@@ -93,7 +94,7 @@ public class ReceivePokSubscriptionWebhookHandler(
         if (await db.PokSubscriptionEvents.AnyAsync(e => e.EventId == envelope.EventId, ct))
             return PokWebhookReceipt.Duplicate;
 
-        db.PokSubscriptionEvents.Add(new PokSubscriptionEvent
+        PokSubscriptionEvent stored = new()
         {
             EventId = envelope.EventId,
             EventType = envelope.Type,
@@ -103,7 +104,8 @@ public class ReceivePokSubscriptionWebhookHandler(
             EventCreatedAt = envelope.CreatedAt,
             ReceivedAt = now,
             RawBody = Encoding.UTF8.GetString(command.RawBody)
-        });
+        };
+        db.PokSubscriptionEvents.Add(stored);
 
         try
         {
@@ -119,6 +121,9 @@ public class ReceivePokSubscriptionWebhookHandler(
         }
 
         logger.LogInformation("POK subscription event {EventType} {PokEventId} stored", envelope.Type, envelope.EventId);
+
+        // W1 S2: processed after the 2xx, in a Hangfire job (only once the row is saved, so the job can find it).
+        jobs.EnqueuePokSubscriptionEvent(stored.Id);
         return PokWebhookReceipt.Stored;
     }
 

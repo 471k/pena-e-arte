@@ -686,7 +686,7 @@ describe("AdminStudioDetailPage", () => {
             id: "sub-new", studioId: "s1", planId: "plan-1", billingInterval: "Monthly", pendingPlanId: null,
             pendingBillingInterval: null, status: "Active", trialExpiresAt: null,
             currentPeriodEnd: "2026-12-19T00:00:00Z", gracePeriodEnd: "2026-12-26T00:00:00Z",
-            stripeSubscriptionId: null, cancelAtPeriodEnd: false,
+            stripeSubscriptionId: null, cancelAtPeriodEnd: false, billingProvider: "Stripe", pokCurrency: null, pokSubscriptionState: null,
           })),
       );
       const user = userEvent.setup();

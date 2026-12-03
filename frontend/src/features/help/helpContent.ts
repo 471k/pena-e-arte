@@ -1817,6 +1817,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "\"Cancel plan\" in the message only becomes available once that's been worked out. If it can't be (for example you're offline), the message says so and offers \"Try again\"; your plan stays as it is.",
       "What you confirm is exactly what happens. If the amount changes while the message is open (for example a new month of your yearly plan starts), nothing is cancelled: the message shows the new amount and you confirm again if you still want to.",
+      "\"Card payment not confirmed yet\" means a card payment on POK's secure page was started but your plan isn't active yet. If you paid, it activates within a minute or two: refresh the page. If you didn't finish paying, click \"Back to plans\" and choose the same plan: it reopens the same payment page for 30 minutes.",
     ],
     relatedArticleIds: ["owner-subscribe", "owner-past-due", "owner-developer-api", "owner-developer-webhooks"],
   },
@@ -1850,7 +1851,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Choose or change your subscription plan",
     route: "/billing/subscribe",
-    keywords: ["upgrade plan", "checkout", "monthly yearly"],
+    keywords: ["upgrade plan", "checkout", "monthly yearly", "pok", "secure payment page", "pay by card", "currency"],
     summary: "Choose or change your studio's subscription plan and pay by card.",
     steps: [
       "Go to Billing and click \"Subscribe\" / \"Upgrade\" / \"Change plan\".",
@@ -1861,8 +1862,15 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "If you'd rather pay by cash, contact support using the link at the bottom of the page instead — your trial keeps running until it's set up.",
       "Switching from yearly to monthly billing takes effect when your paid year ends. To move to a bigger plan straight away, choose its yearly option.",
+      "When card payments go through POK, \"Continue to secure payment\" takes you to POK's secure payment page and brings you back to TattooOS afterwards. Your plan activates within a minute or two of paying; the page you come back to tells you when it has.",
+      "Prices by card are in your studio's currency, which must be ALL or EUR. If it's something else, the page links you to Studio settings, Money to set it first.",
+      "Left the payment page without paying? Choosing the same plan again within 30 minutes reopens the same page. Choosing a different plan replaces it, so only one payment can ever go through.",
+      "Paying cash for a period that hasn't ended yet? You can switch to card payment from the day it ends.",
     ],
-    warnings: ["Downgrading an existing card-billed plan takes effect only at the end of your current billing period, and you can't select a new plan while a change is already scheduled."],
+    warnings: [
+      "Downgrading an existing card-billed plan takes effect only at the end of your current billing period, and you can't select a new plan while a change is already scheduled.",
+      "If your studio already pays by card through POK, changing plan online isn't available yet: contact us and we'll change it for you.",
+    ],
   },
   {
     id: "owner-reports",
@@ -2152,16 +2160,22 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Manage subscription plans",
     route: "/platform/plans",
-    keywords: ["plan catalogue", "pricing"],
-    summary: "The catalogue of subscription plans studios can sign up for.",
+    keywords: ["plan catalogue", "pricing", "pok plans", "provision", "card plans"],
+    summary: "The catalogue of subscription plans studios can sign up for, and the POK card plans behind card checkout.",
     steps: [
       "Browse existing plans as cards (price, features, usage limits, number of subscribed studios).",
       "Click \"New plan\" to create one.",
       "Click the pencil icon to edit a plan, or the trash icon to delete it, then confirm.",
+      "Under \"POK plans\", check the 15 card plans for the POK business this environment uses (shown by the first 8 characters of its id). Each one is Provisioned or Missing.",
+      "To create the missing ones, click \"Provision missing plans\", read the confirmation (these are live plans on that POK business), and click \"Yes, create them\".",
     ],
     tips: [
       "Deleting a plan, or saving one on its edit page, leaves a green receipt on this list until you dismiss it, with a link to the entry in the audit log. If it fails, the message gives the server's reason.",
-      "Free, Starter, Growth and Premium are reset from code on every deploy. To change one, create a new plan instead of editing it. Retired plans (like Pro) show a Retired badge and can't be bought."],
+      "Free, Starter, Growth and Premium are reset from code on every deploy. To change one, create a new plan instead of editing it. Retired plans (like Pro) show a Retired badge and can't be bought.",
+      "Provisioning first sets the POK business's retry policy for failed charges (retries on days 1, 3 and 7, then unpaid). If POK reads it back differently, it stops before creating any plan and shows the difference.",
+      "Provisioning is safe to run again: plans that already exist are skipped. If it stops part-way, the plans already created are kept; fix the cause it shows and run it again.",
+      "There's no archive button on purpose: archiving a POK plan nobody has subscribed to deletes it.",
+      "The 15 are Solo, Studio and Studio Plus, each monthly and yearly in ALL and EUR, plus 3 founding plans (ALL, 12 monthly charges) that studios aren't offered yet. Card checkout uses them only while billing runs on POK; the panel says which provider runs now."],
     warnings: ["Deleting a plan is permanent and stops new studios from signing up to it — studios already subscribed keep their subscription unaffected."],
   },
   {

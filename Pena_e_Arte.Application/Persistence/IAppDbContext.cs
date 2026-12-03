@@ -123,4 +123,12 @@ public interface IAppDbContext
     /// The lookup is by explicit studio id, so it works on the anonymous guest path too.
     /// </summary>
     Task<IBookingClaim> ClaimArtistForBookingAsync(Guid studioId, Guid artistId, CancellationToken ct);
+
+    /// <summary>
+    /// The POK activation guard (W1 S2): opens a READ COMMITTED transaction and row-locks the studio's subscriptions
+    /// row, so the return page and the webhook job can't both activate the same studio. Re-read the subscription
+    /// after claiming (the lock makes the other path's committed change visible), save inside, then commit.
+    /// Same mechanism as <see cref="ClaimArtistForBookingAsync"/>; the returned claim rolls back if not committed.
+    /// </summary>
+    Task<IBookingClaim> ClaimSubscriptionAsync(Guid studioId, CancellationToken ct);
 }

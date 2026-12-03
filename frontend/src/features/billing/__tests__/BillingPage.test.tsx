@@ -106,6 +106,9 @@ const BASE_SUB: SubscriptionResponse = {
   gracePeriodEnd:         new Date(Date.now() + 7 * 86_400_000).toISOString(),
   stripeSubscriptionId:   null,
   cancelAtPeriodEnd:      false,
+  billingProvider:        "Stripe",
+  pokCurrency:            null,
+  pokSubscriptionState:   null,
 };
 
 const SUB_ACTIVE_CASH: SubscriptionResponse = { ...BASE_SUB, status: "Active", stripeSubscriptionId: null };
@@ -251,6 +254,23 @@ describe("BillingPage", () => {
   it("shows the Active status label", async () => {
     renderPage();
     expect(await screen.findByText("Active")).toBeInTheDocument();
+  });
+
+  it("shows the unconfirmed POK card payment with a way back to the plans (W1 S2)", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription", () =>
+        HttpResponse.json({ ...BASE_SUB, billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: "pending" }),
+      ),
+    );
+    renderPage();
+    expect(await screen.findByText(/card payment not confirmed yet/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /back to plans/i })).toBeInTheDocument();
+  });
+
+  it("shows no POK payment card in Stripe mode", async () => {
+    renderPage();
+    await screen.findByText("Active");
+    expect(screen.queryByText(/card payment not confirmed yet/i)).not.toBeInTheDocument();
   });
 
   it("shows Active Until text for cash-billed subscription", async () => {

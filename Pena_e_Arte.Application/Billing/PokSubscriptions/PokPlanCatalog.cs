@@ -1,0 +1,64 @@
+using Pena_e_Arte.Domain.Enums;
+
+namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
+
+/// <summary>One POK plan TattooOS sells: which core tier, interval, currency, price, and whether it is a founding plan.</summary>
+public sealed record PokPlanDefinition(
+    Guid PlanId,
+    string Tier,
+    BillingInterval Interval,
+    string Currency,
+    decimal Amount,
+    bool IsFounding,
+    int? TotalCycles,
+    string Name)
+{
+    /// <summary>POK's frequency word for <see cref="Interval"/> (docs: daily, weekly, monthly, quarterly, annually).</summary>
+    public string Frequency => Interval == BillingInterval.Yearly ? "annually" : "monthly";
+}
+
+/// <summary>
+/// The 15 POK plans (W1 S2, Desktop's prompt §2 and Phi's 2 and 3 Dec decisions): 3 paid tiers × {ALL monthly,
+/// ALL yearly, EUR monthly, EUR yearly} plus 3 ALL founding plans (monthly, 12 charges). Yearly = 10 × monthly (D6).
+/// Names are final English names (ruling C); they stay editable on POK until a plan's first subscription.
+/// Core tiers are matched by fixed plan id, never by name (W2 renames them): Starter → Solo, Growth → Studio,
+/// Premium → Studio Plus (Legal &amp; Finance's map). The ids equal DataSeeder's (a unit test pins them).
+/// </summary>
+public static class PokPlanCatalog
+{
+    public static readonly Guid SoloPlanId = new("aaaa0001-0000-0000-0000-000000000000");       // DataSeeder.StarterPlanId
+    public static readonly Guid StudioPlanId = new("aaaa0002-0000-0000-0000-000000000000");     // DataSeeder.GrowthPlanId
+    public static readonly Guid StudioPlusPlanId = new("aaaa0004-0000-0000-0000-000000000000"); // DataSeeder.PremiumPlanId
+
+    public const int FoundingCycles = 12;
+
+    public static readonly IReadOnlyList<PokPlanDefinition> All = Build();
+
+    /// <summary>The definition matching a stored plan row's shape, or null when the row is not one of ours.</summary>
+    public static PokPlanDefinition? Find(Guid planId, BillingInterval interval, string currency, bool isFounding) =>
+        All.FirstOrDefault(d => d.PlanId == planId && d.Interval == interval && d.IsFounding == isFounding
+            && string.Equals(d.Currency, currency, StringComparison.OrdinalIgnoreCase));
+
+    private static List<PokPlanDefinition> Build()
+    {
+        (Guid Id, string Tier, decimal AllMonthly, decimal EurMonthly, decimal Founding)[] tiers =
+        [
+            (SoloPlanId, "Solo", 2000m, 22m, 1500m),
+            (StudioPlanId, "Studio", 4500m, 49m, 3400m),
+            (StudioPlusPlanId, "Studio Plus", 9000m, 99m, 6800m),
+        ];
+
+        List<PokPlanDefinition> plans = [];
+        foreach ((Guid id, string tier, decimal allMonthly, decimal eurMonthly, decimal founding) in tiers)
+        {
+            plans.Add(new(id, tier, BillingInterval.Monthly, "ALL", allMonthly, false, null, $"TattooOS {tier} (monthly)"));
+            plans.Add(new(id, tier, BillingInterval.Yearly, "ALL", allMonthly * 10, false, null, $"TattooOS {tier} (yearly)"));
+            plans.Add(new(id, tier, BillingInterval.Monthly, "EUR", eurMonthly, false, null, $"TattooOS {tier} (monthly)"));
+            plans.Add(new(id, tier, BillingInterval.Yearly, "EUR", eurMonthly * 10, false, null, $"TattooOS {tier} (yearly)"));
+            plans.Add(new(id, tier, BillingInterval.Monthly, "ALL", founding, true, FoundingCycles,
+                $"TattooOS {tier} founding (monthly, {FoundingCycles} charges)"));
+        }
+
+        return plans;
+    }
+}

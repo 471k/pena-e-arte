@@ -1,0 +1,63 @@
+namespace Pena_e_Arte.Contracts.Responses;
+
+// W1 S2: POK Subscriptions. POK ids and merchant ids appear only as 8-character prefixes ("1a2b3c4d…"): the admin
+// panel needs to recognise them, nothing needs the full value, and full ids stay out of logs and screenshots.
+
+/// <summary>GET /api/v1/platform/pok/plans: the switch, the active merchant and each of the 15 plans' state.</summary>
+public record PokPlansOverviewResponse(
+    string BillingProvider,
+    string? MerchantPrefix,
+    bool IsConfigured,
+    List<PokPlanStatusResponse> Plans);
+
+/// <summary>One catalogue plan. <see cref="State"/> is "Provisioned" or "Missing".</summary>
+public record PokPlanStatusResponse(
+    string Name,
+    string Tier,
+    Guid PlanId,
+    string Interval,
+    string Currency,
+    decimal Amount,
+    bool IsFounding,
+    int? TotalCycles,
+    string State,
+    string? PokPlanIdPrefix);
+
+/// <summary>POST /api/v1/platform/pok/plans/provision. <see cref="Stopped"/> = it stopped early (dunning or a failure).</summary>
+public record PokProvisionResultResponse(
+    string MerchantPrefix,
+    PokDunningResultResponse Dunning,
+    List<PokProvisionItemResponse> Items,
+    int Created,
+    int AlreadyThere,
+    int Failed,
+    bool Stopped);
+
+/// <summary><see cref="Outcome"/>: "created", "already_there", "failed" or "not_attempted".</summary>
+public record PokProvisionItemResponse(
+    string Name,
+    string Currency,
+    string Interval,
+    bool IsFounding,
+    string Outcome,
+    string? PokPlanIdPrefix,
+    string? Error);
+
+/// <summary>The dunning policy read back from POK after setting it; <see cref="Mismatch"/> explains a difference.</summary>
+public record PokDunningResultResponse(
+    bool Ok,
+    IReadOnlyList<int> RetryIntervalsDays,
+    string TerminalState,
+    string? Mismatch);
+
+/// <summary>POST /api/v1/billing/subscription/pok-checkout: where to send the owner (POK's own checkout page).</summary>
+public record PokCheckoutResponse(string ConfirmUrl);
+
+/// <summary>
+/// POST /api/v1/billing/subscription/pok-checkout/finalize. <see cref="Status"/>: "active" (with the subscription),
+/// "pending" (POK hasn't confirmed yet: ask again) or "failed" (expired or canceled: start again).
+/// </summary>
+public record PokCheckoutStatusResponse(string Status, SubscriptionResponse? Subscription);
+
+/// <summary>A POK price shown to an owner (Pok mode only): the active plan row for the studio's currency.</summary>
+public record OwnerPokPriceResponse(string Interval, decimal Amount, string Currency);

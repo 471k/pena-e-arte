@@ -46,4 +46,8 @@ public interface IJobScheduler
     /// the owner pressing "Capture deposit" — card deposits are charged when the client pays (C-4).
     /// Call it once, on the transition to Paid.</summary>
     void EnqueueDepositPaidNotification(Guid paymentId);
+
+    /// <summary>Processes one stored POK subscription event (W1 S2: activation only; S3 adds the rest). Enqueued by
+    /// the webhook right after the verified event is saved; safe to run more than once.</summary>
+    void EnqueuePokSubscriptionEvent(Guid pokSubscriptionEventId);
 }

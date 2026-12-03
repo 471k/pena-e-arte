@@ -1,8 +1,10 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Billing.Commands;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 
@@ -10,7 +12,7 @@ namespace Pena_e_Arte.Application.Billing.Queries;
 
 public record GetSubscriptionQuery : IRequest<SubscriptionResponse>;
 
-public class GetSubscriptionHandler(IAppDbContext db, ICurrentTenant tenant)
+public class GetSubscriptionHandler(IAppDbContext db, ICurrentTenant tenant, IBillingProviderSettings billing, TimeProvider clock)
     : IRequestHandler<GetSubscriptionQuery, SubscriptionResponse>
 {
     public async Task<SubscriptionResponse> Handle(GetSubscriptionQuery query, CancellationToken ct)
@@ -20,6 +22,18 @@ public class GetSubscriptionHandler(IAppDbContext db, ICurrentTenant tenant)
             .FirstOrDefaultAsync(s => s.StudioId == tenant.StudioId, ct)
             ?? throw new NotFoundException(nameof(Domain.Entities.Subscription), tenant.StudioId);
 
-        return CreateSubscriptionHandler.Map(subscription);
+        SubscriptionResponse response = CreateSubscriptionHandler.Map(subscription);
+        if (billing.Provider != BillingProvider.Pok)
+            return response;
+
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        bool paidPeriodRunning = subscription is { Status: SubscriptionStatus.Active, BilledUnitAmount: > 0 }
+            && subscription.CurrentPeriodEnd > now;
+        return response with
+        {
+            BillingProvider = nameof(BillingProvider.Pok),
+            PokCurrency = PokCurrencies.ForStudio(subscription.Studio?.Currency),
+            PokSubscriptionState = subscription.PokSubscriptionId is null ? null : paidPeriodRunning ? "active" : "pending"
+        };
     }
 }

@@ -15,4 +15,15 @@ public class PokSubscriptionOptions
     public string? ActiveMerchantId { get; init; }
 
     public string CredentialsPathPrefix { get; init; } = "platform/pok-merchants";
+
+    /// <summary>Where POK sends subscription events. Empty = derived from <see cref="PokOptions.WebhookCallbackBaseUrl"/>
+    /// + <c>/api/v1/webhooks/pok/subscriptions</c>. Set it to reach a local API through a tunnel.</summary>
+    public string? WebhookUrl { get; init; }
+
+    /// <summary>Where POK sends the owner after paying. Empty = <c>App:BaseUrl</c> + <c>/billing/pok-return</c>.</summary>
+    public string? RedirectUrl { get; init; }
+
+    /// <summary>Where POK sends the owner after a failed payment. Empty = <c>App:BaseUrl</c> +
+    /// <c>/billing/pok-return?failed=1</c>.</summary>
+    public string? FailRedirectUrl { get; init; }
 }

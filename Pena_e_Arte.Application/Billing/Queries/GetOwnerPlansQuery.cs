@@ -2,11 +2,13 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Billing.Queries;
 
@@ -22,7 +24,11 @@ public class GetOwnerPlansValidator : AbstractValidator<GetOwnerPlansQuery>
     // No input: every owner sees the same catalogue of plans on sale.
 }
 
-public class GetOwnerPlansHandler(IAppDbContext db, ILogger<GetOwnerPlansHandler> logger)
+public class GetOwnerPlansHandler(
+    IAppDbContext db,
+    ICurrentTenant tenant,
+    IBillingProviderSettings billing,
+    ILogger<GetOwnerPlansHandler> logger)
     : IRequestHandler<GetOwnerPlansQuery, List<OwnerPlanResponse>>
 {
     public async Task<List<OwnerPlanResponse>> Handle(GetOwnerPlansQuery query, CancellationToken ct)
@@ -36,7 +42,31 @@ public class GetOwnerPlansHandler(IAppDbContext db, ILogger<GetOwnerPlansHandler
             .OrderBy(p => p.Prices.Min(pp => pp.Price))
             .ToListAsync(ct);
 
-        return plans.Select(ToResponse).ToList();
+        List<OwnerPlanResponse> responses = plans.Select(ToResponse).ToList();
+        if (billing.Provider != BillingProvider.Pok)
+            return responses;
+
+        // W1 S2: POK prices for the studio's own currency (ruling B), active merchant only, never founding (ruling D).
+        // PokSubscriptionPlan and Studio carry no tenant query filter; the studio is the caller's own.
+        string? studioCurrency = await db.Studios.AsNoTracking()
+            .Where(s => s.Id == tenant.StudioId)
+            .Select(s => s.Currency)
+            .FirstOrDefaultAsync(ct);
+        string? currency = PokCurrencies.ForStudio(studioCurrency);
+        List<PokSubscriptionPlan> pokPlans = currency is null || billing.ActiveMerchantId is not { } merchant
+            ? []
+            : await db.PokSubscriptionPlans.AsNoTracking()
+                .Where(p => p.PokMerchantId == merchant && p.Currency == currency && !p.IsFounding && p.IsActive)
+                .ToListAsync(ct);
+
+        return responses.Select(r => r with
+        {
+            PokPrices = pokPlans
+                .Where(p => p.PlanId == r.Id)
+                .OrderBy(p => p.BillingInterval)
+                .Select(p => new OwnerPokPriceResponse(p.BillingInterval.ToString(), p.Amount, p.Currency))
+                .ToList()
+        }).ToList();
     }
 
     /// <summary>

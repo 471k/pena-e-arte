@@ -33,6 +33,9 @@ public static class AuditActions
 
     /// <summary>An admin queued the industry report now (target Platform, empty TargetId).</summary>
     public const string IndustryReportTriggered = "Platform.IndustryReportTriggered";
+    /// <summary>W1 S2: a platform admin ran POK plan provisioning (creates live POK plans). Target Platform, empty id;
+    /// the merchant appears in metadata by 8-character prefix only.</summary>
+    public const string PokPlansProvisioned = "Platform.PokPlansProvisioned";
 
     /// <summary>An admin changed a feedback report's status or internal note. Metadata says WHETHER the
     /// note changed, never its text: that note is the field behind the AdminNote leak (#371), and its words

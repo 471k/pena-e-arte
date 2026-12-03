@@ -1,0 +1,160 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import { CheckCircle, CircleDashed, Loader2, ShieldCheck } from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { Card, CardContent } from "@/shared/components/ui/card";
+import { Skeleton } from "@/shared/components/ui/skeleton";
+import { formatCurrency } from "@/shared/utils/formatCurrency";
+import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
+import { useGetPokPlansQuery, useProvisionPokPlansMutation } from "@/features/billing/billingApi";
+import type { PokProvisionResultResponse } from "@/features/billing/billing.types";
+import { AUDIT_ACTIONS, makeReceipt, useReportReceipt } from "./receipts";
+
+/**
+ * W1 S2: the POK plans of the active POK business (merchant shown by its 8-character prefix only). Lists the 15 plans
+ * TattooOS sells and creates the missing ones. Safe to re-run. There is deliberately no archive button: archiving a
+ * POK plan nobody subscribed to deletes it.
+ */
+export function PokPlansPanel() {
+  const { data, isLoading, isError } = useGetPokPlansQuery();
+  const [provision, { isLoading: provisioning }] = useProvisionPokPlansMutation();
+  const [confirming, setConfirming] = useState(false);
+  const [result, setResult] = useState<PokProvisionResultResponse | null>(null);
+  const reportReceipt = useReportReceipt();
+
+  const missing = data?.plans.filter((p) => p.state === "Missing").length ?? 0;
+
+  async function handleProvision() {
+    try {
+      const outcome = await provision().unwrap();
+      setResult(outcome);
+      setConfirming(false);
+      if (!outcome.stopped) {
+        reportReceipt(makeReceipt(
+          `POK plans provisioned: ${outcome.created} created, ${outcome.alreadyThere} already there.`,
+          AUDIT_ACTIONS.pokPlansProvisioned,
+        ));
+      }
+    } catch (err: unknown) {
+      setConfirming(false);
+      toast.error(extractErrorMessage(err, "Failed to provision POK plans."));
+    }
+  }
+
+  return (
+    <section aria-labelledby="pok-plans-heading" className="mt-10 space-y-3">
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <h2 id="pok-plans-heading" className="text-base font-semibold flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4" />
+            POK plans
+          </h2>
+          <p className="text-xs text-muted-foreground max-w-prose">
+            The card plans studios buy through POK, on the POK business this environment uses. Card checkout uses
+            them when billing runs on POK
+            {data ? <> (now: <strong>{data.billingProvider === "Pok" ? "POK" : "Stripe"}</strong>)</> : null}.
+          </p>
+        </div>
+      </div>
+
+      {isLoading && <Skeleton className="h-40 w-full" />}
+      {isError && <p className="text-sm text-destructive-text">Failed to load the POK plans.</p>}
+
+      {data && !data.isConfigured && (
+        <Card>
+          <CardContent className="p-4 text-sm text-muted-foreground">
+            No POK business is set up for subscriptions in this environment, so there is nothing to provision.
+          </CardContent>
+        </Card>
+      )}
+
+      {data?.isConfigured && (
+        <Card>
+          <CardContent className="p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm">
+                POK business <span className="font-mono">{data.merchantPrefix}</span>
+                <span className="text-muted-foreground"> · {15 - missing} of 15 provisioned</span>
+              </p>
+              {!confirming && (
+                <Button size="sm" disabled={missing === 0 || provisioning} onClick={() => setConfirming(true)}>
+                  Provision missing plans
+                </Button>
+              )}
+            </div>
+
+            {confirming && (
+              <div className="rounded-md border border-warning-text/40 p-3 space-y-2 text-xs">
+                <p>
+                  This creates <strong>{missing} live plan{missing === 1 ? "" : "s"}</strong> on POK business{" "}
+                  <span className="font-mono">{data.merchantPrefix}</span>, and sets its retry policy first (days 1, 3
+                  and 7, then unpaid). Plans that already exist are skipped. Nothing is archived or deleted.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" className="h-7 px-2 text-xs" disabled={provisioning} onClick={handleProvision}>
+                    {provisioning ? <Loader2 className="h-3 w-3 animate-spin" /> : "Yes, create them"}
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={provisioning} onClick={() => setConfirming(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {result?.stopped && (
+              <div role="alert" className="rounded-md border border-destructive-text/40 p-3 space-y-1 text-xs">
+                <p className="font-medium text-destructive-text">Provisioning stopped.</p>
+                {result.dunning.mismatch ? (
+                  <p>POK's retry policy read back differently ({result.dunning.mismatch}), so no plan was created.</p>
+                ) : (
+                  result.items.filter((i) => i.outcome === "failed").map((i) => (
+                    <p key={`${i.name}-${i.currency}`}>
+                      {i.name} ({i.currency}){i.pokPlanIdPrefix ? <> · POK plan <span className="font-mono">{i.pokPlanIdPrefix}</span></> : null}: {i.error}
+                    </p>
+                  ))
+                )}
+                <p className="text-muted-foreground">
+                  {result.created} created before it stopped. Fix the cause and run it again: it skips what exists.
+                </p>
+              </div>
+            )}
+
+            <table className="w-full text-xs">
+              <caption className="sr-only">POK plans and their state</caption>
+              <thead>
+                <tr className="text-left text-muted-foreground">
+                  <th scope="col" className="py-1 font-medium">Plan</th>
+                  <th scope="col" className="py-1 font-medium">Price</th>
+                  <th scope="col" className="py-1 font-medium">State</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.plans.map((p) => (
+                  <tr key={`${p.name}-${p.currency}`} className="border-t border-border/40">
+                    <td className="py-1.5 pr-2">{p.name}</td>
+                    <td className="py-1.5 pr-2 font-mono whitespace-nowrap">
+                      {formatCurrency(p.amount, p.currency)}{p.interval === "Yearly" ? "/yr" : "/mo"}
+                    </td>
+                    <td className="py-1.5">
+                      {p.state === "Provisioned" ? (
+                        <span className="inline-flex items-center gap-1 text-success-text">
+                          <CheckCircle className="h-3 w-3" aria-hidden="true" />
+                          Provisioned <span className="font-mono text-muted-foreground">{p.pokPlanIdPrefix}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
+                          <CircleDashed className="h-3 w-3" aria-hidden="true" />
+                          Missing
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+    </section>
+  );
+}

@@ -27,7 +27,10 @@ public record OwnerPlanResponse(
     decimal? YearlySavingAmount,
     decimal? YearlyMonthsFree,
     // As on PlanResponse: MrrRules.PlatformCurrency, uppercased.
-    string Currency);
+    string Currency,
+    // W1 S2: in Pok mode, the POK prices in the studio's own currency (founding plans never listed); empty when
+    // not provisioned or the currency doesn't qualify. Null in Stripe mode.
+    List<OwnerPokPriceResponse>? PokPrices = null);
 
 /// <summary>
 /// A plan price as an owner sees it: no StripePriceId. <see cref="IsPurchasable"/> is true when the price is

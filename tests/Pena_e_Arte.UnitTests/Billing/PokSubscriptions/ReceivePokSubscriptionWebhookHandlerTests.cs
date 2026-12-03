@@ -23,6 +23,7 @@ public class ReceivePokSubscriptionWebhookHandlerTests
 
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly ISecretsProvider _secrets = Substitute.For<ISecretsProvider>();
+    private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
 
     public ReceivePokSubscriptionWebhookHandlerTests()
     {
@@ -41,7 +42,7 @@ public class ReceivePokSubscriptionWebhookHandlerTests
     }
 
     private ReceivePokSubscriptionWebhookHandler Sut() =>
-        new(_db, _secrets, new FixedTimeProvider(Now), NullLogger<ReceivePokSubscriptionWebhookHandler>.Instance);
+        new(_db, _secrets, new FixedTimeProvider(Now), _jobs, NullLogger<ReceivePokSubscriptionWebhookHandler>.Instance);
 
     private static byte[] EventBody(string eventId = "evt-1", string type = "subscription.charged", string planId = PokPlanId) =>
         Encoding.UTF8.GetBytes(
@@ -72,6 +73,8 @@ public class ReceivePokSubscriptionWebhookHandlerTests
         stored.EventCreatedAt.Should().Be(new DateTime(2026, 12, 3, 9, 59, 30, DateTimeKind.Utc));
         stored.RawBody.Should().Be(Encoding.UTF8.GetString(body));
         stored.ProcessedAt.Should().BeNull();
+        // W1 S2: processing is a job, enqueued once the row exists.
+        _jobs.Received(1).EnqueuePokSubscriptionEvent(stored.Id);
     }
 
     [Fact]
@@ -84,6 +87,7 @@ public class ReceivePokSubscriptionWebhookHandlerTests
 
         again.Should().Be(PokWebhookReceipt.Duplicate);
         (await _db.PokSubscriptionEvents.CountAsync()).Should().Be(1);
+        _jobs.Received(1).EnqueuePokSubscriptionEvent(Arg.Any<Guid>()); // the duplicate enqueues nothing
     }
 
     [Fact]
@@ -96,6 +100,7 @@ public class ReceivePokSubscriptionWebhookHandlerTests
 
         receipt.Should().Be(PokWebhookReceipt.Rejected);
         (await _db.PokSubscriptionEvents.AnyAsync()).Should().BeFalse();
+        _jobs.DidNotReceiveWithAnyArgs().EnqueuePokSubscriptionEvent(default);
     }
 
     [Fact]
