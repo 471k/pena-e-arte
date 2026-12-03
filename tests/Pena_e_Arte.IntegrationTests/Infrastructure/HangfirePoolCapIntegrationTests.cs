@@ -66,7 +66,12 @@ public sealed class HangfirePoolCapIntegrationTests : IAsyncLifetime
         await ctx.Database.EnsureDeletedAsync();
     }
 
+    // Real clock only: the nightly clock sweep fakes the clock of the test process, not MySQL's, and with the two days
+    // or years apart this test fills the whole Hangfire pool (phase A peak 16 of 16 at all seven faked moments on
+    // 1 and 3 Dec 2026, every job done, no wait timeout), against at most 14 on the real clock in CI. Production's
+    // app and database clocks agree, so the sweep skips this test (Clock=RealOnly, see clock-sweep.yml).
     [Fact]
+    [Trait("Clock", "RealOnly")]
     public async Task BusyWorkersAndBackgroundProcesses_FitInsideTheCap_AndABurstOnTopNeverTimesOut()
     {
         using HangfirePoolMeter meter = new();

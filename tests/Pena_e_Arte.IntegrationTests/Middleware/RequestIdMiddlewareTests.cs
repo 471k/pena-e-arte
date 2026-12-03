@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Pena_e_Arte.API.Middleware;
@@ -7,12 +8,18 @@ using Serilog.Events;
 
 namespace Pena_e_Arte.IntegrationTests.Middleware;
 
+// These tests swap the GLOBAL Log.Logger, so a test class running in parallel can log into the capturing sink while
+// it is installed (seen in the nightly clock sweep on 30 Nov and 1 Dec 2026: "expected a single item"). Each test
+// therefore asserts on its own message only, and the sink accepts writes from any thread.
 public class RequestIdMiddlewareTests
 {
     private sealed class CapturingSink : ILogEventSink
     {
-        public readonly List<LogEvent> Events = [];
-        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
+        private readonly ConcurrentQueue<LogEvent> _events = new();
+        public void Emit(LogEvent logEvent) => _events.Enqueue(logEvent);
+
+        public List<LogEvent> WithMessage(string text) =>
+            _events.Where(e => e.MessageTemplate.Text == text).ToList();
     }
 
     [Fact]
@@ -41,9 +48,10 @@ public class RequestIdMiddlewareTests
             scopedLogger.Dispose();
         }
 
-        sink.Events.Should().ContainSingle();
-        sink.Events[0].Properties.Should().ContainKey("request_id");
-        sink.Events[0].Properties["request_id"].ToString().Should().Contain("trace-abc-123");
+        List<LogEvent> events = sink.WithMessage("inside pipeline");
+        events.Should().ContainSingle();
+        events[0].Properties.Should().ContainKey("request_id");
+        events[0].Properties["request_id"].ToString().Should().Contain("trace-abc-123");
     }
 
     [Fact]
@@ -68,8 +76,9 @@ public class RequestIdMiddlewareTests
             scopedLogger.Dispose();
         }
 
-        sink.Events.Should().ContainSingle();
-        sink.Events[0].Properties.Should().NotContainKey("request_id");
+        List<LogEvent> events = sink.WithMessage("after pipeline");
+        events.Should().ContainSingle();
+        events[0].Properties.Should().NotContainKey("request_id");
     }
 
     [Fact]

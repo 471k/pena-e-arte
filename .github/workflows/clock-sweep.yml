@@ -139,6 +139,8 @@ jobs:
           --logger "trx;LogFileName=unit-tests.trx"
           --results-directory test-results
 
+      # Tests marked [Trait("Clock", "RealOnly")] are skipped here: they measure real-time behaviour against MySQL,
+      # whose clock is not faked (HangfirePoolCapIntegrationTests: the Hangfire pool fills when the two clocks differ).
       - name: Integration tests (faked clock in the test host)
         if: always()
         env:
@@ -147,6 +149,7 @@ jobs:
           dotnet test tests/Pena_e_Arte.IntegrationTests/Pena_e_Arte.IntegrationTests.csproj
           --configuration Release --no-build
           --settings "$RUNNER_TEMP/fake-clock.runsettings"
+          --filter "Clock!=RealOnly"
           --logger "trx;LogFileName=integration-tests.trx"
           --results-directory test-results
 
