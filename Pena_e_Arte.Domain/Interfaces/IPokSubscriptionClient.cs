@@ -86,6 +86,10 @@ public interface IPokSubscriptionClient
     /// never had a subscription instead.</summary>
     Task ArchivePlanAsync(string merchantId, string pokPlanId, CancellationToken ct);
 
+    /// <summary>Issues the plan a new webhook secret and returns it (the old one stops working at once). The
+    /// recovery path when a freshly created plan's secret could not be saved (W1 S2 provisioning).</summary>
+    Task<string> RotatePlanWebhookSecretAsync(string merchantId, string pokPlanId, CancellationToken ct);
+
     Task<PokDunningPolicy> GetDunningPolicyAsync(string merchantId, CancellationToken ct);
 
     Task<PokDunningPolicy> SetDunningPolicyAsync(

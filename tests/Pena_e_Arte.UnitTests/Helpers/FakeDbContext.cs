@@ -222,6 +222,9 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public Task<IBookingClaim> ClaimArtistForBookingAsync(Guid studioId, Guid artistId, CancellationToken ct) =>
         Task.FromResult<IBookingClaim>(new NoOpBookingClaim());
 
+    public Task<IBookingClaim> ClaimSubscriptionAsync(Guid studioId, CancellationToken ct) =>
+        Task.FromResult<IBookingClaim>(new NoOpBookingClaim());
+
     private sealed class NoOpBookingClaim : IBookingClaim
     {
         public Task CommitAsync(CancellationToken ct) => Task.CompletedTask;

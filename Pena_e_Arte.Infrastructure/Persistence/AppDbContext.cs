@@ -169,6 +169,32 @@ public class AppDbContext(
         return new ArtistBookingClaim(transaction);
     }
 
+    /// <summary>
+    /// The POK activation lock (IAppDbContext.ClaimSubscriptionAsync): the same READ COMMITTED + <c>SELECT ... FOR UPDATE</c>
+    /// as the artist booking lock, on the studio's one subscriptions row (unique StudioId). A concurrent activation of
+    /// the same studio waits here, then re-reads the row and sees it already Active.
+    /// </summary>
+    public async Task<IBookingClaim> ClaimSubscriptionAsync(Guid studioId, CancellationToken ct)
+    {
+        bool ownsTransaction = Database.CurrentTransaction is null;
+        IDbContextTransaction? transaction = ownsTransaction
+            ? await Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct)
+            : null;
+
+        try
+        {
+            string studio = studioId.ToString();
+            await Database.ExecuteSqlAsync($"SELECT `Id` FROM `subscriptions` WHERE `StudioId` = {studio} FOR UPDATE", ct);
+        }
+        catch
+        {
+            if (transaction is not null) await transaction.DisposeAsync();
+            throw;
+        }
+
+        return new ArtistBookingClaim(transaction);
+    }
+
     private sealed class ArtistBookingClaim(IDbContextTransaction? transaction) : IBookingClaim
     {
         private IDbContextTransaction? _transaction = transaction;

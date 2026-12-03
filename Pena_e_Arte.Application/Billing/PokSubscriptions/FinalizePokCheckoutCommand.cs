@@ -1,0 +1,77 @@
+using FluentValidation;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing.Commands;
+using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Domain.Interfaces;
+
+namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
+
+/// <summary>
+/// POST /api/v1/billing/subscription/pok-checkout/finalize (OwnerOnly, W1 S2): the return page asks whether the
+/// payment went through. The id in the return URL is NOT trusted: it must equal the caller's own stored
+/// <c>PokSubscriptionId</c> (a mismatch answers exactly like "not found"), and the state comes from POK's GET.
+/// active → activate (<see cref="PokActivation"/>); pending → "pending" (the page asks again); expired or
+/// canceled → "failed".
+/// </summary>
+public record FinalizePokCheckoutCommand(string SubscriptionId) : IRequest<PokCheckoutStatusResponse>;
+
+public class FinalizePokCheckoutValidator : AbstractValidator<FinalizePokCheckoutCommand>
+{
+    public FinalizePokCheckoutValidator()
+    {
+        RuleFor(c => c.SubscriptionId).NotEmpty().MaximumLength(64);
+    }
+}
+
+public class FinalizePokCheckoutHandler(
+    IAppDbContext db,
+    ICurrentTenant tenant,
+    IPokSubscriptionClient pok,
+    IBillingProviderSettings settings,
+    TimeProvider clock,
+    ILogger<FinalizePokCheckoutHandler> logger)
+    : IRequestHandler<FinalizePokCheckoutCommand, PokCheckoutStatusResponse>
+{
+    public async Task<PokCheckoutStatusResponse> Handle(FinalizePokCheckoutCommand command, CancellationToken ct)
+    {
+        if (settings.Provider != BillingProvider.Pok)
+            throw new NotFoundException("POK checkout", "disabled");
+
+        // AsNoTracking: PokActivation re-reads the row under its lock and must not get this copy back.
+        Subscription? stored = await db.Subscriptions.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.StudioId == tenant.StudioId, ct);
+        if (stored?.PokSubscriptionId is not { } storedId || storedId != command.SubscriptionId || stored.PokMerchantId is null)
+            throw new NotFoundException("POK checkout", "unknown");
+
+        PokSubscriptionInfo pokSubscription = await pok.GetSubscriptionAsync(stored.PokMerchantId, storedId, ct)
+            ?? throw new NotFoundException("POK checkout", "unknown");
+
+        switch (pokSubscription.Status)
+        {
+            case "active":
+                PokActivationResult result = await PokActivation.ActivateAsync(
+                    db, stored.StudioId, pokSubscription, clock, nameof(FinalizePokCheckoutHandler), logger, ct);
+                return result.Outcome is PokActivationOutcome.Activated or PokActivationOutcome.AlreadyActive
+                    ? new PokCheckoutStatusResponse("active", CreateSubscriptionHandler.Map(result.Subscription!))
+                    : throw new NotFoundException("POK checkout", "unknown");
+
+            case "pending":
+                return new PokCheckoutStatusResponse("pending", null);
+
+            case "expired" or "canceled":
+                return new PokCheckoutStatusResponse("failed", null);
+
+            default:
+                // trialing / past_due / unpaid: not a state a fresh checkout of our (trial-less) plans ends in.
+                logger.LogWarning("POK checkout {PokSubscriptionPrefix} of studio {StudioId} returned an unexpected status",
+                    PokIds.Prefix(storedId), stored.StudioId);
+                return new PokCheckoutStatusResponse("pending", null);
+        }
+    }
+}

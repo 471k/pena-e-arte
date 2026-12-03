@@ -20,7 +20,15 @@ export interface SubscriptionResponse {
   gracePeriodEnd:         string;
   stripeSubscriptionId:   string | null;
   cancelAtPeriodEnd:      boolean;
+  // W1 S2: who runs card checkout. In "Pok" mode: the currency the studio pays in by card (null = its currency
+  // isn't ALL or EUR) and its POK subscription state (null = none, "pending" = started but not active yet).
+  billingProvider:        BillingProvider;
+  pokCurrency:            PokCurrency | null;
+  pokSubscriptionState:   "pending" | "active" | null;
 }
+
+export type BillingProvider = "Stripe" | "Pok";
+export type PokCurrency = "ALL" | "EUR";
 
 // The admin's shape of a plan (GET /platform/plans): retired plans included, with the platform-wide
 // subscriber count. Owners get OwnerPlanResponse instead (W7, 2 Dec 2026).
@@ -63,6 +71,67 @@ export interface OwnerPlanPriceResponse {
 // no Stripe price ids, never a retired plan.
 export interface OwnerPlanResponse extends Omit<PlanResponse, "subscriberCount" | "prices"> {
   prices: OwnerPlanPriceResponse[];
+  // W1 S2: POK prices in the studio's own currency (founding never listed); null in Stripe mode.
+  pokPrices?: OwnerPokPriceResponse[] | null;
+}
+
+export interface OwnerPokPriceResponse {
+  interval: "Monthly" | "Yearly";
+  amount:   number;
+  currency: PokCurrency;
+}
+
+// ── POK checkout (W1 S2) ──────────────────────────────────────────────────────────────────────────────────────
+
+export interface PokCheckoutResponse {
+  confirmUrl: string;
+}
+
+export interface PokCheckoutStatusResponse {
+  status:       "active" | "pending" | "failed";
+  subscription: SubscriptionResponse | null;
+}
+
+// ── Admin: POK plans (W1 S2) ──────────────────────────────────────────────────────────────────────────────────
+
+export interface PokPlanStatusResponse {
+  name:            string;
+  tier:            string;
+  planId:          string;
+  interval:        "Monthly" | "Yearly";
+  currency:        PokCurrency;
+  amount:          number;
+  isFounding:      boolean;
+  totalCycles:     number | null;
+  state:           "Provisioned" | "Missing";
+  pokPlanIdPrefix: string | null;
+}
+
+export interface PokPlansOverviewResponse {
+  billingProvider: BillingProvider;
+  merchantPrefix:  string | null;
+  isConfigured:    boolean;
+  plans:           PokPlanStatusResponse[];
+}
+
+export interface PokProvisionItemResponse {
+  name:            string;
+  currency:        PokCurrency;
+  interval:        "Monthly" | "Yearly";
+  isFounding:      boolean;
+  outcome:         "created" | "already_there" | "failed" | "not_attempted";
+  pokPlanIdPrefix: string | null;
+  error:           string | null;
+}
+
+export interface PokProvisionResultResponse {
+  merchantPrefix: string;
+  dunning:        { ok: boolean; retryIntervalsDays: number[]; terminalState: string; mismatch: string | null };
+  items:          PokProvisionItemResponse[];
+  created:        number;
+  alreadyThere:   number;
+  failed:         number;
+  stopped:        boolean;
 }
 
 export interface CreateSubscriptionRequest {

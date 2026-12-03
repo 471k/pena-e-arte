@@ -65,6 +65,10 @@ const server = setupServer(
   http.get("http://localhost/api/v1/platform/plans", () =>
     HttpResponse.json(PLANS),
   ),
+  // W1 S2: the POK plans panel on the same page (covered in PokPlansPanel.test.tsx).
+  http.get("http://localhost/api/v1/platform/pok/plans", () =>
+    HttpResponse.json({ billingProvider: "Stripe", merchantPrefix: null, isConfigured: false, plans: [] }),
+  ),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));

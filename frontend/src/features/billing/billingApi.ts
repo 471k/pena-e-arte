@@ -1,6 +1,6 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
-import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest } from "./billing.types";
+import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
 
 export interface PlanPriceRequest {
   interval:       string;
@@ -42,7 +42,7 @@ export interface UpdatePlanRequest {
 export const billingApi = createApi({
   reducerPath: "billingApi",
   baseQuery,
-  tagTypes: ["Subscription", "Plan"],
+  tagTypes: ["Subscription", "Plan", "PokPlans"],
   endpoints: (builder) => ({
     // The owner's catalogue: no subscriber counts, no Stripe price ids, no retired plans (W7).
     getPlans: builder.query<OwnerPlanResponse[], void>({
@@ -99,6 +99,23 @@ export const billingApi = createApi({
     }),
     // Opens a Stripe Customer Portal session for the owner to manage payment method,
     // download invoices, and cancel. Returns a Stripe-hosted URL to redirect to.
+    // W1 S2: POK card checkout. The server returns POK's own page; the client never builds a checkout URL.
+    createPokCheckout: builder.mutation<PokCheckoutResponse, { planId: string; billingInterval: "Monthly" | "Yearly" }>({
+      query: (body) => ({ url: "billing/subscription/pok-checkout", method: "POST", body }),
+    }),
+    // The return page asks "did it go through?" every 5 s for up to 60 s (a query, so it can poll; the server
+    // checks the id against the studio's own checkout and asks POK). Activation refreshes the subscription.
+    finalizePokCheckout: builder.query<PokCheckoutStatusResponse, { subscriptionId: string }>({
+      query: (body) => ({ url: "billing/subscription/pok-checkout/finalize", method: "POST", body }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          if (data.status === "active") dispatch(billingApi.util.invalidateTags(["Subscription"]));
+        } catch {
+          // The page shows the error state; nothing to refresh.
+        }
+      },
+    }),
     createPortalSession: builder.mutation<BillingPortalResponse, { returnUrl: string }>({
       query: (body) => ({ url: "billing/portal", method: "POST", body }),
     }),
@@ -106,6 +123,15 @@ export const billingApi = createApi({
     getAdminPlans: builder.query<PlanResponse[], void>({
       query: () => "platform/plans",
       providesTags: ["Plan"],
+    }),
+    // W1 S2 (admin): the active POK merchant's 15 plans, and the run that creates the missing ones.
+    getPokPlans: builder.query<PokPlansOverviewResponse, void>({
+      query: () => "platform/pok/plans",
+      providesTags: ["PokPlans"],
+    }),
+    provisionPokPlans: builder.mutation<PokProvisionResultResponse, void>({
+      query: () => ({ url: "platform/pok/plans/provision", method: "POST" }),
+      invalidatesTags: ["PokPlans"],
     }),
     createPlan: builder.mutation<PlanResponse, CreatePlanRequest>({
       query: (body) => ({ url: "billing/plans", method: "POST", body }),
@@ -135,6 +161,10 @@ export const {
   useCancelSubscriptionMutation,
   useKeepSubscriptionMutation,
   useCreatePortalSessionMutation,
+  useCreatePokCheckoutMutation,
+  useFinalizePokCheckoutQuery,
+  useGetPokPlansQuery,
+  useProvisionPokPlansMutation,
   useGetAdminPlansQuery,
   useCreatePlanMutation,
   useUpdatePlanMutation,

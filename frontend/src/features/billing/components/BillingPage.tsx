@@ -396,6 +396,22 @@ export function BillingPage() {
           </Card>
         )}
 
+        {/* W1 S2: a POK card payment was started but hasn't activated the plan (paid and confirming, or never finished). */}
+        {sub.pokSubscriptionState === "pending" && (
+          <Card>
+            <CardContent className="p-4 text-sm space-y-2">
+              <p className="font-medium">Card payment not confirmed yet</p>
+              <p className="text-muted-foreground">
+                If you paid on POK's secure page, your plan activates within a minute or two: refresh this page. If you
+                didn't finish paying, choose the same plan again: it reopens the same payment page for 30 minutes.
+              </p>
+              <Button size="sm" variant="outline" onClick={() => navigate("/billing/subscribe")}>
+                Back to plans
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Status card */}
         <Card>
           <CardContent className="p-5 space-y-4">

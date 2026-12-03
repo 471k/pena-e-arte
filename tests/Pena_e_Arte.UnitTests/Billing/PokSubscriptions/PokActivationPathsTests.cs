@@ -1,0 +1,343 @@
+using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
+using Pena_e_Arte.Application.Billing.Queries;
+using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.UnitTests.Helpers;
+using Xunit;
+using static Pena_e_Arte.UnitTests.Billing.PokSubscriptions.PokCheckoutTestData;
+
+namespace Pena_e_Arte.UnitTests.Billing.PokSubscriptions;
+
+// W1 S2 Phase 4: activation, and only activation. Both paths (return page, webhook job) call PokActivation; neither
+// trusts the id it was given; a second activation records no second revenue event.
+public class PokActivationPathsTests
+{
+    private const string PokId = "poksub-paid-0001";
+
+    private readonly FakeDbContext _db = FakeDbContext.Create();
+    private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
+    private readonly IPokSubscriptionClient _pok = Substitute.For<IPokSubscriptionClient>();
+    private readonly FixedTimeProvider _clock = new(Now);
+
+    private FinalizePokCheckoutHandler Finalize() => new(
+        _db, _tenant, _pok, PokTestSettings.Pok(Merchant), _clock, NullLogger<FinalizePokCheckoutHandler>.Instance);
+
+    private ProcessPokSubscriptionEventHandler Process() => new(
+        _db, _pok, _clock, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+
+    /// <summary>A trial studio with a stored (not yet activated) POK checkout for Solo monthly ALL.</summary>
+    private (Studio Studio, PokSubscriptionPlan Plan) SeedCheckout(string currency = "ALL", Action<Subscription>? shape = null)
+    {
+        (Studio studio, _, PokSubscriptionPlan soloAll, PokSubscriptionPlan soloEur) = Seed(_db, currency);
+        PokSubscriptionPlan plan = currency.Equals("EUR", StringComparison.OrdinalIgnoreCase) ? soloEur : soloAll;
+        Subscription subscription = _db.Subscriptions.Single(s => s.StudioId == studio.Id);
+        subscription.PokSubscriptionId = PokId;
+        subscription.PokMerchantId = Merchant;
+        subscription.PokSubscriptionPlanId = plan.Id;
+        shape?.Invoke(subscription);
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+        _tenant.StudioId.Returns(studio.Id);
+        return (studio, plan);
+    }
+
+    private Guid StoreEvent(string type, string status = "active")
+    {
+        PokSubscriptionEvent stored = new()
+        {
+            EventId = $"evt-{Guid.NewGuid():N}",
+            EventType = type,
+            PokSubscriptionId = PokId,
+            PokPlanId = "pokplan-solo-all-m",
+            SubscriptionStatus = status,
+            EventCreatedAt = UtcNow,
+            ReceivedAt = UtcNow,
+            RawBody = "{}",
+        };
+        _db.PokSubscriptionEvents.Add(stored);
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+        return stored.Id;
+    }
+
+    private void PokSays(string status, int cycles = 1) =>
+        _pok.GetSubscriptionAsync(Merchant, PokId, Arg.Any<CancellationToken>()).Returns(PokSub(PokId, status, cycles));
+
+    // ---- return page ------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_paid_checkout_activates_the_studio_with_the_plan_rows_amount_and_currency()
+    {
+        SeedCheckout();
+        PokSays("active");
+
+        PokCheckoutStatusResponse result = await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+
+        result.Status.Should().Be("active");
+        result.Subscription!.Status.Should().Be("Active");
+        Subscription sub = await _db.Subscriptions.SingleAsync();
+        sub.Status.Should().Be(SubscriptionStatus.Active);
+        sub.PlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        sub.BillingInterval.Should().Be(BillingInterval.Monthly);
+        sub.BilledUnitAmount.Should().Be(2000m);
+        sub.BilledQuantity.Should().Be(1);
+        sub.BilledCurrency.Should().Be("all");
+        sub.CurrentPeriodEnd.Should().Be(UtcNow.AddMonths(1));
+        sub.TrialExpiresAt.Should().BeNull();
+        // MrrRules counts EUR only (PlatformCurrency), so an ALL activation is 0 -> 0 MRR and the ledger writes no
+        // row. Known and deliberate until S3/S5 (PR note); the EUR tests below prove the one-row rule.
+        (await _db.SubscriptionRevenueEvents.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task An_EUR_studio_is_billed_in_eur()
+    {
+        SeedCheckout("EUR");
+        PokSays("active");
+
+        await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+
+        Subscription sub = await _db.Subscriptions.SingleAsync();
+        sub.BilledCurrency.Should().Be("eur");
+        sub.BilledUnitAmount.Should().Be(22m);
+        (await _db.SubscriptionRevenueEvents.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task An_id_that_is_not_the_callers_stored_one_answers_not_found_and_never_asks_POK()
+    {
+        SeedCheckout();
+
+        Func<Task> act = () => Finalize().Handle(new FinalizePokCheckoutCommand("poksub-someone-else"), default);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+        await _pok.DidNotReceiveWithAnyArgs().GetSubscriptionAsync(default!, default!, default);
+        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(SubscriptionStatus.Trialing);
+    }
+
+    [Theory]
+    [InlineData("pending", "pending")]
+    [InlineData("expired", "failed")]
+    [InlineData("canceled", "failed")]
+    public async Task Pending_and_failed_checkouts_change_nothing(string pokStatus, string expected)
+    {
+        SeedCheckout();
+        PokSays(pokStatus, 0);
+
+        PokCheckoutStatusResponse result = await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+
+        result.Status.Should().Be(expected);
+        result.Subscription.Should().BeNull();
+        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(SubscriptionStatus.Trialing);
+        (await _db.SubscriptionRevenueEvents.AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Finalizing_twice_records_one_revenue_event()
+    {
+        SeedCheckout("EUR");
+        PokSays("active");
+
+        await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+        _db.ChangeTracker.Clear();
+        PokCheckoutStatusResponse again = await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+
+        again.Status.Should().Be("active");
+        (await _db.SubscriptionRevenueEvents.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_cash_studio_whose_period_ended_is_activated_on_the_same_plan_not_skipped()
+    {
+        SeedCheckout(shape: s =>
+        {
+            s.Status = SubscriptionStatus.Active; s.PlanId = PokPlanCatalog.SoloPlanId; s.BillingInterval = BillingInterval.Monthly;
+            s.BilledUnitAmount = 2000m; s.BilledCurrency = "all"; s.CurrentPeriodEnd = UtcNow.AddDays(-1); s.TrialExpiresAt = null;
+        });
+        PokSays("active");
+
+        await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+
+        (await _db.Subscriptions.SingleAsync()).CurrentPeriodEnd.Should().Be(UtcNow.AddMonths(1));
+    }
+
+    [Fact]
+    public async Task In_Stripe_mode_finalize_does_not_exist()
+    {
+        SeedCheckout();
+        FinalizePokCheckoutHandler stripe = new(_db, _tenant, _pok, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), _clock,
+            NullLogger<FinalizePokCheckoutHandler>.Instance);
+
+        Func<Task> act = () => stripe.Handle(new FinalizePokCheckoutCommand(PokId), default);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    // ---- webhook job ------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_first_charge_event_activates_and_is_marked_processed()
+    {
+        SeedCheckout();
+        PokSays("active", cycles: 1);
+        Guid eventId = StoreEvent(ProcessPokSubscriptionEventHandler.ChargedEvent);
+
+        await Process().Handle(new ProcessPokSubscriptionEventCommand(eventId), default);
+
+        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(SubscriptionStatus.Active);
+        (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().Be(UtcNow);
+    }
+
+    [Fact]
+    public async Task A_renewal_charge_is_left_unprocessed_for_S3()
+    {
+        SeedCheckout();
+        PokSays("active", cycles: 2);
+        Guid eventId = StoreEvent(ProcessPokSubscriptionEventHandler.ChargedEvent);
+
+        await Process().Handle(new ProcessPokSubscriptionEventCommand(eventId), default);
+
+        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(SubscriptionStatus.Trialing);
+        (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().BeNull();
+        (await _db.SubscriptionRevenueEvents.AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_created_event_with_status_active_activates()
+    {
+        SeedCheckout();
+        PokSays("active", cycles: 1);
+        Guid eventId = StoreEvent(ProcessPokSubscriptionEventHandler.CreatedEvent);
+
+        await Process().Handle(new ProcessPokSubscriptionEventCommand(eventId), default);
+
+        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(SubscriptionStatus.Active);
+        (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData("subscription.payment_failed", "past_due")]
+    [InlineData("subscription.terminated", "canceled")]
+    [InlineData("subscription.created", "trialing")]
+    public async Task Every_other_event_is_left_unprocessed_without_calling_POK(string type, string status)
+    {
+        SeedCheckout();
+        Guid eventId = StoreEvent(type, status);
+
+        await Process().Handle(new ProcessPokSubscriptionEventCommand(eventId), default);
+
+        (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().BeNull();
+        await _pok.DidNotReceiveWithAnyArgs().GetSubscriptionAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task Return_page_then_both_events_record_exactly_one_revenue_event()
+    {
+        SeedCheckout("EUR");
+        PokSays("active", cycles: 1);
+        Guid created = StoreEvent(ProcessPokSubscriptionEventHandler.CreatedEvent);
+        Guid charged = StoreEvent(ProcessPokSubscriptionEventHandler.ChargedEvent);
+
+        await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+        _db.ChangeTracker.Clear();
+        await Process().Handle(new ProcessPokSubscriptionEventCommand(created), default);
+        _db.ChangeTracker.Clear();
+        await Process().Handle(new ProcessPokSubscriptionEventCommand(charged), default);
+        _db.ChangeTracker.Clear();
+        await Process().Handle(new ProcessPokSubscriptionEventCommand(charged), default); // a Hangfire retry
+
+        (await _db.SubscriptionRevenueEvents.CountAsync()).Should().Be(1);
+        (await _db.PokSubscriptionEvents.CountAsync(e => e.ProcessedAt != null)).Should().Be(2);
+        await _pok.Received(3).GetSubscriptionAsync(Merchant, PokId, Arg.Any<CancellationToken>()); // the retry stops early
+    }
+
+    [Fact]
+    public async Task An_event_for_a_subscription_no_studio_holds_is_marked_processed_and_changes_nothing()
+    {
+        SeedCheckout(shape: s => s.PokSubscriptionId = "poksub-newer");
+        Guid eventId = StoreEvent(ProcessPokSubscriptionEventHandler.ChargedEvent);
+
+        await Process().Handle(new ProcessPokSubscriptionEventCommand(eventId), default);
+
+        (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().NotBeNull();
+        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(SubscriptionStatus.Trialing);
+    }
+
+    // ---- owner reads in Pok mode -------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_subscription_read_says_Pok_the_card_currency_and_the_pending_checkout()
+    {
+        SeedCheckout();
+        GetSubscriptionHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant), _clock);
+
+        SubscriptionResponse result = await sut.Handle(new GetSubscriptionQuery(), default);
+
+        result.BillingProvider.Should().Be("Pok");
+        result.PokCurrency.Should().Be("ALL");
+        result.PokSubscriptionState.Should().Be("pending");
+    }
+
+    [Fact]
+    public async Task After_activation_the_subscription_read_says_active()
+    {
+        SeedCheckout("EUR");
+        PokSays("active");
+        await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+        _db.ChangeTracker.Clear();
+        GetSubscriptionHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant), _clock);
+
+        SubscriptionResponse result = await sut.Handle(new GetSubscriptionQuery(), default);
+
+        result.PokSubscriptionState.Should().Be("active");
+        result.PokCurrency.Should().Be("EUR");
+    }
+
+    [Fact]
+    public async Task In_Stripe_mode_the_subscription_read_is_unchanged()
+    {
+        SeedCheckout();
+        GetSubscriptionHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), _clock);
+
+        SubscriptionResponse result = await sut.Handle(new GetSubscriptionQuery(), default);
+
+        result.BillingProvider.Should().Be("Stripe");
+        result.PokCurrency.Should().BeNull();
+        result.PokSubscriptionState.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task The_plans_read_lists_POK_prices_in_the_studios_currency_without_founding()
+    {
+        (Studio studio, _) = SeedCheckout("EUR");
+        _db.Plans.Add(new Plan { Id = PokPlanCatalog.SoloPlanId, Name = "Solo", YearlyDiscountPercent = 0, Prices = { new PlanPrice { Interval = BillingInterval.Monthly, Price = 20m } } });
+        await _db.SaveChangesAsync();
+        GetOwnerPlansHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant), NullLogger<GetOwnerPlansHandler>.Instance);
+
+        List<OwnerPlanResponse> plans = await sut.Handle(new GetOwnerPlansQuery(), default);
+
+        studio.Currency.Should().Be("EUR");
+        plans.Single().PokPrices.Should().ContainSingle()
+            .Which.Should().Be(new OwnerPokPriceResponse("Monthly", 22m, "EUR"));
+    }
+
+    [Fact]
+    public async Task In_Stripe_mode_the_plans_read_has_no_POK_prices()
+    {
+        SeedCheckout();
+        _db.Plans.Add(new Plan { Id = PokPlanCatalog.SoloPlanId, Name = "Solo", YearlyDiscountPercent = 0, Prices = { new PlanPrice { Interval = BillingInterval.Monthly, Price = 20m } } });
+        await _db.SaveChangesAsync();
+        GetOwnerPlansHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), NullLogger<GetOwnerPlansHandler>.Instance);
+
+        List<OwnerPlanResponse> plans = await sut.Handle(new GetOwnerPlansQuery(), default);
+
+        plans.Single().PokPrices.Should().BeNull();
+    }
+}

@@ -1,9 +1,11 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Pena_e_Arte.Application.Billing.Queries;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.UnitTests.Helpers;
 using Xunit;
 
@@ -16,7 +18,8 @@ public class GetOwnerPlansHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private GetOwnerPlansHandler CreateSut() => new(_db, NullLogger<GetOwnerPlansHandler>.Instance);
+    private GetOwnerPlansHandler CreateSut() => new(
+        _db, Substitute.For<ICurrentTenant>(), Substitute.For<IBillingProviderSettings>(), NullLogger<GetOwnerPlansHandler>.Instance);
 
     [Fact]
     public void TheOwnerShape_HasNoSubscriberCount_AndItsPricesHaveNoStripeId()

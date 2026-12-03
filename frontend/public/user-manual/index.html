@@ -3817,6 +3817,7 @@ ol.steps li { margin: 6px 0; }
 <li>Click <span class="step-title">Change plan</span> to pick a different plan, or <span class="step-title">Manage billing</span> to open Stripe's hosted billing portal (update card, view invoices).</li>
 <li>If cash-billed, a card offers to switch to self-serve card billing instead.</li>
 <li>If a downgrade is scheduled, a card lets you cancel that pending change and keep your current plan.</li>
+<li>If a <span class="step-title">Card payment not confirmed yet</span> card shows, a payment on POK's secure page was started but your plan isn't active yet. If you paid, it activates within a minute or two: refresh the page. If you didn't finish paying, click <span class="step-title">Back to plans</span> and choose the same plan: it reopens the same payment page for 30 minutes.</li>
 <li>To cancel your plan, click <span class="step-title">Cancel plan</span>. Wait a moment while TattooOS works out what cancelling means for you, then read it: a monthly card plan keeps access until the end of the period you've paid for, a plan paid in cash ends today, and a yearly plan shows the amount you'd get back, if any. Click <span class="step-title">Cancel plan</span> in the message to confirm, or <span class="step-title">Keep my plan</span> to back out.</li>
 </ol>
 <figure class="wireframe">
@@ -3841,7 +3842,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-owner">Owner</span> Choose / change plan</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/billing/subscribe</code>: pick a plan and billing cycle (monthly/yearly). New subscribers and cash-to-card switchers go through Stripe Checkout; already-card-billed studios change plans instantly with prorated billing.</p>
+<p>At <code>/billing/subscribe</code>: pick a plan and billing cycle (monthly/yearly). New subscribers and cash-to-card switchers go through Stripe Checkout; already-card-billed studios change plans instantly with prorated billing. When card payments go through POK, new subscribers pay on POK's secure payment page instead, in their studio's currency (ALL or EUR).</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Choose plan wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
@@ -3867,6 +3868,15 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> prefer to pay by cash? Contact support instead — your trial keeps running until the studio confirms payment.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> switching from yearly to monthly billing takes effect when your paid year ends. To move to a bigger plan straight away, choose its yearly option.</div>
+<h3>Paying through POK</h3>
+<ol class="steps">
+<li>Select a plan and click <span class="step-title">Continue to secure payment</span>. You're taken to POK's secure payment page.</li>
+<li>Pay by card. POK brings you back to TattooOS, which shows <span class="step-title">We're confirming your payment</span> and then <span class="step-title">You're all set</span>. Your plan activates within a minute or two of paying.</li>
+<li>If confirming takes longer, the page says so: refresh the Billing page in a few minutes. If the payment didn't go through, the page says <span class="step-title">Payment wasn't completed</span> and links back to the plans.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> prices by card are in your studio's currency, which must be ALL or EUR. If it's something else, the page links you to Studio settings, Money to set it first.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> left the payment page without paying? Choosing the same plan again within 30 minutes reopens the same page. Choosing a different plan replaces it, so only one payment can ever go through. Paying cash for a period that hasn't ended? You can switch to card from the day it ends.</div>
+<div class="callout callout-warning"><strong>Note:</strong> if your studio already pays by card through POK, changing plan online isn't available yet: contact us and we'll change it for you.</div>
 <div class="crosslinks">See also: <a href="#owner-billing">Billing</a>, <a href="#ref-subscription-plans">Subscription plans</a></div>
 </section>
 
@@ -4187,6 +4197,15 @@ ol.steps li { margin: 6px 0; }
 <li>Click <span class="step-title">✎</span> on any plan to edit it in place.</li>
 <li>Click <span class="step-title">🗑</span> to delete a plan — deleting a plan with active subscribers is blocked from new signups but doesn't affect existing ones.</li>
 </ol>
+<h3>POK plans</h3>
+<p>Below the plan cards, <strong>POK plans</strong> lists the 15 card plans for the POK business this environment uses, shown by the first 8 characters of its id: Solo, Studio and Studio Plus, each monthly and yearly in ALL and EUR, plus 3 founding plans (ALL, 12 monthly charges) that studios aren't offered yet. Each one is <em>Provisioned</em> or <em>Missing</em>. Card checkout uses them only while billing runs on POK; the panel says which provider runs now.</p>
+<ol class="steps">
+<li>Click <span class="step-title">Provision missing plans</span>.</li>
+<li>Read the confirmation: these are live plans on that POK business. Click <span class="step-title">Yes, create them</span>.</li>
+<li>Provisioning first sets the POK business's retry policy for failed charges (retries on days 1, 3 and 7, then unpaid). If POK reads it back differently, it stops before creating any plan and shows the difference.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> provisioning is safe to run again: plans that already exist are skipped. If it stops part-way, the plans already created are kept; fix the cause it shows and run it again.</div>
+<div class="callout callout-warning"><strong>Note:</strong> there's no archive button on purpose: archiving a POK plan nobody has subscribed to deletes it.</div>
 <div class="callout callout-warning"><strong>Note:</strong> Free, Starter, Growth and Premium are reset from code on every deploy. To change one, create a new plan instead of editing it. Retired plans (like Pro) show a Retired badge and can't be bought.</div>
 <div class="callout callout-warning"><strong>Note:</strong> a price that studios are subscribed to can't be changed or deleted until every subscriber on it has been billing-amount-snapshotted (this happens automatically as each one's subscription is created, checked out, or updated). Once snapshotted, the price can be changed — existing subscribers keep their own billed price (grandfathered), and only new sign-ups see the new amount. A linked Stripe price must match the amount and billing interval exactly.</div>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Owner: choose / change plan</a>, <a href="#ref-subscription-plans">Subscription plans</a></div>

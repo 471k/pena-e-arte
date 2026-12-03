@@ -95,4 +95,7 @@ public class JobScheduler(IBackgroundJobClient backgroundJobs, IConnectionMultip
 
     public void EnqueueDepositPaidNotification(Guid paymentId) =>
         backgroundJobs.Enqueue<DepositPaidNotificationJob>(j => j.ExecuteAsync(paymentId, default));
+
+    public void EnqueuePokSubscriptionEvent(Guid pokSubscriptionEventId) =>
+        backgroundJobs.Enqueue<ProcessPokSubscriptionEventJob>(j => j.ExecuteAsync(pokSubscriptionEventId, default));
 }

@@ -63,6 +63,13 @@ public sealed class PokSubscriptionClient(
         await SendCoreAsync(merchantId, HttpMethod.Patch, $"subscription-plans/{Escape(pokPlanId)}/archive", new { },
             "archive-plan", allow404: false, ct);
 
+    public async Task<string> RotatePlanWebhookSecretAsync(string merchantId, string pokPlanId, CancellationToken ct)
+    {
+        JsonElement data = await SendAsync(
+            merchantId, HttpMethod.Post, $"subscription-plans/{Escape(pokPlanId)}/rotate-webhook-secret", new { }, "rotate-secret", ct);
+        return RequiredString(Required(data, "subscriptionPlan"), "webhookSecret");
+    }
+
     public async Task<PokDunningPolicy> GetDunningPolicyAsync(string merchantId, CancellationToken ct)
     {
         JsonElement data = await SendAsync(merchantId, HttpMethod.Get, "subscription-dunning-policy", null, "get-dunning", ct);

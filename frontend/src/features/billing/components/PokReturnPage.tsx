@@ -1,0 +1,107 @@
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { CheckCircle, Clock, Loader2, XCircle } from "lucide-react";
+import { Button } from "@/shared/components/ui/button";
+import { Card, CardContent } from "@/shared/components/ui/card";
+import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
+import { billingApi, useFinalizePokCheckoutQuery } from "../billingApi";
+
+/** How often the page asks whether POK has confirmed the payment, and when it stops asking. */
+export const POK_RETURN_POLL_MS = 5_000;
+export const POK_RETURN_GIVE_UP_MS = 60_000;
+
+/**
+ * W1 S2: where POK sends the owner after its secure payment page (`?subscriptionId=…`, plus `failed=1` from the
+ * plan's fail URL). The id is only a hint: the server checks it against the studio's own checkout and asks POK.
+ * Polls every 5 s while POK says "pending", for at most 60 s; then explains that it can take a few minutes.
+ */
+export function PokReturnPage({
+  pollMs = POK_RETURN_POLL_MS,
+  giveUpMs = POK_RETURN_GIVE_UP_MS,
+}: {
+  /** Overridable for tests only. */
+  pollMs?: number;
+  giveUpMs?: number;
+} = {}) {
+  useDocumentMeta({ title: "Confirming your payment — TattooOS", canonical: "/billing/pok-return" });
+
+  const [params] = useSearchParams();
+  const subscriptionId = params.get("subscriptionId");
+  const failedRedirect = params.get("failed") === "1";
+  // Captured once, at mount: compared with each response's timestamp, so no clock is read while rendering.
+  const [startedAt] = useState(() => Date.now());
+
+  const skip = !subscriptionId || failedRedirect;
+  const arg = { subscriptionId: subscriptionId ?? "" };
+
+  // Read the last answer first (no fetch), to decide whether to keep polling.
+  const last = billingApi.endpoints.finalizePokCheckout.useQueryState(arg, { skip });
+  const timedOut = last.fulfilledTimeStamp !== undefined && last.fulfilledTimeStamp - startedAt >= giveUpMs;
+  const keepPolling = !skip && !timedOut && !last.isError && (last.data === undefined || last.data.status === "pending");
+
+  const { data, isError, isFetching, refetch } = useFinalizePokCheckoutQuery(arg, {
+    skip,
+    pollingInterval: keepPolling ? pollMs : 0,
+  });
+
+  return (
+    <main className="max-w-lg mx-auto px-4 py-12">
+      <Card>
+        <CardContent className="p-6 space-y-4 text-sm" aria-live="polite">
+          {!subscriptionId && !failedRedirect ? (
+            <Outcome icon={<XCircle className="h-6 w-6 text-destructive-text" />} title="We couldn't find that payment">
+              <p className="text-muted-foreground">Open Billing to see your plan.</p>
+              <Button asChild><Link to="/billing">Go to Billing</Link></Button>
+            </Outcome>
+          ) : failedRedirect || data?.status === "failed" ? (
+            <Outcome icon={<XCircle className="h-6 w-6 text-destructive-text" />} title="Payment wasn't completed">
+              <p className="text-muted-foreground">
+                Nothing was charged for a plan. You can choose a plan and try again.
+              </p>
+              <Button asChild><Link to="/billing/subscribe">Back to plans</Link></Button>
+            </Outcome>
+          ) : data?.status === "active" ? (
+            <Outcome icon={<CheckCircle className="h-6 w-6 text-success-text" />} title="You're all set">
+              <p className="text-muted-foreground">Your payment went through and your plan is active.</p>
+              <Button asChild><Link to="/billing">Go to Billing</Link></Button>
+            </Outcome>
+          ) : isError ? (
+            <Outcome icon={<XCircle className="h-6 w-6 text-destructive-text" />} title="We couldn't check your payment">
+              <p className="text-muted-foreground">
+                If you paid, your plan still activates: POK tells us directly. Try again, or check Billing in a few minutes.
+              </p>
+              <div className="flex gap-2">
+                <Button onClick={() => refetch()} disabled={isFetching}>Try again</Button>
+                <Button variant="outline" asChild><Link to="/billing">Go to Billing</Link></Button>
+              </div>
+            </Outcome>
+          ) : timedOut ? (
+            <Outcome icon={<Clock className="h-6 w-6 text-muted-foreground" />} title="This can take a few minutes">
+              <p className="text-muted-foreground">
+                POK hasn't confirmed your payment yet. Your plan switches on as soon as it does: refresh the Billing
+                page in a few minutes.
+              </p>
+              <Button asChild><Link to="/billing">Go to Billing</Link></Button>
+            </Outcome>
+          ) : (
+            <Outcome icon={<Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />} title="We're confirming your payment">
+              <p className="text-muted-foreground">This usually takes a few seconds. Please keep this page open.</p>
+            </Outcome>
+          )}
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
+
+function Outcome({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        {icon}
+        <h1 className="text-lg font-semibold">{title}</h1>
+      </div>
+      {children}
+    </div>
+  );
+}

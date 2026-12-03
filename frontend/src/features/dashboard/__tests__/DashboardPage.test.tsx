@@ -59,6 +59,9 @@ const BASE_SUB: SubscriptionResponse = {
   gracePeriodEnd:         IN_7_DAYS,
   stripeSubscriptionId:   null,
   cancelAtPeriodEnd:      false,
+  billingProvider:        "Stripe",
+  pokCurrency:            null,
+  pokSubscriptionState:   null,
 };
 
 const SUB_ACTIVE:      SubscriptionResponse = { ...BASE_SUB, status: "Active" };

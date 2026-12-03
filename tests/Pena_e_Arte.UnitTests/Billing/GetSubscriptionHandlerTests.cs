@@ -19,7 +19,7 @@ public class GetSubscriptionHandlerTests
     public GetSubscriptionHandlerTests() =>
         _tenant.StudioId.Returns(_studioId);
 
-    private GetSubscriptionHandler CreateSut() => new(_db, _tenant);
+    private GetSubscriptionHandler CreateSut() => new(_db, _tenant, Substitute.For<IBillingProviderSettings>(), TimeProvider.System);
 
     [Fact]
     public async Task Handle_ExistingSubscription_ReturnsSubscriptionResponse()

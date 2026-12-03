@@ -1,5 +1,6 @@
 using MediatR;
 using Pena_e_Arte.Application.Billing.Commands;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Billing.Queries;
 using Pena_e_Arte.Application.Platform.Commands;
 using Pena_e_Arte.Application.Platform.Queries;
@@ -22,6 +23,9 @@ public static class PlatformEndpoints
         // W7: the admin's plan catalogue, retired plans included, with subscriber counts and Stripe price ids.
         // Owners read GET /api/v1/billing/plans, which has neither.
         group.MapGet("plans", GetPlans);
+        // W1 S2: the POK plans of the active merchant (prefixes only) and the run that creates the missing ones.
+        group.MapGet("pok/plans", GetPokPlans);
+        group.MapPost("pok/plans/provision", ProvisionPokPlans).RequireRateLimiting("billing");
         group.MapGet("studios/{studioId:guid}/summary", GetStudioSummary);
         // D08: the studio dropdowns' options (id, name, active), never the wide studio rows.
         group.MapGet("studios/options", GetStudioOptions);
@@ -66,6 +70,22 @@ public static class PlatformEndpoints
         CancellationToken ct)
     {
         PlatformStatsResponse result = await mediator.Send(new GetPlatformStatsQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetPokPlans(
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PokPlansOverviewResponse result = await mediator.Send(new GetPokPlansOverviewQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> ProvisionPokPlans(
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PokProvisionResultResponse result = await mediator.Send(new ProvisionPokPlansCommand(), ct);
         return Results.Ok(result);
     }
 

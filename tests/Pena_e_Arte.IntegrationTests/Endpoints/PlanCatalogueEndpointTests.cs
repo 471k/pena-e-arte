@@ -223,6 +223,8 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(subscriptions);
                     services.AddSingleton(Substitute.For<IIdentityService>());
                     services.AddSingleton(Substitute.For<IPlanLimitService>());
+                    // W1 S2: the owner plan read asks which billing provider runs (default Stripe: no POK prices).
+                    services.AddSingleton(Substitute.For<IBillingProviderSettings>());
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));

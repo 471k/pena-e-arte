@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Infrastructure.Persistence.Seed;
+using Pena_e_Arte.Infrastructure.Services.Pok;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -72,6 +73,9 @@ try
 
     // Refuses to start with per-pod Data Protection keys (see DataProtectionExtensions).
     DataProtectionExtensions.EnsureSharedKeyRepository(app.Services);
+
+    // Refuses to start a misconfigured billing switch (W1 S2): Pok mode needs the merchant and https POK URLs.
+    BillingProviderStartupCheck.Ensure(app.Services);
 
     // Gated behind Migrations:ApplyOnStartup (default true, so local dotnet run / docker
     // compose behavior is unchanged) — with 2+ K8s replicas rolling out simultaneously,

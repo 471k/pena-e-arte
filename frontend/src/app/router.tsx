@@ -3,7 +3,7 @@ import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, 
 import type { Location } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, MyStudiosPage } from "@/features/auth";
 import { RegisterStudioPage, StudioProfilePage } from "@/features/studios";
-import { BillingPage, SubscribePage } from "@/features/billing";
+import { BillingPage, PokReturnPage, SubscribePage } from "@/features/billing";
 import { DashboardPage } from "@/features/dashboard";
 import { StudioMapPage } from "@/features/map";
 import { SchedulePage, BookPage, AppointmentDetailPage, ClientAppointmentDetailPage, MyBookingsPage, BookingDraftResumePage } from "@/features/appointments";
@@ -519,6 +519,8 @@ export const routes = [
                 children: [
                   { index: true,       element: <ErrorBoundary><BillingPage /></ErrorBoundary> },
                   { path: "subscribe", element: <ErrorBoundary><SubscribePage /></ErrorBoundary> },
+                  // W1 S2: POK sends the owner back here after its secure payment page.
+                  { path: "pok-return", element: <ErrorBoundary><PokReturnPage /></ErrorBoundary> },
                 ],
               },
 
