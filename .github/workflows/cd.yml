@@ -172,6 +172,9 @@ jobs:
       - name: Ensure namespaces exist
         run: kubectl apply -f k8s/base/namespace.yaml
 
+      # PokSubscriptions__ActiveMerchantId (W1 S2): the POK business that bills studios. Production only (staging has no
+      # Vault). Kept out of the configmap because the repo is public; while the GitHub secret is unset the value is empty
+      # and the API treats it as "not set" (Stripe mode is unaffected).
       - name: Populate tattooos-api-secrets
         run: |
           kubectl create secret generic tattooos-api-secrets \
@@ -224,6 +227,7 @@ jobs:
             --from-literal=Vault__Token="${{ secrets.VAULT_TOKEN }}" \
             --from-literal=GeoIpUpdate__AccountId="${{ secrets.MAXMIND_ACCOUNT_ID }}" \
             --from-literal=GeoIpUpdate__LicenseKey="${{ secrets.MAXMIND_LICENSE_KEY }}" \
+            --from-literal=PokSubscriptions__ActiveMerchantId="${{ secrets.POK_SUBSCRIPTIONS_ACTIVE_MERCHANT_ID }}" \
             --dry-run=client -o yaml | kubectl apply -f -
 
       # A ClusterIssuer's secretRef (letsencrypt-prod-dns01's Cloudflare API token) resolves
