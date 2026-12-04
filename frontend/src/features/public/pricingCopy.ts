@@ -1,0 +1,129 @@
+// Every string on the public pricing page (`/pricing`), LP2 (2026-12-04). None of it is final copy:
+// marketing supplies the real lines. No price, plan name or limit is typed here: those come from the API
+// (GET /public/plans). The two exceptions are deliberate and named: the trial length, which the API does
+// not carry (it is the backend's, see TRIAL_DAYS), and the plan that gets the "best for most studios"
+// chip (assumption A2, a single constant).
+
+/** The trial length in days. Not in the plans API: it is set at registration, `trialEnd = now.AddDays(14)`
+ *  in Pena_e_Arte.Application/Studios/Commands/RegisterStudioCommand.cs (checked 2026-12-04, D11). */
+export const TRIAL_DAYS: number = 14;
+
+/** Assumption A2: the plan named exactly this gets the chip. No such plan in the API, no chip. */
+export const RECOMMENDED_PLAN_NAME: string = "Studio";
+
+// TODO(marketing): placeholder
+export const PRICING_HEADLINE: string = "Simple pricing for tattoo studios";
+// TODO(marketing): placeholder
+export const PRICING_SUBLINE: string =
+  "Try everything free, then pick the plan that fits your studio. No commission on your bookings: clients pay the studio, not TattooOS.";
+
+// TODO(marketing): placeholder
+export const BILLING_SWITCH_LABEL: string = "Billing period";
+// TODO(marketing): placeholder
+export const BILLING_MONTHLY: string = "Monthly";
+// TODO(marketing): placeholder
+export const BILLING_ANNUAL: string = "Annual";
+// TODO(marketing): placeholder
+export function annualSavingChip(percent: number): string {
+  return `Save up to ${percent}%`;
+}
+// TODO(marketing): placeholder (the badge on a plan's button on Annual)
+export function planSavingBadge(percent: number): string {
+  return `Save ${percent}%`;
+}
+
+// TODO(marketing): placeholder
+export const TRIAL_TITLE: string = `Free for ${TRIAL_DAYS} days, no card needed`;
+// TODO(marketing): placeholder
+export const TRIAL_TEXT: string =
+  "Register your studio and use every feature for the whole trial. Nothing is charged, and no card is asked for.";
+// TODO(marketing): placeholder
+export const TRIAL_CTA: string = "Start free trial";
+// TODO(marketing): placeholder
+export const TRIAL_CHIPS_LABEL: string = "Included in the trial";
+// TODO(marketing): placeholder (features the product has today, as on /features)
+export const TRIAL_CHIPS: ReadonlyArray<string> = [
+  "Online booking",
+  "Deposits",
+  "Consent forms",
+  "Design approvals",
+  "Reminders",
+  "Client profiles",
+];
+
+// TODO(marketing): placeholder
+export function freeLine(artists: string, appointments: string): string {
+  return `Or stay on Free: ${artists}, ${appointments}`;
+}
+
+// TODO(marketing): placeholder
+export const RECOMMENDED_CHIP: string = "Best for most studios";
+// TODO(marketing): placeholder
+export function choosePlan(name: string): string {
+  return `Choose ${name}`;
+}
+// TODO(marketing): placeholder
+export const PER_MONTH: string = "/ month";
+// TODO(marketing): placeholder
+export const PER_MONTH_BILLED_YEARLY: string = "/mo, billed yearly";
+// TODO(marketing): placeholder
+export function yearlyTotal(amount: string): string {
+  return `${amount} a year`;
+}
+// TODO(marketing): placeholder (a paid plan with no yearly price, shown on Annual)
+export const MONTHLY_ONLY: string = "Billed monthly only";
+
+// TODO(marketing): placeholder
+export const UNLIMITED: string = "Unlimited";
+// TODO(marketing): placeholder
+export function artistsLine(max: number | null): string {
+  if (max === null) return "Unlimited artists";
+  return max === 1 ? "1 artist" : `${max.toLocaleString("en")} artists`;
+}
+// TODO(marketing): placeholder. `sms` is false until the API sends maxSmsPerMonth (W3); the line then
+// falls back to maxNotificationsPerMonth, labelled "reminders".
+export function messagesLine(max: number | null, sms: boolean): string {
+  const unit = sms ? "SMS reminders" : "reminders";
+  return max === null ? `Unlimited ${unit}` : `${max.toLocaleString("en")} ${unit} a month`;
+}
+// TODO(marketing): placeholder
+export function appointmentsLine(max: number | null): string {
+  return max === null ? "Unlimited appointments" : `${max.toLocaleString("en")} appointments a month`;
+}
+
+// TODO(marketing): placeholder
+export const INCLUDED_HEADING: string = "Included in plan";
+// TODO(marketing): placeholder
+export const INCLUDED_YES: string = "Included";
+// TODO(marketing): placeholder
+export const INCLUDED_NO: string = "Not included";
+// TODO(marketing): placeholder
+export const ROW_BRANDING: string = "TattooOS branding removed";
+// TODO(marketing): placeholder
+export const ROW_CAMPAIGNS: string = "Email campaigns";
+// TODO(marketing): placeholder
+export const ROW_API: string = "API and webhooks";
+// TODO(marketing): placeholder
+export const ROW_STORAGE: string = "File storage";
+// TODO(marketing): placeholder
+export const ROW_LOCATIONS: string = "Locations";
+// TODO(marketing): placeholder
+export function storageValue(gb: number | null): string {
+  return gb === null ? UNLIMITED : `${gb.toLocaleString("en")} GB`;
+}
+// TODO(marketing): placeholder
+export function locationsValue(max: number | null): string {
+  return max === null ? UNLIMITED : max.toLocaleString("en");
+}
+
+// TODO(marketing): placeholder
+export const SMALL_PRINT_TRIAL: string = `The ${TRIAL_DAYS}-day trial needs no card and charges nothing.`;
+// TODO(marketing): placeholder (Legal's yearly refund wording is pending; this only points at the Terms)
+export const SMALL_PRINT_REFUND_BEFORE: string = "A yearly plan cancelled early is refunded as the ";
+// TODO(marketing): placeholder
+export const SMALL_PRINT_REFUND_LINK: string = "Studio Terms";
+// TODO(marketing): placeholder
+export const SMALL_PRINT_REFUND_AFTER: string = " set out.";
+/** F5 (Legal / Finance): VAT-inclusive, exclusive, or not charged is undecided, so no VAT sentence is shown.
+ *  TODO(marketing): set the sentence once F5 is answered. */
+export const SMALL_PRINT_VAT: string | null = null;
