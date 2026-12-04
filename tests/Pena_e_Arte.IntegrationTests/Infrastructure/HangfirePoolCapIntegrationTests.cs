@@ -74,7 +74,7 @@ public sealed class HangfirePoolCapIntegrationTests : IAsyncLifetime
     [Trait("Clock", "RealOnly")]
     public async Task BusyWorkersAndBackgroundProcesses_FitInsideTheCap_AndABurstOnTopNeverTimesOut()
     {
-        using HangfirePoolMeter meter = new();
+        using HangfirePoolMeter meter = new(_databaseName);
         string marker = Guid.NewGuid().ToString("N");
 
         // The production connection string as AddInfrastructure builds it, pointed at the test database.
@@ -179,6 +179,8 @@ public sealed class HangfirePoolCapIntegrationTests : IAsyncLifetime
             $"wait timeouts {meter.Timeouts}; jobs completed {PoolCapProbeJob.Completed(marker)}/{expected}; pools [{string.Join(" | ", meter.PoolNames)}]");
 
         phaseARan.Should().BeTrue($"the {phaseA} phase A jobs should complete");
+        meter.PoolNames.Should().ContainSingle("the meter counts this test's Hangfire pool and no other test's");
+        phaseAPeak.Should().BeGreaterThanOrEqualTo(DatabasePoolCaps.HangfireWorkersPerServer, "every worker held a connection in phase A");
         phaseAPeak.Should().BeLessThanOrEqualTo(
             DatabasePoolCaps.HangfireMaxPoolSizePerPod - RequestPathHeadroom,
             "busy workers and the background processes must leave room in the cap for request-path enqueues and the dashboard");
@@ -200,8 +202,11 @@ public sealed class HangfirePoolCapIntegrationTests : IAsyncLifetime
 
     /// <summary>
     /// Listens to MySqlConnector's pool instruments and keeps running totals for the pool whose name carries the Hangfire
-    /// connection string's own option (Use XA Transactions=False). Not AllowUserVariables: Pomelo sets that on EF Core's
-    /// connection string too, and counting the EF pool's events would skew the totals.
+    /// connection string's own option (Use XA Transactions=False) and this test's own database. Not AllowUserVariables:
+    /// Pomelo sets that on EF Core's connection string too, and counting the EF pool's events would skew the totals. The
+    /// database name matters because the meter is process-wide: another test class building a Hangfire connection string
+    /// (ArtistInviteHangfireStorageIntegrationTests) can run at the same time, and its connections pushed phase A to 15
+    /// on 4 Dec 2026 (CI and local) once new test classes changed the parallel schedule.
     /// </summary>
     private sealed class HangfirePoolMeter : IDisposable
     {
@@ -228,8 +233,11 @@ public sealed class HangfirePoolCapIntegrationTests : IAsyncLifetime
             }
         }
 
-        public HangfirePoolMeter()
+        private readonly string _database;
+
+        public HangfirePoolMeter(string database)
         {
+            _database = database;
             _listener.InstrumentPublished = (instrument, listener) =>
             {
                 if (instrument.Meter.Name == "MySqlConnector")
@@ -252,7 +260,9 @@ public sealed class HangfirePoolCapIntegrationTests : IAsyncLifetime
                 else if (tag.Key == "state") state = tag.Value?.ToString();
             }
 
-            if (pool is null || !pool.Replace(" ", "", StringComparison.Ordinal).Contains("UseXATransactions=False", StringComparison.OrdinalIgnoreCase))
+            if (pool is null
+                || !pool.Replace(" ", "", StringComparison.Ordinal).Contains("UseXATransactions=False", StringComparison.OrdinalIgnoreCase)
+                || !pool.Contains($"Database={_database};", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
