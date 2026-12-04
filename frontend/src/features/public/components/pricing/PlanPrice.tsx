@@ -6,6 +6,8 @@ import { MONTHLY_ONLY, PER_MONTH, PER_MONTH_BILLED_YEARLY, PRICE_NOW, PRICE_WAS,
 interface PlanPriceProps {
   plan: PublicPlanResponse;
   period: BillingPeriod;
+  /** The page's clock (ms), shared with the strip and the badge. */
+  now: number;
 }
 
 // A paid plan's price for the selected period. Monthly: the monthly price. Annual: the yearly price as a monthly
@@ -15,13 +17,13 @@ interface PlanPriceProps {
 // Launch offer (LP2 §4): only when the API sent an offer that has not ended and that has the interval shown. Then
 // the standard amount is struck (<s>, with visually hidden "was" / "now" so it is not read out without context)
 // and the shown amount is offer.prices' own, never derived from percentOff. Otherwise plain prices.
-export function PlanPrice({ plan, period }: PlanPriceProps) {
+export function PlanPrice({ plan, period, now }: PlanPriceProps) {
   const monthly = priceFor(plan, "Monthly");
   const yearly = priceFor(plan, "Yearly");
   const money = (amount: number): string => formatCurrency(amount, plan.currency);
 
   if (period === "Yearly" && yearly) {
-    const offerYearly = offerPriceFor(plan, "Yearly");
+    const offerYearly = offerPriceFor(plan, "Yearly", now);
     const charged = offerYearly ?? yearly.price;
     return (
       <div className="mt-3">
@@ -47,7 +49,7 @@ export function PlanPrice({ plan, period }: PlanPriceProps) {
   }
 
   if (!monthly) return null;
-  const offerMonthly = period === "Monthly" ? offerPriceFor(plan, "Monthly") : null;
+  const offerMonthly = period === "Monthly" ? offerPriceFor(plan, "Monthly", now) : null;
   return (
     <div className="mt-3">
       {offerMonthly !== null && (

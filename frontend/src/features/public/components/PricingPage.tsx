@@ -10,9 +10,12 @@ import { TrialCard } from "./pricing/TrialCard";
 import { PlanCard } from "./pricing/PlanCard";
 import { TrialEndsDialog } from "./pricing/TrialEndsDialog";
 import { TrialIncludesDialog } from "./pricing/TrialIncludesDialog";
+import { useMinuteClock } from "./pricing/useMinuteClock";
 import {
   formatOfferEnd,
+  formatTimeLeft,
   isFreePlan,
+  latestOfferEnd,
   isPaidPlan,
   liveOfferSummary,
   maxYearlySavingPercent,
@@ -32,6 +35,7 @@ import {
   artistsLine,
   freeLine,
   offerAfterEnd,
+  offerCountdown,
   offerStrip,
 } from "../pricingCopy";
 
@@ -49,9 +53,12 @@ export function PricingPage() {
   const paid = (plans ?? []).filter(isPaidPlan);
   const free = (plans ?? []).find(isFreePlan);
   const saving = maxYearlySavingPercent(paid);
-  // Re-read on every render, by the client clock: an offer that ends while the page is open drops at the next render.
-  const offer = liveOfferSummary(paid);
+  // One clock for the whole page (phase 5): it ticks each minute while any offer's end is ahead, so the countdown
+  // moves and, at the end, the strip, the struck prices and the badges drop together without a reload.
+  const now = useMinuteClock(latestOfferEnd(paid));
+  const offer = liveOfferSummary(paid, now);
   const offerEnd = offer ? formatOfferEnd(offer.endsAtUtc) : null;
+  const timeLeft = offer ? formatTimeLeft(offer.endsAtUtc, new Date(now)) : null;
 
   return (
     <PublicContentLayout
@@ -100,6 +107,7 @@ export function PricingPage() {
           <div className="mt-6">
             <TrialCard
               offer={offer && offerEnd ? offerStrip(offer.percentOff, offerEnd, offer.uniform) : null}
+              offerCountdown={timeLeft !== null ? offerCountdown(timeLeft) : null}
               actions={
                 <>
                   <TrialIncludesDialog trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_INCLUDES_TRIGGER}</button>} />
@@ -117,7 +125,7 @@ export function PricingPage() {
           {paid.length > 0 && (
             <div className="mt-8 grid gap-6 lg:grid-cols-3">
               {paid.map((plan) => (
-                <PlanCard key={plan.name} plan={plan} period={period} />
+                <PlanCard key={plan.name} plan={plan} period={period} now={now} />
               ))}
             </div>
           )}

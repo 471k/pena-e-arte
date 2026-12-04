@@ -104,6 +104,35 @@ export function liveOfferSummary(
   return { percentOff, endsAtUtc, uniform };
 }
 
+/**
+ * Time left until an offer ends, for the countdown (LP2 phase 5): over 48 hours "N days H h", under 48 hours
+ * "H h M min", under an hour "M min". Never seconds. Minutes round up, so a live offer never reads "0 min".
+ * At or past the end: null. Pure UTC-instant maths, so a daylight-saving change in between can't skew it.
+ */
+export function formatTimeLeft(endsAtUtc: string, now: Date): string | null {
+  const ms = Date.parse(endsAtUtc) - now.getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  const totalMinutes = Math.ceil(ms / 60_000);
+  if (totalMinutes < 60) return `${totalMinutes} min`;
+  if (totalMinutes < 48 * 60) {
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+  }
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+  return hours === 0 ? `${days} days` : `${days} days ${hours} h`;
+}
+
+/** The latest end among the plans' offers (live or not), or null: how long the page's clock needs to tick. */
+export function latestOfferEnd(plans: ReadonlyArray<PublicPlanResponse>): string | null {
+  const ends = plans
+    .map((p) => p.offer?.endsAtUtc)
+    .filter((e): e is string => typeof e === "string" && Number.isFinite(Date.parse(e)));
+  if (ends.length === 0) return null;
+  return ends.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
+}
+
 /** A plain date in Europe/Tirane (the platform's home time zone), e.g. "31 January 2027". */
 export function formatOfferEnd(endsAtUtc: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Tirane", day: "numeric", month: "long", year: "numeric" })

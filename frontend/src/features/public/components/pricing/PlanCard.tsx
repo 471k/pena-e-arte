@@ -20,16 +20,18 @@ import {
 interface PlanCardProps {
   plan: PublicPlanResponse;
   period: BillingPeriod;
+  /** The page's clock (ms): the same instant for the strip, the badge and the prices, so they drop together. */
+  now: number;
 }
 
 // One paid plan. Its button goes to /register: a studio registers first, then picks and pays for a plan from
 // Billing inside the app (registration reads no plan parameter, LP2 phase 0).
-export function PlanCard({ plan, period }: PlanCardProps) {
+export function PlanCard({ plan, period, now }: PlanCardProps) {
   const headingId = useId();
   const includedId = useId();
   const recommended = plan.name === RECOMMENDED_PLAN_NAME;
   // The offer badge wins over the yearly-saving badge: one badge per button.
-  const offerShown = plan.offer && offerPriceFor(plan, period) !== null ? plan.offer.percentOff : null;
+  const offerShown = plan.offer && offerPriceFor(plan, period, now) !== null ? plan.offer.percentOff : null;
   const saving = period === "Yearly" ? yearlySavingPercent(plan) : null;
   const badge = offerShown !== null ? offerBadge(offerShown) : saving !== null ? planSavingBadge(saving) : null;
   // W3 adds maxSmsPerMonth; until the API sends it the line falls back to the notifications allowance.
@@ -52,7 +54,7 @@ export function PlanCard({ plan, period }: PlanCardProps) {
         )}
       </div>
 
-      <PlanPrice plan={plan} period={period} />
+      <PlanPrice plan={plan} period={period} now={now} />
 
       <ul className="mt-4 space-y-1 text-sm" aria-label={`${plan.name} allowances`}>
         <li className="font-medium">{artistsLine(plan.maxArtists)}</li>
