@@ -3,6 +3,7 @@ import { render, screen, cleanup, within, fireEvent } from "@testing-library/rea
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
+import userEvent from "@testing-library/user-event";
 
 import authReducer from "@/features/auth/authSlice";
 import { PricingPage } from "@/features/public/components/PricingPage";
@@ -300,5 +301,76 @@ describe("PricingPage: layout and billing switch (LP2 phase 1)", () => {
     for (const [path, source] of Object.entries(pricingSources)) {
       expect(source, path).not.toMatch(/planHighlights/);
     }
+  });
+});
+
+describe("PricingPage: trial card and pop-ups (LP2 phase 2)", () => {
+  beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
+  afterEach(cleanup);
+
+  it("lists the feature chips on the trial card", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    const chips = screen.getByRole("list", { name: "Included in the trial" });
+    expect(within(chips).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Online booking", "Deposits", "Consent forms", "Design approvals", "Reminders", "Client profiles",
+    ]);
+  });
+
+  it("opens 'What's in the trial' from its trigger, moves focus in, closes on Escape and returns focus", async () => {
+    const user = userEvent.setup();
+    loaded(ALL_PLANS);
+    renderPage();
+    const trigger = screen.getByRole("button", { name: "What's in the trial" });
+    await user.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "What's in the trial" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(within(dialog).getByText(/online booking/i)).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("traps focus inside the open dialog", async () => {
+    const user = userEvent.setup();
+    loaded(ALL_PLANS);
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "What's in the trial" }));
+    const dialog = await screen.findByRole("dialog");
+    for (let i = 0; i < 4; i += 1) {
+      await user.tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    }
+  });
+
+  it.each([
+    ["the trial card", 0],
+    ["the small print", 1],
+  ])("opens 'What happens after the trial' from %s and returns focus there", async (_where, index) => {
+    const user = userEvent.setup();
+    loaded(ALL_PLANS);
+    renderPage();
+    const triggers = screen.getAllByRole("button", { name: "What happens after the trial" });
+    expect(triggers).toHaveLength(2);
+    await user.click(triggers[index]);
+    const dialog = await screen.findByRole("dialog", { name: "What happens after the trial" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(triggers[index]).toHaveFocus();
+  });
+
+  it("the after-trial dialog states the trial length, the move to Free, that data stays, and never says card or charge", async () => {
+    const user = userEvent.setup();
+    loaded(ALL_PLANS);
+    renderPage();
+    await user.click(screen.getAllByRole("button", { name: "What happens after the trial" })[0]);
+    const dialog = await screen.findByRole("dialog", { name: "What happens after the trial" });
+    const text = dialog.textContent ?? "";
+    expect(text).toMatch(/14 days/);
+    expect(text).toMatch(/move to the Free plan and nothing is billed/);
+    expect(text).toMatch(/clients, bookings and files stay/);
+    expect(text).toMatch(/from Billing/);
+    expect(text).not.toMatch(/card|charg/i);
   });
 });

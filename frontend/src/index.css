@@ -291,8 +291,9 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
    palette above (white / #09090B; the ivory canvas is a brand decision, F3).
 
    Plain custom-property overrides on an attribute selector, never a nested `@theme`, as for
-   After Hours. The second selector reaches Sonner's toaster, which mounts beside the router
-   (ContactPage's toasts), so the toast's buttons and focus ring match the page.
+   After Hours. The second selector reaches Radix overlays, which portal to <body> outside the
+   layout (the pricing page's dialogs, LP2), and the third Sonner's toaster, which mounts beside
+   the router (ContactPage's toasts), so their buttons and focus rings match the page.
 
    Measured with the WCAG 2.1 relative-luminance formula on the PUBLIC backgrounds (#FFFFFF
    light, #09090B dark), then confirmed by accessibility.spec.ts's axe scans in both schemes:
@@ -301,6 +302,7 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
      ring, link    #6430A8 / #CBB6F3  8.30 on white / 10.92 on #09090B; on accent 6.90 / 7.45
      accent-fg     #19161D / #F5F1E8  on accent 14.86 / 12.05 */
 [data-theme="public"],
+body:has([data-theme="public"]) > :not(#root),
 body:has([data-theme="public"]) [data-sonner-toaster] {
   --color-primary: #751FFF;
   --color-primary-foreground: #FFFFFF;
@@ -313,6 +315,7 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
 
 @media (prefers-color-scheme: dark) {
   [data-theme="public"],
+  body:has([data-theme="public"]) > :not(#root),
   body:has([data-theme="public"]) [data-sonner-toaster] {
     --color-primary: #863BFF;
     --color-primary-foreground: #FFFFFF;
