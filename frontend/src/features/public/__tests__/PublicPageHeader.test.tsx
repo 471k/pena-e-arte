@@ -60,12 +60,19 @@ describe("PublicPageHeader", () => {
       );
     });
 
-    it("renders 'Register studio' link pointing to /register", () => {
+    // LP1 (2026-12-04): "For studios" -> /features replaced the header's "Register studio".
+    it("renders a 'For studios' link pointing to /features, and no 'Register studio'", () => {
       renderHeader(null);
-      expect(screen.getByRole("link", { name: /register studio/i })).toHaveAttribute(
-        "href",
-        "/register",
-      );
+      expect(screen.getByRole("link", { name: "For studios" })).toHaveAttribute("href", "/features");
+      expect(screen.queryByRole("link", { name: /register studio/i })).not.toBeInTheDocument();
+    });
+
+    it("styles 'For studios' through tokens, not raw violets", () => {
+      renderHeader(null);
+      const link = screen.getByRole("link", { name: "For studios" });
+      expect(link.className).toMatch(/border-primary/);
+      expect(link.className).toMatch(/focus-visible:ring-ring/);
+      expect(link.className).not.toMatch(/violet-/);
     });
 
     it("does not render the initials avatar button", () => {
@@ -80,10 +87,11 @@ describe("PublicPageHeader", () => {
       expect(screen.getByRole("button", { name: /account menu/i })).toBeInTheDocument();
     });
 
-    it("does not render 'Sign in', 'Sign up', or 'Register studio' links", () => {
+    it("does not render 'Sign in', 'Sign up', 'For studios' or 'Register studio' links", () => {
       renderHeader("fake-token");
       expect(screen.queryByRole("link", { name: /^sign in$/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: /^sign up$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "For studios" })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: /register studio/i })).not.toBeInTheDocument();
     });
 

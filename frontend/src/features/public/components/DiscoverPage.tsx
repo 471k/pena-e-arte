@@ -363,14 +363,14 @@ export function DiscoverPage() {
                              transition-colors px-3 py-2 rounded-md hover:bg-muted/40">
                   Sign up
                 </Link>
-                <Link to="/register"
+                {/* "For studios" replaced "Register studio" here (LP1, 2026-12-04); registration stays one
+                    click away in this page's footer. Same classes as PublicPageHeader's link. */}
+                <Link to="/features"
                   className="text-xs font-medium px-3 py-2 rounded-md
-                             border-2 border-violet-500 text-violet-700 dark:text-violet-400
-                             bg-violet-500/5
-                             hover:bg-violet-500/15 hover:text-violet-800 dark:hover:text-violet-300
+                             border-2 border-primary text-link bg-accent/40 hover:bg-accent
                              transition-colors
-                             focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-violet-500">
-                  Register studio
+                             focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                  For studios
                 </Link>
               </>
             )}

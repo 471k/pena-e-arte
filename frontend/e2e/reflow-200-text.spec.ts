@@ -42,3 +42,50 @@ for (const width of [320, 360] as const) {
     });
   }
 }
+
+// LP1 (2026-12-04): the public marketing pages' CONTENT at 200% text. Scoped to <main>: the shared public header
+// (PublicPageHeader: Discover · Sign in · Sign up · <owner link>) does not wrap and already ran 233px past a 320px
+// screen at 200% text on main a4df2348 (193px at 360), a header gap no spec covers yet (mobile-header.spec.ts covers
+// the four signed-in headers only). Recorded as a follow-up in the LP1 report; this pins that the page body reflows.
+for (const width of [320, 360] as const) {
+  for (const path of ["/", "/features"]) {
+    test(`public ${path} content at ${width}px and 200% text: nothing runs past the screen`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript(() => {
+        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+      });
+      await mockApiFallback(page);
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      await expect.poll(() => page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        return Array.from(document.querySelectorAll("main *"))
+          .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > vw + 0.5; })
+          .map((el) => `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
+      }), { message: "an element in main runs past the screen" }).toEqual([]);
+    });
+  }
+}
+
+// LP1 (2026-12-04, flag F2): "For studios" replaced "Register studio" in the two public headers without
+// re-measuring BRAND_SWAP, because it is narrower. These pin that at the measured minimum widths (Discover 386px,
+// the portfolio header 410px), signed out, at 100% text: the small lockup still shows and nothing scrolls sideways.
+const PUBLIC_STUDIO = {
+  studioId: "studio-001", name: "Tinta & Alma Tattoo Collective", slug: "tinta-alma", city: "Tirana", description: "Five artists.",
+  coverImageUrl: null, artists: [], showPlatformBranding: true, socialLinks: [], hours: [], galleryImages: [], showBookingCta: true,
+  currency: "EUR", timezone: "Europe/Tirane",
+};
+
+for (const c of [{ path: "/discover", width: 386 }, { path: "/s/tinta-alma", width: 410 }] as const) {
+  test(`${c.path} header with "For studios" at its measured ${c.width}px: no sideways scroll`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await page.setViewportSize({ width: c.width, height: 800 });
+    await mockApiFallback(page);
+    await page.route("**/api/v1/public/studios/tinta-alma", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PUBLIC_STUDIO) }));
+    await page.goto(c.path);
+    await expect(page.getByRole("link", { name: "For studios" }).first()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      { message: "the page scrolls sideways" }).toBeLessThanOrEqual(0);
+  });
+}

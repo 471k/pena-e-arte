@@ -12,6 +12,7 @@ import type {
   PaymentCapabilitiesResponse,
   ConnectPokAccountRequest,
   PokConnectionStatusResponse,
+  DisconnectPokAccountRequest,
   PayWithSavedCardRequest,
   PayWithSavedCardSetupResponse,
   UnsettledPaymentsResponse,
@@ -130,6 +131,16 @@ export const paymentsApi = createApi({
       query: () => "payments/pok/connection",
       providesTags: ["Payment"],
     }),
+    // A query value, not a body: a DELETE body isn't reliably sent or bound.
+    disconnectPokAccount: builder.mutation<void, DisconnectPokAccountRequest>({
+      query: ({ confirmRefundableCount }) => ({
+        url:    "payments/pok/connection",
+        method: "DELETE",
+        params: confirmRefundableCount === undefined ? undefined : { confirmRefundableCount },
+      }),
+      // Only a real disconnect changes what the card shows; a 409 carries its own numbers for the dialog.
+      invalidatesTags: (_result, error) => (error ? [] : ["Payment"]),
+    }),
     downloadInvoice: builder.mutation<Blob, string>({
       query: (id) => ({
         url:             `payments/${id}/invoice`,
@@ -159,4 +170,5 @@ export const {
   useGetPaymentCapabilitiesQuery,
   useConnectPokAccountMutation,
   useGetPokConnectionStatusQuery,
+  useDisconnectPokAccountMutation,
 } = paymentsApi;

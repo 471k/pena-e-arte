@@ -5,6 +5,7 @@ using Pena_e_Arte.Application.Clients.Commands;
 using Pena_e_Arte.Application.Feedback.Commands;
 using Pena_e_Arte.Application.GiftCards.Commands;
 using Pena_e_Arte.Application.Instagram.Commands;
+using Pena_e_Arte.Application.Payments.Commands;
 using Pena_e_Arte.Application.Plans.Commands;
 using Pena_e_Arte.Application.Platform.Commands;
 using Pena_e_Arte.Application.Social.Commands;
@@ -130,6 +131,12 @@ public static class AuditMetadataBuilder
         VerifySocialBioCodeCommand c => new Dictionary<string, object?> { ["platform"] = c.Platform.ToString() },
         DisconnectSocialAccountCommand c => new Dictionary<string, object?> { ["platform"] = c.Platform.ToString() },
         DisconnectInstagramCommand => new Dictionary<string, object?> { ["platform"] = "Instagram" },
+        // Counts only: never a merchant id, a key or a client's card (rule #3).
+        DisconnectPokAccountCommand c => new Dictionary<string, object?>
+        {
+            ["refundableCardPayments"] = c.RefundableCount,
+            ["savedCardsRemoved"] = c.SavedCardsRemoved,
+        },
         _ => new Dictionary<string, object?>(),
     });
 

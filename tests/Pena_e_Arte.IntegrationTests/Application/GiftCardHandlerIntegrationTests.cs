@@ -55,6 +55,36 @@ public class GiftCardHandlerIntegrationTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task Reconciliation_SkipsAPendingGiftCardOfAStudioThatDisconnectedPok()
+    {
+        // Disconnect POK refuses while a purchase can still be paid, so only an abandoned order is left; with no keys
+        // the job couldn't ask POK about it, so it doesn't try (and logs no error every run).
+        Guid tenantId = Guid.NewGuid();
+        await SeedPublishedStudio(tenantId, pokConnected: false);
+        await using (AppDbContext seed = fixture.CreateDbContext(tenantId))
+        {
+            seed.GiftCards.Add(new GiftCard
+            {
+                StudioId = tenantId,
+                Code = $"DIS{Guid.NewGuid():N}"[..12].ToUpperInvariant(),
+                InitialBalance = 20m,
+                RemainingBalance = 20m,
+                Currency = "EUR",
+                PurchaserEmail = "buyer@example.com",
+                Status = GiftCardStatus.Pending,
+                ProviderReferenceId = "pi_abandoned_after_disconnect",
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        IPaymentProvider provider = Substitute.For<IPaymentProvider>();
+        await using AppDbContext reconcileDb = fixture.CreateDbContext(Guid.Empty);
+        await new GiftCardReconciliationJob(reconcileDb, provider, NullLogger<GiftCardReconciliationJob>.Instance).RunAsync();
+
+        await provider.DidNotReceive().GetStatusAsync(tenantId, Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task GetGiftCardBalance_NeverIncludesPurchaserOrRecipientEmail()
     {
         Guid tenantId = Guid.NewGuid();
@@ -106,11 +136,21 @@ public class GiftCardHandlerIntegrationTests(DatabaseFixture fixture)
         stored.ReferenceRateSource.Should().Be("BoA-Fix");
     }
 
-    private async Task<string> SeedPublishedStudio(Guid tenantId)
+    private async Task<string> SeedPublishedStudio(Guid tenantId, bool pokConnected = true)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
         string slug = $"studio-{Guid.NewGuid():N}";
-        ctx.Studios.Add(new Studio { Id = tenantId, Name = "Test Studio", Slug = slug, CountryCode = "AL", Currency = "EUR", IsActive = true, IsPublished = true });
+        ctx.Studios.Add(new Studio
+        {
+            Id = tenantId,
+            Name = "Test Studio",
+            Slug = slug,
+            CountryCode = "AL",
+            Currency = "EUR",
+            IsActive = true,
+            IsPublished = true,
+            PokMerchantId = pokConnected ? "merchant-test" : null,
+        });
         await ctx.SaveChangesAsync();
         return slug;
     }

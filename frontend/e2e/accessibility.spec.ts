@@ -416,7 +416,8 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
       });
     };
 
-    // ── Out of scope: the public contact form (PublicContentLayout, no data-theme). ──
+    // ── Out of scope: the public contact form (PublicContentLayout: the public ACCENT scope only, LP1
+    // 2026-12-04, which leaves popover/foreground/border, i.e. everything a toast paints, unscoped). ──
     await mockApiFallback(page);
     await page.goto("/contact");
     const mode = await colourScheme(page);
@@ -425,7 +426,8 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     await page.getByLabel("Message").fill("Hello — testing the contact form.");
     await page.getByRole("button", { name: "Send message" }).click();
     const outside = await settledToast(/Message sent/);
-    expect(await page.locator("[data-theme]").count()).toBe(0);
+    expect(await page.locator('[data-theme="after-hours"]').count()).toBe(0);
+    expect(await page.locator('[data-theme="public"]').count()).toBe(1);
     expect(outside).toEqual({ ...UNSCOPED_TOAST[mode], themed: false });
     await assertNoViolations(new AxeBuilder({ page }).include("[data-sonner-toaster]"), page);
 
@@ -478,13 +480,29 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     await assertNoViolations(new AxeBuilder({ page }).include("[data-sonner-toaster]"), page);
   });
 
+  // The marketing pages (PublicContentLayout) carry data-theme="public" since LP1 (2026-12-04): brand ACCENTS
+  // only, so their canvas must still be the unscoped background. Every other public page has no scope at all.
+  // The public marketing pages with the brand accent scope (LP1, 2026-12-04): the filled CTA, link and focus
+  // colours changed, so each is scanned in whichever colour scheme this project runs.
+  for (const path of ["/", "/features", "/pricing", "/faq", "/contact"]) {
+    test(`public marketing page ${path} (brand accent scope) has no violations`, async ({ page }) => {
+      await mockApiFallback(page);
+      await page.goto(path);
+      await expect(page.locator('[data-theme="public"] main h1')).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await assertNoViolations(new AxeBuilder({ page }), page);
+    });
+  }
+
   test("public pages outside the four layouts keep the unscoped palette", async ({ page }) => {
     await mockApiFallback(page);
     const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
-    for (const path of ["/login", "/features", "/s/tinta-alma", "/embed/tinta-alma"]) {
+    const accentScoped = ["/", "/features", "/pricing", "/faq", "/contact"];
+    for (const path of ["/login", ...accentScoped, "/s/tinta-alma", "/embed/tinta-alma"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
-      await expect(page.locator("[data-theme]"), path).toHaveCount(0);
+      await expect(page.locator('[data-theme="after-hours"]'), path).toHaveCount(0);
+      await expect(page.locator('[data-theme="public"]'), path).toHaveCount(accentScoped.includes(path) ? 1 : 0);
       expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), path).toBe(UNSCOPED_BACKGROUND[mode]);
       expect(
         await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim()),

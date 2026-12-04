@@ -16,6 +16,7 @@ public class ConnectPokAccountHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly ISecretsProvider _secrets = Substitute.For<ISecretsProvider>();
     private readonly IPokCredentialVerifier _verifier = Substitute.For<IPokCredentialVerifier>();
+    private readonly IPokTokenCache _tokenCache = Substitute.For<IPokTokenCache>();
     private readonly Guid _studioId = Guid.NewGuid();
 
     public ConnectPokAccountHandlerTests()
@@ -25,7 +26,7 @@ public class ConnectPokAccountHandlerTests
     }
 
     private ConnectPokAccountHandler CreateSut() =>
-        new(_db, _secrets, _verifier, NullLogger<ConnectPokAccountHandler>.Instance);
+        new(_db, _secrets, _verifier, _tokenCache, NullLogger<ConnectPokAccountHandler>.Instance);
 
     [Fact]
     public async Task Handle_ChecksTheKeysWithPokBeforeSaving()
@@ -268,6 +269,30 @@ public class ConnectPokAccountHandlerTests
         command.AuditAction.Should().Be("Studio.PokAccountConnected");
         command.AuditTargetType.Should().Be("Studio");
         command.AuditTargetId.Should().Be(_studioId);
+    }
+
+    [Fact]
+    public async Task Handle_Success_ForgetsTheCachedPokToken()
+    {
+        // A token signed in with the previous keys must not be sent for a newly connected (possibly other) business.
+        await SeedStudioAsync();
+
+        await CreateSut().Handle(new ConnectPokAccountCommand(_studioId, new ConnectPokAccountRequest("k", "s", "m")), default);
+
+        await _tokenCache.Received(1).ForgetAsync(_studioId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_VaultWriteFails_KeepsTheCachedPokToken()
+    {
+        await SeedStudioAsync();
+        _secrets.SetSecretAsync(Arg.Any<string>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("vault")));
+
+        Func<Task> act = () => CreateSut().Handle(new ConnectPokAccountCommand(_studioId, new ConnectPokAccountRequest("k", "s", "m")), default);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        await _tokenCache.DidNotReceive().ForgetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     private async Task SeedStudioAsync()

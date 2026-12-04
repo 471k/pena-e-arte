@@ -121,4 +121,27 @@ public class VaultSecretsProvider : ISecretsProvider
             throw new SecretsStoreUnavailableException($"Could not write secret at path '{path}' to Vault.", ex);
         }
     }
+
+    public async Task DeleteSecretAsync(string path, CancellationToken ct)
+    {
+        // The metadata delete removes the path with every version. A plain KV v2 delete only soft-deletes the latest
+        // version, so an earlier key pair would stay readable with ?version=N.
+        try
+        {
+            await _client.V1.Secrets.KeyValue.V2.DeleteMetadataAsync(path, _opts.MountPoint);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (VaultApiException ex) when (ex.HttpStatusCode == HttpStatusCode.NotFound)
+        {
+            // Nothing stored there: already gone, which is what the caller wants.
+        }
+        catch (Exception ex)
+        {
+            throw new SecretsStoreUnavailableException($"Could not delete the secret at path '{path}' from Vault.", ex);
+        }
+    }
+
 }

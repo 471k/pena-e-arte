@@ -191,6 +191,37 @@ public class VaultSecretsProviderTests
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
+    [Fact]
+    public async Task DeleteSecretAsync_DeletesTheMetadataSoNoVersionStaysReadable()
+    {
+        await CreateSut().DeleteSecretAsync("studios/x/pok", default);
+
+        await _kv.Received(1).DeleteMetadataAsync("studios/x/pok", "secret");
+        await _kv.DidNotReceiveWithAnyArgs().DeleteSecretAsync(default!, default!);
+    }
+
+    [Fact]
+    public async Task DeleteSecretAsync_NothingAtPath_IsNotAnError()
+    {
+        _kv.DeleteMetadataAsync("studios/x/pok", "secret")
+            .Returns(Task.FromException(new VaultApiException(HttpStatusCode.NotFound, "no value found")));
+
+        Func<Task> act = () => CreateSut().DeleteSecretAsync("studios/x/pok", default);
+
+        await act.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task DeleteSecretAsync_VaultFails_ThrowsUnavailable()
+    {
+        _kv.DeleteMetadataAsync("studios/x/pok", "secret")
+            .Returns(Task.FromException(new VaultApiException(HttpStatusCode.ServiceUnavailable, "Vault is sealed")));
+
+        Func<Task> act = () => CreateSut().DeleteSecretAsync("studios/x/pok", default);
+
+        await act.Should().ThrowAsync<SecretsStoreUnavailableException>();
+    }
+
     private static Task<Secret<SecretData>> MakeSecret(Dictionary<string, object> data) =>
         Task.FromResult(new Secret<SecretData> { Data = new SecretData { Data = data } });
 }

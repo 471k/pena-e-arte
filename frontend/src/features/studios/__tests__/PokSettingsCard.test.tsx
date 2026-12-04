@@ -187,3 +187,174 @@ describe("PokSettingsCard", () => {
     expect(screen.queryByText(/aren't switched on/i)).not.toBeInTheDocument();
   });
 });
+
+describe("PokSettingsCard — Disconnect POK", () => {
+  function connected(extra: Partial<PokConnectionStatusResponse> = {}) {
+    let calls = 0;
+    server.use(
+      http.get("http://localhost/api/v1/payments/pok/connection", () => {
+        calls += 1;
+        return HttpResponse.json(calls === 1 ? { ...CONNECTED, ...extra } : NOT_CONNECTED);
+      }),
+    );
+  }
+
+  it("offers Disconnect POK only when an account is connected", async () => {
+    renderCard();
+    await screen.findByLabelText(/key id/i);
+    expect(screen.queryByRole("button", { name: /disconnect pok/i })).not.toBeInTheDocument();
+    cleanup();
+
+    server.use(http.get("http://localhost/api/v1/payments/pok/connection", () => HttpResponse.json(CONNECTED)));
+    renderCard();
+    expect(await screen.findByRole("button", { name: /disconnect pok/i })).toBeInTheDocument();
+  });
+
+  it("confirms with no counts, disconnects, and the card returns to its not-connected state", async () => {
+    const user = userEvent.setup();
+    connected();
+    let deleteUrl: string | null = null;
+    server.use(
+      http.delete("http://localhost/api/v1/payments/pok/connection", ({ request }) => {
+        deleteUrl = request.url;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderCard();
+
+    await user.click(await screen.findByRole("button", { name: /disconnect pok/i }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/clients can no longer pay deposits by card/i);
+    expect(dialog).toHaveTextContent(/delete the api key in pok business too/i);
+    expect(dialog).not.toHaveTextContent(/refunded from pok business/i);
+    expect(dialog).not.toHaveTextContent(/saved client card/i);
+
+    await user.click(screen.getByRole("button", { name: /^disconnect$/i }));
+
+    expect(await screen.findByLabelText(/key id/i)).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(deleteUrl).toBe("http://localhost/api/v1/payments/pok/connection");
+  });
+
+  it("shows the refundable and saved-card counts and sends the confirmed count", async () => {
+    const user = userEvent.setup();
+    connected({ refundableCardPayments: 2, savedClientCards: 3 });
+    let confirm: string | null = null;
+    server.use(
+      http.delete("http://localhost/api/v1/payments/pok/connection", ({ request }) => {
+        confirm = new URL(request.url).searchParams.get("confirmRefundableCount");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderCard();
+
+    await user.click(await screen.findByRole("button", { name: /disconnect pok/i }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(
+      "After disconnecting, these 2 card payments can only be refunded from POK Business, not from TattooOS.",
+    );
+    expect(dialog).toHaveTextContent("3 saved client cards will be removed.");
+
+    await user.click(screen.getByRole("button", { name: /^disconnect$/i }));
+
+    expect(await screen.findByLabelText(/key id/i)).toBeInTheDocument();
+    expect(confirm).toBe("2");
+  });
+
+  it("blocks the disconnect while card payments are in progress", async () => {
+    const user = userEvent.setup();
+    connected({ paymentsInProgress: 1 });
+    renderCard();
+
+    await user.click(await screen.findByRole("button", { name: /disconnect pok/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You have 1 card payment still in progress. Finish or cancel it before disconnecting POK.",
+    );
+    expect(screen.getByRole("button", { name: /^disconnect$/i })).toBeDisabled();
+  });
+
+  it("shows the server's 409 when a payment started after the dialog opened", async () => {
+    const user = userEvent.setup();
+    connected();
+    server.use(
+      http.delete("http://localhost/api/v1/payments/pok/connection", () =>
+        HttpResponse.json(
+          {
+            status: 409, code: "POK_PAYMENTS_IN_PROGRESS", inProgressCount: 2,
+            message: "You have 2 card payments still in progress. Finish or cancel them before disconnecting POK.",
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderCard();
+
+    await user.click(await screen.findByRole("button", { name: /disconnect pok/i }));
+    await user.click(await screen.findByRole("button", { name: /^disconnect$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/you have 2 card payments still in progress/i);
+    expect(screen.getByRole("button", { name: /^disconnect$/i })).toBeDisabled();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("asks again with the new numbers when the refundable count changed", async () => {
+    const user = userEvent.setup();
+    connected({ refundableCardPayments: 1 });
+    const confirms: (string | null)[] = [];
+    server.use(
+      http.delete("http://localhost/api/v1/payments/pok/connection", ({ request }) => {
+        const c = new URL(request.url).searchParams.get("confirmRefundableCount");
+        confirms.push(c);
+        if (c === "2") return new HttpResponse(null, { status: 204 });
+        return HttpResponse.json(
+          {
+            status: 409, code: "POK_DISCONNECT_CONFIRMATION_REQUIRED", refundableCount: 2, savedCardCount: 1,
+            message: "After disconnecting, these 2 card payments can only be refunded from POK Business, not from TattooOS.",
+          },
+          { status: 409 },
+        );
+      }),
+    );
+    renderCard();
+
+    await user.click(await screen.findByRole("button", { name: /disconnect pok/i }));
+    await user.click(await screen.findByRole("button", { name: /^disconnect$/i }));
+
+    expect(await screen.findByText(/the numbers changed since you opened this/i)).toBeInTheDocument();
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).toHaveTextContent("these 2 card payments can only be refunded from POK Business");
+    expect(dialog).toHaveTextContent("1 saved client card will be removed.");
+
+    await user.click(screen.getByRole("button", { name: /^disconnect$/i }));
+    expect(await screen.findByLabelText(/key id/i)).toBeInTheDocument();
+    expect(confirms).toEqual(["1", "2"]);
+  });
+
+  it("shows a generic error and keeps the dialog open when the request fails", async () => {
+    const user = userEvent.setup();
+    connected();
+    server.use(
+      http.delete("http://localhost/api/v1/payments/pok/connection", () => new HttpResponse(null, { status: 500 })),
+    );
+    renderCard();
+
+    await user.click(await screen.findByRole("button", { name: /disconnect pok/i }));
+    await user.click(await screen.findByRole("button", { name: /^disconnect$/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not disconnect pok\. nothing was changed/i);
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("Cancel closes the dialog without a request", async () => {
+    const user = userEvent.setup();
+    server.use(http.get("http://localhost/api/v1/payments/pok/connection", () => HttpResponse.json(CONNECTED)));
+    renderCard();
+
+    await user.click(await screen.findByRole("button", { name: /disconnect pok/i }));
+    await user.click(await screen.findByRole("button", { name: /cancel/i }));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByText(/merchant-abc/i)).toBeInTheDocument();
+  });
+});

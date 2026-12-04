@@ -23,7 +23,7 @@ namespace Pena_e_Arte.Infrastructure.Services.Pok;
 /// </summary>
 public sealed class PokAuthClient(
     IAppDbContext db, ISecretsProvider secrets, IOptions<PokOptions> options,
-    IHttpClientFactory httpClientFactory, IConnectionMultiplexer redis, ILogger<PokAuthClient> logger)
+    IHttpClientFactory httpClientFactory, IConnectionMultiplexer redis, ILogger<PokAuthClient> logger) : IPokTokenCache
 {
     /// <summary>What a client or owner sees while the secrets store is down (C-8).</summary>
     public const string CardPaymentsTemporarilyUnavailableMessage =
@@ -243,6 +243,21 @@ public sealed class PokAuthClient(
     // Redis here is a best-effort cache/lock, not the source of truth for a POK login — same
     // fail-open convention as SlotLocker.cs. A Redis outage must degrade to "log in every call"
     // (slower, extra POK auth traffic), never to a hard failure of every payment operation.
+    /// <inheritdoc />
+    public async Task ForgetAsync(Guid studioId, CancellationToken ct)
+    {
+        // Called after the caller's change is saved, so it must never fail the request: any Redis trouble (down,
+        // timeout) leaves the token to expire on its own TTL.
+        try
+        {
+            await redis.GetDatabase().KeyDeleteAsync($"pok:token:{studioId}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning("Could not forget the cached POK token for studio {StudioId} ({ErrorType})", studioId, ex.GetType().Name);
+        }
+    }
+
     private static async Task<string?> TryRedisGetAsync(IDatabase cache, string key)
     {
         try { return await cache.StringGetAsync(key); }
