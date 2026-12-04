@@ -80,6 +80,18 @@ export function readStoredSession(): { token: string | null; refreshToken: strin
   }
 }
 
+// Where the session that is signed in right now keeps its tokens: true = localStorage ("remember
+// me"), false = sessionStorage, null = nobody is signed in in this tab.
+function currentSessionRemember(): boolean | null {
+  try {
+    if (localStorage.getItem(TOKEN_KEY) !== null) return true;
+    if (sessionStorage.getItem(TOKEN_KEY) !== null) return false;
+  } catch {
+    // storage unavailable — treat as no session
+  }
+  return null;
+}
+
 function loadInitialState(): AuthState {
   try {
     const token        = localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY);
@@ -124,10 +136,22 @@ const authSlice = createSlice({
       state.tenantId     = payload.tenantId;
       state.role         = payload.role;
 
-      const storage = payload.remember !== false ? localStorage : sessionStorage;
+      // Sign-in passes the "Remember me" choice. Token swaps after it (studio switch, invite
+      // accept, email verify, studio pick) don't, and keep the storage the session already uses:
+      // without "Remember me", closing the tab must still sign you out. A first sign-in with no
+      // choice (e.g. right after registering) is remembered, as before.
+      const remember = payload.remember ?? currentSessionRemember() ?? true;
+      const storage  = remember ? localStorage : sessionStorage;
+      const other    = remember ? sessionStorage : localStorage;
+      // Exactly one copy: a pair left in the other storage would come back on the next page load
+      // (localStorage is read first) with a refresh token the server has already replaced.
+      other.removeItem(TOKEN_KEY);
+      other.removeItem(REFRESH_TOKEN_KEY);
       storage.setItem(TOKEN_KEY, payload.token);
       if (payload.refreshToken) {
         storage.setItem(REFRESH_TOKEN_KEY, payload.refreshToken);
+      } else {
+        storage.removeItem(REFRESH_TOKEN_KEY);
       }
     },
     setPendingReferralCode: (state, { payload }: PayloadAction<string | null>) => {
