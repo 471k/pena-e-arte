@@ -276,6 +276,7 @@ ol.steps li { margin: 6px 0; }
         <button class="nav-section-toggle" aria-expanded="true">Discover &amp; Browse</button>
         <ul class="nav-section-list">
           <li><a href="#guest-home" data-nav-link>Home page</a></li>
+          <li><a href="#guest-pricing" data-nav-link>Pricing page</a></li>
           <li><a href="#guest-discover" data-nav-link>Discover feed</a></li>
           <li><a href="#guest-map" data-nav-link>Studio map</a></li>
           <li><a href="#guest-studio-portfolio" data-nav-link>Studio profile page</a></li>
@@ -615,7 +616,70 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Discover studios</span> opens the <a href="#guest-discover">Discover feed</a>, where you browse portfolios and studios and book.</li>
 <li>Studio owners: use <span class="step-title">For studios</span> in the site header, or the <span class="step-title">For studios</span> panel lower down, to read Features, Pricing and the FAQ before registering.</li>
 </ol>
-<div class="crosslinks">See also: <a href="#guest-discover">Discover feed</a>, <a href="#guest-register-studio">Register a studio</a></div>
+<div class="crosslinks">See also: <a href="#guest-discover">Discover feed</a>, <a href="#guest-pricing">Pricing page</a>, <a href="#guest-register-studio">Register a studio</a></div>
+</section>
+
+<section id="guest-pricing" data-role="guest">
+<h2><span class="role-badge role-guest">Guest</span> Pricing page</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>The public price list at <code>/pricing</code>, reached from <strong>For studios</strong> in the site header, the home page's For studios panel, and every Features and use-case page. Every plan name, price and limit on it comes from the live plan catalogue, so it always matches what a studio can buy from Billing inside the app.</p>
+<figure class="wireframe">
+<svg viewBox="0 0 760 520" role="img" aria-label="Pricing page wireframe">
+<rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
+<text x="16" y="21" font-size="11" font-weight="700">TattooOS</text>
+<text x="560" y="21" font-size="10" fill-opacity="0.6">Discover · Sign in · Sign up · For studios</text>
+<rect x="40" y="54" width="360" height="20" rx="3" fill="currentColor" fill-opacity="0.12"/>
+<rect x="40" y="88" width="210" height="30" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<rect x="43" y="91" width="80" height="24" rx="3" fill="currentColor" fill-opacity="0.3"/>
+<text x="83" y="107" font-size="9" text-anchor="middle">Monthly</text>
+<text x="180" y="107" font-size="9" text-anchor="middle">Annual · Save up to N%</text>
+<rect x="40" y="132" width="680" height="96" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-width="2"/>
+<text x="56" y="154" font-size="11" font-weight="700">Free for 14 days, no card needed</text>
+<rect x="56" y="164" width="60" height="14" rx="7" fill="currentColor" fill-opacity="0.08"/>
+<rect x="122" y="164" width="60" height="14" rx="7" fill="currentColor" fill-opacity="0.08"/>
+<rect x="188" y="164" width="60" height="14" rx="7" fill="currentColor" fill-opacity="0.08"/>
+<rect x="56" y="190" width="110" height="26" rx="3" fill="currentColor" fill-opacity="0.3"/>
+<text x="111" y="207" font-size="9" text-anchor="middle">Start free trial</text>
+<text x="180" y="207" font-size="9" text-decoration="underline">What's in the trial</text>
+<text x="290" y="207" font-size="9" text-decoration="underline">What happens after the trial</text>
+<text x="40" y="246" font-size="9" fill-opacity="0.6">Or stay on Free: 1 artist, N appointments a month</text>
+<g font-size="9">
+<rect x="40" y="262" width="216" height="200" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+<rect x="272" y="262" width="216" height="200" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="2"/>
+<rect x="504" y="262" width="216" height="200" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+<text x="56" y="284" font-weight="700">Plan 1</text>
+<text x="288" y="284" font-weight="700">Plan 2</text>
+<rect x="330" y="275" width="100" height="13" rx="6" fill="currentColor" fill-opacity="0.1"/>
+<text x="380" y="285" text-anchor="middle" font-size="8">Best for most studios</text>
+<text x="520" y="284" font-weight="700">Plan 3</text>
+<text x="56" y="312" font-size="14" font-weight="700">Price / month</text>
+<text x="288" y="312" font-size="14" font-weight="700">Price / month</text>
+<text x="520" y="312" font-size="14" font-weight="700">Price / month</text>
+<text x="56" y="334" fill-opacity="0.6">Artists · reminders · appointments</text>
+<text x="288" y="334" fill-opacity="0.6">Artists · reminders · appointments</text>
+<text x="520" y="334" fill-opacity="0.6">Artists · reminders · appointments</text>
+<rect x="56" y="346" width="184" height="22" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<rect x="288" y="346" width="184" height="22" rx="3" fill="currentColor" fill-opacity="0.3"/>
+<rect x="520" y="346" width="184" height="22" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<text x="56" y="392" fill-opacity="0.7">✓ / ✗ Included in plan</text>
+<text x="288" y="392" fill-opacity="0.7">✓ / ✗ Included in plan</text>
+<text x="520" y="392" fill-opacity="0.7">✓ / ✗ Included in plan</text>
+</g>
+<text x="40" y="490" font-size="9" fill-opacity="0.6">Small print: trial terms · yearly refunds (Studio Terms) · What happens after the trial</text>
+</svg>
+</figure>
+<figcaption>Pricing: the billing switch, the trial card on top, the Free line, then the paid plans side by side (stacked on a phone)</figcaption>
+<h3>Steps</h3>
+<ol class="steps">
+<li><span class="step-title">Monthly / Annual:</span> the switch at the top changes every card. Monthly is selected first. On Annual each plan shows its yearly price as a monthly figure ("/mo, billed yearly") with the yearly total underneath, and the switch shows the best yearly saving, rounded down so it never overstates.</li>
+<li><span class="step-title">The trial card:</span> 14 days free with every feature, and no card asked for. <span class="step-title">What's in the trial</span> lists what it unlocks; <span class="step-title">What happens after the trial</span> explains that the studio moves to the Free plan, nothing is billed, and its clients, bookings and files stay. <span class="step-title">Start free trial</span> opens <a href="#guest-register-studio">Register a studio</a>.</li>
+<li><span class="step-title">Free:</span> the line under the trial card gives the Free plan's limits, for a studio that never upgrades.</li>
+<li><span class="step-title">The paid plans:</span> each card leads with its artists, reminders a month and appointments, then the same <em>Included in plan</em> rows on every card (branding removed, email campaigns, API and webhooks, file storage, locations), ticked or crossed. The plan named Studio carries a <em>Best for most studios</em> label. <span class="step-title">Choose …</span> opens registration; the studio then picks and pays for the plan from Billing inside the app.</li>
+<li><span class="step-title">Small print:</span> the trial terms, how a yearly plan cancelled early is refunded (with a link to the Studio Terms), and a second way to open <em>What happens after the trial</em>.</li>
+</ol>
+<div class="callout callout-tip"><strong>Launch offers:</strong> while a launch offer is active, the plans it covers show the standard price struck through next to the offer price, with the offer's end date. Outside an offer, the page shows plain prices.</div>
+<div class="crosslinks">See also: <a href="#guest-home">Home page</a>, <a href="#guest-register-studio">Register a studio</a></div>
 </section>
 
 <section id="guest-discover" data-role="guest">
@@ -865,6 +929,7 @@ ol.steps li { margin: 6px 0; }
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗ (redirected to dashboard)</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
 <p>A two-step wizard at <code>/register</code> that creates a brand-new studio and its owner account together. Step 1 collects the studio's identity, location, and business tax ID (NIPT); step 2 creates the owner's login, either by password or by continuing with Google (an Apple option appears alongside it once Apple Sign-In is configured for this deployment).</p>
 <p>Studio owners usually arrive here from <strong>For studios</strong> in the site header (Features → Register your studio), from the Discover page's footer, or from the FAQ.</p>
+<p>Choose a plan on <a href="#guest-pricing">Pricing</a>, then register: every <strong>Choose …</strong> and <strong>Start free trial</strong> button there opens this page, and the studio picks and pays for its plan from Billing once it is set up.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Register studio wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
