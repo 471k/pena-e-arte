@@ -32,7 +32,9 @@ export function BillingSwitch({ value, onChange, savingPercent }: BillingSwitchP
           <label
             key={option.value}
             className={cn(
-              "relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-4 text-sm font-medium transition-colors",
+              // No colour transition: the selected state swaps at once, so there is never an in-between colour pair
+              // on screen (axe caught a 3.35:1 mid-fade on CI, 4 Dec).
+              "relative inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-4 text-sm font-medium",
               "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2",
               checked ? "bg-primary text-primary-foreground forced-colors:border" : "text-foreground hover:bg-accent hover:text-accent-foreground",
             )}
