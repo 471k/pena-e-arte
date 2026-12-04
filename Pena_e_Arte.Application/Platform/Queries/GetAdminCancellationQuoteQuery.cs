@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Billing;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -29,6 +30,8 @@ public class GetAdminCancellationQuoteHandler(IAppDbContext db, TimeProvider clo
         if (!AdminCancellationQuotes.Cancellable.Contains(subscription.Status))
             throw new BusinessRuleViolationException(
                 $"A subscription with status '{subscription.Status}' cannot be cancelled.");
+        if ((await PokBilledSubscription.LoadAsync(db, query.StudioId, ct)).BilledOnPok)
+            throw new ConflictException(PokBilledSubscription.AdminCancelOnPokFirst);
 
         SubscriptionInvoicePayment? invoice = await CancellationQuotes.LatestInvoiceAsync(db, subscription, ct);
         return AdminCancellationQuotes.Build(subscription, invoice, clock.GetUtcNow().UtcDateTime);

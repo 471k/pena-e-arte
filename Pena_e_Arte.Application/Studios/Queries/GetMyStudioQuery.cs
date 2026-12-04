@@ -1,8 +1,10 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Application.Studios;
+using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 
@@ -24,6 +26,9 @@ public class GetMyStudioHandler(IAppDbContext db, ICurrentTenant tenant)
         bool allowBrandingRemoval = studio.Subscription?.Plan?.AllowBrandingRemoval ?? false;
         bool allowApiAccess = studio.Subscription?.Plan?.AllowApiAccess ?? false;
         bool currencyLocked = await StudioCurrencyLock.IsLockedAsync(db, studio.Id, ct);
+        PokSubscriptionPlan? pokPlan = studio.Subscription?.PokSubscriptionPlanId is { } pokPlanId
+            ? await db.PokSubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == pokPlanId, ct)
+            : null;
 
         return new StudioResponse(
             studio.Id, studio.Name, studio.Slug, studio.City,
@@ -36,6 +41,9 @@ public class GetMyStudioHandler(IAppDbContext db, ICurrentTenant tenant)
             studio.IsSolo, studio.IsPublished, studio.Timezone,
             studio.Subscription?.Status.ToString(), studio.Subscription?.PastDueSince,
             AddressLine1: studio.AddressLine1, AddressLine2: studio.AddressLine2, PostalCode: studio.PostalCode,
-            CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: currencyLocked);
+            CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: currencyLocked,
+            // Same rule as SubscriptionAccessService's KeepsAccessWhenPastDue (the middleware's pass-through).
+            PastDueKeepsAccess: studio.Subscription is { } subscription
+                && PokSubscriptionStates.KeepsAccessWhenPastDue(subscription, pokPlan));
     }
 }

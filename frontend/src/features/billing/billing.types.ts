@@ -24,8 +24,16 @@ export interface SubscriptionResponse {
   // isn't ALL or EUR) and its POK subscription state (null = none, "pending" = started but not active yet).
   billingProvider:        BillingProvider;
   pokCurrency:            PokCurrency | null;
-  pokSubscriptionState:   "pending" | "active" | null;
+  pokSubscriptionState:   PokSubscriptionState | null;
+  // W1 S3: when the subscription became past due (null when it isn't), and whether the plan is billed by card through
+  // POK right now (the only case where "Update card" and "Retry payment" apply).
+  pastDueSince:           string | null;
+  pokBilled:              boolean;
 }
+
+// W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on
+// POK, the plan runs to the end of the paid period, then Free.
+export type PokSubscriptionState = "pending" | "active" | "past_due" | "cancelling";
 
 export type BillingProvider = "Stripe" | "Pok";
 export type PokCurrency = "ALL" | "EUR";
@@ -87,8 +95,21 @@ export interface PokCheckoutResponse {
   confirmUrl: string;
 }
 
+// W1 S3: the owner's card change (POK's own page) and payment retry.
+export interface PokCardUpdateResponse {
+  confirmUrl: string;
+}
+
+export interface PokRetryPaymentResponse {
+  charged: boolean;
+  status:  SubscriptionResponse["status"];
+  // A fixed sentence when the bank declined (never the bank's own reason); null when charged.
+  message: string | null;
+}
+
 export interface PokCheckoutStatusResponse {
-  status:       "active" | "pending" | "failed";
+  // "current" (W1 S3): not a checkout any more: the studio already pays on this subscription and it is past due.
+  status:       "active" | "pending" | "failed" | "current";
   subscription: SubscriptionResponse | null;
 }
 

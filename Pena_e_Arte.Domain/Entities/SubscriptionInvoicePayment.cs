@@ -1,15 +1,27 @@
 namespace Pena_e_Arte.Domain.Entities;
 
-/// <summary>One row per paid Stripe invoice — powers the "Discounts this month" platform-stats
-/// figure and is reusable by the future revenue ledger/yearly-refund calc. Deliberately not a
+/// <summary>One row per paid Stripe invoice or succeeded POK charge — powers the "Discounts this month"
+/// platform-stats figure and is reusable by the future revenue ledger/yearly-refund calc. Deliberately not a
 /// TenantEntity, same reasoning as Subscription itself: admin needs a cross-tenant read for the
-/// monthly aggregate.</summary>
+/// monthly aggregate.
+/// <para>Exactly one of <see cref="StripeInvoiceId"/> and <see cref="PokChargeId"/> is set (W1 S3): a Stripe invoice
+/// or a POK charge. Both are unique (MySQL's unique index allows many NULLs). Enforced in code
+/// (<see cref="IsWellFormed"/>, checked by the writers' tests); the project uses no check constraints.</para></summary>
 public class SubscriptionInvoicePayment
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid SubscriptionId { get; set; }
     public Guid StudioId { get; set; }
-    public string StripeInvoiceId { get; set; } = string.Empty;
+
+    /// <summary>Stripe's invoice id; null on a POK charge row.</summary>
+    public string? StripeInvoiceId { get; set; }
+
+    /// <summary>POK's charge id (W1 S3); null on a Stripe row. Staging's simulated charges carry no id: their row is
+    /// keyed <c>evt:</c> + the event id instead (never in production, where every charge has an id).</summary>
+    public string? PokChargeId { get; set; }
+
+    public bool IsWellFormed => StripeInvoiceId is null != (PokChargeId is null);
+
     public decimal AmountPaid { get; set; }
     public decimal DiscountAmount { get; set; }
     public string Currency { get; set; } = string.Empty;

@@ -194,6 +194,13 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Hourly(minute: 17)); // off :00 and :30, where every daily job above starts
 
+        // W1 S3: POK subscription catch-up (missed webhooks, from POK's event list) and the stale-period check. Runs
+        // whatever Billing:Provider says, and does nothing while no POK merchant is configured or used.
+        recurringJobs.AddOrUpdate<PokSubscriptionReconciliationJob>(
+            "pok-subscription-reconciliation",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Hourly(minute: 41)); // off the sweep's :17 and the :00/:30 starts
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),

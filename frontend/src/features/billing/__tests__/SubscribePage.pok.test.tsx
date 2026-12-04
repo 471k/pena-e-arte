@@ -42,7 +42,7 @@ const SUB: SubscriptionResponse = {
   pendingBillingInterval: null, status: "Trialing", trialExpiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
   currentPeriodEnd: new Date(Date.now() + 5 * 86_400_000).toISOString(), gracePeriodEnd: new Date(Date.now() + 12 * 86_400_000).toISOString(),
   stripeSubscriptionId: null, cancelAtPeriodEnd: false,
-  billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: null,
+  billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: null, pastDueSince: null, pokBilled: false,
 };
 
 let checkoutBody: unknown = null;

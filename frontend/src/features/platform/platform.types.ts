@@ -86,6 +86,19 @@ export interface PlatformSubscriptionResponse {
   cancelAtPeriodEnd: boolean;
   pastDueSince?:   string | null;
   dunningExcludedManually?: boolean;
+  // W1 S3: who bills the plan ("Pok", "Stripe", "Cash"; null = nothing billed: Free, a trial, ended), the POK
+  // subscription id's first 8 characters, and its state as the owner sees it (see PokSubscriptionState).
+  billedBy?:              "Pok" | "Stripe" | "Cash" | null;
+  pokSubscriptionPrefix?: string | null;
+  pokState?:              "pending" | "active" | "past_due" | "cancelling" | null;
+}
+
+// W1 S3: the admin's POK re-sync answer.
+export interface PokResyncResponse {
+  outcome:               string;
+  pokStatus:             string | null;
+  pokSubscriptionPrefix: string;
+  subscriptionStatus:    string;
 }
 
 export interface PlatformReferralCodeResponse {

@@ -3996,8 +3996,11 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime?>("PeriodStart")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("PokChargeId")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
                     b.Property<string>("StripeInvoiceId")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
@@ -4016,6 +4019,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
                     b.HasIndex("PaidAt")
                         .HasDatabaseName("ix_subscription_invoice_payments_paid_at");
+
+                    b.HasIndex("PokChargeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_subscription_invoice_payments_pok_charge_id");
 
                     b.HasIndex("StripeInvoiceId")
                         .IsUnique()

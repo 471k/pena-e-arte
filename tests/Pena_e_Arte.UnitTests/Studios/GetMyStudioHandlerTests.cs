@@ -64,4 +64,45 @@ public class GetMyStudioHandlerTests
 
         result.CurrencyLocked.Should().BeTrue();
     }
+    // W1 S3: the owner's banner follows the middleware's rule, so it never shows "keeps working" to a blocked studio.
+    [Theory]
+    [InlineData("poksub-1", null, 22, true)]
+    [InlineData("poksub-1", "sub_stripe_ended", 22, true)]   // rulings §2: an old Stripe id doesn't matter
+    [InlineData("poksub-1", "sub_stripe_1", 25, false)]      // Stripe bills another price; the POK checkout is pending
+    [InlineData("poksub-1", null, 25, false)]                // not billed on the POK plan row
+    [InlineData(null, "sub_stripe_1", 22, false)]
+    [InlineData(null, null, 22, false)]
+    public async Task Handle_PastDueKeepsAccess_OnlyWhenBilledOnTheStoredPokPlan(string? pokId, string? stripeId, int billedAmount, bool expected)
+    {
+        Studio studio = await SeedStudioAsync();
+        Guid planId = Guid.NewGuid();
+        PokSubscriptionPlan pokPlan = new()
+        {
+            PlanId = planId,
+            BillingInterval = BillingInterval.Monthly,
+            Currency = "EUR",
+            Amount = 22m,
+            PokPlanId = "pokplan-solo-eur-m",
+            PokMerchantId = "merchant-0001",
+        };
+        _db.PokSubscriptionPlans.Add(pokPlan);
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            Status = SubscriptionStatus.PastDue,
+            PastDueSince = DateTime.UtcNow.AddDays(-1),
+            PokSubscriptionId = pokId,
+            PokSubscriptionPlanId = pokId is null ? null : pokPlan.Id,
+            StripeSubscriptionId = stripeId,
+            PlanId = planId,
+            BillingInterval = BillingInterval.Monthly,
+            BilledUnitAmount = billedAmount,
+            BilledCurrency = "eur",
+        });
+        await _db.SaveChangesAsync();
+
+        StudioResponse result = await CreateSut().Handle(new GetMyStudioQuery(), default);
+
+        result.PastDueKeepsAccess.Should().Be(expected);
+    }
 }

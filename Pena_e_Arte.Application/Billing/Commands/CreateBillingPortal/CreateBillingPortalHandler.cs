@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
@@ -26,6 +27,10 @@ public sealed class CreateBillingPortalHandler(
 
         if (sub is null || sub.Studio.StripeCustomerId is null)
             throw new NotFoundException(nameof(Domain.Entities.Subscription), tenant.StudioId);
+
+        // W1 S3: Stripe's portal can't manage a POK card subscription (card and retry are on the Billing page).
+        if ((await PokBilledSubscription.LoadAsync(db, tenant.StudioId, cancellationToken)).BilledOnPok)
+            throw new ConflictException(PokBilledSubscription.CancelInAppComingSoon);
 
         string portalUrl = await billing.CreatePortalSessionAsync(
             sub.Studio.StripeCustomerId,

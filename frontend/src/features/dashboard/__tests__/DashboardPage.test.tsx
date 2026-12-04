@@ -62,6 +62,8 @@ const BASE_SUB: SubscriptionResponse = {
   billingProvider:        "Stripe",
   pokCurrency:            null,
   pokSubscriptionState:   null,
+  pastDueSince:           null,
+  pokBilled:              false,
 };
 
 const SUB_ACTIVE:      SubscriptionResponse = { ...BASE_SUB, status: "Active" };

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle, Banknote, Calendar, CalendarClock,
-  CreditCard, ExternalLink, Loader2, RefreshCw, Settings, ShieldX, XCircle, Zap,
+  CreditCard, ExternalLink, Loader2, RefreshCw, RotateCw, Settings, ShieldX, XCircle, Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
@@ -25,8 +25,14 @@ import {
   useGetCancellationQuoteQuery,
   useCancelSubscriptionMutation,
   useKeepSubscriptionMutation,
+  useStartPokCardUpdateMutation,
+  useRetryPokPaymentMutation,
+  billingApi,
 } from "../billingApi";
-import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
+import { markPokCardUpdateStarted } from "../pokCardUpdate";
+import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
+import { useGetMyStudioQuery, studiosApi } from "@/features/studios/studiosApi";
+import { useAppDispatch } from "@/app/hooks";
 import { priceFor, toConfirmation, type SubscriptionResponse, type OwnerPlanResponse, type PlanUsageDimension, type PlanUsageResponse } from "../billing.types";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 
@@ -152,6 +158,112 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+// W1 S3: a plan billed by card through POK. "Update card" opens POK's own card page in a new tab (Active or past due):
+// POK doesn't send the owner back after a card change (4 Dec staging run), so Billing stays open here and re-reads the
+// plan when the owner returns to this tab. "Retry
+// payment" charges the card now (past due only) and says first that it uses one of POK's scheduled tries. Cancelling
+// in the app is S4: until then the owner uses the link in POK's email, which this card says.
+function PokCardActions({ pastDue }: { pastDue: boolean }) {
+  const [startCardUpdate, { isLoading: openingCardPage }] = useStartPokCardUpdateMutation();
+  const [retryPayment, { isLoading: retrying }] = useRetryPokPaymentMutation();
+  const [confirmRetry, setConfirmRetry] = useState(false);
+  const [cardTabOpen, setCardTabOpen] = useState(false);
+  const dispatch = useAppDispatch();
+  const busy = openingCardPage || retrying;
+
+  // Back from POK's tab: re-read the plan and the studio (the app-wide banner reads the studio).
+  useEffect(() => {
+    if (!cardTabOpen) return;
+    const refresh = () => {
+      dispatch(billingApi.util.invalidateTags(["Subscription"]));
+      dispatch(studiosApi.util.invalidateTags(["Studio"]));
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [cardTabOpen, dispatch]);
+
+  async function handleUpdateCard() {
+    // The tab is opened inside the click (one opened after the request would be blocked as a pop-up), then pointed at
+    // POK's page once the server answers.
+    const tab = window.open("", "_blank");
+    try {
+      const { confirmUrl } = await startCardUpdate().unwrap();
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = confirmUrl;
+        setCardTabOpen(true);
+      } else {
+        // New tabs blocked: this tab goes to POK instead (the owner comes back to Billing by hand).
+        markPokCardUpdateStarted();
+        window.location.href = confirmUrl;
+      }
+    } catch (error) {
+      tab?.close();
+      toast.error(extractErrorMessage(error, "We couldn't open POK's card page. Please try again."));
+    }
+  }
+
+  async function handleRetry() {
+    try {
+      const result = await retryPayment().unwrap();
+      setConfirmRetry(false);
+      if (result.charged) toast.success("The payment went through. Your plan is active again.");
+      else toast.error(`${result.message ?? "The bank declined the payment."} Update your card, then try again.`);
+    } catch (error) {
+      setConfirmRetry(false);
+      toast.error(extractErrorMessage(error, "We couldn't retry the payment. Please try again in a few minutes."));
+    }
+  }
+
+  return (
+    <div className="space-y-2 pt-1" data-testid="pok-card-actions">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Button size="sm" variant={pastDue ? "default" : "outline"} className="gap-1.5" disabled={busy}
+                onClick={() => void handleUpdateCard()}>
+          {openingCardPage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
+          Update card
+          {!openingCardPage && <ExternalLink className="h-3 w-3 opacity-40" />}
+        </Button>
+        {pastDue && (
+          <Button size="sm" variant="outline" className="gap-1.5" disabled={busy} onClick={() => setConfirmRetry(true)}>
+            {retrying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
+            Retry payment
+          </Button>
+        )}
+      </div>
+      {cardTabOpen && (
+        <p role="status" className="text-xs text-muted-foreground">
+          POK's card page opened in a new tab. Save your card there, then come back to this tab
+          {pastDue ? " and retry the payment" : ""}.
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        To cancel, use the link in POK's subscription email: your plan then runs to the end of the period you paid
+        for, and your studio moves to the Free plan. Cancelling in the app is coming soon.
+      </p>
+
+      <AlertDialog open={confirmRetry} onOpenChange={(next) => { if (!retrying) setConfirmRetry(next); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Retry the payment now?</AlertDialogTitle>
+            <AlertDialogDescription>
+              We'll charge the card on file now. This uses one of POK's scheduled retries, so there's one fewer
+              automatic try left. If your card changed, update it first.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={retrying}>Not now</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); void handleRetry(); }} disabled={retrying}>
+              {retrying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Retry payment
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   );
 }
 
@@ -341,13 +453,18 @@ export function BillingPage() {
   }
 
   const cfg           = statusConfig(sub.status);
-  const isCashBilled  = sub.stripeSubscriptionId === null;
+  // W1 S3: billed by card through POK. Neither Stripe nor cash: no Stripe portal, no in-app cancel (S4), no plan
+  // change; "Update card" and "Retry payment" instead.
+  const isPokBilled   = sub.pokBilled === true;
+  const isCashBilled  = sub.stripeSubscriptionId === null && !isPokBilled;
   const currentPrice  = currentPlan ? priceFor(currentPlan, sub.billingInterval) : undefined;
+  const pokPrice      = isPokBilled ? currentPlan?.pokPrices?.find((p) => p.interval === sub.billingInterval) : undefined;
   const isFreePlan    = (currentPrice?.price ?? -1) === 0;
   // Free-plan studios are Active + cash-billed by the existing model, but still need a
   // way to move to a paid plan — canSubscribe therefore also covers "Active on Free".
-  const canSubscribe  = sub.status !== "Active" || isFreePlan;
-  const canChangePlan = sub.status === "Active" && !isCashBilled;
+  // A POK past-due studio keeps its plan while POK retries: it fixes the card, it doesn't buy again.
+  const canSubscribe  = !isPokBilled && (sub.status !== "Active" || isFreePlan);
+  const canChangePlan = sub.status === "Active" && !isCashBilled && !isPokBilled;
 
   return (
     <div className="min-h-screen bg-background">
@@ -446,6 +563,13 @@ export function BillingPage() {
                 {currentPlan && (
                   isFreePlan ? (
                     <p className="text-sm font-medium text-success-text dark:text-green-400">Free</p>
+                  ) : isPokBilled ? (
+                    pokPrice && (
+                      <p className="text-sm font-medium">
+                        {formatCurrency(pokPrice.amount, pokPrice.currency)}
+                        <span className="text-muted-foreground font-normal"> / {sub.billingInterval === "Yearly" ? "year" : "month"} · paid by card</span>
+                      </p>
+                    )
                   ) : (
                     <p className="text-sm font-medium">
                       {formatCurrency(currentPrice?.price ?? 0, currentPlan.currency)}
@@ -459,6 +583,8 @@ export function BillingPage() {
                     <Calendar className="h-3.5 w-3.5 shrink-0" />
                     {sub.cancelAtPeriodEnd
                       ? <span className="text-warning-text dark:text-amber-400">Cancels on {formatDate(sub.currentPeriodEnd)}</span>
+                      : isPokBilled
+                        ? <span>Renews on {formatDate(sub.currentPeriodEnd)}</span>
                       : isCashBilled
                         ? <span>Active until {formatDate(sub.currentPeriodEnd)}</span>
                         : currentPlan
@@ -493,12 +619,28 @@ export function BillingPage() {
               </div>
             )}
 
-            {/* Payment failed warning (PastDue) */}
-            {sub.status === "PastDue" && (
+            {/* Payment failed warning (PastDue). W1 S3: a POK-billed studio keeps working while POK retries. */}
+            {sub.status === "PastDue" && (isPokBilled ? (
+              <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-400 space-y-0.5"
+                   data-testid="pok-past-due">
+                <p className="font-medium">
+                  Your last card payment didn't go through{sub.pastDueSince ? ` (${formatDate(sub.pastDueSince)})` : ""}.
+                </p>
+                <p>
+                  POK tries the card again automatically, and your studio keeps working meanwhile. Update your card or
+                  retry the payment now. If every try fails, your studio moves to the Free plan.
+                </p>
+              </div>
+            ) : (
               <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-400">
                 <p className="font-medium">Your last payment failed.</p>
                 <p>Update your payment method to restore access.</p>
               </div>
+            ))}
+
+            {/* W1 S3: card actions for a plan billed by card through POK (Active or past due). */}
+            {isPokBilled && (sub.status === "Active" || sub.status === "PastDue") && (
+              <PokCardActions pastDue={sub.status === "PastDue"} />
             )}
 
             {/* Cancelled */}
@@ -549,9 +691,26 @@ export function BillingPage() {
           </CardContent>
         </Card>
 
+        {/* W1 S3: cancelled on POK (its email link). The plan runs to the period end, then Free. Undoing it is S4. */}
+        {sub.status === "Active" && sub.cancelAtPeriodEnd && isPokBilled && (
+          <Card className="border-amber-500/20" data-testid="pok-cancelling">
+            <CardContent className="p-5 space-y-2">
+              <p className="text-sm font-medium flex items-center gap-2 text-warning-text dark:text-amber-400">
+                <AlertTriangle className="h-4 w-4" />
+                Subscription ending
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Your plan ends on{" "}
+                <span className="font-medium text-foreground">{formatDate(sub.currentPeriodEnd)}</span>; then your
+                studio moves to the Free plan. You keep everything until then, and you can subscribe again at any time.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Subscription scheduled to cancel at period end (Monthly — set via in-app cancel,
             §2.4; "Keep my plan" reverses it both locally and in Stripe). */}
-        {sub.status === "Active" && sub.cancelAtPeriodEnd && (
+        {sub.status === "Active" && sub.cancelAtPeriodEnd && !isPokBilled && (
           <Card className="border-amber-500/20">
             <CardContent className="p-5 space-y-3">
               <p className="text-sm font-medium flex items-center gap-2 text-warning-text dark:text-amber-400">

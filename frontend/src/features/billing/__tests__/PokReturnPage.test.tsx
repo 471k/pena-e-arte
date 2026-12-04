@@ -10,6 +10,7 @@ import { setupServer } from "msw/node";
 import authReducer from "@/features/auth/authSlice";
 import { billingApi } from "@/features/billing/billingApi";
 import { PokReturnPage } from "@/features/billing/components/PokReturnPage";
+import { markPokCardUpdateStarted, readPokCardUpdateFlag, clearPokCardUpdateFlag } from "@/features/billing/pokCardUpdate";
 
 // W1 S2: the page POK sends the owner back to. It asks the server (never trusting the URL) and polls while pending.
 
@@ -23,7 +24,7 @@ const server = setupServer(
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { server.resetHandlers(); cleanup(); finalizeCalls = 0; });
+afterEach(() => { server.resetHandlers(); cleanup(); finalizeCalls = 0; clearPokCardUpdateFlag(); });
 afterAll(() => server.close());
 
 function renderAt(url: string, props: { pollMs?: number; giveUpMs?: number } = {}) {
@@ -96,6 +97,18 @@ describe("PokReturnPage", () => {
     expect(await screen.findByText(/payment wasn't completed/i)).toBeInTheDocument();
   });
 
+  it("says the plan is already set up when the link is for a subscription the studio already pays on, and stops asking", async () => {
+    server.use(http.post(FINALIZE, () => { finalizeCalls++; return HttpResponse.json({ status: "current", subscription: null }); }));
+    renderAt("/billing/pok-return?subscriptionId=sub-abc", { pollMs: 20 });
+
+    expect(await screen.findByText("Your plan is already set up")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /go to billing/i })).toHaveAttribute("href", "/billing");
+    expect(screen.queryByText(/we're confirming your payment/i)).not.toBeInTheDocument();
+    const calls = finalizeCalls;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(finalizeCalls).toBe(calls);
+  });
+
   it("says it can't find a payment when there is no id", async () => {
     renderAt("/billing/pok-return");
 
@@ -122,5 +135,30 @@ describe("PokReturnPage", () => {
     await user.click(screen.getByRole("button", { name: /try again/i }));
 
     expect(await screen.findByText(/you're all set/i)).toBeInTheDocument();
+  });
+  // ── W1 S3: back from POK's card page (the Billing page set the flag before leaving) ──────────────────────────────
+
+  const SUBSCRIPTION = "http://localhost/api/v1/billing/subscription";
+
+  it.each([
+    ["Active", /your card is updated/i],
+    ["PastDue", /card saved/i],
+  ])("after a card change shows the card outcome from the subscription (%s), never the checkout check", async (status, title) => {
+    server.use(http.get(SUBSCRIPTION, () => HttpResponse.json({ status })));
+    markPokCardUpdateStarted();
+    renderAt("/billing/pok-return?subscriptionId=sub-abc");
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    if (status === "PastDue") expect(screen.getByText(/you can retry the payment from billing/i)).toBeInTheDocument();
+    expect(finalizeCalls).toBe(0);
+    expect(readPokCardUpdateFlag()).toBe(false); // applies to this one return only
+  });
+
+  it("after a card change from the fail URL says the card wasn't changed", async () => {
+    markPokCardUpdateStarted();
+    renderAt("/billing/pok-return?subscriptionId=sub-abc&failed=1");
+
+    expect(await screen.findByText(/your card wasn't changed/i)).toBeInTheDocument();
+    expect(finalizeCalls).toBe(0);
   });
 });

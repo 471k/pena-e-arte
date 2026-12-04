@@ -1,0 +1,298 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Application.Platform.Revenue;
+using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
+
+namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
+
+public enum PokSyncOutcome
+{
+    /// <summary>Nothing to change (POK pending or trialing, or the row already matches POK).</summary>
+    NoChange,
+
+    /// <summary>First activation, through <see cref="PokActivation.ActivateAsync"/>.</summary>
+    Activated,
+
+    /// <summary>POK active and the row already active on it, nothing newer to take.</summary>
+    AlreadyActive,
+
+    /// <summary>A renewal: the paid period moved forward.</summary>
+    PeriodExtended,
+
+    /// <summary>POK now says the subscription ends at the period end (R9).</summary>
+    CancelScheduled,
+
+    /// <summary>Active → PastDue (R3).</summary>
+    PastDue,
+
+    /// <summary>PastDue → Active (R4).</summary>
+    Recovered,
+
+    /// <summary>Terminal POK state on an activated subscription: the studio is on Free now (R6/R8).</summary>
+    DroppedToFree,
+
+    /// <summary>Terminal POK state on a checkout that never activated the studio: POK fields cleared (R7).</summary>
+    PendingCheckoutEnded,
+
+    /// <summary>The studio's stored POK subscription is another one (or the studio is gone): nothing changed.</summary>
+    NotCurrent,
+
+    /// <summary>The stored POK plan row is missing: nothing changed (logged as an error).</summary>
+    PlanRowMissing,
+
+    /// <summary>A state the mapping doesn't cover (logged as a warning): nothing changed.</summary>
+    Unhandled,
+}
+
+/// <summary>Who is applying POK's state. <paramref name="EventId"/> (event-driven calls only) keys the revenue rows
+/// (R10); <paramref name="FailedAt"/> is the failed event's time, used as <see cref="Subscription.PastDueSince"/>.</summary>
+public sealed record PokSyncSource(string Name, string? EventId = null, DateTime? FailedAt = null);
+
+public sealed record PokSyncResult(PokSyncOutcome Outcome, Guid StudioId, Guid? SubscriptionId)
+{
+    public bool StatusChanged => Outcome is PokSyncOutcome.Activated or PokSyncOutcome.PastDue
+        or PokSyncOutcome.Recovered or PokSyncOutcome.DroppedToFree;
+}
+
+/// <summary>
+/// The one method that maps a POK subscription, as POK's GET reports it now, onto the studio's
+/// <see cref="Subscription"/> row (W1 S3, rulings R1–R8). Every path calls it: the event job, the reconciliation job's
+/// stale check, the owner's retry, the admin re-sync. Events can arrive twice and out of order, so the decision is
+/// always made from POK's current state, never from the event that triggered the call.
+/// <para>Runs under <see cref="IAppDbContext.ClaimSubscriptionAsync"/> (row lock) and re-reads the row inside it, so two
+/// callers on one studio serialise and the second sees the first one's commit. Callers must not have the row tracked
+/// (read it with AsNoTracking). First activations go through <see cref="PokActivation.ActivateAsync"/>, unchanged; its
+/// own claim joins this one's transaction.</para>
+/// <para>Platform scope: <see cref="Subscription"/> and <see cref="PokSubscriptionPlan"/> carry no tenant query filter, so
+/// no <c>IgnoreQueryFilters()</c>. Logs ids only (POK ids by prefix).</para>
+/// </summary>
+public class PokSubscriptionSync(
+    IAppDbContext db,
+    ISubscriptionAccessService subscriptionAccess,
+    INotificationService notifications,
+    TimeProvider clock,
+    ILogger<PokSubscriptionSync> logger)
+{
+    public const string Active = "active";
+    public const string PastDueStatus = "past_due";
+    public const string Pending = "pending";
+    public const string Trialing = "trialing";
+    public const string Canceled = "canceled";
+    public const string Unpaid = "unpaid";
+    public const string Expired = "expired";
+
+    public async Task<PokSyncResult> ApplyAsync(Guid studioId, PokSubscriptionInfo pok, PokSyncSource source, CancellationToken ct)
+    {
+        string pokPrefix = PokIds.Prefix(pok.Id);
+        switch (pok.Status)
+        {
+            case Pending:
+                return new PokSyncResult(PokSyncOutcome.NoChange, studioId, null);
+            case Trialing:
+                logger.LogWarning("POK subscription {PokSubscriptionPrefix} of studio {StudioId} is trialing; TattooOS sells no POK trials, nothing changed",
+                    pokPrefix, studioId);
+                return new PokSyncResult(PokSyncOutcome.Unhandled, studioId, null);
+            case Active or PastDueStatus or Canceled or Unpaid or Expired:
+                break;
+            default:
+                logger.LogWarning("POK subscription {PokSubscriptionPrefix} of studio {StudioId} has unknown status {PokStatus}; nothing changed",
+                    pokPrefix, studioId, pok.Status);
+                return new PokSyncResult(PokSyncOutcome.Unhandled, studioId, null);
+        }
+
+        PendingEmail? email = null;
+        PokSyncResult result;
+
+        await using (IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, ct))
+        {
+            Subscription? subscription = await db.Subscriptions
+                .Include(s => s.Studio)
+                .Include(s => s.Plan)
+                .FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
+            if (subscription is null || subscription.PokSubscriptionId != pok.Id)
+            {
+                logger.LogWarning("POK sync skipped for studio {StudioId}: POK subscription {PokSubscriptionPrefix} is not the stored one",
+                    studioId, pokPrefix);
+                return new PokSyncResult(PokSyncOutcome.NotCurrent, studioId, subscription?.Id);
+            }
+
+            PokSubscriptionPlan? plan = subscription.PokSubscriptionPlanId is { } planRowId
+                ? await db.PokSubscriptionPlans.FirstOrDefaultAsync(p => p.Id == planRowId, ct)
+                : null;
+            if (plan is null)
+            {
+                logger.LogError("POK sync skipped for studio {StudioId}: the stored POK plan row is missing", studioId);
+                return new PokSyncResult(PokSyncOutcome.PlanRowMissing, studioId, subscription.Id);
+            }
+
+            DateTime now = clock.GetUtcNow().UtcDateTime;
+            bool activated = IsActivatedOn(subscription, plan, pok);
+            PokSyncOutcome outcome;
+
+            switch (pok.Status)
+            {
+                case Active when !activated:
+                    PokActivationResult activation = await PokActivation.ActivateAsync(db, studioId, pok, clock, source.Name, logger, ct);
+                    outcome = activation.Outcome switch
+                    {
+                        PokActivationOutcome.Activated => PokSyncOutcome.Activated,
+                        PokActivationOutcome.AlreadyActive => PokSyncOutcome.AlreadyActive,
+                        _ => PokSyncOutcome.NotCurrent,
+                    };
+                    break;
+
+                case Active when subscription.Status == SubscriptionStatus.PastDue:
+                    // R4: the failed renewal was paid (POK retry, the owner's retry, or POK's portal).
+                    decimal recoveredMrr = MrrRules.MonthlyEquivalent(subscription);
+                    subscription.Status = SubscriptionStatus.Active;
+                    subscription.PastDueSince = null;
+                    if (pok.CurrentPeriodEnd is { } recoveredEnd && recoveredEnd > subscription.CurrentPeriodEnd)
+                        subscription.CurrentPeriodEnd = recoveredEnd;
+                    email = SyncCancelAtPeriodEnd(subscription, pok);
+                    RevenueEventRecorder.Record(db, subscription, recoveredMrr, recoveredMrr, RevenueEventType.Recovered,
+                        source.Name, LedgerKey(source), now);
+                    outcome = PokSyncOutcome.Recovered;
+                    break;
+
+                case Active:
+                    // Active on this subscription: take a later period (renewal) and POK's period-end cancel flag.
+                    bool extended = pok.CurrentPeriodEnd is { } end && end > subscription.CurrentPeriodEnd;
+                    if (extended)
+                        subscription.CurrentPeriodEnd = pok.CurrentPeriodEnd!.Value;
+                    email = SyncCancelAtPeriodEnd(subscription, pok);
+                    outcome = email is not null ? PokSyncOutcome.CancelScheduled
+                        : extended ? PokSyncOutcome.PeriodExtended
+                        : PokSyncOutcome.AlreadyActive;
+                    break;
+
+                case PastDueStatus when activated && subscription.Status == SubscriptionStatus.Active:
+                    // R3: access is kept for a POK-billed studio (TenantMiddleware, KeepsAccessWhenPastDue).
+                    decimal pastDueMrr = MrrRules.MonthlyEquivalent(subscription);
+                    subscription.Status = SubscriptionStatus.PastDue;
+                    subscription.PastDueSince ??= source.FailedAt ?? now;
+                    email = SyncCancelAtPeriodEnd(subscription, pok);
+                    RevenueEventRecorder.Record(db, subscription, pastDueMrr, pastDueMrr, RevenueEventType.PastDue,
+                        source.Name, LedgerKey(source), now);
+                    outcome = PokSyncOutcome.PastDue;
+                    break;
+
+                case PastDueStatus when activated:
+                    email = SyncCancelAtPeriodEnd(subscription, pok);
+                    outcome = email is not null ? PokSyncOutcome.CancelScheduled : PokSyncOutcome.NoChange;
+                    break;
+
+                case PastDueStatus:
+                    // Paid on POK but never activated here, and the renewal failed: activation needs "active", so wait.
+                    logger.LogWarning("POK subscription {PokSubscriptionPrefix} of studio {StudioId} is past due but never activated here; nothing changed",
+                        pokPrefix, studioId);
+                    outcome = PokSyncOutcome.Unhandled;
+                    break;
+
+                case Canceled or Unpaid or Expired when activated:
+                    // R6 (R8 for expired): POK has stopped billing, so the studio drops to Free at once.
+                    if (pok.Status == Expired)
+                        logger.LogWarning("POK subscription {PokSubscriptionPrefix} of studio {StudioId} expired: fixed-length plans are S5's; treated as cancelled",
+                            pokPrefix, studioId);
+                    Guid freePlanId = await FreePlanState.FindPlanIdAsync(db, ct);
+                    decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
+                    // Recorded before the move, so the churn row names the plan the studio left. Always written: an
+                    // ALL plan has MRR 0 before and after (EUR-only MrrRules until S5) and the churn must still count.
+                    RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+                        source.Name, LedgerKey(source), now, recordWhenUnchanged: true);
+                    FreePlanState.Apply(subscription, freePlanId, now, pokSubscriptionEnded: true);
+                    email = PendingEmail.NowOnFree(pok.Status switch
+                    {
+                        Unpaid => PokFreeDropReason.PaymentsFailed,
+                        Expired => PokFreeDropReason.Ended,
+                        _ => PokFreeDropReason.Cancelled,
+                    });
+                    outcome = PokSyncOutcome.DroppedToFree;
+                    break;
+
+                default:
+                    // R7: a checkout that never activated the studio ended. Forget it; a trial keeps its trial.
+                    subscription.PokSubscriptionId = null;
+                    subscription.PokSubscriptionPlanId = null;
+                    subscription.PokMerchantId = null;
+                    outcome = PokSyncOutcome.PendingCheckoutEnded;
+                    break;
+            }
+
+            await db.SaveChangesAsync(ct); // a no-op when nothing changed (or activation already saved)
+            await claim.CommitAsync(ct);
+
+            result = new PokSyncResult(outcome, studioId, subscription.Id);
+
+            if (result.StatusChanged)
+                await subscriptionAccess.InvalidateCacheAsync(studioId, ct);
+
+            if (email is not null)
+            {
+                // After the commit, so a rolled-back change never sends; once per transition, so a duplicate event
+                // (which finds the row already moved) sends nothing.
+                await SendAsync(subscription, email, now, ct);
+                await db.SaveChangesAsync(ct);
+            }
+        }
+
+        logger.LogInformation("POK sync for studio {StudioId}, subscription {SubscriptionId}, POK subscription {PokSubscriptionPrefix} ({PokStatus}) via {Source}: {Outcome}",
+            studioId, result.SubscriptionId, pokPrefix, pok.Status, source.Name, result.Outcome);
+        return result;
+    }
+
+    /// <summary>
+    /// The row was activated on this POK subscription: it is billed on the stored POK plan row and POK has charged at
+    /// least once. The charge count tells a paid subscription from a checkout that ended unpaid (R6 vs R7), whatever
+    /// the row's own plan says (a cash studio on the same plan and amount must never be dropped by a dead checkout).
+    /// </summary>
+    internal static bool IsActivatedOn(Subscription subscription, PokSubscriptionPlan plan, PokSubscriptionInfo pok) =>
+        subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.PastDue
+        && pok.CyclesCompleted >= 1
+        && IsBilledOn(subscription, plan);
+
+    /// <summary>The row is billed on this POK plan row: same plan, interval, amount and currency.</summary>
+    public static bool IsBilledOn(Subscription subscription, PokSubscriptionPlan plan) =>
+        subscription.PlanId == plan.PlanId
+        && subscription.BillingInterval == plan.BillingInterval
+        && subscription.BilledUnitAmount == plan.Amount
+        && string.Equals(subscription.BilledCurrency, plan.Currency, StringComparison.OrdinalIgnoreCase);
+
+    private static string? LedgerKey(PokSyncSource source) => source.EventId is { } id ? "pok:" + id : null;
+
+    /// <summary>Copies POK's period-end cancel flag; returns the confirmation email when it has just turned on (R9).</summary>
+    private static PendingEmail? SyncCancelAtPeriodEnd(Subscription subscription, PokSubscriptionInfo pok)
+    {
+        bool newlyScheduled = pok.CancelAtPeriodEnd && !subscription.CancelAtPeriodEnd;
+        subscription.CancelAtPeriodEnd = pok.CancelAtPeriodEnd;
+        return newlyScheduled ? PendingEmail.CancelScheduled(pok.CurrentPeriodEnd ?? subscription.CurrentPeriodEnd) : null;
+    }
+
+    private async Task SendAsync(Subscription subscription, PendingEmail email, DateTime now, CancellationToken ct)
+    {
+        Studio studio = subscription.Studio;
+        if (email.EndsOn is { } endsOn)
+        {
+            string planName = subscription.Plan?.Name ?? "current";
+            await PokBillingEmails.SendAsync(db, notifications, studio,
+                PokBillingEmails.CancellationScheduledSubject(planName, endsOn),
+                PokBillingEmails.CancellationScheduledBody(studio.Name, planName, endsOn),
+                now, logger, "cancellation-scheduled", ct);
+        }
+        else
+        {
+            await PokBillingEmails.SendAsync(db, notifications, studio,
+                PokBillingEmails.NowOnFreeSubject,
+                PokBillingEmails.NowOnFreeBody(studio.Name, email.Reason),
+                now, logger, "now-on-free", ct);
+        }
+    }
+
+    private sealed record PendingEmail(DateTime? EndsOn, PokFreeDropReason Reason)
+    {
+        public static PendingEmail CancelScheduled(DateTime endsOn) => new(endsOn, default);
+        public static PendingEmail NowOnFree(PokFreeDropReason reason) => new(null, reason);
+    }
+}

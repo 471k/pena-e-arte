@@ -1,0 +1,256 @@
+import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Provider } from "react-redux";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { configureStore } from "@reduxjs/toolkit";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { toast } from "sonner";
+
+import authReducer from "@/features/auth/authSlice";
+import uiReducer from "@/features/ui/uiSlice";
+import { billingApi } from "@/features/billing/billingApi";
+import { studiosApi } from "@/features/studios/studiosApi";
+import { BillingPage } from "@/features/billing/components/BillingPage";
+import { readPokCardUpdateFlag, clearPokCardUpdateFlag } from "@/features/billing/pokCardUpdate";
+import type { SubscriptionResponse, OwnerPlanResponse } from "@/features/billing/billing.types";
+import type { StudioResponse } from "@/features/studios/studiosApi";
+
+// W1 S3: the Billing page for a plan billed by card through POK: "Update card" (Active or past due), "Retry payment"
+// (past due, after a confirmation that it uses one of POK's tries), the cancelling state, and no Stripe-only actions.
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const API = "http://localhost/api/v1";
+
+const PLAN: OwnerPlanResponse = {
+  id: "plan-solo", name: "Solo", yearlyDiscountPercent: 17, currency: "EUR",
+  yearlySavingAmount: null, yearlyMonthsFree: null, allowBrandingRemoval: false,
+  maxArtists: 1, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: null, maxStorageGb: null, maxLocations: null,
+  allowApiAccess: false, prioritySupport: false, allowMarketingCampaigns: false,
+  prices: [{ id: "price-solo-m", interval: "Monthly", price: 22, isActive: true, isPurchasable: true }],
+  pokPrices: [{ interval: "Monthly", amount: 2000, currency: "ALL" }],
+};
+
+const STUDIO = {
+  id: "stud-0001", name: "Ink Soul", slug: "ink-soul", city: "Tirana", latitude: 41.3, longitude: 19.8,
+  showPlatformBranding: true, allowBrandingRemoval: false, allowApiAccess: false,
+  trialExpiresAt: null, createdAt: "2026-01-01T00:00:00Z", isActive: true, slugLockedAt: null,
+  phoneNumber: null, instagramHandle: null, nipt: null, isSolo: true, isPublished: true, timezone: "Europe/Tirane",
+  addressLine1: null, addressLine2: null, postalCode: null, countryCode: "AL", currency: "ALL", currencyLocked: true,
+} as unknown as StudioResponse;
+
+const POK_ACTIVE: SubscriptionResponse = {
+  id: "sub-0001", studioId: "stud-0001", planId: "plan-solo", billingInterval: "Monthly",
+  pendingPlanId: null, pendingBillingInterval: null, status: "Active", trialExpiresAt: null,
+  currentPeriodEnd: "2027-01-03T11:00:00Z", gracePeriodEnd: "2026-12-10T00:00:00Z",
+  stripeSubscriptionId: null, cancelAtPeriodEnd: false,
+  billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: "active", pastDueSince: null, pokBilled: true,
+};
+const POK_PAST_DUE: SubscriptionResponse = {
+  ...POK_ACTIVE, status: "PastDue", pokSubscriptionState: "past_due", pastDueSince: "2026-12-02T09:00:00Z",
+};
+
+let subscription: SubscriptionResponse = POK_ACTIVE;
+const server = setupServer(
+  http.get(`${API}/billing/subscription`, () => HttpResponse.json(subscription)),
+  http.get(`${API}/billing/plans`, () => HttpResponse.json([PLAN])),
+  http.get(`${API}/studios/me`, () => HttpResponse.json(STUDIO)),
+  http.get(`${API}/billing/usage`, () => HttpResponse.json(null)),
+);
+
+Object.defineProperty(window, "location", { value: { href: "", assign: vi.fn() }, writable: true });
+
+// "Update card" opens a blank tab inside the click, then points it at POK's page. A fake tab records where it went.
+interface FakeTab { opener: unknown; location: { href: string }; close: ReturnType<typeof vi.fn> }
+function fakeTab(): FakeTab { return { opener: window, location: { href: "" }, close: vi.fn() }; }
+const openSpy = vi.spyOn(window, "open");
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => {
+  server.resetHandlers(); cleanup(); vi.clearAllMocks();
+  subscription = POK_ACTIVE; window.location.href = ""; clearPokCardUpdateFlag();
+});
+afterAll(() => server.close());
+
+function renderPage() {
+  const store = configureStore({
+    reducer: {
+      auth: authReducer, ui: uiReducer,
+      [billingApi.reducerPath]: billingApi.reducer, [studiosApi.reducerPath]: studiosApi.reducer,
+    },
+    middleware: (gd) => gd().concat(billingApi.middleware, studiosApi.middleware),
+    preloadedState: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      auth: { user: { id: "u3", email: "owner@ink.test" }, token: "t", tenantId: "t1", role: "owner", pendingReferralCode: null, impersonation: null } as any,
+    },
+  });
+  render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={["/billing"]}>
+        <Routes>
+          <Route path="/billing" element={<BillingPage />} />
+          <Route path="/billing/subscribe" element={<div data-testid="subscribe-page" />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
+  it("offers Update card and none of the Stripe or cash actions", async () => {
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: /update card/i })).toBeEnabled();
+    expect(screen.getByText(/paid by card/i)).toBeInTheDocument();
+    expect(screen.getByText(/renews on/i)).toBeInTheDocument();
+    expect(screen.getByText(/use the link in POK's subscription email/i)).toBeInTheDocument();
+    for (const name of [/manage billing/i, /change plan/i, /cancel plan/i, /retry payment/i, /switch to card billing/i, /upgrade|subscribe|reactivate/i]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText(/cash-billed subscription/i)).not.toBeInTheDocument();
+  });
+
+  it("Update card opens POK's card page in a new tab and keeps Billing here", async () => {
+    let posted = false;
+    server.use(http.post(`${API}/billing/subscription/pok-card`, () => {
+      posted = true;
+      return HttpResponse.json({ confirmUrl: "https://pay-staging.pokpay.io/card/abc" });
+    }));
+    const tab = fakeTab();
+    openSpy.mockReturnValue(tab as unknown as Window);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /update card/i }));
+
+    await waitFor(() => expect(tab.location.href).toBe("https://pay-staging.pokpay.io/card/abc"));
+    expect(openSpy).toHaveBeenCalledWith("", "_blank");
+    expect(tab.opener).toBeNull();
+    expect(posted).toBe(true);
+    expect(window.location.href).toBe("");
+    expect(await screen.findByRole("status")).toHaveTextContent(/opened in a new tab/i);
+  });
+
+  it("coming back to the tab re-reads the plan, so a saved card shows without a reload", async () => {
+    server.use(http.post(`${API}/billing/subscription/pok-card`, () =>
+      HttpResponse.json({ confirmUrl: "https://pay-staging.pokpay.io/card/abc" })));
+    let reads = 0;
+    server.use(http.get(`${API}/billing/subscription`, () => { reads++; return HttpResponse.json(subscription); }));
+    openSpy.mockReturnValue(fakeTab() as unknown as Window);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: /update card/i }));
+    await screen.findByRole("status");
+    const before = reads;
+
+    window.dispatchEvent(new Event("focus"));
+
+    await waitFor(() => expect(reads).toBeGreaterThan(before));
+  });
+
+  it("with new tabs blocked, this tab goes to POK's card page and marks the return as a card change", async () => {
+    server.use(http.post(`${API}/billing/subscription/pok-card`, () =>
+      HttpResponse.json({ confirmUrl: "https://pay-staging.pokpay.io/card/abc" })));
+    openSpy.mockReturnValue(null);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /update card/i }));
+
+    await waitFor(() => expect(window.location.href).toBe("https://pay-staging.pokpay.io/card/abc"));
+    expect(readPokCardUpdateFlag()).toBe(true);
+  });
+
+  it("a refused card change shows the server's reason, closes the blank tab and stays on the page", async () => {
+    server.use(http.post(`${API}/billing/subscription/pok-card`, () =>
+      HttpResponse.json({ message: "Your plan isn't paid by card through POK." }, { status: 409 })));
+    const tab = fakeTab();
+    openSpy.mockReturnValue(tab as unknown as Window);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /update card/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Your plan isn't paid by card through POK."));
+    expect(tab.close).toHaveBeenCalled();
+    expect(window.location.href).toBe("");
+    expect(readPokCardUpdateFlag()).toBe(false);
+  });
+
+  it("past due: says the studio keeps working, offers Update card and Retry payment, and no Reactivate", async () => {
+    subscription = POK_PAST_DUE;
+    renderPage();
+
+    expect(await screen.findByTestId("pok-past-due")).toHaveTextContent(/your studio keeps working meanwhile/i);
+    expect(screen.getByTestId("pok-past-due")).toHaveTextContent(/moves to the Free plan/i);
+    expect(screen.getByRole("button", { name: /update card/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /retry payment/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /reactivate/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/update your payment method to restore access/i)).not.toBeInTheDocument();
+  });
+
+  it("Retry payment asks first, saying it uses one of POK's tries, then charges and confirms", async () => {
+    subscription = POK_PAST_DUE;
+    let retried = 0;
+    server.use(http.post(`${API}/billing/subscription/pok-retry`, () => {
+      retried++;
+      return HttpResponse.json({ charged: true, status: "Active", message: null });
+    }));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /retry payment/i }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/uses one of POK's scheduled retries/i);
+    expect(retried).toBe(0);
+
+    await userEvent.click(screen.getAllByRole("button", { name: /retry payment/i }).at(-1)!);
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The payment went through. Your plan is active again."));
+    expect(retried).toBe(1);
+  });
+
+  it("a paid retry re-reads the studio too, so the app-wide past-due banner goes away", async () => {
+    subscription = POK_PAST_DUE;
+    let studioReads = 0;
+    server.use(
+      http.post(`${API}/billing/subscription/pok-retry`, () => HttpResponse.json({ charged: true, status: "Active", message: null })),
+      http.get(`${API}/studios/me`, () => { studioReads++; return HttpResponse.json(STUDIO); }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: /retry payment/i }));
+    await screen.findByRole("alertdialog");
+    await waitFor(() => expect(studioReads).toBeGreaterThan(0));
+    const before = studioReads;
+
+    await userEvent.click(screen.getAllByRole("button", { name: /retry payment/i }).at(-1)!);
+
+    await waitFor(() => expect(studioReads).toBeGreaterThan(before));
+  });
+
+  it("a declined retry shows the fixed sentence, never the bank's reason", async () => {
+    subscription = POK_PAST_DUE;
+    server.use(http.post(`${API}/billing/subscription/pok-retry`, () =>
+      HttpResponse.json({ charged: false, status: "PastDue", message: "The bank declined the payment." })));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /retry payment/i }));
+    await userEvent.click((await screen.findAllByRole("button", { name: /retry payment/i })).at(-1)!);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      "The bank declined the payment. Update your card, then try again."));
+  });
+
+  it("cancelling: the plan ends on its date, then Free, with no Stripe Keep my plan", async () => {
+    subscription = { ...POK_ACTIVE, cancelAtPeriodEnd: true, pokSubscriptionState: "cancelling" };
+    renderPage();
+
+    expect(await screen.findByTestId("pok-cancelling")).toHaveTextContent(/your plan ends on 3 Jan 2027; then your studio moves to the Free plan/i);
+    expect(screen.queryByRole("button", { name: /keep my plan/i })).not.toBeInTheDocument();
+  });
+
+  it("a cash studio with a card switch waiting keeps its cash card (S2), not the POK actions", async () => {
+    subscription = { ...POK_ACTIVE, pokBilled: false, pokSubscriptionState: "active" };
+    renderPage();
+
+    expect(await screen.findByText(/cash-billed subscription/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /update card/i })).not.toBeInTheDocument();
+  });
+});

@@ -57,7 +57,15 @@ public class SubscriptionAccessService(
         SubscriptionSnapshot? snapshot = await db.Subscriptions
             .AsNoTracking()
             .Where(s => s.StudioId == studioId)
-            .Select(s => new SubscriptionSnapshot(s.Status, s.TrialExpiresAt, s.GracePeriodEnd))
+            // KeepsAccessWhenPastDue: billed on the stored POK plan row (PokSubscriptionStates.KeepsAccessWhenPastDue,
+            // in SQL). Currency compared lowercased: activation stores it lowercase, plan rows hold it uppercase.
+            .Select(s => new SubscriptionSnapshot(s.Status, s.TrialExpiresAt, s.GracePeriodEnd,
+                s.PokSubscriptionId != null && s.BilledCurrency != null
+                && db.PokSubscriptionPlans.Any(p => p.Id == s.PokSubscriptionPlanId
+                    && p.PlanId == s.PlanId
+                    && p.BillingInterval == s.BillingInterval
+                    && p.Amount == s.BilledUnitAmount
+                    && p.Currency.ToLower() == s.BilledCurrency.ToLower())))
             .FirstOrDefaultAsync(ct);
 
         // Null (missing row = data corruption) is never cached so the 402 fires on every

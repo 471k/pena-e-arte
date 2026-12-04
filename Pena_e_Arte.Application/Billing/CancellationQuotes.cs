@@ -26,12 +26,13 @@ public static class CancellationQuotes
     public static bool HasRefundFormula(Subscription subscription) =>
         subscription.BillingInterval == BillingInterval.Yearly && subscription.StripeSubscriptionId is not null;
 
-    /// <summary>The invoice a yearly refund is computed from: the latest paid one. Null when no formula applies.</summary>
+    /// <summary>The invoice a yearly refund is computed from: the latest paid Stripe one. Null when no formula applies.
+    /// POK charge rows (W1 S3, no Stripe invoice) are never quoted here: POK refund quotes are S4's.</summary>
     public static Task<SubscriptionInvoicePayment?> LatestInvoiceAsync(
         IAppDbContext db, Subscription subscription, CancellationToken ct) =>
         HasRefundFormula(subscription)
             ? db.SubscriptionInvoicePayments
-                .Where(p => p.SubscriptionId == subscription.Id)
+                .Where(p => p.SubscriptionId == subscription.Id && p.StripeInvoiceId != null)
                 .OrderByDescending(p => p.PaidAt)
                 .FirstOrDefaultAsync(ct)
             : Task.FromResult<SubscriptionInvoicePayment?>(null);

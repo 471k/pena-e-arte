@@ -11,9 +11,13 @@ using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -29,6 +33,7 @@ using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
@@ -38,8 +43,10 @@ namespace Pena_e_Arte.IntegrationTests.Endpoints;
 
 /// <summary>
 /// W1 S2 through the real pipeline and MySQL: provisioning is admin-only, checkout stores the three POK fields without
-/// touching Status, the return page and the webhook job activate a studio once even when they race, and events of
-/// other types stay unprocessed. POK itself is a substitute (the live check is the local end-to-end run, §9).
+/// touching Status, the return page and the webhook job activate a studio once even when they race. W1 S3: a terminated
+/// subscription drops the studio to Free (churn, cache evicted, next request passes), the event job and the owner's
+/// retry racing record Recovered once, and the admin re-sync is admin-only. POK itself is a substitute (the live check
+/// is the local end-to-end run, §9).
 /// </summary>
 [Collection("Database")]
 public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
@@ -137,7 +144,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
 
         FinalizePokCheckoutHandler finalize = new(finalizeDb, ownerTenant, _pok, Settings(), TimeProvider.System,
             NullLogger<FinalizePokCheckoutHandler>.Instance);
-        ProcessPokSubscriptionEventHandler job = new(jobDb, _pok, TimeProvider.System, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+        ProcessPokSubscriptionEventHandler job = EventHandler(jobDb);
 
         Task<PokCheckoutStatusResponse> returnPage = Task.Run(() => finalize.Handle(new FinalizePokCheckoutCommand("poksub-race-1"), default));
         Task webhook = Task.Run(() => job.Handle(new ProcessPokSubscriptionEventCommand(eventId), default));
@@ -153,24 +160,180 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         (await ctx.PokSubscriptionEvents.SingleAsync(e => e.Id == eventId)).ProcessedAt.Should().NotBeNull();
     }
 
+    // ---- W1 S3 -------------------------------------------------------------------------------------------------------
+
     [Fact]
-    public async Task Stored_events_of_other_types_keep_ProcessedAt_null()
+    public async Task Terminated_on_an_active_studio_moves_it_to_Free_records_churn_evicts_the_cache_and_the_next_request_passes()
     {
         await EnsureCorePlansAsync();
-        await SeedStudioAsync("ALL", pokSubscriptionId: "poksub-other-1");
-        Guid failed = await StoreEventAsync("poksub-other-1", "subscription.payment_failed", "past_due");
-        Guid terminated = await StoreEventAsync("poksub-other-1", "subscription.terminated", "canceled");
+        Guid freePlanId = await FreePlanSeed.EnsureAsync(fixture);
+        (Guid studioId, PokSubscriptionPlan plan) = await SeedActiveStudioAsync("poksub-end-1");
+        Guid eventId = await StoreEventAsync("poksub-end-1", ProcessPokSubscriptionEventHandler.TerminatedEvent, "canceled");
+        _pok.GetSubscriptionAsync(_merchant, "poksub-end-1", Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-end-1", "canceled", null, cycles: 1));
 
-        foreach (Guid id in new[] { failed, terminated })
+        MemoryDistributedCache cache = new(Options.Create(new MemoryDistributedCacheOptions()));
+        await using AppDbContext accessDb = fixture.CreateDbContext(Guid.Empty);
+        SubscriptionAccessService access = new(accessDb, cache, NullLogger<SubscriptionAccessService>.Instance);
+        (await access.GetSnapshotAsync(studioId)).Should().NotBeNull(); // primes the cache with the paid snapshot
+        string cacheKey = SubscriptionAccessService.CacheKeyPrefix + studioId;
+        (await cache.GetAsync(cacheKey)).Should().NotBeNull();
+
+        await using (AppDbContext jobDb = fixture.CreateDbContext(Guid.Empty))
         {
-            await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-            await new ProcessPokSubscriptionEventHandler(db, _pok, TimeProvider.System, NullLogger<ProcessPokSubscriptionEventHandler>.Instance)
-                .Handle(new ProcessPokSubscriptionEventCommand(id), default);
+            await EventHandler(jobDb, access).Handle(new ProcessPokSubscriptionEventCommand(eventId), default);
         }
 
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
-        (await ctx.PokSubscriptionEvents.Where(e => e.Id == failed || e.Id == terminated).AllAsync(e => e.ProcessedAt == null)).Should().BeTrue();
-        await _pok.DidNotReceiveWithAnyArgs().GetSubscriptionAsync(default!, default!, default);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.PlanId.Should().Be(freePlanId);
+        sub.Status.Should().Be(SubscriptionStatus.Active);
+        sub.PokSubscriptionId.Should().BeNull();
+        SubscriptionRevenueEvent churn = await ctx.SubscriptionRevenueEvents.SingleAsync(e => e.SubscriptionId == sub.Id);
+        churn.Type.Should().Be(RevenueEventType.Churn);
+        churn.PlanId.Should().Be(plan.PlanId);
+        (await ctx.PokSubscriptionEvents.SingleAsync(e => e.Id == eventId)).ProcessedAt.Should().NotBeNull();
+        (await cache.GetAsync(cacheKey)).Should().BeNull("the drop must evict the cached paid snapshot");
+
+        accessDb.ChangeTracker.Clear();
+        DefaultHttpContext request = new();
+        request.Request.Path = "/api/v1/appointments";
+        request.Request.Method = "POST";
+        request.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("tenant_id", studioId.ToString())], "test"));
+        CurrentTenantService tenant = new();
+        bool passed = false;
+        await new TenantMiddleware(_ => { passed = true; return Task.CompletedTask; })
+            .InvokeAsync(request, tenant, access, accessDb);
+        passed.Should().BeTrue("a studio on Free is not blocked");
+    }
+
+    // D16 (rulings §2): what TenantMiddleware reads. Billed on the stored POK plan row keeps access while past due, even
+    // with a Stripe id left over from an ended Stripe subscription (nothing clears it). A row Stripe still bills (a
+    // different price) that only opened a POK checkout keeps Stripe's 402.
+    [Theory]
+    [InlineData(null, 0, true)]
+    [InlineData("sub_stripe_ended_long_ago", 0, true)]
+    [InlineData("sub_stripe_still_billing", 3, false)]
+    public async Task The_access_snapshot_keeps_access_when_past_due_and_billed_on_the_POK_plan(
+        string? stripeSubscriptionId, int billedAmountDelta, bool keepsAccess)
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, _) = await SeedActiveStudioAsync($"poksub-snap-{Guid.NewGuid():N}"[..20], pastDue: true);
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            Subscription sub = await seed.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+            sub.StripeSubscriptionId = stripeSubscriptionId;
+            sub.BilledUnitAmount += billedAmountDelta;
+            await seed.SaveChangesAsync();
+        }
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        SubscriptionAccessService access = new(
+            db, new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())), NullLogger<SubscriptionAccessService>.Instance);
+        SubscriptionSnapshot? snapshot = await access.GetSnapshotAsync(studioId);
+
+        snapshot!.Status.Should().Be(SubscriptionStatus.PastDue);
+        snapshot.KeepsAccessWhenPastDue.Should().Be(keepsAccess);
+
+        DefaultHttpContext request = new();
+        request.Request.Path = "/api/v1/appointments";
+        request.Request.Method = "POST";
+        request.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("tenant_id", studioId.ToString())], "test"));
+        bool passed = false;
+        Func<Task> write = () => new TenantMiddleware(_ => { passed = true; return Task.CompletedTask; })
+            .InvokeAsync(request, new CurrentTenantService(), access, db);
+        if (keepsAccess)
+        {
+            await write.Should().NotThrowAsync();
+            passed.Should().BeTrue();
+        }
+        else
+        {
+            await write.Should().ThrowAsync<SubscriptionRequiredException>(); // the exception handler answers it with 402
+            passed.Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task The_event_job_and_the_owners_retry_racing_record_Recovered_once()
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, _) = await SeedActiveStudioAsync("poksub-retry-1", pastDue: true);
+        Guid eventId = await StoreEventAsync("poksub-retry-1", ProcessPokSubscriptionEventHandler.ChargedEvent);
+        PokSubscriptionInfo active = PokSub("poksub-retry-1", "active", null, cycles: 2);
+        _pok.GetSubscriptionAsync(_merchant, "poksub-retry-1", Arg.Any<CancellationToken>()).Returns(active);
+        _pok.RetryChargeAsync(_merchant, "poksub-retry-1", Arg.Any<CancellationToken>())
+            .Returns(new PokRetryChargeResult(active, Charged: true, FailureReason: null));
+
+        WriteRendezvous rendezvous = new("INSERT INTO `subscription_revenue_events`", RendezvousTimeout);
+        CurrentTenantService ownerTenant = new();
+        ownerTenant.SetTenant(studioId);
+        await using AppDbContext retryDb = Context(ownerTenant, rendezvous);
+        await using AppDbContext jobDb = Context(new CurrentTenantService(), rendezvous);
+        RetryPokPaymentHandler retry = new(retryDb, ownerTenant, _pok, Settings(), Sync(retryDb), NullLogger<RetryPokPaymentHandler>.Instance);
+
+        Task<PokRetryPaymentResponse> owner = Task.Run(() => retry.Handle(new RetryPokPaymentCommand(), default));
+        Task webhook = Task.Run(() => EventHandler(jobDb).Handle(new ProcessPokSubscriptionEventCommand(eventId), default));
+        await Task.WhenAll(owner, webhook);
+
+        (await owner).Status.Should().Be("Active");
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.Status.Should().Be(SubscriptionStatus.Active);
+        sub.PastDueSince.Should().BeNull();
+        (await ctx.SubscriptionRevenueEvents.CountAsync(e => e.SubscriptionId == sub.Id && e.Type == RevenueEventType.Recovered))
+            .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task An_owner_cannot_resync_a_POK_subscription_and_an_admin_can()
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, _) = await SeedActiveStudioAsync("poksub-sync-1");
+        _pok.GetSubscriptionAsync(_merchant, "poksub-sync-1", Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-sync-1", "active", null, cycles: 1));
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string url = $"/api/v1/platform/subscriptions/{studioId}/pok-sync";
+
+        HttpResponseMessage asOwner = await Send(client, HttpMethod.Post, url, BuildToken(studioId, "owner"));
+        HttpResponseMessage asAdmin = await Send(client, HttpMethod.Post, url, BuildToken(null, "admin"));
+
+        asOwner.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        asAdmin.StatusCode.Should().Be(HttpStatusCode.OK, await asAdmin.Content.ReadAsStringAsync());
+        PokResyncResponse? body = await asAdmin.Content.ReadFromJsonAsync<PokResyncResponse>();
+        body!.PokStatus.Should().Be("active");
+        body.PokSubscriptionPrefix.Should().Be(PokIds.Prefix("poksub-sync-1"));
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        (await ctx.AuditLogEntries.CountAsync(a => a.Action == Domain.Constants.AuditActions.SubscriptionPokResynced && a.StudioId == studioId))
+            .Should().Be(1);
+    }
+
+    private ProcessPokSubscriptionEventHandler EventHandler(AppDbContext db, ISubscriptionAccessService? access = null) => new(
+        db, _pok, Sync(db, access),
+        Substitute.For<INotificationService>(), TimeProvider.System, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+
+    private static PokSubscriptionSync Sync(AppDbContext db, ISubscriptionAccessService? access = null) => new(
+        db, access ?? Substitute.For<ISubscriptionAccessService>(), Substitute.For<INotificationService>(),
+        TimeProvider.System, NullLogger<PokSubscriptionSync>.Instance);
+
+    /// <summary>A studio paying Solo monthly EUR 22 by card through POK (activated: S2 ran), optionally past due.</summary>
+    private async Task<(Guid StudioId, PokSubscriptionPlan Plan)> SeedActiveStudioAsync(string pokSubscriptionId, bool pastDue = false)
+    {
+        (Guid studioId, PokSubscriptionPlan plan) = await SeedStudioAsync("EUR", pokSubscriptionId);
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.Status = pastDue ? SubscriptionStatus.PastDue : SubscriptionStatus.Active;
+        sub.PastDueSince = pastDue ? DateTime.UtcNow.AddDays(-1) : null;
+        sub.PlanId = plan.PlanId;
+        sub.BillingInterval = BillingInterval.Monthly;
+        sub.BilledUnitAmount = plan.Amount;
+        sub.BilledQuantity = 1;
+        sub.BilledCurrency = "eur";
+        sub.TrialExpiresAt = null;
+        sub.CurrentPeriodEnd = DateTime.UtcNow.AddDays(10);
+        await ctx.SaveChangesAsync();
+        return (studioId, plan);
     }
 
     // ---- seed --------------------------------------------------------------------------------------------------------
@@ -311,6 +474,8 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
                     services.AddSingleton(Settings());
                     services.AddSingleton(TimeProvider.System);
                     services.AddSingleton(Substitute.For<IJobScheduler>());
+                    services.AddSingleton(Substitute.For<INotificationService>());
+                    services.AddScoped<PokSubscriptionSync>();
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));

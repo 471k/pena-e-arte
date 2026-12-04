@@ -84,6 +84,8 @@ export const AUDIT_ACTIONS = {
   referralCodeDeleted:      "ReferralCode.Deleted",
   industryReportTriggered:  "Platform.IndustryReportTriggered",
   pokPlansProvisioned:      "Platform.PokPlansProvisioned",
+  pokSubscriptionResynced:  "Subscription.PokResynced",
+  pokCancellationScheduled: "Subscription.CancellationScheduledOnPok",
   supportSessionStarted:    "ImpersonationSession.Started",
   supportSessionEnded:      "ImpersonationSession.Ended",
   feedbackStatusUpdated:    "Feedback.StatusUpdated",

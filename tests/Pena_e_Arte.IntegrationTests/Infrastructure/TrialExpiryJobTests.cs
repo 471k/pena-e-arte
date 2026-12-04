@@ -13,7 +13,7 @@ public class TrialExpiryJobTests(DatabaseFixture fixture)
 {
     private readonly ListLogger<TrialExpiryJob> _logger = new();
 
-    private TrialExpiryJob CreateSut(AppDbContext db) => new(db, TimeProvider.System, _logger);
+    private TrialExpiryJob CreateSut(AppDbContext db) => new(db, TimeProvider.System, BillingModes.Stripe(), _logger);
 
     [Fact]
     public async Task ExecuteAsync_TrialingSubscription_TransitionsToGracePeriod()
@@ -112,6 +112,26 @@ public class TrialExpiryJobTests(DatabaseFixture fixture)
         sub!.Status.Should().Be(SubscriptionStatus.GracePeriod);
         _logger.Messages(LogLevel.Information).Should().ContainSingle()
             .Which.Should().Be($"TrialExpiryJob {studioId}: trial ended, no trial end stored, moved to GracePeriod");
+    }
+
+    // W1 S3 R14: in Pok mode a trial ends on Free (no grace period, no card on file to fall back to).
+    [Fact]
+    public async Task ExecuteAsync_PokMode_TrialEnds_MovesTheStudioToFree()
+    {
+        Guid freePlanId = await FreePlanSeed.EnsureAsync(fixture);
+        Guid studioId = await SeedSubscription(SubscriptionStatus.Trialing);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await new TrialExpiryJob(db, TimeProvider.System, BillingModes.Pok(), _logger).ExecuteAsync(studioId);
+
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await verify.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.Status.Should().Be(SubscriptionStatus.Active);
+        sub.PlanId.Should().Be(freePlanId);
+        sub.TrialExpiresAt.Should().BeNull();
+        sub.BilledUnitAmount.Should().Be(0m);
+        _logger.Messages(LogLevel.Information).Should().ContainSingle()
+            .Which.Should().Be($"TrialExpiryJob {studioId}: trial ended, moved to Free (Pok mode)");
     }
 
     private Task<Guid> SeedSubscription(SubscriptionStatus status) =>

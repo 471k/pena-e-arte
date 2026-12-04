@@ -79,6 +79,10 @@ public class CreatePokSubscriptionCheckoutHandler(
         // 3. A live Stripe subscription changes plan instead (S4).
         if (subscription is { Status: SubscriptionStatus.Active, StripeSubscriptionId: not null })
             throw new BusinessRuleViolationException("Your studio already has a card subscription. Use change plan instead.");
+        // W1 S3 rulings §2: Stripe is still retrying a past-due card, so a POK checkout could charge twice.
+        if (subscription is { Status: SubscriptionStatus.PastDue, StripeSubscriptionId: not null })
+            throw new BusinessRuleViolationException(
+                "Your card payment through our previous provider is still being retried, so paying here could charge you twice. Try again once those retries have ended, or contact support.");
 
         // 4. A paid period still running. Free (amount 0) passes: upgrading from Free is the normal case. A stored
         // POK id alone means nothing (a pending checkout stores it too), so the paid period is the marker: an

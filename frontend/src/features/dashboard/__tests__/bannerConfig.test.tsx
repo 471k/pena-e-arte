@@ -21,6 +21,8 @@ function sub(status: SubscriptionResponse["status"]): SubscriptionResponse {
     billingProvider:        "Stripe",
     pokCurrency:            null,
     pokSubscriptionState:   null,
+    pastDueSince:           null,
+    pokBilled:              false,
   };
 }
 

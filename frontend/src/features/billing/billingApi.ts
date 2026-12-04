@@ -1,6 +1,7 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
-import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
+import { studiosApi } from "@/features/studios/studiosApi";
+import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
 
 export interface PlanPriceRequest {
   interval:       string;
@@ -110,9 +111,34 @@ export const billingApi = createApi({
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
-          if (data.status === "active") dispatch(billingApi.util.invalidateTags(["Subscription"]));
+          if (data.status === "active") {
+            dispatch(billingApi.util.invalidateTags(["Subscription"]));
+            // The app-wide banner reads the studio (subscriptionStatus), a separate API slice.
+            dispatch(studiosApi.util.invalidateTags(["Studio"]));
+          }
         } catch {
           // The page shows the error state; nothing to refresh.
+        }
+      },
+    }),
+    // W1 S3: POK's own page to change the card (the client never builds the URL). No tag: nothing changes until POK
+    // confirms, and the Billing page refetches when the owner comes back.
+    startPokCardUpdate: builder.mutation<PokCardUpdateResponse, void>({
+      query: () => ({ url: "billing/subscription/pok-card", method: "POST" }),
+    }),
+    // Charges a past-due POK subscription now (uses one of POK's scheduled tries). A paid retry makes the studio
+    // Active in the same request, so the subscription is re-read either way.
+    retryPokPayment: builder.mutation<PokRetryPaymentResponse, void>({
+      query: () => ({ url: "billing/subscription/pok-retry", method: "POST" }),
+      invalidatesTags: ["Subscription"],
+      // The past-due banner at the top reads the studio record (another API slice): refresh it too, or it stays up
+      // after a paid retry until the page is reloaded (seen in the 4 Dec staging run).
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(studiosApi.util.invalidateTags(["Studio"]));
+        } catch {
+          // The Billing page shows the error; nothing changed.
         }
       },
     }),
@@ -162,6 +188,8 @@ export const {
   useKeepSubscriptionMutation,
   useCreatePortalSessionMutation,
   useCreatePokCheckoutMutation,
+  useStartPokCardUpdateMutation,
+  useRetryPokPaymentMutation,
   useFinalizePokCheckoutQuery,
   useGetPokPlansQuery,
   useProvisionPokPlansMutation,

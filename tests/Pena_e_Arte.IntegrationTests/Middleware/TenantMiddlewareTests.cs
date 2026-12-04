@@ -282,6 +282,39 @@ public class TenantMiddlewareTests
         await act.Should().ThrowAsync<SubscriptionRequiredException>();
     }
 
+    // W1 S3 (D16): a POK-billed studio keeps full access while POK retries; Stripe past due keeps the 402 above.
+    [Theory]
+    [InlineData("POST")]
+    [InlineData("PUT")]
+    [InlineData("DELETE")]
+    [InlineData("GET")]
+    public async Task InvokeAsync_PokBilledPastDue_PassesEveryRequestIncludingWrites(string method)
+    {
+        _subscriptions
+            .GetSnapshotAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<SubscriptionSnapshot?>(new SubscriptionSnapshot(
+                SubscriptionStatus.PastDue, null, DateTime.UtcNow.AddDays(-23), KeepsAccessWhenPastDue: true)));
+        DefaultHttpContext context = ContextWithTenant(_studioId, "/api/v1/appointments", method);
+        bool nextCalled = false;
+
+        await CreateSut(_ => { nextCalled = true; return Task.CompletedTask; })
+            .InvokeAsync(context, _tenant, _subscriptions, _db);
+
+        nextCalled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task InvokeAsync_StripePastDue_WriteStillBlocked()
+    {
+        SetupSnapshot(SubscriptionStatus.PastDue, DateTime.UtcNow.AddDays(-30), DateTime.UtcNow.AddDays(-23));
+        DefaultHttpContext context = ContextWithTenant(_studioId, "/api/v1/appointments", "POST");
+
+        Func<Task> act = () => CreateSut(_ => Task.CompletedTask)
+            .InvokeAsync(context, _tenant, _subscriptions, _db);
+
+        await act.Should().ThrowAsync<SubscriptionRequiredException>().WithMessage("*overdue*");
+    }
+
     [Fact]
     public async Task InvokeAsync_GracePeriodExpired_BlocksReadRequest()
     {

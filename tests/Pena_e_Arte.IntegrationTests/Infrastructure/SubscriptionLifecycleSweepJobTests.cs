@@ -239,20 +239,20 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         SubscriptionLifecycleSweepJob sweep = new(db, new TestClock(at),
-            Options.Create(new SubscriptionLifecycleSweepOptions { Mode = mode }), _sweepLogger);
+            Options.Create(new SubscriptionLifecycleSweepOptions { Mode = mode }), BillingModes.Stripe(), _sweepLogger);
         await sweep.RunAsync();
     }
 
     private async Task RunTrialExpiryJobAsync(Guid studioId, DateTime at)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        await new TrialExpiryJob(db, new TestClock(at), _trialLogger).ExecuteAsync(studioId);
+        await new TrialExpiryJob(db, new TestClock(at), BillingModes.Stripe(), _trialLogger).ExecuteAsync(studioId);
     }
 
     private async Task RunGracePeriodEndJobAsync(Guid studioId, DateTime at)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        await new GracePeriodEndJob(db, new TestClock(at), _graceLogger).ExecuteAsync(studioId);
+        await new GracePeriodEndJob(db, new TestClock(at), BillingModes.Stripe(), _graceLogger).ExecuteAsync(studioId);
     }
 
     private async Task ExtendAsync(Guid studioId, int days)

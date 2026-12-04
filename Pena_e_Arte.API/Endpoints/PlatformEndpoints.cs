@@ -38,6 +38,8 @@ public static class PlatformEndpoints
         group.MapGet("subscriptions", GetSubscriptions);
         group.MapPost("subscriptions/backfill-billed-amounts", BackfillSubscriptionBilledAmounts);
         group.MapPost("subscriptions/backfill-revenue-ledger", BackfillRevenueLedger);
+        // W1 S3: read the studio's POK subscription from POK and apply POK's state (audited).
+        group.MapPost("subscriptions/{studioId:guid}/pok-sync", ResyncPokSubscription).RequireRateLimiting("billing");
         group.MapPatch("subscriptions/{studioId:guid}/trial", ExtendTrial);
         group.MapPost("studios/{studioId:guid}/subscription/activate", ActivateSubscriptionManually);
         group.MapPost("studios/{studioId:guid}/subscription/dunning-exclusion", SetDunningExclusion);
@@ -219,6 +221,12 @@ public static class PlatformEndpoints
     {
         SubscriptionResponse result = await mediator.Send(
             new ActivateSubscriptionManuallyCommand(studioId, request.PlanId, request.Note), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> ResyncPokSubscription(Guid studioId, ISender mediator, CancellationToken ct)
+    {
+        PokResyncResponse result = await mediator.Send(new ResyncPokSubscriptionCommand(studioId), ct);
         return Results.Ok(result);
     }
 
