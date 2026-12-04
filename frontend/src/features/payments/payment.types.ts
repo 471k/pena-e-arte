@@ -153,6 +153,32 @@ export interface ConnectPokAccountRequest {
 export interface PokConnectionStatusResponse {
   connected:   boolean;
   merchantId: string | null;
+  /** What "Disconnect POK" would affect (0 when not connected): card payments still in progress block it. */
+  paymentsInProgress?:     number;
+  /** Paid card payments POK can still refund; after disconnecting only POK Business can refund them. */
+  refundableCardPayments?: number;
+  /** Saved client cards that disconnecting removes. */
+  savedClientCards?:       number;
+}
+
+export interface DisconnectPokAccountRequest {
+  /** The refundable count the owner saw and accepted; omitted when there were none. */
+  confirmRefundableCount?: number;
+}
+
+/** 409 bodies of DELETE payments/pok/connection. */
+export const DisconnectPokErrorCodes = {
+  PaymentsInProgress:   "POK_PAYMENTS_IN_PROGRESS",
+  ConfirmationRequired: "POK_DISCONNECT_CONFIRMATION_REQUIRED",
+} as const;
+
+export interface DisconnectPokErrorBody {
+  status:           number;
+  message:          string;
+  code?:            string;
+  inProgressCount?: number;
+  refundableCount?: number;
+  savedCardCount?:  number;
 }
 
 export interface PayWithSavedCardRequest {

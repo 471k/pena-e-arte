@@ -13,6 +13,7 @@ import {
 import { CardUnavailableReasons } from "@/features/payments/payment.types";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { SubscriptionGatedButton } from "@/shared/components/SubscriptionGatedButton";
+import { PokDisconnectDialog } from "./PokDisconnectDialog";
 
 /**
  * ADR-0001: every studio brings its own POK merchant account — there is no platform-level key.
@@ -33,6 +34,7 @@ export function PokSettingsCard() {
   const [merchantId, setMerchantId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [disconnectOpen, setDisconnectOpen] = useState(false);
 
   async function handleConnect() {
     setError(null);
@@ -89,9 +91,20 @@ export function PokSettingsCard() {
               <CheckCircle2 className="h-4 w-4" /> Connected
             </p>
             <p className="text-xs text-muted-foreground font-mono">Merchant ID: {status.merchantId}</p>
-            <SubscriptionGatedButton variant="outline" size="sm" onClick={() => setEditing(true)}>
-              Reconnect / change account
-            </SubscriptionGatedButton>
+            <div className="flex flex-wrap gap-2">
+              <SubscriptionGatedButton variant="outline" size="sm" onClick={() => setEditing(true)}>
+                Reconnect / change account
+              </SubscriptionGatedButton>
+              <SubscriptionGatedButton
+                variant="outline"
+                size="sm"
+                className="border-destructive/50 text-destructive-text hover:text-destructive-text"
+                onClick={() => setDisconnectOpen(true)}
+              >
+                Disconnect POK
+              </SubscriptionGatedButton>
+            </div>
+            <PokDisconnectDialog open={disconnectOpen} onOpenChange={setDisconnectOpen} status={status} />
           </div>
         )}
 

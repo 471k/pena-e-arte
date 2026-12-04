@@ -26,7 +26,8 @@ public record ConnectPokAccountCommand(Guid StudioId, ConnectPokAccountRequest R
 }
 
 public class ConnectPokAccountHandler(
-    IAppDbContext db, ISecretsProvider secrets, IPokCredentialVerifier verifier, ILogger<ConnectPokAccountHandler> logger)
+    IAppDbContext db, ISecretsProvider secrets, IPokCredentialVerifier verifier, IPokTokenCache tokenCache,
+    ILogger<ConnectPokAccountHandler> logger)
     : IRequestHandler<ConnectPokAccountCommand>
 {
     /// <summary>What the owner sees when the keys can't be stored because the secrets store is
@@ -117,5 +118,9 @@ public class ConnectPokAccountHandler(
 
             throw;
         }
+
+        // The new keys are stored: drop a token signed in with the previous ones (Reconnect / change account can
+        // switch to another POK business, whose merchant id the old token doesn't belong to).
+        await tokenCache.ForgetAsync(command.StudioId, ct);
     }
 }

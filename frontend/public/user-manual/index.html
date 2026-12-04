@@ -3254,7 +3254,7 @@ ol.steps li { margin: 6px 0; }
 <text x="220" y="190" font-size="8">Key Secret</text><rect x="220" y="196" width="320" height="22" rx="4" fill="currentColor" fill-opacity="0.05"/><text x="228" y="211" font-size="8" fill-opacity="0.5">••••••••••</text>
 <text x="220" y="240" font-size="8">Merchant ID</text><rect x="220" y="246" width="320" height="22" rx="4" fill="currentColor" fill-opacity="0.05"/>
 <rect x="220" y="284" width="70" height="24" rx="4" fill="#7c3aed"/><text x="236" y="300" font-size="9" fill="#fff">Connect</text>
-<text x="220" y="336" font-size="8" fill-opacity="0.6">After connecting: ✓ Connected · Merchant ID · Reconnect / change account</text>
+<text x="220" y="336" font-size="8" fill-opacity="0.6">After connecting: ✓ Connected · Merchant ID · Reconnect / change account · Disconnect POK</text>
 </svg>
 </figure>
 <figcaption>Card deposits — POK — three values from one POK API key, then Connect</figcaption>
@@ -3273,6 +3273,12 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> POK Business may open in Albanian: E-payments is "Pagesat Online", and you can switch the language at the bottom of the left menu.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> treat the Key Secret like a password: don't take a screenshot of the window that shows it or send it to anyone. If it was shared, create a new key and delete the old one. TattooOS stores it in its secrets vault and never shows it again.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> to switch to a different POK account, click <span class="step-title">Reconnect / change account</span> and enter the new values — this replaces the old ones. POK takes card deposits in ALL and EUR, the two currencies a studio can choose; a studio set up earlier in another currency shows Cash only until it switches.</div>
+<h3>Disconnect POK</h3>
+<p>To stop taking card deposits, or before you move to another POK business, click <span class="step-title">Disconnect POK</span> on the same card. The confirmation says what changes: clients pay deposits in cash, and your keys are deleted from TattooOS. Click <span class="step-title">Disconnect</span> to confirm.</p>
+<div class="callout callout-tip"><strong>Delete the key in POK too:</strong> after disconnecting, delete the API key in POK Business (E-payments → API Keys), so it can't be used anywhere.</div>
+<div class="callout callout-warn"><strong>Payments in progress:</strong> disconnecting is refused while a card payment is still in progress: a deposit a client is paying or one that is held, or a gift card or package purchase that isn't confirmed yet. Finish or cancel those first, then disconnect.</div>
+<div class="callout callout-warn"><strong>Refunds afterwards:</strong> if paid card payments can still be refunded, the confirmation says how many. After disconnecting, only POK Business can refund them, not TattooOS.</div>
+<div class="callout callout-tip"><strong>Saved client cards:</strong> clients' saved cards at your studio are removed when you disconnect, because they can't be charged without your keys. The confirmation says how many.</div>
 <div class="callout callout-warn"><strong>Warning:</strong> use your POK production credentials, not the staging/sandbox pair — sandbox keys will not process real payments.</div>
 <div class="callout callout-warn"><strong>Warning:</strong> POK only opens merchant accounts for businesses registered in Albania. If your studio isn't registered there, you won't be able to get POK credentials — use Cash for deposits instead.</div>
 <div class="callout callout-warn"><strong>Refunds come out of your Balance:</strong> the card also reminds you that refunds are paid out of your POK Balance. An automatic withdrawal in POK that empties the Balance can leave it negative when a refund lands afterwards — see <a href="#owner-card-money-flow">Where card deposit money goes</a>.</div>

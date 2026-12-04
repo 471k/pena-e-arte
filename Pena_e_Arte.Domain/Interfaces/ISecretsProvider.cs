@@ -28,4 +28,11 @@ public interface ISecretsProvider
     /// Throws <see cref="Exceptions.SecretsStoreUnavailableException"/> when the write can't be made.
     /// </summary>
     Task SetSecretAsync(string path, IReadOnlyDictionary<string, string> fields, CancellationToken ct);
+
+    /// <summary>
+    /// Removes the secret at <paramref name="path"/> with every stored version (KV v2: the metadata delete), so no
+    /// old value stays readable. A path that holds nothing is not an error: deleting is idempotent.
+    /// Throws <see cref="Exceptions.SecretsStoreUnavailableException"/> when the delete can't be made.
+    /// </summary>
+    Task DeleteSecretAsync(string path, CancellationToken ct);
 }
