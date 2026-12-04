@@ -1,0 +1,86 @@
+import { useId } from "react";
+import { Link } from "react-router-dom";
+import type { PublicPlanResponse } from "../../publicApi";
+import { buttonVariants } from "@/shared/components/ui/button";
+import { cn } from "@/shared/utils/cn";
+import { PlanPrice } from "./PlanPrice";
+import { IncludedList } from "./IncludedList";
+import { offerPriceFor, yearlySavingPercent, type BillingPeriod } from "./pricingPlans";
+import {
+  RECOMMENDED_CHIP,
+  RECOMMENDED_PLAN_NAME,
+  appointmentsLine,
+  artistsLine,
+  choosePlan,
+  messagesLine,
+  offerBadge,
+  planSavingBadge,
+} from "../../pricingCopy";
+
+interface PlanCardProps {
+  plan: PublicPlanResponse;
+  period: BillingPeriod;
+  /** The page's clock (ms): the same instant for the strip, the badge and the prices, so they drop together. */
+  now: number;
+}
+
+// One paid plan. Its button goes to /register: a studio registers first, then picks and pays for a plan from
+// Billing inside the app (registration reads no plan parameter, LP2 phase 0).
+export function PlanCard({ plan, period, now }: PlanCardProps) {
+  const headingId = useId();
+  const includedId = useId();
+  const recommended = plan.name === RECOMMENDED_PLAN_NAME;
+  // The offer badge wins over the yearly-saving badge: one badge per button.
+  const offerShown = plan.offer && offerPriceFor(plan, period, now) !== null ? plan.offer.percentOff : null;
+  const saving = period === "Yearly" ? yearlySavingPercent(plan) : null;
+  const badge = offerShown !== null ? offerBadge(offerShown) : saving !== null ? planSavingBadge(saving) : null;
+  // W3 adds maxSmsPerMonth; until the API sends it the line falls back to the notifications allowance.
+  const hasSms = plan.maxSmsPerMonth !== undefined;
+  const messages = hasSms ? (plan.maxSmsPerMonth ?? null) : plan.maxNotificationsPerMonth;
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      className={cn("flex flex-col rounded-lg border bg-card p-6", recommended && "border-2 border-primary")}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id={headingId} className="text-lg font-semibold">
+          {plan.name}
+        </h2>
+        {recommended && (
+          <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold text-accent-foreground">
+            {RECOMMENDED_CHIP}
+          </span>
+        )}
+      </div>
+
+      <PlanPrice plan={plan} period={period} now={now} />
+
+      <ul className="mt-4 space-y-1 text-sm" aria-label={`${plan.name} allowances`}>
+        <li className="font-medium">{artistsLine(plan.maxArtists)}</li>
+        <li>{messagesLine(messages, hasSms)}</li>
+        <li>{appointmentsLine(plan.maxAppointmentsPerMonth)}</li>
+      </ul>
+
+      <Link
+        to="/register"
+        className={cn(buttonVariants({ variant: recommended ? "default" : "outline", wrapLabel: true }), "mt-6")}
+      >
+        {choosePlan(plan.name)}
+        {badge !== null && (
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-xs font-semibold",
+              recommended ? "bg-primary-foreground text-primary" : "bg-accent text-accent-foreground",
+            )}
+          >
+            <span className="sr-only">, </span>
+            {badge}
+          </span>
+        )}
+      </Link>
+
+      <IncludedList plan={plan} headingId={includedId} />
+    </section>
+  );
+}

@@ -45,6 +45,23 @@ describe("PublicContentLayout", () => {
     expect(screen.getByRole("main")).toHaveTextContent("Body copy");
   });
 
+  it("keeps <main> at the reading width unless a page asks for wide (Pricing's side-by-side cards, LP2)", () => {
+    renderPublic(
+      <PublicContentLayout title="Test page" canonicalPath="/test">
+        <p>Body copy</p>
+      </PublicContentLayout>,
+    );
+    expect(screen.getByRole("main").className).toContain("max-w-3xl");
+    cleanup();
+    renderPublic(
+      <PublicContentLayout title="Test page" canonicalPath="/test" wide>
+        <p>Body copy</p>
+      </PublicContentLayout>,
+    );
+    expect(screen.getByRole("main").className).toContain("max-w-6xl");
+    expect(screen.getByRole("main").className).not.toContain("max-w-3xl");
+  });
+
   it("never sets the signed-in After Hours theme", () => {
     const { container } = renderPublic(
       <PublicContentLayout title="Test page" canonicalPath="/test">
