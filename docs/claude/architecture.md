@@ -465,6 +465,7 @@ Frontend:    VerifiedSocialBadge (shared/components/) — same badge variant as
 | 40 | Client Account Deletion Hardening | `Client.ArchivedAt`; fixed `ClientDataErasure` fan-out | `ClientAccountExtensions.FindAllClientRecordsForUserAsync` (approved usage #29) | Per-tenant (archive/restore), cross-tenant (erasure/export/cancel fan-out, same person) |
 | 41 | Lek next to euro for Albanian EUR studios (2026-10-26) | `ExchangeRate` (global, no tenant filter: one Bank of Albania EUR/ALL official rate per business day); five nullable reference columns on `Payment`, `GiftCard`, `PackagePurchase` (`IHasReferenceAmount`) | `BankOfAlbaniaRateFetcher` (named HttpClient "BankOfAlbania", regex parse, no new package) + `ExchangeRateFetchJob` (Hangfire, weekdays 12:40/14:00/17:00 Europe/Tirane, 09:00 stale check); `IReferenceAmountSnapshotter`; anonymous `GET /api/v1/public/exchange-rates/eur-all`; frontend `<Money>` | Platform-wide rate, per-tenant snapshots |
 | 42 | Client appointment page (After Hours slice 2, 2026-11-03) | No new entity. `Service.RequiresConsentForm`/`RequiresIntakeForm`/`RequiresReferenceImage`/`RequiresDepositPaid` (bool, default false); readiness derived at read time by `Domain/Services/AppointmentReadiness` from `ConsentForm`, `IntakeForm`, `AppointmentAttachment`, `Payment`/`Appointment.DepositStatus`, never stored; `ChatMessage.AppointmentId` (nullable, no FK); aftercare text in `Domain/Constants/AftercareInstructions` (shared with `EmailRenderer.RenderAftercare`) | `GET /api/v1/appointments/mine/{id}` (`ClientAndAbove`, 404 for anyone else's) → `GetMyAppointmentQuery`; readiness facts in one SQL statement (`AppointmentReadinessReader`); owner recipient via `StudioOwnerResolver` + `IIdentityService.GetStudioOwnerUserIdAsync`. Frontend `/my-appointments/:id` (`ClientAppointmentDetailPage`, Client only), owner switches in `ServiceRequirementsFieldset` | Per-tenant |
+| 43 | Public marketing pages (LP1, 2026-12-04) | No entity. `features/public/`: `PublicContentLayout` (shell of Home, Features, Pricing, FAQ, Contact, the use-case pages and the policy pages) sets `data-theme="public"`, the brand **accent** scope in `index.css` (primary, ring, link, accent only; canvas unchanged). `homeCopy.ts` holds every new string on `/` and the Features FAQ line, all `TODO(marketing)` placeholders. `HomePage` is clients first (one action, Discover studios; a For studios band). The public headers' owner link is "For studios" -> `/features` | None. Static pages, no fetch on `/` | Platform-wide (signed-out only: `IndexRedirect` sends signed-in users to their role home) |
 
 ### Client Self-Service Cancel/Reschedule + Owner Revenue Reporting + Structured Audit Log — 2026-07-21
 
@@ -8865,3 +8866,57 @@ was not forced by load, and nobody reading this should conclude the list was slo
     running the old pods. Grant that one privilege on `pena_e_arte_prod.*` deliberately; do not widen to `*.*`. No
     current migration uses one (checked: the only routine is a `CREATE PROCEDURE`, covered by `CREATE ROUTINE`).
 - **Help-sync:** none. Nothing a user sees changes.
+
+## Public landing page, clients first (LP1) — 2026-12-04
+
+Built from `docs/specs/landing-page-clients-first-2026-12-04.md` (Desktop, 4 Dec; Phi's choice B and the 4 Dec
+form, all three answers as recommended). Frontend only, no endpoint, no query.
+
+- **D1, clients first:** `/` (signed out) has one main action, **Discover studios** (`/discover`). The old hero's
+  "Register your studio" button is gone from `/`.
+- **D2, a site, not new pages:** the owner pages that already exist (`/features`, `/pricing`, `/faq`, `/use/*`,
+  `/contact`) are the "for studios" area. No new route.
+- **D3, a public look from the brand basics, not After Hours:** `[data-theme="public"]` in `index.css` (plus its dark
+  twin and Sonner's toaster via `body:has([data-theme="public"]) [data-sonner-toaster]`), set on
+  `PublicContentLayout`'s root. Accents only, the After Hours values, measured on the PUBLIC backgrounds:
+
+  | Token | Light | Dark | WCAG 2.1 |
+  |---|---|---|---|
+  | `--color-primary` | `#751FFF` | `#863BFF` | white text 6.18 / 5.14; fill vs page 6.18 / 3.87 (non-text >= 3) |
+  | `--color-primary-foreground` | `#FFFFFF` | `#FFFFFF` | |
+  | `--color-primary-hover` | `#7130DC` | `#7130DC` | white text 6.65 |
+  | `--color-ring` | `#6430A8` | `#CBB6F3` | 8.30 on white / 10.92 on `#09090B` |
+  | `--color-link` | `#6430A8` | `#CBB6F3` | 8.30 / 10.92; on accent 6.90 / 7.45 |
+  | `--color-accent` | `#EEE7FA` | `#332A40` | |
+  | `--color-accent-foreground` | `#19161D` | `#F5F1E8` | 14.86 / 12.05 |
+
+  Background, foreground, card, muted, border and input stay the public palette. `accessibility.spec.ts` scans
+  `/`, `/features`, `/pricing`, `/faq` and `/contact` with axe in both schemes, and its palette test asserts the
+  public scope (never `after-hours`) with the canvas unchanged. `MarketingCtaRow` uses `buttonVariants`
+  (`wrapLabel`, because the button base is `whitespace-nowrap` and the old raw-class links wrapped at 200% text).
+- **D4, name once:** the header logo stays; `<h1><Wordmark /></h1>` is gone and the `h1` is a line for clients.
+  **`Wordmark` now has no product use** (F4): only `typography.test.tsx` renders it, and `font-wordmark` keeps exactly
+  that one consumer file. Not deleted; "use it somewhere or retire it with the font" is parked for the brand owner.
+- **D5, owners' path:** a bordered **"For studios"** link (-> `/features`) in the signed-out public headers, plus a
+  "For studios" band on `/` (h2, sentence, outline link to `/features`, and the Features / Pricing / FAQ nav, renamed
+  from "Explore"). `/features` gained one "Questions? Read the FAQ" line, so the FAQ stays reachable without `/`.
+- **F2, replace, not add:** "For studios" REPLACES the header's "Register studio" in `PublicPageHeader` and in
+  `DiscoverPage`'s own header; Discover's footer keeps "Register studio", and every owner page ends in "Register your
+  studio". `BRAND_SWAP` and `fullFrom` are unchanged because the new label is narrower: `reflow-200-text.spec.ts`
+  pins no sideways scroll at the measured 386px (Discover) and 410px (portfolio header), and `brand-master.spec.ts`
+  passes unchanged. Adding both links would need the swap points re-measured. Outside the public scope (Discover,
+  `/s/*`, `/artist/*`) the link's tokens resolve to the neutral palette, which is AA-safe.
+- **Help:** manual `guest-home` (new), a sidebar link, `guest-discover`'s opening line and wireframe, a
+  `guest-register-studio` sentence. `helpContent.ts` and the tours: no change (in-app Help mounts only through
+  `HeaderActions` in the four signed-in layouts, `IndexRedirect` keeps signed-in users off `/`, and no tour targets
+  the public pages or header).
+- **Benchmark:** Booksy's client home leads with finding and booking and keeps "Booksy for your business" secondary;
+  Fresha keeps its business pitch under `/for-business`. **Deliberate divergence:** neither shows a business band on
+  the client home; D5 adds one because TattooOS has no separate business domain yet.
+- **Open follow-ups:** F1 copy (every string in `homeCopy.ts` is a `TODO(marketing)` placeholder; the PR merges only
+  when Phi supplies copy or says "ship the placeholders"); F3 the ivory canvas on public pages (brand decision; would
+  extend the public block with background/card/border and re-measure every pair); F5 page title and meta description
+  (`SITE_TAGLINE` / `SITE_META_DESCRIPTION`, marketing/SEO); the public scope on Discover and the portfolio pages
+  (not marketing surfaces, needs its own audit); `AuthenticatedNav`'s avatar still uses raw violet classes; the shared
+  public header does not wrap at 200% text (233px past a 320px screen on `a4df2348`, 225px after this change), which
+  no spec covers yet.

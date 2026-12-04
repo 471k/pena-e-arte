@@ -52,9 +52,9 @@ describe("public content pages", () => {
     errorSpy.mockRestore();
   });
 
-  it("Home links to the marketing pages in an Explore nav", () => {
+  it("Home links to the marketing pages in the For studios band's nav (LP1: was the Explore nav)", () => {
     renderPublic(<HomePage />);
-    const explore = screen.getByRole("navigation", { name: "Explore" });
+    const explore = screen.getByRole("navigation", { name: "For studios" });
     expect(within(explore).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/features");
     expect(within(explore).getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
     expect(within(explore).getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/faq");

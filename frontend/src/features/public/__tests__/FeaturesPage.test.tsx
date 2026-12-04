@@ -50,6 +50,12 @@ describe("FeaturesPage", () => {
     expect(screen.getByRole("link", { name: /register your studio/i })).toHaveAttribute("href", "/register");
   });
 
+  it("links to the FAQ, so the owner area reaches it without the home page (LP1)", () => {
+    renderPage();
+
+    expect(screen.getByRole("link", { name: /read the faq/i })).toHaveAttribute("href", "/faq");
+  });
+
   it("sets its own document title", () => {
     renderPage();
 

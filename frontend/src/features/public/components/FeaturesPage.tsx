@@ -1,4 +1,6 @@
+import { Link } from "react-router-dom";
 import { PublicContentLayout } from "./PublicContentLayout";
+import { FEATURES_FAQ_LINE } from "../homeCopy";
 import { MarketingCtaRow } from "./MarketingCtaRow";
 import { ROUTE_META } from "@/shared/seo/siteRoutes";
 
@@ -62,6 +64,12 @@ export function FeaturesPage() {
           </section>
         ))}
       </div>
+
+      <p className="mt-8 text-sm">
+        <Link to="/faq" className="text-link underline underline-offset-2">
+          {FEATURES_FAQ_LINE}
+        </Link>
+      </p>
 
       <MarketingCtaRow />
     </PublicContentLayout>

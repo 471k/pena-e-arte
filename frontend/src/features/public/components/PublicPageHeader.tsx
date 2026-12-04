@@ -223,17 +223,17 @@ export function PublicPageHeader() {
               >
                 Sign up
               </Link>
+              {/* The owners' path on a clients-first site (LP1, 2026-12-04): /features ends in "Register your
+                  studio". Narrower than the "Register studio" it replaced, so BRAND_SWAP's measured widths hold.
+                  Tokens, not raw violets: brand violet inside data-theme="public", neutral outside it. */}
               <Link
-                to="/register"
+                to="/features"
                 className="text-xs font-medium px-3 py-2 rounded-md
-                           border-2 border-violet-500 text-violet-700 dark:text-violet-400
-                           bg-violet-500/5
-                           hover:bg-violet-500/15 hover:text-violet-800 dark:hover:text-violet-300
+                           border-2 border-primary text-link bg-accent/40 hover:bg-accent
                            transition-colors
-                           focus-visible:outline-hidden focus-visible:ring-2
-                           focus-visible:ring-violet-500"
+                           focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Register studio
+                For studios
               </Link>
             </>
           )}
