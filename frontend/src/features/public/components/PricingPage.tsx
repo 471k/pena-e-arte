@@ -8,6 +8,8 @@ import { ROUTE_META } from "@/shared/seo/siteRoutes";
 import { BillingSwitch } from "./pricing/BillingSwitch";
 import { TrialCard } from "./pricing/TrialCard";
 import { PlanCard } from "./pricing/PlanCard";
+import { TrialEndsDialog } from "./pricing/TrialEndsDialog";
+import { TrialIncludesDialog } from "./pricing/TrialIncludesDialog";
 import { isFreePlan, isPaidPlan, maxYearlySavingPercent, type BillingPeriod } from "./pricing/pricingPlans";
 import {
   PRICING_HEADLINE,
@@ -17,6 +19,8 @@ import {
   SMALL_PRINT_REFUND_LINK,
   SMALL_PRINT_TRIAL,
   SMALL_PRINT_VAT,
+  TRIAL_ENDS_TRIGGER,
+  TRIAL_INCLUDES_TRIGGER,
   appointmentsLine,
   artistsLine,
   freeLine,
@@ -25,6 +29,10 @@ import {
 // The pricing page (LP2, 2026-12-04): a Monthly / Annual switch, the free-trial card on top with the Free plan
 // as one line under it (assumption A1), then the paid plans side by side from `lg` (stacked below), each with the
 // same included rows. Every plan name, price and limit comes from GET /public/plans.
+
+const TEXT_BUTTON: string =
+  "min-h-11 rounded-sm text-sm text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
+
 export function PricingPage() {
   const { data: plans, isLoading, isError } = useGetPublicPlansQuery();
   const [period, setPeriod] = useState<BillingPeriod>("Monthly");
@@ -78,7 +86,14 @@ export function PricingPage() {
           </div>
 
           <div className="mt-6">
-            <TrialCard />
+            <TrialCard
+              actions={
+                <>
+                  <TrialIncludesDialog trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_INCLUDES_TRIGGER}</button>} />
+                  <TrialEndsDialog trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_ENDS_TRIGGER}</button>} />
+                </>
+              }
+            />
             {free && (
               <p className="mt-3 text-sm text-muted-foreground">
                 {freeLine(artistsLine(free.maxArtists), appointmentsLine(free.maxAppointmentsPerMonth))}
@@ -104,6 +119,15 @@ export function PricingPage() {
               {SMALL_PRINT_REFUND_AFTER}
             </p>
             {SMALL_PRINT_VAT !== null && <p>{SMALL_PRINT_VAT}</p>}
+            <p>
+              <TrialEndsDialog
+                trigger={
+                  <button type="button" className="rounded-sm text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                    {TRIAL_ENDS_TRIGGER}
+                  </button>
+                }
+              />
+            </p>
           </div>
         </>
       )}

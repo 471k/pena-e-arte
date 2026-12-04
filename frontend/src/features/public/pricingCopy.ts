@@ -127,3 +127,34 @@ export const SMALL_PRINT_REFUND_AFTER: string = " set out.";
 /** F5 (Legal / Finance): VAT-inclusive, exclusive, or not charged is undecided, so no VAT sentence is shown.
  *  TODO(marketing): set the sentence once F5 is answered. */
 export const SMALL_PRINT_VAT: string | null = null;
+
+// ── Phase 2: the trial card's pop-ups ──
+// TODO(marketing): placeholder
+export const TRIAL_INCLUDES_TRIGGER: string = "What's in the trial";
+// TODO(marketing): placeholder
+export const TRIAL_INCLUDES_TITLE: string = "What's in the trial";
+// TODO(marketing): placeholder
+export const TRIAL_INCLUDES_INTRO: string = `For ${TRIAL_DAYS} days your studio can use everything TattooOS does today:`;
+// TODO(marketing): placeholder (features the product has today, as on /features)
+export const TRIAL_INCLUDES_POINTS: ReadonlyArray<string> = [
+  "Online booking, with deposits set your way",
+  "Digital consent and intake forms",
+  "Design approvals with your clients",
+  "Client profiles and tattoo history",
+  "Automatic email and SMS reminders",
+  "Studio and artist pages, plus a booking widget for your own site",
+];
+// TODO(marketing): placeholder
+export const TRIAL_ENDS_TRIGGER: string = "What happens after the trial";
+// TODO(marketing): placeholder
+export const TRIAL_ENDS_TITLE: string = "What happens after the trial";
+// TODO(marketing): placeholder
+export const TRIAL_ENDS_INTRO: string = `The trial lasts ${TRIAL_DAYS} days.`;
+// TODO(marketing): placeholder. D11 / D12. Says "no card" without the words card or charge, so nothing here can be
+// read as a charge coming (a test pins that the dialog never says "card" or "charge").
+export const TRIAL_ENDS_POINTS: ReadonlyArray<string> = [
+  "You start it without giving any payment details.",
+  "When it ends, you move to the Free plan and nothing is billed.",
+  "Your clients, bookings and files stay where they are.",
+  "Choose a paid plan any time from Billing inside the app.",
+];
