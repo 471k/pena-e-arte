@@ -62,6 +62,11 @@ const server = setupServer(
 
 Object.defineProperty(window, "location", { value: { href: "", assign: vi.fn() }, writable: true });
 
+// "Update card" opens a blank tab inside the click, then points it at POK's page. A fake tab records where it went.
+interface FakeTab { opener: unknown; location: { href: string }; close: ReturnType<typeof vi.fn> }
+function fakeTab(): FakeTab { return { opener: window, location: { href: "" }, close: vi.fn() }; }
+const openSpy = vi.spyOn(window, "open");
+
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   server.resetHandlers(); cleanup(); vi.clearAllMocks();
@@ -107,29 +112,65 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     expect(screen.queryByText(/cash-billed subscription/i)).not.toBeInTheDocument();
   });
 
-  it("Update card sends the owner to POK's card page and marks the return as a card change", async () => {
+  it("Update card opens POK's card page in a new tab and keeps Billing here", async () => {
     let posted = false;
     server.use(http.post(`${API}/billing/subscription/pok-card`, () => {
       posted = true;
       return HttpResponse.json({ confirmUrl: "https://pay-staging.pokpay.io/card/abc" });
     }));
+    const tab = fakeTab();
+    openSpy.mockReturnValue(tab as unknown as Window);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /update card/i }));
+
+    await waitFor(() => expect(tab.location.href).toBe("https://pay-staging.pokpay.io/card/abc"));
+    expect(openSpy).toHaveBeenCalledWith("", "_blank");
+    expect(tab.opener).toBeNull();
+    expect(posted).toBe(true);
+    expect(window.location.href).toBe("");
+    expect(await screen.findByRole("status")).toHaveTextContent(/opened in a new tab/i);
+  });
+
+  it("coming back to the tab re-reads the plan, so a saved card shows without a reload", async () => {
+    server.use(http.post(`${API}/billing/subscription/pok-card`, () =>
+      HttpResponse.json({ confirmUrl: "https://pay-staging.pokpay.io/card/abc" })));
+    let reads = 0;
+    server.use(http.get(`${API}/billing/subscription`, () => { reads++; return HttpResponse.json(subscription); }));
+    openSpy.mockReturnValue(fakeTab() as unknown as Window);
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: /update card/i }));
+    await screen.findByRole("status");
+    const before = reads;
+
+    window.dispatchEvent(new Event("focus"));
+
+    await waitFor(() => expect(reads).toBeGreaterThan(before));
+  });
+
+  it("with new tabs blocked, this tab goes to POK's card page and marks the return as a card change", async () => {
+    server.use(http.post(`${API}/billing/subscription/pok-card`, () =>
+      HttpResponse.json({ confirmUrl: "https://pay-staging.pokpay.io/card/abc" })));
+    openSpy.mockReturnValue(null);
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: /update card/i }));
 
     await waitFor(() => expect(window.location.href).toBe("https://pay-staging.pokpay.io/card/abc"));
-    expect(posted).toBe(true);
     expect(readPokCardUpdateFlag()).toBe(true);
   });
 
-  it("a refused card change shows the server's reason and stays on the page", async () => {
+  it("a refused card change shows the server's reason, closes the blank tab and stays on the page", async () => {
     server.use(http.post(`${API}/billing/subscription/pok-card`, () =>
       HttpResponse.json({ message: "Your plan isn't paid by card through POK." }, { status: 409 })));
+    const tab = fakeTab();
+    openSpy.mockReturnValue(tab as unknown as Window);
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: /update card/i }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Your plan isn't paid by card through POK."));
+    expect(tab.close).toHaveBeenCalled();
     expect(window.location.href).toBe("");
     expect(readPokCardUpdateFlag()).toBe(false);
   });
@@ -164,6 +205,24 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("The payment went through. Your plan is active again."));
     expect(retried).toBe(1);
+  });
+
+  it("a paid retry re-reads the studio too, so the app-wide past-due banner goes away", async () => {
+    subscription = POK_PAST_DUE;
+    let studioReads = 0;
+    server.use(
+      http.post(`${API}/billing/subscription/pok-retry`, () => HttpResponse.json({ charged: true, status: "Active", message: null })),
+      http.get(`${API}/studios/me`, () => { studioReads++; return HttpResponse.json(STUDIO); }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: /retry payment/i }));
+    await screen.findByRole("alertdialog");
+    await waitFor(() => expect(studioReads).toBeGreaterThan(0));
+    const before = studioReads;
+
+    await userEvent.click(screen.getAllByRole("button", { name: /retry payment/i }).at(-1)!);
+
+    await waitFor(() => expect(studioReads).toBeGreaterThan(before));
   });
 
   it("a declined retry shows the fixed sentence, never the bank's reason", async () => {

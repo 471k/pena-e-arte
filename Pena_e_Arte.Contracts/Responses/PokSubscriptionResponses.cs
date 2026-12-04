@@ -55,7 +55,8 @@ public record PokCheckoutResponse(string ConfirmUrl);
 
 /// <summary>
 /// POST /api/v1/billing/subscription/pok-checkout/finalize. <see cref="Status"/>: "active" (with the subscription),
-/// "pending" (POK hasn't confirmed yet: ask again) or "failed" (expired or canceled: start again).
+/// "pending" (POK hasn't confirmed yet: ask again), "failed" (expired or canceled: start again) or "current" (W1 S3:
+/// not a checkout any more, the studio already pays on it and it is past due: see Billing).
 /// </summary>
 public record PokCheckoutStatusResponse(string Status, SubscriptionResponse? Subscription);
 

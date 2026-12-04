@@ -19,12 +19,15 @@ public static class RevenueEventRecorder
     /// <summary>Records a movement unless it's a no-op (MrrBefore == MrrAfter) for a type
     /// whose whole point IS the amount changing (New/Expansion/Contraction/Churn/Reactivation).
     /// PastDue/Recovered/Paused/Resumed are state-only movements — always record them even
-    /// when the contracted amount didn't change, since Type alone carries the meaning.</summary>
+    /// when the contracted amount didn't change, since Type alone carries the meaning.
+    /// <paramref name="recordWhenUnchanged"/> records the row anyway: a POK subscription billed in ALL has MRR 0 before
+    /// and after (MrrRules counts EUR only until S5), and its churn must still show in the churn counts.</summary>
     public static void Record(
         IAppDbContext db, Subscription subscription, decimal mrrBefore, decimal mrrAfter,
-        RevenueEventType type, string source, string? stripeEventId, DateTime? occurredAt = null)
+        RevenueEventType type, string source, string? stripeEventId, DateTime? occurredAt = null,
+        bool recordWhenUnchanged = false)
     {
-        if (mrrBefore == mrrAfter && !AlwaysRecord.Contains(type)) return;
+        if (mrrBefore == mrrAfter && !recordWhenUnchanged && !AlwaysRecord.Contains(type)) return;
 
         DateTime at = occurredAt ?? DateTime.UtcNow;
 

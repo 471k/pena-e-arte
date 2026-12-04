@@ -97,6 +97,18 @@ describe("PokReturnPage", () => {
     expect(await screen.findByText(/payment wasn't completed/i)).toBeInTheDocument();
   });
 
+  it("says the plan is already set up when the link is for a subscription the studio already pays on, and stops asking", async () => {
+    server.use(http.post(FINALIZE, () => { finalizeCalls++; return HttpResponse.json({ status: "current", subscription: null }); }));
+    renderAt("/billing/pok-return?subscriptionId=sub-abc", { pollMs: 20 });
+
+    expect(await screen.findByText("Your plan is already set up")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /go to billing/i })).toHaveAttribute("href", "/billing");
+    expect(screen.queryByText(/we're confirming your payment/i)).not.toBeInTheDocument();
+    const calls = finalizeCalls;
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(finalizeCalls).toBe(calls);
+  });
+
   it("says it can't find a payment when there is no id", async () => {
     renderAt("/billing/pok-return");
 

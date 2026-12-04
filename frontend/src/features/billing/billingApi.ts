@@ -1,5 +1,6 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
+import { studiosApi } from "@/features/studios/studiosApi";
 import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
 
 export interface PlanPriceRequest {
@@ -110,7 +111,11 @@ export const billingApi = createApi({
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
-          if (data.status === "active") dispatch(billingApi.util.invalidateTags(["Subscription"]));
+          if (data.status === "active") {
+            dispatch(billingApi.util.invalidateTags(["Subscription"]));
+            // The app-wide banner reads the studio (subscriptionStatus), a separate API slice.
+            dispatch(studiosApi.util.invalidateTags(["Studio"]));
+          }
         } catch {
           // The page shows the error state; nothing to refresh.
         }
@@ -126,6 +131,16 @@ export const billingApi = createApi({
     retryPokPayment: builder.mutation<PokRetryPaymentResponse, void>({
       query: () => ({ url: "billing/subscription/pok-retry", method: "POST" }),
       invalidatesTags: ["Subscription"],
+      // The past-due banner at the top reads the studio record (another API slice): refresh it too, or it stays up
+      // after a paid retry until the page is reloaded (seen in the 4 Dec staging run).
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(studiosApi.util.invalidateTags(["Studio"]));
+        } catch {
+          // The Billing page shows the error; nothing changed.
+        }
+      },
     }),
     createPortalSession: builder.mutation<BillingPortalResponse, { returnUrl: string }>({
       query: (body) => ({ url: "billing/portal", method: "POST", body }),

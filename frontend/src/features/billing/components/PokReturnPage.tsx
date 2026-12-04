@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle, Clock, Loader2, XCircle } from "lucide-react";
+import { CheckCircle, Clock, Info, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
@@ -73,6 +73,13 @@ export function PokReturnPage({
                 Nothing was charged for a plan. You can choose a plan and try again.
               </p>
               <Button asChild><Link to="/billing/subscribe">Back to plans</Link></Button>
+            </Outcome>
+          ) : data?.status === "current" ? (
+            <Outcome icon={<Info className="h-6 w-6 text-muted-foreground" />} title="Your plan is already set up">
+              <p className="text-muted-foreground">
+                This link is from an earlier payment. Billing shows where your plan stands and what to do next.
+              </p>
+              <Button asChild><Link to="/billing">Go to Billing</Link></Button>
             </Outcome>
           ) : data?.status === "active" ? (
             <Outcome icon={<CheckCircle className="h-6 w-6 text-success-text" />} title="You're all set">

@@ -143,6 +143,35 @@ public class PokActivationPathsTests
         (await _db.SubscriptionRevenueEvents.AnyAsync()).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(SubscriptionStatus.PastDue)]
+    [InlineData(SubscriptionStatus.Active)]
+    public async Task Reopening_the_return_page_for_a_past_due_subscription_says_current_and_changes_nothing(SubscriptionStatus rowStatus)
+    {
+        // Seen in the 4 Dec staging run: the owner re-opened the return URL after a failed renewal and the page polled
+        // "pending" for a minute, then said POK hadn't confirmed the payment.
+        SeedCheckout(shape: s => { s.Status = rowStatus; s.TrialExpiresAt = null; });
+        PokSays("past_due", 1);
+
+        PokCheckoutStatusResponse result = await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+
+        result.Status.Should().Be("current");
+        result.Subscription.Should().BeNull();
+        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(rowStatus);
+        (await _db.SubscriptionRevenueEvents.AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_trial_whose_checkout_POK_calls_past_due_still_answers_pending()
+    {
+        SeedCheckout();
+        PokSays("past_due", 0);
+
+        PokCheckoutStatusResponse result = await Finalize().Handle(new FinalizePokCheckoutCommand(PokId), default);
+
+        result.Status.Should().Be("pending");
+    }
+
     [Fact]
     public async Task Finalizing_twice_records_one_revenue_event()
     {

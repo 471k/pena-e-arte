@@ -198,9 +198,10 @@ public class PokSubscriptionSync(
                             pokPrefix, studioId);
                     Guid freePlanId = await FreePlanState.FindPlanIdAsync(db, ct);
                     decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
-                    // Recorded before the move, so the churn row names the plan the studio left.
+                    // Recorded before the move, so the churn row names the plan the studio left. Always written: an
+                    // ALL plan has MRR 0 before and after (EUR-only MrrRules until S5) and the churn must still count.
                     RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
-                        source.Name, LedgerKey(source), now);
+                        source.Name, LedgerKey(source), now, recordWhenUnchanged: true);
                     FreePlanState.Apply(subscription, freePlanId, now, pokSubscriptionEnded: true);
                     email = PendingEmail.NowOnFree(pok.Status switch
                     {

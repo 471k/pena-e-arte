@@ -27,10 +27,12 @@ import {
   useKeepSubscriptionMutation,
   useStartPokCardUpdateMutation,
   useRetryPokPaymentMutation,
+  billingApi,
 } from "../billingApi";
 import { markPokCardUpdateStarted } from "../pokCardUpdate";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
-import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
+import { useGetMyStudioQuery, studiosApi } from "@/features/studios/studiosApi";
+import { useAppDispatch } from "@/app/hooks";
 import { priceFor, toConfirmation, type SubscriptionResponse, type OwnerPlanResponse, type PlanUsageDimension, type PlanUsageResponse } from "../billing.types";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 
@@ -159,21 +161,47 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }
   );
 }
 
-// W1 S3: a plan billed by card through POK. "Update card" opens POK's own card page (Active or past due); "Retry
+// W1 S3: a plan billed by card through POK. "Update card" opens POK's own card page in a new tab (Active or past due):
+// POK doesn't send the owner back after a card change (4 Dec staging run), so Billing stays open here and re-reads the
+// plan when the owner returns to this tab. "Retry
 // payment" charges the card now (past due only) and says first that it uses one of POK's scheduled tries. Cancelling
 // in the app is S4: until then the owner uses the link in POK's email, which this card says.
 function PokCardActions({ pastDue }: { pastDue: boolean }) {
   const [startCardUpdate, { isLoading: openingCardPage }] = useStartPokCardUpdateMutation();
   const [retryPayment, { isLoading: retrying }] = useRetryPokPaymentMutation();
   const [confirmRetry, setConfirmRetry] = useState(false);
+  const [cardTabOpen, setCardTabOpen] = useState(false);
+  const dispatch = useAppDispatch();
   const busy = openingCardPage || retrying;
 
+  // Back from POK's tab: re-read the plan and the studio (the app-wide banner reads the studio).
+  useEffect(() => {
+    if (!cardTabOpen) return;
+    const refresh = () => {
+      dispatch(billingApi.util.invalidateTags(["Subscription"]));
+      dispatch(studiosApi.util.invalidateTags(["Studio"]));
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [cardTabOpen, dispatch]);
+
   async function handleUpdateCard() {
+    // The tab is opened inside the click (one opened after the request would be blocked as a pop-up), then pointed at
+    // POK's page once the server answers.
+    const tab = window.open("", "_blank");
     try {
       const { confirmUrl } = await startCardUpdate().unwrap();
-      markPokCardUpdateStarted();
-      window.location.href = confirmUrl;
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = confirmUrl;
+        setCardTabOpen(true);
+      } else {
+        // New tabs blocked: this tab goes to POK instead (the owner comes back to Billing by hand).
+        markPokCardUpdateStarted();
+        window.location.href = confirmUrl;
+      }
     } catch (error) {
+      tab?.close();
       toast.error(extractErrorMessage(error, "We couldn't open POK's card page. Please try again."));
     }
   }
@@ -206,6 +234,12 @@ function PokCardActions({ pastDue }: { pastDue: boolean }) {
           </Button>
         )}
       </div>
+      {cardTabOpen && (
+        <p role="status" className="text-xs text-muted-foreground">
+          POK's card page opened in a new tab. Save your card there, then come back to this tab
+          {pastDue ? " and retry the payment" : ""}.
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         To cancel, use the link in POK's subscription email: your plan then runs to the end of the period you paid
         for, and your studio moves to the Free plan. Cancelling in the app is coming soon.

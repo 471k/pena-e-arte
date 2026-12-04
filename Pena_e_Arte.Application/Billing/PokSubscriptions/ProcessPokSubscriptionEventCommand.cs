@@ -152,9 +152,9 @@ public class ProcessPokSubscriptionEventHandler(
         // so only a charge goes on to POK; anything else is done.
         if (row is null && !isCharge)
         {
-            logger.LogWarning("POK event {EventType} for {PokSubscriptionPrefix} matches no studio; marked processed",
+            logger.LogWarning("POK event {EventType} for {PokSubscriptionPrefix}: not any studio's current subscription; marked processed",
                 stored.EventType, pokPrefix);
-            return "matches no studio";
+            return "not a current subscription";
         }
 
         string? merchant = row?.PokMerchantId ?? await MerchantOfPlanAsync(stored.PokPlanId, ct);
@@ -180,9 +180,11 @@ public class ProcessPokSubscriptionEventHandler(
 
         if (row is null)
         {
-            logger.LogWarning("POK event {EventType} for {PokSubscriptionPrefix} matches no studio; marked processed",
-                stored.EventType, pokPrefix);
-            return "matches no studio" + chargeOutcome;
+            // Only a charge gets here: its payment was recorded (or not) against the studio POK names; the studio's
+            // current subscription is left as it is.
+            logger.LogInformation("POK charge event for {PokSubscriptionPrefix}: not any studio's current subscription, so only the payment is handled",
+                pokPrefix);
+            return "not a current subscription" + chargeOutcome;
         }
 
         DateTime? failedAt = stored.EventType is PaymentFailedEvent or PastDueEvent ? stored.EventCreatedAt : null;

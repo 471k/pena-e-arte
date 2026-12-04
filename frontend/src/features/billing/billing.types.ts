@@ -108,7 +108,8 @@ export interface PokRetryPaymentResponse {
 }
 
 export interface PokCheckoutStatusResponse {
-  status:       "active" | "pending" | "failed";
+  // "current" (W1 S3): not a checkout any more: the studio already pays on this subscription and it is past due.
+  status:       "active" | "pending" | "failed" | "current";
   subscription: SubscriptionResponse | null;
 }
 

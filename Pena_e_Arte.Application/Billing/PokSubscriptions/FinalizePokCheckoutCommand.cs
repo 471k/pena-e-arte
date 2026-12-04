@@ -17,7 +17,7 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// payment went through. The id in the return URL is NOT trusted: it must equal the caller's own stored
 /// <c>PokSubscriptionId</c> (a mismatch answers exactly like "not found"), and the state comes from POK's GET.
 /// active → activate (<see cref="PokActivation"/>); pending → "pending" (the page asks again); expired or
-/// canceled → "failed".
+/// canceled → "failed"; past_due/unpaid on a subscription the studio already pays on → "current" (W1 S3).
 /// </summary>
 public record FinalizePokCheckoutCommand(string SubscriptionId) : IRequest<PokCheckoutStatusResponse>;
 
@@ -66,6 +66,11 @@ public class FinalizePokCheckoutHandler(
 
             case "expired" or "canceled":
                 return new PokCheckoutStatusResponse("failed", null);
+
+            case "past_due" or "unpaid" when stored.Status is SubscriptionStatus.Active or SubscriptionStatus.PastDue:
+                // Not a checkout any more: the studio already pays on this subscription (the owner re-opened the return
+                // page, e.g. after a failed renewal). "current" stops the page asking and sends the owner to Billing.
+                return new PokCheckoutStatusResponse("current", null);
 
             default:
                 // trialing / past_due / unpaid: not a state a fresh checkout of our (trial-less) plans ends in.

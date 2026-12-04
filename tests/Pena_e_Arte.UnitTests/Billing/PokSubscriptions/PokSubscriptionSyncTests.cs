@@ -186,6 +186,29 @@ public class PokSubscriptionSyncTests
         await _bed.Access.Received(1).InvalidateCacheAsync(_bed.Studio.Id, Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task An_ALL_plan_dropping_to_Free_still_writes_its_churn_row()
+    {
+        // Seen in the 4 Dec staging run: MrrRules counts EUR only, so an ALL plan has MRR 0 before and after, and the
+        // recorder's "unchanged" skip dropped the churn row. Every POK studio billed in ALL would vanish from churn counts.
+        _bed.SeedBilled(s => { s.BilledCurrency = "all"; s.BilledUnitAmount = 2000m; });
+        PokSubscriptionPlan planRow = await _bed.Db.PokSubscriptionPlans.SingleAsync(p => p.Id == _bed.SoloEurMonthly.Id);
+        planRow.Currency = "ALL";
+        planRow.Amount = 2000m;
+        await _bed.Db.SaveChangesAsync();
+        _bed.Db.ChangeTracker.Clear();
+
+        PokSyncResult result = await Apply(Info("canceled"), eventId: "evt-all-end");
+
+        result.Outcome.Should().Be(PokSyncOutcome.DroppedToFree);
+        SubscriptionRevenueEvent churn = await _bed.Db.SubscriptionRevenueEvents.SingleAsync();
+        churn.Type.Should().Be(RevenueEventType.Churn);
+        churn.MrrBefore.Should().Be(0m);
+        churn.MrrAfter.Should().Be(0m);
+        churn.PlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        churn.StripeEventId.Should().Be("pok:evt-all-end");
+    }
+
     [Theory]
     [InlineData("canceled")]
     [InlineData("expired")]
