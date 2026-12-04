@@ -158,3 +158,22 @@ export const TRIAL_ENDS_POINTS: ReadonlyArray<string> = [
   "Your clients, bookings and files stay where they are.",
   "Choose a paid plan any time from Billing inside the app.",
 ];
+
+// ── Phase 3: the launch offer (dormant until the API sends `offer`) ──
+// TODO(marketing): placeholder
+export function offerStrip(percentOff: number, endDate: string, uniform: boolean): string {
+  return `Launch offer: ${uniform ? "" : "up to "}${percentOff}% off until ${endDate}`;
+}
+// TODO(marketing): placeholder
+export function offerBadge(percentOff: number): string {
+  return `-${percentOff}%`;
+}
+// TODO(marketing): placeholder. F2 is open (what a studio that subscribed during the offer pays after its end
+// date): this sentence must be replaced with Phi's and Legal's answer before any offer is switched on.
+export function offerAfterEnd(endDate: string): string {
+  return `Offer prices apply to subscriptions started until ${endDate}. What applies after ${endDate} is set out in the Studio Terms.`;
+}
+// TODO(marketing): placeholder (visually hidden context for a struck price)
+export const PRICE_WAS: string = "was";
+// TODO(marketing): placeholder
+export const PRICE_NOW: string = "now";

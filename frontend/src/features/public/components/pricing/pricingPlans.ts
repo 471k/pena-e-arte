@@ -1,4 +1,4 @@
-import type { PublicPlanPriceResponse, PublicPlanResponse } from "../../publicApi";
+import type { PublicPlanOfferResponse, PublicPlanPriceResponse, PublicPlanResponse } from "../../publicApi";
 import {
   ROW_API,
   ROW_BRANDING,
@@ -69,4 +69,43 @@ export function includedRows(plan: PublicPlanResponse): ReadonlyArray<IncludedRo
     { label: ROW_STORAGE, included: plan.maxStorageGb !== 0, value: storageValue(plan.maxStorageGb) },
     { label: ROW_LOCATIONS, included: plan.maxLocations !== 0, value: locationsValue(plan.maxLocations) },
   ];
+}
+
+// ── Launch offer (LP2 phase 3): dormant until the API sends `offer` ──
+
+/** True while the offer's end is still ahead by the client clock. Read on every render, never cached. */
+export function isOfferLive(offer: PublicPlanOfferResponse | null | undefined, now: number = Date.now()): offer is PublicPlanOfferResponse {
+  if (!offer) return false;
+  const ends = Date.parse(offer.endsAtUtc);
+  return Number.isFinite(ends) && ends > now;
+}
+
+/**
+ * The amount checkout really charges during the offer for this interval, or null for plain prices. Shown only if
+ * the offer is present, its end is in the future, and `offer.prices` has the interval being shown. Never computed
+ * from percentOff: the amounts come from `offer.prices` alone (LP2 §4).
+ */
+export function offerPriceFor(plan: PublicPlanResponse, interval: BillingPeriod, now: number = Date.now()): number | null {
+  if (!isOfferLive(plan.offer, now)) return null;
+  const price = plan.offer.prices.find((p) => p.interval === interval);
+  return price ? price.price : null;
+}
+
+/** The offer strip's figures: the live offers across the paid plans, the largest percent and the earliest end. */
+export function liveOfferSummary(
+  plans: ReadonlyArray<PublicPlanResponse>,
+  now: number = Date.now(),
+): { percentOff: number; endsAtUtc: string; uniform: boolean } | null {
+  const live = plans.map((p) => p.offer).filter((o): o is PublicPlanOfferResponse => isOfferLive(o, now));
+  if (live.length === 0) return null;
+  const percentOff = Math.max(...live.map((o) => o.percentOff));
+  const endsAtUtc = live.map((o) => o.endsAtUtc).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  const uniform = live.every((o) => o.percentOff === percentOff);
+  return { percentOff, endsAtUtc, uniform };
+}
+
+/** A plain date in Europe/Tirane (the platform's home time zone), e.g. "31 January 2027". */
+export function formatOfferEnd(endsAtUtc: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Tirane", day: "numeric", month: "long", year: "numeric" })
+    .format(new Date(endsAtUtc));
 }

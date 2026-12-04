@@ -10,7 +10,14 @@ import { TrialCard } from "./pricing/TrialCard";
 import { PlanCard } from "./pricing/PlanCard";
 import { TrialEndsDialog } from "./pricing/TrialEndsDialog";
 import { TrialIncludesDialog } from "./pricing/TrialIncludesDialog";
-import { isFreePlan, isPaidPlan, maxYearlySavingPercent, type BillingPeriod } from "./pricing/pricingPlans";
+import {
+  formatOfferEnd,
+  isFreePlan,
+  isPaidPlan,
+  liveOfferSummary,
+  maxYearlySavingPercent,
+  type BillingPeriod,
+} from "./pricing/pricingPlans";
 import {
   PRICING_HEADLINE,
   PRICING_SUBLINE,
@@ -24,6 +31,8 @@ import {
   appointmentsLine,
   artistsLine,
   freeLine,
+  offerAfterEnd,
+  offerStrip,
 } from "../pricingCopy";
 
 // The pricing page (LP2, 2026-12-04): a Monthly / Annual switch, the free-trial card on top with the Free plan
@@ -40,6 +49,9 @@ export function PricingPage() {
   const paid = (plans ?? []).filter(isPaidPlan);
   const free = (plans ?? []).find(isFreePlan);
   const saving = maxYearlySavingPercent(paid);
+  // Re-read on every render, by the client clock: an offer that ends while the page is open drops at the next render.
+  const offer = liveOfferSummary(paid);
+  const offerEnd = offer ? formatOfferEnd(offer.endsAtUtc) : null;
 
   return (
     <PublicContentLayout
@@ -87,6 +99,7 @@ export function PricingPage() {
 
           <div className="mt-6">
             <TrialCard
+              offer={offer && offerEnd ? offerStrip(offer.percentOff, offerEnd, offer.uniform) : null}
               actions={
                 <>
                   <TrialIncludesDialog trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_INCLUDES_TRIGGER}</button>} />
@@ -111,6 +124,7 @@ export function PricingPage() {
 
           <div className="mt-8 space-y-1 text-xs text-muted-foreground">
             <p>{SMALL_PRINT_TRIAL}</p>
+            {offerEnd !== null && <p>{offerAfterEnd(offerEnd)}</p>}
             <p>
               {SMALL_PRINT_REFUND_BEFORE}
               <Link to="/terms" className="text-link underline underline-offset-2">

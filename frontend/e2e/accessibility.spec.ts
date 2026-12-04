@@ -526,6 +526,29 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     }
   });
 
+  // LP2 phase 3: the dormant launch offer, switched on by a fixture (the real API sends no offer). The struck price,
+  // the "-N%" badge and the strip must pass contrast in both schemes before any offer is ever turned on.
+  test("/pricing with a live launch offer (fixture) has no violations", async ({ page }) => {
+    await mockApiFallback(page);
+    const ends = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const paid = (name: string, monthly: number) => ({
+      name, currency: "ALL", prices: [{ interval: "Monthly", price: monthly }, { interval: "Yearly", price: monthly * 10 }],
+      yearlyMonthsFree: 2, allowBrandingRemoval: true, allowMarketingCampaigns: true, allowApiAccess: false,
+      maxArtists: 3, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 300, maxStorageGb: 10, maxLocations: null,
+      offer: { percentOff: 80, endsAtUtc: ends, prices: [{ interval: "Monthly", price: monthly / 5 }, { interval: "Yearly", price: monthly * 2 }] },
+    });
+    await page.route("**/api/v1/public/plans", (route) => route.fulfill({
+      status: 200, contentType: "application/json", body: JSON.stringify([paid("Solo", 2000), paid("Studio", 4500), paid("Studio Plus", 9000)]),
+    }));
+    await page.goto("/pricing");
+    await expect(page.getByText(/Launch offer: 80% off until/)).toBeVisible();
+    await expect(page.locator("main s").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+    await page.locator("label", { hasText: "Annual" }).click();
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  });
+
   test("public pages outside the four layouts keep the unscoped palette", async ({ page, context }) => {
     await mockApiFallback(page);
     // LP3: the studio pages get a real studio, so the checks below run on the real page, not on React Router's
