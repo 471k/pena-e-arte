@@ -2271,7 +2271,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "What you confirm is what happens. If anything changed while the review was open (for example a new month of a yearly plan started, or the studio's status moved), nothing is cancelled: the review shows the new consequence, keeps your choices, and you confirm again.",
       "The cancellation can't be reversed, and a refund can't be recalled once it's sent to Stripe. To come back, the studio subscribes again.",
       "If a refund then fails, it appears under \"Failed refunds\" on the dashboard and under \"Recent refunds\" on the studio's page.",
-      "A studio paying by card through POK can't be cancelled here yet: the review says so, because POK would keep charging it. Cancel it in POK's dashboard; the studio then moves to the Free plan on its own.",
+      "A studio paying by card through POK can't be cancelled here yet: the review says so, because POK would keep charging it. Cancel it in POK Business first, then press Re-sync with POK on that studio: it moves to the Free plan.",
     ],
   },
   {

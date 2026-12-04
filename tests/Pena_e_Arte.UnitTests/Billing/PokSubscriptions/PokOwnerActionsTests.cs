@@ -224,6 +224,48 @@ public class PokOwnerActionsTests
         response.PokBilled.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task A_studio_that_once_paid_by_Stripe_and_is_now_billed_on_POK_reads_as_POK()
+    {
+        // Rulings §2: nothing clears StripeSubscriptionId when a Stripe subscription ends.
+        _bed.SeedBilled(s => { s.Status = SubscriptionStatus.PastDue; s.PastDueSince = UtcNow.AddDays(-1); s.StripeSubscriptionId = "sub_stripe_ended"; });
+        AsOwner();
+
+        SubscriptionResponse response = await Read();
+        response.PokBilled.Should().BeTrue();
+        response.PokSubscriptionState.Should().Be("past_due");
+    }
+
+    [Theory]
+    [InlineData(null, 22, "Pok")]
+    [InlineData("sub_stripe_ended", 22, "Pok")]     // old Stripe id, billed on the POK plan row
+    [InlineData("sub_stripe_live", 25, "Stripe")]   // Stripe bills another price; a POK checkout is only pending
+    [InlineData(null, 25, "Cash")]
+    public void BilledBy_asks_POK_first(string? stripeId, int billedAmount, string expected)
+    {
+        PokSubscriptionPlan plan = new()
+        {
+            PlanId = PokPlanCatalog.SoloPlanId,
+            BillingInterval = BillingInterval.Monthly,
+            Currency = "EUR",
+            Amount = 22m,
+        };
+        Subscription subscription = new()
+        {
+            Status = SubscriptionStatus.PastDue,
+            PokSubscriptionId = PokId,
+            PokSubscriptionPlanId = plan.Id,
+            StripeSubscriptionId = stripeId,
+            PlanId = plan.PlanId,
+            BillingInterval = BillingInterval.Monthly,
+            BilledUnitAmount = billedAmount,
+            BilledCurrency = "eur",
+        };
+
+        PokSubscriptionStates.BilledBy(subscription, plan).Should().Be(expected);
+        PokSubscriptionStates.KeepsAccessWhenPastDue(subscription, plan).Should().Be(expected == "Pok");
+    }
+
     // ---- return page ---------------------------------------------------------------------------------------------------
 
     [Fact]

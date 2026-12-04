@@ -33,6 +33,7 @@ using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
@@ -206,12 +207,15 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         passed.Should().BeTrue("a studio on Free is not blocked");
     }
 
-    // D16: what TenantMiddleware reads. Past due on POK alone keeps access; a studio still billed by Stripe that only
-    // opened a POK checkout keeps Stripe's 402.
+    // D16 (rulings §2): what TenantMiddleware reads. Billed on the stored POK plan row keeps access while past due, even
+    // with a Stripe id left over from an ended Stripe subscription (nothing clears it). A row Stripe still bills (a
+    // different price) that only opened a POK checkout keeps Stripe's 402.
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("sub_stripe_still_billing", false)]
-    public async Task The_access_snapshot_keeps_access_when_past_due_on_POK_alone(string? stripeSubscriptionId, bool keepsAccess)
+    [InlineData(null, 0, true)]
+    [InlineData("sub_stripe_ended_long_ago", 0, true)]
+    [InlineData("sub_stripe_still_billing", 3, false)]
+    public async Task The_access_snapshot_keeps_access_when_past_due_and_billed_on_the_POK_plan(
+        string? stripeSubscriptionId, int billedAmountDelta, bool keepsAccess)
     {
         await EnsureCorePlansAsync();
         (Guid studioId, _) = await SeedActiveStudioAsync($"poksub-snap-{Guid.NewGuid():N}"[..20], pastDue: true);
@@ -219,16 +223,35 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         {
             Subscription sub = await seed.Subscriptions.SingleAsync(s => s.StudioId == studioId);
             sub.StripeSubscriptionId = stripeSubscriptionId;
+            sub.BilledUnitAmount += billedAmountDelta;
             await seed.SaveChangesAsync();
         }
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        SubscriptionSnapshot? snapshot = await new SubscriptionAccessService(
-                db, new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())), NullLogger<SubscriptionAccessService>.Instance)
-            .GetSnapshotAsync(studioId);
+        SubscriptionAccessService access = new(
+            db, new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())), NullLogger<SubscriptionAccessService>.Instance);
+        SubscriptionSnapshot? snapshot = await access.GetSnapshotAsync(studioId);
 
         snapshot!.Status.Should().Be(SubscriptionStatus.PastDue);
         snapshot.KeepsAccessWhenPastDue.Should().Be(keepsAccess);
+
+        DefaultHttpContext request = new();
+        request.Request.Path = "/api/v1/appointments";
+        request.Request.Method = "POST";
+        request.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("tenant_id", studioId.ToString())], "test"));
+        bool passed = false;
+        Func<Task> write = () => new TenantMiddleware(_ => { passed = true; return Task.CompletedTask; })
+            .InvokeAsync(request, new CurrentTenantService(), access, db);
+        if (keepsAccess)
+        {
+            await write.Should().NotThrowAsync();
+            passed.Should().BeTrue();
+        }
+        else
+        {
+            await write.Should().ThrowAsync<SubscriptionRequiredException>(); // the exception handler answers it with 402
+            passed.Should().BeFalse();
+        }
     }
 
     [Fact]

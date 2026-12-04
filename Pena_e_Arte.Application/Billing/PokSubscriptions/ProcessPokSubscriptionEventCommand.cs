@@ -214,7 +214,7 @@ public class ProcessPokSubscriptionEventHandler(
         }
 
         PokChargeOutcome outcome = await PokChargeRecorder.RecordAsync(
-            db, owner.Value.SubscriptionId, owner.Value.StudioId, stored, body, logger, ct);
+            db, owner.Value.SubscriptionId, owner.Value.StudioId, stored, body, pok.Environment, logger, ct);
         return $", charge: {outcome}";
     }
 

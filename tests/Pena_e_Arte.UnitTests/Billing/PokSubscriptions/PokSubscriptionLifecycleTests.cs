@@ -7,6 +7,7 @@ using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.UnitTests.Helpers;
 using Xunit;
 using static Pena_e_Arte.UnitTests.Billing.PokSubscriptions.PokCheckoutTestData;
 using static Pena_e_Arte.UnitTests.Billing.PokSubscriptions.PokLifecycleTestBed;
@@ -215,6 +216,25 @@ public class PokSubscriptionLifecycleTests
         await _bed.RunAsync(stored);
 
         (await _bed.Db.SubscriptionInvoicePayments.SingleAsync()).PokChargeId.Should().Be("evt:" + stored.EventId);
+    }
+
+    [Theory]
+    [InlineData("production", true)]
+    [InlineData("staging", false)]
+    public async Task A_charge_without_an_id_on_production_POK_is_recorded_with_a_warning(string environment, bool warns)
+    {
+        _bed.SeedBilled();
+        _bed.PokSays(Info("active", cycles: 1));
+        _bed.Pok.Environment.Returns(environment);
+        PokSubscriptionEvent stored = _bed.StoreEvent(H.ChargedEvent, "active", ChargedBody(chargeId: null));
+        ListLogger<H> logger = new();
+
+        await new H(_bed.Db, _bed.Pok, _bed.Sync(), _bed.Notifications, _bed.Clock, logger)
+            .Handle(new ProcessPokSubscriptionEventCommand(stored.Id), default);
+
+        (await _bed.Db.SubscriptionInvoicePayments.SingleAsync()).PokChargeId.Should().Be("evt:" + stored.EventId);
+        logger.Messages(Microsoft.Extensions.Logging.LogLevel.Warning).Any(m => m.Contains("no charge id on production POK"))
+            .Should().Be(warns);
     }
 
     [Fact]

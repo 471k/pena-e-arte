@@ -8,6 +8,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.UnitTests.Helpers;
 using Xunit;
 using static Pena_e_Arte.UnitTests.Billing.PokSubscriptions.PokCheckoutTestData;
 using static Pena_e_Arte.UnitTests.Billing.PokSubscriptions.PokLifecycleTestBed;
@@ -104,6 +105,24 @@ public class PokReconciliationTests
         await Reconcile().Handle(new ReconcilePokSubscriptionsCommand(), default);
 
         _bed.Jobs.Received(1).EnqueuePokSubscriptionEvent(stuck.Id);
+    }
+
+    [Fact]
+    public async Task An_event_past_the_retry_cap_is_not_enqueued_and_is_logged_as_an_error()
+    {
+        _bed.SeedBilled();
+        ListReturns(Merchant);
+        PokSubscriptionEvent givenUp = _bed.StoreEvent("subscription.past_due");
+        await _bed.Db.PokSubscriptionEvents.Where(e => e.Id == givenUp.Id).ExecuteUpdateCompatAsync(_bed.Db, e => e.ReceivedAt, UtcNow.AddMinutes(-11));
+        await _bed.Db.PokSubscriptionEvents.Where(e => e.Id == givenUp.Id)
+            .ExecuteUpdateCompatAsync(_bed.Db, e => e.ProcessingAttempts, ReconcilePokSubscriptionsHandler.MaxReenqueueAttempts);
+        ListLogger<ReconcilePokSubscriptionsHandler> logger = new();
+
+        await new ReconcilePokSubscriptionsHandler(_bed.Db, _bed.Pok, PokTestSettings.Pok(Merchant), _bed.Jobs, _bed.Sync(), _bed.Clock, logger)
+            .Handle(new ReconcilePokSubscriptionsCommand(), default);
+
+        _bed.Jobs.DidNotReceive().EnqueuePokSubscriptionEvent(givenUp.Id);
+        logger.Messages(Microsoft.Extensions.Logging.LogLevel.Error).Should().ContainSingle(m => m.Contains("no longer retried"));
     }
 
     [Fact]

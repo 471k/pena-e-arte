@@ -117,6 +117,18 @@ public class CreatePokSubscriptionCheckoutHandlerTests
     }
 
     [Fact]
+    public async Task A_Stripe_subscription_still_retrying_a_past_due_card_is_refused()
+    {
+        // W1 S3 rulings §2 (S2 gap): Stripe keeps retrying, so a POK checkout could charge the studio twice.
+        SeedFor(shape: s => { s.Status = SubscriptionStatus.PastDue; s.StripeSubscriptionId = "sub_stripe"; });
+
+        Func<Task> act = () => Sut().Handle(Solo(), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("*still being retried*");
+        await _pok.DidNotReceiveWithAnyArgs().CreateSubscriptionAsync(default!, default!, default!, default, default);
+    }
+
+    [Fact]
     public async Task A_running_cash_period_is_refused_until_it_ends()
     {
         SeedFor(shape: s => { s.Status = SubscriptionStatus.Active; s.BilledUnitAmount = 2000m; s.CurrentPeriodEnd = UtcNow.AddDays(5); });

@@ -105,6 +105,14 @@ public class ReconcilePokSubscriptionsHandler(
             .Select(e => e.Id)
             .ToListAsync(ct);
         toEnqueue.AddRange(stuck.Where(id => !toEnqueue.Contains(id)));
+
+        // Past the cap an event is never enqueued again: an error, so alerting sees it (it repeats every run until
+        // someone looks: ProcessingAttempts and LastError say why).
+        int givenUp = await db.PokSubscriptionEvents.AsNoTracking()
+            .CountAsync(e => e.ProcessedAt == null && e.ProcessingAttempts >= MaxReenqueueAttempts, ct);
+        if (givenUp > 0)
+            logger.LogError("POK reconciliation: {Count} stored event(s) failed {MaxAttempts} times and are no longer retried; check LastError on pok_subscription_events",
+                givenUp, MaxReenqueueAttempts);
         foreach (Guid id in toEnqueue)
             jobs.EnqueuePokSubscriptionEvent(id);
 

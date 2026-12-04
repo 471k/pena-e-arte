@@ -18,9 +18,9 @@ public sealed record PokBilledSubscription(Subscription Subscription, bool Bille
     /// next renewal would then activate the studio again. So the admin cancels on POK, and the canceled event moves
     /// the studio to Free (the re-sync applies it at once).</summary>
     public const string AdminCancelOnPokFirst =
-        "This studio pays by card through POK, so cancelling it here would leave POK charging it. Cancel the " +
-        "subscription in POK's dashboard instead: the studio then moves to the Free plan on its own (Re-sync with POK " +
-        "applies it at once). Cancelling from TattooOS is coming soon.";
+        "This studio pays by card through POK, so cancelling it here would leave POK charging it. First cancel the " +
+        "subscription in POK Business, then press \"Re-sync with POK\" on this studio: it moves to the Free plan. " +
+        "Cancelling from TattooOS is coming soon.";
 
     /// <summary>The POK merchant and subscription id; only meaningful when <see cref="BilledOnPok"/>.</summary>
     public string Merchant => Subscription.PokMerchantId!;

@@ -9,7 +9,7 @@ public interface ISubscriptionAccessService
     Task InvalidateCacheAsync(Guid studioId, CancellationToken ct = default);
 }
 
-/// <param name="KeepsAccessWhenPastDue">W1 S3 (D16): a POK-billed studio (a POK subscription and no Stripe one) keeps
+/// <param name="KeepsAccessWhenPastDue">W1 S3 (D16): a POK-billed studio (billed on its stored POK plan row) keeps
 /// full access while PastDue, because POK keeps retrying the card; when the retries run out it drops to Free. Stripe
 /// past-due studios keep today's 402. Defaults to false, so snapshots cached before the field existed read as today.</param>
 public sealed record SubscriptionSnapshot(

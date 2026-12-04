@@ -24,10 +24,11 @@ public enum PokChargeOutcome
 public static class PokChargeRecorder
 {
     public const string SucceededStatus = "succeeded";
+    public const string ProductionEnvironment = "production";
 
     public static async Task<PokChargeOutcome> RecordAsync(
         IAppDbContext db, Guid subscriptionId, Guid studioId, PokSubscriptionEvent stored, PokEventBody body,
-        ILogger logger, CancellationToken ct)
+        string pokEnvironment, ILogger logger, CancellationToken ct)
     {
         PokEventCharge? charge = body.Charge;
         if (charge?.Amount is not { } amount)
@@ -43,6 +44,11 @@ public static class PokChargeRecorder
         string key = ChargeKey(charge, stored);
         if (await db.SubscriptionInvoicePayments.AnyAsync(p => p.PokChargeId == key, ct))
             return PokChargeOutcome.AlreadyRecorded;
+
+        // Only staging's simulated charges come without an id; a real production charge always has one.
+        if (string.IsNullOrWhiteSpace(charge.Id) && string.Equals(pokEnvironment, ProductionEnvironment, StringComparison.OrdinalIgnoreCase))
+            logger.LogWarning("POK charge event {PokEventPrefix} for studio {StudioId} has no charge id on production POK; recorded under the event id",
+                PokIds.Prefix(stored.EventId), studioId);
 
         PokSubscriptionPlan? plan = await db.PokSubscriptionPlans.AsNoTracking()
             .FirstOrDefaultAsync(p => p.PokPlanId == stored.PokPlanId, ct);
