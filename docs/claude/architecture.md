@@ -8986,3 +8986,26 @@ it relies on the `[data-theme="public"]` accent scope, which now also reaches Ra
 - **Benchmark:** a monthly/annual switch with the saving on it, one highlighted tier, the same feature rows across
   cards and the total near any per-month figure are standard on vertical booking SaaS pricing pages. Deliberate
   divergences: no card-required trial (D11), no "Most popular" claim, no countdown, the offer shown only when charged.
+
+### LP2 phase 5: launch-offer countdown and after-offer rule — 2026-12-04 (evening)
+
+From Phi's answers of 4 Dec 21:28 (Desktop's form; recorded in `claude-shared\handoffs\desktop-instructions-merge-525-and-lp2-countdown-2026-12-04.md`).
+
+- **Countdown, dormant like the offer:** "Ends in 12 days 4 h" inside the launch strip, after the end date. It counts down to the API's
+  `offer.endsAtUtc` (the instant the offer stops): never a client-side or per-visitor timer, never restarted or extended. Over 48 h
+  days + hours, under 48 h hours + minutes, under 1 h minutes; no seconds; minutes round up so a live offer never reads "0 min"
+  (`formatTimeLeft`, pure UTC-instant maths). One page clock (`useMinuteClock`, ticks once a minute aligned to the minute while an
+  offer's end is ahead, cleared on unmount) feeds the strip, the badges and the struck prices, so at the end they drop together without
+  a reload. No `aria-live` (a minute ticker read out is noise), no animation, so nothing to switch off under reduced motion.
+- **After the offer (Q6):** the standard price applies, with at least one month's notice to studios that subscribed during the offer.
+  The small print states the rule (placeholder wording, `TODO(marketing)`), shown only while the offer shows. Replaces the F2 placeholder.
+- **"One month after the launch at 12 midnight" (Q5), the reading recorded for the backend (Phi to correct):** *launch* = the day
+  production opens POK billing for new studios (W1 §12 step 4); *end* = **00:00 Europe/Tirane** on the same calendar day one month later
+  (launch 15 Jan -> the offer ends 15 Feb 00:00, so 14 Feb is the last day); when that day doesn't exist (31 Jan -> 31 Feb), the 1st of
+  the following month. The page doesn't compute it; it reads `endsAtUtc` (W1 offer contract, Desktop's
+  `desktop-contracts-public-plans-for-w1-w2-w3-2026-12-04.md` §2).
+- **Open copy point:** with an end at 00:00, the plain date shown is the day the offer stops at the start of ("until 15 February" when
+  14 February is the last full day). The countdown gives the exact time left; marketing may prefer "last day 14 February".
+- **Founding offer (D19): replaced by the launch offer (Q7).** Nothing on the page mentions it. Merge #526 after W1 step 4 and
+  marketing's copy (Q2, Q3).
+

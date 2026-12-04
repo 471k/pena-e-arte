@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent, act } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -439,5 +439,79 @@ describe("PricingPage: dormant launch offer (LP2 phase 3)", () => {
     const struck = Array.from(solo.querySelectorAll("s")).map((s) => s.textContent);
     expect(struck.some((t) => /ALL\s20,000/.test(t ?? ""))).toBe(true);
     expect(within(solo).getByText(/ALL\s3,333 a year/)).toBeInTheDocument();
+  });
+});
+
+describe("PricingPage: launch-offer countdown (LP2 phase 5)", () => {
+  // Fake clock: 13 Jan 2027 22:00 UTC. The offer ends 16 Jan 00:00 Europe/Tirane = 15 Jan 23:00 UTC: 2 days 1 h away.
+  const START = new Date("2027-01-13T22:00:00Z");
+  const ENDS = "2027-01-15T23:00:00Z";
+  const liveSolo = { ...SOLO, offer: { percentOff: 80, endsAtUtc: ENDS, prices: [{ interval: "Monthly", price: 400 }] } };
+
+  beforeEach(() => {
+    mockUseGetPublicPlansQuery.mockReset();
+    vi.useFakeTimers({ now: START });
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("shows the time left in the launch strip, after the end date, with no aria-live", () => {
+    loaded([FREE, liveSolo]);
+    renderPage();
+    const countdown = screen.getByText("Ends in 2 days 1 h", { exact: false });
+    expect(countdown.closest("p")).toHaveTextContent("Launch offer: 80% off until 16 January 2027. Ends in 2 days 1 h");
+    expect(countdown.closest("[aria-live]")).toBeNull();
+  });
+
+  it("ticks each minute, and at the end drops the countdown, the struck prices and the badge together, without a remount", () => {
+    loaded([FREE, liveSolo]);
+    const { container } = renderPage();
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(container.querySelector("s")).not.toBeNull();
+    expect(within(card("Solo")).getByText("-80%")).toBeInTheDocument();
+
+    act(() => { vi.advanceTimersByTime(2 * 86_400_000 + 30 * 60_000); }); // 30 min before the end
+    expect(screen.getByText(/Ends in 31 min/)).toBeInTheDocument();
+
+    act(() => { vi.advanceTimersByTime(31 * 60_000); }); // past the end, at the next minute tick
+    expect(screen.queryByText(/Ends in/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/launch offer/i)).not.toBeInTheDocument();
+    expect(container.querySelector("s")).toBeNull();
+    expect(within(card("Solo")).queryByText("-80%")).not.toBeInTheDocument();
+    expect(within(card("Solo")).getByText(/ALL\s2,000/)).toBeInTheDocument();
+    expect(screen.queryByText(/standard price applies/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toBe(heading);
+  });
+
+  it("with no offer there is no countdown and no clock running", () => {
+    const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
+    loaded(ALL_PLANS);
+    renderPage();
+    act(() => { vi.advanceTimersByTime(5 * 60_000); });
+    expect(screen.queryByText(/Ends in/)).not.toBeInTheDocument();
+    expect(setIntervalSpy).not.toHaveBeenCalledWith(expect.any(Function), 60_000);
+  });
+
+  it("clears its minute interval on unmount", () => {
+    const clearIntervalSpy = vi.spyOn(globalThis, "clearInterval");
+    loaded([FREE, liveSolo]);
+    const { unmount } = renderPage();
+    act(() => { vi.advanceTimersByTime(61_000); }); // past the minute alignment: the interval is running
+    clearIntervalSpy.mockClear();
+    unmount();
+    expect(clearIntervalSpy).toHaveBeenCalled();
+  });
+
+  it("states the after-offer rule in the small print, only while the offer shows", () => {
+    loaded([FREE, liveSolo]);
+    renderPage();
+    expect(
+      screen.getByText(
+        "After 16 January 2027, the standard price applies. Studios that subscribed during the offer are told at least one month before their price changes.",
+      ),
+    ).toBeInTheDocument();
   });
 });
