@@ -5,7 +5,7 @@ import { buttonVariants } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import { PlanPrice } from "./PlanPrice";
 import { IncludedList } from "./IncludedList";
-import { yearlySavingPercent, type BillingPeriod } from "./pricingPlans";
+import { offerPriceFor, yearlySavingPercent, type BillingPeriod } from "./pricingPlans";
 import {
   RECOMMENDED_CHIP,
   RECOMMENDED_PLAN_NAME,
@@ -13,6 +13,7 @@ import {
   artistsLine,
   choosePlan,
   messagesLine,
+  offerBadge,
   planSavingBadge,
 } from "../../pricingCopy";
 
@@ -27,7 +28,10 @@ export function PlanCard({ plan, period }: PlanCardProps) {
   const headingId = useId();
   const includedId = useId();
   const recommended = plan.name === RECOMMENDED_PLAN_NAME;
+  // The offer badge wins over the yearly-saving badge: one badge per button.
+  const offerShown = plan.offer && offerPriceFor(plan, period) !== null ? plan.offer.percentOff : null;
   const saving = period === "Yearly" ? yearlySavingPercent(plan) : null;
+  const badge = offerShown !== null ? offerBadge(offerShown) : saving !== null ? planSavingBadge(saving) : null;
   // W3 adds maxSmsPerMonth; until the API sends it the line falls back to the notifications allowance.
   const hasSms = plan.maxSmsPerMonth !== undefined;
   const messages = hasSms ? (plan.maxSmsPerMonth ?? null) : plan.maxNotificationsPerMonth;
@@ -61,7 +65,7 @@ export function PlanCard({ plan, period }: PlanCardProps) {
         className={cn(buttonVariants({ variant: recommended ? "default" : "outline", wrapLabel: true }), "mt-6")}
       >
         {choosePlan(plan.name)}
-        {saving !== null && (
+        {badge !== null && (
           <span
             className={cn(
               "rounded-full px-2 py-0.5 text-xs font-semibold",
@@ -69,7 +73,7 @@ export function PlanCard({ plan, period }: PlanCardProps) {
             )}
           >
             <span className="sr-only">, </span>
-            {planSavingBadge(saving)}
+            {badge}
           </span>
         )}
       </Link>

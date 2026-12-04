@@ -6,12 +6,17 @@ import { TRIAL_CHIPS, TRIAL_CHIPS_LABEL, TRIAL_CTA, TRIAL_TEXT, TRIAL_TITLE } fr
 interface TrialCardProps {
   /** The pop-up triggers (phase 2), rendered under the chips. */
   actions?: ReactNode;
+  /** The launch-offer strip's text (phase 3), only while an offer from the API is live. */
+  offer?: string | null;
 }
 
 // The top card: the free trial (D11: no card; D12: then Free, nothing charged). Its button registers the studio.
-export function TrialCard({ actions }: TrialCardProps) {
+export function TrialCard({ actions, offer = null }: TrialCardProps) {
   return (
     <section aria-labelledby="pricing-trial-title" className="rounded-lg border-2 border-primary bg-card p-6">
+      {offer !== null && (
+        <p className="-mt-1 mb-4 rounded-sm bg-accent px-3 py-2 text-sm font-medium text-accent-foreground">{offer}</p>
+      )}
       <h2 id="pricing-trial-title" className="text-xl font-semibold">
         {TRIAL_TITLE}
       </h2>

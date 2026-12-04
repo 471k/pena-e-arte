@@ -329,6 +329,16 @@ export interface PublicPlanPriceResponse {
   price:    number;
 }
 
+// A launch offer on a plan (LP2, 2026-12-04). Frontend-only until W2/W1 add it to the C# response: absent today.
+// `prices` are the amounts checkout really charges while the offer runs; the page never derives them from
+// percentOff.
+export interface PublicPlanOfferResponse {
+  percentOff: number;
+  /** ISO 8601, UTC. */
+  endsAtUtc:  string;
+  prices:     PublicPlanPriceResponse[];
+}
+
 // Anonymous marketing view of a subscription tier (GET /public/plans). A null limit
 // means unlimited.
 export interface PublicPlanResponse {
@@ -346,6 +356,8 @@ export interface PublicPlanResponse {
   maxLocations:              number | null;
   /** W3 adds it. Until then it is absent and the pricing page labels maxNotificationsPerMonth "reminders". */
   maxSmsPerMonth?:           number | null;
+  /** Shown only while it has not ended (LP2 §4). Absent until the backend sends it. */
+  offer?:                    PublicPlanOfferResponse | null;
 }
 
 export const publicApi = createApi({

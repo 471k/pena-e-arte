@@ -374,3 +374,70 @@ describe("PricingPage: trial card and pop-ups (LP2 phase 2)", () => {
     expect(text).not.toMatch(/card|charg/i);
   });
 });
+
+describe("PricingPage: dormant launch offer (LP2 phase 3)", () => {
+  beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
+  afterEach(cleanup);
+
+  const FUTURE = "2099-01-31T22:30:00Z";
+  const PAST = "2000-01-31T22:30:00Z";
+  // percentOff says 80, but the offer prices are NOT 20% of the standard ones: the page must show these exact
+  // amounts, proving it never computes a price from the percent.
+  const offerFor = (endsAtUtc: string, prices: { interval: string; price: number }[]) => ({ percentOff: 80, endsAtUtc, prices });
+
+  it("strikes nothing when the API sends no offer (today)", () => {
+    loaded(ALL_PLANS);
+    const { container } = renderPage();
+    expect(container.querySelector("s")).toBeNull();
+    expect(screen.queryByText(/launch offer/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/-80%/)).not.toBeInTheDocument();
+  });
+
+  it("strikes nothing when the offer has already ended", () => {
+    loaded([FREE, { ...SOLO, offer: offerFor(PAST, [{ interval: "Monthly", price: 333 }]) }]);
+    const { container } = renderPage();
+    expect(container.querySelector("s")).toBeNull();
+    expect(screen.queryByText(/launch offer/i)).not.toBeInTheDocument();
+  });
+
+  it("with a live offer: the struck amount is the standard price, the shown amount comes from offer.prices, the badge reads -80%", () => {
+    loaded([FREE, { ...SOLO, offer: offerFor(FUTURE, [{ interval: "Monthly", price: 333 }, { interval: "Yearly", price: 3333 }]) }, STUDIO]);
+    renderPage();
+    const solo = card("Solo");
+    const struck = solo.querySelector("s");
+    expect(struck).not.toBeNull();
+    expect(struck!.textContent).toMatch(/was\s*ALL\s2,000/);
+    expect(within(solo).getByText(/ALL\s333/)).toBeInTheDocument();
+    expect(within(solo).queryByText(/ALL\s400\b/)).not.toBeInTheDocument(); // 20% of 2,000: never computed
+    expect(within(solo).getByRole("link", { name: /choose solo.*-80%/i })).toHaveAttribute("href", "/register");
+    expect(card("Studio").querySelector("s")).toBeNull();
+  });
+
+  it("shows the launch strip with a plain Europe/Tirane date, and the small print's after-the-offer sentence", () => {
+    loaded([FREE, { ...SOLO, offer: offerFor(FUTURE, [{ interval: "Monthly", price: 333 }]) }]);
+    renderPage();
+    expect(screen.getByText("Launch offer: 80% off until 31 January 2099")).toBeInTheDocument();
+    expect(screen.getByText(/after 31 January 2099/i)).toBeInTheDocument();
+  });
+
+  it("on Annual, an offer with no yearly price leaves the plain yearly price", () => {
+    loaded([FREE, { ...SOLO, offer: offerFor(FUTURE, [{ interval: "Monthly", price: 333 }]) }]);
+    renderPage();
+    fireEvent.click(screen.getByRole("radio", { name: /annual/i }));
+    const solo = card("Solo");
+    expect(solo.querySelector("s")).toBeNull();
+    expect(within(solo).getByText(/ALL\s20,000 a year/)).toBeInTheDocument();
+    expect(within(solo).queryByText(/-80%/)).not.toBeInTheDocument();
+  });
+
+  it("on Annual with a yearly offer: the struck yearly total and the offer's yearly total, per month from the offer", () => {
+    loaded([FREE, { ...SOLO, offer: offerFor(FUTURE, [{ interval: "Monthly", price: 333 }, { interval: "Yearly", price: 3333 }]) }]);
+    renderPage();
+    fireEvent.click(screen.getByRole("radio", { name: /annual/i }));
+    const solo = card("Solo");
+    expect(within(solo).getByText(/ALL\s277/)).toBeInTheDocument(); // floor(3,333 / 12)
+    const struck = Array.from(solo.querySelectorAll("s")).map((s) => s.textContent);
+    expect(struck.some((t) => /ALL\s20,000/.test(t ?? ""))).toBe(true);
+    expect(within(solo).getByText(/ALL\s3,333 a year/)).toBeInTheDocument();
+  });
+});
