@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { formatTimeLeft, latestOfferEnd } from "@/features/public/components/pricing/pricingPlans";
+import { formatTimeLeft, latestOfferEnd, offerLastDay } from "@/features/public/components/pricing/pricingPlans";
 import type { PublicPlanResponse } from "@/features/public/publicApi";
 
-// LP2 phase 5: the launch-offer countdown's time maths. UTC instants only.
+// LP2 phase 5: the launch-offer countdown's time maths (UTC instants only), and phase 5b: the offer's last day.
 
 const NOW = new Date("2027-01-10T12:00:00Z");
 const after = (ms: number): string => new Date(NOW.getTime() + ms).toISOString();
@@ -58,5 +58,23 @@ describe("latestOfferEnd", () => {
   it("is null with no offers, and the latest end otherwise", () => {
     expect(latestOfferEnd([plan(), plan()])).toBeNull();
     expect(latestOfferEnd([plan("2027-02-14T23:00:00Z"), plan(), plan("2027-02-15T23:00:00Z")])).toBe("2027-02-15T23:00:00Z");
+  });
+});
+
+describe("offerLastDay (phase 5b: the last day the offer is on, in Europe/Tirane)", () => {
+  it("an end at 00:00 Tirane names the day before (winter, CET)", () => {
+    expect(offerLastDay("2027-02-15T23:00:00Z")).toBe("15 February 2027"); // 16 Feb 00:00 Tirane
+  });
+
+  it("an end during the day keeps that day", () => {
+    expect(offerLastDay("2027-02-16T11:00:00Z")).toBe("16 February 2027"); // 16 Feb 12:00 Tirane
+  });
+
+  it("an end at 00:00 Tirane in summer (CEST, UTC+2) names the day before", () => {
+    expect(offerLastDay("2027-07-14T22:00:00Z")).toBe("14 July 2027"); // 15 Jul 00:00 Tirane
+  });
+
+  it("crosses a month boundary", () => {
+    expect(offerLastDay("2027-03-01T00:00:00+01:00")).toBe("28 February 2027");
   });
 });

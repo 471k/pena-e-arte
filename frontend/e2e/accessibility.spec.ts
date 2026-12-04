@@ -541,7 +541,7 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
       status: 200, contentType: "application/json", body: JSON.stringify([paid("Solo", 2000), paid("Studio", 4500), paid("Studio Plus", 9000)]),
     }));
     await page.goto("/pricing");
-    await expect(page.getByText(/Launch offer: 80% off until/)).toBeVisible();
+    await expect(page.getByText(/Launch offer: 80% off, last day/)).toBeVisible();
     await expect(page.locator("main s").first()).toBeVisible();
     await page.waitForLoadState("networkidle");
     await assertNoViolations(new AxeBuilder({ page }), page);

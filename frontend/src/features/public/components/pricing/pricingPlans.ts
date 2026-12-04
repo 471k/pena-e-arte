@@ -133,8 +133,13 @@ export function latestOfferEnd(plans: ReadonlyArray<PublicPlanResponse>): string
   return ends.reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a));
 }
 
-/** A plain date in Europe/Tirane (the platform's home time zone), e.g. "31 January 2027". */
-export function formatOfferEnd(endsAtUtc: string): string {
+/**
+ * The last day an offer is on, as a plain date in Europe/Tirane (the platform's home time zone), e.g.
+ * "15 February 2027". An offer ends at an instant (endsAtUtc, e.g. 16 Feb 00:00 Tirane), so its last day is the
+ * Tirane date of the instant one millisecond before (Phi, 4 Dec 22:40: "Last day 15 February"). An end during the
+ * day (16 Feb 12:00) keeps that day.
+ */
+export function offerLastDay(endsAtUtc: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Tirane", day: "numeric", month: "long", year: "numeric" })
-    .format(new Date(endsAtUtc));
+    .format(new Date(Date.parse(endsAtUtc) - 1));
 }

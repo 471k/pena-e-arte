@@ -8981,8 +8981,8 @@ From Phi's answers of 4 Dec 21:28 (Desktop's form; recorded in `claude-shared\ha
   (launch 15 Jan -> the offer ends 15 Feb 00:00, so 14 Feb is the last day); when that day doesn't exist (31 Jan -> 31 Feb), the 1st of
   the following month. The page doesn't compute it; it reads `endsAtUtc` (W1 offer contract, Desktop's
   `desktop-contracts-public-plans-for-w1-w2-w3-2026-12-04.md` §2).
-- **Open copy point:** with an end at 00:00, the plain date shown is the day the offer stops at the start of ("until 15 February" when
-  14 February is the last full day). The countdown gives the exact time left; marketing may prefer "last day 14 February".
+- Phi, 4 Dec 22:40: the page names the **last day** (Tirane date of `endsAtUtc − 1 ms`), e.g. 'last day 15 February' for a 16 Feb 00:00
+  end (`offerLastDay`; the strip and the small print use the same date). This settles the copy point raised with phase 5.
 - **Founding offer (D19): replaced by the launch offer (Q7).** Nothing on the page mentions it. Merge #526 after W1 step 4 and
   marketing's copy (Q2, Q3).
 

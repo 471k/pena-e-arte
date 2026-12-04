@@ -413,10 +413,10 @@ describe("PricingPage: dormant launch offer (LP2 phase 3)", () => {
     expect(card("Studio").querySelector("s")).toBeNull();
   });
 
-  it("shows the launch strip with a plain Europe/Tirane date, and the small print's after-the-offer sentence", () => {
+  it("shows the launch strip with the offer's last day (a plain Europe/Tirane date), and the small print's after-the-offer sentence", () => {
     loaded([FREE, { ...SOLO, offer: offerFor(FUTURE, [{ interval: "Monthly", price: 333 }]) }]);
     renderPage();
-    expect(screen.getByText("Launch offer: 80% off until 31 January 2099")).toBeInTheDocument();
+    expect(screen.getByText("Launch offer: 80% off, last day 31 January 2099")).toBeInTheDocument();
     expect(screen.getByText(/after 31 January 2099/i)).toBeInTheDocument();
   });
 
@@ -462,7 +462,7 @@ describe("PricingPage: launch-offer countdown (LP2 phase 5)", () => {
     loaded([FREE, liveSolo]);
     renderPage();
     const countdown = screen.getByText("Ends in 2 days 1 h", { exact: false });
-    expect(countdown.closest("p")).toHaveTextContent("Launch offer: 80% off until 16 January 2027. Ends in 2 days 1 h");
+    expect(countdown.closest("p")).toHaveTextContent("Launch offer: 80% off, last day 15 January 2027. Ends in 2 days 1 h");
     expect(countdown.closest("[aria-live]")).toBeNull();
   });
 
@@ -510,7 +510,7 @@ describe("PricingPage: launch-offer countdown (LP2 phase 5)", () => {
     renderPage();
     expect(
       screen.getByText(
-        "After 16 January 2027, the standard price applies. Studios that subscribed during the offer are told at least one month before their price changes.",
+        "After 15 January 2027, the standard price applies. Studios that subscribed during the offer are told at least one month before their price changes.",
       ),
     ).toBeInTheDocument();
   });

@@ -12,10 +12,10 @@ import { TrialEndsDialog } from "./pricing/TrialEndsDialog";
 import { TrialIncludesDialog } from "./pricing/TrialIncludesDialog";
 import { useMinuteClock } from "./pricing/useMinuteClock";
 import {
-  formatOfferEnd,
   formatTimeLeft,
   isFreePlan,
   latestOfferEnd,
+  offerLastDay,
   isPaidPlan,
   liveOfferSummary,
   maxYearlySavingPercent,
@@ -57,7 +57,8 @@ export function PricingPage() {
   // moves and, at the end, the strip, the struck prices and the badges drop together without a reload.
   const now = useMinuteClock(latestOfferEnd(paid));
   const offer = liveOfferSummary(paid, now);
-  const offerEnd = offer ? formatOfferEnd(offer.endsAtUtc) : null;
+  // The last day the offer is on (Tirane date of endsAtUtc - 1 ms); with mixed offers, of the earliest end.
+  const lastDay = offer ? offerLastDay(offer.endsAtUtc) : null;
   const timeLeft = offer ? formatTimeLeft(offer.endsAtUtc, new Date(now)) : null;
 
   return (
@@ -106,7 +107,7 @@ export function PricingPage() {
 
           <div className="mt-6">
             <TrialCard
-              offer={offer && offerEnd ? offerStrip(offer.percentOff, offerEnd, offer.uniform) : null}
+              offer={offer && lastDay ? offerStrip(offer.percentOff, lastDay, offer.uniform) : null}
               offerCountdown={timeLeft !== null ? offerCountdown(timeLeft) : null}
               actions={
                 <>
@@ -132,7 +133,7 @@ export function PricingPage() {
 
           <div className="mt-8 space-y-1 text-xs text-muted-foreground">
             <p>{SMALL_PRINT_TRIAL}</p>
-            {offerEnd !== null && <p>{offerAfterEnd(offerEnd)}</p>}
+            {lastDay !== null && <p>{offerAfterEnd(lastDay)}</p>}
             <p>
               {SMALL_PRINT_REFUND_BEFORE}
               <Link to="/terms" className="text-link underline underline-offset-2">
