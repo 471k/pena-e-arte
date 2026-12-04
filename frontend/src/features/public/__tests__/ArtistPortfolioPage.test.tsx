@@ -326,9 +326,9 @@ describe("ArtistPortfolioPage", () => {
       expect(screen.getByRole("link", { name: "Sign up" })).toBeInTheDocument();
     });
 
-    it("renders 'Register studio' link when unauthenticated", () => {
+    it("renders 'For studios' link when unauthenticated (LP1: replaced 'Register studio')", () => {
       renderPage(null);
-      expect(screen.getByRole("link", { name: /register studio/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "For studios" })).toHaveAttribute("href", "/features");
     });
 
     it("renders initials avatar when authenticated", () => {

@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { buttonVariants } from "@/shared/components/ui/button";
 
-const PRIMARY_LINK: string = buttonVariants({ variant: "default" });
-const SECONDARY_LINK: string = buttonVariants({ variant: "outline" });
+// wrapLabel: the label wraps onto a second line on a narrow window or at 200% text instead of running off
+// the screen (WCAG 1.4.10); the old raw-class links wrapped by default, buttonVariants alone is nowrap.
+const PRIMARY_LINK: string = buttonVariants({ variant: "default", wrapLabel: true });
+const SECONDARY_LINK: string = buttonVariants({ variant: "outline", wrapLabel: true });
 
 interface MarketingCtaRowProps {
   /** Hide the pricing link on the pricing page itself. */

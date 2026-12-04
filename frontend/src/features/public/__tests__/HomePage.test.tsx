@@ -56,9 +56,9 @@ describe("HomePage (clients first)", () => {
     expect(filled).toEqual(discover);
   });
 
-  it("does not link to /register from the page body", () => {
+  it("does not link to /register anywhere on the page (header included, since LP1 phase 3)", () => {
     renderHome();
-    const registerLinks = within(screen.getByRole("main")).getAllByRole("link").filter((a) => a.getAttribute("href") === "/register");
+    const registerLinks = screen.getAllByRole("link").filter((a) => a.getAttribute("href") === "/register");
     expect(registerLinks).toHaveLength(0);
   });
 

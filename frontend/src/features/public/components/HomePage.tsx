@@ -23,7 +23,7 @@ export function HomePage() {
       <p className="mt-3 text-muted-foreground">{HOME_SUBLINE}</p>
 
       <div className="mt-6">
-        <Link to="/discover" className={buttonVariants({ variant: "default", size: "lg" })}>
+        <Link to="/discover" className={buttonVariants({ variant: "default", size: "lg", wrapLabel: true })}>
           Discover studios
         </Link>
       </div>
@@ -34,7 +34,7 @@ export function HomePage() {
         </h2>
         <p className="mt-2 text-muted-foreground">{HOME_STUDIOS_SENTENCE}</p>
         <div className="mt-4">
-          <Link to="/features" className={buttonVariants({ variant: "outline" })}>
+          <Link to="/features" className={buttonVariants({ variant: "outline", wrapLabel: true })}>
             {HOME_STUDIOS_ACTION}
           </Link>
         </div>

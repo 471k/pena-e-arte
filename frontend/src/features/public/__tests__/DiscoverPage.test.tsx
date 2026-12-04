@@ -161,19 +161,23 @@ describe("DiscoverPage", () => {
     expect(screen.getByRole("link", { name: /^sign in$/i })).toBeInTheDocument();
   });
 
-  it("'Register studio' nav link uses violet border style", () => {
+  // LP1 (2026-12-04): the header's bordered "Register studio" became "For studios" -> /features, styled by
+  // tokens; the footer keeps "Register studio" (asserted below).
+  it("'For studios' nav link points to /features with the bordered token style, and the header has no 'Register studio'", () => {
     renderPage();
     const header = document.querySelector("header")!;
-    // There may be multiple "Register studio" links (header + footer); target the header one
     const navLinks = Array.from(header.querySelectorAll("a")).filter((a) =>
-      /register studio/i.test(a.textContent ?? ""),
+      /^for studios$/i.test(a.textContent?.trim() ?? ""),
     );
-    expect(navLinks.length).toBeGreaterThanOrEqual(1);
+    expect(navLinks).toHaveLength(1);
     const link = navLinks[0];
+    expect(link).toHaveAttribute("href", "/features");
     expect(link.className).not.toMatch(/bg-foreground/);
     expect(link.className).not.toMatch(/bg-white/);
-    expect(link.className).toMatch(/violet/);
+    expect(link.className).not.toMatch(/violet-/);
     expect(link.className).toMatch(/border-2/);
+    expect(link.className).toMatch(/border-primary/);
+    expect(Array.from(header.querySelectorAll("a")).filter((a) => /register studio/i.test(a.textContent ?? ""))).toHaveLength(0);
   });
 
   it("does NOT render a PenLine icon inside the image placeholder area", () => {
@@ -253,6 +257,8 @@ describe("DiscoverPage", () => {
     const footer = document.querySelector("footer")!;
     const links  = Array.from(footer.querySelectorAll("a")).map((a) => a.textContent?.trim());
     expect(links).toContain("Register studio");
+    const register = Array.from(footer.querySelectorAll("a")).find((a) => a.textContent?.trim() === "Register studio");
+    expect(register).toHaveAttribute("href", "/register");
   });
 
   it("renders the studio name in the card after switching to Studios tab", async () => {
@@ -404,13 +410,13 @@ describe("DiscoverPage — authenticated nav", () => {
     expect(avatarBtn.textContent).toBe("P");
   });
 
-  it("hides 'Register studio' nav button when authenticated", () => {
+  it("hides the 'For studios' and 'Register studio' nav links when authenticated", () => {
     renderLoggedInPage();
     const header = document.querySelector("header")!;
-    const registerLinks = Array.from(header.querySelectorAll("a")).filter((a) =>
-      /register studio/i.test(a.textContent ?? "")
+    const ownerLinks = Array.from(header.querySelectorAll("a")).filter((a) =>
+      /register studio|for studios/i.test(a.textContent ?? "")
     );
-    expect(registerLinks).toHaveLength(0);
+    expect(ownerLinks).toHaveLength(0);
   });
 
   it("opens account dropdown when avatar button is clicked", async () => {
