@@ -17,6 +17,7 @@ import {
 import { priceFor, purchasablePriceFor, type OwnerPlanResponse, type OwnerPlanPriceResponse } from "../billing.types";
 import { yearlySavingLabel, yearlySavingPercentFloor } from "../utils/yearlySavingLabel";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
+import { clearPokCardUpdateFlag } from "../pokCardUpdate";
 
 // W1 S2: in Pok mode a paid card shows the POK price in the studio's own currency (ALL or EUR), shaped like a plan
 // price so PlanCard renders it unchanged. Free keeps its own (zero) price: it's activated without a checkout.
@@ -275,6 +276,7 @@ export function SubscribePage() {
         setSubmitError(err?.data?.message ?? "Could not start the card payment. Please try again.");
         return;
       }
+      clearPokCardUpdateFlag(); // a card change abandoned earlier in this tab must not relabel this checkout's return
       window.location.href = result.data.confirmUrl;
       return;
     }

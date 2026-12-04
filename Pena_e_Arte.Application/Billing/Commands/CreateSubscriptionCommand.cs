@@ -96,7 +96,9 @@ public class CreateSubscriptionHandler(
             }
         }
 
-        DateTime periodEnd;
+        // A Free plan (price == 0, no Stripe price): FreePlanState below is the one definition of "on Free".
+        bool isFree = priceId is null && price.Price == 0;
+        DateTime periodEnd = default;
 
         if (priceId is not null && subscription.Studio is not null)
         {
@@ -111,28 +113,29 @@ public class CreateSubscriptionHandler(
 
             subscription.StripeSubscriptionId = stripeSubId;
         }
-        else
+        else if (!isFree)
         {
-            // Free plan (price == 0): never expires — use a far-future sentinel so it
-            // stays permanently in the Active pass-through state. This is deliberately
-            // NOT the same "+1 month" used for genuinely cash-billed paid plans below: a
-            // future recurring expiry job built for the cash-billing case must not sweep
-            // Free-tier studios into it.
-            periodEnd = price.Price == 0
-                ? DateTime.UtcNow.AddYears(50)
-                : DateTime.UtcNow.AddMonths(1);
+            // Cash-billed paid plan: one month at a time (Free never expires: FreePlanState).
+            periodEnd = DateTime.UtcNow.AddMonths(1);
         }
 
         decimal mrrBefore = RevenueEventRecorder.MrrBeforeActivation(subscription);
 
-        subscription.PlanId = command.Request.PlanId;
-        subscription.BillingInterval = requestedInterval;
-        subscription.Status = SubscriptionStatus.Active;
-        subscription.CurrentPeriodEnd = periodEnd;
-        subscription.TrialExpiresAt = null;
-        subscription.BilledUnitAmount = price.Price;
-        subscription.BilledQuantity = 1;
-        subscription.BilledCurrency = MrrRules.PlatformCurrency;
+        if (isFree)
+        {
+            FreePlanState.Apply(subscription, command.Request.PlanId, DateTime.UtcNow, pokSubscriptionEnded: false);
+        }
+        else
+        {
+            subscription.PlanId = command.Request.PlanId;
+            subscription.BillingInterval = requestedInterval;
+            subscription.Status = SubscriptionStatus.Active;
+            subscription.CurrentPeriodEnd = periodEnd;
+            subscription.TrialExpiresAt = null;
+            subscription.BilledUnitAmount = price.Price;
+            subscription.BilledQuantity = 1;
+            subscription.BilledCurrency = MrrRules.PlatformCurrency;
+        }
 
         await RevenueEventRecorder.RecordActivationAsync(
             db, subscription, mrrBefore, MrrRules.MonthlyEquivalent(subscription),
@@ -185,5 +188,5 @@ public class CreateSubscriptionHandler(
         s.Id, s.StudioId, s.PlanId, s.BillingInterval.ToString(),
         s.PendingPlanId, s.PendingBillingInterval?.ToString(), s.Status.ToString(),
         s.TrialExpiresAt, s.CurrentPeriodEnd, s.GracePeriodEnd, s.StripeSubscriptionId,
-        s.CancelAtPeriodEnd);
+        s.CancelAtPeriodEnd, PastDueSince: s.PastDueSince);
 }

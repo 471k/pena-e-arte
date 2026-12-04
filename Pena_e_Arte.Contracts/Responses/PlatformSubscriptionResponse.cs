@@ -12,4 +12,9 @@ public record PlatformSubscriptionResponse(
     bool IsSuspended,
     bool CancelAtPeriodEnd = false,
     DateTime? PastDueSince = null,
-    bool DunningExcludedManually = false);
+    bool DunningExcludedManually = false,
+    // W1 S3: who bills the studio now ("Pok", "Stripe", "Cash"; null = nothing billed: Free, a trial, ended), and its
+    // POK subscription by 8-character prefix with the local POK state (pending, active, past_due, cancelling).
+    string? BilledBy = null,
+    string? PokSubscriptionPrefix = null,
+    string? PokState = null);

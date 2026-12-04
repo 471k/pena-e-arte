@@ -15,6 +15,16 @@ public static class AuditActions
     public const string SubscriptionActivatedManually = "Subscription.ActivatedManually";
     public const string SubscriptionDunningExclusionChanged = "Subscription.DunningExclusionChanged";
 
+    /// <summary>W1 S3: the owner cancelled their POK card subscription on POK's own page (the link in POK's emails or
+    /// POK's portal), not in TattooOS. Written by the POK event job (actor Guid.Empty, role "pok-webhook"); the plan
+    /// stays until the period end. Deliberately not SubscriptionCancelledByOwner: MrrInputLoader reads that one as
+    /// the moment a contract ended, and this cancellation only takes effect at the period end.</summary>
+    public const string SubscriptionCancellationScheduledOnPok = "Subscription.CancellationScheduledOnPok";
+
+    /// <summary>W1 S3: an admin re-read a studio's POK subscription and applied POK's state (POST
+    /// /platform/subscriptions/{studioId}/pok-sync). Metadata: the outcome only.</summary>
+    public const string SubscriptionPokResynced = "Subscription.PokResynced";
+
     /// <summary>Platform-wide bulk writes triggered by an admin (target: TargetType Platform, empty
     /// TargetId). Metadata carries counts only. Deliberately NOT under "Subscription." with
     /// TargetType Subscription — MrrInputLoader reads cancellation/suspension timestamps out of this

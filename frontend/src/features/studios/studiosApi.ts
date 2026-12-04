@@ -43,6 +43,8 @@ export interface StudioResponse {
   timezone:             string;
   subscriptionStatus?:  string | null;
   pastDueSince?:        string | null;
+  // W1 S3: a past-due subscription that keeps full access (billed by card through POK, which retries).
+  pastDueKeepsAccess?:  boolean;
   addressLine1:         string | null;
   addressLine2:         string | null;
   postalCode:           string | null;

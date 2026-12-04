@@ -142,4 +142,22 @@ public class PastDueReminderJobTests
         await _notifications.Received(1).SendEmailAsync(
             studioB.OwnerEmail, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
+    // W1 S3: a POK-billed studio keeps its access while POK retries, so its reminder says so (update card / retry, Free
+    // if every try fails). A Stripe-billed one keeps today's body.
+    [Theory]
+    [InlineData("poksub-1", null, "Your studio keeps working while POK tries the card again")]
+    [InlineData(null, "sub_stripe_1", "update your billing details to avoid any interruption")]
+    public async Task RunAsync_PokBilledStudio_GetsThePokBody(string? pokId, string? stripeId, string expected)
+    {
+        Studio studio = await SeedPastDueStudioAsync(1);
+        Subscription subscription = _db.Subscriptions.Single(s => s.StudioId == studio.Id);
+        subscription.PokSubscriptionId = pokId;
+        subscription.StripeSubscriptionId = stripeId;
+        await _db.SaveChangesAsync();
+
+        await CreateSut().RunAsync();
+
+        await _notifications.Received(1).SendEmailAsync(
+            studio.OwnerEmail, Arg.Any<string>(), Arg.Is<string>(b => b.Contains(expected)), Arg.Any<CancellationToken>());
+    }
 }

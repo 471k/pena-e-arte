@@ -26,14 +26,15 @@ public class GetSubscriptionHandler(IAppDbContext db, ICurrentTenant tenant, IBi
         if (billing.Provider != BillingProvider.Pok)
             return response;
 
-        DateTime now = clock.GetUtcNow().UtcDateTime;
-        bool paidPeriodRunning = subscription is { Status: SubscriptionStatus.Active, BilledUnitAmount: > 0 }
-            && subscription.CurrentPeriodEnd > now;
+        Domain.Entities.PokSubscriptionPlan? plan = subscription.PokSubscriptionPlanId is { } planRowId
+            ? await db.PokSubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == planRowId, ct)
+            : null;
         return response with
         {
             BillingProvider = nameof(BillingProvider.Pok),
             PokCurrency = PokCurrencies.ForStudio(subscription.Studio?.Currency),
-            PokSubscriptionState = subscription.PokSubscriptionId is null ? null : paidPeriodRunning ? "active" : "pending"
+            PokSubscriptionState = PokSubscriptionStates.Describe(subscription, plan, clock.GetUtcNow().UtcDateTime),
+            PokBilled = PokSubscriptionStates.BilledBy(subscription, plan) == nameof(BillingProvider.Pok)
         };
     }
 }

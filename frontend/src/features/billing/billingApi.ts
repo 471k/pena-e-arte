@@ -1,6 +1,6 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
-import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
+import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
 
 export interface PlanPriceRequest {
   interval:       string;
@@ -116,6 +116,17 @@ export const billingApi = createApi({
         }
       },
     }),
+    // W1 S3: POK's own page to change the card (the client never builds the URL). No tag: nothing changes until POK
+    // confirms, and the Billing page refetches when the owner comes back.
+    startPokCardUpdate: builder.mutation<PokCardUpdateResponse, void>({
+      query: () => ({ url: "billing/subscription/pok-card", method: "POST" }),
+    }),
+    // Charges a past-due POK subscription now (uses one of POK's scheduled tries). A paid retry makes the studio
+    // Active in the same request, so the subscription is re-read either way.
+    retryPokPayment: builder.mutation<PokRetryPaymentResponse, void>({
+      query: () => ({ url: "billing/subscription/pok-retry", method: "POST" }),
+      invalidatesTags: ["Subscription"],
+    }),
     createPortalSession: builder.mutation<BillingPortalResponse, { returnUrl: string }>({
       query: (body) => ({ url: "billing/portal", method: "POST", body }),
     }),
@@ -162,6 +173,8 @@ export const {
   useKeepSubscriptionMutation,
   useCreatePortalSessionMutation,
   useCreatePokCheckoutMutation,
+  useStartPokCardUpdateMutation,
+  useRetryPokPaymentMutation,
   useFinalizePokCheckoutQuery,
   useGetPokPlansQuery,
   useProvisionPokPlansMutation,

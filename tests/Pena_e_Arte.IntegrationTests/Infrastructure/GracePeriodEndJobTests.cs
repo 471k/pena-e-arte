@@ -11,7 +11,7 @@ namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 [Collection("Database")]
 public class GracePeriodEndJobTests(DatabaseFixture fixture)
 {
-    private GracePeriodEndJob CreateSut(AppDbContext db) => new(db, TimeProvider.System, NullLogger<GracePeriodEndJob>.Instance);
+    private GracePeriodEndJob CreateSut(AppDbContext db) => new(db, TimeProvider.System, BillingModes.Stripe(), NullLogger<GracePeriodEndJob>.Instance);
 
     [Fact]
     public async Task ExecuteAsync_GracePeriodSubscription_TransitionsToCancelled()
@@ -88,6 +88,27 @@ public class GracePeriodEndJobTests(DatabaseFixture fixture)
         Subscription? sub = await verify.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId);
         sub!.Status.Should().Be(SubscriptionStatus.GracePeriod);
         (await verify.SubscriptionRevenueEvents.CountAsync(e => e.StudioId == studioId)).Should().Be(0);
+    }
+
+    // W1 S3 R14: in Pok mode grace ends on Free, not Cancelled; churn is recorded only when the studio had paid.
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task ExecuteAsync_PokMode_GraceEnds_MovesTheStudioToFree(bool hadPaid, int churnRows)
+    {
+        Guid freePlanId = await FreePlanSeed.EnsureAsync(fixture);
+        Guid studioId = await SeedSubscription(SubscriptionStatus.GracePeriod, billedUnitAmount: 22m, withPaidInvoice: hadPaid);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await new GracePeriodEndJob(db, TimeProvider.System, BillingModes.Pok(), NullLogger<GracePeriodEndJob>.Instance)
+            .ExecuteAsync(studioId);
+
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await verify.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.Status.Should().Be(SubscriptionStatus.Active);
+        sub.PlanId.Should().Be(freePlanId);
+        (await verify.SubscriptionRevenueEvents.CountAsync(e => e.SubscriptionId == sub.Id && e.Type == RevenueEventType.Churn))
+            .Should().Be(churnRows);
     }
 
     private async Task<Guid> SeedSubscription(

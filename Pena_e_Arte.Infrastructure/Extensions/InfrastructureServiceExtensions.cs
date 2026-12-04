@@ -192,6 +192,7 @@ public static class InfrastructureServiceExtensions
         services.AddTransient<OrphanedObjectSweepJob>();
         services.Configure<SubscriptionLifecycleSweepOptions>(configuration.GetSection(SubscriptionLifecycleSweepOptions.Section));
         services.AddTransient<SubscriptionLifecycleSweepJob>();
+        services.AddTransient<PokSubscriptionReconciliationJob>();
 
         // Secrets backend (Vault by default — see docs/infra/ADR-0002-secrets-management.md).
         // Real VaultClient construction is deferred to first use via LazyVaultClient — its
@@ -226,6 +227,8 @@ public static class InfrastructureServiceExtensions
         // Flow B (W1): TattooOS's own billing through POK Subscriptions, as a platform merchant.
         services.Configure<PokSubscriptionOptions>(configuration.GetSection(PokSubscriptionOptions.Section));
         services.AddScoped<IPokSubscriptionClient, PokSubscriptionClient>();
+        // W1 S3: the one apply method (POK state -> Subscription row), used by the event job, reconciliation, retry, re-sync.
+        services.AddScoped<Application.Billing.PokSubscriptions.PokSubscriptionSync>();
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section));
         services.AddSingleton<IBillingProviderSettings, BillingProviderSettings>();
         services.AddScoped<IStripeBillingService, StripeBillingService>();

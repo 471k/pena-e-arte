@@ -61,3 +61,18 @@ public record PokCheckoutStatusResponse(string Status, SubscriptionResponse? Sub
 
 /// <summary>A POK price shown to an owner (Pok mode only): the active plan row for the studio's currency.</summary>
 public record OwnerPokPriceResponse(string Interval, decimal Amount, string Currency);
+
+// W1 S3: POK subscription lifecycle.
+
+/// <summary>POST /api/v1/billing/subscription/pok-card: POK's page where the owner enters the new card.</summary>
+public record PokCardUpdateResponse(string ConfirmUrl);
+
+/// <summary>
+/// POST /api/v1/billing/subscription/pok-retry. <see cref="Charged"/>: the bank accepted. <see cref="Status"/>: the
+/// studio's subscription status afterwards ("Active" or "PastDue"). <see cref="Message"/>: a fixed sentence for a
+/// decline (never the bank's reason text).
+/// </summary>
+public record PokRetryPaymentResponse(bool Charged, string Status, string? Message);
+
+/// <summary>POST /api/v1/platform/subscriptions/{studioId}/pok-sync: what applying POK's state did.</summary>
+public record PokResyncResponse(string Outcome, string? PokStatus, string? PokSubscriptionPrefix, string SubscriptionStatus);

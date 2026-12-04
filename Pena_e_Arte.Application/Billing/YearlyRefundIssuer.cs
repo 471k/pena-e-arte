@@ -32,7 +32,9 @@ public static class YearlyRefundIssuer
             SubscriptionId = subscription.Id,
             StudioId = subscription.StudioId,
             SubscriptionInvoicePaymentId = invoice.Id,
-            StripeInvoiceId = invoice.StripeInvoiceId,
+            // Only Stripe invoices reach here (CancellationQuotes.LatestInvoiceAsync); a POK charge row has none.
+            StripeInvoiceId = invoice.StripeInvoiceId
+                ?? throw new InvalidOperationException("A yearly Stripe refund needs a Stripe invoice."),
             Amount = quote.RefundAmount,
             Currency = invoice.Currency,
             MonthsUsed = quote.MonthsUsed,

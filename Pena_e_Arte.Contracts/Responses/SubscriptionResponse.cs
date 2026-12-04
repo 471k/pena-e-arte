@@ -16,7 +16,14 @@ public record SubscriptionResponse(
     // W1 S2, set only by GET /billing/subscription: who runs card checkout ("Stripe" or "Pok"); in Pok mode, the
     // currency the studio pays in by card (ALL or EUR; null = its currency doesn't qualify, ruling B) and its POK
     // subscription state: null = none; "pending" = a checkout was started but hasn't activated the studio (paid and
-    // confirming, or abandoned); "active" = paying by card through POK.
+    // confirming, or abandoned); "active" = paying by card through POK; W1 S3: "past_due" = a renewal failed and POK
+    // is retrying (access kept); "cancelling" = cancelled on POK, the plan runs to CurrentPeriodEnd, then Free.
     string BillingProvider = "Stripe",
     string? PokCurrency = null,
-    string? PokSubscriptionState = null);
+    string? PokSubscriptionState = null,
+    // When the subscription became past due (null when it isn't); W1 S3.
+    DateTime? PastDueSince = null,
+    // W1 S3: true while the plan is billed by card through POK (Active or PastDue on its stored POK plan); the only
+    // case where the owner's "Update card" and "Retry payment" apply. A cash studio with a card switch waiting reads
+    // PokSubscriptionState "active" but false here.
+    bool PokBilled = false);

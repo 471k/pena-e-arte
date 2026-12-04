@@ -51,6 +51,8 @@ public static class AuditMetadataBuilder
             ["cardBilledSkipped"] = c.CardBilledSkipped,
             ["cashBilledSnapshotted"] = c.CashBilledSnapshotted,
         },
+        // W1 S3: the outcome only (an enum name), never a POK id.
+        Billing.PokSubscriptions.ResyncPokSubscriptionCommand c => new Dictionary<string, object?> { ["outcome"] = c.Outcome },
         BackfillRevenueLedgerCommand c => new Dictionary<string, object?>
         {
             ["created"] = c.Created,

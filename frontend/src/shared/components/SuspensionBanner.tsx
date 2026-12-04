@@ -1,4 +1,4 @@
-import { ShieldX } from "lucide-react";
+import { AlertTriangle, ShieldX } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAppSelector } from "@/app/hooks";
 import type { StudioResponse } from "@/features/studios/studiosApi";
@@ -18,6 +18,29 @@ export function SuspensionBanner({ studio, role = "owner" }: SuspensionBannerPro
   const studioSuspended = useAppSelector((s) => s.ui.studioSuspended);
 
   const isSuspended = studio?.isActive === false || studioSuspended;
+
+  // W1 S3: a card payment through POK failed and POK is retrying. The studio keeps full access (the API passes it),
+  // so this is a warning for the owner, not a suspension. Artists and clients see nothing: nothing changed for them.
+  if (!isSuspended && role === "owner" && studio?.subscriptionStatus === "PastDue" && studio.pastDueKeepsAccess === true) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        data-testid="pok-past-due-banner"
+        className="flex items-center gap-3 px-4 py-2.5 bg-amber-500/10 border-b border-amber-500/30 text-warning-text dark:text-amber-400 text-sm"
+      >
+        <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="flex-1">
+          Your last card payment didn't go through. POK will try again, and your studio keeps working meanwhile.{" "}
+          <Link to="/billing" className="font-medium underline underline-offset-4">
+            Update your card or retry the payment
+          </Link>
+          .
+        </span>
+      </div>
+    );
+  }
+
   if (!isSuspended) return null;
 
   // Only the owner branch gets PastDue-specific copy — artist/client messages stay generic

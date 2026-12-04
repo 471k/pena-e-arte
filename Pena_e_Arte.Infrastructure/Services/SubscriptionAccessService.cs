@@ -57,7 +57,8 @@ public class SubscriptionAccessService(
         SubscriptionSnapshot? snapshot = await db.Subscriptions
             .AsNoTracking()
             .Where(s => s.StudioId == studioId)
-            .Select(s => new SubscriptionSnapshot(s.Status, s.TrialExpiresAt, s.GracePeriodEnd))
+            .Select(s => new SubscriptionSnapshot(s.Status, s.TrialExpiresAt, s.GracePeriodEnd,
+                s.PokSubscriptionId != null && s.StripeSubscriptionId == null))
             .FirstOrDefaultAsync(ct);
 
         // Null (missing row = data corruption) is never cached so the 402 fires on every

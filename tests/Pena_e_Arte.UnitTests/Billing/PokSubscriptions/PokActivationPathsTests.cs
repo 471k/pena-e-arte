@@ -29,8 +29,12 @@ public class PokActivationPathsTests
     private FinalizePokCheckoutHandler Finalize() => new(
         _db, _tenant, _pok, PokTestSettings.Pok(Merchant), _clock, NullLogger<FinalizePokCheckoutHandler>.Instance);
 
+    private readonly INotificationService _notifications = Substitute.For<INotificationService>();
+
     private ProcessPokSubscriptionEventHandler Process() => new(
-        _db, _pok, _clock, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+        _db, _pok,
+        new PokSubscriptionSync(_db, Substitute.For<ISubscriptionAccessService>(), _notifications, _clock, NullLogger<PokSubscriptionSync>.Instance),
+        _notifications, _clock, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
 
     /// <summary>A trial studio with a stored (not yet activated) POK checkout for Solo monthly ALL.</summary>
     private (Studio Studio, PokSubscriptionPlan Plan) SeedCheckout(string currency = "ALL", Action<Subscription>? shape = null)
@@ -195,8 +199,10 @@ public class PokActivationPathsTests
         (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().Be(UtcNow);
     }
 
+    // W1 S3 replaced S2's "a renewal charge is left unprocessed for S3": every event is processed now, and a POK
+    // subscription POK reports active on a row that never activated is activated (the apply method, R2).
     [Fact]
-    public async Task A_renewal_charge_is_left_unprocessed_for_S3()
+    public async Task A_later_charge_on_a_checkout_never_activated_here_activates_it()
     {
         SeedCheckout();
         PokSays("active", cycles: 2);
@@ -204,9 +210,8 @@ public class PokActivationPathsTests
 
         await Process().Handle(new ProcessPokSubscriptionEventCommand(eventId), default);
 
-        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(SubscriptionStatus.Trialing);
-        (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().BeNull();
-        (await _db.SubscriptionRevenueEvents.AnyAsync()).Should().BeFalse();
+        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(SubscriptionStatus.Active);
+        (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().Be(UtcNow);
     }
 
     [Fact]
@@ -222,20 +227,8 @@ public class PokActivationPathsTests
         (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().NotBeNull();
     }
 
-    [Theory]
-    [InlineData("subscription.payment_failed", "past_due")]
-    [InlineData("subscription.terminated", "canceled")]
-    [InlineData("subscription.created", "trialing")]
-    public async Task Every_other_event_is_left_unprocessed_without_calling_POK(string type, string status)
-    {
-        SeedCheckout();
-        Guid eventId = StoreEvent(type, status);
-
-        await Process().Handle(new ProcessPokSubscriptionEventCommand(eventId), default);
-
-        (await _db.PokSubscriptionEvents.SingleAsync()).ProcessedAt.Should().BeNull();
-        await _pok.DidNotReceiveWithAnyArgs().GetSubscriptionAsync(default!, default!, default);
-    }
+    // W1 S3 removed S2's "every other event is left unprocessed without calling POK": those events are S3's now
+    // (PokSubscriptionLifecycleTests).
 
     [Fact]
     public async Task Return_page_then_both_events_record_exactly_one_revenue_event()

@@ -36,6 +36,8 @@ public class GetMyStudioHandler(IAppDbContext db, ICurrentTenant tenant)
             studio.IsSolo, studio.IsPublished, studio.Timezone,
             studio.Subscription?.Status.ToString(), studio.Subscription?.PastDueSince,
             AddressLine1: studio.AddressLine1, AddressLine2: studio.AddressLine2, PostalCode: studio.PostalCode,
-            CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: currencyLocked);
+            CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: currencyLocked,
+            // Same rule as SubscriptionAccessService's KeepsAccessWhenPastDue (the middleware's pass-through).
+            PastDueKeepsAccess: studio.Subscription is { PokSubscriptionId: not null, StripeSubscriptionId: null });
     }
 }

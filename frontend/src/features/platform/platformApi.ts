@@ -27,6 +27,7 @@ import type {
   AdminCancellationQuoteResponse,
   CancelSubscriptionArgs,
   FailedSubscriptionRefundsResponse,
+  PokResyncResponse,
 } from "./platform.types";
 import type { SubscriptionResponse } from "@/features/billing/billing.types";
 
@@ -186,6 +187,11 @@ export const platformApi = createApi({
       query: () => "platform/refunds/failed",
       providesTags: ["FailedRefunds"],
     }),
+    // W1 S3: read the studio's POK subscription from POK and apply POK's state now (audited).
+    resyncPokSubscription: builder.mutation<PokResyncResponse, { studioId: string }>({
+      query: ({ studioId }) => ({ url: `platform/subscriptions/${studioId}/pok-sync`, method: "POST" }),
+      invalidatesTags: ["PlatformSubscription"],
+    }),
     setDunningExclusion: builder.mutation<void, { studioId: string; excluded: boolean }>({
       query: ({ studioId, excluded }) => ({
         url:    `platform/studios/${studioId}/subscription/dunning-exclusion`,
@@ -269,6 +275,7 @@ export const {
   useGetCancellationQuoteQuery,
   useGetFailedRefundsQuery,
   useSetDunningExclusionMutation,
+  useResyncPokSubscriptionMutation,
   useGetPlanUsageReportQuery,
   useGetHelpSearchInsightsQuery,
   useGetAuditLogQuery,

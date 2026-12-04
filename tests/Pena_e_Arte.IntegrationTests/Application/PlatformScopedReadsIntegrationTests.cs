@@ -21,7 +21,7 @@ public class PlatformScopedReadsIntegrationTests(DatabaseFixture fixture)
         Guid other = await SeedStudio(withCode: null);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        GetPlatformSubscriptionsHandler handler = new(db);
+        GetPlatformSubscriptionsHandler handler = new(db, TimeProvider.System);
 
         List<PlatformSubscriptionResponse> scoped = await handler.Handle(new GetPlatformSubscriptionsQuery(target), default);
         List<PlatformSubscriptionResponse> all = await handler.Handle(new GetPlatformSubscriptionsQuery(), default);

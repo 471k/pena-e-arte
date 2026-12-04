@@ -171,4 +171,25 @@ describe("SuspensionBanner", () => {
     expect(screen.getByText(/platform administrator/i)).toBeInTheDocument();
     expect(screen.queryByText(/days overdue/i)).not.toBeInTheDocument();
   });
+  // ── W1 S3: past due on a card plan through POK: the studio keeps working ────────────────────────────────────────
+
+  it("warns the owner of a POK-billed studio that POK is retrying and the studio keeps working", () => {
+    renderBanner({ studio: { ...PAST_DUE_STUDIO, isActive: true, pastDueKeepsAccess: true } });
+
+    const banner = screen.getByTestId("pok-past-due-banner");
+    expect(banner).toHaveTextContent(/your studio keeps working meanwhile/i);
+    expect(screen.getByRole("link", { name: /update your card or retry the payment/i })).toHaveAttribute("href", "/billing");
+    expect(screen.queryByText(/suspended|overdue/i)).not.toBeInTheDocument();
+  });
+
+  it("shows artists and clients nothing for a POK retry: nothing changed for them", () => {
+    renderBanner({ studio: { ...PAST_DUE_STUDIO, isActive: true, pastDueKeepsAccess: true }, role: "artist" });
+    expect(screen.queryByTestId("pok-past-due-banner")).not.toBeInTheDocument();
+  });
+
+  it("a Stripe past-due studio that the API blocks still gets the suspension banner, not the POK warning", () => {
+    renderBanner({ studio: { ...PAST_DUE_STUDIO, isActive: true, pastDueKeepsAccess: false } }, true);
+    expect(screen.queryByTestId("pok-past-due-banner")).not.toBeInTheDocument();
+    expect(screen.getByText(/overdue/i)).toBeInTheDocument();
+  });
 });

@@ -64,4 +64,27 @@ public class GetMyStudioHandlerTests
 
         result.CurrencyLocked.Should().BeTrue();
     }
+    // W1 S3: the owner's banner follows the middleware's rule, so it never shows "keeps working" to a blocked studio.
+    [Theory]
+    [InlineData("poksub-1", null, true)]
+    [InlineData("poksub-1", "sub_stripe_1", false)]
+    [InlineData(null, "sub_stripe_1", false)]
+    [InlineData(null, null, false)]
+    public async Task Handle_PastDueKeepsAccess_OnlyWhenBilledThroughPokAlone(string? pokId, string? stripeId, bool expected)
+    {
+        Studio studio = await SeedStudioAsync();
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            Status = SubscriptionStatus.PastDue,
+            PastDueSince = DateTime.UtcNow.AddDays(-1),
+            PokSubscriptionId = pokId,
+            StripeSubscriptionId = stripeId,
+        });
+        await _db.SaveChangesAsync();
+
+        StudioResponse result = await CreateSut().Handle(new GetMyStudioQuery(), default);
+
+        result.PastDueKeepsAccess.Should().Be(expected);
+    }
 }

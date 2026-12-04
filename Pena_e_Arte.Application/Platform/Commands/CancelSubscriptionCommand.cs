@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Billing;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Domain.Constants;
@@ -66,6 +67,10 @@ public class CancelSubscriptionHandler(
         if (!AdminCancellationQuotes.Cancellable.Contains(subscription.Status))
             throw new BusinessRuleViolationException(
                 $"A subscription with status '{subscription.Status}' cannot be cancelled.");
+
+        // W1 S3: a POK-billed studio is cancelled on POK until S4 (POK's next renewal would undo a local cancel).
+        if ((await PokBilledSubscription.LoadAsync(db, command.StudioId, ct)).BilledOnPok)
+            throw new ConflictException(PokBilledSubscription.AdminCancelOnPokFirst);
 
         if (!AdminCancellationQuotes.TryParseOverride(command.Override, out RefundRule? overrideRule))
             throw new BusinessRuleViolationException("Override must be AdminFull or AdminNone.");

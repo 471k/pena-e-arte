@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Entities;
@@ -99,20 +100,16 @@ public class RegisterSoloArtistHandler(
                 "Solo studio {StudioId} created without country; defaulted to AL", studio.Id);
         }
 
-        Plan freePlan = await db.Plans.FirstOrDefaultAsync(p => p.Name == "Free", ct)
-            ?? throw new InvalidOperationException("Free plan not seeded — DataSeeder must run first.");
+        Guid freePlanId = await FreePlanState.FindPlanIdAsync(db, ct);
 
+        // FreePlanState is the one definition of "on Free" (W1 S3, R5), shared with CreateSubscriptionHandler.
+        DateTime now = DateTime.UtcNow;
         Subscription subscription = new()
         {
             StudioId = studio.Id,
-            PlanId = freePlan.Id,
-            BillingInterval = BillingInterval.Monthly,
-            Status = SubscriptionStatus.Active,
-            TrialExpiresAt = null,
-            // Mirrors CreateSubscriptionHandler's Free-plan "never expires" sentinel exactly.
-            CurrentPeriodEnd = DateTime.UtcNow.AddYears(50),
-            GracePeriodEnd = DateTime.UtcNow.AddYears(50),
+            GracePeriodEnd = FreePlanState.NeverExpires(now),
         };
+        FreePlanState.Apply(subscription, freePlanId, now, pokSubscriptionEnded: false);
 
         // Identity user created BEFORE the Studio/Subscription are persisted — studio.Id is
         // already generated in memory (Studio.Id defaults to Guid.NewGuid() at construction), so

@@ -709,4 +709,55 @@ describe("D04: dunning exclusion's receipt and reason", () => {
     await waitFor(() => expect(error).toHaveBeenCalledWith("Only a past-due studio can be excluded."));
     error.mockRestore();
   });
+  // ── W1 S3: POK-billed studios ──────────────────────────────────────────────────────────────────────────────────
+
+  const POK_ROW: PlatformSubscriptionResponse = {
+    ...SUBS[0], studioId: "pok1", studioName: "Card Studio", status: "PastDue",
+    billedBy: "Pok", pokSubscriptionPrefix: "poksub-l…", pokState: "past_due",
+  };
+
+  it("shows who bills the plan, the POK id prefix and state, and a link to cancellations from POK", async () => {
+    server.use(http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json([POK_ROW])));
+    renderPage();
+
+    const line = await screen.findByTestId("billed-by");
+    expect(line).toHaveTextContent("Billed by: POK (card) · POK poksub-l… · payment failed, POK retrying");
+    expect(screen.getByRole("link", { name: /cancellations from POK/i })).toHaveAttribute(
+      "href", "/platform/audit-log?action=Subscription.CancellationScheduledOnPok&studioId=pok1");
+  });
+
+  it("a POK-billed studio is not offered Cancel Subscription: it's cancelled in POK's dashboard", async () => {
+    server.use(http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json([POK_ROW])));
+    renderPage();
+
+    await screen.findByText("Card Studio");
+    expect(screen.queryByRole("button", { name: /cancel subscription for card studio/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/to cancel, use POK's dashboard/i)).toBeInTheDocument();
+  });
+
+  it("Re-sync with POK calls the endpoint and reports what changed", async () => {
+    let called = false;
+    server.use(
+      http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json([POK_ROW])),
+      http.post("http://localhost/api/v1/platform/subscriptions/pok1/pok-sync", () => {
+        called = true;
+        return HttpResponse.json({ outcome: "Recovered", pokStatus: "active", pokSubscriptionPrefix: "poksub-l…", subscriptionStatus: "Active" });
+      }),
+    );
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /re-sync card studio with POK/i }));
+
+    expect(await screen.findByText(/re-synced card studio with POK: the payment was recovered; active again/i)).toBeInTheDocument();
+    expect(called).toBe(true);
+  });
+
+  it("a studio paid in cash shows its billing line and no POK actions", async () => {
+    server.use(http.get("http://localhost/api/v1/platform/subscriptions", () =>
+      HttpResponse.json([{ ...SUBS[0], billedBy: "Cash", pokSubscriptionPrefix: null, pokState: null }])));
+    renderPage();
+
+    expect(await screen.findByTestId("billed-by")).toHaveTextContent("Billed by: Cash");
+    expect(screen.queryByRole("button", { name: /re-sync/i })).not.toBeInTheDocument();
+  });
 });

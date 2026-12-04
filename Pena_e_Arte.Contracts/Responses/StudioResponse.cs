@@ -27,4 +27,7 @@ public record StudioResponse(
     string? PostalCode = null,
     string CountryCode = "",
     string Currency = "",
-    bool CurrencyLocked = false);
+    bool CurrencyLocked = false,
+    // W1 S3: true when a past-due subscription keeps full access (billed by card through POK, which retries), the
+    // same rule as TenantMiddleware's pass-through. The owner sees a warning banner instead of a suspension.
+    bool PastDueKeepsAccess = false);

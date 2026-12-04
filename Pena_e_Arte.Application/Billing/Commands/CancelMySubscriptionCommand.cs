@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Contracts.Requests;
@@ -60,6 +61,10 @@ public class CancelMySubscriptionHandler(
         if (subscription.Status is not (SubscriptionStatus.Active or SubscriptionStatus.PastDue))
             throw new BusinessRuleViolationException(
                 $"A subscription with status '{subscription.Status}' cannot be cancelled this way.");
+
+        // W1 S3: this is the Stripe/cash cancel. A studio paying by card through POK can't use it until S4.
+        if ((await PokBilledSubscription.LoadAsync(db, command.StudioId, ct)).BilledOnPok)
+            throw new ConflictException(PokBilledSubscription.CancelInAppComingSoon);
 
         DateTime now = DateTime.UtcNow;
         decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);

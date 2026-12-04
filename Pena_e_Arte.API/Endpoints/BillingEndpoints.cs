@@ -43,6 +43,11 @@ public static class BillingEndpoints
             .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
         billingGroup.MapPost("/subscription/pok-checkout/finalize", FinalizePokCheckout)
             .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
+        // W1 S3: card change and retry on the caller's own POK subscription (404 unless Billing:Provider = Pok).
+        billingGroup.MapPost("/subscription/pok-card", StartPokCardUpdate)
+            .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
+        billingGroup.MapPost("/subscription/pok-retry", RetryPokPayment)
+            .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
         billingGroup.MapPut("/subscription/plan", ChangePlan).RequireAuthorization("OwnerOnly");
         billingGroup.MapDelete("/subscription/plan/pending", CancelPlanChange).RequireAuthorization("OwnerOnly");
         billingGroup.MapGet("/subscription/cancel/quote", GetCancellationQuote).RequireAuthorization("OwnerOnly");
@@ -179,6 +184,18 @@ public static class BillingEndpoints
         CancellationToken ct)
     {
         PokCheckoutStatusResponse result = await mediator.Send(new FinalizePokCheckoutCommand(request.SubscriptionId), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> StartPokCardUpdate(ISender mediator, CancellationToken ct)
+    {
+        PokCardUpdateResponse result = await mediator.Send(new StartPokCardUpdateCommand(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> RetryPokPayment(ISender mediator, CancellationToken ct)
+    {
+        PokRetryPaymentResponse result = await mediator.Send(new RetryPokPaymentCommand(), ct);
         return Results.Ok(result);
     }
 

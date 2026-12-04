@@ -2,8 +2,10 @@ using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 
@@ -22,6 +24,9 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 ///    through GracePeriodEndJob.CancelAtGraceEndAsync, so the churn row is the job's own logic.
 /// 3. Trialing with TrialExpiresAt null: never changed, counted only (what it should mean is not decided).
 /// Every other status is untouched.
+/// W1 S3 (D12, R14): with <c>Billing:Provider = Pok</c>, rule 1 moves the trial to the Free plan instead (no grace
+/// period, so rule 2 doesn't follow, no churn: it never paid), and rule 2 moves a grace row to Free instead of
+/// Cancelled (same churn rule). Stripe mode is unchanged.
 ///
 /// **Report-only by default** (SubscriptionLifecycleSweepOptions): it writes nothing and logs one line of counts.
 /// Apply makes the moves and logs one line per moved studio plus the same summary. A second run on the same data
@@ -40,12 +45,15 @@ public class SubscriptionLifecycleSweepJob(
     AppDbContext db,
     TimeProvider clock,
     IOptions<SubscriptionLifecycleSweepOptions> options,
+    IBillingProviderSettings billing,
     ILogger<SubscriptionLifecycleSweepJob> logger)
 {
     public async Task RunAsync(CancellationToken ct = default)
     {
         bool apply = ResolveApplyMode();
+        bool toFree = billing.Provider == BillingProvider.Pok;
         DateTime now = clock.GetUtcNow().UtcDateTime;
+        Guid? freePlanId = toFree && apply ? await FreePlanState.FindPlanIdAsync(db, ct) : null;
 
         int scanned = await db.Subscriptions.CountAsync(ct);
 
@@ -75,7 +83,13 @@ public class SubscriptionLifecycleSweepJob(
             if (subscription.Status == SubscriptionStatus.Trialing)
             {
                 trialPast.Add(row.StudioIsActive);
-                if (apply)
+                if (apply && toFree)
+                {
+                    FreePlanState.Apply(subscription, freePlanId!.Value, now, pokSubscriptionEnded: false);
+                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: trial end passed, moved to Free (Pok mode)",
+                        subscription.StudioId);
+                }
+                else if (apply)
                 {
                     subscription.Status = SubscriptionStatus.GracePeriod;
                     logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: trial end passed, moved to GracePeriod",
@@ -83,19 +97,21 @@ public class SubscriptionLifecycleSweepJob(
                 }
             }
 
-            // Rule 2 sees the row rule 1 just moved when Apply is on; report-only predicts the same cascade.
+            // Rule 2 sees the row rule 1 just moved when Apply is on; report-only predicts the same cascade. In Pok
+            // mode rule 1 goes to Free, so there is no cascade to predict.
             bool inGrace = subscription.Status == SubscriptionStatus.GracePeriod
-                || (!apply && subscription.Status == SubscriptionStatus.Trialing);
+                || (!apply && !toFree && subscription.Status == SubscriptionStatus.Trialing);
             if (inGrace && subscription.GracePeriodEnd <= now)
             {
                 gracePast.Add(row.StudioIsActive);
                 if (apply)
                 {
                     bool hadPaid = await GracePeriodEndJob.CancelAtGraceEndAsync(
-                        db, subscription, nameof(SubscriptionLifecycleSweepJob), ct);
+                        db, subscription, nameof(SubscriptionLifecycleSweepJob), toFree, clock, ct);
                     if (hadPaid) churnRecorded++;
-                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: grace end passed, cancelled, {Churn}",
-                        subscription.StudioId, hadPaid ? "churn recorded" : "never paid so no churn");
+                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: grace end passed, {Ended}, {Churn}",
+                        subscription.StudioId, toFree ? "moved to Free (Pok mode)" : "cancelled",
+                        hadPaid ? "churn recorded" : "never paid so no churn");
                 }
             }
         }

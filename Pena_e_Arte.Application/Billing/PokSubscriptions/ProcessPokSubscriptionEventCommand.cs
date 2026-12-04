@@ -3,21 +3,26 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
 /// <summary>
-/// Processes one stored POK subscription event (W1 S2: activation only), from <c>ProcessPokSubscriptionEventJob</c>.
-/// Handled: <c>subscription.created</c> with status active, and <c>subscription.charged</c> for the FIRST charge
-/// (<c>cyclesCompleted == 1</c>). The event body has no <c>cyclesCompleted</c> (POK docs: data.subscription carries
-/// only ids, status and period dates), so the count comes from the GET this command makes anyway. Handled events get
-/// <c>ProcessedAt</c>; every other event (renewals, failures, cancellations: S3) is left unprocessed, without an
-/// error, so S3 can process it later.
+/// Processes one stored POK subscription event, from <c>ProcessPokSubscriptionEventJob</c> (W1 S2 activation, W1 S3
+/// every event). Events can be duplicated and out of order (POK docs, Respond and retries), so for every event that can
+/// change state this GETs the subscription and lets <see cref="PokSubscriptionSync"/> apply POK's current state (R1,
+/// R2); the event body only says that something happened. Event-specific side effects use the event's own data: a
+/// <c>charged</c> event records its payment (R11), <c>card_expiring</c> emails the owner, a customer's
+/// <c>cancellation_scheduled</c> writes an audit entry (R9).
+/// <para>Every run counts in <see cref="PokSubscriptionEvent.ProcessingAttempts"/>; a failed run leaves the exception
+/// TYPE (and POK's status code) in <see cref="PokSubscriptionEvent.LastError"/>, never a message, and rethrows so
+/// Hangfire retries. A processed event is never processed again.</para>
 /// <para>Platform scope: no tenant context in a job. <see cref="Subscription"/>, <see cref="PokSubscriptionEvent"/>
-/// and <see cref="PokSubscriptionPlan"/> carry no tenant query filter (like the Stripe webhook handlers' reads), so no
-/// <c>IgnoreQueryFilters()</c> is needed.</para>
+/// and <see cref="PokSubscriptionPlan"/> carry no tenant query filter, so no <c>IgnoreQueryFilters()</c> is needed.</para>
 /// </summary>
 public record ProcessPokSubscriptionEventCommand(Guid PokSubscriptionEventId) : IRequest;
 
@@ -32,12 +37,35 @@ public class ProcessPokSubscriptionEventValidator : AbstractValidator<ProcessPok
 public class ProcessPokSubscriptionEventHandler(
     IAppDbContext db,
     IPokSubscriptionClient pok,
+    PokSubscriptionSync sync,
+    INotificationService notifications,
     TimeProvider clock,
     ILogger<ProcessPokSubscriptionEventHandler> logger)
     : IRequestHandler<ProcessPokSubscriptionEventCommand>
 {
     public const string CreatedEvent = "subscription.created";
     public const string ChargedEvent = "subscription.charged";
+    public const string PaymentFailedEvent = "subscription.payment_failed";
+    public const string PastDueEvent = "subscription.past_due";
+    public const string CancellationScheduledEvent = "subscription.cancellation_scheduled";
+    public const string CanceledEvent = "subscription.canceled";
+    public const string TerminatedEvent = "subscription.terminated";
+    public const string UnpaidEvent = "subscription.unpaid";
+    public const string ExpiredEvent = "subscription.expired";
+    public const string CardExpiringEvent = "subscription.card_expiring";
+    public const string CardUpdatedEvent = "subscription.card_updated";
+    public const string RetryScheduledEvent = "subscription.dunning.retry_scheduled";
+    public const string TrialStartedEvent = "subscription.trial_started";
+    public const string TrialEndingEvent = "subscription.trial_ending";
+
+    /// <summary>The actor role of audit entries this job writes (no user: POK's server told us).</summary>
+    public const string AuditActorRole = "pok-webhook";
+
+    private static readonly HashSet<string> StateEvents =
+    [
+        CreatedEvent, ChargedEvent, PaymentFailedEvent, PastDueEvent, CancellationScheduledEvent,
+        CanceledEvent, TerminatedEvent, UnpaidEvent, ExpiredEvent,
+    ];
 
     public async Task Handle(ProcessPokSubscriptionEventCommand command, CancellationToken ct)
     {
@@ -46,47 +74,192 @@ public class ProcessPokSubscriptionEventHandler(
         if (stored is null || stored.ProcessedAt is not null)
             return;
 
-        bool candidate = stored.EventType == ChargedEvent
-            || (stored.EventType == CreatedEvent && stored.SubscriptionStatus == "active");
-        if (!candidate)
-            return; // S3's events: left unprocessed on purpose.
+        // Counted (and saved) before the work, so a run that dies half-way still shows as an attempt.
+        stored.ProcessingAttempts++;
+        await db.SaveChangesAsync(ct);
 
-        string pokPrefix = PokIds.Prefix(stored.PokSubscriptionId);
-        Subscription? subscription = await db.Subscriptions.AsNoTracking()
-            .FirstOrDefaultAsync(s => s.PokSubscriptionId == stored.PokSubscriptionId, ct);
-        if (subscription?.PokMerchantId is null)
+        try
         {
-            // Not (or no longer) any studio's current POK subscription: nothing to activate.
+            string outcome = await ProcessAsync(stored, ct);
+            stored.ProcessedAt = clock.GetUtcNow().UtcDateTime;
+            stored.LastError = null;
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("POK event {EventType} {PokEventPrefix} for {PokSubscriptionPrefix} processed (attempt {Attempt}): {Outcome}",
+                stored.EventType, PokIds.Prefix(stored.EventId), PokIds.Prefix(stored.PokSubscriptionId), stored.ProcessingAttempts, outcome);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            stored.LastError = DescribeFailure(ex);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (Exception saveEx) when (saveEx is not OperationCanceledException)
+            {
+                // The context still holds the change that failed; the error stays in the Hangfire log only.
+                logger.LogWarning("POK event {PokEventPrefix}: could not record LastError ({SaveError})",
+                    PokIds.Prefix(stored.EventId), saveEx.GetType().Name);
+            }
+
+            logger.LogWarning("POK event {EventType} {PokEventPrefix} failed (attempt {Attempt}): {LastError}",
+                stored.EventType, PokIds.Prefix(stored.EventId), stored.ProcessingAttempts, stored.LastError);
+            throw;
+        }
+    }
+
+    /// <summary>The exception type, plus POK's HTTP and server status codes when POK refused: never a message (POK's
+    /// can carry customer details).</summary>
+    public static string DescribeFailure(Exception ex)
+    {
+        string text = ex is PokSubscriptionRequestRejectedException rejected
+            ? $"{ex.GetType().Name} {rejected.HttpStatus}{(rejected.ServerStatusCode is { } code ? $" {code}" : "")}"
+            : ex.GetType().Name;
+        return text.Length <= 200 ? text : text[..200];
+    }
+
+    private async Task<string> ProcessAsync(PokSubscriptionEvent stored, CancellationToken ct)
+    {
+        string type = stored.EventType;
+        string pokPrefix = PokIds.Prefix(stored.PokSubscriptionId);
+
+        if (StateEvents.Contains(type))
+            return await ProcessStateEventAsync(stored, pokPrefix, ct);
+
+        switch (type)
+        {
+            case CardExpiringEvent:
+                return await ProcessCardExpiringAsync(stored, ct);
+            case CardUpdatedEvent or RetryScheduledEvent:
+                Subscription? row = await FindRowAsync(stored, ct);
+                logger.LogInformation("POK event {EventType} for {PokSubscriptionPrefix}, studio {StudioId}: logged only",
+                    type, pokPrefix, row?.StudioId);
+                return "logged";
+            case TrialStartedEvent or TrialEndingEvent:
+                logger.LogWarning("POK event {EventType} for {PokSubscriptionPrefix}: TattooOS sells no POK trials; ignored", type, pokPrefix);
+                return "ignored (no POK trials)";
+            default:
+                logger.LogWarning("POK event of unknown type {EventType} for {PokSubscriptionPrefix}; ignored", type, pokPrefix);
+                return "ignored (unknown type)";
+        }
+    }
+
+    private async Task<string> ProcessStateEventAsync(PokSubscriptionEvent stored, string pokPrefix, CancellationToken ct)
+    {
+        Subscription? row = await FindRowAsync(stored, ct);
+        bool isCharge = stored.EventType == ChargedEvent;
+
+        // Not (or no longer) any studio's current POK subscription. A charge still needs its studio (money was taken),
+        // so only a charge goes on to POK; anything else is done.
+        if (row is null && !isCharge)
+        {
             logger.LogWarning("POK event {EventType} for {PokSubscriptionPrefix} matches no studio; marked processed",
                 stored.EventType, pokPrefix);
-            await MarkProcessedAsync(stored, ct);
-            return;
+            return "matches no studio";
         }
 
-        PokSubscriptionInfo? pokSubscription = await pok.GetSubscriptionAsync(subscription.PokMerchantId, stored.PokSubscriptionId, ct);
+        string? merchant = row?.PokMerchantId ?? await MerchantOfPlanAsync(stored.PokPlanId, ct);
+        if (merchant is null)
+        {
+            logger.LogWarning("POK event {EventType} for {PokSubscriptionPrefix}: no merchant known for it; marked processed",
+                stored.EventType, pokPrefix);
+            return "no merchant";
+        }
+
+        PokSubscriptionInfo? pokSubscription = await pok.GetSubscriptionAsync(merchant, stored.PokSubscriptionId, ct);
         if (pokSubscription is null)
         {
             logger.LogWarning("POK event {EventType}: POK no longer knows {PokSubscriptionPrefix}; marked processed",
                 stored.EventType, pokPrefix);
-            await MarkProcessedAsync(stored, ct);
-            return;
+            return "unknown to POK";
         }
 
-        // Only the first charge activates; a renewal charge is S3's (left unprocessed).
-        if (stored.EventType == ChargedEvent && pokSubscription.CyclesCompleted != 1)
-            return;
+        PokEventBody body = PokEventBody.Parse(stored.RawBody);
+        string chargeOutcome = string.Empty;
+        if (isCharge)
+            chargeOutcome = await RecordChargeAsync(stored, body, row, pokSubscription, pokPrefix, ct);
 
-        PokActivationResult result = await PokActivation.ActivateAsync(
-            db, subscription.StudioId, pokSubscription, clock, nameof(ProcessPokSubscriptionEventHandler), logger, ct);
+        if (row is null)
+        {
+            logger.LogWarning("POK event {EventType} for {PokSubscriptionPrefix} matches no studio; marked processed",
+                stored.EventType, pokPrefix);
+            return "matches no studio" + chargeOutcome;
+        }
+
+        DateTime? failedAt = stored.EventType is PaymentFailedEvent or PastDueEvent ? stored.EventCreatedAt : null;
+        PokSyncResult result = await sync.ApplyAsync(
+            row.StudioId, pokSubscription, new PokSyncSource(nameof(ProcessPokSubscriptionEventHandler), stored.EventId, failedAt), ct);
+
+        if (stored.EventType == CancellationScheduledEvent && string.Equals(body.InitiatedBy, "customer", StringComparison.OrdinalIgnoreCase))
+            await AuditCustomerCancellationAsync(row, stored, ct);
 
         logger.LogInformation("POK event {EventType} for {PokSubscriptionPrefix}, studio {StudioId}, subscription {SubscriptionId}: {Outcome}",
-            stored.EventType, pokPrefix, subscription.StudioId, subscription.Id, result.Outcome);
-        await MarkProcessedAsync(stored, ct);
+            stored.EventType, pokPrefix, row.StudioId, row.Id, result.Outcome);
+        return result.Outcome + chargeOutcome;
     }
 
-    private async Task MarkProcessedAsync(PokSubscriptionEvent stored, CancellationToken ct)
+    private async Task<string> RecordChargeAsync(
+        PokSubscriptionEvent stored, PokEventBody body, Subscription? row, PokSubscriptionInfo pokSubscription,
+        string pokPrefix, CancellationToken ct)
     {
-        stored.ProcessedAt = clock.GetUtcNow().UtcDateTime;
+        // The studio: the row that holds this POK subscription, else the studio POK knows it by (S2 sends the studio id
+        // as externalCustomerId), so a charge that arrives after the studio moved on is still recorded against it.
+        (Guid SubscriptionId, Guid StudioId)? owner = row is not null
+            ? (row.Id, row.StudioId)
+            : await OwnerByExternalIdAsync(pokSubscription.ExternalCustomerId, ct);
+        if (owner is null)
+        {
+            logger.LogWarning("POK charge {PokChargePrefix} on {PokSubscriptionPrefix} matches no studio; no payment recorded",
+                PokIds.PrefixOrNull(body.Charge?.Id), pokPrefix);
+            return ", charge: no studio";
+        }
+
+        PokChargeOutcome outcome = await PokChargeRecorder.RecordAsync(
+            db, owner.Value.SubscriptionId, owner.Value.StudioId, stored, body, logger, ct);
+        return $", charge: {outcome}";
+    }
+
+    private async Task<(Guid, Guid)?> OwnerByExternalIdAsync(string? externalCustomerId, CancellationToken ct)
+    {
+        if (!Guid.TryParse(externalCustomerId, out Guid studioId))
+            return null;
+        Guid? subscriptionId = await db.Subscriptions.AsNoTracking()
+            .Where(s => s.StudioId == studioId).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
+        return subscriptionId is { } id ? (id, studioId) : null;
+    }
+
+    private async Task<string> ProcessCardExpiringAsync(PokSubscriptionEvent stored, CancellationToken ct)
+    {
+        Subscription? row = await db.Subscriptions.AsNoTracking()
+            .Include(s => s.Studio)
+            .FirstOrDefaultAsync(s => s.PokSubscriptionId == stored.PokSubscriptionId, ct);
+        if (row is null || row.Status is not (SubscriptionStatus.Active or SubscriptionStatus.PastDue))
+            return "card expiring: not a live subscription, no email";
+
+        await PokBillingEmails.SendAsync(db, notifications, row.Studio,
+            PokBillingEmails.CardExpiringSubject, PokBillingEmails.CardExpiringBody(row.Studio.Name),
+            clock.GetUtcNow().UtcDateTime, logger, "card-expiring", ct);
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("POK card expiring for studio {StudioId}: owner emailed", row.StudioId);
+        return "card expiring: owner emailed";
+    }
+
+    private async Task AuditCustomerCancellationAsync(Subscription row, PokSubscriptionEvent stored, CancellationToken ct)
+    {
+        db.AuditLogEntries.Add(AuditLogEntry.Create(
+            actorUserId: Guid.Empty,
+            actorRole: AuditActorRole,
+            action: AuditActions.SubscriptionCancellationScheduledOnPok,
+            targetType: AuditTargetTypes.Subscription,
+            targetId: row.StudioId,
+            studioId: row.StudioId,
+            metadata: $$"""{"initiatedBy":"customer","pokSubscription":"{{PokIds.Prefix(stored.PokSubscriptionId)}}"}"""));
         await db.SaveChangesAsync(ct);
     }
+
+    private Task<Subscription?> FindRowAsync(PokSubscriptionEvent stored, CancellationToken ct) =>
+        db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.PokSubscriptionId == stored.PokSubscriptionId, ct);
+
+    private Task<string?> MerchantOfPlanAsync(string pokPlanId, CancellationToken ct) =>
+        db.PokSubscriptionPlans.AsNoTracking()
+            .Where(p => p.PokPlanId == pokPlanId).Select(p => p.PokMerchantId).FirstOrDefaultAsync(ct);
 }

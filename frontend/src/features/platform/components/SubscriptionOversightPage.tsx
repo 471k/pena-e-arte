@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Loader2,
   Receipt,
+  RefreshCw,
   Search,
   XCircle,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import { Input } from "@/shared/components/ui/input";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import {
   useGetPlatformSubscriptionsQuery,
+  useResyncPokSubscriptionMutation,
   useSetDunningExclusionMutation,
 } from "@/features/platform/platformApi";
 import { useGetAdminPlansQuery } from "@/features/billing/billingApi";
@@ -34,6 +36,7 @@ import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
 import { CASH_ACTIVATABLE, TRIAL_EXTENDABLE } from "./subscriptionKnowledge";
 import type { PlatformSubscriptionResponse } from "@/features/platform/platform.types";
+import { BILLED_BY_LABELS, POK_STATE_LABELS, describeResync } from "./pokSubscriptionLabels";
 
 const STATUS_CLASSES: Record<string, string> = {
   Active:         "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
@@ -97,6 +100,8 @@ interface SubscriptionRowProps {
   onRecheck: () => void;
 }
 const CANCELLABLE      = new Set(["Active", "PastDue", "Trialing", "GracePeriod"]);
+const POK_CANCELLATIONS_LOG = (studioId: string) =>
+  `/platform/audit-log?action=${encodeURIComponent(AUDIT_ACTIONS.pokCancellationScheduled)}&studioId=${studioId}`;
 
 function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
   const [extending,   setExtending]   = useState(false);
@@ -109,7 +114,9 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
   const effectiveStatus = sub.isSuspended ? "Suspended" : sub.status;
   const statusClass     = STATUS_CLASSES[effectiveStatus] ?? STATUS_CLASSES.NoSubscription;
   const canActivate      = CASH_ACTIVATABLE.has(sub.status);
-  const canCancel        = CANCELLABLE.has(sub.status);
+  // W1 S3: a POK-billed studio is cancelled in POK's dashboard until S4 (the server refuses here too).
+  const isPokBilled      = sub.billedBy === "Pok";
+  const canCancel        = CANCELLABLE.has(sub.status) && !isPokBilled;
 
   const trialExpired = sub.trialExpiresAt ? new Date(sub.trialExpiresAt) < new Date() : false;
   const isTrialRelevantState =
@@ -138,8 +145,18 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
   })();
 
   const [setDunningExclusion, { isLoading: settingExclusion }] = useSetDunningExclusionMutation();
+  const [resyncPok, { isLoading: resyncing }] = useResyncPokSubscriptionMutation();
   // D04: the receipt goes to the page, because the row can leave a filtered list after the action.
   const reportReceipt = useReportReceipt();
+
+  async function handleResyncPok() {
+    try {
+      const result = await resyncPok({ studioId: sub.studioId }).unwrap();
+      reportReceipt(makeReceipt(describeResync(sub.studioName, result), AUDIT_ACTIONS.pokSubscriptionResynced, sub.studioId));
+    } catch (err) {
+      toast.error(extractErrorMessage(err, "Couldn't re-sync with POK. Try again in a minute."));
+    }
+  }
 
   async function handleToggleDunningExclusion() {
     try {
@@ -205,6 +222,25 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
               {periodText && (
                 <p className="text-xs text-muted-foreground">{periodText}</p>
               )}
+              {(sub.billedBy || sub.pokSubscriptionPrefix) && (
+                <p className="text-xs text-muted-foreground" data-testid="billed-by">
+                  {sub.billedBy ? `Billed by: ${BILLED_BY_LABELS[sub.billedBy] ?? sub.billedBy}` : "Not billed"}
+                  {sub.pokSubscriptionPrefix && (
+                    <>
+                      {" · POK "}
+                      <span className="font-mono">{sub.pokSubscriptionPrefix}</span>
+                      {sub.pokState && ` · ${POK_STATE_LABELS[sub.pokState] ?? sub.pokState}`}
+                      {" · "}
+                      <Link to={POK_CANCELLATIONS_LOG(sub.studioId)} className="underline underline-offset-4 hover:text-foreground">
+                        cancellations from POK
+                      </Link>
+                    </>
+                  )}
+                </p>
+              )}
+              {isPokBilled && CANCELLABLE.has(sub.status) && (
+                <p className="text-xs text-muted-foreground">To cancel, use POK's dashboard: the studio then moves to Free.</p>
+              )}
             </div>
           </div>
 
@@ -257,6 +293,19 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
               >
                 <XCircle className="h-3.5 w-3.5" />
                 Cancel Subscription
+              </Button>
+            )}
+            {sub.pokSubscriptionPrefix && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs gap-1"
+                disabled={resyncing}
+                onClick={() => void handleResyncPok()}
+                aria-label={`Re-sync ${sub.studioName} with POK`}
+              >
+                {resyncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                Re-sync with POK
               </Button>
             )}
             {sub.status === "PastDue" && (

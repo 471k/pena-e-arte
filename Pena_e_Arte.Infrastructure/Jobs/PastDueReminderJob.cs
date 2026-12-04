@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -58,7 +59,12 @@ public class PastDueReminderJob(
     {
         Studio studio = subscription.Studio;
         string subject = $"Action needed: your TattooOS payment is {daysPastDue} day{(daysPastDue == 1 ? "" : "s")} overdue";
-        string emailBody = BuildEmailBody(studio, daysPastDue);
+        // W1 S3: a POK-billed studio keeps its access while POK retries (D16), so it gets POK's copy (update the card or
+        // retry; Free if every try fails). Same rule as TenantMiddleware's KeepsAccessWhenPastDue. Stripe body unchanged.
+        bool pokBilled = subscription.PokSubscriptionId is not null && subscription.StripeSubscriptionId is null;
+        string emailBody = pokBilled
+            ? PokBillingEmails.PastDueReminderBody(studio.Name, daysPastDue)
+            : BuildEmailBody(studio, daysPastDue);
 
         bool success = false;
         try
