@@ -160,25 +160,25 @@ export const TRIAL_ENDS_POINTS: ReadonlyArray<string> = [
 ];
 
 // ── Phase 3: the launch offer (dormant until the API sends `offer`) ──
-// TODO(marketing): placeholder
-export function offerStrip(percentOff: number, endDate: string, uniform: boolean): string {
-  return `Launch offer: ${uniform ? "" : "up to "}${percentOff}% off until ${endDate}`;
+// TODO(marketing): placeholder. `lastDay` is offerLastDay(): the last day the offer is on (phase 5b).
+export function offerStrip(percentOff: number, lastDay: string, uniform: boolean): string {
+  return `Launch offer: ${uniform ? "" : "up to "}${percentOff}% off, last day ${lastDay}`;
 }
-// TODO(marketing): placeholder
 // TODO(marketing): placeholder. LP2 phase 5 (Phi, 4 Dec 21:28: "add a countdown on the page to that date").
 // The time left comes from the API's endsAtUtc (formatTimeLeft), e.g. "12 days 4 h", "5 h 20 min", "9 min".
 export function offerCountdown(timeLeft: string): string {
   return `Ends in ${timeLeft}`;
 }
 
+// TODO(marketing): placeholder
 export function offerBadge(percentOff: number): string {
   return `-${percentOff}%`;
 }
 // TODO(marketing): placeholder wording of the rule Phi set on 4 Dec 21:28 (F2, Q6): after the offer the standard
 // price applies, with at least one month's notice to studios that subscribed during it. Marketing writes the final
-// words; shown only while the offer shows.
-export function offerAfterEnd(endDate: string): string {
-  return `After ${endDate}, the standard price applies. Studios that subscribed during the offer are told at least one month before their price changes.`;
+// words; shown only while the offer shows. `lastDay` is the same date as the strip's, so the two never disagree.
+export function offerAfterEnd(lastDay: string): string {
+  return `After ${lastDay}, the standard price applies. Studios that subscribed during the offer are told at least one month before their price changes.`;
 }
 // TODO(marketing): placeholder (visually hidden context for a struck price)
 export const PRICE_WAS: string = "was";
