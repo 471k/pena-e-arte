@@ -24,7 +24,10 @@ public class GiftCardReconciliationJob(IAppDbContext db, IPaymentProvider paymen
             .IgnoreQueryFilters()
             .Where(g => g.Status == GiftCardStatus.Pending
                      && g.ProviderReferenceId != null
-                     && g.DeletedAt == null)
+                     && g.DeletedAt == null
+                     // A studio that disconnected POK has no keys to ask with. Disconnecting is refused while a
+                     // purchase can still be paid (PokDisconnectImpact), so only an expired, abandoned order is left.
+                     && db.Studios.Any(s => s.Id == g.StudioId && s.PokMerchantId != null))
             .ToListAsync(ct);
 
         int activated = 0;

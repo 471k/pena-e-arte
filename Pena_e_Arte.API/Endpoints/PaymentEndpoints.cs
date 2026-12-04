@@ -69,6 +69,9 @@ public static class PaymentEndpoints
         group.MapGet("/pok/connection",
             GetPokConnectionStatus).RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
 
+        group.MapDelete("/pok/connection",
+            DisconnectPokAccount).RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
+
         // POK sends no signature (ADR-0001 — documented as unsigned). This endpoint never reads
         // payment state from the body; it only triggers PaymentReconciliationJob to re-fetch real
         // state from POK sooner than its normal schedule. Rate-limited since there's no signature
@@ -91,6 +94,20 @@ public static class PaymentEndpoints
     {
         await mediator.Send(new ConnectPokAccountCommand(tenant.StudioId, request), ct);
         return Results.Ok();
+    }
+
+    /// <summary>
+    /// Unlinks the studio's POK account. <paramref name="confirmRefundableCount"/> is the number of refundable card
+    /// payments the owner accepted in the confirmation (a query value: a DELETE body isn't reliably sent or bound).
+    /// </summary>
+    private static async Task<IResult> DisconnectPokAccount(
+        int? confirmRefundableCount,
+        ICurrentTenant tenant,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        await mediator.Send(new DisconnectPokAccountCommand(tenant.StudioId, confirmRefundableCount), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> GetPokConnectionStatus(

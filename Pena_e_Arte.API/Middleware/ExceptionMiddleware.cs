@@ -59,6 +59,8 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             DesignAlreadyApprovedException => (StatusCodes.Status409Conflict, ex.Message, null),
             ConsentFormAlreadySignedException => (StatusCodes.Status409Conflict, ex.Message, null),
             CancellationQuoteChangedException => (StatusCodes.Status409Conflict, ex.Message, "CANCELLATION_QUOTE_CHANGED"),
+            PokPaymentsInProgressException => (StatusCodes.Status409Conflict, ex.Message, "POK_PAYMENTS_IN_PROGRESS"),
+            PokDisconnectConfirmationRequiredException => (StatusCodes.Status409Conflict, ex.Message, "POK_DISCONNECT_CONFIRMATION_REQUIRED"),
             ForbiddenException => (StatusCodes.Status403Forbidden, ex.Message, null),
             ImpersonationScopeException => (StatusCodes.Status403Forbidden, ex.Message, "IMPERSONATION_SCOPE_DENIED"),
             TenantSuspendedException => (StatusCodes.Status403Forbidden, ex.Message, "STUDIO_SUSPENDED"),
@@ -91,6 +93,15 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
         {
             CardPaymentNotYetOpenException notYet => new { status = statusCode, message, code, cardPaymentOpensAt = notYet.CardPaymentOpensAtUtc },
             CardDepositDateLimitException limit => new { status = statusCode, message, code, latestStart = limit.LatestStartUtc },
+            PokPaymentsInProgressException inProgress => new { status = statusCode, message, code, inProgressCount = inProgress.Count },
+            PokDisconnectConfirmationRequiredException confirm => new
+            {
+                status = statusCode,
+                message,
+                code,
+                refundableCount = confirm.RefundableCount,
+                savedCardCount = confirm.SavedCardCount,
+            },
             _ when code is not null => new { status = statusCode, message, code },
             _ => new { status = statusCode, message },
         };

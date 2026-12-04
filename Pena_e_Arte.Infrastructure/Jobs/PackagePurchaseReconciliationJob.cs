@@ -22,7 +22,10 @@ public class PackagePurchaseReconciliationJob(IAppDbContext db, IPaymentProvider
             .Include(p => p.Package)
             .Where(p => p.ConfirmedAt == null
                      && p.ProviderReferenceId != ""
-                     && p.DeletedAt == null)
+                     && p.DeletedAt == null
+                     // A studio that disconnected POK has no keys to ask with. Disconnecting is refused while a
+                     // purchase can still be paid (PokDisconnectImpact), so only an expired, abandoned order is left.
+                     && db.Studios.Any(s => s.Id == p.StudioId && s.PokMerchantId != null))
             .ToListAsync(ct);
 
         int confirmed = 0;

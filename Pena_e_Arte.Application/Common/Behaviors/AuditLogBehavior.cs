@@ -26,7 +26,7 @@ public class AuditLogBehavior<TRequest, TResponse>(
     {
         TResponse response = await next(ct);
 
-        if (request is IAuditableCommand auditable)
+        if (request is IAuditableCommand { ShouldAudit: true } auditable)
         {
             Guid? studioId = auditable.AuditStudioId ?? (tenant.IsSet ? tenant.StudioId : null);
 

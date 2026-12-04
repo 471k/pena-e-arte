@@ -22,4 +22,11 @@ public interface IAuditableCommand
     /// studio id (see AuditLogBehavior).
     /// </summary>
     Guid? AuditStudioId => null;
+
+    /// <summary>
+    /// False when the handler finished without changing anything (an idempotent repeat, such as disconnecting a studio
+    /// that is already disconnected), so no "this happened" entry is written. Read after the handler ran; true by
+    /// default.
+    /// </summary>
+    bool ShouldAudit => true;
 }
