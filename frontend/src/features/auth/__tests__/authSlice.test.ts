@@ -185,6 +185,97 @@ describe("authSlice — reducers", () => {
     expect(localStorage.getItem("auth_token")).toBeNull();
   });
 
+  // ── "Remember me" choice survives token swaps ─────────────────────────────────
+  // A studio switch, an invite accept, an email verify or a studio pick swaps the tokens
+  // without a `remember` flag. Help promises that without "Remember me" closing the tab
+  // signs you out, so those swaps must stay in the storage sign-in chose.
+
+  async function storeAfterSignIn(remember: boolean) {
+    sessionStorage.clear();
+    const { default: authReducer, setCredentials } = await import("@/features/auth/authSlice");
+    const { configureStore } = await import("@reduxjs/toolkit");
+    const store = configureStore({ reducer: { auth: authReducer } });
+    store.dispatch(setCredentials({
+      user: { id: "user-0001", email: "owner@test.com" }, token: makeToken(VALID_CLAIMS),
+      refreshToken: "user-0001.first", tenantId: "studio-0001", role: "owner", remember,
+    }));
+    return { store, setCredentials };
+  }
+
+  const swapped = (tenantId: string) => ({
+    user: { id: "user-0001", email: "owner@test.com" },
+    token: makeToken({ ...VALID_CLAIMS, tenant_id: tenantId }),
+    refreshToken: "user-0001.second", tenantId, role: "owner" as const,
+  });
+
+  it("a token swap without `remember` keeps a not-remembered session in sessionStorage", async () => {
+    const { store, setCredentials } = await storeAfterSignIn(false);
+
+    store.dispatch(setCredentials(swapped("studio-0002")));
+
+    expect(localStorage.getItem("auth_token")).toBeNull();
+    expect(localStorage.getItem("auth_refresh_token")).toBeNull();
+    expect(sessionStorage.getItem("auth_token")).toBe(store.getState().auth.token);
+    expect(sessionStorage.getItem("auth_refresh_token")).toBe("user-0001.second");
+  });
+
+  it("a token swap without `remember` keeps a remembered session in localStorage", async () => {
+    const { store, setCredentials } = await storeAfterSignIn(true);
+
+    store.dispatch(setCredentials(swapped("studio-0002")));
+
+    expect(localStorage.getItem("auth_refresh_token")).toBe("user-0001.second");
+    expect(sessionStorage.getItem("auth_token")).toBeNull();
+  });
+
+  it("first sign-in without `remember` (e.g. after registering) still defaults to localStorage", async () => {
+    sessionStorage.clear();
+    const { default: authReducer, setCredentials } = await import("@/features/auth/authSlice");
+    const { configureStore } = await import("@reduxjs/toolkit");
+    const store = configureStore({ reducer: { auth: authReducer } });
+
+    store.dispatch(setCredentials(swapped("studio-0001")));
+
+    expect(localStorage.getItem("auth_refresh_token")).toBe("user-0001.second");
+    expect(sessionStorage.getItem("auth_token")).toBeNull();
+  });
+
+  it("signing in without \"Remember me\" removes an older remembered session from localStorage", async () => {
+    // Left behind, the old pair would win on the next page load (localStorage is read first) and
+    // its replaced refresh token would be refused: signed out right after signing in.
+    localStorage.setItem("auth_token", makeToken({ ...VALID_CLAIMS, exp: EXP_PAST }));
+    localStorage.setItem("auth_refresh_token", "user-0001.old");
+
+    await storeAfterSignIn(false);
+
+    expect(localStorage.getItem("auth_token")).toBeNull();
+    expect(localStorage.getItem("auth_refresh_token")).toBeNull();
+    expect(sessionStorage.getItem("auth_refresh_token")).toBe("user-0001.first");
+  });
+
+  it("signing in with \"Remember me\" removes a not-remembered copy from sessionStorage", async () => {
+    sessionStorage.setItem("auth_token", makeToken(VALID_CLAIMS));
+    sessionStorage.setItem("auth_refresh_token", "user-0001.old");
+    const { default: authReducer, setCredentials } = await import("@/features/auth/authSlice");
+    const { configureStore } = await import("@reduxjs/toolkit");
+    const store = configureStore({ reducer: { auth: authReducer } });
+
+    store.dispatch(setCredentials({ ...swapped("studio-0001"), remember: true }));
+
+    expect(sessionStorage.getItem("auth_token")).toBeNull();
+    expect(sessionStorage.getItem("auth_refresh_token")).toBeNull();
+    expect(localStorage.getItem("auth_refresh_token")).toBe("user-0001.second");
+  });
+
+  it("a token without a refresh token doesn't leave the previous refresh token stored beside it", async () => {
+    const { store, setCredentials } = await storeAfterSignIn(true);
+
+    store.dispatch(setCredentials({ ...swapped("studio-0002"), refreshToken: undefined }));
+
+    expect(store.getState().auth.refreshToken).toBeNull();
+    expect(localStorage.getItem("auth_refresh_token")).toBeNull();
+  });
+
   it("setPendingReferralCode stores and clears the code", async () => {
     const { default: authReducer, setPendingReferralCode } = await import("@/features/auth/authSlice");
     const { configureStore } = await import("@reduxjs/toolkit");
