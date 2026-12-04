@@ -127,3 +127,34 @@ for (const path of ["/", "/discover", "/pricing", "/s/tinta-alma"]) {
     }), { message: "something in the header runs past the screen" }).toEqual([]);
   });
 }
+
+// LP2 (2026-12-04): the pricing page at 320px. The paid cards sit side by side from lg and must stack below it,
+// with nothing scrolling sideways, in a fixture catalogue shaped like W2's (Free + three paid plans, ALL).
+const PRICING_PLANS = [
+  { name: "Free", prices: [{ interval: "Monthly", price: 0 }], yearlyMonthsFree: null, maxArtists: 1, maxAppointmentsPerMonth: 20, maxNotificationsPerMonth: 40, maxStorageGb: 1 },
+  { name: "Solo", prices: [{ interval: "Monthly", price: 2000 }, { interval: "Yearly", price: 20000 }], yearlyMonthsFree: 2, maxArtists: 1, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 150, maxStorageGb: 5 },
+  { name: "Studio", prices: [{ interval: "Monthly", price: 4500 }, { interval: "Yearly", price: 45000 }], yearlyMonthsFree: 2, maxArtists: 5, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 600, maxStorageGb: 20 },
+  { name: "Studio Plus", prices: [{ interval: "Monthly", price: 9000 }, { interval: "Yearly", price: 90000 }], yearlyMonthsFree: 2, maxArtists: null, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 2000, maxStorageGb: 100 },
+].map((p) => ({ currency: "ALL", allowBrandingRemoval: p.name !== "Solo" && p.name !== "Free", allowMarketingCampaigns: p.name !== "Solo" && p.name !== "Free", allowApiAccess: p.name === "Studio Plus", maxLocations: null, ...p }));
+
+for (const period of ["Monthly", "Annual"] as const) {
+  test(`/pricing at 320px (${period}): the cards stack and nothing scrolls sideways`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await page.setViewportSize({ width: 320, height: 800 });
+    await mockApiFallback(page);
+    await page.route("**/api/v1/public/plans", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PRICING_PLANS) }));
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 2, name: "Studio Plus" })).toBeVisible();
+    if (period === "Annual") {
+      await page.locator("label", { hasText: "Annual" }).click();
+      await expect(page.getByRole("radio", { name: /annual/i })).toBeChecked();
+    }
+    const lefts = await page.evaluate(() =>
+      ["Solo", "Studio", "Studio Plus"].map((name) =>
+        Array.from(document.querySelectorAll("main h2")).find((h) => h.textContent === name)!.closest("section")!.getBoundingClientRect().left));
+    expect(new Set(lefts.map(Math.round)).size, "the cards share one column").toBe(1);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      { message: "the page scrolls sideways" }).toBeLessThanOrEqual(0);
+  });
+}

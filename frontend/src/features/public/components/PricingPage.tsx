@@ -1,74 +1,60 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { PublicContentLayout } from "./PublicContentLayout";
 import { MarketingCtaRow } from "./MarketingCtaRow";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useGetPublicPlansQuery } from "../publicApi";
-import type { PublicPlanResponse } from "../publicApi";
-import { planHighlights } from "../planHighlights";
 import { ROUTE_META } from "@/shared/seo/siteRoutes";
-import { formatCurrency } from "@/shared/utils/formatCurrency";
+import { BillingSwitch } from "./pricing/BillingSwitch";
+import { TrialCard } from "./pricing/TrialCard";
+import { PlanCard } from "./pricing/PlanCard";
+import { isFreePlan, isPaidPlan, maxYearlySavingPercent, type BillingPeriod } from "./pricing/pricingPlans";
+import {
+  PRICING_HEADLINE,
+  PRICING_SUBLINE,
+  SMALL_PRINT_REFUND_AFTER,
+  SMALL_PRINT_REFUND_BEFORE,
+  SMALL_PRINT_REFUND_LINK,
+  SMALL_PRINT_TRIAL,
+  SMALL_PRINT_VAT,
+  appointmentsLine,
+  artistsLine,
+  freeLine,
+} from "../pricingCopy";
 
-const INTERVAL_UNIT: Readonly<Record<string, string>> = { Monthly: "month", Yearly: "year" };
-
-function PlanCard({ plan }: { plan: PublicPlanResponse }) {
-  const monthly = plan.prices.find((p) => p.interval === "Monthly");
-  const yearly = plan.prices.find((p) => p.interval === "Yearly");
-  const headline = monthly ?? plan.prices[0];
-  // Floored so the page never overstates the saving.
-  const monthsFree = plan.yearlyMonthsFree === null ? 0 : Math.floor(plan.yearlyMonthsFree);
-
-  return (
-    <section className="rounded-lg border p-6">
-      <h2 className="text-lg font-semibold">{plan.name}</h2>
-      {headline && (
-        <p className="mt-1 text-2xl font-semibold">
-          {formatCurrency(headline.price, plan.currency)}
-          <span className="text-sm font-normal text-muted-foreground">
-            {" "}/ {INTERVAL_UNIT[headline.interval] ?? headline.interval.toLowerCase()}
-          </span>
-        </p>
-      )}
-      {monthly && yearly && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          or {formatCurrency(yearly.price, plan.currency)} / year
-          {monthsFree >= 1 && ` — ${monthsFree} ${monthsFree === 1 ? "month" : "months"} free`}
-        </p>
-      )}
-      <ul className="mt-4 space-y-1.5 text-sm text-muted-foreground">
-        {planHighlights(plan).map((highlight) => (
-          <li key={highlight}>• {highlight}</li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
+// The pricing page (LP2, 2026-12-04): a Monthly / Annual switch, the free-trial card on top with the Free plan
+// as one line under it (assumption A1), then the paid plans side by side from `lg` (stacked below), each with the
+// same included rows. Every plan name, price and limit comes from GET /public/plans.
 export function PricingPage() {
   const { data: plans, isLoading, isError } = useGetPublicPlansQuery();
+  const [period, setPeriod] = useState<BillingPeriod>("Monthly");
+
+  const paid = (plans ?? []).filter(isPaidPlan);
+  const free = (plans ?? []).find(isFreePlan);
+  const saving = maxYearlySavingPercent(paid);
 
   return (
     <PublicContentLayout
       title={ROUTE_META["/pricing"].title}
       description={ROUTE_META["/pricing"].description}
       canonicalPath="/pricing"
+      wide
     >
-      <h1 className="text-3xl font-semibold tracking-tight">Pricing</h1>
-      <p className="mt-3 text-muted-foreground">
-        Pick a plan for your studio. There is no commission on your bookings: clients pay
-        the studio, not TattooOS.
-      </p>
+      <h1 className="text-3xl font-semibold tracking-tight">{PRICING_HEADLINE}</h1>
+      <p className="mt-3 max-w-2xl text-muted-foreground">{PRICING_SUBLINE}</p>
 
       {isLoading && (
-        <div className="mt-8 grid gap-6 sm:grid-cols-2" aria-label="Loading pricing" aria-busy="true">
-          <Skeleton className="h-64 rounded-lg" />
-          <Skeleton className="h-64 rounded-lg" />
+        <div className="mt-8 grid gap-6 lg:grid-cols-3" aria-label="Loading pricing" aria-busy="true">
+          <Skeleton className="h-96 rounded-lg" />
+          <Skeleton className="h-96 rounded-lg" />
+          <Skeleton className="h-96 rounded-lg" />
         </div>
       )}
 
       {isError && (
         <p className="mt-8 text-sm text-muted-foreground">
           Pricing is temporarily unavailable. Please try again shortly, or{" "}
-          <Link to="/contact" className="underline underline-offset-2">
+          <Link to="/contact" className="text-link underline underline-offset-2">
             contact us
           </Link>
           .
@@ -78,7 +64,7 @@ export function PricingPage() {
       {!isLoading && !isError && plans && plans.length === 0 && (
         <p className="mt-8 text-sm text-muted-foreground">
           Pricing is being finalized.{" "}
-          <Link to="/contact" className="underline underline-offset-2">
+          <Link to="/contact" className="text-link underline underline-offset-2">
             Get in touch
           </Link>{" "}
           for current rates.
@@ -86,11 +72,40 @@ export function PricingPage() {
       )}
 
       {!isLoading && !isError && plans && plans.length > 0 && (
-        <div className="mt-8 grid gap-6 sm:grid-cols-2">
-          {plans.map((plan) => (
-            <PlanCard key={plan.name} plan={plan} />
-          ))}
-        </div>
+        <>
+          <div className="mt-8">
+            <BillingSwitch value={period} onChange={setPeriod} savingPercent={saving} />
+          </div>
+
+          <div className="mt-6">
+            <TrialCard />
+            {free && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                {freeLine(artistsLine(free.maxArtists), appointmentsLine(free.maxAppointmentsPerMonth))}
+              </p>
+            )}
+          </div>
+
+          {paid.length > 0 && (
+            <div className="mt-8 grid gap-6 lg:grid-cols-3">
+              {paid.map((plan) => (
+                <PlanCard key={plan.name} plan={plan} period={period} />
+              ))}
+            </div>
+          )}
+
+          <div className="mt-8 space-y-1 text-xs text-muted-foreground">
+            <p>{SMALL_PRINT_TRIAL}</p>
+            <p>
+              {SMALL_PRINT_REFUND_BEFORE}
+              <Link to="/terms" className="text-link underline underline-offset-2">
+                {SMALL_PRINT_REFUND_LINK}
+              </Link>
+              {SMALL_PRINT_REFUND_AFTER}
+            </p>
+            {SMALL_PRINT_VAT !== null && <p>{SMALL_PRINT_VAT}</p>}
+          </div>
+        </>
       )}
 
       <MarketingCtaRow showPricing={false} />

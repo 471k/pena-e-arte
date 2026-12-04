@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -7,6 +7,15 @@ import { configureStore } from "@reduxjs/toolkit";
 import authReducer from "@/features/auth/authSlice";
 import { PricingPage } from "@/features/public/components/PricingPage";
 import type { PublicPlanResponse } from "@/features/public/publicApi";
+
+// The pricing page redesign (LP2, 2026-12-04). Fixture plans only: the page types no plan name, price or limit
+// (the one exception, the A2 chip's plan name, is asserted below).
+
+// The pricing page's own sources, as text (`?raw`), to pin what they import.
+const pricingSources = import.meta.glob<string>(
+  ["../components/PricingPage.tsx", "../components/pricing/*.{ts,tsx}"],
+  { query: "?raw", import: "default", eager: true },
+);
 
 const mockUseGetPublicPlansQuery = vi.fn();
 
@@ -18,38 +27,65 @@ vi.mock("@/features/public/publicApi", async (importOriginal) => {
   };
 });
 
-const FREE: PublicPlanResponse = {
-  name: "Free",
-  currency: "EUR",
-  prices: [{ interval: "Monthly", price: 0 }],
-  yearlyMonthsFree: null,
+const BASE = {
+  currency: "ALL",
   allowBrandingRemoval: false,
   allowMarketingCampaigns: false,
   allowApiAccess: false,
-  maxArtists: 1,
-  maxAppointmentsPerMonth: 15,
-  maxNotificationsPerMonth: 50,
-  maxStorageGb: 1,
   maxLocations: null,
-};
+} as const;
 
-const PREMIUM: PublicPlanResponse = {
-  name: "Premium",
-  currency: "EUR",
-  prices: [
-    { interval: "Monthly", price: 79 },
-    { interval: "Yearly", price: 790 },
-  ],
+const FREE: PublicPlanResponse = {
+  ...BASE,
+  name: "Free",
+  prices: [{ interval: "Monthly", price: 0 }],
+  yearlyMonthsFree: null,
+  maxArtists: 1,
+  maxAppointmentsPerMonth: 20,
+  maxNotificationsPerMonth: 40,
+  maxStorageGb: 1,
+};
+const SOLO: PublicPlanResponse = {
+  ...BASE,
+  name: "Solo",
+  prices: [{ interval: "Monthly", price: 2000 }, { interval: "Yearly", price: 20000 }],
+  yearlyMonthsFree: 2,
+  maxArtists: 1,
+  maxAppointmentsPerMonth: null,
+  maxNotificationsPerMonth: 150,
+  maxStorageGb: 5,
+};
+const STUDIO: PublicPlanResponse = {
+  ...BASE,
+  name: "Studio",
+  prices: [{ interval: "Monthly", price: 4500 }, { interval: "Yearly", price: 45000 }],
+  yearlyMonthsFree: 2,
+  allowBrandingRemoval: true,
+  allowMarketingCampaigns: true,
+  maxArtists: 5,
+  maxAppointmentsPerMonth: null,
+  maxNotificationsPerMonth: 600,
+  maxStorageGb: 20,
+};
+const STUDIO_PLUS: PublicPlanResponse = {
+  ...BASE,
+  name: "Studio Plus",
+  prices: [{ interval: "Monthly", price: 9000 }, { interval: "Yearly", price: 90000 }],
   yearlyMonthsFree: 2,
   allowBrandingRemoval: true,
   allowMarketingCampaigns: true,
   allowApiAccess: true,
-  maxArtists: 10,
-  maxAppointmentsPerMonth: 1000,
-  maxNotificationsPerMonth: 2500,
-  maxStorageGb: 50,
-  maxLocations: null,
+  maxArtists: null,
+  maxAppointmentsPerMonth: null,
+  maxNotificationsPerMonth: 2000,
+  maxStorageGb: 100,
+  maxLocations: 3,
 };
+const ALL_PLANS: PublicPlanResponse[] = [FREE, SOLO, STUDIO, STUDIO_PLUS];
+
+function loaded(data: PublicPlanResponse[]) {
+  mockUseGetPublicPlansQuery.mockReturnValue({ data, isLoading: false, isError: false });
+}
 
 function renderPage() {
   const store = configureStore({
@@ -68,112 +104,201 @@ function renderPage() {
   );
 }
 
-describe("PricingPage", () => {
+function card(name: string): HTMLElement {
+  return screen.getByRole("heading", { level: 2, name }).closest("section") as HTMLElement;
+}
+
+describe("PricingPage: states kept from before", () => {
   beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
   afterEach(cleanup);
 
-  it("shows a busy loading skeleton while the plans load", () => {
+  it("shows three busy skeleton cards while the plans load", () => {
     mockUseGetPublicPlansQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false });
-
     renderPage();
-
     const loading = screen.getByLabelText(/loading pricing/i);
     expect(loading).toHaveAttribute("aria-busy", "true");
+    expect(loading.children).toHaveLength(3);
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
   });
 
   it("shows a friendly message with a contact link when the request fails", () => {
     mockUseGetPublicPlansQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true });
-
     renderPage();
-
     expect(screen.getByText(/pricing is temporarily unavailable/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /contact us/i })).toHaveAttribute("href", "/contact");
   });
 
   it("shows an empty state, not an error, when no plans are configured", () => {
-    mockUseGetPublicPlansQuery.mockReturnValue({ data: [], isLoading: false, isError: false });
-
+    loaded([]);
     renderPage();
-
     expect(screen.getByText(/pricing is being finalized/i)).toBeInTheDocument();
     expect(screen.queryByText(/temporarily unavailable/i)).not.toBeInTheDocument();
   });
 
-  it("renders each plan with its price, yearly price and months free", () => {
-    mockUseGetPublicPlansQuery.mockReturnValue({ data: [FREE, PREMIUM], isLoading: false, isError: false });
-
-    renderPage();
-
-    expect(screen.getByRole("heading", { level: 2, name: "Free" })).toBeInTheDocument();
-    expect(screen.getByText("€0")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Premium" })).toBeInTheDocument();
-    expect(screen.getByText("€79")).toBeInTheDocument();
-    expect(screen.getByText(/or €790 \/ year — 2 months free/)).toBeInTheDocument();
-  });
-
-  it("derives each plan's bullets from its limits and feature flags", () => {
-    mockUseGetPublicPlansQuery.mockReturnValue({ data: [PREMIUM], isLoading: false, isError: false });
-
-    renderPage();
-
-    expect(screen.getByText(/Up to 10 artists/)).toBeInTheDocument();
-    expect(screen.getByText(/Up to 1,000 appointments per month/)).toBeInTheDocument();
-    expect(screen.getByText(/50 GB of file storage/)).toBeInTheDocument();
-    expect(screen.getByText(/API keys and webhooks/)).toBeInTheDocument();
-  });
-
-  it("shows two decimals for fractional prices, never a single one", () => {
-    mockUseGetPublicPlansQuery.mockReturnValue({
-      data: [{ ...PREMIUM, prices: [{ interval: "Monthly", price: 29 }, { interval: "Yearly", price: 98.6 }] }],
-      isLoading: false,
-      isError: false,
-    });
-
-    renderPage();
-
-    expect(screen.getByText(/or €98\.60 \/ year/)).toBeInTheDocument();
-  });
-
-  it("never overstates the yearly saving (fractions are floored)", () => {
-    mockUseGetPublicPlansQuery.mockReturnValue({
-      data: [{ ...PREMIUM, yearlyMonthsFree: 1.87 }],
-      isLoading: false,
-      isError: false,
-    });
-
-    renderPage();
-
-    expect(screen.getByText(/1 month free/)).toBeInTheDocument();
-  });
-
-  it("omits the months-free note when the yearly price does not save", () => {
-    mockUseGetPublicPlansQuery.mockReturnValue({
-      data: [{ ...PREMIUM, yearlyMonthsFree: null }],
-      isLoading: false,
-      isError: false,
-    });
-
-    renderPage();
-
-    expect(screen.getByText(/or €790 \/ year/)).toBeInTheDocument();
-    expect(screen.queryByText(/free$/i)).not.toBeInTheDocument();
-  });
-
   it("calls the plans query with no arguments and sets its document title", () => {
-    mockUseGetPublicPlansQuery.mockReturnValue({ data: [], isLoading: false, isError: false });
-
+    loaded([]);
     renderPage();
-
     expect(mockUseGetPublicPlansQuery).toHaveBeenCalledWith();
     expect(document.title).toBe("Pricing — TattooOS");
   });
 
   it("offers a way to register the studio", () => {
-    mockUseGetPublicPlansQuery.mockReturnValue({ data: [], isLoading: false, isError: false });
-
+    loaded([]);
     renderPage();
-
     expect(screen.getByRole("link", { name: /register your studio/i })).toHaveAttribute("href", "/register");
+  });
+});
+
+describe("PricingPage: layout and billing switch (LP2 phase 1)", () => {
+  beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
+  afterEach(cleanup);
+
+  it("selects Monthly by default and shows monthly prices", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(screen.getByRole("radio", { name: /monthly/i })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /annual/i })).not.toBeChecked();
+    expect(within(card("Solo")).getByText(/ALL\s2,000/)).toBeInTheDocument();
+    expect(within(card("Solo")).getByText("/ month")).toBeInTheDocument();
+  });
+
+  it("shows the floored yearly saving on the Annual option (2 months free = 16.67% -> 16%)", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    const group = screen.getByRole("radiogroup", { name: "Billing period" });
+    expect(within(group).getByRole("radio", { name: /annual.*save up to 16%/i })).toBeInTheDocument();
+  });
+
+  it("shows no saving when yearlyMonthsFree is null", () => {
+    loaded([FREE, ...[SOLO, STUDIO, STUDIO_PLUS].map((p) => ({ ...p, yearlyMonthsFree: null }))]);
+    renderPage();
+    expect(screen.getByRole("radio", { name: /annual/i })).toBeInTheDocument();
+    expect(screen.queryByText(/save up to/i)).not.toBeInTheDocument();
+  });
+
+  it("switching to Annual shows every card per month, billed yearly, with the yearly total and a saving badge", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    fireEvent.click(screen.getByRole("radio", { name: /annual/i }));
+    expect(screen.getByRole("radio", { name: /annual/i })).toBeChecked();
+    for (const [plan, perMonth, total] of [
+      [SOLO, /ALL\s1,666/, /ALL\s20,000 a year/],
+      [STUDIO, /ALL\s3,750/, /ALL\s45,000 a year/],
+      [STUDIO_PLUS, /ALL\s7,500/, /ALL\s90,000 a year/],
+    ] as const) {
+      const c = card(plan.name);
+      expect(within(c).getByText(perMonth)).toBeInTheDocument();
+      expect(within(c).getByText("/mo, billed yearly")).toBeInTheDocument();
+      expect(within(c).getByText(total)).toBeInTheDocument();
+      expect(within(c).getByRole("link", { name: /save 16%/i })).toHaveAttribute("href", "/register");
+    }
+  });
+
+  it("renders three paid cards in API order, each linking to /register", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    const names = screen.getAllByRole("link", { name: /^choose /i }).map((a) => a.textContent);
+    expect(names).toEqual(["Choose Solo", "Choose Studio", "Choose Studio Plus"]);
+    for (const link of screen.getAllByRole("link", { name: /^choose /i })) expect(link).toHaveAttribute("href", "/register");
+  });
+
+  it("puts the 'Best for most studios' chip only on the plan named Studio", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(screen.getAllByText("Best for most studios")).toHaveLength(1);
+    expect(within(card("Studio")).getByText("Best for most studios")).toBeInTheDocument();
+  });
+
+  it("shows no chip when no plan is named Studio", () => {
+    loaded([FREE, SOLO, { ...STUDIO_PLUS, name: "Premium" }]);
+    renderPage();
+    expect(screen.queryByText("Best for most studios")).not.toBeInTheDocument();
+  });
+
+  it("gives every card the same included rows in the same order, with the right ✓ / ✗", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    const rowsOf = (name: string) =>
+      within(card(name))
+        .getAllByRole("listitem")
+        .filter((li) => li.querySelector('[aria-label="Included"], [aria-label="Not included"]'))
+        .map((li) => [li.textContent, li.querySelector("[aria-label]")!.getAttribute("aria-label")]);
+    expect(rowsOf("Solo")).toEqual([
+      ["TattooOS branding removed", "Not included"],
+      ["Email campaigns", "Not included"],
+      ["API and webhooks", "Not included"],
+      ["File storage: 5 GB", "Included"],
+      ["Locations: Unlimited", "Included"],
+    ]);
+    expect(rowsOf("Studio Plus")).toEqual([
+      ["TattooOS branding removed", "Included"],
+      ["Email campaigns", "Included"],
+      ["API and webhooks", "Included"],
+      ["File storage: 100 GB", "Included"],
+      ["Locations: 3", "Included"],
+    ]);
+    expect(rowsOf("Studio").map((r) => r[0]!.split(":")[0])).toEqual(rowsOf("Solo").map((r) => r[0]!.split(":")[0]));
+  });
+
+  it("leads each card with artists, then reminders a month (no SMS field yet), then appointments", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    const allowances = within(card("Studio")).getByRole("list", { name: "Studio allowances" });
+    expect(within(allowances).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "5 artists",
+      "600 reminders a month",
+      "Unlimited appointments",
+    ]);
+    const plus = within(card("Studio Plus")).getByRole("list", { name: "Studio Plus allowances" });
+    expect(within(plus).getAllByRole("listitem")[0]).toHaveTextContent("Unlimited artists");
+  });
+
+  it("labels the line SMS reminders once the API sends maxSmsPerMonth", () => {
+    loaded([FREE, { ...STUDIO, maxSmsPerMonth: 250 }]);
+    renderPage();
+    expect(within(card("Studio")).getByText("250 SMS reminders a month")).toBeInTheDocument();
+  });
+
+  it("shows the Free plan as one line with its limits from the API", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(screen.getByText("Or stay on Free: 1 artist, 20 appointments a month")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Free" })).not.toBeInTheDocument();
+  });
+
+  it("hides the Free line when there is no zero-price plan", () => {
+    loaded([SOLO, STUDIO, STUDIO_PLUS]);
+    renderPage();
+    expect(screen.queryByText(/or stay on free/i)).not.toBeInTheDocument();
+  });
+
+  it("has the trial card on top, with its CTA to /register", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    const trial = card("Free for 14 days, no card needed");
+    expect(within(trial).getByRole("link", { name: "Start free trial" })).toHaveAttribute("href", "/register");
+    const h2s = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(h2s[0]).toBe("Free for 14 days, no card needed");
+  });
+
+  it("links the small print's refund rule to the Terms", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Studio Terms" })).toHaveAttribute("href", "/terms");
+  });
+
+  it("uses no raw violet classes", () => {
+    loaded(ALL_PLANS);
+    const { container } = renderPage();
+    for (const el of Array.from(container.querySelectorAll("main *"))) {
+      expect(el.getAttribute("class") ?? "").not.toMatch(/violet-/);
+    }
+  });
+
+  it("no longer imports planHighlights (W2's file; the ✓ / ✗ rows replace its bullets)", () => {
+    expect(Object.keys(pricingSources).length).toBeGreaterThanOrEqual(6);
+    for (const [path, source] of Object.entries(pricingSources)) {
+      expect(source, path).not.toMatch(/planHighlights/);
+    }
   });
 });

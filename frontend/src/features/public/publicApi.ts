@@ -344,6 +344,8 @@ export interface PublicPlanResponse {
   maxNotificationsPerMonth:  number | null;
   maxStorageGb:              number | null;
   maxLocations:              number | null;
+  /** W3 adds it. Until then it is absent and the pricing page labels maxNotificationsPerMonth "reminders". */
+  maxSmsPerMonth?:           number | null;
 }
 
 export const publicApi = createApi({
