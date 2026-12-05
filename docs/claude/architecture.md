@@ -466,6 +466,7 @@ Frontend:    VerifiedSocialBadge (shared/components/) — same badge variant as
 | 41 | Lek next to euro for Albanian EUR studios (2026-10-26) | `ExchangeRate` (global, no tenant filter: one Bank of Albania EUR/ALL official rate per business day); five nullable reference columns on `Payment`, `GiftCard`, `PackagePurchase` (`IHasReferenceAmount`) | `BankOfAlbaniaRateFetcher` (named HttpClient "BankOfAlbania", regex parse, no new package) + `ExchangeRateFetchJob` (Hangfire, weekdays 12:40/14:00/17:00 Europe/Tirane, 09:00 stale check); `IReferenceAmountSnapshotter`; anonymous `GET /api/v1/public/exchange-rates/eur-all`; frontend `<Money>` | Platform-wide rate, per-tenant snapshots |
 | 42 | Client appointment page (After Hours slice 2, 2026-11-03) | No new entity. `Service.RequiresConsentForm`/`RequiresIntakeForm`/`RequiresReferenceImage`/`RequiresDepositPaid` (bool, default false); readiness derived at read time by `Domain/Services/AppointmentReadiness` from `ConsentForm`, `IntakeForm`, `AppointmentAttachment`, `Payment`/`Appointment.DepositStatus`, never stored; `ChatMessage.AppointmentId` (nullable, no FK); aftercare text in `Domain/Constants/AftercareInstructions` (shared with `EmailRenderer.RenderAftercare`) | `GET /api/v1/appointments/mine/{id}` (`ClientAndAbove`, 404 for anyone else's) → `GetMyAppointmentQuery`; readiness facts in one SQL statement (`AppointmentReadinessReader`); owner recipient via `StudioOwnerResolver` + `IIdentityService.GetStudioOwnerUserIdAsync`. Frontend `/my-appointments/:id` (`ClientAppointmentDetailPage`, Client only), owner switches in `ServiceRequirementsFieldset` | Per-tenant |
 | 43 | Public marketing pages (LP1, 2026-12-04) | No entity. `features/public/`: `PublicContentLayout` (shell of Home, Features, Pricing, FAQ, Contact, the use-case pages and the policy pages) sets `data-theme="public"`, the brand **accent** scope in `index.css` (primary, ring, link, accent only; canvas unchanged). `homeCopy.ts` holds every new string on `/` and the Features FAQ line, all `TODO(marketing)` placeholders. `HomePage` is clients first (one action, Discover studios; a For studios band). The public headers' owner link is "For studios" -> `/features` | None. Static pages, no fetch on `/` | Platform-wide (signed-out only: `IndexRedirect` sends signed-in users to their role home) |
+| 44 | Public pricing page (LP2, 2026-12-04) | No entity. Reads `GET /public/plans` (`PublicPlanResponse`, plus two optional frontend-only fields until W2/W3 add them: `offer` and `maxSmsPerMonth`). `features/public/components/pricing/`: `BillingSwitch`, `TrialCard`, `PlanCard`, `PlanPrice`, `IncludedList`, `TrialIncludesDialog`, `TrialEndsDialog`, `pricingPlans.ts` (pure helpers: paid/free split, floored yearly saving, offer rules). Strings in `features/public/pricingCopy.ts` (`TODO(marketing)`). `planHighlights.ts` (W2's) removed 5 Dec once nothing imported it | None (public RTK Query endpoint, already `AllowAnonymous`) | Platform-wide |
 
 ### Client Self-Service Cancel/Reschedule + Owner Revenue Reporting + Structured Audit Log — 2026-07-21
 
@@ -8943,3 +8944,91 @@ form, all three answers as recommended). Frontend only, no endpoint, no query.
   note back in the reminder turns its test red. Frontend: the hint is the Notes field's accessible description.
 - **Help:** `client-book-appointment` gains a Notes step; the manual's Notes step says the same. No tour step covers Notes.
 - **Open:** the privacy notice's wording about booking notes is Desktop's to review.
+
+## Pricing page redesign (LP2) — 2026-12-04
+
+Built from `docs/specs/pricing-page-redesign-2026-12-04.md` (Desktop, 4 Dec; Phi: "copy this model and structure
+and everything but on the same theme", five screenshots of a competitor-style page). Frontend only. Stacked on LP1:
+it relies on the `[data-theme="public"]` accent scope, which now also reaches Radix portals
+(`body:has([data-theme="public"]) > :not(#root)`) for the page's two dialogs.
+
+- **Reference structure, TattooOS content:** H1 + sub-line; a Monthly / Annual switch (two native radios styled as a
+  segmented switch, Monthly default) whose Annual option names the best yearly saving; the trial card on top ("Free
+  for 14 days, no card needed", feature chips, "What's in the trial" and "What happens after the trial" pop-ups, the
+  latter also opened from the small print); Free as one line; the paid cards side by side from `lg`; a "Best for most
+  studios" chip; a headline block (artists, SMS reminders or, until W3, reminders, appointments); the same five
+  "Included in plan" rows (✓ / ✗) on every card; small print (trial terms, yearly refund rule linking `/terms`).
+  Not copied: the reference's wording, colours, card-required trial, "Most popular", countdown or scarcity.
+- **A1** (trial card on top, three paid cards, Free as one line) and **A2** (chip on the plan named `Studio`;
+  artists + SMS + appointments headline) are assumptions Phi can change. `RECOMMENDED_PLAN_NAME = "Studio"` is the only
+  plan name typed in the frontend; today's live catalogue (pre-W2: Free / Starter / Growth / Premium, EUR) has no
+  `Studio`, so no chip shows until W2.
+- **No price, limit or plan name typed**, except `TRIAL_DAYS = 14`, which the plans API does not carry (it is
+  `RegisterStudioCommand`'s `now.AddDays(14)`, D11).
+- **The yearly saving is floored**: `floor(yearlyMonthsFree / 12 x 100)`, so 2 months free shows **16%**, not the
+  spec's "17%" (16.67% rounded). Floored to match the spec's own "never overstates" rule and the in-app Subscribe
+  page (`billing/utils/yearlySavingLabel.ts` floors too). Annual's monthly figure is `floor(yearly / 12)`, with the
+  yearly total always shown under it.
+- **The offer only from the API, and why:** `offer` (percentOff, endsAtUtc, prices) is rendered only while its end
+  is ahead by the client clock and only for an interval `offer.prices` has; the amounts are `offer.prices`' own,
+  never computed from `percentOff`. Showing a discount that checkout does not charge would be a misleading price
+  claim (F6), so the page reads the offer from the same catalogue checkout will use. Today the API sends none: plain
+  prices.
+- **After the trial:** the dialog says the studio moves to Free and nothing is billed (D12). That is built by Code's
+  W1 S3 (R14, `Billing__Provider=Pok`); on `a4df2348` the trial still ends in a 7-day read-only GracePeriod and then
+  `Cancelled`. LP2 must not merge before S3.
+- **Open, not built (money):** F1 the launch end date; F2 what a studio that subscribed during the offer pays after it
+  (the small-print sentence is a placeholder); F3 the founding offer (D19) alongside or replaced; F4 margin (400 / 900
+  / 1,800 ALL a month is below Finance's worst-case cost per studio); F5 the VAT sentence (none is shown until it is
+  answered); F6 the Terms line (Legal L14) and POK plans at the offer amounts (W1/W2).
+- **Help:** manual `guest-pricing` (new), a sidebar link, a line in `guest-register-studio`. `helpContent.ts` and tours:
+  no change (public page; in-app Help mounts only in the signed-in layouts; no tour reaches `/pricing`).
+- **Benchmark:** a monthly/annual switch with the saving on it, one highlighted tier, the same feature rows across
+  cards and the total near any per-month figure are standard on vertical booking SaaS pricing pages. Deliberate
+  divergences: no card-required trial (D11), no "Most popular" claim, no countdown, the offer shown only when charged.
+
+### LP2 phase 5: launch-offer countdown and after-offer rule — 2026-12-04 (evening)
+
+From Phi's answers of 4 Dec 21:28 (Desktop's form; recorded in `claude-shared\handoffs\desktop-instructions-merge-525-and-lp2-countdown-2026-12-04.md`).
+
+- **Countdown, dormant like the offer:** "Ends in 12 days 4 h" inside the launch strip, after the end date. It counts down to the API's
+  `offer.endsAtUtc` (the instant the offer stops): never a client-side or per-visitor timer, never restarted or extended. Over 48 h
+  days + hours, under 48 h hours + minutes, under 1 h minutes; no seconds; minutes round up so a live offer never reads "0 min"
+  (`formatTimeLeft`, pure UTC-instant maths). One page clock (`useMinuteClock`, ticks once a minute aligned to the minute while an
+  offer's end is ahead, cleared on unmount) feeds the strip, the badges and the struck prices, so at the end they drop together without
+  a reload. No `aria-live` (a minute ticker read out is noise), no animation, so nothing to switch off under reduced motion.
+- **After the offer (Q6):** the standard price applies, with at least one month's notice to studios that subscribed during the offer.
+  The small print states the rule (placeholder wording, `TODO(marketing)`), shown only while the offer shows. Replaces the F2 placeholder.
+- **"One month after the launch at 12 midnight" (Q5), the reading recorded for the backend (Phi to correct):** *launch* = the day
+  production opens POK billing for new studios (W1 §12 step 4); *end* = **00:00 Europe/Tirane** on the same calendar day one month later
+  (launch 15 Jan -> the offer ends 15 Feb 00:00, so 14 Feb is the last day); when that day doesn't exist (31 Jan -> 31 Feb), the 1st of
+  the following month. The page doesn't compute it; it reads `endsAtUtc` (W1 offer contract, Desktop's
+  `desktop-contracts-public-plans-for-w1-w2-w3-2026-12-04.md` §2).
+- Phi, 4 Dec 22:40: the page names the **last day** (Tirane date of `endsAtUtc − 1 ms`), e.g. 'last day 15 February' for a 16 Feb 00:00
+  end (`offerLastDay`; the strip and the small print use the same date). This settles the copy point raised with phase 5.
+- **Founding offer (D19): replaced by the launch offer (Q7).** Nothing on the page mentions it. Merge #526 after W1 step 4 and
+  marketing's copy (Q2, Q3).
+
+### LP2 copy and the billing-mode trial text — 2026-12-05 (late)
+
+From marketing's handoff (`claude-shared\landing-page\engineering-handoff-public-site-copy-2026-12-05.md`) and Phi's form of
+5 Dec 22:25 ("#526 must be closed and noted for the gap": Desktop's `desktop-instructions-close-526-now-2026-12-05.md`).
+
+- **Copy:** P1, P2, P7, P9, P17, P19, P20, P23, P38, P44, P46 are marketing's text. New slots: P8 `TRIAL_HIGHLIGHT` (under the trial
+  title, `text-link`), P16 the price line (trial card's right half, above the button, below the offer strip and countdown), P25
+  `PLAN_TAGLINES` (under each paid plan's name, matched by the live name like `RECOMMENDED_PLAN_NAME`, own keys only). The trial card
+  is two halves from `md` up (marketing sheet P-C / P-D: what the trial is on the left, the action on the right), stacked below.
+- **`TrialEndsOnFree` (5 Dec): the pricing page states the trial outcome of the active billing provider; flips at W1 step 4 with no
+  release.** `PublicPlanResponse.TrialEndsOnFree` (last property, additive, every plan) = `billing.Provider == BillingProvider.Pok`,
+  the switch that enables R14 in `TrialExpiryJob`. True: marketing's lines (P16 "you move to the Free plan until you choose a paid
+  one"; P23 point 2 "you move to the Free plan. Nothing is billed."). False or absent (`trialEndsOnFreeFrom`, safe default): the
+  Stripe-mode variants built from today's facts (`TrialPolicy.GraceDays` = 7, read-only, enforced in `TenantMiddleware`), marked
+  `TODO(marketing): Stripe-mode variant, shown until W1 step 4`. None of the four strings says "card" or "charge" (tested). Why: #526
+  closes before W1 step 4 (Phi), and the page must not state the POK outcome while production runs Stripe. Prices and currency already
+  follow the provider (EUR now, lek after step 4), so after this nothing on the page is wrong in either mode.
+- **Recorded gap, W1 step 4 not done:** POK has not enabled Subscriptions on the TattooOS production business and its API key can't
+  be created yet. When step 6 of the runbook lands, the trial text, the currency and the prices flip by themselves. Still to replace:
+  marketing's wording for the two Stripe-mode variants (shown only until then).
+- **Follow-up, not this change:** at 320px and 200% text the paid plan cards are wider than the screen before this change (the price,
+  e.g. "ALL 2,000" in `text-3xl`, can't break); the new e2e check pins only that the trial card and the taglines wrap.
+

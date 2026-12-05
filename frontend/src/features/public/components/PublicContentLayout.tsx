@@ -9,6 +9,8 @@ interface PublicContentLayoutProps {
   description?: string;
   /** Path fragment used for the canonical URL, e.g. "/privacy". */
   canonicalPath: string;
+  /** Widen <main> past the reading width, for pages with side-by-side cards (Pricing, LP2). */
+  wide?: boolean;
   children: ReactNode;
 }
 
@@ -21,6 +23,7 @@ export function PublicContentLayout({
   title,
   description,
   canonicalPath,
+  wide = false,
   children,
 }: PublicContentLayoutProps) {
   useDocumentMeta({
@@ -32,7 +35,7 @@ export function PublicContentLayout({
   return (
     <div data-theme="public" className="flex min-h-screen flex-col bg-background">
       <PublicPageHeader />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">{children}</main>
+      <main className={`mx-auto w-full ${wide ? "max-w-6xl" : "max-w-3xl"} flex-1 px-4 py-10`}>{children}</main>
       <SiteFooter />
     </div>
   );
