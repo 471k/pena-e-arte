@@ -361,6 +361,9 @@ export interface PublicPlanResponse {
   /** W2: the trial length in days (14 on paid plans, null on Free). Optional so older responses still type-check;
    *  the pricing page reads it through trialDaysFrom, which falls back to TRIAL_DAYS. */
   trialDays?:                number | null;
+  /** LP2 (5 Dec): true when a lapsed trial moves to the Free plan (billing on POK), false on Stripe (read-only grace
+   *  period, then a plan is needed). Optional: absent reads as false (today's Stripe facts), via trialEndsOnFreeFrom. */
+  trialEndsOnFree?:          boolean;
 }
 
 export const publicApi = createApi({

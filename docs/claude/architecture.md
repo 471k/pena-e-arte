@@ -9009,3 +9009,26 @@ From Phi's answers of 4 Dec 21:28 (Desktop's form; recorded in `claude-shared\ha
 - **Founding offer (D19): replaced by the launch offer (Q7).** Nothing on the page mentions it. Merge #526 after W1 step 4 and
   marketing's copy (Q2, Q3).
 
+### LP2 copy and the billing-mode trial text — 2026-12-05 (late)
+
+From marketing's handoff (`claude-shared\landing-page\engineering-handoff-public-site-copy-2026-12-05.md`) and Phi's form of
+5 Dec 22:25 ("#526 must be closed and noted for the gap": Desktop's `desktop-instructions-close-526-now-2026-12-05.md`).
+
+- **Copy:** P1, P2, P7, P9, P17, P19, P20, P23, P38, P44, P46 are marketing's text. New slots: P8 `TRIAL_HIGHLIGHT` (under the trial
+  title, `text-link`), P16 the price line (trial card's right half, above the button, below the offer strip and countdown), P25
+  `PLAN_TAGLINES` (under each paid plan's name, matched by the live name like `RECOMMENDED_PLAN_NAME`, own keys only). The trial card
+  is two halves from `md` up (marketing sheet P-C / P-D: what the trial is on the left, the action on the right), stacked below.
+- **`TrialEndsOnFree` (5 Dec): the pricing page states the trial outcome of the active billing provider; flips at W1 step 4 with no
+  release.** `PublicPlanResponse.TrialEndsOnFree` (last property, additive, every plan) = `billing.Provider == BillingProvider.Pok`,
+  the switch that enables R14 in `TrialExpiryJob`. True: marketing's lines (P16 "you move to the Free plan until you choose a paid
+  one"; P23 point 2 "you move to the Free plan. Nothing is billed."). False or absent (`trialEndsOnFreeFrom`, safe default): the
+  Stripe-mode variants built from today's facts (`TrialPolicy.GraceDays` = 7, read-only, enforced in `TenantMiddleware`), marked
+  `TODO(marketing): Stripe-mode variant, shown until W1 step 4`. None of the four strings says "card" or "charge" (tested). Why: #526
+  closes before W1 step 4 (Phi), and the page must not state the POK outcome while production runs Stripe. Prices and currency already
+  follow the provider (EUR now, lek after step 4), so after this nothing on the page is wrong in either mode.
+- **Recorded gap, W1 step 4 not done:** POK has not enabled Subscriptions on the TattooOS production business and its API key can't
+  be created yet. When step 6 of the runbook lands, the trial text, the currency and the prices flip by themselves. Still to replace:
+  marketing's wording for the two Stripe-mode variants (shown only until then).
+- **Follow-up, not this change:** at 320px and 200% text the paid plan cards are wider than the screen before this change (the price,
+  e.g. "ALL 2,000" in `text-3xl`, can't break); the new e2e check pins only that the trial card and the taglines wrap.
+

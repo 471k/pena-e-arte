@@ -44,9 +44,18 @@ export const TRIAL_HIGHLIGHT: string = "Get your bookings out of the DMs";
 export const TRIAL_TEXT: string =
   "Set up your studio and use every feature for the whole trial. We don't ask for a card, and we don't charge you.";
 // P16 (marketing): the price line in the trial card's right half, above the button (below the offer strip and its
-// countdown while an offer runs). Never says "card" or "charge" (a test pins it).
+// countdown while an offer runs). Never says "card" or "charge" (a test pins it). This is the POK-mode line: a lapsed
+// trial moves to Free only once billing runs on POK (W1 step 4); until then the page shows TRIAL_PRICE_LINE_STRIPE.
 export const TRIAL_PRICE_LINE: string =
   "Nothing to pay today. When the trial ends, you move to the Free plan until you choose a paid one.";
+// TODO(marketing): Stripe-mode variant, shown until W1 step 4. Built from today's facts (a lapsed trial goes read-only
+// for TrialPolicy.GraceDays = 7, then needs a plan). No "card" or "charge".
+export const TRIAL_PRICE_LINE_STRIPE: string =
+  "Nothing to pay today. When the trial ends, choose a plan to keep using everything.";
+/** P16 for the active billing provider (trialEndsOnFreeFrom). */
+export function trialPriceLine(endsOnFree: boolean): string {
+  return endsOnFree ? TRIAL_PRICE_LINE : TRIAL_PRICE_LINE_STRIPE;
+}
 // P17 (marketing)
 export const TRIAL_CTA: string = "Start your free trial";
 // TODO(marketing): placeholder
@@ -175,13 +184,26 @@ export function trialEndsIntro(days: number): string {
   return `The trial lasts ${days} days.`;
 }
 // P23 (marketing). D11 / D12. Says "no card" without the words card or charge, so nothing here can be read as a
-// charge coming (a test pins that the dialog never says "card" or "charge").
+// charge coming (a test pins that the dialog never says "card" or "charge"). The POK-mode points: point 2 is true
+// only once billing runs on POK (W1 step 4); until then the dialog shows TRIAL_ENDS_POINTS_STRIPE.
 export const TRIAL_ENDS_POINTS: ReadonlyArray<string> = [
   "You start without giving any payment details.",
   "When it ends, you move to the Free plan. Nothing is billed.",
   "Your clients, bookings and files stay put.",
   "Pick a paid plan any time from Billing in the app.",
 ];
+// TODO(marketing): Stripe-mode variant, shown until W1 step 4. Point 2 only differs, built from today's facts
+// (read-only for TrialPolicy.GraceDays = 7 days, then a plan is needed). No "card" or "charge".
+export const TRIAL_ENDS_POINTS_STRIPE: ReadonlyArray<string> = [
+  TRIAL_ENDS_POINTS[0],
+  "When it ends, your studio becomes read-only for 7 days. Choose a plan in that time to keep going.",
+  TRIAL_ENDS_POINTS[2],
+  TRIAL_ENDS_POINTS[3],
+];
+/** P23 for the active billing provider (trialEndsOnFreeFrom). */
+export function trialEndsPoints(endsOnFree: boolean): ReadonlyArray<string> {
+  return endsOnFree ? TRIAL_ENDS_POINTS : TRIAL_ENDS_POINTS_STRIPE;
+}
 
 // ── Phase 3: the launch offer (dormant until the API sends `offer`) ──
 // TODO(marketing): placeholder. `lastDay` is offerLastDay(): the last day the offer is on (phase 5b).

@@ -7,7 +7,6 @@ import {
   TRIAL_CHIPS_LABEL,
   TRIAL_CTA,
   TRIAL_HIGHLIGHT,
-  TRIAL_PRICE_LINE,
   TRIAL_TEXT,
   trialTitle,
 } from "../../pricingCopy";
@@ -21,15 +20,15 @@ interface TrialCardProps {
   offer?: string | null;
   /** The countdown's text (phase 5), only alongside `offer`. Plain text, no aria-live: a minute ticker read out would be noise. */
   offerCountdown?: string | null;
-  /** The price line (P16), above the button. Defaults to marketing's line. */
-  priceLine?: string;
+  /** The P16 price line for the active billing provider (trialPriceLine), above the button. */
+  priceLine: string;
 }
 
-// The top card: the free trial (D11: no card; D12: what happens when it ends). Its button registers the studio.
+// The top card: the free trial (D11: no card; D12: what happens when it ends, per billing provider). Its button registers the studio.
 // Two halves from `md` up (marketing sheet P-C / P-D, 5 Dec): the left half says what the trial is (title, P8
 // highlight, text, chips, pop-up links); the right half is the action (offer strip and countdown while an offer runs,
 // the P16 price line, the button). Below `md` the halves stack in that order.
-export function TrialCard({ days, actions, offer = null, offerCountdown = null, priceLine = TRIAL_PRICE_LINE }: TrialCardProps) {
+export function TrialCard({ days, actions, offer = null, offerCountdown = null, priceLine }: TrialCardProps) {
   return (
     <section
       aria-labelledby="pricing-trial-title"
