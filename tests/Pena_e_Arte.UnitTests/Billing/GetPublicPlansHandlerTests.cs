@@ -278,6 +278,45 @@ public class GetPublicPlansHandlerTests
         result.Where(p => p.Name != "Free").Should().OnlyContain(p => p.TrialDays == 14);
     }
 
+    // LP2 (5 Dec): trialEndsOnFree follows the billing provider, the switch that enables R14 (a lapsed trial moves to
+    // Free only on POK). Stripe: false on every plan, Free included; POK: true on every plan.
+    [Fact]
+    public async Task TrialEndsOnFree_IsFalseOnEveryPlan_InStripeMode()
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
+
+        List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
+
+        result.Should().HaveCount(4);
+        result.Should().OnlyContain(p => p.TrialEndsOnFree == false);
+    }
+
+    [Fact]
+    public async Task TrialEndsOnFree_IsTrueOnEveryPlan_InPokMode()
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
+
+        List<PublicPlanResponse> result = await PokSut().Handle(new GetPublicPlansQuery(), default);
+
+        result.Should().HaveCount(4);
+        result.Should().OnlyContain(p => p.TrialEndsOnFree);
+    }
+
+    // POK mode with no active merchant: only Free is shown (paid tiers have no lek plan), and it still says the
+    // trial ends on Free, because the outcome is set by the provider, not by the catalogue.
+    [Fact]
+    public async Task TrialEndsOnFree_IsTrueInPokMode_EvenWithNoMerchantConfigured()
+    {
+        await SeedW2CatalogueAsync();
+
+        List<PublicPlanResponse> result = await PokSut(merchant: null).Handle(new GetPublicPlansQuery(), default);
+
+        result.Select(p => p.Name).Should().Equal("Free");
+        result.Single().TrialEndsOnFree.Should().BeTrue();
+    }
+
     // The W2 Plan rows, under the catalogue's fixed ids, with their EUR PlanPrice rows.
     private async Task SeedW2CatalogueAsync()
     {

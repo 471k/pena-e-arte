@@ -95,7 +95,7 @@ for (const c of [{ path: "/discover", width: 386 }, { path: "/s/tinta-alma", wid
 // search button and the location chip). Their rows now wrap. This pins that nothing in the header ends past the
 // screen: no element box and no line of text (a long word overflows its box without moving the box).
 // Scoped to <header> on purpose: page bodies still have known overflows at this size (LP3 report follow-ups:
-// "/" "See how it works for studios", the studio page's name, artist names and review button).
+// "/" band button (then "See how it works for studios", now "See how it works"), the studio page's name, artist names and review button).
 for (const path of ["/", "/discover", "/pricing", "/s/tinta-alma"]) {
   test(`public header on ${path} at 320px and 200% text: nothing runs past the screen`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
@@ -125,5 +125,96 @@ for (const path of ["/", "/discover", "/pricing", "/s/tinta-alma"]) {
       }
       return past;
     }), { message: "something in the header runs past the screen" }).toEqual([]);
+  });
+}
+
+// LP2 (2026-12-04): the pricing page at 320px. The paid cards sit side by side from lg and must stack below it,
+// with nothing scrolling sideways, in a fixture catalogue shaped like W2's (Free + three paid plans, ALL).
+const PRICING_PLANS = [
+  { name: "Free", prices: [{ interval: "Monthly", price: 0 }], yearlyMonthsFree: null, maxArtists: 1, maxAppointmentsPerMonth: 20, maxNotificationsPerMonth: 40, maxStorageGb: 1 },
+  { name: "Solo", prices: [{ interval: "Monthly", price: 2000 }, { interval: "Yearly", price: 20000 }], yearlyMonthsFree: 2, maxArtists: 1, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 150, maxStorageGb: 5 },
+  { name: "Studio", prices: [{ interval: "Monthly", price: 4500 }, { interval: "Yearly", price: 45000 }], yearlyMonthsFree: 2, maxArtists: 5, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 600, maxStorageGb: 20 },
+  { name: "Studio Plus", prices: [{ interval: "Monthly", price: 9000 }, { interval: "Yearly", price: 90000 }], yearlyMonthsFree: 2, maxArtists: null, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 2000, maxStorageGb: 100 },
+].map((p) => ({ currency: "ALL", allowBrandingRemoval: p.name !== "Solo" && p.name !== "Free", allowMarketingCampaigns: p.name !== "Solo" && p.name !== "Free", allowApiAccess: p.name === "Studio Plus", maxLocations: null, ...p }));
+
+for (const period of ["Monthly", "Annual"] as const) {
+  test(`/pricing at 320px (${period}): the cards stack and nothing scrolls sideways`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await page.setViewportSize({ width: 320, height: 800 });
+    await mockApiFallback(page);
+    await page.route("**/api/v1/public/plans", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PRICING_PLANS) }));
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 2, name: "Studio Plus" })).toBeVisible();
+    if (period === "Annual") {
+      await page.locator("label", { hasText: "Annual" }).click();
+      await expect(page.getByRole("radio", { name: /annual/i })).toBeChecked();
+    }
+    const lefts = await page.evaluate(() =>
+      ["Solo", "Studio", "Studio Plus"].map((name) =>
+        Array.from(document.querySelectorAll("main h2")).find((h) => h.textContent === name)!.closest("section")!.getBoundingClientRect().left));
+    expect(new Set(lefts.map(Math.round)).size, "the cards share one column").toBe(1);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      { message: "the page scrolls sideways" }).toBeLessThanOrEqual(0);
+  });
+}
+
+// LP2 copy (2026-12-05): marketing's new lines on /pricing must wrap at 320px and 200% text, with and without the
+// launch-offer strip: nothing in the trial card (the P8 highlight, the P16 price line, the strip) runs past the screen,
+// and each P25 tagline wraps inside its own plan card. The plan cards themselves are wider than the screen at this size
+// before this change (the price, e.g. "ALL 2,000" in text-3xl, can't break): an LP2 follow-up, not pinned here.
+for (const withOffer of [false, true]) {
+  test(`/pricing at 320px and 200% text${withOffer ? ", with an offer" : ""}: the trial card and the taglines wrap`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+    });
+    await mockApiFallback(page);
+    const ends = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const plans = PRICING_PLANS.map((p) => (withOffer && p.name !== "Free"
+      ? { ...p, offer: { percentOff: 20, endsAtUtc: ends, prices: p.prices.map((x) => ({ ...x, price: x.price * 0.8 })) } }
+      : p));
+    await page.route("**/api/v1/public/plans", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(plans) }));
+    await page.goto("/pricing");
+    await expect(page.getByText("Get your bookings out of the DMs")).toBeVisible();
+    await expect(page.getByText("For larger, busier studios")).toBeVisible();
+    if (withOffer) await expect(page.getByText(/Launch offer: 20% off/)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const past: string[] = [];
+      const linesOf = (root: Element) => {
+        const rects: { text: string; right: number }[] = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of Array.from(range.getClientRects())) rects.push({ text: (n.textContent ?? "").trim().slice(0, 30), right: r.right });
+        }
+        return rects;
+      };
+      const trial = document.getElementById("pricing-trial-title")!.closest("section")!;
+      if (trial.getBoundingClientRect().right > vw + 0.5) past.push("the trial card");
+      for (const l of linesOf(trial)) if (l.right > vw + 0.5) past.push(`trial card text "${l.text}"`);
+      // A tagline must be able to fit the width its card would have if the card fitted the screen's column (main's
+      // content box minus the card's padding and border), so it never widens its card, whatever the price does.
+      const main = document.querySelector("main")!;
+      const ms = getComputedStyle(main);
+      const column = main.clientWidth - parseFloat(ms.paddingLeft) - parseFloat(ms.paddingRight);
+      for (const tagline of ["For artists working on their own", "For a small team of artists", "For larger, busier studios"]) {
+        const el = Array.from(document.querySelectorAll("main p")).find((p) => p.textContent === tagline)!;
+        const cs = getComputedStyle(el.closest("section")!);
+        const room = column - ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+          .reduce((sum, k) => sum + parseFloat(cs.getPropertyValue(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))), 0);
+        // Its narrowest possible width (min-content: the longest word when it wraps, the whole line when it can't).
+        const before = el.style.width;
+        el.style.width = "min-content";
+        const narrowest = el.getBoundingClientRect().width;
+        el.style.width = before;
+        if (narrowest > room + 0.5) past.push(`tagline "${tagline}" can't get narrower than ${Math.round(narrowest)} > ${Math.round(room)}`);
+      }
+      return past;
+    }), { message: "a new line runs past its box or the screen" }).toEqual([]);
   });
 }

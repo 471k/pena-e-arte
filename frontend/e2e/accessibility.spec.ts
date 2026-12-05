@@ -494,6 +494,61 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     });
   }
 
+  // LP2 (2026-12-04): /pricing with a catalogue loaded, then with each of its pop-ups open. Radix portals the
+  // dialog to <body>, outside the layout, so this also proves the public accent scope reaches it.
+  test("/pricing with plans, and with each pop-up open, has no violations", async ({ page }) => {
+    await mockApiFallback(page);
+    const plan = (name: string, monthly: number, extra: Record<string, unknown> = {}) => ({
+      name, currency: "ALL", prices: monthly === 0 ? [{ interval: "Monthly", price: 0 }] : [{ interval: "Monthly", price: monthly }, { interval: "Yearly", price: monthly * 10 }],
+      yearlyMonthsFree: monthly === 0 ? null : 2, allowBrandingRemoval: monthly > 2000, allowMarketingCampaigns: monthly > 2000, allowApiAccess: monthly > 4500,
+      maxArtists: 1, maxAppointmentsPerMonth: monthly === 0 ? 20 : null, maxNotificationsPerMonth: 150, maxStorageGb: 5, maxLocations: null, ...extra,
+    });
+    await page.route("**/api/v1/public/plans", (route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([plan("Free", 0), plan("Solo", 2000), plan("Studio", 4500, { maxArtists: 5 }), plan("Studio Plus", 9000, { maxArtists: null })]),
+    }));
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 2, name: "Studio Plus" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+    await page.locator("label", { hasText: "Annual" }).click();
+    await assertNoViolations(new AxeBuilder({ page }), page);
+    for (const name of ["What's in the trial", "What happens after the trial"]) {
+      await page.getByRole("button", { name }).first().click();
+      const dialog = page.getByRole("dialog", { name });
+      await expect(dialog).toBeVisible();
+      // The dialog's portal node carries the public accents (the second selector of the [data-theme="public"] block).
+      expect(await dialog.evaluate((el) => getComputedStyle(el).getPropertyValue("--color-ring").trim().toLowerCase()))
+        .toBe((await colourScheme(page)) === "light" ? "#6430a8" : "#cbb6f3");
+      await assertNoViolations(new AxeBuilder({ page }), page);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    }
+  });
+
+  // LP2 phase 3: the dormant launch offer, switched on by a fixture (the real API sends no offer). The struck price,
+  // the "-N%" badge and the strip must pass contrast in both schemes before any offer is ever turned on.
+  test("/pricing with a live launch offer (fixture) has no violations", async ({ page }) => {
+    await mockApiFallback(page);
+    const ends = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const paid = (name: string, monthly: number) => ({
+      name, currency: "ALL", prices: [{ interval: "Monthly", price: monthly }, { interval: "Yearly", price: monthly * 10 }],
+      yearlyMonthsFree: 2, allowBrandingRemoval: true, allowMarketingCampaigns: true, allowApiAccess: false,
+      maxArtists: 3, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 300, maxStorageGb: 10, maxLocations: null,
+      offer: { percentOff: 80, endsAtUtc: ends, prices: [{ interval: "Monthly", price: monthly / 5 }, { interval: "Yearly", price: monthly * 2 }] },
+    });
+    await page.route("**/api/v1/public/plans", (route) => route.fulfill({
+      status: 200, contentType: "application/json", body: JSON.stringify([paid("Solo", 2000), paid("Studio", 4500), paid("Studio Plus", 9000)]),
+    }));
+    await page.goto("/pricing");
+    await expect(page.getByText(/Launch offer: 80% off, last day/)).toBeVisible();
+    await expect(page.locator("main s").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+    await page.locator("label", { hasText: "Annual" }).click();
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  });
+
   test("public pages outside the four layouts keep the unscoped palette", async ({ page, context }) => {
     await mockApiFallback(page);
     // LP3: the studio pages get a real studio, so the checks below run on the real page, not on React Router's
