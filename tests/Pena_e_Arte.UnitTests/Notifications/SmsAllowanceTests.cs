@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
@@ -66,20 +67,61 @@ public class SmsAllowanceTests
         (await CreateSut().CanSendAsync(_studioId)).Should().BeTrue();
     }
 
-    [Fact]
-    public async Task TrialWithNoPlanYet_IsUnlimited_F5()
+    private async Task SeedTrial(Guid? studioId = null)
     {
         _db.Subscriptions.Add(new Subscription
         {
-            StudioId = _studioId,
+            StudioId = studioId ?? _studioId,
             Status = SubscriptionStatus.Trialing,
+            TrialExpiresAt = Now.UtcDateTime.AddDays(14),
             CurrentPeriodEnd = Now.UtcDateTime.AddDays(14),
             GracePeriodEnd = Now.UtcDateTime.AddDays(21),
         });
         await _db.SaveChangesAsync();
-        await SeedSms(500);
+    }
+
+    [Fact]
+    public void TrialAllowance_Is120_LikeStudio_F5()
+    {
+        TrialPolicy.SmsDuringTrial.Should().Be(120);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(119, true)]
+    [InlineData(120, false)]
+    [InlineData(121, false)]
+    public async Task TrialWithNoPlanYet_SendsUntilTheTrialAllowanceIsUsed_F5(int sent, bool canSend)
+    {
+        await SeedTrial();
+        await SeedSms(sent);
+
+        (await CreateSut().CanSendAsync(_studioId)).Should().Be(canSend);
+    }
+
+    [Fact]
+    public async Task TrialAllowance_CountsOnlySuccessfulSmsThisUtcMonth_F5()
+    {
+        await SeedTrial();
+        await SeedSms(119);
+        await SeedSms(10, success: false);
+        await SeedSms(10, channel: NotificationChannel.Email);
+        await SeedSms(10, createdAt: MonthStart.AddSeconds(-1));
 
         (await CreateSut().CanSendAsync(_studioId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TrialAllowance_IsPerStudio_TenantIsolation_F5()
+    {
+        Guid otherStudio = Guid.NewGuid();
+        await SeedTrial();
+        await SeedTrial(otherStudio);
+        await SeedSms(TrialPolicy.SmsDuringTrial, otherStudio);
+
+        SmsAllowance sut = CreateSut();
+        (await sut.CanSendAsync(_studioId)).Should().BeTrue();
+        (await sut.CanSendAsync(otherStudio)).Should().BeFalse();
     }
 
     [Fact]

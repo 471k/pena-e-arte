@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
@@ -52,9 +53,12 @@ public class SmsAllowance(
             .Select(s => new PlanAllowance(s.Plan != null, s.Plan != null ? s.Plan.MaxSmsPerMonth : null))
             .FirstOrDefaultAsync(ct);
 
-        // No subscription or no plan yet (a trial): unlimited, like the rest of the trial's full access (F5).
-        if (allowance is null || !allowance.HasPlan) return true;
-        if (allowance.Max is not int max) return true; // unlimited on this plan
+        // No subscription at all (never created at registration): no allowance to apply, as PlanLimitService.
+        if (allowance is null) return true;
+
+        // No plan yet (a trial): Studio's allowance, counted the same way (F5, TrialPolicy.SmsDuringTrial).
+        int? limit = allowance.HasPlan ? allowance.Max : TrialPolicy.SmsDuringTrial;
+        if (limit is not int max) return true;          // unlimited on this plan
         if (max <= 0) return false;                    // Free: no SMS, no need to count
 
         return await CountSentThisMonthAsync(studioId, ct) < max;

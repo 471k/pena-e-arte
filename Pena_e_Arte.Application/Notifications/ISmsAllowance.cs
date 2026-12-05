@@ -7,7 +7,7 @@ namespace Pena_e_Arte.Application.Notifications;
 /// W3 (D7): the one place that decides whether a studio may send another SMS this month, and what happens when it may
 /// not. Every path that texts a client asks <see cref="CanSendAsync"/> first (the eight paths in architecture.md,
 /// "W3 SMS allowance"); none decides on its own.
-/// <para>Allowance: the studio's plan's <c>MaxSmsPerMonth</c> (null = unlimited; no plan yet, a trial = unlimited, F5),
+/// <para>Allowance: the studio's plan's <c>MaxSmsPerMonth</c> (null = unlimited; no plan yet, a trial = <c>TrialPolicy.SmsDuringTrial</c>, F5),
 /// counted on NotificationLog rows with Channel Sms and IsSuccess true since the UTC month start (R2: only sent
 /// messages cost money). Counts messages, not provider segments (R4). Two simultaneous sends can overshoot by a
 /// message or two (R9, the same accepted race as PlanLimitService).</para>
