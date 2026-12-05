@@ -124,7 +124,8 @@ export interface PokPlanStatusResponse {
   amount:          number;
   isFounding:      boolean;
   totalCycles:     number | null;
-  state:           "Provisioned" | "Missing";
+  // "Retired" (W2): a live row no longer in the catalogue (the founding plans made before W2), kept for history.
+  state:           "Provisioned" | "Missing" | "Retired";
   pokPlanIdPrefix: string | null;
 }
 
@@ -140,7 +141,7 @@ export interface PokProvisionItemResponse {
   currency:        PokCurrency;
   interval:        "Monthly" | "Yearly";
   isFounding:      boolean;
-  outcome:         "created" | "already_there" | "failed" | "not_attempted";
+  outcome:         "created" | "already_there" | "failed" | "not_attempted" | "retired_kept";
   pokPlanIdPrefix: string | null;
   error:           string | null;
 }

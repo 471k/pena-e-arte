@@ -3,14 +3,16 @@ namespace Pena_e_Arte.Contracts.Responses;
 // W1 S2: POK Subscriptions. POK ids and merchant ids appear only as 8-character prefixes ("1a2b3c4d…"): the admin
 // panel needs to recognise them, nothing needs the full value, and full ids stay out of logs and screenshots.
 
-/// <summary>GET /api/v1/platform/pok/plans: the switch, the active merchant and each of the 15 plans' state.</summary>
+/// <summary>GET /api/v1/platform/pok/plans: the switch, the active merchant, each of the 12 catalogue plans' state, then any
+/// retired rows (W2: founding plans created earlier).</summary>
 public record PokPlansOverviewResponse(
     string BillingProvider,
     string? MerchantPrefix,
     bool IsConfigured,
     List<PokPlanStatusResponse> Plans);
 
-/// <summary>One catalogue plan. <see cref="State"/> is "Provisioned" or "Missing".</summary>
+/// <summary>One plan. <see cref="State"/> is "Provisioned" or "Missing" for a catalogue plan, or "Retired" for a live row
+/// no longer in the catalogue (kept for history, never counted as missing).</summary>
 public record PokPlanStatusResponse(
     string Name,
     string Tier,
@@ -33,7 +35,8 @@ public record PokProvisionResultResponse(
     int Failed,
     bool Stopped);
 
-/// <summary><see cref="Outcome"/>: "created", "already_there", "failed" or "not_attempted".</summary>
+/// <summary><see cref="Outcome"/>: "created", "already_there", "failed", "not_attempted", or "retired_kept" for a stored row
+/// no longer in the catalogue (W2: founding), left untouched.</summary>
 public record PokProvisionItemResponse(
     string Name,
     string Currency,

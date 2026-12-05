@@ -15,24 +15,25 @@ import type { PokPlanStatusResponse, PokPlansOverviewResponse, PokProvisionResul
 
 // W1 S2: the admin "POK plans" panel: states, a confirmation that names the live business, no archive.
 
-function plan(name: string, state: "Provisioned" | "Missing"): PokPlanStatusResponse {
+function plan(name: string, state: PokPlanStatusResponse["state"], isFounding = false): PokPlanStatusResponse {
   return {
-    name, tier: "Solo", planId: "p", interval: "Monthly", currency: "ALL", amount: 2000, isFounding: false,
-    totalCycles: null, state, pokPlanIdPrefix: state === "Provisioned" ? "1a2b3c4d…" : null,
+    name, tier: "Solo", planId: "p", interval: "Monthly", currency: "ALL", amount: isFounding ? 1500 : 2000, isFounding,
+    totalCycles: isFounding ? 12 : null, state, pokPlanIdPrefix: state === "Missing" ? null : isFounding ? "f0f0f0f0…" : "1a2b3c4d…",
   };
 }
 
+// W2: 12 catalogue plans (1 provisioned, 11 missing).
 const OVERVIEW: PokPlansOverviewResponse = {
   billingProvider: "Stripe",
   merchantPrefix: "abcd1234…",
   isConfigured: true,
-  plans: [plan("TattooOS Solo (monthly)", "Provisioned"), ...Array.from({ length: 14 }, (_, i) => plan(`Plan ${i}`, "Missing"))],
+  plans: [plan("TattooOS Solo (monthly)", "Provisioned"), ...Array.from({ length: 11 }, (_, i) => plan(`Plan ${i}`, "Missing"))],
 };
 
 const RESULT: PokProvisionResultResponse = {
   merchantPrefix: "abcd1234…",
   dunning: { ok: true, retryIntervalsDays: [1, 3, 7], terminalState: "unpaid", mismatch: null },
-  items: [], created: 14, alreadyThere: 1, failed: 0, stopped: false,
+  items: [], created: 11, alreadyThere: 1, failed: 0, stopped: false,
 };
 
 let provisionCalls = 0;
@@ -72,10 +73,10 @@ describe("PokPlansPanel", () => {
   it("lists the plans with their state and the business by prefix only", async () => {
     renderPanel();
 
-    expect(await screen.findByText(/1 of 15 provisioned/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1 of 12 provisioned/i)).toBeInTheDocument();
     expect(screen.getAllByText("abcd1234…").length).toBeGreaterThan(0);
     const table = screen.getByRole("table", { name: /pok plans and their state/i });
-    expect(within(table).getAllByText(/missing/i)).toHaveLength(14);
+    expect(within(table).getAllByText(/missing/i)).toHaveLength(11);
     expect(within(table).getByText("1a2b3c4d…")).toBeInTheDocument();
   });
 
@@ -85,12 +86,12 @@ describe("PokPlansPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: /provision missing plans/i }));
 
-    expect(screen.getByText(/14 live plans/i)).toBeInTheDocument();
+    expect(screen.getByText(/11 live plans/i)).toBeInTheDocument();
     expect(screen.getByText(/nothing is archived or deleted/i)).toBeInTheDocument();
     expect(provisionCalls).toBe(0);
 
     await user.click(screen.getByRole("button", { name: /yes, create them/i }));
-    expect(await screen.findByText(/14 created, 1 already there/i)).toBeInTheDocument();
+    expect(await screen.findByText(/11 created, 1 already there/i)).toBeInTheDocument();
     expect(provisionCalls).toBe(1);
   });
 
@@ -121,8 +122,29 @@ describe("PokPlansPanel", () => {
 
   it("has no archive or delete action", async () => {
     renderPanel();
-    await screen.findByText(/1 of 15 provisioned/i);
+    await screen.findByText(/1 of 12 provisioned/i);
     expect(screen.queryByRole("button", { name: /archive|delete/i })).not.toBeInTheDocument();
+  });
+
+  it("lists founding plans made before W2 as retired, never as missing, and they don't change the count", async () => {
+    server.use(http.get("http://localhost/api/v1/platform/pok/plans", () => HttpResponse.json({
+      ...OVERVIEW,
+      plans: [
+        ...Array.from({ length: 12 }, (_, i) => plan(`Plan ${i}`, "Provisioned")),
+        plan("TattooOS Solo founding (monthly, 12 charges)", "Retired", true),
+        plan("TattooOS Studio founding (monthly, 12 charges)", "Retired", true),
+        plan("TattooOS Studio Plus founding (monthly, 12 charges)", "Retired", true),
+      ],
+    } satisfies PokPlansOverviewResponse)));
+    renderPanel();
+
+    expect(await screen.findByText(/12 of 12 provisioned/i)).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: /pok plans and their state/i });
+    expect(within(table).getAllByText(/founding \(retired, kept for history\)/i)).toHaveLength(3);
+    expect(within(table).queryByText(/missing/i)).not.toBeInTheDocument();
+    expect(within(table).getAllByText("f0f0f0f0…")).toHaveLength(3);
+    // Nothing to provision: retired rows are not "missing".
+    expect(screen.getByRole("button", { name: /provision missing plans/i })).toBeDisabled();
   });
 
   it("says when no POK business is set up", async () => {
