@@ -21,8 +21,10 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 ///    production token did exactly that in October 2026 while the health endpoint still said "ok".
 ///    Here it is looked up, and renewed once less than half of its period is left.
 /// 3. The token's permissions on the studios' POK key paths: connecting POK writes them (KV v2
-///    patch, or create on a first connect) and every payment reads them. Asked with
-///    capabilities-self, so nothing is written.
+///    patch, or create on a first connect), every payment reads them, and "Disconnect POK" removes
+///    them with a metadata delete (a different path: the 5 Dec 2026 prod disconnect left a studio's
+///    keys behind because the policy covered data/ only, and this check, which asked about data/
+///    only, stayed green). Asked with capabilities-self for both paths, so nothing is written.
 /// Environments without Vault (staging: no Vault Address) skip the check.
 /// </summary>
 public class VaultHealthCheckJob(
@@ -36,8 +38,11 @@ public class VaultHealthCheckJob(
     // doesn't exist — the policy is matched on the path, so any studio id answers the same.
     internal const string ProbeSecretPath = "studios/00000000-0000-0000-0000-000000000000/pok";
 
-    // read: every payment; patch: re-connect; create + update: a studio's first connect.
+    // On {mount}/data/...: read: every payment; patch: re-connect; create + update: a studio's first connect.
     internal static readonly string[] RequiredCapabilities = ["read", "create", "update", "patch"];
+
+    // On {mount}/metadata/...: delete: "Disconnect POK" (VaultSecretsProvider.DeleteSecretAsync removes every version).
+    internal static readonly string[] RequiredMetadataCapabilities = ["delete"];
 
     public async Task RunAsync(CancellationToken ct = default)
     {
@@ -72,7 +77,7 @@ public class VaultHealthCheckJob(
         }
 
         logger.LogError(
-            "VaultHealthCheckFailed: Vault is {VaultState} (HTTP {VaultStatusCode}); POK card payments return 503 until it is fixed — see docs/infra/vault-self-hosted-runbook.md.",
+            "VaultHealthCheckFailed: Vault is {VaultState} (HTTP {VaultStatusCode}); POK card payments (or, for a missing delete, Disconnect POK) fail until it is fixed — see docs/infra/vault-self-hosted-runbook.md.",
             result.state, result.statusCode);
     }
 
@@ -127,9 +132,10 @@ public class VaultHealthCheckJob(
             }
         }
 
-        string probePath = $"{opts.MountPoint}/data/{ProbeSecretPath}";
+        string dataPath = $"{opts.MountPoint}/data/{ProbeSecretPath}";
+        string metadataPath = $"{opts.MountPoint}/metadata/{ProbeSecretPath}";
         using HttpRequestMessage capabilities = TokenRequest(HttpMethod.Post, $"{baseUrl}/v1/sys/capabilities-self", opts.Token);
-        capabilities.Content = JsonContent.Create(new { paths = new[] { probePath } });
+        capabilities.Content = JsonContent.Create(new { paths = new[] { dataPath, metadataPath } });
         using HttpResponseMessage answer = await http.SendAsync(capabilities, ct);
         if (!answer.IsSuccessStatusCode)
         {
@@ -137,22 +143,29 @@ public class VaultHealthCheckJob(
         }
 
         using JsonDocument caps = await JsonDocument.ParseAsync(await answer.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-        // Vault puts the answer both at the top level and under "data", keyed by the path.
-        JsonElement root = caps.RootElement;
-        bool found = root.TryGetProperty(probePath, out JsonElement list)
-            || (root.TryGetProperty("data", out JsonElement d) && d.ValueKind == JsonValueKind.Object
-                && d.TryGetProperty(probePath, out list));
-        HashSet<string> granted = found && list.ValueKind == JsonValueKind.Array
-            ? list.EnumerateArray().Select(c => c.GetString() ?? "").ToHashSet()
-            : [];
-        if (granted.Contains("root"))
-        {
-            return ("ok", null);
-        }
-        string[] missing = RequiredCapabilities.Where(c => !granted.Contains(c)).ToArray();
-        return missing.Length == 0
+        HashSet<string> dataGranted = Granted(caps.RootElement, dataPath);
+        HashSet<string> metadataGranted = Granted(caps.RootElement, metadataPath);
+
+        List<string> missing = [];
+        if (!dataGranted.Contains("root"))
+            missing.AddRange(RequiredCapabilities.Where(c => !dataGranted.Contains(c)));
+        if (!metadataGranted.Contains("root"))
+            missing.AddRange(RequiredMetadataCapabilities.Where(c => !metadataGranted.Contains(c)).Select(c => $"{c} on the keys' metadata"));
+        return missing.Count == 0
             ? ("ok", null)
             : ($"missing permissions on the studios' POK keys ({string.Join(", ", missing)})", null);
+    }
+
+    // Vault answers each asked path by name, at the top level and under "data". A path missing from the answer
+    // grants nothing. (The bare top-level "capabilities" key covers only a single-path request, so it is not read.)
+    private static HashSet<string> Granted(JsonElement root, string path)
+    {
+        bool found = root.TryGetProperty(path, out JsonElement list)
+            || (root.TryGetProperty("data", out JsonElement d) && d.ValueKind == JsonValueKind.Object
+                && d.TryGetProperty(path, out list));
+        return found && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(c => c.GetString() ?? "").ToHashSet()
+            : [];
     }
 
     private static HttpRequestMessage TokenRequest(HttpMethod method, string url, string token)

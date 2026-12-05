@@ -20,6 +20,7 @@ public class VaultHealthCheckJobTests
 {
     private const string Token = "hvs.test-token-not-real";
     private const string ProbePath = "secret/data/studios/00000000-0000-0000-0000-000000000000/pok";
+    private const string MetadataProbePath = "secret/metadata/studios/00000000-0000-0000-0000-000000000000/pok";
 
     private readonly CapturingLogger _logger = new();
     private readonly List<RecordedRequest> _requests = [];
@@ -37,23 +38,27 @@ public class VaultHealthCheckJobTests
 
     // A healthy Vault that answers the token endpoints like a real one; each part can be overridden.
     private static Func<HttpRequestMessage, HttpResponseMessage> Vault(
-        HttpResponseMessage? lookup = null, HttpResponseMessage? renew = null, string[]? capabilities = null) => request =>
+        HttpResponseMessage? lookup = null, HttpResponseMessage? renew = null, string[]? capabilities = null,
+        string[]? metadataCapabilities = null, HttpResponseMessage? capabilitiesAnswer = null) => request =>
         request.RequestUri!.AbsolutePath switch
         {
             "/v1/sys/health" => new HttpResponseMessage(HttpStatusCode.OK),
             "/v1/auth/token/lookup-self" => lookup ?? Lookup(ttl: 2_000_000, period: 2_592_000),
             "/v1/auth/token/renew-self" => renew ?? Json("""{"auth":{"lease_duration":2592000}}"""),
-            "/v1/sys/capabilities-self" => Capabilities(capabilities ?? ["create", "patch", "read", "update"]),
+            "/v1/sys/capabilities-self" => capabilitiesAnswer
+                ?? Capabilities(capabilities ?? ["create", "patch", "read", "update"], metadataCapabilities ?? ["delete"]),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };
 
     private static HttpResponseMessage Lookup(long ttl, long period, bool renewable = true) =>
         Json($$$"""{"data":{"ttl":{{{ttl}}},"period":{{{period}}},"renewable":{{{(renewable ? "true" : "false")}}},"policies":["default","tattooos-app"]}}""");
 
-    private static HttpResponseMessage Capabilities(string[] granted)
+    // Shaped like Vault's answer to a two-path request: each path by name, at the top level and under "data".
+    private static HttpResponseMessage Capabilities(string[] granted, string[] metadataGranted)
     {
         string list = string.Join(",", granted.Select(c => $"\"{c}\""));
-        return Json($$$"""{"capabilities":[{{{list}}}],"{{{ProbePath}}}":[{{{list}}}],"data":{"capabilities":[{{{list}}}],"{{{ProbePath}}}":[{{{list}}}]}}""");
+        string meta = string.Join(",", metadataGranted.Select(c => $"\"{c}\""));
+        return Json($$$"""{"{{{ProbePath}}}":[{{{list}}}],"{{{MetadataProbePath}}}":[{{{meta}}}],"data":{"{{{ProbePath}}}":[{{{list}}}],"{{{MetadataProbePath}}}":[{{{meta}}}]}}""");
     }
 
     private static HttpResponseMessage Json(string body) =>
@@ -179,6 +184,55 @@ public class VaultHealthCheckJobTests
 
         _logger.Entries.Should().ContainSingle()
             .Which.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the studios' POK keys (create, update, patch)");
+    }
+
+    [Fact]
+    public async Task MissingMetadataDelete_AlertsAndSaysDisconnectFails()
+    {
+        // The 5 Dec 2026 prod policy: full rights on data/, nothing on metadata/. The check used to say "ok".
+        await CreateSut(Vault(metadataCapabilities: ["deny"]), token: Token).RunAsync();
+
+        LogEntry entry = _logger.Entries.Should().ContainSingle().Subject;
+        entry.Level.Should().Be(LogLevel.Error);
+        entry.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the studios' POK keys (delete on the keys' metadata)");
+        entry.Message.Should().Contain("Disconnect POK");
+    }
+
+    [Fact]
+    public async Task MetadataPathMissingFromTheAnswer_CountsAsNoPermission()
+    {
+        string list = "\"create\",\"patch\",\"read\",\"update\"";
+        HttpResponseMessage dataOnly = Json($$$"""{"capabilities":[{{{list}}}],"{{{ProbePath}}}":[{{{list}}}],"data":{"capabilities":[{{{list}}}],"{{{ProbePath}}}":[{{{list}}}]}}""");
+
+        await CreateSut(Vault(capabilitiesAnswer: dataOnly), token: Token).RunAsync();
+
+        _logger.Entries.Should().ContainSingle()
+            .Which.Message.Should().Contain("(delete on the keys' metadata)");
+    }
+
+    [Fact]
+    public async Task RealVaultAnswerForTheOldProdPolicy_Alerts()
+    {
+        // Captured from Vault 1.18.5 (local dev Vault, 5 Dec 2026) for a token holding the pre-5-Dec prod policy
+        // (data/studios/*: create, read, update, patch; nothing on metadata/). Keeps the fake's shape honest.
+        HttpResponseMessage real = Json("""
+            {"secret/data/studios/00000000-0000-0000-0000-000000000000/pok":["create","patch","read","update"],"secret/metadata/studios/00000000-0000-0000-0000-000000000000/pok":["deny"],"lease_id":"","renewable":false,"lease_duration":0,"data":{"secret/data/studios/00000000-0000-0000-0000-000000000000/pok":["create","patch","read","update"],"secret/metadata/studios/00000000-0000-0000-0000-000000000000/pok":["deny"]},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"system"}
+            """);
+
+        await CreateSut(Vault(capabilitiesAnswer: real), token: Token).RunAsync();
+
+        _logger.Entries.Should().ContainSingle()
+            .Which.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the studios' POK keys (delete on the keys' metadata)");
+    }
+
+    [Fact]
+    public async Task ThePermissionCheckAsksAboutTheDataAndTheMetadataPath()
+    {
+        await CreateSut(Vault(), token: Token).RunAsync();
+
+        RecordedRequest check = _requests.Single(r => r.Path == "/v1/sys/capabilities-self");
+        check.Body.Should().Contain(ProbePath).And.Contain(MetadataProbePath);
+        ShouldLogOnlyTheOkLine();
     }
 
     [Fact]
