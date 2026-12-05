@@ -12,4 +12,6 @@ public record PlanUsageResponse(
     PlanUsageDimensionResponse StorageGb,
     PlanUsageDimensionResponse Locations,
     // W3: SMS sent this calendar month (UTC) against the plan's allowance; Max null = unlimited, 0 = none.
-    PlanUsageDimensionResponse SmsPerMonth);
+    PlanUsageDimensionResponse SmsPerMonth,
+    // FU10: true while the studio has no plan yet (its trial): SMS is capped at the trial allowance, nothing else is.
+    bool IsTrial = false);

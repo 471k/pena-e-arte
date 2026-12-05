@@ -4,6 +4,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
@@ -324,6 +325,52 @@ public class PlanLimitServiceTests
         result.SmsPerMonth.Max.Should().Be(50);
         result.Locations.Current.Should().Be(1);
         result.Locations.Max.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetUsageSnapshotAsync_TrialWithNoPlanYet_CapsOnlySms_AtTheTrialAllowance_FU10()
+    {
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = _studioId,
+            Status = SubscriptionStatus.Trialing,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(14),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(14),
+            GracePeriodEnd = DateTime.UtcNow.AddDays(21),
+        });
+        foreach (bool ok in new[] { true, true, true, false })
+            _db.NotificationLogs.Add(new NotificationLog
+            {
+                StudioId = _studioId,
+                RecipientType = NotificationRecipientType.Client,
+                Channel = NotificationChannel.Sms,
+                Body = "x",
+                IsSuccess = ok,
+            });
+        _db.Artists.Add(new Artist { StudioId = _studioId, FirstName = "A", LastName = "B", Email = "a@x.com" });
+        await _db.SaveChangesAsync();
+
+        PlanUsageSnapshot? result = await CreateSut().GetUsageSnapshotAsync(default);
+
+        result.Should().NotBeNull();
+        result!.IsTrial.Should().BeTrue();
+        result.PlanName.Should().Be(PlanLimitService.TrialPlanName);
+        result.SmsPerMonth.Should().Be(new PlanUsageDimension(3, TrialPolicy.SmsDuringTrial));
+        result.Artists.Should().Be(new PlanUsageDimension(1, null));
+        result.AppointmentsPerMonth.Max.Should().BeNull();
+        result.StorageGb.Max.Should().BeNull();
+        result.Locations.Max.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetUsageSnapshotAsync_WithAPlan_IsNotTrial_FU10()
+    {
+        await SeedPlanAndSubscription(new Plan { Name = "Solo", MaxSmsPerMonth = 50 });
+
+        PlanUsageSnapshot? result = await CreateSut().GetUsageSnapshotAsync(default);
+
+        result!.IsTrial.Should().BeFalse();
+        result.SmsPerMonth.Max.Should().Be(50);
     }
 
     [Fact]

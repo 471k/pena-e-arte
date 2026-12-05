@@ -67,5 +67,27 @@ public class GetPlanUsageHandlerTests
         result.NotificationsPerMonth.Should().Be(new PlanUsageDimensionResponse(0, null));
         result.StorageGb.Should().Be(new PlanUsageDimensionResponse(1.8, 2));
         result.Locations.Should().Be(new PlanUsageDimensionResponse(1, 1));
+        result.IsTrial.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_TrialSnapshot_CarriesIsTrialAndTheSmsAllowance_FU10()
+    {
+        PlanUsageSnapshot snapshot = new(
+            "Trial",
+            new PlanUsageDimension(2, null),
+            new PlanUsageDimension(7, null),
+            new PlanUsageDimension(31, 120),
+            new PlanUsageDimension(0.4, null),
+            new PlanUsageDimension(1, null),
+            IsTrial: true);
+        _planLimits.GetUsageSnapshotAsync(Arg.Any<CancellationToken>()).Returns(snapshot);
+
+        PlanUsageResponse? result = await CreateSut().Handle(new GetPlanUsageQuery(), default);
+
+        result.Should().NotBeNull();
+        result!.IsTrial.Should().BeTrue();
+        result.SmsPerMonth.Should().Be(new PlanUsageDimensionResponse(31, 120));
+        result.Artists.Max.Should().BeNull();
     }
 }

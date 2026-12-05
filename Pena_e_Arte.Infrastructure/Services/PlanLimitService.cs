@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
@@ -62,10 +63,20 @@ public class PlanLimitService(
                 $"This studio's plan allows up to {max.Value} {Describe(quotaType)}. Upgrade the plan to continue.");
     }
 
+    /// <summary>PlanName of the trial snapshot (FU10). The card's heading comes from IsTrial, not this text.</summary>
+    public const string TrialPlanName = "Trial";
+
     public async Task<PlanUsageSnapshot?> GetUsageSnapshotAsync(CancellationToken ct = default)
     {
-        Plan? plan = await ResolveCurrentPlanAsync(tenant.StudioId, ct);
-        if (plan is null) return null;
+        Subscription? subscription = await db.Subscriptions
+            .AsNoTracking()
+            .Include(s => s.Plan)
+            .FirstOrDefaultAsync(s => s.StudioId == tenant.StudioId, ct);
+        if (subscription is null) return null;
+
+        // FU10: no plan yet (a trial). SMS uses the trial allowance, the same one ISmsAllowance applies; nothing else
+        // is capped without a plan (EnsureWithinLimitAsync returns early), so those maxes are null (unlimited).
+        Plan? plan = subscription.Plan;
 
         double artists = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Artists, ct);
         double appointments = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.AppointmentsPerMonth, ct);
@@ -75,6 +86,16 @@ public class PlanLimitService(
         double locations = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Locations, ct);
 
         double storageGb = Math.Round(storageBytes / 1024.0 / 1024.0 / 1024.0, 1);
+
+        if (plan is null)
+            return new PlanUsageSnapshot(
+                TrialPlanName,
+                new PlanUsageDimension(artists, null),
+                new PlanUsageDimension(appointments, null),
+                new PlanUsageDimension(sms, TrialPolicy.SmsDuringTrial),
+                new PlanUsageDimension(storageGb, null),
+                new PlanUsageDimension(locations, null),
+                IsTrial: true);
 
         return new PlanUsageSnapshot(
             plan.Name,
