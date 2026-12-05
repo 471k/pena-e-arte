@@ -1265,9 +1265,16 @@ export function BookAppointmentForm() {
           id="notes"
           rows={2}
           placeholder="Anything else for the studio?"
+          aria-describedby="notes-hint"
           {...register("notes")}
           className="resize-none"
         />
+        {/* A note goes into the studio's and the artist's emails, so health details belong in the intake's
+            "Anything else I should know?" above (never saved in a draft, never emailed). */}
+        <p id="notes-hint" className="text-xs text-muted-foreground">
+          Health details (conditions, allergies, medications) go in “Anything else I should know?” above. Notes are
+          emailed to the studio and your artist.
+        </p>
       </div>
 
       {/* Area photo + reference images */}

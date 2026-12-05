@@ -2,11 +2,12 @@ namespace Pena_e_Arte.Domain.Interfaces;
 
 public interface IEmailRenderer
 {
+    // No booking note: the client's own confirmation doesn't repeat it (5 Dec 2026: a note can hold health details a
+    // client typed in the wrong box; the studio and artist emails still carry it, they need it).
     string RenderAppointmentConfirmation(
         string clientFirstName,
         DateTime date,
         int durationMinutes,
-        string? notes,
         bool showBranding);
 
     string RenderAppointmentArtistAssigned(

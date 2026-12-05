@@ -138,7 +138,6 @@ public class AppointmentReminderJob(
           <p>This is a reminder that your tattoo appointment is scheduled for:</p>
           <p style="font-size:1.1em;font-weight:bold">{localDate.ToString("dddd, dd MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}</p>
           <p>Duration: {appointment.DurationMinutes} minutes</p>
-          {(appointment.Notes is not null ? $"<p>Notes: {WebUtility.HtmlEncode(appointment.Notes)}</p>" : string.Empty)}
           <p>If you need to reschedule, please contact us as soon as possible.</p>
           <hr/>
           <p style="font-size:0.85em;color:#666">TattooOS — Your Tattoo Studio</p>

@@ -22,6 +22,26 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
         new(_notifications, db, _realtime, NullLogger<AppointmentReminderJob>.Instance);
 
     [Fact]
+    public async Task SendReminderAsync_AppointmentWithNote_NeitherEmailNorSmsRepeatsIt()
+    {
+        // Option B (5 Dec 2026): the client's reminder doesn't echo the booking note (it may hold health details).
+        (Guid appointmentId, _) = await SeedAppointmentWithClient(withPhone: true, notes: "BOOKING-NOTE-9c2e allergic to latex");
+        List<string> bodies = [];
+        _notifications
+            .When(n => n.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()))
+            .Do(call => bodies.Add(call.ArgAt<string>(2)));
+        _notifications
+            .When(n => n.SendSmsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()))
+            .Do(call => bodies.Add(call.ArgAt<string>(1)));
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "48h");
+
+        bodies.Should().HaveCount(2);
+        bodies.Should().OnlyContain(b => !b.Contains("BOOKING-NOTE-9c2e") && !b.Contains("Notes:"));
+    }
+
+    [Fact]
     public async Task SendReminderAsync_ValidAppointment_SendsEmail()
     {
         (Guid appointmentId, _) = await SeedAppointmentWithClient(withPhone: false);
@@ -191,7 +211,8 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
         bool withPhone,
         AppointmentStatus status = AppointmentStatus.Pending,
         string? timezone = null,
-        DateTime? date = null)
+        DateTime? date = null,
+        string? notes = null)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
 
@@ -240,7 +261,8 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
             DurationMinutes = 120,
             Status = status,
             DepositStatus = DepositStatus.Paid,
-            DepositAmount = 50m
+            DepositAmount = 50m,
+            Notes = notes
         };
         ctx.Appointments.Add(appointment);
         await ctx.SaveChangesAsync();

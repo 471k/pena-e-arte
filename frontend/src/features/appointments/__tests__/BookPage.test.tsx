@@ -431,6 +431,14 @@ describe("BookAppointmentForm", () => {
     expect(screen.getByPlaceholderText(/anything else for the studio/i)).toBeInTheDocument();
   });
 
+  it("Notes hint sends health details to the intake question, and says notes are emailed", () => {
+    renderForm();
+    // Option B (5 Dec 2026): a note reaches the studio's and artist's emails, so health details belong in the
+    // intake's "Anything else I should know?" (never emailed). The hint is the field's accessible description.
+    const notes = screen.getByLabelText(/^notes$/i);
+    expect(notes).toHaveAccessibleDescription(/health details.*anything else i should know\?.*emailed to the studio and your artist/i);
+  });
+
   it("renders the 'Request Appointment' submit button", () => {
     renderForm();
     expect(screen.getByRole("button", { name: /request appointment/i })).toBeInTheDocument();
