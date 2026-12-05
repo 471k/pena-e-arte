@@ -24,7 +24,7 @@ public class SendAppointmentConfirmationSmsAllowanceTests
 
     public SendAppointmentConfirmationSmsAllowanceTests() =>
         _emailRenderer.RenderAppointmentConfirmation(
-                Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool>())
+                Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<bool>())
             .Returns("<html>confirmation</html>");
 
     private sealed class SmsOnlyPreferences : INotificationPreferenceService
