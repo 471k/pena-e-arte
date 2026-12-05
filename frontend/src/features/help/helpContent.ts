@@ -1757,7 +1757,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "This is read-only: a connected tool can read your appointments, clients, and revenue, but it can never create, change, or cancel anything in TattooOS.",
-      "Only available on the Premium plan — if you don't see this section, upgrade to unlock it.",
+      "Only available on the Studio Plus plan — if you don't see this section, upgrade to unlock it.",
       "If you lose the key, there's no way to retrieve it — generate a new one, which immediately replaces (and disables) the old one.",
     ],
     relatedArticleIds: ["owner-billing", "owner-developer-webhooks"],
@@ -1779,7 +1779,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "We automatically retry a failed delivery several times with increasing delay — a brief outage on your end won't lose the event.",
       "If an endpoint keeps failing, it's automatically disabled after repeated failures to stop wasting retries — re-saving the URL reactivates it.",
       "Only one webhook URL per studio; saving a new one replaces the old one (and issues a new signing secret).",
-      "Same plan requirement as the API key above — only available on the Premium plan.",
+      "Same plan requirement as the API key above — only available on the Studio Plus plan.",
     ],
     relatedArticleIds: ["owner-developer-api", "owner-billing"],
   },
@@ -1852,7 +1852,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     // TODO(Batch 3a, 2026-09-24): this article doesn't yet mention the yearly-cancellation
     // refund rule (A9) — deliberately deferred per CLAUDE.md rule #7's spec-directed exception
-    // (Starter/Growth yearly aren't purchasable yet; refund terms need legal review before
+    // (Solo/Studio yearly aren't purchasable yet; refund terms need legal review before
     // publication). See docs/claude/overnight-prompt-yearly-cancellation-refunds-2026-09-24.md
     // §11. Add refund-formula copy here once A8's launch checklist clears.
     id: "owner-subscribe",
@@ -1925,7 +1925,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Only clients who've opted in to marketing email ever receive a campaign — this is separate from appointment reminders and booking confirmations, which every client still gets.",
       "Every campaign email includes an unsubscribe link automatically; a client who clicks it won't receive future campaigns.",
-      "Campaigns are included on Growth and Premium plans — not Free or Starter.",
+      "Campaigns are included on the Studio and Studio Plus plans — not Free or Solo.",
     ],
   },
   {
@@ -2183,11 +2183,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Deleting a plan, or saving one on its edit page, leaves a green receipt on this list until you dismiss it, with a link to the entry in the audit log. If it fails, the message gives the server's reason.",
-      "Free, Starter, Growth and Premium are reset from code on every deploy. To change one, create a new plan instead of editing it. Retired plans (like Pro) show a Retired badge and can't be bought.",
+      "Free, Solo, Studio and Studio Plus are reset from code on every deploy. To change one, create a new plan instead of editing it. Retired plans (like Pro) show a Retired badge and can't be bought.",
       "Provisioning first sets the POK business's retry policy for failed charges (retries on days 1, 3 and 7, then unpaid). If POK reads it back differently, it stops before creating any plan and shows the difference.",
       "Provisioning is safe to run again: plans that already exist are skipped. If it stops part-way, the plans already created are kept; fix the cause it shows and run it again.",
       "There's no archive button on purpose: archiving a POK plan nobody has subscribed to deletes it.",
-      "The 15 are Solo, Studio and Studio Plus, each monthly and yearly in ALL and EUR, plus 3 founding plans (ALL, 12 monthly charges) that studios aren't offered yet. Card checkout uses them only while billing runs on POK; the panel says which provider runs now."],
+      "The 12 are Solo, Studio and Studio Plus, each monthly and yearly in ALL and EUR. Founding plans created earlier stay listed as retired; no new ones are made. Card checkout uses them only while billing runs on POK; the panel says which provider runs now."],
     warnings: ["Deleting a plan is permanent and stops new studios from signing up to it — studios already subscribed keep their subscription unaffected."],
   },
   {

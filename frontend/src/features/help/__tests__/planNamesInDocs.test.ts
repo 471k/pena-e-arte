@@ -6,17 +6,22 @@ import { HELP_ARTICLES, FAQ_ITEMS } from "../helpContent";
 // for the same pattern.
 import userManualHtml from "../../../../public/user-manual/index.html?raw";
 
-// Drift guard (D1/D7) — these strings all describe the retired five-tier catalogue
-// (Pro/"Professional") or the old hand-typed "save 17%" yearly-discount copy. Any hit
-// here means Help or the manual fell out of sync with the current four-tier catalogue
-// and its computed yearly saving (see architecture.md Decisions Log, "Four-tier
-// catalogue + yearly on every paid tier").
+// Drift guard (D1/D7) — these strings all describe a retired catalogue: the five-tier one
+// (Pro/"Professional"), the old hand-typed "save 17%" yearly-discount copy, and (W2, 2026-12-05)
+// the pre-W2 names Starter/Growth/Premium with their EUR prices. Any hit here means Help or
+// the manual fell out of sync with the current catalogue (Free, Solo, Studio, Studio Plus) and
+// its computed yearly saving (see architecture.md Decisions Log, "W2 plan catalogue").
+// "€49/mo" and "€490/yr" are no longer banned: since W2 they are Studio's real EUR prices.
+// "Growth" alone is allowed: it is also an owner menu section.
 const STALE_PATTERNS: RegExp[] = [
   /\bProfessional\b/,
   /Save 17%/,
-  /€49\/mo/,
-  /€490\/yr/,
   /\bPro plan\b/,
+  /\bStarter\b/,
+  /\bPremium\b/,
+  /\bGrowth (plan|and)\b/,
+  /€(29|59|79)\/mo/,
+  /€(290|590|790)\/yr/,
 ];
 
 const helpContentText = JSON.stringify(HELP_ARTICLES) + JSON.stringify(FAQ_ITEMS);
