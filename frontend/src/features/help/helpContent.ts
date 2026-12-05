@@ -1535,6 +1535,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The count at the top (\"20 shown\") is how many are loaded so far, not the total: \"Load more\" brings the next 20.",
       "Export CSV only ever holds money received, so it's turned off while you filter by a status like Pending or Failed. The file starts with a few lines saying which dates, time zone and filters it covers.",
       "Download receipt appears only when money was actually charged or collected — a released hold has no receipt.",
+      "Receipts confirm a payment; they aren't tax invoices. Your studio issues its own fiscal invoices.",
       "Card deposits are charged when the client pays, so there's nothing to capture. An older deposit still on hold shows \"Capture deposit\"; completing the appointment or marking a no-show charges it too. A hold on a cancelled appointment can't be captured: it's the client's money, and TattooOS releases it automatically. The one exception is a deposit your cancellation policy kept (Kept), which you can still capture.",
       "If a client cancels late, TattooOS refunds only the part your cancellation policy gives back. If you cancel the appointment, the client gets the whole deposit back.",
       "If a client pays after the appointment was already cancelled (for example from a payment page left open), TattooOS refunds that payment in full automatically. The same goes for an older deposit on hold that gets charged after its appointment was cancelled, for example in POK Business.",

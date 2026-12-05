@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Infrastructure.Services.Pok;
 
 namespace Pena_e_Arte.UnitTests.Jobs;
 
@@ -14,13 +15,16 @@ namespace Pena_e_Arte.UnitTests.Jobs;
 /// C-8: the 5-minute Vault health probe logs one "VaultHealthCheckFailed" error line (the Grafana
 /// alert's trigger) for any state other than healthy, and stays silent otherwise. With a token
 /// configured it also checks the app's own token (expired → alert; under half its period left →
-/// renewed) and its permissions on the studios' POK key paths.
+/// renewed) and its permissions on every POK key path: the studios' keys (data + metadata delete), the
+/// platform merchant's key and the plans' webhook secrets (W1, added 5 Dec 2026).
 /// </summary>
 public class VaultHealthCheckJobTests
 {
     private const string Token = "hvs.test-token-not-real";
     private const string ProbePath = "secret/data/studios/00000000-0000-0000-0000-000000000000/pok";
     private const string MetadataProbePath = "secret/metadata/studios/00000000-0000-0000-0000-000000000000/pok";
+    private const string PlatformKeyProbePath = "secret/data/platform/pok-merchants/00000000-0000-0000-0000-000000000000";
+    private const string PlanSecretProbePath = PlatformKeyProbePath + "/plans/00000000-0000-0000-0000-000000000000";
 
     private readonly CapturingLogger _logger = new();
     private readonly List<RecordedRequest> _requests = [];
@@ -39,26 +43,31 @@ public class VaultHealthCheckJobTests
     // A healthy Vault that answers the token endpoints like a real one; each part can be overridden.
     private static Func<HttpRequestMessage, HttpResponseMessage> Vault(
         HttpResponseMessage? lookup = null, HttpResponseMessage? renew = null, string[]? capabilities = null,
-        string[]? metadataCapabilities = null, HttpResponseMessage? capabilitiesAnswer = null) => request =>
+        string[]? metadataCapabilities = null, HttpResponseMessage? capabilitiesAnswer = null,
+        string[]? platformKeyCapabilities = null, string[]? planSecretCapabilities = null) => request =>
         request.RequestUri!.AbsolutePath switch
         {
             "/v1/sys/health" => new HttpResponseMessage(HttpStatusCode.OK),
             "/v1/auth/token/lookup-self" => lookup ?? Lookup(ttl: 2_000_000, period: 2_592_000),
             "/v1/auth/token/renew-self" => renew ?? Json("""{"auth":{"lease_duration":2592000}}"""),
             "/v1/sys/capabilities-self" => capabilitiesAnswer
-                ?? Capabilities(capabilities ?? ["create", "patch", "read", "update"], metadataCapabilities ?? ["delete"]),
+                ?? Capabilities(capabilities ?? ["create", "patch", "read", "update"], metadataCapabilities ?? ["delete"],
+                    platformKeyCapabilities ?? ["read"], planSecretCapabilities ?? ["create", "patch", "read", "update"]),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };
 
     private static HttpResponseMessage Lookup(long ttl, long period, bool renewable = true) =>
         Json($$$"""{"data":{"ttl":{{{ttl}}},"period":{{{period}}},"renewable":{{{(renewable ? "true" : "false")}}},"policies":["default","tattooos-app"]}}""");
 
-    // Shaped like Vault's answer to a two-path request: each path by name, at the top level and under "data".
-    private static HttpResponseMessage Capabilities(string[] granted, string[] metadataGranted)
+    // Shaped like Vault's answer to a multi-path request: each path by name, at the top level and under "data".
+    private static HttpResponseMessage Capabilities(string[] granted, string[] metadataGranted, string[] platformKeyGranted,
+        string[] planSecretGranted)
     {
-        string list = string.Join(",", granted.Select(c => $"\"{c}\""));
-        string meta = string.Join(",", metadataGranted.Select(c => $"\"{c}\""));
-        return Json($$$"""{"{{{ProbePath}}}":[{{{list}}}],"{{{MetadataProbePath}}}":[{{{meta}}}],"data":{"{{{ProbePath}}}":[{{{list}}}],"{{{MetadataProbePath}}}":[{{{meta}}}]}}""");
+        static string Row(string path, string[] caps) => $"\"{path}\":[{string.Join(",", caps.Select(c => $"\"{c}\""))}]";
+        string paths = string.Join(",",
+            Row(ProbePath, granted), Row(MetadataProbePath, metadataGranted),
+            Row(PlatformKeyProbePath, platformKeyGranted), Row(PlanSecretProbePath, planSecretGranted));
+        return Json("{" + paths + ",\"data\":{" + paths + "}}");
     }
 
     private static HttpResponseMessage Json(string body) =>
@@ -183,7 +192,7 @@ public class VaultHealthCheckJobTests
         await CreateSut(Vault(capabilities: ["read"]), token: Token).RunAsync();
 
         _logger.Entries.Should().ContainSingle()
-            .Which.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the studios' POK keys (create, update, patch)");
+            .Which.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the POK keys (create, update, patch)");
     }
 
     [Fact]
@@ -194,7 +203,7 @@ public class VaultHealthCheckJobTests
 
         LogEntry entry = _logger.Entries.Should().ContainSingle().Subject;
         entry.Level.Should().Be(LogLevel.Error);
-        entry.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the studios' POK keys (delete on the keys' metadata)");
+        entry.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the POK keys (delete on the keys' metadata)");
         entry.Message.Should().Contain("Disconnect POK");
     }
 
@@ -207,7 +216,7 @@ public class VaultHealthCheckJobTests
         await CreateSut(Vault(capabilitiesAnswer: dataOnly), token: Token).RunAsync();
 
         _logger.Entries.Should().ContainSingle()
-            .Which.Message.Should().Contain("(delete on the keys' metadata)");
+            .Which.Message.Should().Contain("(delete on the keys' metadata, ");
     }
 
     [Fact]
@@ -222,17 +231,88 @@ public class VaultHealthCheckJobTests
         await CreateSut(Vault(capabilitiesAnswer: real), token: Token).RunAsync();
 
         _logger.Entries.Should().ContainSingle()
-            .Which.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the studios' POK keys (delete on the keys' metadata)");
+            .Which.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the POK keys (delete on the keys' metadata, ");
     }
 
     [Fact]
-    public async Task ThePermissionCheckAsksAboutTheDataAndTheMetadataPath()
+    public async Task RealVaultAnswerForThe5DecStudioOnlyPolicy_Alerts()
+    {
+        // Captured from Vault 1.18.5 (local dev Vault, 5 Dec 2026) for a token holding the policy prod got at 01:20 on
+        // 5 Dec (the two studio rows only): both platform paths answer "deny".
+        HttpResponseMessage real = Json("""
+            {"secret/data/studios/00000000-0000-0000-0000-000000000000/pok":["create","patch","read","update"],"secret/metadata/studios/00000000-0000-0000-0000-000000000000/pok":["delete"],"secret/data/platform/pok-merchants/00000000-0000-0000-0000-000000000000":["deny"],"secret/data/platform/pok-merchants/00000000-0000-0000-0000-000000000000/plans/00000000-0000-0000-0000-000000000000":["deny"],"lease_id":"","renewable":false,"lease_duration":0,"data":{"secret/data/platform/pok-merchants/00000000-0000-0000-0000-000000000000":["deny"],"secret/data/platform/pok-merchants/00000000-0000-0000-0000-000000000000/plans/00000000-0000-0000-0000-000000000000":["deny"],"secret/data/studios/00000000-0000-0000-0000-000000000000/pok":["create","patch","read","update"],"secret/metadata/studios/00000000-0000-0000-0000-000000000000/pok":["delete"]},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"system"}
+            """);
+
+        await CreateSut(Vault(capabilitiesAnswer: real), token: Token).RunAsync();
+
+        _logger.Entries.Should().ContainSingle()
+            .Which.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the POK keys "
+                + "(read on the platform POK key, read, create, update, patch on the plans' webhook secrets)");
+    }
+
+    [Fact]
+    public async Task RealVaultAnswerForTheFullFourRowPolicy_IsOk()
+    {
+        // Same capture, for the four-row policy in the runbook (studio data, studio metadata delete, platform key read
+        // via "+", plan secrets): proves the "+" row matches one merchant-id segment.
+        HttpResponseMessage real = Json("""
+            {"secret/data/studios/00000000-0000-0000-0000-000000000000/pok":["create","patch","read","update"],"secret/metadata/studios/00000000-0000-0000-0000-000000000000/pok":["delete"],"secret/data/platform/pok-merchants/00000000-0000-0000-0000-000000000000":["read"],"secret/data/platform/pok-merchants/00000000-0000-0000-0000-000000000000/plans/00000000-0000-0000-0000-000000000000":["create","patch","read","update"],"lease_id":"","renewable":false,"lease_duration":0,"data":{"secret/data/platform/pok-merchants/00000000-0000-0000-0000-000000000000":["read"],"secret/data/platform/pok-merchants/00000000-0000-0000-0000-000000000000/plans/00000000-0000-0000-0000-000000000000":["create","patch","read","update"],"secret/data/studios/00000000-0000-0000-0000-000000000000/pok":["create","patch","read","update"],"secret/metadata/studios/00000000-0000-0000-0000-000000000000/pok":["delete"]},"wrap_info":null,"warnings":null,"auth":null,"mount_type":"system"}
+            """);
+
+        await CreateSut(Vault(capabilitiesAnswer: real), token: Token).RunAsync();
+
+        ShouldLogOnlyTheOkLine();
+    }
+
+    [Fact]
+    public async Task ThePermissionCheckAsksAboutEveryPokKeyPathInOneRequest()
     {
         await CreateSut(Vault(), token: Token).RunAsync();
 
         RecordedRequest check = _requests.Single(r => r.Path == "/v1/sys/capabilities-self");
-        check.Body.Should().Contain(ProbePath).And.Contain(MetadataProbePath);
+        check.Body.Should().Contain(ProbePath).And.Contain(MetadataProbePath)
+            .And.Contain(PlatformKeyProbePath).And.Contain(PlanSecretProbePath);
         ShouldLogOnlyTheOkLine();
+    }
+
+    [Fact]
+    public async Task StudioRowsOnly_AlertsForThePlatformKeyAndThePlanSecrets()
+    {
+        // The prod policy after the 5 Dec 01:20 rewrite: both studio rows, the 3 Dec platform rows gone.
+        await CreateSut(Vault(platformKeyCapabilities: ["deny"], planSecretCapabilities: ["deny"]), token: Token).RunAsync();
+
+        LogEntry entry = _logger.Entries.Should().ContainSingle().Subject;
+        entry.Level.Should().Be(LogLevel.Error);
+        entry.Message.Should().StartWith("VaultHealthCheckFailed: Vault is missing permissions on the POK keys "
+            + "(read on the platform POK key, read, create, update, patch on the plans' webhook secrets)");
+        entry.Message.Should().Contain("POK subscription billing");
+    }
+
+    [Fact]
+    public async Task ReadOnlyPlanSecrets_AlertsForTheWritesProvisioningNeeds()
+    {
+        await CreateSut(Vault(planSecretCapabilities: ["read"]), token: Token).RunAsync();
+
+        _logger.Entries.Should().ContainSingle()
+            .Which.Message.Should().Contain("(create, update, patch on the plans' webhook secrets)");
+    }
+
+    [Fact]
+    public async Task RootOnThePlatformPaths_CountsAsGranted()
+    {
+        await CreateSut(Vault(platformKeyCapabilities: ["root"], planSecretCapabilities: ["root"]), token: Token).RunAsync();
+
+        ShouldLogOnlyTheOkLine();
+    }
+
+    [Fact]
+    public void ThePlatformProbePaths_FollowTheConfiguredCredentialsPrefix()
+    {
+        string prefix = new PokSubscriptionOptions().CredentialsPathPrefix.TrimEnd('/');
+
+        VaultHealthCheckJob.PlatformKeyProbePath.Should().StartWith(prefix + "/")
+            .And.Subject.Split('/').Length.Should().Be(prefix.Split('/').Length + 1, "one merchant-id segment (policy row \"+\")");
+        VaultHealthCheckJob.PlanSecretProbePath.Should().StartWith(VaultHealthCheckJob.PlatformKeyProbePath + "/plans/");
     }
 
     [Fact]

@@ -36,21 +36,33 @@ never put the root token itself into a GitHub secret:**
 ```bash
 kubectl exec -it tattooos-vault-0 -n tattooos -- vault login <root-token>
 kubectl exec -it tattooos-vault-0 -n tattooos -- vault secrets enable -path=secret kv-v2
-kubectl exec -i tattooos-vault-0 -n tattooos -- vault policy write tattooos-app - <<'EOF'
+kubectl exec -i tattooos-vault-0 -n tattooos -- vault policy write tattooos-app - <<'POLICY_END'
 path "secret/data/studios/*" {
   capabilities = ["create", "read", "update", "patch"]
 }
 path "secret/metadata/studios/*" {
   capabilities = ["delete"]
 }
-EOF
-kubectl exec -it tattooos-vault-0 -n tattooos -- vault token create -policy=tattooos-app -period=720h
+path "secret/data/platform/pok-merchants/+" {
+  capabilities = ["read"]
+}
+path "secret/data/platform/pok-merchants/+/plans/*" {
+  capabilities = ["create", "read", "update", "patch"]
+}
+POLICY_END
+kubectl exec -it tattooos-vault-0 -n tattooos -- vault token create -orphan -policy=tattooos-app -period=720h
 ```
 
 Record the resulting token — this is the value for the `VAULT_TOKEN` GitHub Actions secret.
 `-period=720h` makes it a renewable periodic token (30 days) rather than one with a hard expiry.
 It expires if nobody renews it within 30 days: `VaultHealthCheckJob` renews it once less than half
 of the period is left (see "How the alert works" below).
+
+**`-orphan` is required (2026-12-05).** Without it the app token is a *child* of the root token that created it,
+and Vault revokes children with their parent: on 5 Dec at ~15:23 a `vault token revoke -self` of a root token that
+had been shown in a screenshot also killed the app's token, and POK card payments returned 503 until a new orphan
+token was deployed (~16:00; `VaultHealthCheckJob` alerted from 15:25). Check an existing app token with
+`vault token lookup -accessor <accessor>` → `orphan true`.
 
 **Why these capabilities (2026-10-21):** the first version of this policy was `read` on
 `secret/data/*`, but connecting POK *writes* the studio's keys to `secret/data/studios/{studioId}/pok`
@@ -65,12 +77,34 @@ pair would stay readable with `?version=N`). The metadata path is a different pa
 data-only policy refused it: the first prod disconnect on 5 Dec cleared the database but left the
 secret, logging `SecretsStoreUnavailableException`. Phi added the rule on prod the same night and deleted
 the leftover secret by hand (see "Changing the app policy on a running Vault"). No `read` or `list` on
-metadata is needed. The app uses exactly these Vault operations: create, patch and read on
-`data/studios/*`, a metadata delete on `metadata/studios/*`, and `VaultHealthCheckJob`'s lookup and
-renewal of its own token (granted by Vault's built-in `default` policy).
+metadata is needed.
 
-**Any new Vault call in the app needs this policy checked in the same PR.** Dev runs Vault on a root
-token and the unit tests fake `ISecretsProvider`, so a missing capability shows up only in prod.
+**Why the two `platform/pok-merchants` rows (W1, 3 Dec 2026; back in this file 2026-12-05):** TattooOS bills
+studios through its own POK business. `PokSubscriptionClient` reads the platform merchant's key at
+`platform/pok-merchants/{merchantId}` (fields `keyId`, `keySecret`; prefix `PokSubscriptions:CredentialsPathPrefix`)
+for every POK login: owner checkout, plan provisioning, the hourly `PokSubscriptionReconciliationJob`.
+`ProvisionPokPlansCommand` writes each plan's webhook secret to `platform/pok-merchants/{merchantId}/plans/{pokPlanId}`
+(field `webhookSecret`, the same patch-or-create as a studio key), and every subscription webhook reads it. `+` matches
+exactly one path segment (the merchant id). The app only **reads** the merchant key: Phi stores it with the root
+token. These rows were added on prod on 3 Dec but never written into this file, so the 5 Dec 01:20 rewrite for the
+metadata row, done from this file, **dropped them** (`vault policy write` replaces the whole policy), and nothing
+alerted. Checked against a dev Vault 1.18.5 on 5 Dec: with exactly the four rows above, `sys/capabilities-self`
+answers read on the merchant key and create/read/update/patch on a plan secret; without the last two it answers
+`deny` on both.
+
+**Every Vault operation the app makes** (keep this list, the policy above and `VaultHealthCheckJob` in step):
+
+| Path (KV v2, mount `secret`) | Operations | Code |
+|---|---|---|
+| `data/studios/{studioId}/pok` | create, patch, read | `ConnectPokAccountCommand` (write), `PokAuthClient` (read, every card payment) |
+| `metadata/studios/{studioId}/pok` | delete | `DisconnectPokAccountCommand` |
+| `data/platform/pok-merchants/{merchantId}` | read | `PokSubscriptionClient` |
+| `data/platform/pok-merchants/{merchantId}/plans/{pokPlanId}` | create, patch, read | `ProvisionPokPlansCommand`, `ReceivePokSubscriptionWebhookCommand` |
+| `auth/token/lookup-self`, `auth/token/renew-self` | the app's own token | `VaultHealthCheckJob` (Vault's built-in `default` policy) |
+
+**Any new Vault call in the app needs this policy checked in the same PR**, plus the table above and
+`VaultHealthCheckJob`'s probe paths. Dev runs Vault on a root token and the unit tests fake `ISecretsProvider`, so a
+missing capability shows up only in prod (or in the health check's alert).
 
 **GitHub Actions secrets to add from this runbook:**
 
@@ -88,15 +122,21 @@ no new token, no redeploy. Run it in your own terminal (the root token never goe
 # PowerShell first: $env:KUBECONFIG = "$HOME\.kube\hetzner-prod.yaml"
 kubectl exec -it tattooos-vault-0 -n tattooos -- sh
 vault login                         # paste the root token
-vault policy write tattooos-app - <<'EOF'
+vault policy read tattooos-app      # FIRST: what's live now (no secrets); compare with the policy above
+vault policy write tattooos-app - <<'POLICY_END'
 ...the full policy from "Authenticate with the root token" above...
-EOF
+POLICY_END
+vault policy read tattooos-app      # check it shows every row
 rm -f ~/.vault-token                # vault login cached the root token in the pod
 exit
 ```
 
-Write the **whole** policy each time: `vault policy write` replaces it. Don't log out with
-`vault token revoke -self`: that revokes the root token itself.
+Write the **whole** policy each time: `vault policy write` replaces it. Read the live policy first: a row that
+exists on prod but not in this file would be dropped (5 Dec 2026). The heredoc delimiter must not occur in the
+policy text. To finish, either keep the root token (`rm -f ~/.vault-token` only) or retire it with
+`vault token revoke -self` (HashiCorp's advice: no root token alive between uses; `vault operator generate-root`
+with 3 unseal key shares makes a new one). Revoke it **only if the app token is an orphan** (see above): a
+revoked token takes its children with it.
 
 ## After every Vault pod restart
 
@@ -136,12 +176,14 @@ the token itself (since 2026-10-21 — the production token had silently expired
   "Replace the app's token" below.
 - Under half of the token's period left → `token/renew-self`, logged as `VaultTokenRenewed` (info).
   A refused renewal → `Vault is refusing to renew the app's token`.
-- `sys/capabilities-self` on a studio's POK-key paths, `data/` and `metadata/` in one request (nothing
-  is written) → `Vault is missing permissions on the studios' POK keys (...)` lists what the policy
-  lacks: `read`, `create`, `update`, `patch` on `data/`, and `delete on the keys' metadata` (since
-  2026-12-05: before that the check asked about `data/` only and stayed green while Disconnect POK's
-  delete was refused). Fix: see "Changing the app policy on a running Vault"; the existing token picks
-  the new policy up at once.
+- `sys/capabilities-self` on every POK-key path in one request (nothing is written): a studio key's
+  `data/` and `metadata/`, the platform merchant key and a plan's webhook secret → `Vault is missing
+  permissions on the POK keys (...)` lists what the policy lacks: `read`, `create`, `update`, `patch`
+  (a studio key's `data/`), `delete on the keys' metadata`, `read on the platform POK key`, `... on the
+  plans' webhook secrets`. History: until 2026-12-05 the check asked about `data/` only and stayed green
+  while Disconnect POK's delete was refused; the platform paths were added the same day, after the
+  policy rewrite dropped them. Fix: see "Changing the app policy on a running Vault"; the existing token
+  picks the new policy up at once.
 
 Real payment requests that hit a dead Vault log `Secrets store unavailable`. The Grafana rule `vault-unavailable` (`k8s/observability/grafana-alerting-
 configmap.yaml`) emails ops@ when either line appears in production in the last 15 minutes.
@@ -155,7 +197,9 @@ Founder action — it needs the root token. Vault must be unsealed first.
 
 1. Log in with the root token (`vault login` without an argument prompts for it, hidden) and, if the
    policy is still the old read-only one, re-run the `vault policy write tattooos-app` step above.
-2. `vault token create -policy=tattooos-app -period=720h` and copy the `token` value.
+2. `vault token create -orphan -policy=tattooos-app -period=720h` and copy the `token` value. Check
+   `vault token lookup <token> | grep -E "^(orphan|policies|period) "` → `orphan true`, `720h`,
+   `[default tattooos-app]` (only those lines: the full lookup prints the token as `id`).
 3. Remove the root token the login saved in the pod: `kubectl exec -n tattooos tattooos-vault-0 -- rm -f /root/.vault-token`
    (`kubectl exec` runs as root with `HOME=/root`; checked 2026-10-21).
 4. `gh secret set VAULT_TOKEN` (it prompts for the value — never put it on the command line).
