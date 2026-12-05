@@ -39,6 +39,20 @@ public class GetPlatformPlansHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WithPlan_ReturnsItsSmsAllowance()
+    {
+        Plan plan = new() { Id = Guid.NewGuid(), Name = "Free", YearlyDiscountPercent = 0, MaxSmsPerMonth = 0 };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 0m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<PlanResponse> result = await CreateSut().Handle(new GetPlatformPlansQuery(), default);
+
+        result.Single().MaxSmsPerMonth.Should().Be(0);
+    }
+
+    [Fact]
     public async Task Handle_WithPlan_ReturnsZeroSubscribers_WhenNoneExist()
     {
         Plan plan = new() { Id = Guid.NewGuid(), Name = "Starter", YearlyDiscountPercent = 17 };

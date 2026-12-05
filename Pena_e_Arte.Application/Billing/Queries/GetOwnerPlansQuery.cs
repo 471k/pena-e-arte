@@ -100,6 +100,7 @@ public class GetOwnerPlansHandler(
                 .ToList(),
             savingAmount,
             monthsFree,
-            MrrRules.PlatformCurrency.ToUpperInvariant());
+            MrrRules.PlatformCurrency.ToUpperInvariant(),
+            MaxSmsPerMonth: plan.MaxSmsPerMonth);
     }
 }

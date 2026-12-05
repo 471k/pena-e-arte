@@ -48,7 +48,10 @@ export interface PlanResponse {
   subscriberCount:          number;
   maxArtists:               number | null;
   maxAppointmentsPerMonth:  number | null;
+  /** Retired in W3: not enforced (core tiers send null). */
   maxNotificationsPerMonth: number | null;
+  /** W3 (D7): SMS per calendar month; null = unlimited, 0 = none (Free). */
+  maxSmsPerMonth?:          number | null;
   maxStorageGb:             number | null;
   maxLocations:             number | null;
   allowApiAccess:           boolean;

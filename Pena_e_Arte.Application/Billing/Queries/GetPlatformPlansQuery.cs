@@ -49,7 +49,8 @@ public class GetPlatformPlansHandler(IAppDbContext db, ILogger<GetPlatformPlansH
                     pp.Id, pp.Interval.ToString(), pp.Price, pp.StripePriceId, pp.IsActive)).ToList(),
                 null,
                 null,
-                MrrRules.PlatformCurrency.ToUpperInvariant()))
+                MrrRules.PlatformCurrency.ToUpperInvariant(),
+                p.MaxSmsPerMonth))
             .ToListAsync(ct);
 
         // D7 — the yearly saving is computed here, from the materialised active

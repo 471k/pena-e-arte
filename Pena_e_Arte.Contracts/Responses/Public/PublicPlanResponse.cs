@@ -25,4 +25,6 @@ public record PublicPlanResponse(
     int? MaxStorageGb,
     int? MaxLocations,
     // W2 phase 5 (contracts §1.8): the trial length in days on a paid plan (TrialPolicy.Days); null on Free.
-    int? TrialDays);
+    int? TrialDays,
+    // W3 (D7, contracts §3): SMS per calendar month; null = unlimited, 0 = none (Free).
+    int? MaxSmsPerMonth = null);

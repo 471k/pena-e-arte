@@ -105,6 +105,22 @@ public class UpdatePlanHandlerTests
         _db.Plans.Single(p => p.Id == planId).MaxStorageGb.Should().Be(10);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(50)]
+    [InlineData(null)]
+    public async Task Handle_MaxSmsPerMonth_PersistsAndReturnsIt(int? sms)
+    {
+        Guid planId = await SeedPlan("Growth", 59m);
+
+        PlanResponse result = await CreateSut().Handle(
+            new UpdatePlanCommand(planId, new UpdatePlanRequest(
+                "Growth", 17, [new PlanPriceRequest("Monthly", 59m)], MaxSmsPerMonth: sms)), default);
+
+        result.MaxSmsPerMonth.Should().Be(sms);
+        _db.Plans.Single(p => p.Id == planId).MaxSmsPerMonth.Should().Be(sms);
+    }
+
     [Fact]
     public async Task Handle_AddsYearlyPriceToMonthlyOnlyPlan()
     {

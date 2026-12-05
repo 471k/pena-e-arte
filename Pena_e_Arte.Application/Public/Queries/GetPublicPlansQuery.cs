@@ -130,6 +130,7 @@ public class GetPublicPlansHandler(IAppDbContext db, IBillingProviderSettings bi
             plan.MaxNotificationsPerMonth,
             plan.MaxStorageGb,
             plan.MaxLocations,
-            IsFree(plan) ? null : TrialPolicy.Days);
+            IsFree(plan) ? null : TrialPolicy.Days,
+            plan.MaxSmsPerMonth);
     }
 }

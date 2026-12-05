@@ -16,7 +16,10 @@ export interface CreatePlanRequest {
   prices:                   PlanPriceRequest[];
   maxArtists?:              number | null;
   maxAppointmentsPerMonth?: number | null;
+  /** Retired in W3: not enforced; the admin editor no longer sends it. */
   maxNotificationsPerMonth?: number | null;
+  /** W3: SMS per calendar month; null = unlimited, 0 = none. */
+  maxSmsPerMonth?:          number | null;
   maxStorageGb?:            number | null;
   maxLocations?:            number | null;
   allowApiAccess?:          boolean;
@@ -32,7 +35,10 @@ export interface UpdatePlanRequest {
   allowBrandingRemoval:     boolean;
   maxArtists?:              number | null;
   maxAppointmentsPerMonth?: number | null;
+  /** Retired in W3: not enforced; the admin editor no longer sends it. */
   maxNotificationsPerMonth?: number | null;
+  /** W3: SMS per calendar month; null = unlimited, 0 = none. */
+  maxSmsPerMonth?:          number | null;
   maxStorageGb?:            number | null;
   maxLocations?:            number | null;
   allowApiAccess?:          boolean;
