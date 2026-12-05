@@ -1025,3 +1025,66 @@ describe("Cancel plan dialog (E05b-2)", () => {
     expect(posted).toEqual({ billingInterval: "Monthly", refundAmount: 0, monthsUsed: null, amountPaid: null, invoiceId: null });
   });
 });
+
+// W5: a plan activated by the TattooOS team (cash or transfer) cancels at the end of the paid period, then Free.
+describe("Cash/transfer plan cancels at period end (W5)", () => {
+  const CASH_PERIOD_QUOTE: CancellationQuoteResponse = {
+    ...CASH_QUOTE, accessEndDate: new Date(Date.now() + 20 * 86_400_000).toISOString(),
+  };
+
+  it("the dialog says the plan runs to the paid period's end, then the Free plan, with no refund", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription/cancel/quote", () => HttpResponse.json(CASH_PERIOD_QUOTE)),
+    );
+    renderPage();
+    const dialog = await openCancelDialog();
+
+    expect(await within(dialog).findByText(/keep your plan until/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/moves to the Free plan/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/no refund applies/i)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/lose access today/i)).not.toBeInTheDocument();
+  });
+
+  it("once cancelled, shows the ending card with the Free plan and Keep my plan, and no second Cancel plan", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription", () =>
+        HttpResponse.json({ ...SUB_ACTIVE_CASH, cancelAtPeriodEnd: true })),
+    );
+    renderPage();
+
+    expect(await screen.findByText("Subscription ending")).toBeInTheDocument();
+    expect(screen.getByText(/then your studio moves to the Free plan/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /keep my plan/i })).toBeInTheDocument();
+    expect(screen.getByText(/cancels on/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel plan" })).not.toBeInTheDocument();
+  });
+
+  it("Keep my plan undoes it", async () => {
+    let kept = false;
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription", () =>
+        HttpResponse.json({ ...SUB_ACTIVE_CASH, cancelAtPeriodEnd: !kept })),
+      http.delete("http://localhost/api/v1/billing/subscription/cancel", () => {
+        kept = true;
+        return HttpResponse.json({ ...SUB_ACTIVE_CASH, cancelAtPeriodEnd: false });
+      }),
+    );
+    renderPage();
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: /keep my plan/i }));
+
+    await waitFor(() => expect(kept).toBe(true));
+    expect(await screen.findByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
+  });
+
+  it("a card-billed monthly cancel keeps its own copy, without the Free plan", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription", () =>
+        HttpResponse.json({ ...SUB_ACTIVE_CARD, cancelAtPeriodEnd: true })),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/you keep access until then/i)).toBeInTheDocument();
+    expect(screen.queryByText(/moves to the Free plan/i)).not.toBeInTheDocument();
+  });
+});

@@ -26,6 +26,12 @@ public static class CancellationQuotes
     public static bool HasRefundFormula(Subscription subscription) =>
         subscription.BillingInterval == BillingInterval.Yearly && subscription.StripeSubscriptionId is not null;
 
+    /// <summary>W5: a paid plan activated by the TattooOS team, settled in cash or by transfer: no Stripe subscription
+    /// and a billed amount above zero (the admin's "Cash", PokSubscriptionStates.BilledBy). The Free plan (billed 0)
+    /// isn't one. POK-billed rows never reach the owner cancel (409) or the cash period-end move (no POK id).</summary>
+    public static bool IsCashBilledPaidPlan(Subscription subscription) =>
+        subscription.StripeSubscriptionId is null && subscription.BilledUnitAmount is > 0m;
+
     /// <summary>The invoice a yearly refund is computed from: the latest paid Stripe one. Null when no formula applies.
     /// POK charge rows (W1 S3, no Stripe invoice) are never quoted here: POK refund quotes are S4's.</summary>
     public static Task<SubscriptionInvoicePayment?> LatestInvoiceAsync(
@@ -41,10 +47,13 @@ public static class CancellationQuotes
     {
         if (!HasRefundFormula(subscription))
         {
-            // Card-billed monthly keeps access to the end of the paid period (cancel at period end). Cash-billed
-            // loses access today: CancelMySubscriptionHandler cancels it immediately, so the quote says so
-            // instead of promising a period end the cancellation won't honour.
-            DateTime accessEnd = subscription.StripeSubscriptionId is null ? now : subscription.CurrentPeriodEnd;
+            // Card-billed monthly and (W5) a cash/transfer paid plan keep access to the end of the paid period
+            // (cancel at period end); a cash plan whose period has already run out (past due) ends now. Anything
+            // else without a Stripe subscription (the Free plan) still ends today, as CancelMySubscriptionHandler
+            // does, so the quote never promises a period end the cancellation won't honour.
+            DateTime accessEnd = subscription.StripeSubscriptionId is not null ? subscription.CurrentPeriodEnd
+                : IsCashBilledPaidPlan(subscription) ? (subscription.CurrentPeriodEnd > now ? subscription.CurrentPeriodEnd : now)
+                : now;
             return new CancellationQuote(
                 new CancellationQuoteResponse("Monthly", 0m, null, accessEnd, null, null, null), null, null);
         }

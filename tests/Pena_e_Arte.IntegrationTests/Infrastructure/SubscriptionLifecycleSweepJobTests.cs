@@ -160,7 +160,8 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         _sweepLogger.Messages(LogLevel.Information).Should().ContainSingle().Which.Should().Contain(
             "0 trial(s) past end (active studio 0, inactive 0), " +
             "0 grace period(s) past end (active studio 0, inactive 0), " +
-            "1 trialing with no trial end, left alone (active studio 1, inactive 0); nothing to change");
+            "1 trialing with no trial end, left alone (active studio 1, inactive 0), " +
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0); nothing to change");
     }
 
     // ── Report-only (the default) ──────────────────────────────────────────────
@@ -190,7 +191,8 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             "SubscriptionLifecycleSweepJob (report-only) scanned 7 subscription(s): " +
             "3 trial(s) past end (active studio 1, inactive 2), " +
             "2 grace period(s) past end (active studio 1, inactive 1), " +
-            "1 trialing with no trial end, left alone (active studio 0, inactive 1); " +
+            "1 trialing with no trial end, left alone (active studio 0, inactive 1), " +
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0); " +
             "nothing changed (report-only)");
     }
 
@@ -230,16 +232,104 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             "SubscriptionLifecycleSweepJob (apply) scanned 2 subscription(s): " +
             "0 trial(s) past end (active studio 0, inactive 0), " +
             "0 grace period(s) past end (active studio 0, inactive 0), " +
-            "0 trialing with no trial end, left alone (active studio 0, inactive 0); nothing to change");
+            "0 trialing with no trial end, left alone (active studio 0, inactive 0), " +
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0); nothing to change");
+    }
+
+    // ── W5: a cancelled cash/transfer plan moves to Free at its period end ─────
+
+    [Theory]
+    [InlineData(BillingProvider.Stripe)]
+    [InlineData(BillingProvider.Pok)]
+    public async Task Apply_CancelledCashPlan_StaysUntilItsPeriodEnd_ThenMovesToFree_WithOneChurnRow(BillingProvider provider)
+    {
+        Guid freePlanId = await FreePlanSeed.EnsureAsync(fixture);
+        Guid studioId = await SeedCashAsync(periodEnd: Day(20), cancelAtPeriodEnd: true);
+
+        await RunSweepAsync("Apply", Day(20).AddMinutes(-1), provider);
+        Subscription before = await LoadAsync(studioId);
+        before.Status.Should().Be(SubscriptionStatus.Active);
+        before.CancelAtPeriodEnd.Should().BeTrue();
+        before.PlanId.Should().NotBe(freePlanId);
+
+        await RunSweepAsync("Apply", Day(20).AddMinutes(1), provider);
+        Subscription after = await LoadAsync(studioId);
+        after.PlanId.Should().Be(freePlanId);
+        after.Status.Should().Be(SubscriptionStatus.Active);
+        after.CancelAtPeriodEnd.Should().BeFalse();
+        after.BilledUnitAmount.Should().Be(0m);
+        after.CurrentPeriodEnd.Should().BeAfter(Day(20).AddYears(40)); // Free never expires
+
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        SubscriptionRevenueEvent churn = (await verify.SubscriptionRevenueEvents
+            .Where(e => e.StudioId == studioId).ToListAsync()).Should().ContainSingle().Subject;
+        churn.Type.Should().Be(RevenueEventType.Churn);
+        churn.MrrBefore.Should().Be(59m);
+        churn.MrrAfter.Should().Be(0m);
+        churn.Source.Should().Be(nameof(SubscriptionLifecycleSweepJob));
+        _sweepLogger.Messages(LogLevel.Information).Should().Contain(
+            $"SubscriptionLifecycleSweepJob {studioId}: cancelled cash plan reached its period end, moved to Free, churn recorded");
+        _sweepLogger.Messages(LogLevel.Information).Last().Should().EndWith("moved, 1 churn row(s) recorded");
+    }
+
+    [Fact]
+    public async Task Apply_CancelledCashPlan_SecondRun_ChangesNothing_NoSecondChurnRow()
+    {
+        await FreePlanSeed.EnsureAsync(fixture);
+        Guid studioId = await SeedCashAsync(periodEnd: Day(9), cancelAtPeriodEnd: true);
+
+        await RunSweepAsync("Apply", Day(10));
+        await RunSweepAsync("Apply", Day(10).AddMinutes(5));
+
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        (await verify.SubscriptionRevenueEvents.CountAsync(e => e.StudioId == studioId)).Should().Be(1);
+        _sweepLogger.Messages(LogLevel.Information).Last().Should().EndWith(
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0); nothing to change");
+    }
+
+    [Fact]
+    public async Task Apply_CashPlansTheRuleDoesNotCover_AreLeftAlone()
+    {
+        await FreePlanSeed.EnsureAsync(fixture);
+        Guid notCancelled = await SeedCashAsync(periodEnd: Day(9), cancelAtPeriodEnd: false);
+        Guid stripeBilled = await SeedCashAsync(periodEnd: Day(9), cancelAtPeriodEnd: true, stripeId: "sub_w5_stripe");
+        Guid pokBilled = await SeedCashAsync(periodEnd: Day(9), cancelAtPeriodEnd: true, pokId: "pok_w5");
+        Guid billedZero = await SeedCashAsync(periodEnd: Day(9), cancelAtPeriodEnd: true, billed: 0m);
+
+        await RunSweepAsync("Apply", Day(10));
+
+        foreach (Guid id in new[] { notCancelled, stripeBilled, pokBilled, billedZero })
+        {
+            Subscription sub = await LoadAsync(id);
+            sub.Status.Should().Be(SubscriptionStatus.Active);
+            sub.CurrentPeriodEnd.Should().BeCloseTo(Day(9), TimeSpan.FromSeconds(5));
+        }
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        (await verify.SubscriptionRevenueEvents.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ReportOnly_CancelledCashPlanPastItsEnd_IsCounted_NotMoved()
+    {
+        Guid studioId = await SeedCashAsync(periodEnd: Day(9), cancelAtPeriodEnd: true, isActive: false);
+
+        await RunSweepAsync(mode: null, Day(10));
+
+        Subscription sub = await LoadAsync(studioId);
+        sub.CancelAtPeriodEnd.Should().BeTrue();
+        sub.BilledUnitAmount.Should().Be(59m);
+        _sweepLogger.Messages(LogLevel.Information).Should().ContainSingle().Which.Should().EndWith(
+            "1 cancelled cash plan(s) past period end (active studio 0, inactive 1); nothing changed (report-only)");
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
 
-    private async Task RunSweepAsync(string? mode, DateTime at)
+    private async Task RunSweepAsync(string? mode, DateTime at, BillingProvider provider = BillingProvider.Stripe)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         SubscriptionLifecycleSweepJob sweep = new(db, new TestClock(at),
-            Options.Create(new SubscriptionLifecycleSweepOptions { Mode = mode }), BillingModes.Stripe(), _sweepLogger);
+            Options.Create(new SubscriptionLifecycleSweepOptions { Mode = mode }),
+            provider == BillingProvider.Pok ? BillingModes.Pok() : BillingModes.Stripe(), _sweepLogger);
         await sweep.RunAsync();
     }
 
@@ -266,6 +356,43 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         return await db.Subscriptions.AsNoTracking().SingleAsync(s => s.StudioId == studioId);
+    }
+
+    /// <summary>A plan the TattooOS team activated (ActivateSubscriptionManuallyCommand's shape): Active, Monthly,
+    /// billed above zero, no Stripe or POK subscription, unless a test overrides one of those.</summary>
+    private async Task<Guid> SeedCashAsync(
+        DateTime periodEnd, bool cancelAtPeriodEnd, bool isActive = true, decimal billed = 59m,
+        string? stripeId = null, string? pokId = null)
+    {
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Plan paid = new() { Name = $"W5 {Guid.NewGuid():N}"[..20] };
+        ctx.Plans.Add(paid);
+        Studio studio = new()
+        {
+            Name = $"Studio {Guid.NewGuid():N}"[..20],
+            Slug = $"sw-{Guid.NewGuid():N}"[..20],
+            City = "Tirane",
+            IsActive = isActive,
+            TrialExpiresAt = Day(-20),
+        };
+        ctx.Studios.Add(studio);
+        ctx.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            PlanId = paid.Id,
+            Status = SubscriptionStatus.Active,
+            BillingInterval = BillingInterval.Monthly,
+            CurrentPeriodEnd = periodEnd,
+            GracePeriodEnd = Day(-13),
+            CancelAtPeriodEnd = cancelAtPeriodEnd,
+            StripeSubscriptionId = stripeId,
+            PokSubscriptionId = pokId,
+            BilledUnitAmount = billed,
+            BilledQuantity = 1,
+            BilledCurrency = "eur",
+        });
+        await ctx.SaveChangesAsync();
+        return studio.Id;
     }
 
     private async Task<Guid> SeedAsync(
