@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -59,8 +60,8 @@ public class RegisterStudioHandler(
         }
 
         DateTime now = DateTime.UtcNow;
-        DateTime trialEnd = now.AddDays(14);
-        DateTime graceEnd = trialEnd.AddDays(7);
+        DateTime trialEnd = now.AddDays(TrialPolicy.Days);
+        DateTime graceEnd = trialEnd.AddDays(TrialPolicy.GraceDays);
 
         string countryCode = req.CountryCode!.Trim().ToUpperInvariant();
         string currency = req.Currency?.ToUpperInvariant() ?? StudioCurrencies.DefaultFor(countryCode);

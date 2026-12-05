@@ -260,6 +260,22 @@ public class GetPublicPlansHandlerTests
         result.Single(p => p.Name == "Solo").Prices.Select(pp => pp.Price).Should().Equal(22m, 220m);
     }
 
+    // W2 phase 5: trialDays = TrialPolicy.Days (14) on every paid plan, null on Free, in both modes.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TrialDays_Is14OnPaidPlans_NullOnFree(bool pokMode)
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
+
+        List<PublicPlanResponse> result = await (pokMode ? PokSut() : CreateSut()).Handle(new GetPublicPlansQuery(), default);
+
+        result.Should().HaveCount(4);
+        result.Single(p => p.Name == "Free").TrialDays.Should().BeNull();
+        result.Where(p => p.Name != "Free").Should().OnlyContain(p => p.TrialDays == 14);
+    }
+
     // The W2 Plan rows, under the catalogue's fixed ids, with their EUR PlanPrice rows.
     private async Task SeedW2CatalogueAsync()
     {

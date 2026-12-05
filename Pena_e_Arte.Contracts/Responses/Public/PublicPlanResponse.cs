@@ -23,4 +23,6 @@ public record PublicPlanResponse(
     int? MaxAppointmentsPerMonth,
     int? MaxNotificationsPerMonth,
     int? MaxStorageGb,
-    int? MaxLocations);
+    int? MaxLocations,
+    // W2 phase 5 (contracts §1.8): the trial length in days on a paid plan (TrialPolicy.Days); null on Free.
+    int? TrialDays);

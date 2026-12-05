@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Constants;
@@ -77,7 +78,7 @@ public class ExtendTrialHandler(IAppDbContext db)
 
         DateTime extendedTrialExpiry = Extend(subscription.TrialExpiresAt ?? DateTime.UtcNow, days);
         subscription.TrialExpiresAt = extendedTrialExpiry;
-        subscription.GracePeriodEnd = extendedTrialExpiry.AddDays(7);
+        subscription.GracePeriodEnd = extendedTrialExpiry.AddDays(TrialPolicy.GraceDays);
 
         // A grace-period studio whose trial is extended goes back to trialing
         if (subscription.Status == SubscriptionStatus.GracePeriod)
