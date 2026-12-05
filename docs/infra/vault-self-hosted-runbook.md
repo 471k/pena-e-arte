@@ -136,9 +136,12 @@ the token itself (since 2026-10-21 — the production token had silently expired
   "Replace the app's token" below.
 - Under half of the token's period left → `token/renew-self`, logged as `VaultTokenRenewed` (info).
   A refused renewal → `Vault is refusing to renew the app's token`.
-- `sys/capabilities-self` on a studio's POK-key path (nothing is written) → `Vault is missing
-  permissions on the studios' POK keys (...)` lists what the policy lacks. Fix: re-run the
-  `vault policy write tattooos-app` step above; the existing token picks the new policy up at once.
+- `sys/capabilities-self` on a studio's POK-key paths, `data/` and `metadata/` in one request (nothing
+  is written) → `Vault is missing permissions on the studios' POK keys (...)` lists what the policy
+  lacks: `read`, `create`, `update`, `patch` on `data/`, and `delete on the keys' metadata` (since
+  2026-12-05: before that the check asked about `data/` only and stayed green while Disconnect POK's
+  delete was refused). Fix: see "Changing the app policy on a running Vault"; the existing token picks
+  the new policy up at once.
 
 Real payment requests that hit a dead Vault log `Secrets store unavailable`. The Grafana rule `vault-unavailable` (`k8s/observability/grafana-alerting-
 configmap.yaml`) emails ops@ when either line appears in production in the last 15 minutes.
