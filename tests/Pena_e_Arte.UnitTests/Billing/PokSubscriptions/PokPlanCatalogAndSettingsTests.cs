@@ -13,36 +13,34 @@ using Xunit;
 
 namespace Pena_e_Arte.UnitTests.Billing.PokSubscriptions;
 
-// W1 S2: the 15-plan catalogue, the Billing:Provider switch and its startup check.
+// W1 S2: the plan catalogue (12 since W2), the Billing:Provider switch and its startup check.
 public class PokPlanCatalogAndSettingsTests
 {
     [Fact]
-    public void The_catalogue_has_the_15_plans_with_the_decided_prices()
+    public void The_catalogue_has_the_12_plans_with_the_decided_prices_and_no_founding_plan()
     {
-        PokPlanCatalog.All.Should().HaveCount(15);
-        PokPlanCatalog.All.Count(d => d.IsFounding).Should().Be(3);
+        // W2: founding replaced by the launch offer, Phi 4 Dec (Q7).
+        PokPlanCatalog.All.Should().HaveCount(12);
+        PokPlanCatalog.All.Should().NotContain(d => d.IsFounding);
 
-        (string Tier, decimal AllMonthly, decimal EurMonthly, decimal Founding)[] expected =
+        (string Tier, decimal AllMonthly, decimal EurMonthly)[] expected =
         [
-            ("Solo", 2000m, 22m, 1500m),
-            ("Studio", 4500m, 49m, 3400m),
-            ("Studio Plus", 9000m, 99m, 6800m),
+            ("Solo", 2000m, 22m),
+            ("Studio", 4500m, 49m),
+            ("Studio Plus", 9000m, 99m),
         ];
-        foreach ((string tier, decimal allMonthly, decimal eurMonthly, decimal founding) in expected)
+        foreach ((string tier, decimal allMonthly, decimal eurMonthly) in expected)
         {
             Amount(tier, BillingInterval.Monthly, "ALL", false).Should().Be(allMonthly);
             Amount(tier, BillingInterval.Yearly, "ALL", false).Should().Be(allMonthly * 10);
             Amount(tier, BillingInterval.Monthly, "EUR", false).Should().Be(eurMonthly);
             Amount(tier, BillingInterval.Yearly, "EUR", false).Should().Be(eurMonthly * 10);
-            PokPlanDefinition foundingPlan = PokPlanCatalog.All.Single(d => d.Tier == tier && d.IsFounding);
-            foundingPlan.Amount.Should().Be(founding);
-            foundingPlan.Currency.Should().Be("ALL");
-            foundingPlan.Interval.Should().Be(BillingInterval.Monthly);
-            foundingPlan.TotalCycles.Should().Be(12);
-            foundingPlan.Name.Should().Be($"TattooOS {tier} founding (monthly, 12 charges)");
+            PokPlanCatalog.All.Count(d => d.Tier == tier).Should().Be(4);
         }
 
-        PokPlanCatalog.All.Where(d => !d.IsFounding).Should().OnlyContain(d => d.TotalCycles == null);
+        PokPlanCatalog.All.Should().OnlyContain(d => d.TotalCycles == null);
+        PokPlanCatalog.All.Select(d => d.PlanId).Distinct().Should().BeEquivalentTo(
+            [PokPlanCatalog.SoloPlanId, PokPlanCatalog.StudioPlanId, PokPlanCatalog.StudioPlusPlanId]);
         PokPlanCatalog.All.Should().OnlyContain(d => d.Frequency == (d.Interval == BillingInterval.Yearly ? "annually" : "monthly"));
         // POK minimums: 100 ALL, 1 EUR.
         PokPlanCatalog.All.Should().OnlyContain(d => d.Currency == "ALL" ? d.Amount >= 100m : d.Amount >= 1m);
@@ -51,9 +49,9 @@ public class PokPlanCatalogAndSettingsTests
     [Fact]
     public void Core_tiers_are_matched_by_the_seeded_plan_ids_not_by_name()
     {
-        PokPlanCatalog.SoloPlanId.Should().Be(DataSeeder.StarterPlanId);
-        PokPlanCatalog.StudioPlanId.Should().Be(DataSeeder.GrowthPlanId);
-        PokPlanCatalog.StudioPlusPlanId.Should().Be(DataSeeder.PremiumPlanId);
+        PokPlanCatalog.SoloPlanId.Should().Be(DataSeeder.SoloPlanId);
+        PokPlanCatalog.StudioPlanId.Should().Be(DataSeeder.StudioPlanId);
+        PokPlanCatalog.StudioPlusPlanId.Should().Be(DataSeeder.StudioPlusPlanId);
     }
 
     [Fact]

@@ -18,10 +18,10 @@ public static class DataSeeder
 
     // ─── Admin-level IDs ──────────────────────────────────────────────────────
 
-    internal static readonly Guid StarterPlanId = new("aaaa0001-0000-0000-0000-000000000000");
-    internal static readonly Guid GrowthPlanId = new("aaaa0002-0000-0000-0000-000000000000");
+    internal static readonly Guid SoloPlanId = new("aaaa0001-0000-0000-0000-000000000000");
+    internal static readonly Guid StudioPlanId = new("aaaa0002-0000-0000-0000-000000000000");
     internal static readonly Guid ProPlanId = new("aaaa0003-0000-0000-0000-000000000000");
-    internal static readonly Guid PremiumPlanId = new("aaaa0004-0000-0000-0000-000000000000");
+    internal static readonly Guid StudioPlusPlanId = new("aaaa0004-0000-0000-0000-000000000000");
     internal static readonly Guid FreePlanId = new("aaaa0006-0000-0000-0000-000000000000");
 
     private static readonly Guid Studio1Id = new("bbbb0001-0000-0000-0000-000000000000");
@@ -134,7 +134,7 @@ public static class DataSeeder
 
         bool coreEntitiesAlreadySeeded = await DemoStudiosAlreadySeededAsync(db);
 
-        // Always run: Starter/Growth/Premium/Pro/Free are system-defined tiers, not
+        // Always run: Free/Solo/Studio/Studio Plus (and retired Pro) are system-defined tiers, not
         // admin-owned data — their canonical values (and their PlanPrice rows) live in
         // source control, not the database. Keyed on tier Name + (PlanId, Interval), so
         // an orphan row under a non-canonical Id cannot occur by construction. See
@@ -289,7 +289,7 @@ public static class DataSeeder
     // with the same Name to hide.
     //
     // Practical consequence, spelled out because it's a real behavior change: if an
-    // admin edits Starter, Growth, Premium, or Free in place via PlanManagementPage,
+    // admin edits Free, Solo, Studio or Studio Plus in place via PlanManagementPage,
     // that edit will be reverted back to these values on the next app restart/deploy.
     // That's the intended trade-off — see architecture.md Decisions Log, "Core plan
     // reconciliation replaces one-time plan seed", for the reasoning and for what an
@@ -304,24 +304,32 @@ public static class DataSeeder
     //
     // Pro retired 2026-09-23 (four-tier catalogue) — see RetireTiersAsync below and
     // architecture.md Decisions Log.
+    //
+    // W2 (2026-12-05): renamed in place by fixed id (Starter → Solo, Growth → Studio, Premium → Studio Plus) with the
+    // Legal & Finance limits (D3/D34). Every limit is equal or looser than before, so no studio gets tighter limits.
+    // PlanPrice holds the EUR list prices (22 / 49 / 99, yearly 10 ×) because PlanPrice has no currency column and is
+    // read as MrrRules.PlatformCurrency ("eur") by MRR, manual cash activation and the Stripe path. The lek prices
+    // live in PokPlanCatalog, and the public catalogue shows them in POK mode (architecture.md, "W2 plan catalogue").
     public static async Task ReconcileCoreTiersAsync(IAppDbContext db, ILogger? logger = null)
     {
         CoreTier[] tiers =
         [
+            // Free: 1 artist, 20 appointments a month (D8/W4), 1 GB. Notifications stay as they are (W3 replaces them).
             new CoreTier(FreePlanId, "Free", 0, false, false, false, false,
-                1, 15, 50, 1, null,
+                1, 20, 50, 1, null,
                 [new TierPrice(BillingInterval.Monthly, 0m)]),
-            new CoreTier(StarterPlanId, "Starter", 17, false, false, false, false,
-                1, 40, 150, 2, null,
-                [new TierPrice(BillingInterval.Monthly, 29m), new TierPrice(BillingInterval.Yearly, 290m)]),
-            // Marketing campaigns (P1 #10) included from Growth up — Starter/Free stay
-            // without it, consistent with AllowBrandingRemoval's own tier cutoff.
-            new CoreTier(GrowthPlanId, "Growth", 17, true, false, false, true,
-                3, 150, 600, 10, null,
-                [new TierPrice(BillingInterval.Monthly, 59m), new TierPrice(BillingInterval.Yearly, 590m)]),
-            new CoreTier(PremiumPlanId, "Premium", 17, true, true, false, true,
-                10, 1000, 2500, 50, null,
-                [new TierPrice(BillingInterval.Monthly, 79m), new TierPrice(BillingInterval.Yearly, 790m)]),
+            // Solo: one artist, unlimited appointments, branding removal included (D3).
+            new CoreTier(SoloPlanId, "Solo", 17, true, false, false, false,
+                1, null, 150, 10, null,
+                [new TierPrice(BillingInterval.Monthly, 22m), new TierPrice(BillingInterval.Yearly, 220m)]),
+            // Studio: up to 5 artists; marketing campaigns from here up (P1 #10).
+            new CoreTier(StudioPlanId, "Studio", 17, true, false, false, true,
+                5, null, 600, 50, null,
+                [new TierPrice(BillingInterval.Monthly, 49m), new TierPrice(BillingInterval.Yearly, 490m)]),
+            // Studio Plus: unlimited artists, API and webhooks.
+            new CoreTier(StudioPlusPlanId, "Studio Plus", 17, true, true, false, true,
+                null, null, 2500, 100, null,
+                [new TierPrice(BillingInterval.Monthly, 99m), new TierPrice(BillingInterval.Yearly, 990m)]),
         ];
 
         foreach (CoreTier tier in tiers)
@@ -404,7 +412,7 @@ public static class DataSeeder
     {
         DateTime now = DateTime.UtcNow;
 
-        // Studio 1: active, on Growth plan
+        // Studio 1: active, on the Studio plan (StudioPlanId, renamed from Growth in W2)
         db.Studios.Add(new Studio
         {
             Id = Studio1Id,
@@ -429,7 +437,7 @@ public static class DataSeeder
         {
             Id = Subscription1Id,
             StudioId = Studio1Id,
-            PlanId = GrowthPlanId,
+            PlanId = StudioPlanId,
             BillingInterval = BillingInterval.Monthly,
             Status = SubscriptionStatus.Active,
             TrialExpiresAt = null,
@@ -465,7 +473,7 @@ public static class DataSeeder
         {
             Id = Subscription2Id,
             StudioId = Studio2Id,
-            PlanId = StarterPlanId,
+            PlanId = SoloPlanId,
             BillingInterval = BillingInterval.Monthly,
             Status = SubscriptionStatus.Trialing,
             TrialExpiresAt = now.AddDays(10),

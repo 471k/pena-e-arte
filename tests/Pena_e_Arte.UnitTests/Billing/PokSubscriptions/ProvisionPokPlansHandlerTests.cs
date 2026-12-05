@@ -38,12 +38,12 @@ public class ProvisionPokPlansHandlerTests
         new(_db, _pok, _settings, _secrets, new FixedTimeProvider(Now), NullLogger<ProvisionPokPlansHandler>.Instance);
 
     [Fact]
-    public async Task A_first_run_sets_dunning_then_creates_all_15_plans_with_their_secrets_stored()
+    public async Task A_first_run_sets_dunning_then_creates_all_12_plans_with_their_secrets_stored()
     {
         PokProvisionResultResponse result = await Sut().Handle(new ProvisionPokPlansCommand(), default);
 
         result.Stopped.Should().BeFalse();
-        result.Created.Should().Be(15);
+        result.Created.Should().Be(12);
         result.Dunning.Ok.Should().BeTrue();
         result.MerchantPrefix.Should().Be("merchant…");
         // Dunning is set and read back before the first plan is created.
@@ -54,17 +54,18 @@ public class ProvisionPokPlansHandlerTests
             Arg.Is<IReadOnlyList<int>>(d => d.SequenceEqual(new[] { 1, 3, 7 })), "unpaid", Arg.Any<CancellationToken>());
 
         List<PokSubscriptionPlan> rows = await _db.PokSubscriptionPlans.ToListAsync();
-        rows.Should().HaveCount(15);
+        rows.Should().HaveCount(12);
+        rows.Should().NotContain(r => r.IsFounding); // W2: no new founding plans
         rows.Should().OnlyContain(r => r.IsActive && r.PokMerchantId == Merchant
             && r.WebhookSecretPath == $"platform/pok-merchants/{Merchant}/plans/{r.PokPlanId}");
-        await _secrets.Received(15).SetSecretAsync(
+        await _secrets.Received(12).SetSecretAsync(
             Arg.Is<string>(p => p.StartsWith($"platform/pok-merchants/{Merchant}/plans/")),
             Arg.Is<Dictionary<string, string>>(d => d.ContainsKey("webhookSecret")), Arg.Any<CancellationToken>());
         await _pok.DidNotReceiveWithAnyArgs().ArchivePlanAsync(default!, default!, default);
 
-        // The plan spec carries the URLs and the founding cycle count.
-        await _pok.Received(3).CreatePlanAsync(Merchant, Arg.Is<PokPlanSpec>(s => s.TotalCycles == 12 && s.Currency == "ALL"), Arg.Any<CancellationToken>());
-        await _pok.Received(15).CreatePlanAsync(Merchant, Arg.Is<PokPlanSpec>(s =>
+        // The plan spec carries the URLs, and no plan has a charge limit (W2: no founding plan).
+        await _pok.DidNotReceive().CreatePlanAsync(Merchant, Arg.Is<PokPlanSpec>(s => s.TotalCycles != null), Arg.Any<CancellationToken>());
+        await _pok.Received(12).CreatePlanAsync(Merchant, Arg.Is<PokPlanSpec>(s =>
             s.WebhookUrl == PokTestSettings.WebhookUrl && s.RedirectUrl == PokTestSettings.RedirectUrl && s.FailRedirectUrl == PokTestSettings.FailRedirectUrl),
             Arg.Any<CancellationToken>());
     }
@@ -94,10 +95,52 @@ public class ProvisionPokPlansHandlerTests
         PokProvisionResultResponse again = await Sut().Handle(new ProvisionPokPlansCommand(), default);
 
         again.Created.Should().Be(0);
-        again.AlreadyThere.Should().Be(15);
+        again.AlreadyThere.Should().Be(12);
         await _pok.DidNotReceiveWithAnyArgs().CreatePlanAsync(default!, default!, default);
+        (await _db.PokSubscriptionPlans.CountAsync()).Should().Be(12);
+    }
+
+    // W2: a merchant provisioned with the old 15 (12 + 3 founding) gets nothing new, and the founding rows are reported
+    // as retired and left exactly as they were: active, same POK ids, nothing archived.
+    [Fact]
+    public async Task A_merchant_holding_the_old_15_creates_nothing_and_keeps_the_3_founding_rows()
+    {
+        foreach (PokPlanDefinition d in PokPlanCatalog.All)
+            _db.PokSubscriptionPlans.Add(Row(d.PlanId, d.Interval, d.Currency, d.Amount, isFounding: false));
+        _db.PokSubscriptionPlans.Add(Row(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "ALL", 1500m, isFounding: true));
+        _db.PokSubscriptionPlans.Add(Row(PokPlanCatalog.StudioPlanId, BillingInterval.Monthly, "ALL", 3400m, isFounding: true));
+        _db.PokSubscriptionPlans.Add(Row(PokPlanCatalog.StudioPlusPlanId, BillingInterval.Monthly, "ALL", 6800m, isFounding: true));
+        await _db.SaveChangesAsync();
+
+        PokProvisionResultResponse result = await Sut().Handle(new ProvisionPokPlansCommand(), default);
+
+        result.Stopped.Should().BeFalse();
+        result.Created.Should().Be(0);
+        result.AlreadyThere.Should().Be(12);
+        result.Failed.Should().Be(0);
+        List<PokProvisionItemResponse> retired = result.Items.Where(i => i.Outcome == "retired_kept").ToList();
+        retired.Should().HaveCount(3);
+        retired.Should().OnlyContain(i => i.IsFounding && i.Currency == "ALL" && i.Name.Contains("founding"));
+        await _pok.DidNotReceiveWithAnyArgs().CreatePlanAsync(default!, default!, default);
+        await _pok.DidNotReceiveWithAnyArgs().ArchivePlanAsync(default!, default!, default);
+        List<PokSubscriptionPlan> founding = await _db.PokSubscriptionPlans.Where(p => p.IsFounding).ToListAsync();
+        founding.Should().HaveCount(3).And.OnlyContain(p => p.IsActive && p.ArchivedAt == null && p.TotalCycles == 12);
         (await _db.PokSubscriptionPlans.CountAsync()).Should().Be(15);
     }
+
+    private static PokSubscriptionPlan Row(Guid planId, BillingInterval interval, string currency, decimal amount, bool isFounding) => new()
+    {
+        PlanId = planId,
+        BillingInterval = interval,
+        Currency = currency,
+        Amount = amount,
+        IsFounding = isFounding,
+        TotalCycles = isFounding ? PokPlanCatalog.FoundingCycles : null,
+        PokMerchantId = Merchant,
+        PokPlanId = $"old-{Guid.NewGuid():N}",
+        WebhookSecretPath = "platform/pok-merchants/test",
+        IsActive = true,
+    };
 
     [Fact]
     public async Task A_secrets_store_that_keeps_failing_rotates_once_then_stops_without_writing_the_row()
@@ -129,7 +172,7 @@ public class ProvisionPokPlansHandlerTests
 
         PokProvisionResultResponse result = await Sut().Handle(new ProvisionPokPlansCommand(), default);
 
-        result.Created.Should().Be(15);
+        result.Created.Should().Be(12);
         await _secrets.Received(1).SetSecretAsync(Arg.Any<string>(),
             Arg.Is<Dictionary<string, string>>(d => d["webhookSecret"] == "rotated-secret"), Arg.Any<CancellationToken>());
     }

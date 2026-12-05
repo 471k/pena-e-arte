@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle, CircleDashed, Loader2, ShieldCheck } from "lucide-react";
+import { Archive, CheckCircle, CircleDashed, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
@@ -11,9 +11,10 @@ import type { PokProvisionResultResponse } from "@/features/billing/billing.type
 import { AUDIT_ACTIONS, makeReceipt, useReportReceipt } from "./receipts";
 
 /**
- * W1 S2: the POK plans of the active POK business (merchant shown by its 8-character prefix only). Lists the 15 plans
+ * W1 S2: the POK plans of the active POK business (merchant shown by its 8-character prefix only). Lists the 12 plans
  * TattooOS sells and creates the missing ones. Safe to re-run. There is deliberately no archive button: archiving a
- * POK plan nobody subscribed to deletes it.
+ * POK plan nobody subscribed to deletes it. W2: plans made earlier that are no longer sold (the founding plans) are
+ * listed after them as retired, kept for history; they never count as missing.
  */
 export function PokPlansPanel() {
   const { data, isLoading, isError } = useGetPokPlansQuery();
@@ -22,7 +23,9 @@ export function PokPlansPanel() {
   const [result, setResult] = useState<PokProvisionResultResponse | null>(null);
   const reportReceipt = useReportReceipt();
 
-  const missing = data?.plans.filter((p) => p.state === "Missing").length ?? 0;
+  const catalogue = data?.plans.filter((p) => p.state !== "Retired") ?? [];
+  const missing = catalogue.filter((p) => p.state === "Missing").length;
+  const provisioned = catalogue.length - missing;
 
   async function handleProvision() {
     try {
@@ -74,7 +77,7 @@ export function PokPlansPanel() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm">
                 POK business <span className="font-mono">{data.merchantPrefix}</span>
-                <span className="text-muted-foreground"> · {15 - missing} of 15 provisioned</span>
+                <span className="text-muted-foreground"> · {provisioned} of {catalogue.length} provisioned</span>
               </p>
               {!confirming && (
                 <Button size="sm" disabled={missing === 0 || provisioning} onClick={() => setConfirming(true)}>
@@ -130,7 +133,7 @@ export function PokPlansPanel() {
               </thead>
               <tbody>
                 {data.plans.map((p) => (
-                  <tr key={`${p.name}-${p.currency}`} className="border-t border-border/40">
+                  <tr key={`${p.name}-${p.currency}-${p.interval}-${p.state}`} className="border-t border-border/40">
                     <td className="py-1.5 pr-2">{p.name}</td>
                     <td className="py-1.5 pr-2 font-mono whitespace-nowrap">
                       {formatCurrency(p.amount, p.currency)}{p.interval === "Yearly" ? "/yr" : "/mo"}
@@ -140,6 +143,12 @@ export function PokPlansPanel() {
                         <span className="inline-flex items-center gap-1 text-success-text">
                           <CheckCircle className="h-3 w-3" aria-hidden="true" />
                           Provisioned <span className="font-mono text-muted-foreground">{p.pokPlanIdPrefix}</span>
+                        </span>
+                      ) : p.state === "Retired" ? (
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
+                          <Archive className="h-3 w-3" aria-hidden="true" />
+                          {p.isFounding ? "Founding (retired, kept for history)" : "Retired (kept for history)"}
+                          {p.pokPlanIdPrefix ? <span className="font-mono">{p.pokPlanIdPrefix}</span> : null}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-muted-foreground">

@@ -12,9 +12,10 @@ using Pena_e_Arte.Domain.Interfaces;
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
 /// <summary>
-/// POST /api/v1/platform/pok/plans/provision (AdminOnly, W1 S2): creates whichever of the 15 catalogue plans
+/// POST /api/v1/platform/pok/plans/provision (AdminOnly, W1 S2): creates whichever of the 12 catalogue plans
 /// (<see cref="PokPlanCatalog"/>) the active POK merchant doesn't have yet. Safe to re-run: a plan with an active row
-/// for (merchant, tier, interval, currency, founding) is skipped. Works on whatever merchant this environment points
+/// for (merchant, tier, interval, currency, founding) is skipped. Active rows that match no catalogue plan (W2: the
+/// founding plans created earlier) are reported as "retired_kept" and left exactly as they are. Works on whatever merchant this environment points
 /// at, whatever <c>Billing:Provider</c> says, so the plans can exist before the switch flips.
 /// <para>Order matters, and each step is there for a reason found in the staging probe (pok-gate evidence S-P2..S-P7):</para>
 /// <list type="number">
@@ -51,6 +52,9 @@ public class ProvisionPokPlansHandler(
     public const string DunningPolicyName = "TattooOS default";
     public static readonly IReadOnlyList<int> DunningRetryDays = [1, 3, 7];
     public const string DunningTerminalState = "unpaid";
+
+    /// <summary>Outcome for a stored row that is no longer in the catalogue (W2: founding). Left as it is.</summary>
+    public const string RetiredKeptOutcome = "retired_kept";
 
     /// <summary>Backoff between secret-store attempts (3 attempts = 2 waits).</summary>
     internal static readonly TimeSpan[] SecretRetryDelays = [TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(600)];
@@ -104,12 +108,22 @@ public class ProvisionPokPlansHandler(
             stopped = !ok;
         }
 
+        // Rows no longer in the catalogue (founding, W2): reported, never touched, never archived.
+        List<PokProvisionItemResponse> retired = existing
+            .Where(p => !PokPlanCatalog.All.Any(d => Matches(p, d)))
+            .OrderBy(p => p.CreatedAt)
+            .Select(p => new PokProvisionItemResponse(
+                PokPlanCatalog.RetiredName(p.PlanId, p.BillingInterval, p.IsFounding, p.TotalCycles), p.Currency,
+                p.BillingInterval.ToString(), p.IsFounding, RetiredKeptOutcome, PokIds.Prefix(p.PokPlanId), null))
+            .ToList();
+        items.AddRange(retired);
+
         int created = items.Count(i => i.Outcome == "created");
         int already = items.Count(i => i.Outcome == "already_there");
         int failed = items.Count(i => i.Outcome == "failed");
         logger.LogInformation(
-            "POK plan provisioning for merchant {MerchantPrefix}: {Created} created, {AlreadyThere} already there, {Failed} failed",
-            merchantPrefix, created, already, failed);
+            "POK plan provisioning for merchant {MerchantPrefix}: {Created} created, {AlreadyThere} already there, {Failed} failed, {RetiredKept} retired kept",
+            merchantPrefix, created, already, failed, retired.Count);
         return new PokProvisionResultResponse(merchantPrefix, dunning, items, created, already, failed, stopped);
     }
 

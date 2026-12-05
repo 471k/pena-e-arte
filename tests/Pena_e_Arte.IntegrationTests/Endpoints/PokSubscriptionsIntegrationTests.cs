@@ -72,7 +72,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task An_admin_provisions_the_15_plans_and_the_run_is_audited()
+    public async Task An_admin_provisions_the_12_plans_and_the_run_is_audited()
     {
         _pok.GetDunningPolicyAsync(_merchant, Arg.Any<CancellationToken>())
             .Returns(new PokDunningPolicy("TattooOS default", [1, 3, 7], "unpaid", true));
@@ -88,15 +88,15 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         string raw = await response.Content.ReadAsStringAsync();
         response.StatusCode.Should().Be(HttpStatusCode.OK, raw);
         PokProvisionResultResponse? result = await response.Content.ReadFromJsonAsync<PokProvisionResultResponse>();
-        result!.Created.Should().Be(15);
+        result!.Created.Should().Be(12); // W2: founding plans dropped
         raw.Should().NotContain(_merchant, "the merchant id appears by prefix only");
 
         HttpResponseMessage overview = await Send(client, HttpMethod.Get, "/api/v1/platform/pok/plans", admin);
         PokPlansOverviewResponse? panel = await overview.Content.ReadFromJsonAsync<PokPlansOverviewResponse>();
-        panel!.Plans.Should().HaveCount(15).And.OnlyContain(p => p.State == "Provisioned");
+        panel!.Plans.Should().HaveCount(12).And.OnlyContain(p => p.State == "Provisioned");
 
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
-        (await ctx.PokSubscriptionPlans.CountAsync(p => p.PokMerchantId == _merchant)).Should().Be(15);
+        (await ctx.PokSubscriptionPlans.CountAsync(p => p.PokMerchantId == _merchant)).Should().Be(12);
         (await ctx.AuditLogEntries.AnyAsync(a => a.Action == "Platform.PokPlansProvisioned")).Should().BeTrue();
     }
 
