@@ -54,7 +54,6 @@ public class SendAppointmentConfirmationHandler(
             appointment.Client.FirstName,
             localDate,
             appointment.DurationMinutes,
-            appointment.Notes,
             studio.ShowPlatformBranding);
 
         string subject = $"Appointment Confirmed — {localDate:ddd, dd MMM yyyy 'at' HH:mm}";

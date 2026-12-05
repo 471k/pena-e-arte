@@ -8923,3 +8923,22 @@ form, all three answers as recommended). Frontend only, no endpoint, no query.
   (not marketing surfaces, needs its own audit); `AuthenticatedNav`'s avatar still uses raw violet classes; the shared
   public header does not wrap at 200% text (233px past a 320px screen on `a4df2348`, 225px after this change), which
   no spec covers yet.
+
+## The booking note stays out of the client's own emails (Phi, 5 Dec, option B) — 2026-12-05
+
+- **Why:** the WL2 test (`HealthNotesNeverInNotificationsTests`, #532) proved no health field reaches a notification,
+  but the free-text booking note ("Notes: Anything else for the studio?") was echoed into the client's confirmation and
+  reminder emails as well as the studio's and artist's. A client can type health details there instead of in
+  "Anything else I should know?" (`BookingIntake.SafetyNotes`, never emailed, never kept in a draft).
+- **Choice (B of A/B/C):** a hint under the Notes box (its accessible description) sends health details to the intake
+  question and says notes are emailed to the studio and artist. The client's confirmation (`RenderAppointmentConfirmation`
+  no longer takes a note, so it can't come back by accident; template line removed) and reminder
+  (`AppointmentReminderJob`, email and SMS) stop repeating it. The studio's new-booking and the artist-assigned emails
+  keep it: they need it. A (hint only) left the echo; C (no email carries the text) costs staff a click per booking.
+- **Benchmark:** Fresha and Vagaro carry client booking notes in staff notifications and don't repeat them in the
+  client's confirmation.
+- **Tests:** `BookingNoteInEmailsTests` (client template has no notes line; studio and artist templates still carry the
+  note), a real-MySQL confirmation test and a reminder test (email + SMS) with a note set; mutation check: putting the
+  note back in the reminder turns its test red. Frontend: the hint is the Notes field's accessible description.
+- **Help:** `client-book-appointment` gains a Notes step; the manual's Notes step says the same. No tour step covers Notes.
+- **Open:** the privacy notice's wording about booking notes is Desktop's to review.
