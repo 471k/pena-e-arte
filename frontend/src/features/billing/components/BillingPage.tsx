@@ -71,7 +71,7 @@ function isQuoteChanged(error: unknown): boolean {
 }
 
 function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }: CancelSubscriptionDialogProps) {
-  const { currentData: quote, isFetching: loadingQuote, isError: quoteFailed, refetch: refetchQuote } =
+  const { currentData: quote, isFetching: loadingQuote, isError: quoteFailed, refetch: refetchQuote, fulfilledTimeStamp } =
     useGetCancellationQuoteQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true });
   const [cancelSubscription, { isLoading: cancelling }] = useCancelSubscriptionMutation();
   const [quoteChanged, setQuoteChanged] = useState(false);
@@ -106,7 +106,12 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }
       return "Checking your refund eligibility…";
     }
     if (isCashBilled) {
-      return "You'll lose access today. This subscription is billed in cash — no refund applies.";
+      // W5: a paid cash/transfer plan keeps its paid period (the quote's access end is in the future); a plan with
+      // nothing billed still ends today. The quote is what the server will honour, so it decides: an access end
+      // more than a minute after the quote arrived is a kept period (no clock read during render).
+      return new Date(quote.accessEndDate).getTime() > (fulfilledTimeStamp ?? 0) + 60_000
+        ? `You'll keep your plan until ${formatDate(quote.accessEndDate)}, then your studio moves to the Free plan. This subscription is billed in cash or by transfer — no refund applies.`
+        : "You'll lose access today. This subscription is billed in cash — no refund applies.";
     }
     if (quote.billingInterval === "Yearly") {
       return quote.refundAmount > 0
@@ -709,7 +714,8 @@ export function BillingPage() {
         )}
 
         {/* Subscription scheduled to cancel at period end (Monthly — set via in-app cancel,
-            §2.4; "Keep my plan" reverses it both locally and in Stripe). */}
+            §2.4; "Keep my plan" reverses it both locally and in Stripe). W5: a cash/transfer plan uses the
+            same state; at the period end it moves to the Free plan, so the copy says so. */}
         {sub.status === "Active" && sub.cancelAtPeriodEnd && !isPokBilled && (
           <Card className="border-amber-500/20">
             <CardContent className="p-5 space-y-3">
@@ -720,7 +726,9 @@ export function BillingPage() {
               <p className="text-sm text-muted-foreground">
                 Your subscription is set to cancel on{" "}
                 <span className="font-medium text-foreground">{formatDate(sub.currentPeriodEnd)}</span>.
-                You keep access until then.
+                {isCashBilled
+                  ? " You keep your plan until then; then your studio moves to the Free plan."
+                  : " You keep access until then."}
               </p>
               <Button
                 variant="outline"
@@ -803,15 +811,18 @@ export function BillingPage() {
                 </a>
                 .
               </p>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="w-full gap-1.5 text-destructive-text hover:text-destructive-text"
-                onClick={() => setCancelDialogOpen(true)}
-              >
-                <XCircle className="h-3.5 w-3.5" />
-                Cancel plan
-              </Button>
+              {/* W5: once a cancel is scheduled, the "Subscription ending" card above offers "Keep my plan" instead. */}
+              {!sub.cancelAtPeriodEnd && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="w-full gap-1.5 text-destructive-text hover:text-destructive-text"
+                  onClick={() => setCancelDialogOpen(true)}
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  Cancel plan
+                </Button>
+              )}
             </CardContent>
           </Card>
         )}
