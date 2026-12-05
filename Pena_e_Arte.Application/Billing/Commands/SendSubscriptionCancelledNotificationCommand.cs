@@ -12,9 +12,11 @@ namespace Pena_e_Arte.Application.Billing.Commands;
 /// PastDueReminderJob's inline-HTML + NotificationLog pattern (studio.OwnerEmail,
 /// RecipientType.Studio) rather than IEmailRenderer's templated Render* methods, which are for
 /// client-facing emails (a different domain — e.g. RenderPaymentRefunded).</summary>
+/// <param name="MovesToFreeAfter">W5: the studio moves to the Free plan when access ends (a cash/transfer plan
+/// cancelled at its period end), so the email says so instead of implying the studio loses everything.</param>
 public record SendSubscriptionCancelledNotificationCommand(
     Guid SubscriptionId, decimal RefundAmount, int? MonthsUsed,
-    SubscriptionStatus NewStatus, DateTime AccessEndDate) : IRequest;
+    SubscriptionStatus NewStatus, DateTime AccessEndDate, bool MovesToFreeAfter = false) : IRequest;
 
 public class SendSubscriptionCancelledNotificationHandler(
     IAppDbContext db,
@@ -72,6 +74,10 @@ public class SendSubscriptionCancelledNotificationHandler(
               """
             : "";
 
+        string freeLine = command.MovesToFreeAfter
+            ? "<p>After that, your studio moves to the Free plan: you keep your account and your data, with the Free plan's limits.</p>"
+            : "";
+
         return $"""
         <!DOCTYPE html>
         <html>
@@ -80,6 +86,7 @@ public class SendSubscriptionCancelledNotificationHandler(
           <p>Hi {studio.Name} team,</p>
           <p>Your TattooOS subscription has been cancelled. You'll have access until
              <strong>{command.AccessEndDate:d MMMM yyyy}</strong>.</p>
+          {freeLine}
           {refundLine}
           <p style="margin:2em 0">
             <a href="https://app.tattooos.co/billing/subscribe"
