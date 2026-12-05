@@ -18,8 +18,9 @@ namespace Pena_e_Arte.Application.Billing.Commands;
 /// <summary>Owner-initiated cancellation — replaces Stripe-portal cancellation entirely (A4).
 /// Yearly: cancels immediately in Stripe, issues the formula refund against the latest paid
 /// invoice. Monthly (card-billed): schedules cancel-at-period-end, no refund (unchanged
-/// policy). Cash-billed: cancels immediately, no refund path (see §3 flag — a deliberate
-/// simplification; zero real impact today, no paid studios).
+/// policy). Cash/transfer paid plan (W5): cancel at period end too, no refund; at the period end
+/// SubscriptionLifecycleSweepJob moves the studio to the Free plan and records the churn. Free plan
+/// (nothing billed): ends now. POK-billed: 409 until S4.
 ///
 /// Implements IAuditableCommand even though this is a tenant-scoped self-service action, not
 /// an admin action — the audit log doubles as MrrRules' only precise-cancellation-timestamp
@@ -117,12 +118,19 @@ public class CancelMySubscriptionHandler(
             await billing.ScheduleCancellationAsync(subscription.StripeSubscriptionId, ct);
             subscription.CancelAtPeriodEnd = true;
         }
+        else if (CancellationQuotes.IsCashBilledPaidPlan(subscription))
+        {
+            // W5 (rulings 2026-12-02 §2): a plan activated by the TattooOS team (cash or transfer) keeps access to
+            // the end of the period that was paid. Nothing to call: there is no provider subscription. Status stays,
+            // the period end stays, no refund (there is no cash refund path), and no churn yet:
+            // SubscriptionLifecycleSweepJob moves the row to Free at the period end and records the churn then.
+            // "Keep my plan" (KeepMySubscriptionHandler) clears the flag, as for Stripe monthly.
+            subscription.CancelAtPeriodEnd = true;
+        }
         else
         {
-            // Cash-billed — see §3 flag: access ends immediately (no Stripe subscription
-            // exists to schedule a period-end cancellation against, and there is no
-            // background job that would later flip a "pending cash cancellation" to
-            // Cancelled). Deliberate simplification, zero real impact today.
+            // No provider and nothing billed (the Free plan): ends now, as before W5. There is no paid period to
+            // keep; with MRR 0 before and after, the recorder below writes no row (a no-op churn).
             subscription.Status = SubscriptionStatus.Cancelled;
             subscription.CurrentPeriodEnd = now;
             // No Stripe subscription exists, so no customer.subscription.deleted webhook will
@@ -135,8 +143,11 @@ public class CancelMySubscriptionHandler(
         command.ComputedMonthsUsed = monthsUsed;
 
         await db.SaveChangesAsync(ct);
+        // The quote's access end: the same date the owner confirmed (the period end, or now for an immediate end and
+        // for a cash plan whose period has already passed, so the email never says "access until" a past date).
         await sender.Send(new SendSubscriptionCancelledNotificationCommand(
-            subscription.Id, refundAmount, monthsUsed, subscription.Status, subscription.CurrentPeriodEnd), ct);
+            subscription.Id, refundAmount, monthsUsed, subscription.Status, current.Response.AccessEndDate,
+            MovesToFreeAfter: subscription.CancelAtPeriodEnd && CancellationQuotes.IsCashBilledPaidPlan(subscription)), ct);
 
         return CreateSubscriptionHandler.Map(subscription);
     }

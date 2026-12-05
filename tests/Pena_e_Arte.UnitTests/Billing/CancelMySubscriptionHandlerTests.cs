@@ -69,8 +69,9 @@ public class CancelMySubscriptionHandlerTests
     }
 
     [Fact]
-    public async Task Handle_CashBilled_ImmediateCancel_NoStripeCalls()
+    public async Task Handle_NoStripeAndNothingBilled_ImmediateCancel_NoStripeCalls()
     {
+        // No billed amount: not a paid cash plan (W5 covers only those), so it still ends now.
         await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
 
         SubscriptionResponse result = await CreateSut().Handle(await Confirmed(), default);
@@ -78,6 +79,93 @@ public class CancelMySubscriptionHandlerTests
         result.Status.Should().Be(SubscriptionStatus.Cancelled.ToString());
         await _billing.DidNotReceive().CancelSubscriptionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _billing.DidNotReceive().ScheduleCancellationAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    // ── W5: a cash/transfer plan keeps access to the end of the paid period ─────────────────
+
+    [Fact]
+    public async Task Handle_CashBilledPaidPlan_CancelsAtPeriodEnd_StatusAndPeriodEndUnchanged_NoChurn_NoStripeCalls()
+    {
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SetBilled(59m);
+        DateTime periodEnd = _db.Subscriptions.Single(s => s.StudioId == _studioId).CurrentPeriodEnd;
+
+        SubscriptionResponse result = await CreateSut().Handle(await Confirmed(), default);
+
+        result.Status.Should().Be(SubscriptionStatus.Active.ToString());
+        result.CancelAtPeriodEnd.Should().BeTrue();
+        Subscription sub = _db.Subscriptions.Single(s => s.StudioId == _studioId);
+        sub.Status.Should().Be(SubscriptionStatus.Active);
+        sub.CancelAtPeriodEnd.Should().BeTrue();
+        sub.CurrentPeriodEnd.Should().Be(periodEnd);
+        _db.SubscriptionRevenueEvents.Should().BeEmpty("the churn is recorded when the period ends, by the sweep");
+        _db.SubscriptionRefunds.Should().BeEmpty();
+        _billing.ReceivedCalls().Should().BeEmpty("a cash plan has no provider subscription to call");
+    }
+
+    [Fact]
+    public async Task Handle_CashBilledPaidPlan_EmailSaysAccessLastsUntilThePeriodEnd_ThenFree()
+    {
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SetBilled(59m);
+        DateTime periodEnd = _db.Subscriptions.Single(s => s.StudioId == _studioId).CurrentPeriodEnd;
+
+        await CreateSut().Handle(await Confirmed(), default);
+
+        await _sender.Received(1).Send(
+            Arg.Is<SendSubscriptionCancelledNotificationCommand>(c =>
+                c.AccessEndDate == periodEnd && c.NewStatus == SubscriptionStatus.Active
+                && c.MovesToFreeAfter && c.RefundAmount == 0m),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_PastDueCashPlanWhosePeriodHasPassed_EmailSaysAccessUntilNow_NotAPastDate()
+    {
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.PastDue, stripeId: null);
+        await SetBilled(59m);
+        Subscription seeded = _db.Subscriptions.Single(s => s.StudioId == _studioId);
+        seeded.CurrentPeriodEnd = DateTime.UtcNow.AddDays(-3);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        await CreateSut().Handle(await Confirmed(), default);
+
+        await _sender.Received(1).Send(
+            Arg.Is<SendSubscriptionCancelledNotificationCommand>(c =>
+                c.AccessEndDate > DateTime.UtcNow.AddMinutes(-1) && c.AccessEndDate <= DateTime.UtcNow.AddMinutes(1)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_MonthlyCardBilled_EmailDoesNotMentionTheFreePlan()
+    {
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, "sub_monthly_email");
+        await SetBilled(59m);
+
+        await CreateSut().Handle(await Confirmed(), default);
+
+        await _sender.Received(1).Send(
+            Arg.Is<SendSubscriptionCancelledNotificationCommand>(c => !c.MovesToFreeAfter),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task KeepMySubscription_UndoesACashPeriodEndCancel_WithoutAnyStripeCall()
+    {
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SetBilled(59m);
+        await CreateSut().Handle(await Confirmed(), default);
+        _db.ChangeTracker.Clear();
+
+        SubscriptionResponse kept = await new KeepMySubscriptionHandler(
+                _db, _billing, NullLogger<KeepMySubscriptionHandler>.Instance)
+            .Handle(new KeepMySubscriptionCommand(_studioId), default);
+
+        kept.CancelAtPeriodEnd.Should().BeFalse();
+        kept.Status.Should().Be(SubscriptionStatus.Active.ToString());
+        _db.Subscriptions.Single(s => s.StudioId == _studioId).CancelAtPeriodEnd.Should().BeFalse();
+        _billing.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
@@ -243,17 +331,17 @@ public class CancelMySubscriptionHandlerTests
     }
 
     [Fact]
-    public async Task Handle_CashBilled_WritesChurnImmediately_NoWebhookWillEverFire()
+    public async Task Handle_NoStripeAndBilledZero_EndsNow_NoChurnRow()
     {
+        // Billed 0 (the Free plan's snapshot): ends now, as before W5. MRR 0 -> 0 is a no-op, so no row.
         await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
-        await SetBilled(59m);
+        await SetBilled(0m);
 
-        await CreateSut().Handle(await Confirmed(), default);
+        SubscriptionResponse result = await CreateSut().Handle(await Confirmed(), default);
 
-        SubscriptionRevenueEvent ledgerEvent = _db.SubscriptionRevenueEvents.Single();
-        ledgerEvent.Type.Should().Be(RevenueEventType.Churn);
-        ledgerEvent.MrrBefore.Should().Be(59m);
-        ledgerEvent.MrrAfter.Should().Be(0m);
+        result.Status.Should().Be(SubscriptionStatus.Cancelled.ToString());
+        _db.Subscriptions.Single(s => s.StudioId == _studioId).CancelAtPeriodEnd.Should().BeFalse();
+        _db.SubscriptionRevenueEvents.Should().BeEmpty();
     }
 
     // ── E05b-2 (O07): the cancellation is bound to the quote the owner confirmed ──────────
