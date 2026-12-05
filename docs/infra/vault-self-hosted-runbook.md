@@ -50,13 +50,19 @@ path "secret/data/platform/pok-merchants/+/plans/*" {
   capabilities = ["create", "read", "update", "patch"]
 }
 POLICY_END
-kubectl exec -it tattooos-vault-0 -n tattooos -- vault token create -policy=tattooos-app -period=720h
+kubectl exec -it tattooos-vault-0 -n tattooos -- vault token create -orphan -policy=tattooos-app -period=720h
 ```
 
 Record the resulting token — this is the value for the `VAULT_TOKEN` GitHub Actions secret.
 `-period=720h` makes it a renewable periodic token (30 days) rather than one with a hard expiry.
 It expires if nobody renews it within 30 days: `VaultHealthCheckJob` renews it once less than half
 of the period is left (see "How the alert works" below).
+
+**`-orphan` is required (2026-12-05).** Without it the app token is a *child* of the root token that created it,
+and Vault revokes children with their parent: on 5 Dec at ~15:23 a `vault token revoke -self` of a root token that
+had been shown in a screenshot also killed the app's token, and POK card payments returned 503 until a new orphan
+token was deployed (~16:00; `VaultHealthCheckJob` alerted from 15:25). Check an existing app token with
+`vault token lookup -accessor <accessor>` → `orphan true`.
 
 **Why these capabilities (2026-10-21):** the first version of this policy was `read` on
 `secret/data/*`, but connecting POK *writes* the studio's keys to `secret/data/studios/{studioId}/pok`
@@ -127,7 +133,10 @@ exit
 
 Write the **whole** policy each time: `vault policy write` replaces it. Read the live policy first: a row that
 exists on prod but not in this file would be dropped (5 Dec 2026). The heredoc delimiter must not occur in the
-policy text. Don't log out with `vault token revoke -self`: that revokes the root token itself.
+policy text. To finish, either keep the root token (`rm -f ~/.vault-token` only) or retire it with
+`vault token revoke -self` (HashiCorp's advice: no root token alive between uses; `vault operator generate-root`
+with 3 unseal key shares makes a new one). Revoke it **only if the app token is an orphan** (see above): a
+revoked token takes its children with it.
 
 ## After every Vault pod restart
 
@@ -188,7 +197,9 @@ Founder action — it needs the root token. Vault must be unsealed first.
 
 1. Log in with the root token (`vault login` without an argument prompts for it, hidden) and, if the
    policy is still the old read-only one, re-run the `vault policy write tattooos-app` step above.
-2. `vault token create -policy=tattooos-app -period=720h` and copy the `token` value.
+2. `vault token create -orphan -policy=tattooos-app -period=720h` and copy the `token` value. Check
+   `vault token lookup <token> | grep -E "^(orphan|policies|period) "` → `orphan true`, `720h`,
+   `[default tattooos-app]` (only those lines: the full lookup prints the token as `id`).
 3. Remove the root token the login saved in the pod: `kubectl exec -n tattooos tattooos-vault-0 -- rm -f /root/.vault-token`
    (`kubectl exec` runs as root with `HOME=/root`; checked 2026-10-21).
 4. `gh secret set VAULT_TOKEN` (it prompts for the value — never put it on the command line).
