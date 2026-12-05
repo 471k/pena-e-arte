@@ -1,16 +1,18 @@
 // Every string on the public home page (`/`) that is new with LP1 (2026-12-04, clients first).
-// None of these is final copy: marketing supplies the real lines (LP1 flag F1). Kept in one file so
-// the copy can be swapped without touching the layout.
+// H1, H2, H5, H6 and H8 are marketing's copy (engineering handoff, 2026-12-05). H4 ("For studios") is still
+// LP1's placeholder: marketing kept it. Kept in one file so the copy can be swapped without touching the layout.
 
-// TODO(marketing): placeholder
-export const HOME_HEADLINE: string = "Find a tattoo studio and book online";
-// TODO(marketing): placeholder
-export const HOME_SUBLINE: string = "Browse portfolios from studios near you, then request a booking.";
-// TODO(marketing): placeholder
+// H1 (the page's only h1)
+export const HOME_HEADLINE: string = "Find the right studio for your next tattoo";
+// H2
+export const HOME_SUBLINE: string =
+  "Browse studio and artist portfolios near you, then send a booking request the studio confirms.";
+// TODO(marketing): placeholder (H4; marketing kept it on 2026-12-05)
 export const HOME_STUDIOS_HEADING: string = "For studios";
-// TODO(marketing): placeholder (reuses facts the home page already stated before LP1)
-export const HOME_STUDIOS_SENTENCE: string = "Booking, deposits, consent forms and design approvals for your studio.";
-// TODO(marketing): placeholder
-export const HOME_STUDIOS_ACTION: string = "See how it works for studios";
-// TODO(marketing): placeholder (the FAQ line at the end of /features)
-export const FEATURES_FAQ_LINE: string = "Questions? Read the FAQ";
+// H5
+export const HOME_STUDIOS_SENTENCE: string =
+  "Get bookings, deposits, consent forms and design approvals out of your DMs and into one place.";
+// H6
+export const HOME_STUDIOS_ACTION: string = "See how it works";
+// H8 (the FAQ line at the end of /features)
+export const FEATURES_FAQ_LINE: string = "Still have questions? Read the FAQ";
