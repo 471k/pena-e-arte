@@ -5,6 +5,7 @@ import {
   ROW_CAMPAIGNS,
   ROW_LOCATIONS,
   ROW_STORAGE,
+  TRIAL_DAYS,
   locationsValue,
   storageValue,
 } from "../../pricingCopy";
@@ -22,6 +23,16 @@ export function priceFor(plan: PublicPlanResponse, interval: BillingPeriod): Pub
 export function isPaidPlan(plan: PublicPlanResponse): boolean {
   const monthly = priceFor(plan, "Monthly");
   return monthly !== undefined && monthly.price > 0;
+}
+
+/**
+ * The trial length to show: the first paid plan's `trialDays` (W2) when it is a positive whole number, else the
+ * TRIAL_DAYS fallback (14). Free's value (null) is never used; a missing, fractional, zero or negative value falls
+ * back, so a bad response can't print "Free for 0 days".
+ */
+export function trialDaysFrom(plans: ReadonlyArray<PublicPlanResponse>): number {
+  const days = plans.find(isPaidPlan)?.trialDays;
+  return typeof days === "number" && Number.isInteger(days) && days > 0 ? days : TRIAL_DAYS;
 }
 
 /** The Free plan: every price is 0 (and it has at least one). */

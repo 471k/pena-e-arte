@@ -515,3 +515,52 @@ describe("PricingPage: launch-offer countdown (LP2 phase 5)", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("PricingPage: trial length from the catalogue (W2 trialDays)", () => {
+  beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
+  afterEach(cleanup);
+
+  const withTrial = (days: number | null | undefined): PublicPlanResponse[] =>
+    [{ ...FREE, trialDays: null }, ...[SOLO, STUDIO, STUDIO_PLUS].map((p) => ({ ...p, trialDays: days }))];
+
+  async function trialTexts(): Promise<string[]> {
+    const user = userEvent.setup();
+    const texts: string[] = [
+      screen.getByRole("heading", { level: 2, name: /^Free for \d+ days/ }).textContent ?? "",
+      screen.getByText(/-day trial needs no card/).textContent ?? "",
+    ];
+    for (const name of ["What's in the trial", "What happens after the trial"]) {
+      await user.click(screen.getAllByRole("button", { name })[0]);
+      texts.push((await screen.findByRole("dialog", { name })).textContent ?? "");
+      await user.keyboard("{Escape}");
+    }
+    return texts;
+  }
+
+  it("says the API's trialDays everywhere: title, small print and both pop-ups (21)", async () => {
+    loaded(withTrial(21));
+    renderPage();
+    const [title, smallPrint, includes, ends] = await trialTexts();
+    expect(title).toBe("Free for 21 days, no card needed");
+    expect(smallPrint).toBe("The 21-day trial needs no card and charges nothing.");
+    expect(includes).toMatch(/For 21 days your studio can use everything/);
+    expect(ends).toMatch(/The trial lasts 21 days\./);
+    expect([title, smallPrint, includes, ends].join(" ")).not.toMatch(/\b14\b/);
+  });
+
+  it.each([
+    ["the field is absent (an older API)", undefined],
+    ["trialDays is on Free only (null on the paid plans)", null],
+    ["trialDays is not a whole number", 10.5],
+    ["trialDays is zero", 0],
+    ["trialDays is negative", -3],
+  ])("falls back to 14 when %s", async (_label, days) => {
+    loaded(withTrial(days));
+    renderPage();
+    const [title, smallPrint, includes, ends] = await trialTexts();
+    expect(title).toBe("Free for 14 days, no card needed");
+    expect(smallPrint).toBe("The 14-day trial needs no card and charges nothing.");
+    expect(includes).toMatch(/For 14 days/);
+    expect(ends).toMatch(/The trial lasts 14 days\./);
+  });
+});

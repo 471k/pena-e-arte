@@ -1,11 +1,12 @@
 // Every string on the public pricing page (`/pricing`), LP2 (2026-12-04). None of it is final copy:
 // marketing supplies the real lines. No price, plan name or limit is typed here: those come from the API
-// (GET /public/plans). The two exceptions are deliberate and named: the trial length, which the API does
-// not carry (it is the backend's, see TRIAL_DAYS), and the plan that gets the "best for most studios"
-// chip (assumption A2, a single constant).
+// (GET /public/plans). The trial length comes from the API too (`trialDays`, since W2), with TRIAL_DAYS as the
+// fallback; the one deliberate exception is the plan that gets the "best for most studios" chip (assumption A2,
+// a single constant).
 
-/** The trial length in days. Not in the plans API: it is set at registration, `trialEnd = now.AddDays(14)`
- *  in Pena_e_Arte.Application/Studios/Commands/RegisterStudioCommand.cs (checked 2026-12-04, D11). */
+/** The trial length in days: fallback only; the API carries trialDays since W2 (`PublicPlanResponse.TrialDays`,
+ *  14 on paid plans, null on Free). Used while plans are loading, or when the API sends no usable value
+ *  (see trialDaysFrom in components/pricing/pricingPlans.ts). */
 export const TRIAL_DAYS: number = 14;
 
 /** Assumption A2: the plan named exactly this gets the chip. No such plan in the API, no chip. */
@@ -33,7 +34,9 @@ export function planSavingBadge(percent: number): string {
 }
 
 // TODO(marketing): placeholder
-export const TRIAL_TITLE: string = `Free for ${TRIAL_DAYS} days, no card needed`;
+export function trialTitle(days: number): string {
+  return `Free for ${days} days, no card needed`;
+}
 // TODO(marketing): placeholder
 export const TRIAL_TEXT: string =
   "Register your studio and use every feature for the whole trial. Nothing is charged, and no card is asked for.";
@@ -117,7 +120,9 @@ export function locationsValue(max: number | null): string {
 }
 
 // TODO(marketing): placeholder
-export const SMALL_PRINT_TRIAL: string = `The ${TRIAL_DAYS}-day trial needs no card and charges nothing.`;
+export function smallPrintTrial(days: number): string {
+  return `The ${days}-day trial needs no card and charges nothing.`;
+}
 // TODO(marketing): placeholder (Legal's yearly refund wording is pending; this only points at the Terms)
 export const SMALL_PRINT_REFUND_BEFORE: string = "A yearly plan cancelled early is refunded as the ";
 // TODO(marketing): placeholder
@@ -134,7 +139,9 @@ export const TRIAL_INCLUDES_TRIGGER: string = "What's in the trial";
 // TODO(marketing): placeholder
 export const TRIAL_INCLUDES_TITLE: string = "What's in the trial";
 // TODO(marketing): placeholder
-export const TRIAL_INCLUDES_INTRO: string = `For ${TRIAL_DAYS} days your studio can use everything TattooOS does today:`;
+export function trialIncludesIntro(days: number): string {
+  return `For ${days} days your studio can use everything TattooOS does today:`;
+}
 // TODO(marketing): placeholder (features the product has today, as on /features)
 export const TRIAL_INCLUDES_POINTS: ReadonlyArray<string> = [
   "Online booking, with deposits set your way",
@@ -149,7 +156,9 @@ export const TRIAL_ENDS_TRIGGER: string = "What happens after the trial";
 // TODO(marketing): placeholder
 export const TRIAL_ENDS_TITLE: string = "What happens after the trial";
 // TODO(marketing): placeholder
-export const TRIAL_ENDS_INTRO: string = `The trial lasts ${TRIAL_DAYS} days.`;
+export function trialEndsIntro(days: number): string {
+  return `The trial lasts ${days} days.`;
+}
 // TODO(marketing): placeholder. D11 / D12. Says "no card" without the words card or charge, so nothing here can be
 // read as a charge coming (a test pins that the dialog never says "card" or "charge").
 export const TRIAL_ENDS_POINTS: ReadonlyArray<string> = [

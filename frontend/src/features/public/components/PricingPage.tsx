@@ -19,6 +19,7 @@ import {
   isPaidPlan,
   liveOfferSummary,
   maxYearlySavingPercent,
+  trialDaysFrom,
   type BillingPeriod,
 } from "./pricing/pricingPlans";
 import {
@@ -27,7 +28,7 @@ import {
   SMALL_PRINT_REFUND_AFTER,
   SMALL_PRINT_REFUND_BEFORE,
   SMALL_PRINT_REFUND_LINK,
-  SMALL_PRINT_TRIAL,
+  smallPrintTrial,
   SMALL_PRINT_VAT,
   TRIAL_ENDS_TRIGGER,
   TRIAL_INCLUDES_TRIGGER,
@@ -52,6 +53,8 @@ export function PricingPage() {
 
   const paid = (plans ?? []).filter(isPaidPlan);
   const free = (plans ?? []).find(isFreePlan);
+  // W2: the trial length comes from the catalogue; 14 (TRIAL_DAYS) until plans arrive or if the API sends none.
+  const trialDays = trialDaysFrom(plans ?? []);
   const saving = maxYearlySavingPercent(paid);
   // One clock for the whole page (phase 5): it ticks each minute while any offer's end is ahead, so the countdown
   // moves and, at the end, the strip, the struck prices and the badges drop together without a reload.
@@ -107,12 +110,13 @@ export function PricingPage() {
 
           <div className="mt-6">
             <TrialCard
+              days={trialDays}
               offer={offer && lastDay ? offerStrip(offer.percentOff, lastDay, offer.uniform) : null}
               offerCountdown={timeLeft !== null ? offerCountdown(timeLeft) : null}
               actions={
                 <>
-                  <TrialIncludesDialog trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_INCLUDES_TRIGGER}</button>} />
-                  <TrialEndsDialog trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_ENDS_TRIGGER}</button>} />
+                  <TrialIncludesDialog days={trialDays} trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_INCLUDES_TRIGGER}</button>} />
+                  <TrialEndsDialog days={trialDays} trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_ENDS_TRIGGER}</button>} />
                 </>
               }
             />
@@ -132,7 +136,7 @@ export function PricingPage() {
           )}
 
           <div className="mt-8 space-y-1 text-xs text-muted-foreground">
-            <p>{SMALL_PRINT_TRIAL}</p>
+            <p>{smallPrintTrial(trialDays)}</p>
             {lastDay !== null && <p>{offerAfterEnd(lastDay)}</p>}
             <p>
               {SMALL_PRINT_REFUND_BEFORE}
@@ -144,6 +148,7 @@ export function PricingPage() {
             {SMALL_PRINT_VAT !== null && <p>{SMALL_PRINT_VAT}</p>}
             <p>
               <TrialEndsDialog
+                days={trialDays}
                 trigger={
                   <button type="button" className="rounded-sm text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                     {TRIAL_ENDS_TRIGGER}

@@ -358,6 +358,9 @@ export interface PublicPlanResponse {
   maxSmsPerMonth?:           number | null;
   /** Shown only while it has not ended (LP2 §4). Absent until the backend sends it. */
   offer?:                    PublicPlanOfferResponse | null;
+  /** W2: the trial length in days (14 on paid plans, null on Free). Optional so older responses still type-check;
+   *  the pricing page reads it through trialDaysFrom, which falls back to TRIAL_DAYS. */
+  trialDays?:                number | null;
 }
 
 export const publicApi = createApi({
