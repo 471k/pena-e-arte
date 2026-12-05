@@ -1,8 +1,12 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Public.Queries;
 using Pena_e_Arte.Contracts.Responses.Public;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.UnitTests.Billing.PokSubscriptions;
+using Pena_e_Arte.UnitTests.ConsentForms;
 using Pena_e_Arte.UnitTests.Helpers;
 using Xunit;
 
@@ -12,7 +16,16 @@ public class GetPublicPlansHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private GetPublicPlansHandler CreateSut() => new(_db);
+    private const string Merchant = "merchant-active-0001";
+    private const string OtherMerchant = "merchant-other-0002";
+    private readonly CapturingLogger<GetPublicPlansHandler> _logger = new();
+
+    // Stripe mode by default: the pre-W2 behaviour, unchanged.
+    private GetPublicPlansHandler CreateSut() =>
+        new(_db, PokTestSettings.Pok(null, BillingProvider.Stripe), _logger);
+
+    private GetPublicPlansHandler PokSut(string? merchant = Merchant) =>
+        new(_db, PokTestSettings.Pok(merchant), _logger);
 
     [Fact]
     public async Task Handle_NoPlans_ReturnsEmptyList()
@@ -36,28 +49,28 @@ public class GetPublicPlansHandlerTests
     public async Task Handle_InactivePriceOnLivePlan_IsHiddenButActivePriceIsKept()
     {
         await SeedPlanAsync(
-            "Growth",
-            new PlanPrice { Interval = BillingInterval.Monthly, Price = 59m },
-            new PlanPrice { Interval = BillingInterval.Yearly, Price = 590m, IsActive = false });
+            "Studio",
+            new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m },
+            new PlanPrice { Interval = BillingInterval.Yearly, Price = 490m, IsActive = false });
 
         List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
 
         PublicPlanResponse plan = result.Single();
         plan.Prices.Should().ContainSingle();
         plan.Prices.Single().Interval.Should().Be("Monthly");
-        plan.Prices.Single().Price.Should().Be(59m);
+        plan.Prices.Single().Price.Should().Be(49m);
     }
 
     [Fact]
     public async Task Handle_MultiplePlans_AreOrderedCheapestFirst()
     {
-        await SeedPlanAsync("Premium", new PlanPrice { Interval = BillingInterval.Monthly, Price = 79m });
+        await SeedPlanAsync("Studio Plus", new PlanPrice { Interval = BillingInterval.Monthly, Price = 99m });
         await SeedPlanAsync("Free", new PlanPrice { Interval = BillingInterval.Monthly, Price = 0m });
-        await SeedPlanAsync("Starter", new PlanPrice { Interval = BillingInterval.Monthly, Price = 29m });
+        await SeedPlanAsync("Solo", new PlanPrice { Interval = BillingInterval.Monthly, Price = 22m });
 
         List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
 
-        result.Select(p => p.Name).Should().Equal("Free", "Starter", "Premium");
+        result.Select(p => p.Name).Should().Equal("Free", "Solo", "Studio Plus");
     }
 
     [Fact]
@@ -74,7 +87,7 @@ public class GetPublicPlansHandlerTests
     [Fact]
     public async Task Handle_Plan_ReportsThePlatformCurrencyInUpperCase()
     {
-        await SeedPlanAsync("Starter", new PlanPrice { Interval = BillingInterval.Monthly, Price = 29m });
+        await SeedPlanAsync("Solo", new PlanPrice { Interval = BillingInterval.Monthly, Price = 22m });
 
         List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
 
@@ -82,12 +95,12 @@ public class GetPublicPlansHandlerTests
     }
 
     [Fact]
-    public async Task Handle_79Monthly790Yearly_MonthsFreeIsTwo()
+    public async Task Handle_99Monthly990Yearly_MonthsFreeIsTwo()
     {
         await SeedPlanAsync(
-            "Premium",
-            new PlanPrice { Interval = BillingInterval.Monthly, Price = 79m },
-            new PlanPrice { Interval = BillingInterval.Yearly, Price = 790m });
+            "Studio Plus",
+            new PlanPrice { Interval = BillingInterval.Monthly, Price = 99m },
+            new PlanPrice { Interval = BillingInterval.Yearly, Price = 990m });
 
         List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
 
@@ -121,19 +134,19 @@ public class GetPublicPlansHandlerTests
     public async Task Handle_Plan_MapsFeatureFlagsAndLimits_NullMeansUnlimited()
     {
         await SeedPlanAsync(
-            "Growth",
+            "Studio",
             plan =>
             {
                 plan.AllowBrandingRemoval = true;
                 plan.AllowMarketingCampaigns = true;
                 plan.AllowApiAccess = false;
-                plan.MaxArtists = 3;
-                plan.MaxAppointmentsPerMonth = 150;
+                plan.MaxArtists = 5;
+                plan.MaxAppointmentsPerMonth = null;
                 plan.MaxNotificationsPerMonth = 600;
-                plan.MaxStorageGb = 10;
+                plan.MaxStorageGb = 50;
                 plan.MaxLocations = null;
             },
-            new PlanPrice { Interval = BillingInterval.Monthly, Price = 59m });
+            new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
 
         List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
 
@@ -141,10 +154,10 @@ public class GetPublicPlansHandlerTests
         response.AllowBrandingRemoval.Should().BeTrue();
         response.AllowMarketingCampaigns.Should().BeTrue();
         response.AllowApiAccess.Should().BeFalse();
-        response.MaxArtists.Should().Be(3);
-        response.MaxAppointmentsPerMonth.Should().Be(150);
+        response.MaxArtists.Should().Be(5);
+        response.MaxAppointmentsPerMonth.Should().BeNull();
         response.MaxNotificationsPerMonth.Should().Be(600);
-        response.MaxStorageGb.Should().Be(10);
+        response.MaxStorageGb.Should().Be(50);
         response.MaxLocations.Should().BeNull();
     }
 
@@ -160,12 +173,152 @@ public class GetPublicPlansHandlerTests
         exposed.Should().NotContain(forbidden);
     }
 
+    // ── W2 phase 2: POK mode, the active POK business's lek plans ──
+
+    [Fact]
+    public async Task Pok_ShowsOnlyTheActiveMerchantsNonFoundingLekAmounts()
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: true);
+        SeedPokCatalogue(OtherMerchant, includeEur: false, includeFounding: false, allMultiplier: 3m);
+
+        List<PublicPlanResponse> result = await PokSut().Handle(new GetPublicPlansQuery(), default);
+
+        result.Select(p => p.Name).Should().Equal("Free", "Solo", "Studio", "Studio Plus");
+        result.Should().OnlyContain(p => p.Currency == "ALL");
+        PublicPlanResponse solo = result.Single(p => p.Name == "Solo");
+        solo.Prices.Select(pp => (pp.Interval, pp.Price)).Should().Equal(("Monthly", 2000m), ("Yearly", 20000m));
+        solo.YearlyMonthsFree.Should().Be(2m);
+        result.Single(p => p.Name == "Studio").Prices.Select(pp => pp.Price).Should().Equal(4500m, 45000m);
+        result.Single(p => p.Name == "Studio Plus").Prices.Select(pp => pp.Price).Should().Equal(9000m, 90000m);
+        result.Single(p => p.Name == "Free").Prices.Select(pp => (pp.Interval, pp.Price)).Should().Equal(("Monthly", 0m));
+        // Limits still come from Plan.
+        result.Single(p => p.Name == "Studio").MaxArtists.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task Pok_TierWithInactiveLekPlans_IsLeftOut_AndLogged()
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: true);
+        await _db.SaveChangesAsync();
+        foreach (PokSubscriptionPlan row in _db.PokSubscriptionPlans.Where(p => p.PlanId == PokPlanCatalog.StudioPlusPlanId && p.Currency == "ALL"))
+            row.IsActive = false;
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<PublicPlanResponse> result = await PokSut().Handle(new GetPublicPlansQuery(), default);
+
+        result.Select(p => p.Name).Should().Equal("Free", "Solo", "Studio");
+        _logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("left out"));
+    }
+
+    [Fact]
+    public async Task Pok_NoActiveMerchant_ShowsFreeOnly_AndLogsAWarning()
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: true);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<PublicPlanResponse> result = await PokSut(merchant: null).Handle(new GetPublicPlansQuery(), default);
+
+        result.Should().ContainSingle();
+        result.Single().Name.Should().Be("Free");
+        result.Single().Currency.Should().Be("ALL");
+        _logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Pok_PricesNeverMixPlanPriceAndPokAmounts()
+    {
+        // Solo has only a monthly lek plan on POK: its EUR yearly PlanPrice must not fill the gap.
+        await SeedW2CatalogueAsync();
+        _db.PokSubscriptionPlans.Add(PokRow(Merchant, PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "ALL", 2000m));
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<PublicPlanResponse> result = await PokSut().Handle(new GetPublicPlansQuery(), default);
+
+        PublicPlanResponse solo = result.Single(p => p.Name == "Solo");
+        solo.Prices.Select(pp => (pp.Interval, pp.Price)).Should().Equal(("Monthly", 2000m));
+        solo.YearlyMonthsFree.Should().BeNull();
+        result.SelectMany(p => p.Prices).Select(pp => pp.Price).Should().NotContain([22m, 220m, 49m, 490m, 99m, 990m]);
+    }
+
+    [Fact]
+    public async Task StripeMode_IgnoresPokPlans()
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: true);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
+
+        result.Should().OnlyContain(p => p.Currency == "EUR");
+        result.Single(p => p.Name == "Solo").Prices.Select(pp => pp.Price).Should().Equal(22m, 220m);
+    }
+
+    // The W2 Plan rows, under the catalogue's fixed ids, with their EUR PlanPrice rows.
+    private async Task SeedW2CatalogueAsync()
+    {
+        await SeedPlanAsync(new Guid("aaaa0006-0000-0000-0000-000000000000"), "Free", null,
+            new PlanPrice { Interval = BillingInterval.Monthly, Price = 0m });
+        await SeedPlanAsync(PokPlanCatalog.SoloPlanId, "Solo", null,
+            new PlanPrice { Interval = BillingInterval.Monthly, Price = 22m },
+            new PlanPrice { Interval = BillingInterval.Yearly, Price = 220m });
+        await SeedPlanAsync(PokPlanCatalog.StudioPlanId, "Studio", p => p.MaxArtists = 5,
+            new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m },
+            new PlanPrice { Interval = BillingInterval.Yearly, Price = 490m });
+        await SeedPlanAsync(PokPlanCatalog.StudioPlusPlanId, "Studio Plus", null,
+            new PlanPrice { Interval = BillingInterval.Monthly, Price = 99m },
+            new PlanPrice { Interval = BillingInterval.Yearly, Price = 990m });
+    }
+
+    // The pre-W2 15-plan shape on one merchant: 6 ALL, optionally 6 EUR and 3 ALL founding rows. Saved by the caller
+    // (or by the next SaveChangesAsync), amounts scaled by allMultiplier so another merchant's rows are recognisable.
+    private void SeedPokCatalogue(string merchant, bool includeEur, bool includeFounding, decimal allMultiplier = 1m)
+    {
+        foreach (PokPlanDefinition d in PokPlanCatalog.All.Where(d => !d.IsFounding && (d.Currency == "ALL" || includeEur)))
+            _db.PokSubscriptionPlans.Add(PokRow(merchant, d.PlanId, d.Interval, d.Currency,
+                d.Currency == "ALL" ? d.Amount * allMultiplier : d.Amount));
+        if (includeFounding)
+        {
+            foreach ((Guid id, decimal amount) in new[] { (PokPlanCatalog.SoloPlanId, 1500m), (PokPlanCatalog.StudioPlanId, 3400m), (PokPlanCatalog.StudioPlusPlanId, 6800m) })
+            {
+                PokSubscriptionPlan founding = PokRow(merchant, id, BillingInterval.Monthly, "ALL", amount);
+                founding.IsFounding = true;
+                founding.TotalCycles = 12;
+                _db.PokSubscriptionPlans.Add(founding);
+            }
+        }
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+    }
+
+    private static PokSubscriptionPlan PokRow(string merchant, Guid planId, BillingInterval interval, string currency, decimal amount) =>
+        new()
+        {
+            PlanId = planId,
+            BillingInterval = interval,
+            Currency = currency,
+            Amount = amount,
+            PokMerchantId = merchant,
+            PokPlanId = Guid.NewGuid().ToString(),
+            WebhookSecretPath = "platform/pok-merchants/test",
+            IsActive = true,
+        };
+
     private Task<Plan> SeedPlanAsync(string name, params PlanPrice[] prices) =>
         SeedPlanAsync(name, configure: null, prices);
 
-    private async Task<Plan> SeedPlanAsync(string name, Action<Plan>? configure, params PlanPrice[] prices)
+    private Task<Plan> SeedPlanAsync(string name, Action<Plan>? configure, params PlanPrice[] prices) =>
+        SeedPlanAsync(Guid.NewGuid(), name, configure, prices);
+
+    private async Task<Plan> SeedPlanAsync(Guid id, string name, Action<Plan>? configure, params PlanPrice[] prices)
     {
-        Plan plan = new() { Id = Guid.NewGuid(), Name = name };
+        Plan plan = new() { Id = id, Name = name };
         configure?.Invoke(plan);
         foreach (PlanPrice price in prices)
             plan.Prices.Add(price);
