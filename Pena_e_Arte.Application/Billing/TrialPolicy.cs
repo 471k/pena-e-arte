@@ -12,4 +12,8 @@ public static class TrialPolicy
 
     /// <summary>Days of grace after the trial ends before the studio moves on (read-only on Stripe, Free on POK).</summary>
     public const int GraceDays = 7;
+
+    /// <summary>SMS a trialing studio (a subscription with no plan yet) may send per calendar month, counted like a
+    /// plan's <c>MaxSmsPerMonth</c>; past it, email instead (W3 F5, Phi 5 Dec: Studio's 120).</summary>
+    public const int SmsDuringTrial = 120;
 }

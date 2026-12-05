@@ -1,5 +1,8 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -9,6 +12,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
+using Pena_e_Arte.Infrastructure.Services;
 
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
@@ -19,7 +23,79 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
 
     private AppointmentReminderJob CreateSut(AppDbContext db) =>
-        new(_notifications, db, _realtime, NullLogger<AppointmentReminderJob>.Instance);
+        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), NullLogger<AppointmentReminderJob>.Instance);
+
+    private AppointmentReminderJob CreateSutWithRealAllowance(AppDbContext db) =>
+        new(_notifications, db, _realtime, RealAllowance(db), NullLogger<AppointmentReminderJob>.Instance);
+
+    // W3: the studio's plan (SMS allowance) and the SMS it has already sent this month.
+    private async Task SeedSmsPlan(Guid studioId, int? maxSms, int smsSentThisMonth, bool addStudio)
+    {
+        await using AppDbContext setup = fixture.CreateDbContext(Guid.Empty);
+        Plan plan = new() { Name = $"W3 {maxSms}", MaxSmsPerMonth = maxSms };
+        setup.Plans.Add(plan);
+        if (addStudio)
+            setup.Studios.Add(new Studio
+            {
+                Id = studioId,
+                Name = "Test Studio",
+                Slug = $"w3-{studioId:N}",
+                OwnerEmail = "owner@test.com",
+            });
+        setup.Subscriptions.Add(new Subscription
+        {
+            StudioId = studioId,
+            PlanId = plan.Id,
+            Status = SubscriptionStatus.Active,
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+            GracePeriodEnd = DateTime.UtcNow.AddDays(37),
+        });
+        for (int i = 0; i < smsSentThisMonth; i++)
+            setup.NotificationLogs.Add(new NotificationLog
+            {
+                StudioId = studioId,
+                RecipientType = NotificationRecipientType.Client,
+                Channel = NotificationChannel.Sms,
+                Body = "earlier",
+                SentAt = DateTime.UtcNow,
+                IsSuccess = true,
+            });
+        await setup.SaveChangesAsync();
+    }
+
+    private SmsAllowance RealAllowance(AppDbContext db) => new(
+        db, _notifications, new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())),
+        TimeProvider.System, NullLogger<SmsAllowance>.Instance);
+
+    [Fact]
+    public async Task SendReminderAsync_UnderTheSmsAllowance_SendsSmsAndEmail()
+    {
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true);
+        await SeedSmsPlan(studioId, maxSms: 120, smsSentThisMonth: 119, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendReminderAsync(appointmentId, "24h");
+
+        await _notifications.Received(1).SendSmsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _notifications.Received(1).SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_SmsAllowanceUsed_SendsOnlyTheEmail_NoSecondEmail()
+    {
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true);
+        await SeedSmsPlan(studioId, maxSms: 120, smsSentThisMonth: 120, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendReminderAsync(appointmentId, "24h");
+
+        await _notifications.DidNotReceiveWithAnyArgs().SendSmsAsync(default!, default!, default);
+        await _notifications.Received(1).SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.NotificationLogs.CountAsync(n => n.Channel == NotificationChannel.Sms)).Should().Be(120);
+        (await verify.NotificationLogs.CountAsync(n => n.Channel == NotificationChannel.Email)).Should().Be(1);
+    }
 
     [Fact]
     public async Task SendReminderAsync_AppointmentWithNote_NeitherEmailNorSmsRepeatsIt()

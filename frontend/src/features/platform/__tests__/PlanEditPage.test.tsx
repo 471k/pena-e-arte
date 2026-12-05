@@ -236,6 +236,34 @@ describe("PlanEditPage", () => {
     expect(artistsInput).toBeDisabled();
   });
 
+  // W3: the SMS allowance replaces the retired notifications field; 0 (Free) is a valid value.
+  it("edits the SMS allowance (0 allowed), has no notifications field, and stops sending notifications", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.get("http://localhost/api/v1/platform/plans", () => HttpResponse.json([{ ...PLANS[0], maxSmsPerMonth: 50 }])),
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    const sms = await screen.findByLabelText("SMS per month");
+    await waitFor(() => expect(sms).toHaveValue(50));
+    expect(screen.queryByLabelText(/notifications/i)).not.toBeInTheDocument();
+
+    await user.clear(sms);
+    await user.type(sms, "0");
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    const sent = updateSpy.mock.calls[0][0] as Record<string, unknown>;
+    expect(sent.maxSmsPerMonth).toBe(0);
+    expect(sent).not.toHaveProperty("maxNotificationsPerMonth");
+  });
+
   it("shows a 404-style state for an unknown planId", async () => {
     renderEditPage("/platform/plans/does-not-exist/edit");
 

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Appointments.Queries;
 using Pena_e_Arte.Application.Common;
@@ -248,7 +249,7 @@ public class BookingRaceIntegrationTests(DatabaseFixture fixture)
         ICurrentUser staff = Substitute.For<ICurrentUser>();
         staff.Role.Returns("owner");
         await using AppDbContext db = CreateGatedDbContext(tenant, gate);
-        CreateAppointmentHandler handler = new(db, tenant, staff, locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
+        CreateAppointmentHandler handler = new(db, tenant, staff, locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
         await handler.Handle(new CreateAppointmentCommand(req), default);
     }
 
@@ -278,7 +279,7 @@ public class BookingRaceIntegrationTests(DatabaseFixture fixture)
             new Pena_e_Arte.Infrastructure.Services.BookingDrafts.BookingDraftResumeTokens(
                 new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()),
             TimeProvider.System,
-            NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
+            NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
         await handler.Handle(new CreateGuestAppointmentCommand(slug, request), default);
     }
 

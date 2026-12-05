@@ -119,7 +119,7 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext handlerDb = fixture.CreateDbContext(Guid.Empty);
         IDistributedCache cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
         StubCurrentTenant stubTenant = new(Guid.NewGuid()); // deliberately unrelated — never consulted
-        PlanLimitService planLimits = new(handlerDb, stubTenant, cache, NullLogger<PlanLimitService>.Instance);
+        PlanLimitService planLimits = new(handlerDb, stubTenant, cache, new UnlimitedSmsAllowance(), NullLogger<PlanLimitService>.Instance);
         StubCurrentUser currentUser = new(userId, "owner", email);
 
         AcceptStudioJoinInviteHandler handler = new(
@@ -222,7 +222,7 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext handlerDb = fixture.CreateDbContext(Guid.Empty);
         IDistributedCache cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
         StubCurrentTenant stubTenant = new(Guid.NewGuid());
-        PlanLimitService planLimits = new(handlerDb, stubTenant, cache, NullLogger<PlanLimitService>.Instance);
+        PlanLimitService planLimits = new(handlerDb, stubTenant, cache, new UnlimitedSmsAllowance(), NullLogger<PlanLimitService>.Instance);
         StubCurrentUser currentUser = new(userId, "owner", email);
         AcceptStudioJoinInviteHandler handler = new(
             handlerDb, currentUser, identity, planLimits, NullLogger<AcceptStudioJoinInviteHandler>.Instance);

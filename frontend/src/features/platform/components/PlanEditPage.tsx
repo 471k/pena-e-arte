@@ -40,6 +40,13 @@ const optionalPositiveInt = z.preprocess((v) => {
   return Number.isNaN(n) ? null : n;
 }, z.number().int().positive().nullable());
 
+// Same, but 0 is allowed: the SMS allowance (W3), where Free's 0 means "no SMS, email only".
+const optionalNonNegativeInt = z.preprocess((v) => {
+  if (v === "" || v === undefined || v === null) return null;
+  const n = typeof v === "string" ? Number(v) : v;
+  return Number.isNaN(n) ? null : n;
+}, z.number().int().min(0).nullable());
+
 const priceSectionSchema = z.object({
   enabled:       z.boolean(),
   price:         z.number().min(0).optional(),
@@ -57,7 +64,8 @@ const schema = z.object({
   allowBrandingRemoval:     z.boolean(),
   maxArtists:               optionalPositiveInt,
   maxAppointmentsPerMonth:  optionalPositiveInt,
-  maxNotificationsPerMonth: optionalPositiveInt,
+  // W3: the SMS allowance replaces the retired notifications cap (no longer edited or sent).
+  maxSmsPerMonth:           optionalNonNegativeInt,
   maxStorageGb:             optionalPositiveInt,
   maxLocations:             optionalPositiveInt,
   allowApiAccess:           z.boolean(),
@@ -80,7 +88,7 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
-type LimitFieldName = "maxArtists" | "maxAppointmentsPerMonth" | "maxNotificationsPerMonth" | "maxStorageGb" | "maxLocations";
+type LimitFieldName = "maxArtists" | "maxAppointmentsPerMonth" | "maxSmsPerMonth" | "maxStorageGb" | "maxLocations";
 
 const EMPTY_DEFAULTS: FormValues = {
   name:                     "",
@@ -90,7 +98,7 @@ const EMPTY_DEFAULTS: FormValues = {
   allowBrandingRemoval:     false,
   maxArtists:               null,
   maxAppointmentsPerMonth:  null,
-  maxNotificationsPerMonth: null,
+  maxSmsPerMonth:           null,
   maxStorageGb:             null,
   maxLocations:             null,
   allowApiAccess:           false,
@@ -116,7 +124,7 @@ function planToFormValues(plan: PlanResponse): FormValues {
     allowBrandingRemoval:     plan.allowBrandingRemoval,
     maxArtists:               plan.maxArtists,
     maxAppointmentsPerMonth:  plan.maxAppointmentsPerMonth,
-    maxNotificationsPerMonth: plan.maxNotificationsPerMonth,
+    maxSmsPerMonth:           plan.maxSmsPerMonth ?? null,
     maxStorageGb:             plan.maxStorageGb,
     maxLocations:             plan.maxLocations,
     allowApiAccess:           plan.allowApiAccess,
@@ -157,9 +165,11 @@ interface LimitFieldProps {
   register: UseFormRegister<FormValues>;
   setValue: UseFormSetValue<FormValues>;
   error?:   string;
+  /** Lowest allowed value; 1 for every limit except the SMS allowance, where 0 is valid. */
+  min?:     0 | 1;
 }
 
-function LimitField({ id, label, name, control, register, setValue, error }: LimitFieldProps) {
+function LimitField({ id, label, name, control, register, setValue, error, min = 1 }: LimitFieldProps) {
   const value = useWatch({ control, name });
   const unlimited = value === null || value === undefined;
 
@@ -174,13 +184,13 @@ function LimitField({ id, label, name, control, register, setValue, error }: Lim
             className="h-3.5 w-3.5 rounded border-input accent-primary"
             checked={unlimited}
             onChange={(e) =>
-              setValue(name, e.target.checked ? null : 1, { shouldDirty: true, shouldValidate: true })
+              setValue(name, e.target.checked ? null : min, { shouldDirty: true, shouldValidate: true })
             }
           />
           Unlimited
         </label>
       </div>
-      <Input id={id} type="number" min="1" disabled={unlimited} {...register(name)} />
+      <Input id={id} type="number" min={String(min)} disabled={unlimited} {...register(name)} />
       {error && <p className="text-xs text-destructive-text">{error}</p>}
     </div>
   );
@@ -261,7 +271,7 @@ export function PlanEditPage() {
       allowBrandingRemoval:     values.allowBrandingRemoval,
       maxArtists:               values.maxArtists,
       maxAppointmentsPerMonth:  values.maxAppointmentsPerMonth,
-      maxNotificationsPerMonth: values.maxNotificationsPerMonth,
+      maxSmsPerMonth:           values.maxSmsPerMonth,
       maxStorageGb:             values.maxStorageGb,
       maxLocations:             values.maxLocations,
       allowApiAccess:           values.allowApiAccess,
@@ -478,9 +488,14 @@ export function PlanEditPage() {
               <LimitField id="maxAppointmentsPerMonth" label="Appointments/mo" name="maxAppointmentsPerMonth"
                 control={control} register={register} setValue={setValue}
                 error={errors.maxAppointmentsPerMonth?.message} />
-              <LimitField id="maxNotificationsPerMonth" label="Notifications/mo" name="maxNotificationsPerMonth"
-                control={control} register={register} setValue={setValue}
-                error={errors.maxNotificationsPerMonth?.message} />
+              <div className="space-y-1.5">
+                <LimitField id="maxSmsPerMonth" label="SMS per month" name="maxSmsPerMonth" min={0}
+                  control={control} register={register} setValue={setValue}
+                  error={errors.maxSmsPerMonth?.message} />
+                <p className="text-[11px] text-muted-foreground">
+                  0 = no SMS. When used up, messages go by email instead; nothing is blocked.
+                </p>
+              </div>
               <LimitField id="maxStorageGb" label="Storage (GB)" name="maxStorageGb"
                 control={control} register={register} setValue={setValue}
                 error={errors.maxStorageGb?.message} />

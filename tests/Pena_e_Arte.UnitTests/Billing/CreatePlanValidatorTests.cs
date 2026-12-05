@@ -23,6 +23,24 @@ public class CreatePlanValidatorTests
             new CreatePlanRequest("Pro", 17, [new PlanPriceRequest("Monthly", 49m)])));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(250)]
+    public void Validate_MaxSmsPerMonth_ZeroOrMore_IsValid(int sms)
+    {
+        // 0 is valid: Free sends no SMS (W3, D7).
+        _sut.ShouldBeValid(new CreatePlanCommand(
+            new CreatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxSmsPerMonth: sms)));
+    }
+
+    [Fact]
+    public void Validate_NegativeMaxSmsPerMonth_FailsOnIt()
+    {
+        _sut.ShouldFailOn(
+            new CreatePlanCommand(new CreatePlanRequest("Bad", 0, [new PlanPriceRequest("Monthly", 0m)], MaxSmsPerMonth: -1)),
+            "Request.MaxSmsPerMonth");
+    }
+
     [Fact]
     public void Validate_NegativePrice_FailsOnPrices()
     {

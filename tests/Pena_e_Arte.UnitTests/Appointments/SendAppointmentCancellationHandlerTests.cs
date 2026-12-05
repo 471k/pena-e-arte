@@ -23,7 +23,7 @@ public class SendAppointmentCancellationHandlerTests
     public SendAppointmentCancellationHandlerTests() => _appSettings.BaseUrl.Returns("https://app.example.test");
 
     private SendAppointmentCancellationHandler CreateSut() =>
-        new(_db, _notifications, _prefs, _realtime, _appSettings,
+        new(_db, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime, _appSettings,
             NullLogger<SendAppointmentCancellationHandler>.Instance);
 
     private async Task<(Guid appointmentId, Guid studioId)> SeedData()

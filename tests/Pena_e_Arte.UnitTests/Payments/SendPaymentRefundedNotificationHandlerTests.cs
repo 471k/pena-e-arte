@@ -25,7 +25,7 @@ public class SendPaymentRefundedNotificationHandlerTests
             .Returns("<html>refund</html>");
 
     private SendPaymentRefundedNotificationHandler CreateSut() =>
-        new(_db, _emailRenderer, _notifications, _prefs, _realtime,
+        new(_db, _emailRenderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendPaymentRefundedNotificationHandler>.Instance);
 
     private async Task<(Guid paymentId, Studio studio, Client client)> SeedData(string? phone = null)

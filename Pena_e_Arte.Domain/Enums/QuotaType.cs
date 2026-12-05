@@ -8,6 +8,7 @@ public enum QuotaType
 {
     Artists,
     AppointmentsPerMonth,
+    [Obsolete("Retired in W3 (2026-12-05): not enforced. SMS are bounded by Plan.MaxSmsPerMonth through ISmsAllowance, which never blocks.")]
     NotificationsPerMonth,
     StorageBytes,
     Locations

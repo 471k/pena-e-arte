@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MediatR;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Designs.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -35,7 +36,7 @@ public class RequestCatalogDesignHandlerTests
 
     private RequestCatalogDesignHandler CreateSut(FakeCurrentUser user) =>
         new(_db, _tenant, user, _locker, _jobs, _realtime, _sender, _planLimits,
-            Substitute.For<IPaymentProvider>(), TimeProvider.System);
+            Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
 
     private Guid SeedCatalogDesignWithSchedule(out Guid artistId)
     {

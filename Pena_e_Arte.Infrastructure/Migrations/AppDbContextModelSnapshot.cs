@@ -2725,6 +2725,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<int?>("MaxNotificationsPerMonth")
                         .HasColumnType("int");
 
+                    b.Property<int?>("MaxSmsPerMonth")
+                        .HasColumnType("int");
+
                     b.Property<int?>("MaxStorageGb")
                         .HasColumnType("int");
 

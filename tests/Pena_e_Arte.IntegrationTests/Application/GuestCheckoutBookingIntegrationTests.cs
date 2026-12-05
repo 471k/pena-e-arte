@@ -2,6 +2,8 @@ using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Appointments.Queries;
 using Pena_e_Arte.Application.Public.Commands;
@@ -120,7 +122,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
 
         GuestBookingAckResponse result = await handler.Handle(
             new CreateGuestAppointmentCommand(studio.Slug, request), default);
@@ -173,7 +175,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CurrentTenantService tenant = new();
         await using AppDbContext db = fixture.CreateDbContext(tenant);
         SendAppointmentCreatedNotificationHandler createdHandler = new(
-            db, _emailRenderer, _notifications, prefs, _realtime,
+            db, _emailRenderer, _notifications, prefs, new UnlimitedSmsAllowance(), _realtime,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SendAppointmentCreatedNotificationHandler>.Instance);
         _sender.Send(Arg.Any<SendAppointmentCreatedNotificationCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci => createdHandler.Handle(ci.Arg<SendAppointmentCreatedNotificationCommand>(), default));
@@ -181,7 +183,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
 
         CreateGuestAppointmentRequest request = new(
             "Jamie", "Guest", email, "+351912345678", MarketingOptIn: false,
@@ -219,7 +221,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
 
         GuestBookingAckResponse result = await handler.Handle(
             new CreateGuestAppointmentCommand(studio.Slug, request), default);
@@ -284,6 +286,93 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         await seed.SaveChangesAsync();
 
         return (studio, artist.Id);
+    }
+
+    // W4 (R6, R8): on MySQL with no tenant (the guest path), a guest's request over the plan's monthly cap is created,
+    // and the owner is emailed once that month by the real BookingCapNotifier.
+    [Fact]
+    public async Task CreateGuestAppointment_OverThePlansMonthlyCap_IsCreated_AndTheOwnerIsEmailedOnce()
+    {
+        (Studio studio, Guid artistId) = await SeedPublishedStudioWithArtist();
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            Plan plan = new() { Name = $"Free W4 {Guid.NewGuid():N}", MaxAppointmentsPerMonth = 2 };
+            seed.Plans.Add(plan);
+            seed.Subscriptions.Add(new Subscription
+            {
+                StudioId = studio.Id,
+                PlanId = plan.Id,
+                Status = SubscriptionStatus.Active,
+                CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+                GracePeriodEnd = DateTime.UtcNow.AddDays(37),
+            });
+            Client existing = new()
+            {
+                StudioId = studio.Id,
+                FirstName = "Earlier",
+                LastName = "Client",
+                Email = $"c-{Guid.NewGuid():N}@example.test",
+            };
+            seed.Clients.Add(existing);
+            await seed.SaveChangesAsync();
+            for (int i = 0; i < 2; i++) // already at the cap
+                seed.Appointments.Add(new Appointment
+                {
+                    StudioId = studio.Id,
+                    ArtistId = artistId,
+                    ClientId = existing.Id,
+                    Date = NextMondayAt(1 + i).AddDays(7),
+                    EndDate = NextMondayAt(2 + i).AddDays(7),
+                    DurationMinutes = 60,
+                    Status = AppointmentStatus.Pending,
+                    DepositStatus = DepositStatus.Pending,
+                });
+            await seed.SaveChangesAsync();
+        }
+
+        _appSettings.BaseUrl.Returns("https://tattooos.co");
+        _emailRenderer.RenderGuestBookingWelcome(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns("<html></html>");
+        // Any cap check left on the guest path would refuse here and fail the test.
+        _planLimits.EnsureWithinLimitAsync(Arg.Any<Guid>(), Arg.Any<QuotaType>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new Pena_e_Arte.Domain.Exceptions.PlanLimitExceededException("must not be checked"));
+        _planLimits.EnsureWithinLimitAsync(Arg.Any<QuotaType>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new Pena_e_Arte.Domain.Exceptions.PlanLimitExceededException("must not be checked"));
+
+        await BookAsGuest(studio, artistId, NextMondayAt(10));
+        await BookAsGuest(studio, artistId, NextMondayAt(14));
+
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        (await verify.Appointments.IgnoreQueryFilters().CountAsync(a => a.StudioId == studio.Id)).Should().Be(4);
+        await _notifications.Received(1).SendEmailAsync(
+            studio.OwnerEmail, BookingCapNotifier.Subject, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        (await verify.NotificationLogs.IgnoreQueryFilters()
+            .CountAsync(n => n.StudioId == studio.Id && n.Subject == BookingCapNotifier.Subject)).Should().Be(1);
+    }
+
+    private async Task BookAsGuest(Studio studio, Guid artistId, DateTime slot)
+    {
+        string email = $"guest-{Guid.NewGuid():N}@example.test";
+        Guid userId = Guid.NewGuid();
+        _identity.GetUserIdByEmailAsync(email, Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        _identity.CreateUserAsync(email, Arg.Any<string>(), "client", studio.Id, "Jamie")
+            .Returns((true, userId, Array.Empty<string>()));
+        _identity.GeneratePasswordResetTokenAsync(email).Returns((true, "reset-token", (string?)null));
+        _identity.GenerateEmailConfirmationTokenAsync(userId).Returns("confirm-token");
+
+        CurrentTenantService tenant = new();
+        await using AppDbContext db = fixture.CreateDbContext(tenant);
+        BookingCapNotifier notifier = new(db, _notifications, _appSettings, TimeProvider.System,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BookingCapNotifier>.Instance);
+        CreateGuestAppointmentHandler handler = new(
+            db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
+            _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance,
+            Substitute.For<IPaymentProvider>(), notifier);
+
+        GuestBookingAckResponse result = await handler.Handle(new CreateGuestAppointmentCommand(studio.Slug, new(
+            "Jamie", "Guest", email, "+351912345678", MarketingOptIn: false,
+            Booking: new CreateAppointmentRequest(artistId, Guid.Empty, slot, 60, null, "A small rose"))), default);
+        result.Should().NotBeNull();
     }
 
     private static DateTime NextMondayAt(int hour)

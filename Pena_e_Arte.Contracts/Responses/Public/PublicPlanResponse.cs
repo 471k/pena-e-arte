@@ -29,4 +29,6 @@ public record PublicPlanResponse(
     // LP2 (5 Dec): true when a lapsed trial moves to the Free plan, i.e. billing runs on POK (the switch that enables
     // R14 in TrialExpiryJob); false on Stripe, where it goes read-only for the grace period, then Cancelled. The same on
     // every plan. The pricing page states the active outcome, so it flips at W1 step 4 with no release.
-    bool TrialEndsOnFree);
+    bool TrialEndsOnFree,
+    // W3 (D7, contracts §3): SMS per calendar month; null = unlimited, 0 = none (Free). Last because it has a default.
+    int? MaxSmsPerMonth = null);

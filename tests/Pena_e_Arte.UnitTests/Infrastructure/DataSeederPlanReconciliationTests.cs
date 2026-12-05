@@ -46,7 +46,8 @@ public class DataSeederPlanReconciliationTests
         studioPlus.Name.Should().Be("Studio Plus");
         studioPlus.MaxArtists.Should().BeNull();
         studioPlus.MaxAppointmentsPerMonth.Should().BeNull();
-        studioPlus.MaxNotificationsPerMonth.Should().Be(2500);
+        studioPlus.MaxNotificationsPerMonth.Should().BeNull(); // retired in W3
+        studioPlus.MaxSmsPerMonth.Should().Be(250);
         studioPlus.MaxStorageGb.Should().Be(100);
         studioPlus.MaxLocations.Should().BeNull();
         studioPlus.AllowApiAccess.Should().BeTrue();
@@ -57,14 +58,14 @@ public class DataSeederPlanReconciliationTests
 
     // W2 (D3/D34): every limit and flag of the four tiers, and their EUR list prices in PlanPrice.
     [Theory]
-    // tier, name, branding, api, campaigns, artists, appointments, notifications, storage GB
-    [InlineData("free", "Free", false, false, false, 1, 20, 50, 1)]
-    [InlineData("solo", "Solo", true, false, false, 1, null, 150, 10)]
-    [InlineData("studio", "Studio", true, false, true, 5, null, 600, 50)]
-    [InlineData("studioPlus", "Studio Plus", true, true, true, null, null, 2500, 100)]
+    // tier, name, branding, api, campaigns, artists, appointments, SMS a month (W3, D7), storage GB
+    [InlineData("free", "Free", false, false, false, 1, 20, 0, 1)]
+    [InlineData("solo", "Solo", true, false, false, 1, null, 50, 10)]
+    [InlineData("studio", "Studio", true, false, true, 5, null, 120, 50)]
+    [InlineData("studioPlus", "Studio Plus", true, true, true, null, null, 250, 100)]
     public async Task ReconcileCoreTiersAsync_EmptyDatabase_SetsW2LimitsAndFlags(
         string tier, string name, bool branding, bool api, bool campaigns,
-        int? artists, int? appointments, int notifications, int storage)
+        int? artists, int? appointments, int sms, int storage)
     {
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
@@ -76,7 +77,8 @@ public class DataSeederPlanReconciliationTests
         plan.PrioritySupport.Should().BeFalse();
         plan.MaxArtists.Should().Be(artists);
         plan.MaxAppointmentsPerMonth.Should().Be(appointments);
-        plan.MaxNotificationsPerMonth.Should().Be(notifications);
+        plan.MaxSmsPerMonth.Should().Be(sms);
+        plan.MaxNotificationsPerMonth.Should().BeNull(); // W3: retired, not enforced
         plan.MaxStorageGb.Should().Be(storage);
         plan.MaxLocations.Should().BeNull();
         plan.YearlyDiscountPercent.Should().Be(tier == "free" ? 0 : 17); // display-only (F4)
@@ -161,7 +163,8 @@ public class DataSeederPlanReconciliationTests
         solo.Name.Should().Be("Solo");
         solo.MaxArtists.Should().Be(1);
         solo.MaxAppointmentsPerMonth.Should().BeNull();
-        solo.MaxNotificationsPerMonth.Should().Be(150);
+        solo.MaxNotificationsPerMonth.Should().BeNull();
+        solo.MaxSmsPerMonth.Should().Be(50);
         solo.MaxStorageGb.Should().Be(10);
         solo.MaxLocations.Should().BeNull();
     }

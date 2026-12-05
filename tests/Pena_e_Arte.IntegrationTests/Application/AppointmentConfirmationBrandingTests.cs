@@ -27,7 +27,7 @@ public class AppointmentConfirmationBrandingTests
     }
 
     private SendAppointmentConfirmationHandler CreateSut(AppDbContext db) =>
-        new(db, new EmailRenderer(), _notifications, _prefs, _realtime,
+        new(db, new EmailRenderer(), _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendAppointmentConfirmationHandler>.Instance);
 
     [Fact]

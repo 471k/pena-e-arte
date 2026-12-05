@@ -29,6 +29,20 @@ public class GetOwnerPlansHandlerTests
     }
 
     [Fact]
+    public async Task TheSmsAllowance_IsListed()
+    {
+        Plan plan = new() { Id = Guid.NewGuid(), Name = "Studio", YearlyDiscountPercent = 0, MaxSmsPerMonth = 120 };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<OwnerPlanResponse> result = await CreateSut().Handle(new GetOwnerPlansQuery(), default);
+
+        result.Single().MaxSmsPerMonth.Should().Be(120);
+    }
+
+    [Fact]
     public async Task ARetiredPlan_IsNotListed()
     {
         Plan retired = new() { Id = Guid.NewGuid(), Name = "Retired", YearlyDiscountPercent = 0 };

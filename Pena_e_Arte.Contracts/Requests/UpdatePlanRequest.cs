@@ -12,4 +12,6 @@ public record UpdatePlanRequest(
     int? MaxLocations = null,
     bool AllowApiAccess = false,
     bool PrioritySupport = false,
-    bool AllowMarketingCampaigns = false);
+    bool AllowMarketingCampaigns = false,
+    // W3 (D7): SMS per calendar month; null = unlimited, 0 = none (Free). Replaces MaxNotificationsPerMonth.
+    int? MaxSmsPerMonth = null);

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Notifications.Queries;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -18,6 +19,7 @@ public class SendAppointmentCreatedNotificationHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     INotificationPreferenceService prefs,
+    ISmsAllowance smsAllowance,
     IRealtimeNotifier realtime,
     ILogger<SendAppointmentCreatedNotificationHandler> logger)
     : IRequestHandler<SendAppointmentCreatedNotificationCommand, Unit>
@@ -162,7 +164,10 @@ public class SendAppointmentCreatedNotificationHandler(
         }
 
         // SMS to client
-        if (smsEnabled && appointment.Client.Phone is not null)
+        if (smsEnabled && appointment.Client.Phone is not null
+            && await smsAllowance.CheckOrFallBackAsync(new SmsFallback(
+                studio.Id, "AppointmentCreated", AlreadyEmailed: emailEnabled, appointment.Client.Email, clientSubject, clientEmailBody,
+                appointment.ClientId, NotificationRecipientType.Client, appointment.Id), ct))
         {
             string smsBody =
                 $"Hi {appointment.Client.FirstName}, your booking request at {studio.Name} " +
@@ -193,6 +198,7 @@ public class SendAppointmentCreatedNotificationHandler(
                 IsSuccess = smsSent,
             });
             await db.SaveChangesAsync(ct);
+            await smsAllowance.InvalidateSmsUsageAsync(studio.Id, ct);
         }
 
         if (clientLog is not null)

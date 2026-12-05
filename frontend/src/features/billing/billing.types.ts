@@ -48,7 +48,10 @@ export interface PlanResponse {
   subscriberCount:          number;
   maxArtists:               number | null;
   maxAppointmentsPerMonth:  number | null;
+  /** Retired in W3: not enforced (core tiers send null). */
   maxNotificationsPerMonth: number | null;
+  /** W3 (D7): SMS per calendar month; null = unlimited, 0 = none (Free). */
+  maxSmsPerMonth?:          number | null;
   maxStorageGb:             number | null;
   maxLocations:             number | null;
   allowApiAccess:           boolean;
@@ -170,9 +173,12 @@ export interface PlanUsageResponse {
   planName:              string;
   artists:               PlanUsageDimension;
   appointmentsPerMonth:  PlanUsageDimension;
-  notificationsPerMonth: PlanUsageDimension;
   storageGb:             PlanUsageDimension;
   locations:             PlanUsageDimension;
+  /** W3: SMS sent this calendar month against the plan's allowance (max null = unlimited, 0 = none).
+   *  Optional only so a page served by an API from before W3 still renders. The API's retired
+   *  notificationsPerMonth field is ignored. */
+  smsPerMonth?:          PlanUsageDimension;
 }
 
 export interface BillingPortalResponse {

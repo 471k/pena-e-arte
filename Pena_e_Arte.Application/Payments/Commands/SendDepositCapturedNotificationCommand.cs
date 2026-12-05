@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Notifications.Queries;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -19,6 +20,7 @@ public class SendDepositCapturedNotificationHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     INotificationPreferenceService prefs,
+    ISmsAllowance smsAllowance,
     IRealtimeNotifier realtime,
     ILogger<SendDepositCapturedNotificationHandler> logger)
     : IRequestHandler<SendDepositCapturedNotificationCommand, Unit>
@@ -118,7 +120,10 @@ public class SendDepositCapturedNotificationHandler(
         }
 
         // SMS to client
-        if (smsEnabled && payment.Client.Phone is not null)
+        if (smsEnabled && payment.Client.Phone is not null
+            && await smsAllowance.CheckOrFallBackAsync(new SmsFallback(
+                studio.Id, "DepositCaptured", AlreadyEmailed: emailEnabled, payment.Client.Email, emailSubject, emailBody,
+                payment.ClientId, NotificationRecipientType.Client, payment.AppointmentId), ct))
         {
             string smsBody = awaitingConfirmation
                 ? $"Hi {payment.Client.FirstName}, your deposit of {amountFormatted} for your appointment request " +
@@ -151,6 +156,7 @@ public class SendDepositCapturedNotificationHandler(
                 IsSuccess = smsSuccess,
             });
             await db.SaveChangesAsync(ct);
+            await smsAllowance.InvalidateSmsUsageAsync(studio.Id, ct);
         }
 
         if (emailLog is not null)

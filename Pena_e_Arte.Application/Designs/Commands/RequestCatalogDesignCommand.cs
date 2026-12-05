@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
@@ -20,11 +21,9 @@ namespace Pena_e_Arte.Application.Designs.Commands;
 /// today (Design has no AppointmentId at all) — see the P1 backlog Group 4 Decisions Log entry.
 /// Authenticated-client path only; guest catalog booking is an explicitly flagged open gap
 /// (see that same Decisions Log entry) pending confirmation it's actually in scope.</summary>
+/// <remarks>W4 (R6): never refused for the plan's monthly appointment cap; over it, the owner is told (R8).</remarks>
 public record RequestCatalogDesignCommand(Guid CatalogDesignId, CreateAppointmentRequest BookingRequest)
-    : IRequest<AppointmentResponse>, IQuotaCheckedCommand
-{
-    public QuotaType QuotaType => QuotaType.AppointmentsPerMonth;
-}
+    : IRequest<AppointmentResponse>;
 
 public class RequestCatalogDesignHandler(
     IAppDbContext db,
@@ -36,7 +35,8 @@ public class RequestCatalogDesignHandler(
     ISender sender,
     IPlanLimitService planLimits,
     IPaymentProvider paymentProvider,
-    TimeProvider time)
+    TimeProvider time,
+    IBookingCapNotifier capNotifier)
     : IRequestHandler<RequestCatalogDesignCommand, AppointmentResponse>
 {
     public async Task<AppointmentResponse> Handle(RequestCatalogDesignCommand command, CancellationToken ct)
@@ -102,8 +102,12 @@ public class RequestCatalogDesignHandler(
         // CreateAppointmentCoreAsync's own SaveChangesAsync calls persist the clonedDesign +
         // DesignRevision added above in the same transaction as the Appointment — no separate
         // save needed here.
-        return await CreateAppointmentHandler.CreateAppointmentCoreAsync(
+        AppointmentResponse response = await CreateAppointmentHandler.CreateAppointmentCoreAsync(
             db, tenant.StudioId, clientId, bookingRequest, slotLocker, jobs, realtime, sender, planLimits,
             paymentProvider, selfBooking: currentUser.Role == "client", time.GetUtcNow().UtcDateTime, ct);
+
+        // R8: over the cap the request was kept; tell the owner (once a month). Never throws.
+        await capNotifier.NotifyIfOverCapAsync(tenant.StudioId, ct);
+        return response;
     }
 }

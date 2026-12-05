@@ -29,7 +29,8 @@ export interface ManualReminderResponse {
 
 export const FAILURE_REASON_LABELS: Record<ManualReminderFailureReason, string> = {
   SmsOptOut:      "Client has opted out of SMS",
-  PlanLimit:      "Monthly notification limit reached",
+  // W3: the studio's SMS allowance was used and there was no client email to send it by instead.
+  PlanLimit:      "This month's SMS allowance is used up, and there was no email address to send it to instead",
   UnknownOutcome: "Delivery couldn't be confirmed — not re-sent to avoid texting twice",
   ProviderError:  "The SMS provider couldn't deliver it",
 };

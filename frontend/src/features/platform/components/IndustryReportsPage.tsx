@@ -230,7 +230,7 @@ function PlanUsageReportSection() {
                 <th className="px-3 py-2 font-medium">Plan</th>
                 <th className="px-3 py-2 font-medium">Artists</th>
                 <th className="px-3 py-2 font-medium">Appts / mo</th>
-                <th className="px-3 py-2 font-medium">Notifs / mo</th>
+                <th className="px-3 py-2 font-medium">SMS / mo</th>
                 <th className="px-3 py-2 font-medium">Storage</th>
               </tr>
             </thead>
@@ -241,7 +241,7 @@ function PlanUsageReportSection() {
                   <td className="px-3 py-2 text-muted-foreground">{row.planName}</td>
                   <td className="px-3 py-2"><DimensionCell current={row.artistCount} max={row.maxArtists} /></td>
                   <td className="px-3 py-2"><DimensionCell current={row.appointmentsThisMonth} max={row.maxAppointmentsPerMonth} /></td>
-                  <td className="px-3 py-2"><DimensionCell current={row.notificationsThisMonth} max={row.maxNotificationsPerMonth} /></td>
+                  <td className="px-3 py-2"><DimensionCell current={row.smsThisMonth} max={row.maxSmsPerMonth} /></td>
                   <td className="px-3 py-2"><DimensionCell current={row.storageGbUsed} max={row.maxStorageGb} /></td>
                 </tr>
               ))}

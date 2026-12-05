@@ -43,7 +43,7 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
         Studio studio = await SeedGuestStudio(studioId);
 
         await using AppDbContext handlerDb = fixture.CreateDbContext(Guid.Empty);
-        PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), NullLogger<PlanLimitService>.Instance);
+        PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), new UnlimitedSmsAllowance(), NullLogger<PlanLimitService>.Instance);
         GetPresignedGuestUploadUrlHandler handler = new(handlerDb, r2, planLimits);
 
         Func<Task> act = () => handler.Handle(
@@ -73,7 +73,7 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
         Studio studio = await SeedGuestStudio(studioId);
 
         await using AppDbContext handlerDb = fixture.CreateDbContext(Guid.Empty);
-        PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), NullLogger<PlanLimitService>.Instance);
+        PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), new UnlimitedSmsAllowance(), NullLogger<PlanLimitService>.Instance);
         GetPresignedGuestUploadUrlHandler handler = new(handlerDb, r2, planLimits);
 
         PresignUploadResponse result = await handler.Handle(

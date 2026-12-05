@@ -217,7 +217,7 @@ public class AppointmentCommunicationTests
     // ── Seeding ─────────────────────────────────────────────────────────────────
 
     private Task RunAftercare(Guid id) =>
-        new SendAftercareNotificationHandler(_db, Substitute.For<IEmailRenderer>(), _notifications, _prefs,
+        new SendAftercareNotificationHandler(_db, Substitute.For<IEmailRenderer>(), _notifications, _prefs, new UnlimitedSmsAllowance(),
                 NullLogger<SendAftercareNotificationHandler>.Instance)
             .Handle(new SendAftercareNotificationCommand(id), default);
 

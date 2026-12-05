@@ -250,8 +250,9 @@ export interface StudioPlanUsageRow {
   maxArtists:               number | null;
   appointmentsThisMonth:    number;
   maxAppointmentsPerMonth:  number | null;
-  notificationsThisMonth:   number;
-  maxNotificationsPerMonth: number | null;
+  /** W3: successful SMS this UTC month, against the plan's SMS allowance (null = unlimited). */
+  smsThisMonth:             number;
+  maxSmsPerMonth:           number | null;
   storageGbUsed:            number;
   maxStorageGb:             number | null;
 }

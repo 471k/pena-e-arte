@@ -32,7 +32,7 @@ public class SendAppointmentCreatedNotificationHandlerTests
     }
 
     private SendAppointmentCreatedNotificationHandler CreateSut() =>
-        new(_db, _emailRenderer, _notifications, _prefs, _realtime,
+        new(_db, _emailRenderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendAppointmentCreatedNotificationHandler>.Instance);
 
     private async Task<(Guid appointmentId, Studio studio, Client client)> SeedData(string? phone = null)
