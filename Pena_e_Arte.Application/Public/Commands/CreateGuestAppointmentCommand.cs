@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.BookingDrafts;
 using Pena_e_Arte.Application.Common;
@@ -16,13 +17,10 @@ using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Public.Commands;
 
+// W4 (R6): a guest's booking request is never refused for the plan's monthly appointment cap. It still counts toward
+// it (it is an appointment), and over the cap the owner is told to upgrade (R8, IBookingCapNotifier).
 public record CreateGuestAppointmentCommand(string StudioSlug, CreateGuestAppointmentRequest Request)
-    : IRequest<GuestBookingAckResponse>, IQuotaCheckedCommand
-{
-    // Guest bookings count toward the same plan quota as any other — do not give guests an
-    // unmetered path around AppointmentsPerMonth.
-    public QuotaType QuotaType => QuotaType.AppointmentsPerMonth;
-}
+    : IRequest<GuestBookingAckResponse>;
 
 public class CreateGuestAppointmentHandler(
     IAppDbContext db,
@@ -39,7 +37,8 @@ public class CreateGuestAppointmentHandler(
     IBookingDraftResumeTokens resumeTokens,
     TimeProvider time,
     ILogger<CreateGuestAppointmentHandler> logger,
-    IPaymentProvider paymentProvider)
+    IPaymentProvider paymentProvider,
+    IBookingCapNotifier capNotifier)
     : IRequestHandler<CreateGuestAppointmentCommand, GuestBookingAckResponse>
 {
     private static readonly GuestBookingAckResponse Ack =
@@ -64,17 +63,6 @@ public class CreateGuestAppointmentHandler(
         // endpoint is anonymous, so any tenant from a caller's own JWT is not the studio this
         // booking belongs to.
         tenant.SetTenant(studio.Id);
-
-        // The generic PlanLimitBehavior pipeline check (this command's own IQuotaCheckedCommand)
-        // is a silent no-op here: it resolves the plan via ICurrentTenant.StudioId, which stays
-        // Guid.Empty for an anonymous request (no JWT) — no subscription is ever found for that
-        // id, so EnsureWithinLimitAsync's early "no resolvable plan" return fires every time,
-        // regardless of the real studio's actual usage. The explicit-studioId overload exists
-        // precisely for this "caller knows the target studio isn't the ambient tenant" case (see
-        // PlanLimitService.GetCurrentUsageAsync's own doc comment) — call it directly, now that
-        // the real studio is resolved, before any writes (Identity user included) happen. Found
-        // via /code-review, 2026-09-01.
-        await planLimits.EnsureWithinLimitAsync(studio.Id, QuotaType.AppointmentsPerMonth, ct);
 
         // The 50-day card-deposit limit (CardRefundWindow), before anything is written: refusing it after the login
         // below is created would orphan the login and turn the guest's next try into the email-collision path.
@@ -224,6 +212,9 @@ public class CreateGuestAppointmentHandler(
         // C09: a booking started from a waitlist claim closes that offer. Never fails the booking.
         if (!string.IsNullOrWhiteSpace(req.Booking.WaitlistClaimToken))
             await sender.Send(new CompleteWaitlistClaimCommand(studio.Id, client.Id, req.Booking.WaitlistClaimToken), ct);
+
+        // R8: over the plan's monthly cap the request was kept; tell the owner (once a month). Never throws.
+        await capNotifier.NotifyIfOverCapAsync(studio.Id, ct);
 
         // Send email verification (non-blocking; failure must not abort the booking) — one
         // combined email carrying both the password-reset link (Decision #2's passwordless

@@ -35,6 +35,7 @@ import { useGetMyStudioQuery, studiosApi } from "@/features/studios/studiosApi";
 import { useAppDispatch } from "@/app/hooks";
 import { priceFor, toConfirmation, type SubscriptionResponse, type OwnerPlanResponse, type PlanUsageDimension, type PlanUsageResponse } from "../billing.types";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
+import { BookingCapCallout } from "./BookingCapCallout";
 
 // GetCancellationQuoteQuery's response has no currency field of its own (there's only ever
 // one platform currency, MrrRules.PlatformCurrency) — used only where no PlanResponse with
@@ -359,6 +360,7 @@ function PlanUsagePanel({ usage }: { usage: PlanUsageResponse }) {
     <Card>
       <CardContent className="p-5 space-y-4">
         <p className="text-sm font-medium">Plan usage</p>
+        <BookingCapCallout appointments={usage.appointmentsPerMonth} />
         <div className="space-y-3">
           <UsageRow label="Artists"                    dim={usage.artists} />
           <UsageRow label="Appointments this month"     dim={usage.appointmentsPerMonth} />

@@ -2,6 +2,7 @@ using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Services.Commands;
 using Pena_e_Arte.Application.Services.Queries;
@@ -174,7 +175,7 @@ public class ServiceHandlerIntegrationTests(DatabaseFixture fixture)
         CreateAppointmentHandler handler = new(
             db, tenant, user,
             Substitute.For<ISlotLocker>(), Substitute.For<IJobScheduler>(), Substitute.For<IRealtimeNotifier>(),
-            Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), Substitute.For<IPaymentProvider>(), TimeProvider.System);
+            Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
 
         Func<Task> act = () => handler.Handle(new CreateAppointmentCommand(req), default);
 

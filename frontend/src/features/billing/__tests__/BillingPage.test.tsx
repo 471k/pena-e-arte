@@ -876,6 +876,24 @@ describe("BillingPage", () => {
     expect(screen.queryByText("SMS this month")).not.toBeInTheDocument();
   });
 
+  // W4 (R8): over a capped plan's monthly bookings, the usage card says the requests were kept and links to upgrade.
+  it("shows the over-limit booking callout in the usage card when appointments are over the cap", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...USAGE, appointmentsPerMonth: { current: 41, max: 40 } })));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.getByTestId("booking-cap-callout")).toHaveTextContent("41 of 40 booking requests this month");
+  });
+
+  it("shows no booking callout at or under the cap", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () => HttpResponse.json(USAGE)));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.queryByTestId("booking-cap-callout")).not.toBeInTheDocument();
+  });
+
   // ── Free plan ──────────────────────────────────────────────────────────────────
 
   it("shows 'Upgrade' button when the studio is on an active Free plan", async () => {

@@ -2,6 +2,7 @@ using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.ClientReferrals.Commands;
 using Pena_e_Arte.Application.ClientReferrals.Queries;
@@ -181,7 +182,7 @@ public class ClientReferralFlowIntegrationTests(DatabaseFixture fixture)
         ICurrentUser artistUser = Substitute.For<ICurrentUser>();
         artistUser.Role.Returns("artist");
         CreateAppointmentHandler handler = new(
-            db, TenantFor(studioId), artistUser, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
+            db, TenantFor(studioId), artistUser, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
         return await handler.Handle(new CreateAppointmentCommand(req), default);
     }
 

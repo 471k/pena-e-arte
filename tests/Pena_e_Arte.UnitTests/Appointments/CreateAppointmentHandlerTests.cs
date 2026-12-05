@@ -2,6 +2,8 @@ using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -23,6 +25,7 @@ public class CreateAppointmentHandlerTests
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
     private readonly ISender _sender = Substitute.For<ISender>();
     private readonly IPlanLimitService _planLimits = Substitute.For<IPlanLimitService>();
+    private readonly IBookingCapNotifier _capNotifier = Substitute.For<IBookingCapNotifier>();
     private readonly Guid _studioId = Guid.NewGuid();
 
     public CreateAppointmentHandlerTests()
@@ -38,14 +41,68 @@ public class CreateAppointmentHandlerTests
 
     private CreateAppointmentHandler CreateSut() =>
         new(_db, _tenant, _user, _locker, _jobs, _realtime, _sender, _planLimits,
-            Substitute.For<IPaymentProvider>(), TimeProvider.System);
+            Substitute.For<IPaymentProvider>(), TimeProvider.System, _capNotifier);
+
+    // W4: the pipeline check couldn't tell a client from staff; the handler decides (R6, R7).
+    [Fact]
+    public void CreateAppointmentCommand_IsNotPipelineQuotaChecked()
+    {
+        typeof(IQuotaCheckedCommand).IsAssignableFrom(typeof(CreateAppointmentCommand)).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("artist")]
+    [InlineData("owner")]
+    [InlineData("admin")]
+    public async Task Handle_StaffAtTheCap_IsRefused_WithTheUnchangedMessage_AndWritesNothing_R7(string role)
+    {
+        _user.Role.Returns(role);
+        _planLimits.EnsureWithinLimitAsync(QuotaType.AppointmentsPerMonth, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new PlanLimitExceededException(
+                "This studio's plan allows up to 20 appointments per month. Upgrade the plan to continue."));
+
+        Func<Task> act = () => CreateSut().Handle(new CreateAppointmentCommand(ValidRequest()), default);
+
+        await act.Should().ThrowAsync<PlanLimitExceededException>()
+            .WithMessage("This studio's plan allows up to 20 appointments per month. Upgrade the plan to continue.");
+        _db.Appointments.Should().BeEmpty();
+        await _capNotifier.DidNotReceiveWithAnyArgs().NotifyIfOverCapAsync(default, default);
+    }
 
     [Fact]
-    public void CreateAppointmentCommand_IsQuotaCheckedForAppointmentsPerMonth()
+    public async Task Handle_StaffUnderTheCap_IsChecked_ButNoOwnerNotice()
     {
-        IQuotaCheckedCommand command = new CreateAppointmentCommand(ValidRequest());
+        await CreateSut().Handle(new CreateAppointmentCommand(ValidRequest()), default);
 
-        command.QuotaType.Should().Be(QuotaType.AppointmentsPerMonth);
+        await _planLimits.Received(1).EnsureWithinLimitAsync(QuotaType.AppointmentsPerMonth, Arg.Any<CancellationToken>());
+        await _capNotifier.DidNotReceiveWithAnyArgs().NotifyIfOverCapAsync(default, default);
+    }
+
+    [Fact]
+    public async Task Handle_ClientBooking_IsNeverCapChecked_AndTheOwnerNoticeRuns_R6_R8()
+    {
+        Guid jwtUserId = Guid.NewGuid();
+        _user.Role.Returns("client");
+        _user.UserId.Returns(jwtUserId);
+        _db.Clients.Add(new Client
+        {
+            StudioId = _studioId,
+            UserId = jwtUserId,
+            FirstName = "Jwt",
+            LastName = "Client",
+            Email = $"{Guid.NewGuid()}@test.com",
+        });
+        await _db.SaveChangesAsync();
+        // Even a cap check that would throw is never consulted for a client.
+        _planLimits.EnsureWithinLimitAsync(Arg.Any<QuotaType>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new PlanLimitExceededException("must not be called"));
+
+        AppointmentResponse result = await CreateSut().Handle(new CreateAppointmentCommand(ValidRequest()), default);
+
+        result.Should().NotBeNull();
+        _db.Appointments.Should().ContainSingle();
+        await _planLimits.DidNotReceiveWithAnyArgs().EnsureWithinLimitAsync(default(QuotaType), default);
+        await _capNotifier.Received(1).NotifyIfOverCapAsync(_studioId, Arg.Any<CancellationToken>());
     }
 
     [Fact]
