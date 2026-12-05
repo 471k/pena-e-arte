@@ -95,7 +95,7 @@ for (const c of [{ path: "/discover", width: 386 }, { path: "/s/tinta-alma", wid
 // search button and the location chip). Their rows now wrap. This pins that nothing in the header ends past the
 // screen: no element box and no line of text (a long word overflows its box without moving the box).
 // Scoped to <header> on purpose: page bodies still have known overflows at this size (LP3 report follow-ups:
-// "/" "See how it works for studios", the studio page's name, artist names and review button).
+// "/" band button (then "See how it works for studios", now "See how it works"), the studio page's name, artist names and review button).
 for (const path of ["/", "/discover", "/pricing", "/s/tinta-alma"]) {
   test(`public header on ${path} at 320px and 200% text: nothing runs past the screen`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
