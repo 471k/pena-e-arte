@@ -12,14 +12,15 @@ namespace Pena_e_Arte.Domain.Interfaces;
 public sealed record PlanUsageDimension(double Current, int? Max);
 
 /// <summary>
-/// A snapshot of the current tenant's usage across all five Plan-capped dimensions.
+/// A snapshot of the current tenant's usage across the Plan's dimensions. SmsPerMonth (W3) is shown,
+/// never enforced here: ISmsAllowance decides each SMS and falls back to email.
 /// Mirrors how SubscriptionSnapshot lives alongside ISubscriptionAccessService.
 /// </summary>
 public sealed record PlanUsageSnapshot(
     string PlanName,
     PlanUsageDimension Artists,
     PlanUsageDimension AppointmentsPerMonth,
-    PlanUsageDimension NotificationsPerMonth,
+    PlanUsageDimension SmsPerMonth,
     PlanUsageDimension StorageGb,
     PlanUsageDimension Locations);
 

@@ -19,9 +19,10 @@ public class GetPlanUsageHandler(IPlanLimitService planLimits)
         s.PlanName,
         Map(s.Artists),
         Map(s.AppointmentsPerMonth),
-        Map(s.NotificationsPerMonth),
+        new PlanUsageDimensionResponse(0, null), // retired notifications dimension (W3)
         Map(s.StorageGb),
-        Map(s.Locations));
+        Map(s.Locations),
+        Map(s.SmsPerMonth));
 
     private static PlanUsageDimensionResponse Map(PlanUsageDimension d) => new(d.Current, d.Max);
 }

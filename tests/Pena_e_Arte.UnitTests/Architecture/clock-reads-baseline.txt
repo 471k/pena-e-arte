@@ -185,7 +185,7 @@
 1	Pena_e_Arte.Infrastructure/Jobs/GuestPendingUploadCleanupJob.cs
 1	Pena_e_Arte.Infrastructure/Jobs/IndustryReportJob.cs
 5	Pena_e_Arte.Infrastructure/Jobs/InstagramSyncJob.cs
-11	Pena_e_Arte.Infrastructure/Jobs/ManualReminderJob.cs
+8	Pena_e_Arte.Infrastructure/Jobs/ManualReminderJob.cs
 2	Pena_e_Arte.Infrastructure/Jobs/PackagePurchaseReconciliationJob.cs
 2	Pena_e_Arte.Infrastructure/Jobs/PastDueReminderJob.cs
 2	Pena_e_Arte.Infrastructure/Jobs/PaymentReconciliationJob.cs

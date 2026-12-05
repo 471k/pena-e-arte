@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -20,6 +21,7 @@ public class PlanLimitService(
     IAppDbContext db,
     ICurrentTenant tenant,
     IDistributedCache cache,
+    ISmsAllowance smsAllowance,
     ILogger<PlanLimitService> logger) : IPlanLimitService
 {
     private const string CacheKeyPrefix = "plan:usage:";
@@ -43,7 +45,6 @@ public class PlanLimitService(
         {
             QuotaType.Artists => plan.MaxArtists,
             QuotaType.AppointmentsPerMonth => plan.MaxAppointmentsPerMonth,
-            QuotaType.NotificationsPerMonth => plan.MaxNotificationsPerMonth,
             QuotaType.StorageBytes => plan.MaxStorageGb,
             QuotaType.Locations => plan.MaxLocations,
             _ => null
@@ -68,7 +69,8 @@ public class PlanLimitService(
 
         double artists = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Artists, ct);
         double appointments = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.AppointmentsPerMonth, ct);
-        double notifications = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.NotificationsPerMonth, ct);
+        // W3: the same count ISmsAllowance decides on (successful SMS since the UTC month start).
+        double sms = await smsAllowance.CountSentThisMonthAsync(tenant.StudioId, ct);
         double storageBytes = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.StorageBytes, ct);
         double locations = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Locations, ct);
 
@@ -78,7 +80,7 @@ public class PlanLimitService(
             plan.Name,
             new PlanUsageDimension(artists, plan.MaxArtists),
             new PlanUsageDimension(appointments, plan.MaxAppointmentsPerMonth),
-            new PlanUsageDimension(notifications, plan.MaxNotificationsPerMonth),
+            new PlanUsageDimension(sms, plan.MaxSmsPerMonth),
             new PlanUsageDimension(storageGb, plan.MaxStorageGb),
             new PlanUsageDimension(locations, plan.MaxLocations));
     }
@@ -152,10 +154,6 @@ public class PlanLimitService(
                 .Where(a => a.StudioId == studioId && a.DeletedAt == null && a.CreatedAt >= monthStart)
                 .CountAsync(ct),
 
-            QuotaType.NotificationsPerMonth => await db.NotificationLogs.IgnoreQueryFilters()
-                .Where(n => n.StudioId == studioId && n.DeletedAt == null && n.CreatedAt >= monthStart)
-                .CountAsync(ct),
-
             QuotaType.StorageBytes => await db.Studios
                 .Where(s => s.Id == studioId)
                 .Select(s => s.StorageUsageBytes)
@@ -185,7 +183,6 @@ public class PlanLimitService(
     {
         QuotaType.Artists => "artists",
         QuotaType.AppointmentsPerMonth => "appointments per month",
-        QuotaType.NotificationsPerMonth => "notifications per month",
         QuotaType.StorageBytes => "GB of storage",
         QuotaType.Locations => "locations",
         _ => "items"

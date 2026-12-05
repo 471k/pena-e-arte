@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 
 namespace Pena_e_Arte.Application.Platform.Queries;
 
@@ -36,9 +37,11 @@ public class GetPlanUsageReportHandler(IAppDbContext db)
             .Select(g => new { StudioId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.StudioId, x => x.Count, ct);
 
-        Dictionary<Guid, int> notificationCounts = await db.NotificationLogs
+        // W3: SMS the studio sent (provider accepted) this month: the count the SMS allowance uses.
+        Dictionary<Guid, int> smsCounts = await db.NotificationLogs
             .IgnoreQueryFilters()
-            .Where(n => n.CreatedAt >= monthStart)
+            .Where(n => n.CreatedAt >= monthStart && n.DeletedAt == null
+                        && n.Channel == NotificationChannel.Sms && n.IsSuccess)
             .GroupBy(n => n.StudioId)
             .Select(g => new { StudioId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.StudioId, x => x.Count, ct);
@@ -54,7 +57,7 @@ public class GetPlanUsageReportHandler(IAppDbContext db)
                     s.Id, s.Name, plan.Name,
                     artistCounts.GetValueOrDefault(s.Id), plan.MaxArtists,
                     appointmentCounts.GetValueOrDefault(s.Id), plan.MaxAppointmentsPerMonth,
-                    notificationCounts.GetValueOrDefault(s.Id), plan.MaxNotificationsPerMonth,
+                    smsCounts.GetValueOrDefault(s.Id), plan.MaxSmsPerMonth,
                     storageGb, plan.MaxStorageGb);
             })
             // Studios closest to any of their caps first, so the admin can scan
@@ -71,7 +74,7 @@ public class GetPlanUsageReportHandler(IAppDbContext db)
         [
             r.MaxArtists              is int ma  && ma  > 0 ? (double)r.ArtistCount / ma   : 0,
             r.MaxAppointmentsPerMonth is int map && map > 0 ? (double)r.AppointmentsThisMonth / map : 0,
-            r.MaxNotificationsPerMonth is int mnp && mnp > 0 ? (double)r.NotificationsThisMonth / mnp : 0,
+            r.MaxSmsPerMonth          is int msm && msm > 0 ? (double)r.SmsThisMonth / msm : 0,
             r.MaxStorageGb            is int msg && msg > 0 ? r.StorageGbUsed / msg : 0,
         ];
         return pcts.Max();

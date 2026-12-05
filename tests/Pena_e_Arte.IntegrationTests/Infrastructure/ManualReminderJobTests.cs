@@ -384,7 +384,7 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task SendAsync_StudioOverNotificationsPerMonthCapAtSendTime_SkipsSendAndMarksFailed()
+    public async Task SendAsync_RetiredNotificationsCap_NoLongerBlocks_R5()
     {
         Guid studioId = Guid.NewGuid();
         (Guid reminderId, _) = await SeedReminder(studioId);
@@ -408,7 +408,7 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
                 CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
                 GracePeriodEnd = DateTime.UtcNow.AddDays(37),
             });
-            // Already at this month's cap (MaxNotificationsPerMonth = 1) before the send is attempted.
+            // At the old notifications cap (MaxNotificationsPerMonth = 1): retired in W3, so it no longer blocks.
             setup.NotificationLogs.Add(new NotificationLog
             {
                 StudioId = studioId,
@@ -424,12 +424,12 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         await CreateSut(db).SendAsync(reminderId);
 
-        await _notifications.DidNotReceive().SendSmsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _notifications.Received(1).SendSmsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
 
         await using AppDbContext verify = fixture.CreateDbContext(studioId);
         ManualReminder reminder = await verify.ManualReminders.SingleAsync(m => m.Id == reminderId);
-        reminder.Status.Should().Be(ManualReminderStatus.Failed);
-        reminder.FailureReason.Should().Be(ManualReminderFailureReason.PlanLimit);
+        reminder.Status.Should().Be(ManualReminderStatus.Sent);
+        reminder.FailureReason.Should().BeNull();
     }
 
     [Fact]

@@ -71,10 +71,22 @@ public class GetPlanUsageReportHandlerTests
             Name = "Starter",
             MaxArtists = 6,
             MaxAppointmentsPerMonth = 40,
-            MaxNotificationsPerMonth = 150,
+            MaxSmsPerMonth = 50,
             MaxStorageGb = 2,
         });
         await _db.SaveChangesAsync();
+
+        // W3: successful SMS this month count; a failed SMS and an email don't.
+        foreach ((NotificationChannel channel, bool ok) in new[]
+                 { (NotificationChannel.Sms, true), (NotificationChannel.Sms, false), (NotificationChannel.Email, true) })
+            _db.NotificationLogs.Add(new NotificationLog
+            {
+                StudioId = studio.Id,
+                RecipientType = NotificationRecipientType.Client,
+                Channel = channel,
+                Body = "x",
+                IsSuccess = ok,
+            });
 
         _db.Artists.Add(new Artist { StudioId = studio.Id, FirstName = "A", LastName = "B", Email = "a@x.com" });
         _db.Artists.Add(new Artist { StudioId = studio.Id, FirstName = "C", LastName = "D", Email = "c@x.com" });
@@ -102,8 +114,8 @@ public class GetPlanUsageReportHandlerTests
         row.MaxArtists.Should().Be(6);
         row.AppointmentsThisMonth.Should().Be(1);
         row.MaxAppointmentsPerMonth.Should().Be(40);
-        row.NotificationsThisMonth.Should().Be(0);
-        row.MaxNotificationsPerMonth.Should().Be(150);
+        row.SmsThisMonth.Should().Be(1);
+        row.MaxSmsPerMonth.Should().Be(50);
         row.StorageGbUsed.Should().Be(1.5);
         row.MaxStorageGb.Should().Be(2);
     }
@@ -120,7 +132,7 @@ public class GetPlanUsageReportHandlerTests
         StudioPlanUsageRow row = result.Studios[0];
         row.MaxArtists.Should().BeNull();
         row.MaxAppointmentsPerMonth.Should().BeNull();
-        row.MaxNotificationsPerMonth.Should().BeNull();
+        row.MaxSmsPerMonth.Should().BeNull();
         row.MaxStorageGb.Should().BeNull();
     }
 

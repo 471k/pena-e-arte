@@ -330,6 +330,30 @@ function UsageRow({ label, dim, unit }: UsageRowConfig) {
   );
 }
 
+// W3: SMS never block anything. A plan with no SMS (Free) says where reminders go instead, and a used-up
+// allowance says the same rather than looking like an error.
+function SmsUsageRow({ dim }: { dim: PlanUsageDimension }) {
+  if (dim.max === 0) {
+    return (
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-muted-foreground">SMS this month</span>
+        <span className="font-medium tabular-nums">0 of 0 — reminders go by email</span>
+      </div>
+    );
+  }
+  const usedUp = dim.max !== null && dim.current >= dim.max;
+  return (
+    <div className="space-y-1">
+      <UsageRow label="SMS this month" dim={dim} />
+      {usedUp && (
+        <p className="text-xs text-muted-foreground">
+          Allowance used: messages go by email until the 1st of next month. Nothing is blocked.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function PlanUsagePanel({ usage }: { usage: PlanUsageResponse }) {
   return (
     <Card>
@@ -338,7 +362,7 @@ function PlanUsagePanel({ usage }: { usage: PlanUsageResponse }) {
         <div className="space-y-3">
           <UsageRow label="Artists"                    dim={usage.artists} />
           <UsageRow label="Appointments this month"     dim={usage.appointmentsPerMonth} />
-          <UsageRow label="Notifications this month"    dim={usage.notificationsPerMonth} />
+          {usage.smsPerMonth && <SmsUsageRow dim={usage.smsPerMonth} />}
           <UsageRow label="Storage"                     dim={usage.storageGb} unit=" GB" />
         </div>
       </CardContent>
