@@ -21,14 +21,14 @@ public sealed record PokPlanDefinition(
 /// The 15 POK plans (W1 S2, Desktop's prompt §2 and Phi's 2 and 3 Dec decisions): 3 paid tiers × {ALL monthly,
 /// ALL yearly, EUR monthly, EUR yearly} plus 3 ALL founding plans (monthly, 12 charges). Yearly = 10 × monthly (D6).
 /// Names are final English names (ruling C); they stay editable on POK until a plan's first subscription.
-/// Core tiers are matched by fixed plan id, never by name (W2 renames them): Starter → Solo, Growth → Studio,
-/// Premium → Studio Plus (Legal &amp; Finance's map). The ids equal DataSeeder's (a unit test pins them).
+/// Core tiers are matched by fixed plan id, never by name. W2 (2026-12-05) renamed them in DataSeeder too: Starter → Solo,
+/// Growth → Studio, Premium → Studio Plus (Legal &amp; Finance's map). The ids equal DataSeeder's (a unit test pins them).
 /// </summary>
 public static class PokPlanCatalog
 {
-    public static readonly Guid SoloPlanId = new("aaaa0001-0000-0000-0000-000000000000");       // DataSeeder.StarterPlanId
-    public static readonly Guid StudioPlanId = new("aaaa0002-0000-0000-0000-000000000000");     // DataSeeder.GrowthPlanId
-    public static readonly Guid StudioPlusPlanId = new("aaaa0004-0000-0000-0000-000000000000"); // DataSeeder.PremiumPlanId
+    public static readonly Guid SoloPlanId = new("aaaa0001-0000-0000-0000-000000000000");       // DataSeeder.SoloPlanId
+    public static readonly Guid StudioPlanId = new("aaaa0002-0000-0000-0000-000000000000");     // DataSeeder.StudioPlanId
+    public static readonly Guid StudioPlusPlanId = new("aaaa0004-0000-0000-0000-000000000000"); // DataSeeder.StudioPlusPlanId
 
     public const int FoundingCycles = 12;
 

@@ -19,7 +19,7 @@ public class DataSeederPlanReconciliationTests
 
         _db.Plans.Should().HaveCount(4);
         _db.Plans.Select(p => p.Name).Should()
-            .Contain(["Free", "Starter", "Growth", "Premium"]);
+            .BeEquivalentTo(["Free", "Solo", "Studio", "Studio Plus"]);
         _db.Plans.Select(p => p.Name).Should().NotContain("Pro");
         _db.Plans.Any(p => p.Id == DataSeeder.ProPlanId).Should().BeFalse();
     }
@@ -27,37 +27,126 @@ public class DataSeederPlanReconciliationTests
     [Fact]
     public async Task ReconcileCoreTiersAsync_EmptyDatabase_InsertsSevenPlanPriceRows()
     {
-        // Free 1, Starter 2, Growth 2, Premium 2 = 7.
+        // Free 1, Solo 2, Studio 2, Studio Plus 2 = 7.
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
         _db.PlanPrices.Should().HaveCount(7);
         _db.PlanPrices.Count(pp => pp.PlanId == DataSeeder.FreePlanId).Should().Be(1);
-        _db.PlanPrices.Count(pp => pp.PlanId == DataSeeder.StarterPlanId).Should().Be(2);
-        _db.PlanPrices.Count(pp => pp.PlanId == DataSeeder.GrowthPlanId).Should().Be(2);
-        _db.PlanPrices.Count(pp => pp.PlanId == DataSeeder.PremiumPlanId).Should().Be(2);
+        _db.PlanPrices.Count(pp => pp.PlanId == DataSeeder.SoloPlanId).Should().Be(2);
+        _db.PlanPrices.Count(pp => pp.PlanId == DataSeeder.StudioPlanId).Should().Be(2);
+        _db.PlanPrices.Count(pp => pp.PlanId == DataSeeder.StudioPlusPlanId).Should().Be(2);
     }
 
     [Fact]
-    public async Task ReconcileCoreTiersAsync_EmptyDatabase_PremiumAbsorbsProLimitsAndApiAccess()
+    public async Task ReconcileCoreTiersAsync_EmptyDatabase_StudioPlusHasUnlimitedArtistsAndApiAccess()
     {
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
-        Plan premium = _db.Plans.Single(p => p.Id == DataSeeder.PremiumPlanId);
-        premium.MaxArtists.Should().Be(10);
-        premium.MaxAppointmentsPerMonth.Should().Be(1000);
-        premium.MaxNotificationsPerMonth.Should().Be(2500);
-        premium.MaxStorageGb.Should().Be(50);
-        premium.MaxLocations.Should().BeNull();
-        premium.AllowApiAccess.Should().BeTrue();
-        premium.PrioritySupport.Should().BeFalse();
+        Plan studioPlus = _db.Plans.Single(p => p.Id == DataSeeder.StudioPlusPlanId);
+        studioPlus.Name.Should().Be("Studio Plus");
+        studioPlus.MaxArtists.Should().BeNull();
+        studioPlus.MaxAppointmentsPerMonth.Should().BeNull();
+        studioPlus.MaxNotificationsPerMonth.Should().Be(2500);
+        studioPlus.MaxStorageGb.Should().Be(100);
+        studioPlus.MaxLocations.Should().BeNull();
+        studioPlus.AllowApiAccess.Should().BeTrue();
+        studioPlus.AllowMarketingCampaigns.Should().BeTrue();
+        studioPlus.AllowBrandingRemoval.Should().BeTrue();
+        studioPlus.PrioritySupport.Should().BeFalse();
     }
 
+    // W2 (D3/D34): every limit and flag of the four tiers, and their EUR list prices in PlanPrice.
+    [Theory]
+    // tier, name, branding, api, campaigns, artists, appointments, notifications, storage GB
+    [InlineData("free", "Free", false, false, false, 1, 20, 50, 1)]
+    [InlineData("solo", "Solo", true, false, false, 1, null, 150, 10)]
+    [InlineData("studio", "Studio", true, false, true, 5, null, 600, 50)]
+    [InlineData("studioPlus", "Studio Plus", true, true, true, null, null, 2500, 100)]
+    public async Task ReconcileCoreTiersAsync_EmptyDatabase_SetsW2LimitsAndFlags(
+        string tier, string name, bool branding, bool api, bool campaigns,
+        int? artists, int? appointments, int notifications, int storage)
+    {
+        await DataSeeder.ReconcileCoreTiersAsync(_db);
+
+        Plan plan = _db.Plans.Single(p => p.Id == TierId(tier));
+        plan.Name.Should().Be(name);
+        plan.AllowBrandingRemoval.Should().Be(branding);
+        plan.AllowApiAccess.Should().Be(api);
+        plan.AllowMarketingCampaigns.Should().Be(campaigns);
+        plan.PrioritySupport.Should().BeFalse();
+        plan.MaxArtists.Should().Be(artists);
+        plan.MaxAppointmentsPerMonth.Should().Be(appointments);
+        plan.MaxNotificationsPerMonth.Should().Be(notifications);
+        plan.MaxStorageGb.Should().Be(storage);
+        plan.MaxLocations.Should().BeNull();
+        plan.YearlyDiscountPercent.Should().Be(tier == "free" ? 0 : 17); // display-only (F4)
+    }
+
+    [Theory]
+    [InlineData("solo", 22, 220)]
+    [InlineData("studio", 49, 490)]
+    [InlineData("studioPlus", 99, 990)]
+    public async Task ReconcileCoreTiersAsync_EmptyDatabase_PaidTiersGetEurListPrices(string tier, int monthly, int yearly)
+    {
+        await DataSeeder.ReconcileCoreTiersAsync(_db);
+
+        Guid id = TierId(tier);
+        _db.PlanPrices.Single(pp => pp.PlanId == id && pp.Interval == BillingInterval.Monthly).Price.Should().Be(monthly);
+        _db.PlanPrices.Single(pp => pp.PlanId == id && pp.Interval == BillingInterval.Yearly).Price.Should().Be(yearly);
+        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.FreePlanId).Price.Should().Be(0m);
+    }
+
+    // W2: a database still holding the pre-W2 catalogue (names Starter/Growth/Premium, old limits, unlinked prices)
+    // is renamed in place: same ids, new names, limits and prices, and subscriptions stay attached to their tier.
     [Fact]
-    public async Task ReconcileCoreTiersAsync_StaleStarterMissingMaxFields_BackfillsThem()
+    public async Task ReconcileCoreTiersAsync_OldCatalogue_RenamesInPlaceKeepsIdsAndSubscriptions()
+    {
+        _db.Plans.Add(new Plan { Id = DataSeeder.FreePlanId, Name = "Free", MaxArtists = 1, MaxAppointmentsPerMonth = 15, MaxStorageGb = 1 });
+        _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter", YearlyDiscountPercent = 17, MaxArtists = 1, MaxAppointmentsPerMonth = 40, MaxStorageGb = 2 });
+        _db.Plans.Add(new Plan { Id = DataSeeder.StudioPlanId, Name = "Growth", YearlyDiscountPercent = 17, MaxArtists = 3, MaxAppointmentsPerMonth = 150, MaxStorageGb = 10, AllowBrandingRemoval = true, AllowMarketingCampaigns = true });
+        _db.Plans.Add(new Plan { Id = DataSeeder.StudioPlusPlanId, Name = "Premium", YearlyDiscountPercent = 17, MaxArtists = 10, MaxAppointmentsPerMonth = 1000, MaxStorageGb = 50, AllowBrandingRemoval = true, AllowMarketingCampaigns = true, AllowApiAccess = true });
+        _db.PlanPrices.Add(new PlanPrice { PlanId = DataSeeder.FreePlanId, Interval = BillingInterval.Monthly, Price = 0m });
+        _db.PlanPrices.Add(new PlanPrice { PlanId = DataSeeder.SoloPlanId, Interval = BillingInterval.Monthly, Price = 29m });
+        _db.PlanPrices.Add(new PlanPrice { PlanId = DataSeeder.SoloPlanId, Interval = BillingInterval.Yearly, Price = 290m });
+        _db.PlanPrices.Add(new PlanPrice { PlanId = DataSeeder.StudioPlanId, Interval = BillingInterval.Monthly, Price = 59m });
+        _db.PlanPrices.Add(new PlanPrice { PlanId = DataSeeder.StudioPlanId, Interval = BillingInterval.Yearly, Price = 590m });
+        _db.PlanPrices.Add(new PlanPrice { PlanId = DataSeeder.StudioPlusPlanId, Interval = BillingInterval.Monthly, Price = 79m });
+        _db.PlanPrices.Add(new PlanPrice { PlanId = DataSeeder.StudioPlusPlanId, Interval = BillingInterval.Yearly, Price = 790m });
+        Guid studioId = Guid.NewGuid();
+        _db.Subscriptions.Add(new Subscription { Id = Guid.NewGuid(), StudioId = studioId, PlanId = DataSeeder.StudioPlanId, Status = SubscriptionStatus.Active });
+        await _db.SaveChangesAsync();
+
+        await DataSeeder.ReconcileCoreTiersAsync(_db);
+
+        _db.Plans.Should().HaveCount(4);
+        _db.PlanPrices.Should().HaveCount(7);
+        _db.Plans.Single(p => p.Id == DataSeeder.SoloPlanId).Name.Should().Be("Solo");
+        _db.Plans.Single(p => p.Id == DataSeeder.StudioPlanId).Name.Should().Be("Studio");
+        _db.Plans.Single(p => p.Id == DataSeeder.StudioPlusPlanId).Name.Should().Be("Studio Plus");
+        _db.Plans.Single(p => p.Id == DataSeeder.FreePlanId).MaxAppointmentsPerMonth.Should().Be(20);
+        _db.Plans.Single(p => p.Id == DataSeeder.StudioPlanId).MaxArtists.Should().Be(5);
+        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.StudioPlanId && pp.Interval == BillingInterval.Monthly).Price.Should().Be(49m);
+
+        Subscription subscription = _db.Subscriptions.Single(s => s.StudioId == studioId);
+        subscription.PlanId.Should().Be(DataSeeder.StudioPlanId);
+        _db.Plans.Single(p => p.Id == subscription.PlanId).Name.Should().Be("Studio");
+    }
+
+    private static Guid TierId(string tier) => tier switch
+    {
+        "free" => DataSeeder.FreePlanId,
+        "solo" => DataSeeder.SoloPlanId,
+        "studio" => DataSeeder.StudioPlanId,
+        "studioPlus" => DataSeeder.StudioPlusPlanId,
+        _ => throw new ArgumentOutOfRangeException(nameof(tier)),
+    };
+
+    [Fact]
+    public async Task ReconcileCoreTiersAsync_StaleSoloMissingMaxFields_BackfillsThem()
     {
         _db.Plans.Add(new Plan
         {
-            Id = DataSeeder.StarterPlanId,
+            Id = DataSeeder.SoloPlanId,
             Name = "Starter",
             YearlyDiscountPercent = 17,
             MaxArtists = null,
@@ -68,21 +157,22 @@ public class DataSeederPlanReconciliationTests
 
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
-        Plan starter = _db.Plans.Single(p => p.Id == DataSeeder.StarterPlanId);
-        starter.MaxArtists.Should().Be(1);
-        starter.MaxAppointmentsPerMonth.Should().Be(40);
-        starter.MaxNotificationsPerMonth.Should().Be(150);
-        starter.MaxStorageGb.Should().Be(2);
-        starter.MaxLocations.Should().BeNull();
+        Plan solo = _db.Plans.Single(p => p.Id == DataSeeder.SoloPlanId);
+        solo.Name.Should().Be("Solo");
+        solo.MaxArtists.Should().Be(1);
+        solo.MaxAppointmentsPerMonth.Should().BeNull();
+        solo.MaxNotificationsPerMonth.Should().Be(150);
+        solo.MaxStorageGb.Should().Be(10);
+        solo.MaxLocations.Should().BeNull();
     }
 
     [Fact]
     public async Task ReconcileCoreTiersAsync_ExistingPlanPriceDrift_CorrectsPrice()
     {
-        _db.Plans.Add(new Plan { Id = DataSeeder.StarterPlanId, Name = "Starter" });
+        _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
         _db.PlanPrices.Add(new PlanPrice
         {
-            PlanId = DataSeeder.StarterPlanId,
+            PlanId = DataSeeder.SoloPlanId,
             Interval = BillingInterval.Monthly,
             Price = 19m, // stale/drifted price
         });
@@ -90,17 +180,17 @@ public class DataSeederPlanReconciliationTests
 
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
-        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.StarterPlanId && pp.Interval == BillingInterval.Monthly)
-            .Price.Should().Be(29m);
+        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Monthly)
+            .Price.Should().Be(22m);
     }
 
     [Fact]
     public async Task ReconcileCoreTiersAsync_ExistingPlanPrice_DoesNotOverwriteStripePriceId()
     {
-        _db.Plans.Add(new Plan { Id = DataSeeder.StarterPlanId, Name = "Starter" });
+        _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
         _db.PlanPrices.Add(new PlanPrice
         {
-            PlanId = DataSeeder.StarterPlanId,
+            PlanId = DataSeeder.SoloPlanId,
             Interval = BillingInterval.Monthly,
             Price = 29m,
             StripePriceId = "price_real_stripe_id",
@@ -109,17 +199,17 @@ public class DataSeederPlanReconciliationTests
 
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
-        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.StarterPlanId && pp.Interval == BillingInterval.Monthly)
+        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Monthly)
             .StripePriceId.Should().Be("price_real_stripe_id");
     }
 
     [Fact]
     public async Task ReconcileCoreTiersAsync_ExistingYearlyPlanPrice_DoesNotOverwriteStripePriceId()
     {
-        _db.Plans.Add(new Plan { Id = DataSeeder.StarterPlanId, Name = "Starter" });
+        _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
         _db.PlanPrices.Add(new PlanPrice
         {
-            PlanId = DataSeeder.StarterPlanId,
+            PlanId = DataSeeder.SoloPlanId,
             Interval = BillingInterval.Yearly,
             Price = 290m,
             StripePriceId = "price_real_yearly_stripe_id",
@@ -128,7 +218,7 @@ public class DataSeederPlanReconciliationTests
 
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
-        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.StarterPlanId && pp.Interval == BillingInterval.Yearly)
+        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Yearly)
             .StripePriceId.Should().Be("price_real_yearly_stripe_id");
     }
 
@@ -163,7 +253,7 @@ public class DataSeederPlanReconciliationTests
 
         _db.Plans.Should().HaveCount(4);
         _db.PlanPrices.Should().HaveCount(7);
-        _db.Plans.Count(p => p.Id == DataSeeder.PremiumPlanId).Should().Be(1);
+        _db.Plans.Count(p => p.Id == DataSeeder.StudioPlusPlanId).Should().Be(1);
     }
 
     [Fact]
@@ -188,15 +278,15 @@ public class DataSeederPlanReconciliationTests
     [Fact]
     public async Task ReconcileCoreTiersAsync_LinkedPriceDrift_DoesNotOverwrite_LogsWarning()
     {
-        // Starter Monthly's code price is 29m — seed a linked row stored at a different
+        // Solo Monthly's code price is 22m (W2) — seed a linked row stored at a different
         // price (G4): the reconciler must not silently move revenue reporting out from
-        // under a price Stripe is actually charging.
-        _db.Plans.Add(new Plan { Id = DataSeeder.StarterPlanId, Name = "Starter" });
+        // under a price Stripe is actually charging. Production's pre-W2 29m is that case (F1).
+        _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
         _db.PlanPrices.Add(new PlanPrice
         {
-            PlanId = DataSeeder.StarterPlanId,
+            PlanId = DataSeeder.SoloPlanId,
             Interval = BillingInterval.Monthly,
-            Price = 35m,
+            Price = 29m,
             StripePriceId = "price_real_stripe_id",
         });
         await _db.SaveChangesAsync();
@@ -204,8 +294,8 @@ public class DataSeederPlanReconciliationTests
         CapturingLogger<DataSeederPlanReconciliationTests> logger = new();
         await DataSeeder.ReconcileCoreTiersAsync(_db, logger);
 
-        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.StarterPlanId && pp.Interval == BillingInterval.Monthly)
-            .Price.Should().Be(35m); // unchanged, not corrected to code's 29m
+        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Monthly)
+            .Price.Should().Be(29m); // unchanged, not corrected to code's 22m
         logger.Entries.Should().Contain(e =>
             e.Level == LogLevel.Warning && e.Message.Contains("linked to a Stripe price"));
     }

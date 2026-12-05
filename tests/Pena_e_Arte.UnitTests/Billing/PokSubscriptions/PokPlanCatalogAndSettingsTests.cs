@@ -51,9 +51,9 @@ public class PokPlanCatalogAndSettingsTests
     [Fact]
     public void Core_tiers_are_matched_by_the_seeded_plan_ids_not_by_name()
     {
-        PokPlanCatalog.SoloPlanId.Should().Be(DataSeeder.StarterPlanId);
-        PokPlanCatalog.StudioPlanId.Should().Be(DataSeeder.GrowthPlanId);
-        PokPlanCatalog.StudioPlusPlanId.Should().Be(DataSeeder.PremiumPlanId);
+        PokPlanCatalog.SoloPlanId.Should().Be(DataSeeder.SoloPlanId);
+        PokPlanCatalog.StudioPlanId.Should().Be(DataSeeder.StudioPlanId);
+        PokPlanCatalog.StudioPlusPlanId.Should().Be(DataSeeder.StudioPlusPlanId);
     }
 
     [Fact]
