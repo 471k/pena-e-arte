@@ -3,6 +3,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -15,6 +16,7 @@ public class AppointmentReminderJob(
     INotificationService notifications,
     AppDbContext db,
     IRealtimeNotifier realtime,
+    ISmsAllowance smsAllowance,
     ILogger<AppointmentReminderJob> logger)
 {
     public async Task SendReminderAsync(Guid appointmentId, string type, CancellationToken ct = default)
@@ -55,7 +57,10 @@ public class AppointmentReminderJob(
 
         List<NotificationLog> logs = [emailLog];
 
-        if (appointment.Client.Phone is not null)
+        if (appointment.Client.Phone is not null
+            && await smsAllowance.CheckOrFallBackAsync(new SmsFallback(
+                appointment.StudioId, "AppointmentReminder", AlreadyEmailed: true, appointment.Client.Email, subject, emailBody,
+                appointment.ClientId, NotificationRecipientType.Client, appointment.Id), ct))
         {
             string smsBody = $"Reminder: Your tattoo session is in {timeLabel} — {localDate.ToString("ddd dd MMM 'at' HH:mm", CultureInfo.InvariantCulture)}. Reply STOP to opt out.";
             bool smsSuccess = await TrySendSmsAsync(appointment, smsBody, ct);
@@ -65,6 +70,7 @@ public class AppointmentReminderJob(
         }
 
         await db.SaveChangesAsync(ct);
+        await smsAllowance.InvalidateSmsUsageAsync(appointment.StudioId, ct);
 
         string recipientName = $"{appointment.Client.FirstName} {appointment.Client.LastName}";
         foreach (NotificationLog log in logs)

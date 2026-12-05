@@ -25,7 +25,7 @@ public class SendDepositCapturedNotificationHandlerTests
             .Returns("<html>deposit</html>");
 
     private SendDepositCapturedNotificationHandler CreateSut() =>
-        new(_db, _emailRenderer, _notifications, _prefs, _realtime,
+        new(_db, _emailRenderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendDepositCapturedNotificationHandler>.Instance);
 
     private async Task<(Guid paymentId, Studio studio, Client client)> SeedData(

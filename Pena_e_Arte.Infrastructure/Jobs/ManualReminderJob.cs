@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -14,6 +16,7 @@ public class ManualReminderJob(
     INotificationService notifications,
     AppDbContext db,
     IRealtimeNotifier realtime,
+    ISmsAllowance smsAllowance,
     ILogger<ManualReminderJob> logger)
 {
     public async Task SendAsync(Guid manualReminderId, CancellationToken ct = default)
@@ -122,12 +125,46 @@ public class ManualReminderJob(
         Studio? studio = await db.Studios.FirstOrDefaultAsync(s => s.Id == reminder.StudioId, ct);
         string studioName = studio?.Name ?? "your studio";
 
-        string body = BuildBody(reminder, studioName, studio?.Timezone);
+        string message = BuildMessage(reminder, studioName, studio?.Timezone);
+        string body = $"{message} Reply STOP to opt out.";
 
         // Claimed and durably persisted before the send itself — if the process dies or the
         // post-send save below fails, the guard above prevents a retry from sending twice.
         reminder.SendAttemptedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+
+        // W3 (D7): this path only texts, so over the studio's SMS allowance the reminder goes by email instead when
+        // there's a client email; with none, nothing is sent and the reminder shows "SMS allowance used" (PlanLimit).
+        if (!await smsAllowance.CanSendAsync(reminder.StudioId, ct))
+        {
+            SmsFallbackResult fallback = await smsAllowance.FallBackAsync(new SmsFallback(
+                reminder.StudioId, "ManualReminder", AlreadyEmailed: false, reminder.Client?.Email,
+                $"Reminder from {studioName}", $"<p>{WebUtility.HtmlEncode(message)}</p>",
+                reminder.ClientId,
+                reminder.ClientId is not null ? NotificationRecipientType.Client : NotificationRecipientType.ExternalContact,
+                reminder.AppointmentId), ct);
+
+            reminder.Status = fallback.Outcome == SmsFallbackOutcome.SentByEmail
+                ? ManualReminderStatus.Sent
+                : ManualReminderStatus.Failed;
+            reminder.FailureReason = fallback.Outcome switch
+            {
+                SmsFallbackOutcome.SentByEmail => null,
+                SmsFallbackOutcome.EmailFailed => ManualReminderFailureReason.ProviderError,
+                _ => ManualReminderFailureReason.PlanLimit,
+            };
+            reminder.SentAt = reminder.SendAttemptedAt;
+            reminder.UpdatedAt = reminder.SendAttemptedAt.Value;
+            await db.SaveChangesAsync(ct);
+
+            if (fallback.Log is not null)
+                await realtime.NotifyStudioAsync(
+                    reminder.StudioId, "NotificationReceived", ToResponse(fallback.Log, reminder.RecipientName), ct);
+
+            logger.LogInformation("ManualReminderJob {ManualReminderId}: SMS allowance used, {Outcome}",
+                manualReminderId, fallback.Outcome);
+            return;
+        }
 
         bool success = await TrySendSmsAsync(reminder, body, ct);
 
@@ -151,6 +188,7 @@ public class ManualReminderJob(
         reminder.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync(ct);
+        await smsAllowance.InvalidateSmsUsageAsync(reminder.StudioId, ct);
 
         await realtime.NotifyStudioAsync(
             reminder.StudioId, "NotificationReceived",
@@ -164,21 +202,20 @@ public class ManualReminderJob(
         log.Id, log.RecipientId, recipientName, log.Channel.ToString(),
         log.Subject, log.Body, log.SentAt, log.IsSuccess, log.CreatedAt);
 
-    private static string BuildBody(ManualReminder reminder, string studioName, string? timezone)
+    private static string BuildMessage(ManualReminder reminder, string studioName, string? timezone)
     {
         // Appointment.Date is UTC; the client reads the studio's wall-clock time.
-        // Same "Reply STOP to opt out." disclosure AppointmentReminderJob's automatic SMS
-        // carries — required on every outbound SMS this app sends, not just automatic ones,
-        // regardless of whether the artist used the default template or wrote their own text.
-        string message = !string.IsNullOrWhiteSpace(reminder.Message)
+        // The caller adds the same "Reply STOP to opt out." disclosure AppointmentReminderJob's
+        // automatic SMS carries — required on every outbound SMS this app sends, not just automatic
+        // ones, regardless of whether the artist used the default template or wrote their own text.
+        // (An email sent in place of the SMS, W3, carries the message without it.)
+        return !string.IsNullOrWhiteSpace(reminder.Message)
             ? reminder.Message
             : reminder.Appointment is not null
                 ? $"Hi {reminder.RecipientName}, reminder from {studioName} — your appointment is " +
                   TimezoneUtils.ToStudioLocalForRules(reminder.Appointment.Date, timezone)
                       .ToString("ddd dd MMM 'at' HH:mm", CultureInfo.InvariantCulture) + "."
                 : $"Hi {reminder.RecipientName}, this is a reminder from {studioName}.";
-
-        return $"{message} Reply STOP to opt out.";
     }
 
     private async Task<bool> TrySendSmsAsync(ManualReminder reminder, string body, CancellationToken ct)

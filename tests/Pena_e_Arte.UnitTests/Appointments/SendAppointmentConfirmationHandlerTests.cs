@@ -29,7 +29,7 @@ public class SendAppointmentConfirmationHandlerTests
     }
 
     private SendAppointmentConfirmationHandler CreateSut() =>
-        new(_db, _emailRenderer, _notifications, _prefs, _realtime,
+        new(_db, _emailRenderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendAppointmentConfirmationHandler>.Instance);
 
     private async Task<(Guid appointmentId, Studio studio)> SeedData(bool showBranding, string? phone = null)

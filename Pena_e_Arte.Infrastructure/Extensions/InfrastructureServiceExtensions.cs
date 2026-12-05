@@ -244,6 +244,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<INotificationPreferenceService, NotificationPreferenceService>();
         services.AddScoped<ISubscriptionAccessService, SubscriptionAccessService>();
         services.AddScoped<IPlanLimitService, PlanLimitService>();
+        services.AddScoped<Pena_e_Arte.Application.Notifications.ISmsAllowance, SmsAllowance>();
         services.AddScoped<IManualReminderQuotaService, ManualReminderQuotaService>();
         services.AddSingleton<IEmailRenderer, EmailRenderer>();
         services.AddSingleton<IAppSettings, AppSettings>();

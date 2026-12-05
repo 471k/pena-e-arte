@@ -84,6 +84,8 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/ConductReports/ConductReportNotifier.cs"] = "conduct-report alert: category and studio name only",
         ["Pena_e_Arte.Application/Contact/Commands/SubmitContactRequestCommand.cs"] = "public contact form: the sender's own message to the platform",
         ["Pena_e_Arte.Application/Studios/Commands/SendStudioRegisteredNotificationCommand.cs"] = "admin notice of a new studio",
+        ["Pena_e_Arte.Infrastructure/Services/SmsAllowance.cs"] =
+            "W3 email-instead relay: sends only the subject and body a covered sender built (its case checks them), plus a fixed subject suffix",
         ["Pena_e_Arte.Application/Studios/StudioJoinInvites/InviteSoloArtistToJoinCommand.cs"] = "staff invite: studio name and link",
         ["Pena_e_Arte.Infrastructure/Jobs/SendArtistInviteJob.cs"] = "staff invite: studio name and link",
         ["Pena_e_Arte.Infrastructure/Jobs/ChatNotificationJob.cs"] = "fixed text (\"You have a new message\") and a link; no message content",
@@ -189,25 +191,25 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         {
             Task run = caseName switch
             {
-                "AppointmentCreated" => new SendAppointmentCreatedNotificationHandler(db, renderer, sent, prefs, realtime,
+                "AppointmentCreated" => new SendAppointmentCreatedNotificationHandler(db, renderer, sent, prefs, new UnlimitedSmsAllowance(), realtime,
                     NullLogger<SendAppointmentCreatedNotificationHandler>.Instance)
                     .Handle(new SendAppointmentCreatedNotificationCommand(s.AppointmentId), default),
-                "AppointmentConfirmed" => new SendAppointmentConfirmationHandler(db, renderer, sent, prefs, realtime,
+                "AppointmentConfirmed" => new SendAppointmentConfirmationHandler(db, renderer, sent, prefs, new UnlimitedSmsAllowance(), realtime,
                     NullLogger<SendAppointmentConfirmationHandler>.Instance)
                     .Handle(new SendAppointmentConfirmationCommand(s.AppointmentId), default),
                 "ArtistAssigned" => new SendAppointmentArtistAssignedNotificationHandler(db, renderer, sent, prefs, realtime,
                     NullLogger<SendAppointmentArtistAssignedNotificationHandler>.Instance)
                     .Handle(new SendAppointmentArtistAssignedNotificationCommand(s.AppointmentId), default),
-                "AppointmentCancelled" => new SendAppointmentCancellationHandler(db, sent, prefs, realtime, appSettings,
+                "AppointmentCancelled" => new SendAppointmentCancellationHandler(db, sent, prefs, new UnlimitedSmsAllowance(), realtime, appSettings,
                     NullLogger<SendAppointmentCancellationHandler>.Instance)
                     .Handle(new SendAppointmentCancellationCommand(s.AppointmentId, RefundedAmount: 50m), default),
-                "Aftercare" => new SendAftercareNotificationHandler(db, renderer, sent, prefs,
+                "Aftercare" => new SendAftercareNotificationHandler(db, renderer, sent, prefs, new UnlimitedSmsAllowance(),
                     NullLogger<SendAftercareNotificationHandler>.Instance)
                     .Handle(new SendAftercareNotificationCommand(s.AppointmentId), default),
-                "DepositCaptured" => new SendDepositCapturedNotificationHandler(db, renderer, sent, prefs, realtime,
+                "DepositCaptured" => new SendDepositCapturedNotificationHandler(db, renderer, sent, prefs, new UnlimitedSmsAllowance(), realtime,
                     NullLogger<SendDepositCapturedNotificationHandler>.Instance)
                     .Handle(new SendDepositCapturedNotificationCommand(s.CapturedPaymentId), default),
-                "PaymentRefunded" => new SendPaymentRefundedNotificationHandler(db, renderer, sent, prefs, realtime,
+                "PaymentRefunded" => new SendPaymentRefundedNotificationHandler(db, renderer, sent, prefs, new UnlimitedSmsAllowance(), realtime,
                     NullLogger<SendPaymentRefundedNotificationHandler>.Instance)
                     .Handle(new SendPaymentRefundedNotificationCommand(s.CapturedPaymentId, 50m), default),
                 "WaitlistSlotAvailable" => new SendWaitlistSlotAvailableNotificationHandler(db, sent, prefs, realtime,
@@ -220,9 +222,9 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
                     NullLogger<SendConsentFormSignedNotificationHandler>.Instance)
                     .Handle(new SendConsentFormSignedNotificationCommand(s.ConsentFormId), default),
                 "AppointmentReminder" => new AppointmentReminderJob(sent, db, realtime,
-                    NullLogger<AppointmentReminderJob>.Instance)
+                    new UnlimitedSmsAllowance(), NullLogger<AppointmentReminderJob>.Instance)
                     .SendReminderAsync(s.AppointmentId, "48h"),
-                "ManualReminder" => new ManualReminderJob(sent, db, realtime, NullLogger<ManualReminderJob>.Instance)
+                "ManualReminder" => new ManualReminderJob(sent, db, realtime, new UnlimitedSmsAllowance(), NullLogger<ManualReminderJob>.Instance)
                     .SendAsync(s.ManualReminderId),
                 "DepositHoldLost" => new DepositHoldLostNotificationJob(db, renderer, sent, prefs, realtime, appSettings,
                     NullLogger<DepositHoldLostNotificationJob>.Instance)

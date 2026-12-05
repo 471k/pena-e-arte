@@ -173,7 +173,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CurrentTenantService tenant = new();
         await using AppDbContext db = fixture.CreateDbContext(tenant);
         SendAppointmentCreatedNotificationHandler createdHandler = new(
-            db, _emailRenderer, _notifications, prefs, _realtime,
+            db, _emailRenderer, _notifications, prefs, new UnlimitedSmsAllowance(), _realtime,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SendAppointmentCreatedNotificationHandler>.Instance);
         _sender.Send(Arg.Any<SendAppointmentCreatedNotificationCommand>(), Arg.Any<CancellationToken>())
             .Returns(ci => createdHandler.Handle(ci.Arg<SendAppointmentCreatedNotificationCommand>(), default));

@@ -172,7 +172,7 @@ public class NotificationDispatchTests
 
         await using AppDbContext db = fixture.CreateDbContext(studioId);
         await new SendAppointmentCreatedNotificationHandler(
-            db, _renderer, _notifications, _prefs, _realtime,
+            db, _renderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendAppointmentCreatedNotificationHandler>.Instance)
             .Handle(new SendAppointmentCreatedNotificationCommand(appointmentId), default);
 
@@ -196,7 +196,7 @@ public class NotificationDispatchTests
 
         await using AppDbContext db = fixture.CreateDbContext(studioId);
         await new SendAppointmentCreatedNotificationHandler(
-            db, _renderer, _notifications, _prefs, _realtime,
+            db, _renderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendAppointmentCreatedNotificationHandler>.Instance)
             .Handle(new SendAppointmentCreatedNotificationCommand(appointmentId), default);
 
@@ -302,7 +302,7 @@ public class NotificationDispatchTests
 
         await using AppDbContext db = fixture.CreateDbContext(studioId);
         await new SendDepositCapturedNotificationHandler(
-            db, _renderer, _notifications, _prefs, _realtime,
+            db, _renderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendDepositCapturedNotificationHandler>.Instance)
             .Handle(new SendDepositCapturedNotificationCommand(paymentId), default);
 
@@ -325,7 +325,7 @@ public class NotificationDispatchTests
 
         await using AppDbContext db = fixture.CreateDbContext(studioId);
         await new SendPaymentRefundedNotificationHandler(
-            db, _renderer, _notifications, _prefs, _realtime,
+            db, _renderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendPaymentRefundedNotificationHandler>.Instance)
             .Handle(new SendPaymentRefundedNotificationCommand(paymentId), default);
 
@@ -368,7 +368,7 @@ public class NotificationDispatchTests
 
         await using AppDbContext db = fixture.CreateDbContext(studioId);
         await new SendDepositCapturedNotificationHandler(
-            db, _renderer, _notifications, _prefs, _realtime,
+            db, _renderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendDepositCapturedNotificationHandler>.Instance)
             .Handle(new SendDepositCapturedNotificationCommand(bogusId), default);
 

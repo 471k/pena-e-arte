@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Notifications.Queries;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -20,6 +21,7 @@ public class SendPaymentRefundedNotificationHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     INotificationPreferenceService prefs,
+    ISmsAllowance smsAllowance,
     IRealtimeNotifier realtime,
     ILogger<SendPaymentRefundedNotificationHandler> logger)
     : IRequestHandler<SendPaymentRefundedNotificationCommand, Unit>
@@ -107,7 +109,10 @@ public class SendPaymentRefundedNotificationHandler(
         }
 
         // SMS to client
-        if (smsEnabled && payment.Client.Phone is not null)
+        if (smsEnabled && payment.Client.Phone is not null
+            && await smsAllowance.CheckOrFallBackAsync(new SmsFallback(
+                studio.Id, "PaymentRefunded", AlreadyEmailed: emailEnabled, payment.Client.Email, emailSubject, emailBody,
+                payment.ClientId, NotificationRecipientType.Client, payment.AppointmentId), ct))
         {
             string smsBody =
                 $"Hi {payment.Client.FirstName}, a refund of {amountFormatted} " +
@@ -138,6 +143,7 @@ public class SendPaymentRefundedNotificationHandler(
                 IsSuccess = smsSuccess,
             });
             await db.SaveChangesAsync(ct);
+            await smsAllowance.InvalidateSmsUsageAsync(studio.Id, ct);
         }
 
         if (emailLog is not null)

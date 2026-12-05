@@ -36,7 +36,7 @@ public class AppointmentCommunicationIntegrationTests(DatabaseFixture fixture)
 
         await using (AppDbContext db = fixture.CreateDbContext(s.StudioId))
         {
-            await new SendAftercareNotificationHandler(db, Substitute.For<IEmailRenderer>(), notifications, prefs,
+            await new SendAftercareNotificationHandler(db, Substitute.For<IEmailRenderer>(), notifications, prefs, new UnlimitedSmsAllowance(),
                     NullLogger<SendAftercareNotificationHandler>.Instance)
                 .Handle(new SendAftercareNotificationCommand(s.AppointmentId), default);
         }
