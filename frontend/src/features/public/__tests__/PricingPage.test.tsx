@@ -563,4 +563,17 @@ describe("PricingPage: trial length from the catalogue (W2 trialDays)", () => {
     expect(includes).toMatch(/For 14 days/);
     expect(ends).toMatch(/The trial lasts 14 days\./);
   });
+
+  it("with W2's exact live names (Free / Solo / Studio / Studio Plus), the 'Best for most studios' chip is on Studio only", () => {
+    loaded(withTrial(14));
+    renderPage();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(
+      expect.arrayContaining(["Solo", "Studio", "Studio Plus"]),
+    );
+    expect(screen.getAllByText("Best for most studios")).toHaveLength(1);
+    expect(within(card("Studio")).getByText("Best for most studios")).toBeInTheDocument();
+    for (const other of ["Solo", "Studio Plus"]) {
+      expect(within(card(other)).queryByText("Best for most studios")).not.toBeInTheDocument();
+    }
+  });
 });
