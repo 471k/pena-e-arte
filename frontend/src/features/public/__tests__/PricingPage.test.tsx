@@ -225,14 +225,14 @@ describe("PricingPage: layout and billing switch (LP2 phase 1)", () => {
         .filter((li) => li.querySelector('[aria-label="Included"], [aria-label="Not included"]'))
         .map((li) => [li.textContent, li.querySelector("[aria-label]")!.getAttribute("aria-label")]);
     expect(rowsOf("Solo")).toEqual([
-      ["TattooOS branding removed", "Not included"],
+      ["No TattooOS branding", "Not included"],
       ["Email campaigns", "Not included"],
       ["API and webhooks", "Not included"],
       ["File storage: 5 GB", "Included"],
       ["Locations: Unlimited", "Included"],
     ]);
     expect(rowsOf("Studio Plus")).toEqual([
-      ["TattooOS branding removed", "Included"],
+      ["No TattooOS branding", "Included"],
       ["Email campaigns", "Included"],
       ["API and webhooks", "Included"],
       ["File storage: 100 GB", "Included"],
@@ -263,23 +263,23 @@ describe("PricingPage: layout and billing switch (LP2 phase 1)", () => {
   it("shows the Free plan as one line with its limits from the API", () => {
     loaded(ALL_PLANS);
     renderPage();
-    expect(screen.getByText("Or stay on Free: 1 artist, 20 appointments a month")).toBeInTheDocument();
+    expect(screen.getByText("Not ready? Stay on Free: 1 artist, 20 appointments a month")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2, name: "Free" })).not.toBeInTheDocument();
   });
 
   it("hides the Free line when there is no zero-price plan", () => {
     loaded([SOLO, STUDIO, STUDIO_PLUS]);
     renderPage();
-    expect(screen.queryByText(/or stay on free/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/stay on free/i)).not.toBeInTheDocument();
   });
 
   it("has the trial card on top, with its CTA to /register", () => {
     loaded(ALL_PLANS);
     renderPage();
-    const trial = card("Free for 14 days, no card needed");
-    expect(within(trial).getByRole("link", { name: "Start free trial" })).toHaveAttribute("href", "/register");
+    const trial = card("14 days free. No card needed.");
+    expect(within(trial).getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
     const h2s = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(h2s[0]).toBe("Free for 14 days, no card needed");
+    expect(h2s[0]).toBe("14 days free. No card needed.");
   });
 
   it("links the small print's refund rule to the Terms", () => {
@@ -368,7 +368,7 @@ describe("PricingPage: trial card and pop-ups (LP2 phase 2)", () => {
     const dialog = await screen.findByRole("dialog", { name: "What happens after the trial" });
     const text = dialog.textContent ?? "";
     expect(text).toMatch(/14 days/);
-    expect(text).toMatch(/move to the Free plan and nothing is billed/);
+    expect(text).toMatch(/move to the Free plan\. Nothing is billed\./);
     expect(text).toMatch(/clients, bookings and files stay/);
     expect(text).toMatch(/from Billing/);
     expect(text).not.toMatch(/card|charg/i);
@@ -510,7 +510,7 @@ describe("PricingPage: launch-offer countdown (LP2 phase 5)", () => {
     renderPage();
     expect(
       screen.getByText(
-        "After 15 January 2027, the standard price applies. Studios that subscribed during the offer are told at least one month before their price changes.",
+        "After 15 January 2027, the standard price applies. If you subscribed during the offer, you'll hear from us at least one month before your price changes.",
       ),
     ).toBeInTheDocument();
   });
@@ -526,7 +526,7 @@ describe("PricingPage: trial length from the catalogue (W2 trialDays)", () => {
   async function trialTexts(): Promise<string[]> {
     const user = userEvent.setup();
     const texts: string[] = [
-      screen.getByRole("heading", { level: 2, name: /^Free for \d+ days/ }).textContent ?? "",
+      screen.getByRole("heading", { level: 2, name: /^\d+ days free\./ }).textContent ?? "",
       screen.getByText(/-day trial needs no card/).textContent ?? "",
     ];
     for (const name of ["What's in the trial", "What happens after the trial"]) {
@@ -541,9 +541,9 @@ describe("PricingPage: trial length from the catalogue (W2 trialDays)", () => {
     loaded(withTrial(21));
     renderPage();
     const [title, smallPrint, includes, ends] = await trialTexts();
-    expect(title).toBe("Free for 21 days, no card needed");
+    expect(title).toBe("21 days free. No card needed.");
     expect(smallPrint).toBe("The 21-day trial needs no card and charges nothing.");
-    expect(includes).toMatch(/For 21 days your studio can use everything/);
+    expect(includes).toMatch(/For 21 days, your studio gets all of it:/);
     expect(ends).toMatch(/The trial lasts 21 days\./);
     expect([title, smallPrint, includes, ends].join(" ")).not.toMatch(/\b14\b/);
   });
@@ -558,7 +558,7 @@ describe("PricingPage: trial length from the catalogue (W2 trialDays)", () => {
     loaded(withTrial(days));
     renderPage();
     const [title, smallPrint, includes, ends] = await trialTexts();
-    expect(title).toBe("Free for 14 days, no card needed");
+    expect(title).toBe("14 days free. No card needed.");
     expect(smallPrint).toBe("The 14-day trial needs no card and charges nothing.");
     expect(includes).toMatch(/For 14 days/);
     expect(ends).toMatch(/The trial lasts 14 days\./);
@@ -574,6 +574,136 @@ describe("PricingPage: trial length from the catalogue (W2 trialDays)", () => {
     expect(within(card("Studio")).getByText("Best for most studios")).toBeInTheDocument();
     for (const other of ["Solo", "Studio Plus"]) {
       expect(within(card(other)).queryByText("Best for most studios")).not.toBeInTheDocument();
+    }
+  });
+});
+
+describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => {
+  beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
+  afterEach(cleanup);
+
+  const LIVE_OFFER = { percentOff: 80, endsAtUtc: "2099-01-31T22:30:00Z", prices: [{ interval: "Monthly", price: 333 }] };
+  const TRIAL_TITLE = "14 days free. No card needed.";
+  const HIGHLIGHT = "Get your bookings out of the DMs";
+  const PRICE_LINE = "Nothing to pay today. When the trial ends, you move to the Free plan until you choose a paid one.";
+
+  async function showPeriod(period: "Monthly" | "Annual") {
+    if (period === "Annual") await userEvent.setup().click(screen.getByRole("radio", { name: /annual/i }));
+  }
+
+  it("renders marketing's headline, sub-line, trial text and button", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Start free. Pay when your studio grows.");
+    expect(
+      screen.getByText("Try every feature free, then choose what fits. We take no cut of your bookings: clients pay your studio directly."),
+    ).toBeInTheDocument();
+    const trial = card(TRIAL_TITLE);
+    expect(
+      within(trial).getByText("Set up your studio and use every feature for the whole trial. We don't ask for a card, and we don't charge you."),
+    ).toBeInTheDocument();
+    expect(within(trial).getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
+  });
+
+  it("'What's in the trial' has marketing's intro and six points", async () => {
+    const user = userEvent.setup();
+    loaded(ALL_PLANS);
+    renderPage();
+    await user.click(screen.getByRole("button", { name: "What's in the trial" }));
+    const dialog = await screen.findByRole("dialog", { name: "What's in the trial" });
+    expect(within(dialog).getByText("For 14 days, your studio gets all of it:")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Online booking, with deposits you set",
+      "Digital consent and intake forms",
+      "Design approvals with your clients",
+      "Client profiles and tattoo history",
+      "Automatic email and SMS reminders",
+      "Studio and artist pages, plus a booking widget for your own site",
+    ]);
+  });
+
+  it("'What happens after the trial' has marketing's four points", async () => {
+    const user = userEvent.setup();
+    loaded(ALL_PLANS);
+    renderPage();
+    await user.click(screen.getAllByRole("button", { name: "What happens after the trial" })[0]);
+    const dialog = await screen.findByRole("dialog", { name: "What happens after the trial" });
+    expect(within(dialog).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "You start without giving any payment details.",
+      "When it ends, you move to the Free plan. Nothing is billed.",
+      "Your clients, bookings and files stay put.",
+      "Pick a paid plan any time from Billing in the app.",
+    ]);
+  });
+
+  it.each(["Monthly", "Annual"] as const)("P8 sits directly under the trial title on %s", async (period) => {
+    loaded(ALL_PLANS);
+    renderPage();
+    await showPeriod(period);
+    const title = screen.getByRole("heading", { level: 2, name: TRIAL_TITLE });
+    expect(title.nextElementSibling).toHaveTextContent(HIGHLIGHT);
+    // The card's highlight colour is the link token (no new colour, no raw palette class).
+    expect(title.nextElementSibling).toHaveClass("text-link");
+  });
+
+  it.each(["Monthly", "Annual"] as const)("P16 sits in the trial card above its button on %s", async (period) => {
+    loaded(ALL_PLANS);
+    renderPage();
+    await showPeriod(period);
+    const trial = card(TRIAL_TITLE);
+    const line = within(trial).getByText(PRICE_LINE);
+    const button = within(trial).getByRole("link", { name: "Start your free trial" });
+    expect(line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("with a live offer, P16 sits below the offer strip and its countdown, still above the button", () => {
+    loaded([FREE, { ...SOLO, offer: LIVE_OFFER }, STUDIO]);
+    renderPage();
+    const trial = card(TRIAL_TITLE);
+    const strip = within(trial).getByText(/Launch offer: 80% off/);
+    expect(strip).toHaveTextContent(/Ends in/);
+    const line = within(trial).getByText(PRICE_LINE);
+    const button = within(trial).getByRole("link", { name: "Start your free trial" });
+    expect(strip.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("without an offer, P16 is still there", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(screen.queryByText(/launch offer/i)).not.toBeInTheDocument();
+    expect(within(card(TRIAL_TITLE)).getByText(PRICE_LINE)).toBeInTheDocument();
+  });
+
+  it("P16 and P23 never say card or charge", async () => {
+    const user = userEvent.setup();
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(within(card(TRIAL_TITLE)).getByText(PRICE_LINE).textContent).not.toMatch(/card|charg/i);
+    await user.click(screen.getAllByRole("button", { name: "What happens after the trial" })[0]);
+    const dialog = await screen.findByRole("dialog", { name: "What happens after the trial" });
+    expect(dialog.textContent).not.toMatch(/card|charg/i);
+  });
+
+  it("shows a tagline under each paid plan's name, matched by the live name", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    for (const [name, tagline] of [
+      ["Solo", "For artists working on their own"],
+      ["Studio", "For a small team of artists"],
+      ["Studio Plus", "For larger, busier studios"],
+    ]) {
+      expect(within(card(name)).getByText(tagline)).toBeInTheDocument();
+    }
+  });
+
+  it("shows no tagline on a plan name it doesn't know (nor on a name that is an Object property)", () => {
+    loaded([FREE, { ...SOLO, name: "Pro" }, { ...STUDIO, name: "constructor" }]);
+    renderPage();
+    for (const name of ["Pro", "constructor"]) {
+      const c = card(name);
+      expect(within(c).queryByText(/^For /)).not.toBeInTheDocument();
+      expect(c.querySelector("h2 + p, div + p.text-muted-foreground")).toBeNull();
     }
   });
 });

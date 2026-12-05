@@ -1,5 +1,6 @@
-// Every string on the public pricing page (`/pricing`), LP2 (2026-12-04). None of it is final copy:
-// marketing supplies the real lines. No price, plan name or limit is typed here: those come from the API
+// Every string on the public pricing page (`/pricing`), LP2 (2026-12-04). The lines marked "marketing" are
+// marketing's copy (engineering handoff, 2026-12-05: P1, P2, P7, P8, P9, P16, P17, P19, P20, P23, P25, P38, P44, P46);
+// those still marked TODO(marketing) are placeholders marketing kept. No price, plan name or limit is typed here: those come from the API
 // (GET /public/plans). The trial length comes from the API too (`trialDays`, since W2), with TRIAL_DAYS as the
 // fallback; the one deliberate exception is the plan that gets the "best for most studios" chip (assumption A2,
 // a single constant).
@@ -12,11 +13,11 @@ export const TRIAL_DAYS: number = 14;
 /** Assumption A2: the plan named exactly this gets the chip. No such plan in the API, no chip. */
 export const RECOMMENDED_PLAN_NAME: string = "Studio";
 
-// TODO(marketing): placeholder
-export const PRICING_HEADLINE: string = "Simple pricing for tattoo studios";
-// TODO(marketing): placeholder
+// P1 (marketing)
+export const PRICING_HEADLINE: string = "Start free. Pay when your studio grows.";
+// P2 (marketing)
 export const PRICING_SUBLINE: string =
-  "Try everything free, then pick the plan that fits your studio. No commission on your bookings: clients pay the studio, not TattooOS.";
+  "Try every feature free, then choose what fits. We take no cut of your bookings: clients pay your studio directly.";
 
 // TODO(marketing): placeholder
 export const BILLING_SWITCH_LABEL: string = "Billing period";
@@ -33,15 +34,21 @@ export function planSavingBadge(percent: number): string {
   return `Save ${percent}%`;
 }
 
-// TODO(marketing): placeholder
+// P7 (marketing)
 export function trialTitle(days: number): string {
-  return `Free for ${days} days, no card needed`;
+  return `${days} days free. No card needed.`;
 }
-// TODO(marketing): placeholder
+// P8 (marketing): the highlight line directly under the trial title.
+export const TRIAL_HIGHLIGHT: string = "Get your bookings out of the DMs";
+// P9 (marketing)
 export const TRIAL_TEXT: string =
-  "Register your studio and use every feature for the whole trial. Nothing is charged, and no card is asked for.";
-// TODO(marketing): placeholder
-export const TRIAL_CTA: string = "Start free trial";
+  "Set up your studio and use every feature for the whole trial. We don't ask for a card, and we don't charge you.";
+// P16 (marketing): the price line in the trial card's right half, above the button (below the offer strip and its
+// countdown while an offer runs). Never says "card" or "charge" (a test pins it).
+export const TRIAL_PRICE_LINE: string =
+  "Nothing to pay today. When the trial ends, you move to the Free plan until you choose a paid one.";
+// P17 (marketing)
+export const TRIAL_CTA: string = "Start your free trial";
 // TODO(marketing): placeholder
 export const TRIAL_CHIPS_LABEL: string = "Included in the trial";
 // TODO(marketing): placeholder (features the product has today, as on /features)
@@ -54,10 +61,18 @@ export const TRIAL_CHIPS: ReadonlyArray<string> = [
   "Client profiles",
 ];
 
-// TODO(marketing): placeholder
+// P44 (marketing)
 export function freeLine(artists: string, appointments: string): string {
-  return `Or stay on Free: ${artists}, ${appointments}`;
+  return `Not ready? Stay on Free: ${artists}, ${appointments}`;
 }
+
+// P25 (marketing): the tagline under each paid plan's name, matched by the live plan name like
+// RECOMMENDED_PLAN_NAME (W2's names). A plan with no entry shows no tagline.
+export const PLAN_TAGLINES: Readonly<Record<string, string>> = {
+  "Solo": "For artists working on their own",
+  "Studio": "For a small team of artists",
+  "Studio Plus": "For larger, busier studios",
+};
 
 // TODO(marketing): placeholder
 export const RECOMMENDED_CHIP: string = "Best for most studios";
@@ -100,8 +115,8 @@ export const INCLUDED_HEADING: string = "Included in plan";
 export const INCLUDED_YES: string = "Included";
 // TODO(marketing): placeholder
 export const INCLUDED_NO: string = "Not included";
-// TODO(marketing): placeholder
-export const ROW_BRANDING: string = "TattooOS branding removed";
+// P38 (marketing)
+export const ROW_BRANDING: string = "No TattooOS branding";
 // TODO(marketing): placeholder
 export const ROW_CAMPAIGNS: string = "Email campaigns";
 // TODO(marketing): placeholder
@@ -138,13 +153,13 @@ export const SMALL_PRINT_VAT: string | null = null;
 export const TRIAL_INCLUDES_TRIGGER: string = "What's in the trial";
 // TODO(marketing): placeholder
 export const TRIAL_INCLUDES_TITLE: string = "What's in the trial";
-// TODO(marketing): placeholder
+// P19 (marketing)
 export function trialIncludesIntro(days: number): string {
-  return `For ${days} days your studio can use everything TattooOS does today:`;
+  return `For ${days} days, your studio gets all of it:`;
 }
-// TODO(marketing): placeholder (features the product has today, as on /features)
+// P20 (marketing; features the product has today, as on /features)
 export const TRIAL_INCLUDES_POINTS: ReadonlyArray<string> = [
-  "Online booking, with deposits set your way",
+  "Online booking, with deposits you set",
   "Digital consent and intake forms",
   "Design approvals with your clients",
   "Client profiles and tattoo history",
@@ -159,13 +174,13 @@ export const TRIAL_ENDS_TITLE: string = "What happens after the trial";
 export function trialEndsIntro(days: number): string {
   return `The trial lasts ${days} days.`;
 }
-// TODO(marketing): placeholder. D11 / D12. Says "no card" without the words card or charge, so nothing here can be
-// read as a charge coming (a test pins that the dialog never says "card" or "charge").
+// P23 (marketing). D11 / D12. Says "no card" without the words card or charge, so nothing here can be read as a
+// charge coming (a test pins that the dialog never says "card" or "charge").
 export const TRIAL_ENDS_POINTS: ReadonlyArray<string> = [
-  "You start it without giving any payment details.",
-  "When it ends, you move to the Free plan and nothing is billed.",
-  "Your clients, bookings and files stay where they are.",
-  "Choose a paid plan any time from Billing inside the app.",
+  "You start without giving any payment details.",
+  "When it ends, you move to the Free plan. Nothing is billed.",
+  "Your clients, bookings and files stay put.",
+  "Pick a paid plan any time from Billing in the app.",
 ];
 
 // ── Phase 3: the launch offer (dormant until the API sends `offer`) ──
@@ -183,11 +198,11 @@ export function offerCountdown(timeLeft: string): string {
 export function offerBadge(percentOff: number): string {
   return `-${percentOff}%`;
 }
-// TODO(marketing): placeholder wording of the rule Phi set on 4 Dec 21:28 (F2, Q6): after the offer the standard
-// price applies, with at least one month's notice to studios that subscribed during it. Marketing writes the final
-// words; shown only while the offer shows. `lastDay` is the same date as the strip's, so the two never disagree.
+// P46 (marketing): the rule Phi set on 4 Dec 21:28 (F2, Q6): after the offer the standard price applies, with at
+// least one month's notice to studios that subscribed during it. Shown only while the offer shows. `lastDay` is the
+// same date as the strip's, so the two never disagree.
 export function offerAfterEnd(lastDay: string): string {
-  return `After ${lastDay}, the standard price applies. Studios that subscribed during the offer are told at least one month before their price changes.`;
+  return `After ${lastDay}, the standard price applies. If you subscribed during the offer, you'll hear from us at least one month before your price changes.`;
 }
 // TODO(marketing): placeholder (visually hidden context for a struck price)
 export const PRICE_WAS: string = "was";

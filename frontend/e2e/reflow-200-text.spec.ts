@@ -158,3 +158,63 @@ for (const period of ["Monthly", "Annual"] as const) {
       { message: "the page scrolls sideways" }).toBeLessThanOrEqual(0);
   });
 }
+
+// LP2 copy (2026-12-05): marketing's new lines on /pricing must wrap at 320px and 200% text, with and without the
+// launch-offer strip: nothing in the trial card (the P8 highlight, the P16 price line, the strip) runs past the screen,
+// and each P25 tagline wraps inside its own plan card. The plan cards themselves are wider than the screen at this size
+// before this change (the price, e.g. "ALL 2,000" in text-3xl, can't break): an LP2 follow-up, not pinned here.
+for (const withOffer of [false, true]) {
+  test(`/pricing at 320px and 200% text${withOffer ? ", with an offer" : ""}: the trial card and the taglines wrap`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+    });
+    await mockApiFallback(page);
+    const ends = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const plans = PRICING_PLANS.map((p) => (withOffer && p.name !== "Free"
+      ? { ...p, offer: { percentOff: 20, endsAtUtc: ends, prices: p.prices.map((x) => ({ ...x, price: x.price * 0.8 })) } }
+      : p));
+    await page.route("**/api/v1/public/plans", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(plans) }));
+    await page.goto("/pricing");
+    await expect(page.getByText("Get your bookings out of the DMs")).toBeVisible();
+    await expect(page.getByText("For larger, busier studios")).toBeVisible();
+    if (withOffer) await expect(page.getByText(/Launch offer: 20% off/)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const past: string[] = [];
+      const linesOf = (root: Element) => {
+        const rects: { text: string; right: number }[] = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of Array.from(range.getClientRects())) rects.push({ text: (n.textContent ?? "").trim().slice(0, 30), right: r.right });
+        }
+        return rects;
+      };
+      const trial = document.getElementById("pricing-trial-title")!.closest("section")!;
+      if (trial.getBoundingClientRect().right > vw + 0.5) past.push("the trial card");
+      for (const l of linesOf(trial)) if (l.right > vw + 0.5) past.push(`trial card text "${l.text}"`);
+      // A tagline must be able to fit the width its card would have if the card fitted the screen's column (main's
+      // content box minus the card's padding and border), so it never widens its card, whatever the price does.
+      const main = document.querySelector("main")!;
+      const ms = getComputedStyle(main);
+      const column = main.clientWidth - parseFloat(ms.paddingLeft) - parseFloat(ms.paddingRight);
+      for (const tagline of ["For artists working on their own", "For a small team of artists", "For larger, busier studios"]) {
+        const el = Array.from(document.querySelectorAll("main p")).find((p) => p.textContent === tagline)!;
+        const cs = getComputedStyle(el.closest("section")!);
+        const room = column - ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+          .reduce((sum, k) => sum + parseFloat(cs.getPropertyValue(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))), 0);
+        // Its narrowest possible width (min-content: the longest word when it wraps, the whole line when it can't).
+        const before = el.style.width;
+        el.style.width = "min-content";
+        const narrowest = el.getBoundingClientRect().width;
+        el.style.width = before;
+        if (narrowest > room + 0.5) past.push(`tagline "${tagline}" can't get narrower than ${Math.round(narrowest)} > ${Math.round(room)}`);
+      }
+      return past;
+    }), { message: "a new line runs past its box or the screen" }).toEqual([]);
+  });
+}

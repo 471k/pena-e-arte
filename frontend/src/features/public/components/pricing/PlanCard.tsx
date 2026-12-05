@@ -7,6 +7,7 @@ import { PlanPrice } from "./PlanPrice";
 import { IncludedList } from "./IncludedList";
 import { offerPriceFor, yearlySavingPercent, type BillingPeriod } from "./pricingPlans";
 import {
+  PLAN_TAGLINES,
   RECOMMENDED_CHIP,
   RECOMMENDED_PLAN_NAME,
   appointmentsLine,
@@ -30,6 +31,8 @@ export function PlanCard({ plan, period, now }: PlanCardProps) {
   const headingId = useId();
   const includedId = useId();
   const recommended = plan.name === RECOMMENDED_PLAN_NAME;
+  // P25: matched by the live name; own keys only, so a plan called e.g. "constructor" gets no tagline.
+  const tagline = Object.hasOwn(PLAN_TAGLINES, plan.name) ? PLAN_TAGLINES[plan.name] : null;
   // The offer badge wins over the yearly-saving badge: one badge per button.
   const offerShown = plan.offer && offerPriceFor(plan, period, now) !== null ? plan.offer.percentOff : null;
   const saving = period === "Yearly" ? yearlySavingPercent(plan) : null;
@@ -53,6 +56,7 @@ export function PlanCard({ plan, period, now }: PlanCardProps) {
           </span>
         )}
       </div>
+      {tagline && <p className="mt-1 text-sm text-muted-foreground">{tagline}</p>}
 
       <PlanPrice plan={plan} period={period} now={now} />
 
