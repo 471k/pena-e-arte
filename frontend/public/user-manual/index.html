@@ -1826,7 +1826,7 @@ ol.steps li { margin: 6px 0; }
 <li>If the client attached reference images when booking, click any thumbnail to open the full-size photo in a new tab.</li>
 <li>Download the <span class="step-title">.ics calendar file</span> if you want it in your own calendar app.</li>
 <li>Depending on status: <span class="step-title">Confirm</span> (from Requested), <span class="step-title">Mark as complete</span> (from Confirmed), <span class="step-title">Charge deposit</span> (owner only, if pending), <span class="step-title">Mark no-show</span> (a confirmation first shows what it will do to the deposit, with the amount, and it can't be undone), or <span class="step-title">Cancel</span>. A Requested booking shows <span class="step-title">Decline request</span> instead of Cancel: the client is told you can't take the request. Either way the client gets an email naming your studio, your phone number and a "Book another time" link (replies reach your studio email), plus a text message if they gave a phone number, and any deposit is refunded in full.</li>
-<li>Click <span class="step-title">Send Reminder</span> to text the client now or schedule it for later (the <span class="step-title">Send at</span> time is studio time, with the studio's time zone named on the field) — separate from the studio's automatic 48h/24h reminders. The dialog's history shows each reminder's status; a <span class="step-title">Failed</span> one says why (the client opted out of SMS, the studio reached its monthly notification limit, or the SMS provider couldn't deliver it), and the list updates on its own when a scheduled reminder goes out.</li>
+<li>Click <span class="step-title">Send Reminder</span> to text the client now or schedule it for later (the <span class="step-title">Send at</span> time is studio time, with the studio's time zone named on the field) — separate from the studio's automatic 48h/24h reminders. The dialog's history shows each reminder's status; a <span class="step-title">Failed</span> one says why (the client opted out of SMS, the month's SMS allowance was used up and there was no email address to send it to instead, or the SMS provider couldn't deliver it). Once the plan's SMS for the month are used, a reminder to a client goes by email instead, its subject ending "(SMS allowance used)", and the list updates on its own when a scheduled reminder goes out.</li>
 <li>Click <span class="step-title">Message [client name]</span> to start or continue a real-time chat thread with the client, if they have a linked login.</li>
 <li>Click <span class="step-title">Reschedule</span> to move it. The dialog first checks whether the appointment can still be moved (a completed, cancelled or no-show appointment can't) and says so before you pick a time. <span class="step-title">Open times</span> lists the artist's free times for the chosen duration; choose one or type a time. The availability check ignores the appointment's own current time, so moving it by an hour works even if the times overlap. The new time has to be within the studio's and the artist's hours and not on a closure or day off, for staff too. The client is not told automatically, so let them know. The new date and time are studio time, with the studio's time zone named on the field; a skipped time can't be picked and a repeated one uses the first.</li>
 </ol>
@@ -2319,6 +2319,7 @@ ol.steps li { margin: 6px 0; }
 <li>Each group shows its three soonest items. <span class="step-title">Show more</span> reveals a few more; if there are more still, the group says how many and links to the schedule or Payments.</li>
 <li>When nothing needs you, the panel says "Nothing needs you right now". That's the good state.</li>
 </ul>
+<div class="callout callout-tip"><strong>Over the Free plan's bookings:</strong> once more than 20 booking requests come in during a month, an amber note at the top shows the count with an <span class="step-title">Upgrade</span> link. Every request was kept: your clients can still book.</div>
 <div class="crosslinks">See also: <a href="#owner-setup-checklist">Setup checklist</a>, <a href="#owner-billing">Billing</a></div>
 <div class="callout callout-tip"><strong>Today is the studio's today:</strong> <span class="step-title">Today</span> and <span class="step-title">This Week</span> are your studio's days in its time zone, and today's times are studio time. If the time zone or today's appointments can't be loaded, the counts show "—" and the list offers <span class="step-title">Try again</span>, never a zero that isn't real.</div>
 </section>
@@ -2366,8 +2367,8 @@ ol.steps li { margin: 6px 0; }
 <rect x="230" y="120" width="300" height="160" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
 <text x="246" y="146" font-size="11" font-weight="700">Free plan</text>
 <text x="246" y="168" font-size="9" fill-opacity="0.7">1 artist seat</text>
-<text x="246" y="186" font-size="9" fill-opacity="0.7">15 appointments / month</text>
-<text x="246" y="204" font-size="9" fill-opacity="0.7">50 notifications / month</text>
+<text x="246" y="186" font-size="9" fill-opacity="0.7">20 booking requests / month, then asked to upgrade</text>
+<text x="246" y="204" font-size="9" fill-opacity="0.7">No SMS: messages go by email</text>
 <text x="246" y="222" font-size="9" fill-opacity="0.7">1 GB storage</text>
 <text x="246" y="248" font-size="8" fill-opacity="0.55">Active immediately — no trial, no card</text>
 </svg>
@@ -3888,6 +3889,7 @@ ol.steps li { margin: 6px 0; }
 <li>When a payment succeeds, the plan is active again and the banner goes. If every try fails, your studio moves to the Free plan and you get an email saying why; your data stays, and you can subscribe again at any time.</li>
 </ol>
 <div class="callout callout-tip"><strong>Cancelling a card plan through POK:</strong> use the cancel link in POK's subscription email (cancelling in the app is coming soon). Your plan keeps running to the end of the period you've paid for: Billing says <span class="step-title">Your plan ends on (date); then your studio moves to the Free plan</span>, and you get an email confirming it.</div>
+<div class="callout callout-tip"><strong>Plan usage:</strong> the card shows <span class="step-title">SMS this month</span> against your plan's allowance (on the Free plan, "0 of 0 — reminders go by email"). Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. When they're used up, messages go by email instead; nothing is blocked. Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the card shows how many requests came in this month with an <span class="step-title">Upgrade</span> link, and you get one email about it that month.</div>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Choose / change plan</a>, <a href="#ref-subscription-plans">Subscription plans</a>, <a href="#owner-developer-api">Developer — API access</a>, <a href="#owner-developer-webhooks">Developer — Webhooks</a></div>
 </section>
 
@@ -4232,7 +4234,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-admin">Admin</span> Plan management</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗ (sees plans read-only when subscribing)</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/platform/plans</code>: define the subscription plans studios can choose from — pricing per billing interval (monthly and/or yearly), months free on yearly (used to suggest a yearly price), usage limits (Artists, Appointments/mo, Notifications/mo, Storage), API access, and the linked Stripe Price IDs.</p>
+<p>At <code>/platform/plans</code>: define the subscription plans studios can choose from — pricing per billing interval (monthly and/or yearly), months free on yearly (used to suggest a yearly price), usage limits (Artists, Appointments/mo, SMS per month, Storage), API access, and the linked Stripe Price IDs.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Plan management wireframe">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
@@ -4265,6 +4267,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-warning"><strong>Note:</strong> there's no archive button on purpose: archiving a POK plan nobody has subscribed to deletes it.</div>
 <div class="callout callout-warning"><strong>Note:</strong> Free, Solo, Studio and Studio Plus are reset from code on every deploy. To change one, create a new plan instead of editing it. Retired plans (like Pro) show a Retired badge and can't be bought.</div>
 <div class="callout callout-warning"><strong>Note:</strong> a price that studios are subscribed to can't be changed or deleted until every subscriber on it has been billing-amount-snapshotted (this happens automatically as each one's subscription is created, checked out, or updated). Once snapshotted, the price can be changed — existing subscribers keep their own billed price (grandfathered), and only new sign-ups see the new amount. A linked Stripe price must match the amount and billing interval exactly.</div>
+<div class="callout callout-tip"><strong>SMS per month</strong> replaces the old notifications limit and can be 0 (no texts; messages go by email). It never blocks anything: a studio that uses its allowance has its messages sent by email instead. <strong>Appointments/mo</strong> never refuses a client's booking request; it stops only appointments the studio's staff create, and the owner is asked to upgrade.</div>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Owner: choose / change plan</a>, <a href="#ref-subscription-plans">Subscription plans</a></div>
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
 </section>
@@ -4551,6 +4554,8 @@ ol.steps li { margin: 6px 0; }
 <h2>Reference — Subscription plans</h2>
 <p>Plans are fully configured by the platform team (see <a href="#admin-plans">Plan management</a>) rather than hardcoded — each has a name, monthly and yearly price, a yearly discount percentage, and whether it allows removing TattooOS branding from the booking widget. A studio's subscription always starts in a free trial before any plan is chosen.</p>
 <p>The core plans are Free, Solo, Studio and Studio Plus (see <a href="/pricing">Pricing</a> for what each includes).</p>
+<p><strong>SMS allowance.</strong> Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. When they're used up, messages go by email instead; nothing is blocked. Texts are counted per calendar month (UTC) when the provider accepts them; a failed text doesn't count, and a long text still counts once.</p>
+<p><strong>Booking limit.</strong> Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the owner sees the month's count with an Upgrade link on the dashboard and the Billing page, and gets one email about it that month.</p>
 <table class="access-table">
 <tr><th>Subscription state</th><th>Meaning</th></tr>
 <tr><td>Trialing</td><td>Free trial period, full access, no plan chosen yet.</td></tr>
