@@ -110,9 +110,10 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
-        className="h-8 w-8 rounded-full bg-violet-600/20 border border-violet-500/40
-                   text-violet-800 dark:text-violet-300 text-xs font-semibold flex items-center justify-center
-                   hover:bg-violet-600/30 transition-colors
+        // Tokens, not raw violets (LP3): brand violet inside data-theme="public", neutral outside it.
+        className="h-8 w-8 rounded-full bg-primary/20 border border-primary/40
+                   text-link text-xs font-semibold flex items-center justify-center
+                   hover:bg-primary/30 transition-colors
                    focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         {initials}
@@ -193,10 +194,13 @@ export function PublicPageHeader() {
       className="sticky short-viewport:relative top-0 z-[100] border-b bg-background/95 backdrop-blur-sm"
       aria-label="Site header"
     >
-      <div className="flex items-center justify-between px-4 py-2.5">
+      {/* flex-wrap on the row and the nav (LP3): at 200% text on a 320px screen the links ran 233px past the
+          screen. Now they drop to another line instead. At 100% text nothing wraps at BRAND_SWAP's measured
+          widths, so those still hold. */}
+      <div className="flex flex-wrap items-center justify-between gap-y-1 px-4 py-2.5">
         <BrandMark fullFrom={416} />
 
-        <nav className="flex items-center gap-1" aria-label="Site navigation">
+        <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Site navigation">
           <Link
             to="/discover"
             className="text-xs text-muted-foreground hover:text-foreground

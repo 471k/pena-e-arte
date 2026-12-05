@@ -89,6 +89,44 @@ export async function mockApiFallback(page: Page) {
   });
 }
 
+/** The public studio fixture (`GET /public/studios/tinta-alma`): one studio with one artist, the shape
+ *  StudioPortfolioPage and EmbedPage read. Under mockApiFallback alone that request gets `[]`, so both pages
+ *  rendered React Router's error page instead of the real page (LP3). */
+export const PUBLIC_STUDIO_FIXTURE = {
+  studioId: STUDIO_ID,
+  name: "Tinta & Alma Tattoo Collective",
+  slug: "tinta-alma",
+  city: "Tirana",
+  latitude: 41.3275,
+  longitude: 19.8187,
+  description: "Five artists, one studio.",
+  coverImageUrl: null,
+  phoneNumber: null,
+  averageRating: 4.8,
+  reviewCount: 12,
+  galleryImages: [],
+  artists: [{
+    artistId: ARTIST_ID, name: "Rafaela Costa", slug: "rafaela-costa", bio: "Fine line and botanicals.",
+    profileImageUrl: null, specializations: ["Fine line"], averageRating: 4.9, reviewCount: 8,
+  }],
+  showBookingCta: true,
+  socialLinks: [],
+  hours: [],
+  timezone: "Europe/Tirane",
+  showPlatformBranding: true,
+  addressLine1: null,
+  addressLine2: null,
+  postalCode: null,
+  currency: "EUR",
+  countryCode: "AL",
+} as const;
+
+/** Serves PUBLIC_STUDIO_FIXTURE. Call after mockApiFallback, so this route wins. */
+export async function mockPublicStudio(page: Page) {
+  await page.route("**/api/v1/public/studios/tinta-alma", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PUBLIC_STUDIO_FIXTURE) }));
+}
+
 export async function loginAs(page: Page, token: string, email: string, landingUrlPattern: RegExp) {
   const { expect } = await import("@playwright/test");
   await mockAuthLogin(page, token);
