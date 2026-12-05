@@ -144,4 +144,26 @@ public class PaymentInvoiceServiceTests
     [InlineData(false)]
     public void Generate_EitherBrandingSetting_RendersAPdf(bool showPlatformBranding) =>
         _sut.Generate(EuroReceipt(null, showPlatformBranding)).Take(4).Should().Equal(0x25, 0x50, 0x44, 0x46);
+
+    // ── Footer (WL1: the Studio Terms say receipts are not tax invoices) ─────
+
+    [Fact]
+    public void FooterLines_AreTheOfficialReceiptLineThenTheNotATaxInvoiceLine() =>
+        PaymentInvoiceService.FooterLines.Should().Equal(
+            "Thank you for your business. This document is your official receipt.",
+            "This receipt is not a tax invoice.");
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FooterLines_DoNotDependOnTheBrandingSetting_AndTheBrandingLineStaysSeparate(bool showPlatformBranding)
+    {
+        PaymentInvoiceData d = EuroReceipt(null, showPlatformBranding);
+
+        // The footer is the same list for every receipt; only the branding line comes and goes.
+        PaymentInvoiceService.FooterLines.Should().Contain(PaymentInvoiceService.NotATaxInvoiceLine);
+        PaymentInvoiceService.FooterLines.Should().NotContain(DocumentBranding.GeneratedViaLine);
+        (PaymentInvoiceService.PlatformBrandingLineText(d) is not null).Should().Be(showPlatformBranding);
+        _sut.Generate(d).Take(4).Should().Equal(0x25, 0x50, 0x44, 0x46);
+    }
 }

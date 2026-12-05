@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import {
   STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID, PAYMENT_ID,
   CLIENT_TOKEN, OWNER_TOKEN,
-  mockAuthLogin, mockApiFallback, mockStudioZone, loginAs,
+  mockAuthLogin, mockApiFallback, mockStudioZone, mockPublicStudio, PUBLIC_STUDIO_FIXTURE, loginAs,
 } from "./helpers";
 
 // WCAG 2.1 AA automated coverage (CLAUDE.md non-negotiable rule 6 — matches current
@@ -494,21 +494,59 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     });
   }
 
-  test("public pages outside the four layouts keep the unscoped palette", async ({ page }) => {
+  test("public pages outside the four layouts keep the unscoped palette", async ({ page, context }) => {
     await mockApiFallback(page);
+    // LP3: the studio pages get a real studio, so the checks below run on the real page, not on React Router's
+    // error page (which the fallback's `[]` produced).
+    await mockPublicStudio(page);
     const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
     const accentScoped = ["/", "/features", "/pricing", "/faq", "/contact"];
-    for (const path of ["/login", ...accentScoped, "/s/tinta-alma", "/embed/tinta-alma"]) {
-      await page.goto(path);
-      await page.waitForLoadState("networkidle");
-      await expect(page.locator('[data-theme="after-hours"]'), path).toHaveCount(0);
-      await expect(page.locator('[data-theme="public"]'), path).toHaveCount(accentScoped.includes(path) ? 1 : 0);
-      expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), path).toBe(UNSCOPED_BACKGROUND[mode]);
+    const studioPages = ["/s/tinta-alma", "/embed/tinta-alma"];
+    for (const path of ["/login", ...accentScoped, ...studioPages]) {
+      // LP3: /embed/tinta-alma gets a fresh page (a new page in the same context keeps the colour scheme). The loop's
+      // flake: on that navigation the Vite dev server sometimes leaves the app unmounted. Seen 2 in 8 runs on
+      // 5 Dec, with or without a fresh page: one navigation, dozens of route-module requests ERR_ABORTED, the load
+      // event, and an empty #root with no page error; passing runs reload once by themselves and boot. A dev-server
+      // boot problem, not the page, so a studio page that hasn't rendered after 10 s gets one reload.
+      const p = path.startsWith("/embed/") ? await context.newPage() : page;
+      if (p !== page) { await mockApiFallback(p); await mockPublicStudio(p); }
+      await p.goto(path);
+      await p.waitForLoadState("networkidle");
+      if (studioPages.includes(path)) {
+        const heading = p.locator("h1", { hasText: PUBLIC_STUDIO_FIXTURE.name });
+        if (!(await heading.isVisible()) && !(await heading.waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
+          await p.reload();
+          await p.waitForLoadState("networkidle");
+        }
+        await expect(heading, `${path} renders the real page`).toBeVisible();
+      }
+      await expect(p.locator('[data-theme="after-hours"]'), path).toHaveCount(0);
+      await expect(p.locator('[data-theme="public"]'), path).toHaveCount(accentScoped.includes(path) ? 1 : 0);
+      expect(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), path).toBe(UNSCOPED_BACKGROUND[mode]);
       expect(
-        await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim()),
+        await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim()),
         path,
       ).not.toBe(mode === "light" ? "#f5f1e8" : "#19161d");
+      if (p !== page) await p.close();
     }
   });
 
+});
+
+// LP3 (2026-12-05): the signed-in avatar button in the public headers now uses tokens (bg-primary/20,
+// border-primary/40, text-link) instead of raw violets. No scan saw it before: it only shows when signed in. This
+// scans the header on /features (inside data-theme="public": brand violet; "/" sends a signed-in user to their
+// home) and on /discover (outside it: neutral), in both colour-scheme projects.
+test.describe("Signed-in public header (avatar tokens)", () => {
+  for (const path of ["/features", "/discover"]) {
+    test(`header on ${path}, signed in, has no violations`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+      await mockApiFallback(page);
+      await loginAs(page, CLIENT_TOKEN, "ana@example.com", /\/my-appointments/i);
+      await page.goto(path);
+      await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await assertNoViolations(new AxeBuilder({ page }).include("header"), page);
+    });
+  }
 });
