@@ -20,11 +20,16 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// 2. The app's own token: a periodic token expires when nobody renews it within its period — the
 ///    production token did exactly that in October 2026 while the health endpoint still said "ok".
 ///    Here it is looked up, and renewed once less than half of its period is left.
-/// 3. The token's permissions on the studios' POK key paths: connecting POK writes them (KV v2
-///    patch, or create on a first connect), every payment reads them, and "Disconnect POK" removes
-///    them with a metadata delete (a different path: the 5 Dec 2026 prod disconnect left a studio's
-///    keys behind because the policy covered data/ only, and this check, which asked about data/
-///    only, stayed green). Asked with capabilities-self for both paths, so nothing is written.
+/// 3. The token's permissions on every POK key path the app uses, asked in one capabilities-self
+///    request (nothing is written):
+///    - the studios' POK keys: connecting POK writes them (KV v2 patch, or create on a first connect),
+///      every payment reads them, and "Disconnect POK" removes them with a metadata delete (a different
+///      path: the 5 Dec 2026 prod disconnect left a studio's keys behind because the policy covered
+///      data/ only, and this check, which asked about data/ only, stayed green);
+///    - TattooOS's own POK subscription billing (W1): the platform merchant's key, read for every POK
+///      login (checkout, provisioning, the hourly reconciliation), and each plan's webhook secret,
+///      written by provisioning and read by every subscription webhook. Added 5 Dec 2026, after a policy
+///      rewrite for the first point dropped these rows while this check stayed green.
 /// Environments without Vault (staging: no Vault Address) skip the check.
 /// </summary>
 public class VaultHealthCheckJob(
@@ -43,6 +48,19 @@ public class VaultHealthCheckJob(
 
     // On {mount}/metadata/...: delete: "Disconnect POK" (VaultSecretsProvider.DeleteSecretAsync removes every version).
     internal static readonly string[] RequiredMetadataCapabilities = ["delete"];
+
+    // PokSubscriptionClient reads "{CredentialsPathPrefix}/{merchantId}" (PokSubscriptionOptions; a unit test pins the
+    // prefix to its default). A merchant that doesn't exist answers the same, as above.
+    internal const string PlatformKeyProbePath = "platform/pok-merchants/00000000-0000-0000-0000-000000000000";
+
+    // ProvisionPokPlansCommand writes "{prefix}/{merchantId}/plans/{pokPlanId}"; the subscription webhook reads it.
+    internal const string PlanSecretProbePath = PlatformKeyProbePath + "/plans/00000000-0000-0000-0000-000000000000";
+
+    // On {mount}/data/{PlatformKeyProbePath}: read only (Phi stores the key with the root token).
+    internal static readonly string[] RequiredPlatformKeyCapabilities = ["read"];
+
+    // On {mount}/data/{PlanSecretProbePath}: the same four as a studio key (SetSecretAsync patches, or creates).
+    internal static readonly string[] RequiredPlanSecretCapabilities = ["read", "create", "update", "patch"];
 
     public async Task RunAsync(CancellationToken ct = default)
     {
@@ -77,7 +95,7 @@ public class VaultHealthCheckJob(
         }
 
         logger.LogError(
-            "VaultHealthCheckFailed: Vault is {VaultState} (HTTP {VaultStatusCode}); POK card payments (or, for a missing delete, Disconnect POK) fail until it is fixed — see docs/infra/vault-self-hosted-runbook.md.",
+            "VaultHealthCheckFailed: Vault is {VaultState} (HTTP {VaultStatusCode}); POK card payments (or, for a missing delete, Disconnect POK; for the platform key or plan secrets, POK subscription billing) fail until it is fixed — see docs/infra/vault-self-hosted-runbook.md.",
             result.state, result.statusCode);
     }
 
@@ -134,8 +152,10 @@ public class VaultHealthCheckJob(
 
         string dataPath = $"{opts.MountPoint}/data/{ProbeSecretPath}";
         string metadataPath = $"{opts.MountPoint}/metadata/{ProbeSecretPath}";
+        string platformKeyPath = $"{opts.MountPoint}/data/{PlatformKeyProbePath}";
+        string planSecretPath = $"{opts.MountPoint}/data/{PlanSecretProbePath}";
         using HttpRequestMessage capabilities = TokenRequest(HttpMethod.Post, $"{baseUrl}/v1/sys/capabilities-self", opts.Token);
-        capabilities.Content = JsonContent.Create(new { paths = new[] { dataPath, metadataPath } });
+        capabilities.Content = JsonContent.Create(new { paths = new[] { dataPath, metadataPath, platformKeyPath, planSecretPath } });
         using HttpResponseMessage answer = await http.SendAsync(capabilities, ct);
         if (!answer.IsSuccessStatusCode)
         {
@@ -151,9 +171,19 @@ public class VaultHealthCheckJob(
             missing.AddRange(RequiredCapabilities.Where(c => !dataGranted.Contains(c)));
         if (!metadataGranted.Contains("root"))
             missing.AddRange(RequiredMetadataCapabilities.Where(c => !metadataGranted.Contains(c)).Select(c => $"{c} on the keys' metadata"));
+        missing.AddRange(Missing(Granted(caps.RootElement, platformKeyPath), RequiredPlatformKeyCapabilities, "the platform POK key"));
+        missing.AddRange(Missing(Granted(caps.RootElement, planSecretPath), RequiredPlanSecretCapabilities, "the plans' webhook secrets"));
         return missing.Count == 0
             ? ("ok", null)
-            : ($"missing permissions on the studios' POK keys ({string.Join(", ", missing)})", null);
+            : ($"missing permissions on the POK keys ({string.Join(", ", missing)})", null);
+    }
+
+    // One item per missing group, e.g. "read on the platform POK key"; nothing when the token has them all (or root).
+    private static IEnumerable<string> Missing(HashSet<string> granted, string[] required, string what)
+    {
+        if (granted.Contains("root")) yield break;
+        string[] lacking = required.Where(c => !granted.Contains(c)).ToArray();
+        if (lacking.Length > 0) yield return $"{string.Join(", ", lacking)} on {what}";
     }
 
     // Vault answers each asked path by name, at the top level and under "data". A path missing from the answer
