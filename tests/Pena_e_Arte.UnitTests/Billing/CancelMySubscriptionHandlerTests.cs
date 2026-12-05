@@ -120,6 +120,24 @@ public class CancelMySubscriptionHandlerTests
     }
 
     [Fact]
+    public async Task Handle_PastDueCashPlanWhosePeriodHasPassed_EmailSaysAccessUntilNow_NotAPastDate()
+    {
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.PastDue, stripeId: null);
+        await SetBilled(59m);
+        Subscription seeded = _db.Subscriptions.Single(s => s.StudioId == _studioId);
+        seeded.CurrentPeriodEnd = DateTime.UtcNow.AddDays(-3);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        await CreateSut().Handle(await Confirmed(), default);
+
+        await _sender.Received(1).Send(
+            Arg.Is<SendSubscriptionCancelledNotificationCommand>(c =>
+                c.AccessEndDate > DateTime.UtcNow.AddMinutes(-1) && c.AccessEndDate <= DateTime.UtcNow.AddMinutes(1)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_MonthlyCardBilled_EmailDoesNotMentionTheFreePlan()
     {
         await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, "sub_monthly_email");

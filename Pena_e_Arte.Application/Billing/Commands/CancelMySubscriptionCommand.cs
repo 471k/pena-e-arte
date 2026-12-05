@@ -143,8 +143,10 @@ public class CancelMySubscriptionHandler(
         command.ComputedMonthsUsed = monthsUsed;
 
         await db.SaveChangesAsync(ct);
+        // The quote's access end: the same date the owner confirmed (the period end, or now for an immediate end and
+        // for a cash plan whose period has already passed, so the email never says "access until" a past date).
         await sender.Send(new SendSubscriptionCancelledNotificationCommand(
-            subscription.Id, refundAmount, monthsUsed, subscription.Status, subscription.CurrentPeriodEnd,
+            subscription.Id, refundAmount, monthsUsed, subscription.Status, current.Response.AccessEndDate,
             MovesToFreeAfter: subscription.CancelAtPeriodEnd && CancellationQuotes.IsCashBilledPaidPlan(subscription)), ct);
 
         return CreateSubscriptionHandler.Map(subscription);

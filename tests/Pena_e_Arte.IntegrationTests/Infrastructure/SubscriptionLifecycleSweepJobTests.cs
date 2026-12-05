@@ -2,6 +2,8 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging.Abstractions;
+using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Platform.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Entities;
@@ -306,6 +308,30 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         }
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
         (await verify.SubscriptionRevenueEvents.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Apply_CancelledCashPlanReactivatedByTheAdmin_IsLeftAloneAfterTheNewPeriodEnd()
+    {
+        // W5 + review: owner cancels, pays again, admin re-activates; the new paid period must not end on Free.
+        await FreePlanSeed.EnsureAsync(fixture);
+        Guid studioId = await SeedCashAsync(periodEnd: Day(20), cancelAtPeriodEnd: true);
+        Guid planId = (await LoadAsync(studioId)).PlanId!.Value;
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+        {
+            await new ActivateSubscriptionManuallyHandler(db, NullLogger<ActivateSubscriptionManuallyHandler>.Instance)
+                .Handle(new ActivateSubscriptionManuallyCommand(studioId, planId, null), CancellationToken.None);
+        }
+        DateTime newPeriodEnd = (await LoadAsync(studioId)).CurrentPeriodEnd;
+
+        await RunSweepAsync("Apply", newPeriodEnd.AddMinutes(1));
+
+        Subscription sub = await LoadAsync(studioId);
+        sub.PlanId.Should().Be(planId);
+        sub.CancelAtPeriodEnd.Should().BeFalse();
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        (await verify.SubscriptionRevenueEvents.CountAsync(e => e.StudioId == studioId && e.Type == RevenueEventType.Churn))
+            .Should().Be(0);
     }
 
     [Fact]
