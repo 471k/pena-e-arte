@@ -150,9 +150,14 @@ public class PaymentInvoiceService : IPaymentInvoiceService
                     });
 
                     // ── Footer ──────────────────────────────────────────────
-                    col.Item().PaddingTop(24)
-                        .Text("Thank you for your business. This document is your official receipt.")
-                        .FontSize(8).FontColor("#aaaaaa").Italic();
+                    // Same style for every line; the first one keeps the gap above the footer.
+                    IReadOnlyList<string> footerLines = FooterLines;
+                    for (int i = 0; i < footerLines.Count; i++)
+                    {
+                        col.Item().PaddingTop(i == 0 ? 24 : 2)
+                            .Text(footerLines[i])
+                            .FontSize(8).FontColor("#aaaaaa").Italic();
+                    }
 
                     // Platform branding, on the studio's ShowPlatformBranding flag: the consent PDF's
                     // line and styling (SP-03), since a receipt is a document, not the widget.
@@ -195,4 +200,14 @@ public class PaymentInvoiceService : IPaymentInvoiceService
 
     internal static string? PlatformBrandingLineText(PaymentInvoiceData d)
         => d.ShowPlatformBranding ? DocumentBranding.GeneratedViaLine : null;
+
+    // The footer's wording. "Official receipt" stays: it is a receipt. The second line follows the Studio Terms
+    // ("Our payment receipts are not tax invoices.", platformTermsContent.ts): the studio issues its own fiscal
+    // invoices. If Legal wants other words, these two constants are the only place to change.
+    internal const string OfficialReceiptLine = "Thank you for your business. This document is your official receipt.";
+    internal const string NotATaxInvoiceLine = "This receipt is not a tax invoice.";
+
+    // The footer lines, in order. They don't depend on the receipt's data: every receipt carries both, whatever the
+    // studio's branding setting (the branding line is separate, below them).
+    internal static IReadOnlyList<string> FooterLines { get; } = [OfficialReceiptLine, NotATaxInvoiceLine];
 }

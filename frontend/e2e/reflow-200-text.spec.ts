@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { STUDIO_ID, ARTIST_ID, OWNER_TOKEN, CLIENT_TOKEN, ARTIST_TOKEN, mockApiFallback, loginAs } from "./helpers";
+import { STUDIO_ID, ARTIST_ID, OWNER_TOKEN, CLIENT_TOKEN, ARTIST_TOKEN, mockApiFallback, mockPublicStudio, loginAs } from "./helpers";
 
 // Page content at 200% text on the narrowest phones (28 Nov 2026 follow-ups). Each page scrolled sideways on main:
 // client bookings 27px (the empty state's button and "Copy share link"), owner dashboard 100px (the page bar's
@@ -87,5 +87,43 @@ for (const c of [{ path: "/discover", width: 386 }, { path: "/s/tinta-alma", wid
     await expect(page.getByRole("link", { name: "For studios" }).first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       { message: "the page scrolls sideways" }).toBeLessThanOrEqual(0);
+  });
+}
+
+// LP3 (2026-12-05): the public HEADERS at 200% text on a 320px screen. PublicPageHeader (/, /pricing, /s/...) ran
+// 233px past the screen on main, and Discover's own header ran past too (its nav, the Portfolio/Studios tabs, the
+// search button and the location chip). Their rows now wrap. This pins that nothing in the header ends past the
+// screen: no element box and no line of text (a long word overflows its box without moving the box).
+// Scoped to <header> on purpose: page bodies still have known overflows at this size (LP3 report follow-ups:
+// "/" "See how it works for studios", the studio page's name, artist names and review button).
+for (const path of ["/", "/discover", "/pricing", "/s/tinta-alma"]) {
+  test(`public header on ${path} at 320px and 200% text: nothing runs past the screen`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+    });
+    await mockApiFallback(page);
+    await mockPublicStudio(page);
+    await page.goto(path);
+    await expect(page.getByRole("navigation", { name: "Site navigation" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect.poll(() => page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const past: string[] = [];
+      for (const header of Array.from(document.querySelectorAll("header"))) {
+        for (const el of Array.from(header.querySelectorAll("*"))) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.right > vw + 0.5) past.push(`${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
+        }
+        const walker = document.createTreeWalker(header, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          if (Array.from(range.getClientRects()).some((r) => r.right > vw + 0.5)) past.push(`text "${(n.textContent ?? "").trim().slice(0, 30)}"`);
+        }
+      }
+      return past;
+    }), { message: "something in the header runs past the screen" }).toEqual([]);
   });
 }

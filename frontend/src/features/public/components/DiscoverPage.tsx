@@ -339,10 +339,12 @@ export function DiscoverPage() {
           (WCAG 2.4.11). A portrait phone has the height, so it stays pinned there. */}
       <header className="sticky short-viewport:relative top-0 z-[100] border-b bg-background/95 backdrop-blur-sm">
         {/* Top row: brand + nav */}
-        <div className="flex items-center justify-between px-4 py-2.5">
+        {/* flex-wrap on the row and the nav (LP3), as in PublicPageHeader: at 200% text the links drop to
+            another line instead of running past a 320px screen. */}
+        <div className="flex flex-wrap items-center justify-between gap-y-1 px-4 py-2.5">
           <BrandMark fullFrom={390} />
 
-          <nav className="flex items-center gap-1" aria-label="Site navigation">
+          <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Site navigation">
             <Link to="/map"
               className="text-xs text-muted-foreground hover:text-foreground
                          transition-colors px-3 py-2 rounded-md hover:bg-muted/40">
@@ -392,7 +394,9 @@ export function DiscoverPage() {
             ~640px, so it takes the full row below page-md (800, slice 6e; it was sm). */}
         <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5 pt-2.5">
           {/* Search cluster — "What" (keyword, Portfolio tab only) + "Where" (city, unchanged) */}
-          <div className="flex flex-1 min-w-full page-md:min-w-0 items-center gap-2 max-w-full page-md:max-w-lg">
+          {/* flex-wrap (LP3): at 200% text on a 320px screen the two inputs and the button need ~328px of 288px;
+              the button drops below them instead of running past the edge. */}
+          <div className="flex flex-wrap flex-1 min-w-full page-md:min-w-0 items-center gap-2 max-w-full page-md:max-w-lg">
             {activeTab === "portfolio" && (
               <div className="relative flex-1 min-w-[110px]">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5
@@ -440,7 +444,8 @@ export function DiscoverPage() {
           <div
             role="tablist"
             aria-label="Content type"
-            className="flex items-center gap-0 border-b border-border/40"
+            // flex-wrap (LP3): at 200% text the two tabs are wider than a 320px screen; the second drops below.
+            className="flex flex-wrap items-center gap-0 border-b border-border/40"
           >
             {(["portfolio", "studios"] as const).map((tab) => (
               <button
@@ -462,8 +467,8 @@ export function DiscoverPage() {
             ))}
           </div>
 
-          {/* Location state */}
-          <div className="flex items-center gap-1.5 ml-auto">
+          {/* Location state. flex-wrap + min-w-0 (LP3): at 200% text on a 320px screen it ran past the edge. */}
+          <div className="flex flex-wrap min-w-0 items-center gap-1.5 ml-auto">
             {isGeoLocating ? (
               <span className="text-xs text-muted-foreground animate-pulse flex items-center gap-1">
                 <Locate className="h-3 w-3" aria-hidden="true" />
