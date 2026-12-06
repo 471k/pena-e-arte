@@ -46,7 +46,7 @@ public class PastDueReminderJob(
             int daysPastDue = (int)(now - subscription.PastDueSince!.Value).TotalDays;
             if (!ReminderDays.Contains(daysPastDue)) continue;
 
-            await SendReminderAsync(subscription, daysPastDue, ct);
+            await SendReminderAsync(subscription, daysPastDue, now, ct);
             sent++;
         }
 
@@ -55,7 +55,7 @@ public class PastDueReminderJob(
             pastDue.Count, sent);
     }
 
-    private async Task SendReminderAsync(Subscription subscription, int daysPastDue, CancellationToken ct)
+    private async Task SendReminderAsync(Subscription subscription, int daysPastDue, DateTime now, CancellationToken ct)
     {
         Studio studio = subscription.Studio;
         string subject = $"Action needed: your TattooOS payment is {daysPastDue} day{(daysPastDue == 1 ? "" : "s")} overdue";
@@ -63,7 +63,10 @@ public class PastDueReminderJob(
         // retry; Free if every try fails). Same rule as TenantMiddleware's KeepsAccessWhenPastDue. Stripe body unchanged.
         bool pokBilled = subscription.PokSubscriptionId is not null && subscription.StripeSubscriptionId is null;
         string emailBody = pokBilled
-            ? PokBillingEmails.PastDueReminderBody(studio.Name, daysPastDue)
+            ? PokBillingEmails.PastDueReminderBody(studio.Name, daysPastDue,
+                subscription.PokNextRetryAt is { } nextTry && nextTry > now
+                    ? PokBillingEmails.FormatDateIn(nextTry, studio.Timezone)
+                    : null)
             : BuildEmailBody(studio, daysPastDue);
 
         bool success = false;

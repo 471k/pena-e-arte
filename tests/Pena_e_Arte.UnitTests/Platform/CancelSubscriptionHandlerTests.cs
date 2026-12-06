@@ -25,7 +25,7 @@ public class CancelSubscriptionHandlerTests
     }
 
     private CancelSubscriptionHandler CreateSut() =>
-        new(_db, _stripe, _currentUser, TimeProvider.System, NullLogger<CancelSubscriptionHandler>.Instance);
+        new(_db, _stripe, _currentUser, TimeProvider.System, TestPokCancellation.Create(_db), NullLogger<CancelSubscriptionHandler>.Instance);
 
     [Theory]
     [InlineData(SubscriptionStatus.Active)]

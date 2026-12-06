@@ -2,6 +2,7 @@ import { AlertTriangle, ShieldX } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAppSelector } from "@/app/hooks";
 import type { StudioResponse } from "@/features/studios/studiosApi";
+import { formatPokRetryDate } from "@/shared/utils/pokRetryDate";
 
 type SuspensionBannerProps = {
   studio?: StudioResponse;
@@ -31,7 +32,10 @@ export function SuspensionBanner({ studio, role = "owner" }: SuspensionBannerPro
       >
         <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="flex-1">
-          Your last card payment didn't go through. POK will try again, and your studio keeps working meanwhile.{" "}
+          Your last card payment didn't go through.{" "}
+          {studio.pokNextRetryAt
+            ? `POK tries your card again on ${formatPokRetryDate(studio.pokNextRetryAt, studio.timezone)}, and your studio keeps working meanwhile.`
+            : "POK will try again, and your studio keeps working meanwhile."}{" "}
           <Link to="/billing" className="font-medium underline underline-offset-4">
             Update your card or retry the payment
           </Link>

@@ -27,7 +27,7 @@ public class CancelMySubscriptionHandlerTests
     public CancelMySubscriptionHandlerTests() => _currentUser.UserId.Returns(Guid.NewGuid());
 
     private CancelMySubscriptionHandler CreateSut() =>
-        new(_db, _billing, _currentUser, _sender, NullLogger<CancelMySubscriptionHandler>.Instance);
+        new(_db, _billing, _currentUser, _sender, TestPokCancellation.Create(_db), NullLogger<CancelMySubscriptionHandler>.Instance);
 
     [Fact]
     public async Task Handle_YearlyWithSnapshottedInvoice_IssuesFormulaRefund_AndCancelsInStripe()
@@ -351,7 +351,7 @@ public class CancelMySubscriptionHandlerTests
     {
         ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
         tenant.StudioId.Returns(_studioId);
-        CancellationQuoteResponse quote = await new GetCancellationQuoteHandler(_db, tenant)
+        CancellationQuoteResponse quote = await new GetCancellationQuoteHandler(_db, tenant, Substitute.For<IPokSubscriptionClient>(), TimeProvider.System)
             .Handle(new GetCancellationQuoteQuery(), default);
         _db.ChangeTracker.Clear();
         return new CancelMySubscriptionCommand(_studioId, AsConfirmation(quote));

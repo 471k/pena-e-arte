@@ -718,6 +718,18 @@ describe("D04: receipts and the server's reason", () => {
     expect(within(receipt).getByRole("button", { name: "Dismiss this receipt" })).toBeInTheDocument();
   });
 
+  it("suspending a POK card studio while POK is down says POK will be told again automatically (W1 S4a)", async () => {
+    server.use(http.patch("http://localhost/api/v1/studios/s1/suspend", () => HttpResponse.json({ pokCancelPending: true })));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findAllByText("Ink Soul");
+    await user.click(screen.getByRole("button", { name: /suspend studio/i }));
+    expect(screen.getByText(/its card plan is cancelled now, with no refund/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^confirm$/i }));
+    expect(await screen.findByText(/ink soul is suspended\. pok couldn't be told to cancel its card plan just now: pok will be told again automatically\./i))
+      .toBeInTheDocument();
+  });
+
   it("a failed suspend shows the server's reason, not a generic line", async () => {
     const error = vi.spyOn(toast, "error");
     server.use(http.patch("http://localhost/api/v1/studios/s1/suspend", () =>

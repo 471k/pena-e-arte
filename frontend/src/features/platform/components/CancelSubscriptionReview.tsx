@@ -16,11 +16,19 @@ function isQuoteChanged(error: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { code?: unknown }).code === "CANCELLATION_QUOTE_CHANGED";
 }
 
+// W1 S4a: POK didn't answer the cancel; the server changed nothing.
+const POK_NOT_ANSWERING = "POK isn't answering. Nothing was changed. Try again in a few minutes.";
+
+function isServiceUnavailable(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "status" in error && (error as { status: unknown }).status === 503;
+}
+
 function money(amount: number, currency: string | null): string {
   return currency ? formatCurrency(amount, currency.toUpperCase()) : amount.toFixed(2);
 }
 
 function refundLine(quote: AdminCancellationQuoteResponse, choice: CancelRefundChoice): string {
+  if (quote.provider === "Pok") return "No refund: it ends now, and POK refunds nothing automatically.";
   if (!quote.refundApplies) return "No refund: only a yearly plan paid through Stripe has one.";
   const paid = money(quote.amountPaid ?? 0, quote.currency);
   if (choice === "AdminNone") return `No refund, by your override, of the ${paid} paid.`;
@@ -69,7 +77,9 @@ export function CancelSubscriptionReview({ studioId, studioName, idSuffix, onDon
     } catch (err) {
       const changed = isQuoteChanged(err);
       setFailure((prev) => ({
-        message: extractErrorMessage(err, "The subscription wasn't cancelled."),
+        message: isServiceUnavailable(err)
+          ? POK_NOT_ANSWERING
+          : extractErrorMessage(err, "The subscription wasn't cancelled."),
         attempt: (prev?.attempt ?? 0) + 1,
         changed,
       }));
@@ -81,7 +91,13 @@ export function CancelSubscriptionReview({ studioId, studioName, idSuffix, onDon
   const happens = quoteQuery.isFetching
     ? [<span key="checking" role="status">Working out what cancelling will do…</span>]
     : quote
-      ? [
+      ? quote.provider === "Pok"
+        ? [
+            `The ${quote.planName ?? "subscription"} (${quote.billingInterval}, now ${quote.status}) is cancelled on POK immediately, not at the end of the period.`,
+            "POK stops charging the card, and the studio moves to the Free plan straight away. Its data is kept.",
+            refundLine(quote, choice),
+          ]
+        : [
           `The ${quote.planName ?? "subscription"} (${quote.billingInterval}, now ${quote.status}) is cancelled immediately, not at the end of the period.`,
           "The studio loses access straight away: its owner and artists can't use TattooOS until it subscribes again. Its data is kept.",
           ...(quote.billedThroughStripe ? ["Billing stops: its Stripe subscription is cancelled too."] : []),

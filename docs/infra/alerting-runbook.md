@@ -83,6 +83,11 @@ uses the success line yet. A "no success in 26 h" rule is a later, one-line addi
    to see which job type and exception is recurring, then check
    `https://app.tattooos.co/hangfire` (Basic Auth via `HANGFIRE_DASHBOARD_USERNAME`/
    `HANGFIRE_DASHBOARD_PASSWORD`) for the specific failed job instances and their retry history.
+   - **`PokCancelOnSuspensionJob`** (W1 S4a): a suspended studio's POK card subscription couldn't be cancelled after
+     10 tries. Its line before the failure reads "POK cancel after suspension gave up for studio {StudioId}". POK may
+     still charge that card: cancel the subscription in POK Business (find it by the studio's subscription prefix on
+     the admin Subscriptions page), then press **Re-sync with POK** on the studio. Nothing to do if the studio was
+     reactivated meanwhile (the job skips those and succeeds).
 4. **Database queries timing out** — look for a long-open transaction and its locks, read-only
    (`information_schema.INNODB_TRX`, `performance_schema.data_locks`) from a throwaway `mysql:8.0`
    pod in the affected namespace that reads `ConnectionStrings__Default` from `tattooos-api-secrets`

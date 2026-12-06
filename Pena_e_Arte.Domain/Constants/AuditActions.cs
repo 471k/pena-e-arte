@@ -25,6 +25,11 @@ public static class AuditActions
     /// /platform/subscriptions/{studioId}/pok-sync). Metadata: the outcome only.</summary>
     public const string SubscriptionPokResynced = "Subscription.PokResynced";
 
+    /// <summary>W1 S4a: POK was told to cancel a suspended studio's card subscription by the retry job, after the
+    /// suspension itself couldn't reach POK. Written by the job (actor Guid.Empty, role "system-job"); metadata: the sync
+    /// outcome only.</summary>
+    public const string SubscriptionCancelledOnPokAfterSuspension = "Subscription.CancelledOnPokAfterSuspension";
+
     /// <summary>Platform-wide bulk writes triggered by an admin (target: TargetType Platform, empty
     /// TargetId). Metadata carries counts only. Deliberately NOT under "Subscription." with
     /// TargetType Subscription — MrrInputLoader reads cancellation/suspension timestamps out of this
