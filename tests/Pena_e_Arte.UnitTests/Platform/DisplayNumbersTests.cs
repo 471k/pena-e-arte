@@ -57,7 +57,7 @@ public class DisplayNumbersTests
         List<string> offenders = [];
         int scanned = 0;
 
-        foreach (string project in new[] { "Pena_e_Arte.Application", "Pena_e_Arte.Infrastructure", "Pena_e_Arte.Api" })
+        foreach (string project in new[] { "Pena_e_Arte.Application", "Pena_e_Arte.Infrastructure", "Pena_e_Arte.API" })
         {
             foreach (string file in Directory.EnumerateFiles(Path.Combine(root, project), "*.cs", SearchOption.AllDirectories))
             {
