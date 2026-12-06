@@ -11,8 +11,10 @@ namespace Pena_e_Arte.UnitTests.Helpers;
 internal static class TestPokCancellation
 {
     public static PokCancellation Create(IAppDbContext db, IPokSubscriptionClient? pok = null) => new(
+        db,
         pok ?? Substitute.For<IPokSubscriptionClient>(),
         new PokSubscriptionSync(db, Substitute.For<ISubscriptionAccessService>(), Substitute.For<INotificationService>(),
             TimeProvider.System, NullLogger<PokSubscriptionSync>.Instance),
+        Substitute.For<INotificationService>(),
         NullLogger<PokCancellation>.Instance);
 }

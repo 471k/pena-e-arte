@@ -27,7 +27,7 @@ public class CancelMySubscriptionHandlerTests
     public CancelMySubscriptionHandlerTests() => _currentUser.UserId.Returns(Guid.NewGuid());
 
     private CancelMySubscriptionHandler CreateSut() =>
-        new(_db, _billing, _currentUser, _sender, TestPokCancellation.Create(_db), NullLogger<CancelMySubscriptionHandler>.Instance);
+        new(_db, _billing, _currentUser, _sender, TestPokCancellation.Create(_db), TimeProvider.System, NullLogger<CancelMySubscriptionHandler>.Instance);
 
     [Fact]
     public async Task Handle_YearlyWithSnapshottedInvoice_IssuesFormulaRefund_AndCancelsInStripe()

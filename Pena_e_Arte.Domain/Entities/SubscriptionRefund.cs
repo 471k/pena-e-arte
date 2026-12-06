@@ -14,7 +14,19 @@ public class SubscriptionRefund
     public Guid StudioId { get; set; }
     public Guid SubscriptionInvoicePaymentId { get; set; }
     public string? StripeRefundId { get; set; }
+
+    /// <summary>The Stripe invoice refunded; <c>""</c> on a bank-transfer row (W1 S4b: a POK charge has no Stripe invoice,
+    /// and the column stays non-null so the existing readers keep working). The charge is SubscriptionInvoicePaymentId.</summary>
     public string StripeInvoiceId { get; set; } = string.Empty;
+
+    /// <summary>W1 S4b: Stripe (existing rows) or BankTransfer (owed by TattooOS, paid by hand).</summary>
+    public RefundMethod Method { get; set; } = RefundMethod.Stripe;
+
+    /// <summary>BankTransfer only: when an admin marked it paid, who, and the transfer's own reference (never an account
+    /// number: the validator refuses anything shaped like an IBAN; no bank details are stored).</summary>
+    public DateTime? PaidAt { get; set; }
+    public Guid? PaidByUserId { get; set; }
+    public string? TransferReference { get; set; }
     public decimal Amount { get; set; }
     public string Currency { get; set; } = string.Empty;
     public int MonthsUsed { get; set; }

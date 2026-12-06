@@ -79,6 +79,9 @@ const server = setupServer(
   http.get("http://localhost/api/v1/platform/refunds/failed", () =>
     HttpResponse.json({ items: [], totalCount: 0 }),
   ),
+  http.get("http://localhost/api/v1/platform/refunds", () =>
+    HttpResponse.json({ items: [], totalCount: 0 }),
+  ),
   http.get("http://localhost/api/v1/platform/stats", () =>
     HttpResponse.json(STATS),
   ),
@@ -445,8 +448,11 @@ describe("AdminDashboardPage", () => {
     expect(within(row).getByTitle("Open studio")).toBeInTheDocument();
   });
 
-  it("shows the Failed refunds card, empty when there are none", async () => {
+  it("shows the Refunds card: nothing to pay, and the Failed tab empty when there are none", async () => {
+    const user = userEvent.setup();
     renderPage();
+    expect(await screen.findByText("No refunds to pay.")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Failed" }));
     expect(await screen.findByText(/no failed refunds/i)).toBeInTheDocument();
   });
 

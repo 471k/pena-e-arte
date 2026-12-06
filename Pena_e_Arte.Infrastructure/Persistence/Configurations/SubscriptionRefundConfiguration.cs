@@ -21,6 +21,10 @@ public class SubscriptionRefundConfiguration : IEntityTypeConfiguration<Subscrip
         builder.Property(r => r.AdminReason).HasMaxLength(2000);
         builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(r => r.FailureReason).HasMaxLength(2000);
+        // W1 S4b: existing rows were all Stripe refunds (the migration fills them with 'Stripe').
+        builder.Property(r => r.Method).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(r => r.TransferReference).HasMaxLength(64);
+        builder.HasIndex(r => new { r.Method, r.Status }).HasDatabaseName("ix_subscription_refunds_method_status");
 
         // One refund per invoice — the DB-level half of A3's "exactly one Stripe refund" idempotency.
         builder.HasIndex(r => r.SubscriptionInvoicePaymentId).IsUnique()

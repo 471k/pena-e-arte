@@ -43,6 +43,36 @@ public static class CancellationQuotes
                 .FirstOrDefaultAsync(ct)
             : Task.FromResult<SubscriptionInvoicePayment?>(null);
 
+    /// <summary>W1 S4b: the latest succeeded POK charge of the subscription (the refund's invoice), or null.</summary>
+    public static Task<SubscriptionInvoicePayment?> LatestPokChargeAsync(
+        IAppDbContext db, Guid subscriptionId, CancellationToken ct) =>
+        db.SubscriptionInvoicePayments
+            .Where(p => p.SubscriptionId == subscriptionId && p.PokChargeId != null)
+            .OrderByDescending(p => p.PaidAt)
+            .ThenByDescending(p => p.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+
+    /// <summary>W1 S4b (S4-2): the yearly formula on a POK charge, unchanged (<see cref="YearlyRefundCalculator"/>; the
+    /// monthly price at purchase is the charge's MonthlyReferencePrice, which S5a sets to the offer's monthly price for an
+    /// offer plan). Null when an input is missing: unlike the Stripe path, a missing reference price is never read as 0,
+    /// which would refund the whole year.</summary>
+    public static YearlyRefundQuote? PokYearlyQuote(SubscriptionInvoicePayment? charge, DateTime now) =>
+        charge is { PeriodStart: not null, MonthlyReferencePrice: not null }
+            ? YearlyRefundCalculator.QuoteFor(charge, now)
+            : null;
+
+    /// <summary>W1 S4b: a yearly POK card plan ends now, with the formula refund owed (bank transfer). Null when the refund
+    /// can't be worked out (<see cref="PokYearlyQuote"/>); the caller refuses.</summary>
+    public static CancellationQuote? BuildPokYearly(SubscriptionInvoicePayment? charge, DateTime now) =>
+        PokYearlyQuote(charge, now) is { } yearly && charge is not null
+            ? new CancellationQuote(
+                new CancellationQuoteResponse(
+                    "Yearly", yearly.RefundAmount, yearly.MonthsUsed, now, yearly.AmountPaid,
+                    yearly.MonthlyReferencePrice, charge.Id),
+                yearly,
+                charge)
+            : null;
+
     /// <summary>W1 S4a (S4-1): a monthly POK card plan. No refund; access runs to POK's period end (the stored one, which
     /// every renewal moves forward). Checked by the cancel command with <see cref="Matches"/> like every other quote.</summary>
     public static CancellationQuote BuildPokMonthly(DateTime accessEnd) =>

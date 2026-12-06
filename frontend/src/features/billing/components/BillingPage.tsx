@@ -32,6 +32,7 @@ import {
 import { markPokCardUpdateStarted } from "../pokCardUpdate";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { formatPokRetryDate } from "@/shared/utils/pokRetryDate";
+import { refundOwedSentence } from "@/features/billing/refundOwed";
 import { useGetMyStudioQuery, studiosApi } from "@/features/studios/studiosApi";
 import { useAppDispatch } from "@/app/hooks";
 import { priceFor, toConfirmation, type SubscriptionResponse, type OwnerPlanResponse, type PlanUsageDimension, type PlanUsageResponse } from "../billing.types";
@@ -64,9 +65,13 @@ interface CancelSubscriptionDialogProps {
   onOpenChange: (open: boolean) => void;
   isCashBilled: boolean;
   isYearly:     boolean;
-  /** W1 S4a: a monthly plan billed by card through POK: ends at the period end, and can't be undone (POK has no undo). */
+  /** W1 S4a: a plan billed by card through POK: can't be undone (POK has no undo). Monthly ends at the period end;
+   * yearly (S4b) ends now with the formula refund owed by bank transfer. */
   isPok:        boolean;
+  /** The POK plan's currency (ALL or EUR); the quote carries none. */
+  pokCurrency?: string | null;
 }
+
 
 // W1 S4a: POK didn't answer; the server changed nothing.
 const POK_NOT_ANSWERING = "POK isn't answering. Nothing was changed. Try again in a few minutes.";
@@ -81,9 +86,11 @@ function isQuoteChanged(error: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { code?: unknown }).code === "CANCELLATION_QUOTE_CHANGED";
 }
 
-function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, isPok }: CancelSubscriptionDialogProps) {
-  const { currentData: quote, isFetching: loadingQuote, isError: quoteFailed, refetch: refetchQuote, fulfilledTimeStamp } =
+function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, isPok, pokCurrency }: CancelSubscriptionDialogProps) {
+  const { currentData: quote, isFetching: loadingQuote, isError: quoteFailed, error: quoteError, refetch: refetchQuote, fulfilledTimeStamp } =
     useGetCancellationQuoteQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true });
+  const pokYearly = isPok && isYearly;
+  const pokMoney = (amount: number) => formatCurrency(amount, (pokCurrency ?? PLATFORM_CURRENCY).toUpperCase());
   const [cancelSubscription, { isLoading: cancelling }] = useCancelSubscriptionMutation();
   const [quoteChanged, setQuoteChanged] = useState(false);
   const canConfirm = Boolean(quote) && !loadingQuote && !quoteFailed && !cancelling;
@@ -97,9 +104,13 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, 
     if (!quote) return;
     try {
       await cancelSubscription(toConfirmation(quote)).unwrap();
-      toast.success(isPok
-        ? `Your plan ends on ${formatDate(quote.accessEndDate)}. You keep everything until then.`
-        : "Your subscription has been cancelled.");
+      toast.success(pokYearly
+        ? quote.refundAmount > 0
+          ? `Your plan has ended. ${refundOwedSentence(pokMoney(quote.refundAmount))}`
+          : "Your plan has ended. Your studio is on the Free plan."
+        : isPok
+          ? `Your plan ends on ${formatDate(quote.accessEndDate)}. You keep everything until then.`
+          : "Your subscription has been cancelled.");
       handleOpenChange(false);
     } catch (error) {
       if (isQuoteChanged(error)) {
@@ -119,10 +130,18 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, 
 
   function body() {
     if (quoteFailed) {
-      return "We couldn't work out what you'd get back, so your plan can't be cancelled yet. Nothing has changed.";
+      // W1 S4b: a POK plan's refusal says what to do (e.g. write to support); show it rather than a generic line.
+      return isPok
+        ? extractErrorMessage(quoteError, "We couldn't work out what you'd get back, so your plan can't be cancelled yet. Nothing has changed.")
+        : "We couldn't work out what you'd get back, so your plan can't be cancelled yet. Nothing has changed.";
     }
     if (loadingQuote || !quote) {
       return "Checking your refund eligibility…";
+    }
+    if (pokYearly) {
+      return quote.refundAmount > 0
+        ? `Your plan ends today and your studio moves to the Free plan. ${refundOwedSentence(pokMoney(quote.refundAmount))}`
+        : "Your plan ends today and your studio moves to the Free plan. No refund: you've used the full value of this year's plan.";
     }
     if (isPok) {
       return `Your plan ends on ${formatDate(quote.accessEndDate)}. You keep everything until then. After that your studio moves to the Free plan. No refund: you've already paid for this period.`;
@@ -145,7 +164,7 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, 
 
   const breakdown =
     !isCashBilled && !quoteFailed && !loadingQuote && quote?.billingInterval === "Yearly" && quote.monthsUsed !== null
-      ? `${quote.monthsUsed} month${quote.monthsUsed === 1 ? "" : "s"} used of ${formatCurrency(quote.amountPaid ?? 0, PLATFORM_CURRENCY)} paid`
+      ? `${quote.monthsUsed} month${quote.monthsUsed === 1 ? "" : "s"} used of ${isPok ? pokMoney(quote.amountPaid ?? 0) : formatCurrency(quote.amountPaid ?? 0, PLATFORM_CURRENCY)} paid`
       : null;
 
   return (
@@ -158,7 +177,9 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, 
             {breakdown && <span className="block text-xs">{breakdown}</span>}
             {isPok && quote && !loadingQuote && !quoteFailed && (
               <span className="block font-medium text-foreground" data-testid="pok-cancel-no-undo">
-                This can't be undone. You can subscribe again after {formatDate(quote.accessEndDate)}.
+                {pokYearly
+                  ? "This can't be undone. You can choose a plan again at any time."
+                  : `This can't be undone. You can subscribe again after ${formatDate(quote.accessEndDate)}.`}
               </span>
             )}
           </AlertDialogDescription>
@@ -197,15 +218,15 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, 
 // POK doesn't send the owner back after a card change (4 Dec staging run), so Billing stays open here and re-reads the
 // plan when the owner returns to this tab. "Retry
 // payment" charges the card now (past due only) and says first that it uses one of POK's scheduled tries. W1 S4a:
-// "Cancel plan" (monthly, not already ending) opens the cancel dialog; a yearly card plan's cancel arrives in S4b.
+// "Cancel plan" (not already ending) opens the cancel dialog: monthly ends at the period end, yearly (S4b) ends now
+// with its refund owed by bank transfer.
 interface PokCardActionsProps {
   pastDue:           boolean;
-  yearly:            boolean;
   cancelAtPeriodEnd: boolean;
   onCancel:          () => void;
 }
 
-function PokCardActions({ pastDue, yearly, cancelAtPeriodEnd, onCancel }: PokCardActionsProps) {
+function PokCardActions({ pastDue, cancelAtPeriodEnd, onCancel }: PokCardActionsProps) {
   const [startCardUpdate, { isLoading: openingCardPage }] = useStartPokCardUpdateMutation();
   const [retryPayment, { isLoading: retrying }] = useRetryPokPaymentMutation();
   const [confirmRetry, setConfirmRetry] = useState(false);
@@ -272,7 +293,7 @@ function PokCardActions({ pastDue, yearly, cancelAtPeriodEnd, onCancel }: PokCar
             Retry payment
           </Button>
         )}
-        {!yearly && !cancelAtPeriodEnd && (
+        {!cancelAtPeriodEnd && (
           <Button size="sm" variant="ghost" className="gap-1.5 text-destructive-text hover:text-destructive-text"
                   disabled={busy} onClick={onCancel}>
             <XCircle className="h-3.5 w-3.5" />
@@ -284,12 +305,6 @@ function PokCardActions({ pastDue, yearly, cancelAtPeriodEnd, onCancel }: PokCar
         <p role="status" className="text-xs text-muted-foreground">
           POK's card page opened in a new tab. Save your card there, then come back to this tab
           {pastDue ? " and retry the payment" : ""}.
-        </p>
-      )}
-      {yearly && !cancelAtPeriodEnd && (
-        <p className="text-xs text-muted-foreground" data-testid="pok-yearly-cancel-note">
-          Cancelling a yearly card plan in the app arrives in the next update. Meanwhile write to support and we'll do
-          it for you.
         </p>
       )}
 
@@ -574,6 +589,14 @@ export function BillingPage() {
 
       <main className="max-w-2xl mx-auto px-4 py-8 space-y-4">
 
+        {/* W1 S4b: a refund TattooOS owes by bank transfer after a card plan was cancelled (until marked paid). */}
+        {sub.refundOwedAmount != null && sub.refundOwedAmount > 0 && (
+          <div role="status" data-testid="refund-owed"
+               className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
+            {refundOwedSentence(formatCurrency(sub.refundOwedAmount, (sub.refundOwedCurrency ?? PLATFORM_CURRENCY).toUpperCase()))}
+          </div>
+        )}
+
         {/* Studio suspended — shown when admin has suspended the studio independently of billing */}
         {studio && !studio.isActive && (
           <Card className="border-red-500/50">
@@ -731,7 +754,6 @@ export function BillingPage() {
             {isPokBilled && (sub.status === "Active" || sub.status === "PastDue") && (
               <PokCardActions
                 pastDue={sub.status === "PastDue"}
-                yearly={sub.billingInterval === "Yearly"}
                 cancelAtPeriodEnd={sub.cancelAtPeriodEnd}
                 onCancel={() => setCancelDialogOpen(true)}
               />
@@ -948,6 +970,7 @@ export function BillingPage() {
           isCashBilled={isCashBilled}
           isYearly={sub.billingInterval === "Yearly"}
           isPok={isPokBilled}
+          pokCurrency={sub.pokBilledCurrency}
         />
 
       </main>

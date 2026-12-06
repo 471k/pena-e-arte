@@ -16,6 +16,9 @@ export interface PlatformStatsResponse {
   pausedMrr:           number;
   discountsThisMonth:  number;
   refundsThisMonth:    number;
+  /** W1 S4b: refunds owed by bank transfer, not yet marked paid, and the oldest one's age in days (null when none). */
+  refundsOwedCount?:      number;
+  refundsOwedOldestDays?: number | null;
 }
 
 export type SubscriptionStatus =
@@ -197,6 +200,30 @@ export interface FailedSubscriptionRefundResponse {
   failureReason:    string | null;
   invoiceReference: string;
   reachedStripe:    boolean;
+}
+
+/** W1 S4b: the admin Refunds list. "ToPay" = owed by bank transfer, oldest first; "Paid" = marked paid in 90 days. */
+export type RefundTab = "ToPay" | "Paid";
+
+export interface SubscriptionRefundListItem {
+  id:                string;
+  studioId:          string;
+  studioName:        string;
+  amount:            number;
+  currency:          string;
+  rule:              "YearlyFormula" | "AdminFull" | "AdminNone";
+  method:            "Stripe" | "BankTransfer";
+  status:            "Pending" | "Succeeded" | "Failed";
+  createdAt:         string;
+  /** Terms 8(f): paid within 14 days of the cancellation. */
+  dueBy:             string;
+  paidAt:            string | null;
+  transferReference: string | null;
+}
+
+export interface SubscriptionRefundsResponse {
+  items:      SubscriptionRefundListItem[];
+  totalCount: number;
 }
 
 export interface FailedSubscriptionRefundsResponse {

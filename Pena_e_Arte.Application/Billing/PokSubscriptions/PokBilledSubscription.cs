@@ -15,20 +15,18 @@ public sealed record PokBilledSubscription(Subscription Subscription, bool Bille
         "Your card plan is paid through POK, so it's managed right here on the Billing page: you can cancel it, " +
         "update your card or retry a payment.";
 
-    /// <summary>W1 S4a placeholder until S4b: a yearly POK plan's cancel needs the bank-transfer refund.</summary>
-    public const string CancelYearlyComingSoon =
-        "Cancelling a yearly card plan in the app arrives in the next update. Meanwhile write to support and we'll " +
-        "do it for you.";
+    /// <summary>W1 S4b: a yearly POK charge without the inputs the formula needs (period start, monthly reference price).
+    /// Refused rather than guessed: a missing reference price would otherwise refund the whole year.</summary>
+    public const string RefundCannotBeWorkedOut =
+        "We couldn't work out the refund for this yearly plan, so nothing was changed. Write to support and we'll " +
+        "cancel it for you.";
 
-    /// <summary>W1 S4a placeholder until S4b: an admin cancel of a yearly POK plan needs the bank-transfer refund. The
-    /// admin can still cancel on POK and re-sync (the S3 path).</summary>
-    public const string AdminYearlyOnPokComingSoon =
-        "Refunds for card plans arrive in the next update, and with them cancelling a yearly card plan from here. " +
-        "Until then, cancel the subscription in POK Business, then press \"Re-sync with POK\" on this studio.";
-
-    /// <summary>W1 S4a placeholder until S4b: refund overrides on a POK card plan (paid by bank transfer).</summary>
-    public const string AdminPokRefundsComingSoon =
-        "Refunds for card plans arrive in the next update. Cancel without a refund now, or wait for the update.";
+    /// <summary>W1 S4b: the admin's version of <see cref="RefundCannotBeWorkedOut"/>; POK Business plus a re-sync is the
+    /// fallback (the S3 path), and any refund is then recorded by hand.</summary>
+    public const string AdminRefundCannotBeWorkedOut =
+        "This yearly card plan's refund can't be worked out (its last POK charge has no period start or monthly " +
+        "reference price), so nothing was changed. Cancel it in POK Business, press \"Re-sync with POK\", and settle " +
+        "the refund by hand.";
 
     /// <summary>W1 S4 (S4-1, the no-undo divergence): POK has no endpoint to undo a scheduled cancel.</summary>
     public static string CannotRestartEnding(DateTime endsOn) =>

@@ -30,6 +30,10 @@ public static class AuditActions
     /// outcome only.</summary>
     public const string SubscriptionCancelledOnPokAfterSuspension = "Subscription.CancelledOnPokAfterSuspension";
 
+    /// <summary>W1 S4b: an admin marked a refund owed by bank transfer as paid. Metadata: amount and currency only (no
+    /// reference, no bank details).</summary>
+    public const string SubscriptionRefundMarkedPaid = "Subscription.RefundMarkedPaid";
+
     /// <summary>Platform-wide bulk writes triggered by an admin (target: TargetType Platform, empty
     /// TargetId). Metadata carries counts only. Deliberately NOT under "Subscription." with
     /// TargetType Subscription — MrrInputLoader reads cancellation/suspension timestamps out of this

@@ -1,11 +1,23 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Money;
 
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
 /// <summary>What a POK cancel did: POK's answer and how the studio's row was brought in line with it.</summary>
 public sealed record PokCancelResult(PokSubscriptionInfo Pok, PokSyncResult Sync);
+
+/// <summary>W1 S4b: a refund TattooOS owes after a POK cancel, paid by bank transfer (POK has no subscription refund).
+/// <paramref name="Charge"/> is the POK charge refunded (one refund per charge, unique index); MonthsUsed and
+/// MonthlyReferencePrice are 0 when the rule isn't the yearly formula.</summary>
+public sealed record OwedRefund(
+    Guid SubscriptionId, Guid StudioId, SubscriptionInvoicePayment Charge, decimal Amount, int MonthsUsed,
+    decimal MonthlyReferencePrice, RefundRule Rule, Guid InitiatedByUserId, string? AdminReason);
 
 /// <summary>
 /// W1 S4: cancels a studio's POK subscription, POK first, then local (rule 1 of the S4 spec). POK is called before
@@ -19,8 +31,10 @@ public sealed record PokCancelResult(PokSubscriptionInfo Pok, PokSyncResult Sync
 /// Callers pass a row read with <see cref="PokBilledSubscription.LoadAsync"/> (untracked), as the sync requires.</para>
 /// </summary>
 public class PokCancellation(
+    IAppDbContext db,
     IPokSubscriptionClient pok,
     PokSubscriptionSync sync,
+    INotificationService notifications,
     ILogger<PokCancellation> logger)
 {
     public const string RejectedByPok =
@@ -67,6 +81,69 @@ public class PokCancellation(
         logger.LogInformation("POK cancel of {PokSubscriptionPrefix} for studio {StudioId} ({Source}, at period end {AtPeriodEnd}): POK {PokStatus}, {Outcome}",
             prefix, studioId, source, atPeriodEnd, info.Status, result.Outcome);
         return new PokCancelResult(info, result);
+    }
+
+    /// <summary>
+    /// W1 S4b: records a refund owed by bank transfer (Method BankTransfer; Pending = owed, or Succeeded at once when the
+    /// amount is 0, the admin's recorded "no refund") and, when money is owed, emails the owner the amount (Terms §8(g)).
+    /// Called after POK accepted the cancel. Idempotent per charge: a charge already refunded (a retried request) records
+    /// nothing and returns null. If the save fails, the cancellation has still happened on POK: an Error is logged with
+    /// the studio, amount and currency (no personal data) so the refund is settled by hand, and the exception propagates.
+    /// </summary>
+    public async Task<SubscriptionRefund?> RecordOwedRefundAsync(OwedRefund owed, DateTime now, CancellationToken ct)
+    {
+        if (await db.SubscriptionRefunds.AnyAsync(r => r.SubscriptionInvoicePaymentId == owed.Charge.Id, ct))
+        {
+            logger.LogInformation("Refund for studio {StudioId} already recorded for this charge; nothing added", owed.StudioId);
+            return null;
+        }
+
+        SubscriptionRefund refund = new()
+        {
+            SubscriptionId = owed.SubscriptionId,
+            StudioId = owed.StudioId,
+            SubscriptionInvoicePaymentId = owed.Charge.Id,
+            StripeInvoiceId = string.Empty,
+            Method = RefundMethod.BankTransfer,
+            Amount = owed.Amount,
+            Currency = owed.Charge.Currency,
+            MonthsUsed = owed.MonthsUsed,
+            AmountPaid = owed.Charge.AmountPaid,
+            MonthlyReferencePrice = owed.MonthlyReferencePrice,
+            Rule = owed.Rule,
+            InitiatedByUserId = owed.InitiatedByUserId,
+            AdminReason = owed.AdminReason,
+            Status = owed.Amount > 0m ? RefundStatus.Pending : RefundStatus.Succeeded,
+            CreatedAt = now,
+        };
+        db.SubscriptionRefunds.Add(refund);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            db.SubscriptionRefunds.Remove(refund);
+            if (await db.SubscriptionRefunds.AsNoTracking().AnyAsync(r => r.SubscriptionInvoicePaymentId == owed.Charge.Id, ct))
+                return null; // a concurrent request recorded it first
+            logger.LogError(ex, "Refund owed NOT recorded for studio {StudioId}: {Amount} {Currency} ({Rule}); POK already cancelled, settle it by hand",
+                owed.StudioId, owed.Amount, owed.Charge.Currency, owed.Rule);
+            throw;
+        }
+
+        logger.LogInformation("Refund owed recorded for studio {StudioId}: {Amount} {Currency} ({Rule}), by bank transfer",
+            owed.StudioId, owed.Amount, owed.Charge.Currency, owed.Rule);
+
+        if (owed.Amount > 0m && await db.Studios.FirstOrDefaultAsync(s => s.Id == owed.StudioId, ct) is { } studio)
+        {
+            string amount = MoneyText.Format(owed.Amount, owed.Charge.Currency);
+            await PokBillingEmails.SendAsync(db, notifications, studio,
+                PokBillingEmails.RefundOwedSubject(amount), PokBillingEmails.RefundOwedBody(studio.Name, amount),
+                now, logger, "refund-owed", ct);
+            await db.SaveChangesAsync(ct);
+        }
+
+        return refund;
     }
 
     private static bool IsEnded(string status) =>

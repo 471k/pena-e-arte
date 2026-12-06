@@ -310,12 +310,55 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("POK isn't answering. Nothing was changed. Try again in a few minutes."));
   });
 
-  it("a yearly card plan has no Cancel plan yet and says how to cancel meanwhile", async () => {
-    subscription = { ...POK_ACTIVE, billingInterval: "Yearly" };
+  it("a yearly card plan (S4b): Cancel plan ends it today with the refund owed by bank transfer, in the plan's currency", async () => {
+    subscription = { ...POK_ACTIVE, billingInterval: "Yearly", pokBilledAmount: 22000, pokBilledCurrency: "ALL" };
+    const yearlyQuote = { ...QUOTE, billingInterval: "Yearly", refundAmount: 15400, monthsUsed: 3, amountPaid: 22000,
+      monthlyReferencePrice: 2200, invoiceId: "c-1" };
+    let posted: unknown = null;
+    server.use(
+      http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(yearlyQuote)),
+      http.post(`${API}/billing/subscription/cancel`, async ({ request }) => {
+        posted = await request.json();
+        return HttpResponse.json({ ...POK_ACTIVE, status: "Cancelled" });
+      }),
+    );
+    const user = userEvent.setup();
     renderPage();
 
-    expect(await screen.findByTestId("pok-yearly-cancel-note")).toHaveTextContent(/arrives in the next update/i);
-    expect(screen.queryByRole("button", { name: /cancel plan/i })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Your plan ends today and your studio moves to the Free plan.");
+    expect(dialog).toHaveTextContent(/Refund of .*15,400.* owed\. We pay it by bank transfer, to an account in your studio's own name, within 14 days/);
+    expect(dialog).toHaveTextContent(/3 months used of .*22,000.* paid/);
+    expect(screen.getByTestId("pok-cancel-no-undo")).toHaveTextContent("You can choose a plan again at any time.");
+
+    await user.click(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)!);
+
+    await waitFor(() => expect(posted).toMatchObject({ billingInterval: "Yearly", refundAmount: 15400, invoiceId: "c-1" }));
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Your plan has ended\. Refund of .*15,400.* owed/));
+  });
+
+  it("a yearly refund that can't be worked out: the server's reason is shown and nothing can be confirmed", async () => {
+    subscription = { ...POK_ACTIVE, billingInterval: "Yearly" };
+    server.use(http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(
+      { status: 409, message: "We couldn't work out the refund for this yearly plan, so nothing was changed. Write to support and we'll cancel it for you." },
+      { status: 409 })));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
+
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/Write to support and we'll cancel it for you/);
+    expect(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)).toBeDisabled();
+  });
+
+  it("a refund owed after cancelling is on Billing until it's paid", async () => {
+    subscription = { ...POK_ACTIVE, refundOwedAmount: 154, refundOwedCurrency: "EUR" };
+    renderPage();
+
+    expect(await screen.findByTestId("refund-owed")).toHaveTextContent(
+      /Refund of .*154.* owed\. We pay it by bank transfer, to an account in your studio's own name, within 14 days; our support team will contact you/);
   });
 
   it("past due with a next try known: says when POK tries the card again, in the studio's zone", async () => {

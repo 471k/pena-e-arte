@@ -450,6 +450,67 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
             .Should().Be(1);
     }
 
+    // ---- W1 S4b: refunds owed by bank transfer ----------------------------------------------------------------------
+
+    [Fact]
+    public async Task Only_an_admin_lists_and_marks_a_refund_paid_never_with_an_account_number_and_it_is_audited()
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, _) = await SeedActiveStudioAsync("poksub-refund-1");
+        Guid refundId;
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            Subscription sub = await seed.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+            SubscriptionRefund refund = new()
+            {
+                SubscriptionId = sub.Id,
+                StudioId = studioId,
+                SubscriptionInvoicePaymentId = Guid.NewGuid(),
+                StripeInvoiceId = string.Empty,
+                Method = RefundMethod.BankTransfer,
+                Amount = 154m,
+                Currency = "eur",
+                MonthsUsed = 3,
+                AmountPaid = 220m,
+                MonthlyReferencePrice = 22m,
+                Rule = RefundRule.YearlyFormula,
+                InitiatedByUserId = Guid.NewGuid(),
+                Status = RefundStatus.Pending,
+            };
+            seed.SubscriptionRefunds.Add(refund);
+            await seed.SaveChangesAsync();
+            refundId = refund.Id;
+        }
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string url = $"/api/v1/platform/refunds/{refundId}/mark-paid";
+        string admin = BuildToken(null, "admin");
+
+        (await Send(client, HttpMethod.Get, "/api/v1/platform/refunds?tab=ToPay", BuildToken(studioId, "owner")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage list = await Send(client, HttpMethod.Get, "/api/v1/platform/refunds?tab=ToPay", admin);
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await list.Content.ReadFromJsonAsync<SubscriptionRefundsResponse>())!.Items.Should().Contain(i => i.Id == refundId);
+
+        (await Send(client, HttpMethod.Post, url, BuildToken(studioId, "owner"), new MarkRefundPaidRequest("TRF-1")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage iban = await Send(client, HttpMethod.Post, url, admin, new MarkRefundPaidRequest("AL47 2121 1009 0000 0002 3569 8741"));
+        iban.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await iban.Content.ReadAsStringAsync()).Should().Contain("not an account number");
+        HttpResponseMessage paid = await Send(client, HttpMethod.Post, url, admin, new MarkRefundPaidRequest("TRF-2026-0042"));
+        paid.StatusCode.Should().Be(HttpStatusCode.NoContent, await paid.Content.ReadAsStringAsync());
+        (await Send(client, HttpMethod.Post, url, admin, new MarkRefundPaidRequest("TRF-again")))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        SubscriptionRefund row = await ctx.SubscriptionRefunds.AsNoTracking().SingleAsync(r => r.Id == refundId);
+        row.Status.Should().Be(RefundStatus.Succeeded);
+        row.TransferReference.Should().Be("TRF-2026-0042");
+        AuditLogEntry audit = await ctx.AuditLogEntries.AsNoTracking()
+            .SingleAsync(a => a.StudioId == studioId && a.Action == Domain.Constants.AuditActions.SubscriptionRefundMarkedPaid);
+        audit.Metadata.Should().Contain("154").And.NotContain("TRF-2026-0042");
+    }
+
     private async Task<DateTime> PeriodEndAsync(Guid studioId)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);

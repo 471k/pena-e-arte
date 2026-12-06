@@ -30,6 +30,13 @@ export function extendedTrialEnd(currentEnd: string | null, days: number, now: D
 }
 
 /** A refund's amount in its own currency (evidence §0.3: it used to be a hardcoded euro). */
+/** W1 S4b: "3 to pay, oldest 5 days." from the dashboard stats: the figure next to the failed refunds. */
+export function refundsToPaySummary(count: number | undefined, oldestDays: number | null | undefined): string {
+  if (!count) return "Nothing to pay.";
+  const age = oldestDays == null ? "" : `, oldest ${oldestDays} day${oldestDays === 1 ? "" : "s"}`;
+  return `${count} to pay${age}.`;
+}
+
 export function refundAmount(amount: number, currency: string): string {
   return formatCurrency(amount, currency.toUpperCase());
 }

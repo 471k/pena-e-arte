@@ -93,6 +93,7 @@ export const AUDIT_ACTIONS = {
   industryReportTriggered:  "Platform.IndustryReportTriggered",
   pokPlansProvisioned:      "Platform.PokPlansProvisioned",
   pokSubscriptionResynced:  "Subscription.PokResynced",
+  refundMarkedPaid:         "Subscription.RefundMarkedPaid",
   pokCancellationScheduled: "Subscription.CancellationScheduledOnPok",
   supportSessionStarted:    "ImpersonationSession.Started",
   supportSessionEnded:      "ImpersonationSession.Ended",
