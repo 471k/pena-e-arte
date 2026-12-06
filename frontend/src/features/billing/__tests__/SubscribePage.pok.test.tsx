@@ -183,6 +183,55 @@ describe("SubscribePage in Pok mode", () => {
     expect(screen.queryByRole("button", { name: /continue to secure payment/i })).not.toBeInTheDocument();
   });
 
+  describe("launch offer (W1 S5a)", () => {
+    const END = new Date(Date.now() + 9 * 86_400_000).toISOString();
+    const SOLO_OFFER: OwnerPlanResponse = {
+      ...SOLO,
+      pokOffer: {
+        percentOff: 80, endsAtUtc: END,
+        prices: [{ interval: "Monthly", amount: 400, currency: "ALL" }, { interval: "Yearly", amount: 4000, currency: "ALL" }],
+      },
+    };
+    const withPlans = (plans: OwnerPlanResponse[]) =>
+      server.use(http.get("http://localhost/api/v1/billing/plans", () => HttpResponse.json(plans)));
+    const lastDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Tirane", day: "numeric", month: "long" })
+      .format(new Date(Date.parse(END) - 1));
+
+    it("shows the offer price, the standard price struck through, and the offer's last day", async () => {
+      withPlans([SOLO_OFFER, STUDIO]);
+      renderPage();
+
+      const solo = await screen.findByRole("button", { name: /solo/i });
+      expect(solo).toHaveTextContent(/400/);
+      const struck = solo.querySelector("s");
+      expect(struck).not.toBeNull();
+      expect(struck).toHaveTextContent(/2,000|2\.000|2 000/);
+      expect(struck).toHaveTextContent(/^Was /);
+      expect(solo).toHaveTextContent(`Launch offer: last day ${lastDay}`);
+    });
+
+    it("shows no offer when the server sends none, or once it has ended", async () => {
+      withPlans([{ ...SOLO_OFFER, pokOffer: { ...SOLO_OFFER.pokOffer!, endsAtUtc: new Date(Date.now() - 1000).toISOString() } }, STUDIO]);
+      renderPage();
+
+      const solo = await screen.findByRole("button", { name: /solo/i });
+      expect(solo).toHaveTextContent(/2,000|2\.000|2 000/);
+      expect(solo.querySelector("s")).toBeNull();
+      expect(screen.queryByText(/launch offer/i)).not.toBeInTheDocument();
+    });
+
+    it("still checks out the plan and interval only; the server picks the offer row", async () => {
+      withPlans([SOLO_OFFER, STUDIO]);
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: /solo/i }));
+      await user.click(screen.getByRole("button", { name: /continue to secure payment/i }));
+
+      await waitFor(() => expect(checkoutBody).toEqual({ planId: "plan-solo", billingInterval: "Monthly" }));
+    });
+  });
+
   it("explains a checkout started earlier and still lets the owner continue", async () => {
     withSub({ pokSubscriptionState: "pending" });
     renderPage();

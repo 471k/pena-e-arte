@@ -29,6 +29,10 @@ export interface SubscriptionResponse {
   // POK right now (the only case where "Update card" and "Retry payment" apply).
   pastDueSince:           string | null;
   pokBilled:              boolean;
+  // W1 S5a: while pokBilled, what each renewal actually charges (an offer subscriber's offer price, not the list
+  // price), and its currency. Null otherwise; optional so older responses still type-check.
+  pokBilledAmount?:       number | null;
+  pokBilledCurrency?:     PokCurrency | null;
 }
 
 // W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on
@@ -84,6 +88,15 @@ export interface OwnerPlanResponse extends Omit<PlanResponse, "subscriberCount" 
   prices: OwnerPlanPriceResponse[];
   // W1 S2: POK prices in the studio's own currency (founding never listed); null in Stripe mode.
   pokPrices?: OwnerPokPriceResponse[] | null;
+  // W1 S5a: the launch offer in the studio's currency, null unless checkout charges it right now.
+  pokOffer?:  OwnerPokOfferResponse | null;
+}
+
+// W1 S5a: `prices` are the offer plans' own amounts (what checkout charges); `endsAtUtc` is ISO 8601 UTC.
+export interface OwnerPokOfferResponse {
+  percentOff: number;
+  endsAtUtc:  string;
+  prices:     OwnerPokPriceResponse[];
 }
 
 export interface OwnerPokPriceResponse {
@@ -126,6 +139,8 @@ export interface PokPlanStatusResponse {
   currency:        PokCurrency;
   amount:          number;
   isFounding:      boolean;
+  // W1 S5a: a launch-offer plan (badged in the admin panel).
+  isLaunchOffer?:  boolean;
   totalCycles:     number | null;
   // "Retired" (W2): a live row no longer in the catalogue (the founding plans made before W2), kept for history.
   state:           "Provisioned" | "Missing" | "Retired";
@@ -144,6 +159,7 @@ export interface PokProvisionItemResponse {
   currency:        PokCurrency;
   interval:        "Monthly" | "Yearly";
   isFounding:      boolean;
+  isLaunchOffer?:  boolean;
   outcome:         "created" | "already_there" | "failed" | "not_attempted" | "retired_kept";
   pokPlanIdPrefix: string | null;
   error:           string | null;

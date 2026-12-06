@@ -41,16 +41,16 @@ public class GetPokPlansOverviewHandler(IAppDbContext db, IBillingProviderSettin
             PokSubscriptionPlan? row = rows.FirstOrDefault(r => ProvisionPokPlansHandler.Matches(r, d));
             return new PokPlanStatusResponse(
                 d.Name, d.Tier, d.PlanId, d.Interval.ToString(), d.Currency, d.Amount, d.IsFounding, d.TotalCycles,
-                row is null ? "Missing" : "Provisioned", PokIds.PrefixOrNull(row?.PokPlanId));
+                row is null ? "Missing" : "Provisioned", PokIds.PrefixOrNull(row?.PokPlanId), d.IsLaunchOffer);
         }).ToList();
 
         plans.AddRange(rows
             .Where(r => !PokPlanCatalog.All.Any(d => ProvisionPokPlansHandler.Matches(r, d)))
             .OrderBy(r => r.CreatedAt)
             .Select(r => new PokPlanStatusResponse(
-                PokPlanCatalog.RetiredName(r.PlanId, r.BillingInterval, r.IsFounding, r.TotalCycles),
+                PokPlanCatalog.RetiredName(r.PlanId, r.BillingInterval, r.IsFounding, r.TotalCycles, r.IsLaunchOffer),
                 PokPlanCatalog.TierName(r.PlanId) ?? string.Empty, r.PlanId, r.BillingInterval.ToString(), r.Currency,
-                r.Amount, r.IsFounding, r.TotalCycles, RetiredState, PokIds.PrefixOrNull(r.PokPlanId))));
+                r.Amount, r.IsFounding, r.TotalCycles, RetiredState, PokIds.PrefixOrNull(r.PokPlanId), r.IsLaunchOffer)));
 
         return new PokPlansOverviewResponse(
             settings.Provider.ToString(), PokIds.PrefixOrNull(merchant), merchant is not null, plans);

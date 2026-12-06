@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Reflection;
@@ -14,11 +15,13 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using NSubstitute;
 using Pena_e_Arte.API.Endpoints;
 using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.API.Middleware;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
@@ -26,6 +29,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Infrastructure.Services.Pok;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
@@ -179,6 +183,63 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
         return new Seeded(studioId, onSale.Id, retired.Id, free.Id, linked.Id, unlinkedPaid.Id, freeMonthly.Id, inactive.Id, stripePriceId);
     }
 
+    // ── W1 S5a: the launch offer on the owner's plan read, POK mode, end in the future / past / absent ──
+
+    [Theory]
+    [InlineData("future", true)]
+    [InlineData("past", false)]
+    [InlineData(null, false)]
+    public async Task Owner_BillingPlans_InPokMode_CarryTheOfferOnlyWhileItRuns(string? end, bool expectOffer)
+    {
+        string merchant = $"merchant-{Guid.NewGuid():N}"[..20];
+        Seeded seeded = await SeedCatalogueAsync();
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+        {
+            Studio studio = await db.Studios.SingleAsync(s => s.Id == seeded.StudioId);
+            studio.Currency = "ALL";
+            foreach ((decimal amount, bool offer) in new[] { (2000m, false), (400m, true) })
+            {
+                db.PokSubscriptionPlans.Add(new PokSubscriptionPlan
+                {
+                    PlanId = seeded.OnSalePlanId,
+                    BillingInterval = BillingInterval.Monthly,
+                    Currency = "ALL",
+                    Amount = amount,
+                    IsLaunchOffer = offer,
+                    PokMerchantId = merchant,
+                    PokPlanId = $"pokplan-{Guid.NewGuid():N}",
+                    WebhookSecretPath = "platform/pok-merchants/x/plans/y",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow,
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+        IBillingProviderSettings pok = Substitute.For<IBillingProviderSettings>();
+        pok.Provider.Returns(BillingProvider.Pok);
+        pok.ActiveMerchantId.Returns(merchant);
+        DateTime endsAt = end == "future" ? DateTime.UtcNow.AddDays(5) : DateTime.UtcNow.AddMinutes(-5);
+        string? configured = end is null ? null : endsAt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+
+        using IHost host = await BuildHost(pok, configured);
+        using HttpClient client = host.GetTestServer().CreateClient();
+        HttpResponseMessage response = await SendAsync(client, "/api/v1/billing/plans", BuildToken("owner", seeded.StudioId));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        JsonElement plan = Ours(doc, seeded).Single();
+        plan.GetProperty("pokPrices").EnumerateArray().Select(p => p.GetProperty("amount").GetDecimal()).Should().Equal(2000m);
+        JsonElement offerJson = plan.GetProperty("pokOffer");
+        if (!expectOffer)
+        {
+            offerJson.ValueKind.Should().Be(JsonValueKind.Null);
+            return;
+        }
+        offerJson.GetProperty("percentOff").GetInt32().Should().Be(80);
+        offerJson.GetProperty("endsAtUtc").GetDateTime().Should().BeCloseTo(endsAt, TimeSpan.FromSeconds(1));
+        offerJson.GetProperty("prices").EnumerateArray().Select(p => p.GetProperty("amount").GetDecimal()).Should().Equal(400m);
+    }
+
     private static List<JsonElement> Ours(JsonDocument doc, Seeded seeded)
     {
         HashSet<Guid> ids = [seeded.OnSalePlanId, seeded.RetiredPlanId];
@@ -197,7 +258,7 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
 
     // ── Host ─────────────────────────────────────────────────────────────────────
 
-    private async Task<IHost> BuildHost()
+    private async Task<IHost> BuildHost(IBillingProviderSettings? billing = null, string? launchOfferEndsAtUtc = null)
     {
         // TenantMiddleware's method-injected parameter is resolved on every request.
         ISubscriptionAccessService subscriptions = Substitute.For<ISubscriptionAccessService>();
@@ -224,7 +285,10 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(Substitute.For<IIdentityService>());
                     services.AddSingleton(Substitute.For<IPlanLimitService>());
                     // W1 S2: the owner plan read asks which billing provider runs (default Stripe: no POK prices).
-                    services.AddSingleton(Substitute.For<IBillingProviderSettings>());
+                    services.AddSingleton(billing ?? Substitute.For<IBillingProviderSettings>());
+                    // W1 S5a: the owner plan read asks whether the launch offer is open (no end configured: never).
+                    services.AddSingleton<ILaunchOffer>(new LaunchOffer(Options.Create(new LaunchOfferSettings { EndsAtUtc = launchOfferEndsAtUtc })));
+                    services.AddSingleton(TimeProvider.System);
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));

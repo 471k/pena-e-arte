@@ -76,6 +76,8 @@ try
 
     // Refuses to start a misconfigured billing switch (W1 S2): Pok mode needs the merchant and https POK URLs.
     BillingProviderStartupCheck.Ensure(app.Services);
+    // Refuses to start with a malformed LaunchOffer:EndsAtUtc (W1 S5a); absent = no offer.
+    LaunchOfferStartupCheck.Ensure(app.Services);
 
     // Gated behind Migrations:ApplyOnStartup (default true, so local dotnet run / docker
     // compose behavior is unchanged) — with 2+ K8s replicas rolling out simultaneously,

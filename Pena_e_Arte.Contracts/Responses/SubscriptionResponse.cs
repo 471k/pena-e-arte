@@ -26,4 +26,8 @@ public record SubscriptionResponse(
     // W1 S3: true while the plan is billed by card through POK (Active or PastDue on its stored POK plan); the only
     // case where the owner's "Update card" and "Retry payment" apply. A cash studio with a card switch waiting reads
     // PokSubscriptionState "active" but false here.
-    bool PokBilled = false);
+    bool PokBilled = false,
+    // W1 S5a: while PokBilled, what each renewal actually charges (the stored BilledUnitAmount and its currency,
+    // upper case), so a launch-offer subscriber sees the offer price, not the list price. Null otherwise.
+    decimal? PokBilledAmount = null,
+    string? PokBilledCurrency = null);

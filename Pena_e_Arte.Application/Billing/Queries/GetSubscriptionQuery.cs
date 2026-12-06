@@ -29,12 +29,16 @@ public class GetSubscriptionHandler(IAppDbContext db, ICurrentTenant tenant, IBi
         Domain.Entities.PokSubscriptionPlan? plan = subscription.PokSubscriptionPlanId is { } planRowId
             ? await db.PokSubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == planRowId, ct)
             : null;
+        bool pokBilled = PokSubscriptionStates.BilledBy(subscription, plan) == nameof(BillingProvider.Pok);
         return response with
         {
             BillingProvider = nameof(BillingProvider.Pok),
             PokCurrency = PokCurrencies.ForStudio(subscription.Studio?.Currency),
             PokSubscriptionState = PokSubscriptionStates.Describe(subscription, plan, clock.GetUtcNow().UtcDateTime),
-            PokBilled = PokSubscriptionStates.BilledBy(subscription, plan) == nameof(BillingProvider.Pok)
+            PokBilled = pokBilled,
+            // W1 S5a: the amount actually billed (an offer subscriber's 400, not the 2,000 list price).
+            PokBilledAmount = pokBilled ? subscription.BilledUnitAmount : null,
+            PokBilledCurrency = pokBilled ? subscription.BilledCurrency?.ToUpperInvariant() : null
         };
     }
 }

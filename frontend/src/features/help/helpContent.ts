@@ -1827,6 +1827,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "\"Cancel plan\" in the message only becomes available once that's been worked out. If it can't be (for example you're offline), the message says so and offers \"Try again\"; your plan stays as it is.",
       "What you confirm is exactly what happens. If the amount changes while the message is open (for example a new month of your yearly plan starts), nothing is cancelled: the message shows the new amount and you confirm again if you still want to.",
+      "Paying by card through POK? The price on your plan card is what you're actually charged: if you subscribed during a launch offer, that's the offer price, not the list price.",
       "If a card payment through POK fails, Billing shows \"Payment Failed\" and a \"Retry payment\" button. Retrying charges the card straight away and uses one of POK's scheduled retries, so the page asks you first. If the bank declines, update the card, then retry. When the retry goes through, the warning at the top of the app goes away too.",
       "If your plan was activated by the TattooOS team (paid in cash or by transfer), cancelling keeps your plan until the end of the period you paid for, then your studio moves to the Free plan. Until then, Billing shows \"Subscription ending\" with the date, and \"Keep my plan\" undoes the cancellation. No refund applies.",
       "To cancel a plan you pay by card through POK, use the cancel link in POK's subscription email (cancelling in the app is coming soon). Your plan keeps running to the end of the period you've paid for: Billing says \"Your plan ends on (date); then your studio moves to the Free plan\", and you get an email confirming it.",
@@ -1867,7 +1868,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Choose or change your subscription plan",
     route: "/billing/subscribe",
-    keywords: ["upgrade plan", "checkout", "monthly yearly", "pok", "secure payment page", "pay by card", "currency"],
+    keywords: ["upgrade plan", "checkout", "monthly yearly", "pok", "secure payment page", "pay by card", "currency", "launch offer", "discount"],
     summary: "Choose or change your studio's subscription plan and pay by card.",
     steps: [
       "Go to Billing and click \"Subscribe\" / \"Upgrade\" / \"Change plan\".",
@@ -1880,6 +1881,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Switching from yearly to monthly billing takes effect when your paid year ends. To move to a bigger plan straight away, choose its yearly option.",
       "When card payments go through POK, \"Continue to secure payment\" takes you to POK's secure payment page and brings you back to TattooOS afterwards. Your plan activates within a minute or two of paying; the page you come back to tells you when it has.",
       "Prices by card are in your studio's currency, which must be ALL or EUR. If it's something else, the page links you to Studio settings, Money to set it first.",
+      "When a launch offer runs, the plan cards show it: the offer price, the standard price struck through, and \"Launch offer: last day\" with the date. The price shown is the price you pay, monthly or yearly. Subscribe before the last day and you keep the offer price until we tell you, at least a month ahead, that it's moving to the standard price.",
       "Left the payment page without paying? Choosing the same plan again within 30 minutes reopens the same page. Choosing a different plan replaces it, so only one payment can ever go through.",
       "After paying, the page you come back to may say \"We couldn't find that payment\". That happens when the link belongs to another studio's account or an old checkout: open Billing to see your own plan.",
       "Opened an old payment link again, for a plan you already pay by card? The page says \"Your plan is already set up\": open Billing to see where your plan stands.",

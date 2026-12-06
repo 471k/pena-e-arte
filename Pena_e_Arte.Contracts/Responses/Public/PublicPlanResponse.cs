@@ -4,6 +4,14 @@ namespace Pena_e_Arte.Contracts.Responses.Public;
 public record PublicPlanPriceResponse(string Interval, decimal Price);
 
 /// <summary>
+/// W1 S5a, contracts §2: the launch offer on a tier, present only when checkout really charges it (the offer is open and
+/// the tier has an active offer plan). <see cref="Prices"/> lists exactly the intervals that have one, in the response's
+/// Currency; the amounts are the offer plans' own prices, never computed from <see cref="PercentOff"/>.
+/// <see cref="EndsAtUtc"/> is the instant the offer closes (ISO 8601, "Z"); the page names the day before as the last day.
+/// </summary>
+public record PublicPlanOfferResponse(int PercentOff, DateTime EndsAtUtc, List<PublicPlanPriceResponse> Prices);
+
+/// <summary>
 /// Anonymous, marketing-page view of a subscription tier. Deliberately a separate, smaller
 /// shape than the owner/admin <c>PlanResponse</c>: no plan id, no Stripe price ids, no
 /// subscriber count and no <c>PrioritySupport</c> (unimplemented, hidden from every UI).
@@ -31,4 +39,6 @@ public record PublicPlanResponse(
     // every plan. The pricing page states the active outcome, so it flips at W1 step 4 with no release.
     bool TrialEndsOnFree,
     // W3 (D7, contracts §3): SMS per calendar month; null = unlimited, 0 = none (Free). Last because it has a default.
-    int? MaxSmsPerMonth = null);
+    int? MaxSmsPerMonth = null,
+    // W1 S5a (contracts §2): the launch offer, null unless checkout charges it (always null on Free and in Stripe mode).
+    PublicPlanOfferResponse? Offer = null);
