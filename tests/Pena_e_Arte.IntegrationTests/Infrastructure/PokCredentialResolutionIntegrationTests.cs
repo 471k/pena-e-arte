@@ -31,7 +31,7 @@ public class PokCredentialResolutionIntegrationTests(DatabaseFixture fixture)
     // it predates the shared constant. Moving self-built contexts onto the fixture is a separate backlog item.
     private AppDbContext JobContext() => new(
         new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(fixture.ConnectionString)
             .Options,
         new CurrentTenantService());
 
