@@ -2884,6 +2884,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<bool>("IsFounding")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<bool>("IsLaunchOffer")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<Guid>("PlanId")
                         .HasColumnType("char(36)");
 
@@ -2912,7 +2915,7 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_pok_subscription_plans_pok_plan_id");
 
-                    b.HasIndex("PlanId", "BillingInterval", "Currency", "IsFounding", "IsActive")
+                    b.HasIndex("PlanId", "BillingInterval", "Currency", "IsFounding", "IsLaunchOffer", "IsActive")
                         .HasDatabaseName("ix_pok_subscription_plans_lookup");
 
                     b.ToTable("pok_subscription_plans", (string)null);

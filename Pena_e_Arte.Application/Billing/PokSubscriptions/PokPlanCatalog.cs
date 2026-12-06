@@ -2,7 +2,8 @@ using Pena_e_Arte.Domain.Enums;
 
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
-/// <summary>One POK plan TattooOS sells: which core tier, interval, currency, price, and whether it is a founding plan.</summary>
+/// <summary>One POK plan TattooOS sells: which core tier, interval, currency, price, whether it is a founding plan, and
+/// whether it is a launch-offer plan (W1 S5a).</summary>
 public sealed record PokPlanDefinition(
     Guid PlanId,
     string Tier,
@@ -10,6 +11,7 @@ public sealed record PokPlanDefinition(
     string Currency,
     decimal Amount,
     bool IsFounding,
+    bool IsLaunchOffer,
     int? TotalCycles,
     string Name)
 {
@@ -18,8 +20,11 @@ public sealed record PokPlanDefinition(
 }
 
 /// <summary>
-/// The 12 POK plans (W1 S2, Desktop's prompt §2 and Phi's 2 and 3 Dec decisions; W2 dropped the founding plans): 3 paid
-/// tiers × {ALL monthly, ALL yearly, EUR monthly, EUR yearly}. Yearly = 10 × monthly (D6).
+/// The 24 POK plans: 12 standard (W1 S2, Desktop's prompt §2 and Phi's 2 and 3 Dec decisions; W2 dropped the founding
+/// plans): 3 paid tiers × {ALL monthly, ALL yearly, EUR monthly, EUR yearly}, yearly = 10 × monthly (D6); then the same
+/// 12 shapes as launch-offer plans (W1 S5a, O1/O2 + R1, Phi 4 and 6 Dec): 80% off, each amount a literal in its own
+/// table (no runtime multiplication), a unit test pins every one to 20% of its standard twin. POK has no coupons, so an
+/// offer is a separate frozen plan; checkout picks it only while <c>LaunchOffer:EndsAtUtc</c> is in the future.
 /// Founding replaced by the launch offer, Phi 4 Dec (Q7); no new founding plans. Founding rows created before W2 stay
 /// (never archived: archiving a POK plan nobody subscribed to deletes it) and are listed as retired.
 /// Names are final English names (ruling C); they stay editable on POK until a plan's first subscription.
@@ -40,8 +45,10 @@ public static class PokPlanCatalog
     public static readonly IReadOnlyList<PokPlanDefinition> All = Build();
 
     /// <summary>The definition matching a stored plan row's shape, or null when the row is not one of ours.</summary>
-    public static PokPlanDefinition? Find(Guid planId, BillingInterval interval, string currency, bool isFounding) =>
+    public static PokPlanDefinition? Find(
+        Guid planId, BillingInterval interval, string currency, bool isFounding, bool isLaunchOffer) =>
         All.FirstOrDefault(d => d.PlanId == planId && d.Interval == interval && d.IsFounding == isFounding
+            && d.IsLaunchOffer == isLaunchOffer
             && string.Equals(d.Currency, currency, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The tier name for a core tier id ("Solo", "Studio", "Studio Plus"), or null for any other plan.</summary>
@@ -52,13 +59,16 @@ public static class PokPlanCatalog
         : null;
 
     /// <summary>A display name for a stored row that matches no definition (a founding plan created before W2).</summary>
-    public static string RetiredName(Guid planId, BillingInterval interval, bool isFounding, int? totalCycles)
+    public static string RetiredName(
+        Guid planId, BillingInterval interval, bool isFounding, int? totalCycles, bool isLaunchOffer = false)
     {
         string tier = TierName(planId) ?? "plan";
         string cadence = interval == BillingInterval.Yearly ? "yearly" : "monthly";
         return isFounding
             ? $"TattooOS {tier} founding ({cadence}, {totalCycles ?? FoundingCycles} charges)"
-            : $"TattooOS {tier} ({cadence})";
+            : isLaunchOffer
+                ? $"TattooOS {tier} ({cadence}, launch offer)"
+                : $"TattooOS {tier} ({cadence})";
     }
 
     private static List<PokPlanDefinition> Build()
@@ -70,13 +80,30 @@ public static class PokPlanCatalog
             (StudioPlusPlanId, "Studio Plus", 9000m, 99m),
         ];
 
+        // W1 S5a launch offer (O2 + R1): 80% off, yearly = 10 × the offer's monthly. Literals, so no rounding can creep in
+        // (POK plans are frozen once created); PokPlanCatalogTests pins each to 20% of its standard twin.
+        (Guid Id, string Tier, decimal AllMonthly, decimal AllYearly, decimal EurMonthly, decimal EurYearly)[] offers =
+        [
+            (SoloPlanId, "Solo", 400m, 4000m, 4.40m, 44m),
+            (StudioPlanId, "Studio", 900m, 9000m, 9.80m, 98m),
+            (StudioPlusPlanId, "Studio Plus", 1800m, 18000m, 19.80m, 198m),
+        ];
+
         List<PokPlanDefinition> plans = [];
         foreach ((Guid id, string tier, decimal allMonthly, decimal eurMonthly) in tiers)
         {
-            plans.Add(new(id, tier, BillingInterval.Monthly, "ALL", allMonthly, false, null, $"TattooOS {tier} (monthly)"));
-            plans.Add(new(id, tier, BillingInterval.Yearly, "ALL", allMonthly * 10, false, null, $"TattooOS {tier} (yearly)"));
-            plans.Add(new(id, tier, BillingInterval.Monthly, "EUR", eurMonthly, false, null, $"TattooOS {tier} (monthly)"));
-            plans.Add(new(id, tier, BillingInterval.Yearly, "EUR", eurMonthly * 10, false, null, $"TattooOS {tier} (yearly)"));
+            plans.Add(new(id, tier, BillingInterval.Monthly, "ALL", allMonthly, false, false, null, $"TattooOS {tier} (monthly)"));
+            plans.Add(new(id, tier, BillingInterval.Yearly, "ALL", allMonthly * 10, false, false, null, $"TattooOS {tier} (yearly)"));
+            plans.Add(new(id, tier, BillingInterval.Monthly, "EUR", eurMonthly, false, false, null, $"TattooOS {tier} (monthly)"));
+            plans.Add(new(id, tier, BillingInterval.Yearly, "EUR", eurMonthly * 10, false, false, null, $"TattooOS {tier} (yearly)"));
+        }
+
+        foreach ((Guid id, string tier, decimal allMonthly, decimal allYearly, decimal eurMonthly, decimal eurYearly) in offers)
+        {
+            plans.Add(new(id, tier, BillingInterval.Monthly, "ALL", allMonthly, false, true, null, $"TattooOS {tier} (monthly, launch offer)"));
+            plans.Add(new(id, tier, BillingInterval.Yearly, "ALL", allYearly, false, true, null, $"TattooOS {tier} (yearly, launch offer)"));
+            plans.Add(new(id, tier, BillingInterval.Monthly, "EUR", eurMonthly, false, true, null, $"TattooOS {tier} (monthly, launch offer)"));
+            plans.Add(new(id, tier, BillingInterval.Yearly, "EUR", eurYearly, false, true, null, $"TattooOS {tier} (yearly, launch offer)"));
         }
 
         return plans;

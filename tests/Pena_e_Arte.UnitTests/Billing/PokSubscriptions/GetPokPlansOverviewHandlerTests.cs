@@ -19,19 +19,26 @@ public class GetPokPlansOverviewHandlerTests
     private GetPokPlansOverviewHandler Sut(string? merchant = Merchant) => new(_db, PokTestSettings.Pok(merchant));
 
     [Fact]
-    public async Task An_empty_merchant_shows_the_12_catalogue_plans_missing()
+    public async Task An_empty_merchant_shows_the_24_catalogue_plans_missing()
     {
         PokPlansOverviewResponse result = await Sut().Handle(new GetPokPlansOverviewQuery(), default);
 
         result.IsConfigured.Should().BeTrue();
-        result.Plans.Should().HaveCount(12).And.OnlyContain(p => p.State == "Missing" && !p.IsFounding);
+        result.Plans.Should().HaveCount(24).And.OnlyContain(p => p.State == "Missing" && !p.IsFounding);
+        // W1 S5a: the 12 standard plans first, then the 12 launch-offer plans, flagged for the admin panel's badge.
+        result.Plans.Take(12).Should().OnlyContain(p => !p.IsLaunchOffer);
+        result.Plans.Skip(12).Should().OnlyContain(p => p.IsLaunchOffer && p.Name.EndsWith(", launch offer)"));
     }
 
     [Fact]
-    public async Task The_old_15_show_12_provisioned_then_3_founding_rows_retired_none_missing()
+    public async Task The_old_15_plus_the_offer_plans_show_24_provisioned_then_3_founding_rows_retired_none_missing()
     {
         foreach (PokPlanDefinition d in PokPlanCatalog.All)
-            _db.PokSubscriptionPlans.Add(Row(d.PlanId, d.Interval, d.Currency, d.Amount, isFounding: false));
+        {
+            PokSubscriptionPlan row = Row(d.PlanId, d.Interval, d.Currency, d.Amount, isFounding: false);
+            row.IsLaunchOffer = d.IsLaunchOffer;
+            _db.PokSubscriptionPlans.Add(row);
+        }
         _db.PokSubscriptionPlans.Add(Row(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "ALL", 1500m, isFounding: true));
         _db.PokSubscriptionPlans.Add(Row(PokPlanCatalog.StudioPlanId, BillingInterval.Monthly, "ALL", 3400m, isFounding: true));
         _db.PokSubscriptionPlans.Add(Row(PokPlanCatalog.StudioPlusPlanId, BillingInterval.Monthly, "ALL", 6800m, isFounding: true));
@@ -39,10 +46,10 @@ public class GetPokPlansOverviewHandlerTests
 
         PokPlansOverviewResponse result = await Sut().Handle(new GetPokPlansOverviewQuery(), default);
 
-        result.Plans.Should().HaveCount(15);
-        result.Plans.Take(12).Should().OnlyContain(p => p.State == "Provisioned");
+        result.Plans.Should().HaveCount(27);
+        result.Plans.Take(24).Should().OnlyContain(p => p.State == "Provisioned");
         result.Plans.Should().NotContain(p => p.State == "Missing");
-        List<PokPlanStatusResponse> retired = result.Plans.Skip(12).ToList();
+        List<PokPlanStatusResponse> retired = result.Plans.Skip(24).ToList();
         retired.Should().OnlyContain(p => p.State == "Retired" && p.IsFounding && p.TotalCycles == 12 && p.PokPlanIdPrefix != null);
         retired.Select(p => p.Name).Should().BeEquivalentTo(
             "TattooOS Solo founding (monthly, 12 charges)",
@@ -63,7 +70,7 @@ public class GetPokPlansOverviewHandlerTests
 
         PokPlansOverviewResponse result = await Sut().Handle(new GetPokPlansOverviewQuery(), default);
 
-        result.Plans.Should().HaveCount(12).And.NotContain(p => p.State == "Retired");
+        result.Plans.Should().HaveCount(24).And.NotContain(p => p.State == "Retired");
     }
 
     private static PokSubscriptionPlan Row(Guid planId, BillingInterval interval, string currency, decimal amount, bool isFounding) => new()

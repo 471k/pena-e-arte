@@ -3,8 +3,8 @@ namespace Pena_e_Arte.Contracts.Responses;
 // W1 S2: POK Subscriptions. POK ids and merchant ids appear only as 8-character prefixes ("1a2b3c4d…"): the admin
 // panel needs to recognise them, nothing needs the full value, and full ids stay out of logs and screenshots.
 
-/// <summary>GET /api/v1/platform/pok/plans: the switch, the active merchant, each of the 12 catalogue plans' state, then any
-/// retired rows (W2: founding plans created earlier).</summary>
+/// <summary>GET /api/v1/platform/pok/plans: the switch, the active merchant, each of the 24 catalogue plans' state (12 standard,
+/// 12 launch offer since W1 S5a), then any retired rows (W2: founding plans created earlier).</summary>
 public record PokPlansOverviewResponse(
     string BillingProvider,
     string? MerchantPrefix,
@@ -23,7 +23,9 @@ public record PokPlanStatusResponse(
     bool IsFounding,
     int? TotalCycles,
     string State,
-    string? PokPlanIdPrefix);
+    string? PokPlanIdPrefix,
+    // W1 S5a: a launch-offer plan (the admin panel badges it). Last, with a default, so existing callers are unchanged.
+    bool IsLaunchOffer = false);
 
 /// <summary>POST /api/v1/platform/pok/plans/provision. <see cref="Stopped"/> = it stopped early (dunning or a failure).</summary>
 public record PokProvisionResultResponse(
@@ -44,7 +46,9 @@ public record PokProvisionItemResponse(
     bool IsFounding,
     string Outcome,
     string? PokPlanIdPrefix,
-    string? Error);
+    string? Error,
+    // W1 S5a: a launch-offer plan. Last, with a default, so existing callers are unchanged.
+    bool IsLaunchOffer = false);
 
 /// <summary>The dunning policy read back from POK after setting it; <see cref="Mismatch"/> explains a difference.</summary>
 public record PokDunningResultResponse(

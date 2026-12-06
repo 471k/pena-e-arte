@@ -13,14 +13,16 @@ using Xunit;
 
 namespace Pena_e_Arte.UnitTests.Billing.PokSubscriptions;
 
-// W1 S2: the plan catalogue (12 since W2), the Billing:Provider switch and its startup check.
+// W1 S2: the plan catalogue (12 standard since W2, + 12 launch offer since W1 S5a), the Billing:Provider switch and its
+// startup check.
 public class PokPlanCatalogAndSettingsTests
 {
     [Fact]
-    public void The_catalogue_has_the_12_plans_with_the_decided_prices_and_no_founding_plan()
+    public void The_catalogue_has_the_12_standard_plans_with_the_decided_prices_and_no_founding_plan()
     {
-        // W2: founding replaced by the launch offer, Phi 4 Dec (Q7).
-        PokPlanCatalog.All.Should().HaveCount(12);
+        // W2: founding replaced by the launch offer, Phi 4 Dec (Q7). W1 S5a adds 12 offer plans (tested below).
+        PokPlanCatalog.All.Should().HaveCount(24);
+        PokPlanCatalog.All.Count(d => !d.IsLaunchOffer).Should().Be(12);
         PokPlanCatalog.All.Should().NotContain(d => d.IsFounding);
 
         (string Tier, decimal AllMonthly, decimal EurMonthly)[] expected =
@@ -35,7 +37,7 @@ public class PokPlanCatalogAndSettingsTests
             Amount(tier, BillingInterval.Yearly, "ALL", false).Should().Be(allMonthly * 10);
             Amount(tier, BillingInterval.Monthly, "EUR", false).Should().Be(eurMonthly);
             Amount(tier, BillingInterval.Yearly, "EUR", false).Should().Be(eurMonthly * 10);
-            PokPlanCatalog.All.Count(d => d.Tier == tier).Should().Be(4);
+            PokPlanCatalog.All.Count(d => d.Tier == tier && !d.IsLaunchOffer).Should().Be(4);
         }
 
         PokPlanCatalog.All.Should().OnlyContain(d => d.TotalCycles == null);
@@ -124,8 +126,9 @@ public class PokPlanCatalogAndSettingsTests
         act.Should().Throw<InvalidOperationException>().WithMessage("*Billing:Provider*");
     }
 
-    private static decimal Amount(string tier, BillingInterval interval, string currency, bool founding) =>
-        PokPlanCatalog.All.Single(d => d.Tier == tier && d.Interval == interval && d.Currency == currency && d.IsFounding == founding).Amount;
+    private static decimal Amount(string tier, BillingInterval interval, string currency, bool founding, bool launchOffer = false) =>
+        PokPlanCatalog.All.Single(d => d.Tier == tier && d.Interval == interval && d.Currency == currency && d.IsFounding == founding
+            && d.IsLaunchOffer == launchOffer).Amount;
 
     private static BillingProviderSettings Settings(
         string provider, string? merchant, string? webhookBase, string appBase,
