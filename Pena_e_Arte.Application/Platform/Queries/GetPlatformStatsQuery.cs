@@ -87,10 +87,18 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
             .SumAsync(p => p.DiscountAmount, ct);
 
         // A7 — "Refunds this month". Only Succeeded rows count as an actual cash outflow;
-        // Pending/Failed haven't (yet, or ever) actually left the account.
+        // Pending/Failed haven't (yet, or ever) actually left the account. For a bank transfer (W1 S4b) Pending means
+        // owed, so it stays out too. EUR only, like MRR (MrrRules): an ALL refund added to euros would be meaningless.
         decimal refundsThisMonth = await db.SubscriptionRefunds
-            .Where(r => r.Status == RefundStatus.Succeeded && r.CreatedAt >= monthStart)
+            .Where(r => r.Status == RefundStatus.Succeeded && r.CreatedAt >= monthStart && r.Currency == "eur")
             .SumAsync(r => r.Amount, ct);
+
+        // W1 S4b: owed, counted separately (never as paid).
+        IQueryable<Domain.Entities.SubscriptionRefund> owedRefunds = db.SubscriptionRefunds
+            .Where(r => r.Method == RefundMethod.BankTransfer && r.Status == RefundStatus.Pending && r.Amount > 0m);
+        int refundsOwedCount = await owedRefunds.CountAsync(ct);
+        DateTime? oldestOwedAt = refundsOwedCount > 0 ? await owedRefunds.MinAsync(r => (DateTime?)r.CreatedAt, ct) : null;
+        int? refundsOwedOldestDays = oldestOwedAt is { } oldest ? Math.Max(0, (int)(now - oldest).TotalDays) : null;
 
         return new PlatformStatsResponse(
             totalStudios,
@@ -109,6 +117,8 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
             scheduledChurnMrr,
             pausedMrr,
             discountsThisMonth,
-            refundsThisMonth);
+            refundsThisMonth,
+            refundsOwedCount,
+            refundsOwedOldestDays);
     }
 }

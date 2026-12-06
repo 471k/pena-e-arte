@@ -1,8 +1,10 @@
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 
 namespace Pena_e_Arte.Application.Platform;
 
@@ -81,8 +83,51 @@ public static class AdminCancellationQuotes
             subscription.StripeSubscriptionId is not null ? "Stripe" : "None");
     }
 
-    /// <summary>W1 S4a: a monthly POK card plan. The admin cancel ends it now on POK; nothing is refunded (POK refunds
-    /// nothing automatically, and bank-transfer refunds are S4b's), so no invoice and no refund under any rule.</summary>
-    public static AdminCancellationQuoteResponse BuildPokMonthly(Subscription subscription, DateTime now) =>
-        Build(subscription, null, now) with { Provider = "Pok" };
+    /// <summary>
+    /// W1 S4b: a POK card plan, cancelled now on POK; any refund is owed by bank transfer (POK refunds nothing). The
+    /// refund is against the latest POK charge (<see cref="CancellationQuotes.LatestPokChargeAsync"/>): AdminFull = that
+    /// charge in full, AdminNone = nothing (recorded). The default: yearly = the formula
+    /// (<see cref="CancellationQuotes.PokYearlyQuote"/>; a charge it can't be worked out from is refused, never read as a
+    /// full refund), monthly = nothing and no refund row. No charge at all: nothing to refund under any rule.
+    /// </summary>
+    public static AdminCancellationOutcome PokOutcome(
+        Subscription subscription, SubscriptionInvoicePayment? charge, RefundRule? overrideRule, DateTime now)
+    {
+        if (charge is null)
+            return new AdminCancellationOutcome(false, 0m, null, overrideRule ?? RefundRule.YearlyFormula, null);
+
+        return overrideRule switch
+        {
+            RefundRule.AdminFull => new AdminCancellationOutcome(true, charge.AmountPaid, null, RefundRule.AdminFull, charge),
+            RefundRule.AdminNone => new AdminCancellationOutcome(true, 0m, null, RefundRule.AdminNone, charge),
+            _ when subscription.BillingInterval == BillingInterval.Yearly =>
+                CancellationQuotes.PokYearlyQuote(charge, now) is YearlyRefundQuote q
+                    ? new AdminCancellationOutcome(true, q.RefundAmount, q.MonthsUsed, RefundRule.YearlyFormula, charge)
+                    : throw new ConflictException(PokBilledSubscription.AdminRefundCannotBeWorkedOut),
+            _ => new AdminCancellationOutcome(true, 0m, null, RefundRule.YearlyFormula, charge),
+        };
+    }
+
+    /// <summary>W1 S4b: whether a POK admin cancel writes a refund row: yearly always (the formula, or the override, as
+    /// the Stripe path does); monthly only for an override (AdminFull owed, AdminNone recorded).</summary>
+    public static bool PokWritesRefund(Subscription subscription, AdminCancellationOutcome outcome, RefundRule? overrideRule) =>
+        outcome.Invoice is not null && (subscription.BillingInterval == BillingInterval.Yearly || overrideRule is not null);
+
+    public static AdminCancellationQuoteResponse BuildPok(Subscription subscription, SubscriptionInvoicePayment? charge, DateTime now)
+    {
+        AdminCancellationOutcome formula = PokOutcome(subscription, charge, null, now);
+        return new AdminCancellationQuoteResponse(
+            subscription.Status.ToString(),
+            subscription.Plan?.Name,
+            subscription.BillingInterval.ToString(),
+            false,
+            formula.RefundApplies,
+            charge?.Currency ?? subscription.BilledCurrency,
+            formula.RefundAmount,
+            charge?.AmountPaid ?? 0m,
+            formula.MonthsUsed,
+            charge?.AmountPaid,
+            charge?.Id,
+            "Pok");
+    }
 }

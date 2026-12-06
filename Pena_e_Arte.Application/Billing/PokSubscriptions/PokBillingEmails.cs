@@ -52,6 +52,18 @@ public static class PokBillingEmails
         "data stays, and you can choose a plan again on Billing from that date.",
         BillingUrl, "Open Billing");
 
+    /// <summary>W1 S4b (Terms §8(f)-(g)): the refund TattooOS owes after a card plan was cancelled, repeated in this email.
+    /// No bank details are asked for here or stored in the app: support contacts the owner (§0.3 item 1).</summary>
+    public static string RefundOwedSubject(string amount) => $"Your refund of {amount}";
+
+    public static string RefundOwedBody(string studioName, string amount) => Wrap(
+        $"Refund of {Encode(amount)} owed",
+        studioName,
+        $"Your card plan was cancelled, and we owe you a refund of {Encode(amount)}. We pay it by bank transfer, to an " +
+        "account in your studio's own name, within 14 days of the cancellation. Our support team will contact you for " +
+        "the account to send it to. Please don't send bank details by email before we contact you.",
+        BillingUrl, "Open Billing");
+
     public static string NowOnFreeBody(string studioName, PokFreeDropReason reason) => Wrap(
         "Your studio is now on the Free plan",
         studioName,

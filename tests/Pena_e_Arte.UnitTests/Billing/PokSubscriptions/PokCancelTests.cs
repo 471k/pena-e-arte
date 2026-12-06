@@ -31,7 +31,7 @@ public class PokCancelTests
     private readonly ICurrentUser _user = Substitute.For<ICurrentUser>();
 
     private CancelMySubscriptionHandler OwnerCancel() => new(
-        _bed.Db, _stripe, _user, Substitute.For<ISender>(), _bed.Cancellation(), NullLogger<CancelMySubscriptionHandler>.Instance);
+        _bed.Db, _stripe, _user, Substitute.For<ISender>(), _bed.Cancellation(), _bed.Clock, NullLogger<CancelMySubscriptionHandler>.Instance);
 
     private KeepMySubscriptionHandler Keep() => new(_bed.Db, _stripe, NullLogger<KeepMySubscriptionHandler>.Instance);
 
@@ -167,17 +167,80 @@ public class PokCancelTests
     }
 
     [Fact]
-    public async Task Yearly_POK_plans_wait_for_S4b_in_the_quote_and_the_cancel()
+    public async Task Owner_yearly_POK_cancel_ends_it_now_and_records_the_formula_refund_owed_by_bank_transfer()
     {
         _bed.SeedBilled(yearly: true);
+        // Paid EUR 220 for the year, monthly price at purchase EUR 22; 2 months and a bit used = 3 started months.
+        SubscriptionInvoicePayment charge = _bed.SeedCharge(220m, UtcNow.AddMonths(-2).AddDays(-5), 22m);
+        PokCancels(atPeriodEnd: false, PokLifecycleTestBed.Info("canceled"));
+        CancellationQuoteResponse quote = await OwnerQuote();
+
+        CancelMySubscriptionCommand command = new(_bed.Studio.Id, Confirm(quote));
+        await OwnerCancel().Handle(command, default);
+
+        quote.RefundAmount.Should().Be(154m);
+        quote.MonthsUsed.Should().Be(3);
+        quote.InvoiceId.Should().Be(charge.Id);
+        await _bed.Pok.Received(1).CancelSubscriptionAsync(Merchant, PokLifecycleTestBed.PokId, false, Arg.Any<CancellationToken>());
+        (await Row()).PlanId.Should().Be(_bed.FreePlanId);
+        SubscriptionRefund refund = await _bed.Db.SubscriptionRefunds.AsNoTracking().SingleAsync();
+        refund.Method.Should().Be(RefundMethod.BankTransfer);
+        refund.Status.Should().Be(RefundStatus.Pending, "Pending means owed for a bank transfer");
+        refund.Amount.Should().Be(154m);
+        refund.Rule.Should().Be(RefundRule.YearlyFormula);
+        refund.SubscriptionInvoicePaymentId.Should().Be(charge.Id);
+        refund.StripeInvoiceId.Should().BeEmpty();
+        refund.MonthsUsed.Should().Be(3);
+        refund.MonthlyReferencePrice.Should().Be(22m);
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail, "Your refund of 154.00 EUR",
+            Arg.Is<string>(b => b.Contains("bank transfer") && b.Contains("within 14 days")), Arg.Any<CancellationToken>());
+        command.AuditAction.Should().Be(AuditActions.SubscriptionCancelledByOwner, "the contract ends now");
+        command.ComputedRefundAmount.Should().Be(154m);
+    }
+
+    [Fact]
+    public async Task An_offer_yearly_charge_is_measured_against_the_offers_monthly_price()
+    {
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(44m, UtcNow.AddDays(-3), 4.40m); // R2: offer yearly 44, offer monthly 4.40; month 1 started
+
+        CancellationQuoteResponse quote = await OwnerQuote();
+
+        quote.RefundAmount.Should().Be(39.60m);
+        quote.MonthlyReferencePrice.Should().Be(4.40m);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_yearly_charge_missing_a_formula_input_is_refused_never_refunded_in_full(bool hasPeriodStart, bool hasReference)
+    {
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(220m, hasPeriodStart ? UtcNow.AddDays(-3) : null, hasReference ? 22m : null);
 
         Func<Task> quote = OwnerQuote;
         Func<Task> cancel = () => OwnerCancel().Handle(
-            new CancelMySubscriptionCommand(_bed.Studio.Id, new CancelMySubscriptionRequest("Yearly", 0m, null, null, null)), default);
+            new CancelMySubscriptionCommand(_bed.Studio.Id, new CancelMySubscriptionRequest("Yearly", 220m, 1, 220m, null)), default);
 
-        (await quote.Should().ThrowAsync<ConflictException>()).WithMessage(PokBilledSubscription.CancelYearlyComingSoon);
-        (await cancel.Should().ThrowAsync<ConflictException>()).WithMessage(PokBilledSubscription.CancelYearlyComingSoon);
+        (await quote.Should().ThrowAsync<ConflictException>()).WithMessage(PokBilledSubscription.RefundCannotBeWorkedOut);
+        (await cancel.Should().ThrowAsync<ConflictException>()).WithMessage(PokBilledSubscription.RefundCannotBeWorkedOut);
         await _bed.Pok.DidNotReceiveWithAnyArgs().CancelSubscriptionAsync(default!, default!, default, default);
+    }
+
+    [Fact]
+    public async Task An_owed_refund_is_recorded_once_per_charge()
+    {
+        Subscription row = _bed.SeedBilled(yearly: true);
+        SubscriptionInvoicePayment charge = _bed.SeedCharge(220m, UtcNow.AddDays(-3), 22m);
+        OwedRefund owed = new(row.Id, row.StudioId, charge, 198m, 1, 22m, RefundRule.YearlyFormula, Guid.NewGuid(), null);
+
+        SubscriptionRefund? first = await _bed.Cancellation().RecordOwedRefundAsync(owed, UtcNow, default);
+        SubscriptionRefund? second = await _bed.Cancellation().RecordOwedRefundAsync(owed, UtcNow, default);
+
+        first.Should().NotBeNull();
+        second.Should().BeNull("a retried request records nothing more");
+        (await _bed.Db.SubscriptionRefunds.CountAsync()).Should().Be(1);
+        await EmailsSent(1);
     }
 
     [Fact]
@@ -235,28 +298,88 @@ public class PokCancelTests
     }
 
     [Fact]
-    public async Task Admin_full_refund_override_and_yearly_wait_for_S4b_and_POK_is_not_called()
+    public async Task Admin_full_refund_on_a_monthly_POK_plan_is_the_last_charge_owed_by_bank_transfer()
     {
         _bed.SeedBilled();
-        Func<Task> full = () => AdminCancel().Handle(new CancelSubscriptionCommand(_bed.Studio.Id, "AdminFull", "goodwill",
-            new AdminCancellationConfirmation("Active", null, 0m)), default);
+        SubscriptionInvoicePayment charge = _bed.SeedCharge(22m, UtcNow.AddDays(-5), null);
+        PokCancels(atPeriodEnd: false, PokLifecycleTestBed.Info("canceled"));
+        AdminCancellationQuoteResponse review = await AdminQuote().Handle(new GetAdminCancellationQuoteQuery(_bed.Studio.Id), default);
+        _bed.Db.ChangeTracker.Clear();
 
-        (await full.Should().ThrowAsync<ConflictException>()).WithMessage(PokBilledSubscription.AdminPokRefundsComingSoon);
-        await _bed.Pok.DidNotReceiveWithAnyArgs().CancelSubscriptionAsync(default!, default!, default, default);
+        CancelSubscriptionCommand command = new(_bed.Studio.Id, "AdminFull", "goodwill",
+            new AdminCancellationConfirmation(review.Status, review.InvoiceId, review.FullRefund));
+        await AdminCancel().Handle(command, default);
+
+        review.RefundApplies.Should().BeTrue();
+        review.FormulaRefund.Should().Be(0m, "a monthly card plan has no refund by default");
+        review.FullRefund.Should().Be(22m);
+        review.InvoiceId.Should().Be(charge.Id);
+        SubscriptionRefund refund = await _bed.Db.SubscriptionRefunds.AsNoTracking().SingleAsync();
+        refund.Rule.Should().Be(RefundRule.AdminFull);
+        refund.Amount.Should().Be(22m);
+        refund.Status.Should().Be(RefundStatus.Pending);
+        refund.Method.Should().Be(RefundMethod.BankTransfer);
+        refund.AdminReason.Should().Be("goodwill");
+        command.ComputedRule.Should().Be("AdminFull");
+        command.ComputedRefundAmount.Should().Be(22m);
     }
 
     [Fact]
-    public async Task Admin_review_and_cancel_of_a_yearly_POK_plan_wait_for_S4b()
+    public async Task Admin_no_refund_on_a_monthly_POK_plan_is_recorded_and_the_default_records_nothing()
+    {
+        _bed.SeedBilled();
+        SubscriptionInvoicePayment charge = _bed.SeedCharge(22m, UtcNow.AddDays(-5), null);
+        PokCancels(atPeriodEnd: false, PokLifecycleTestBed.Info("canceled"));
+
+        await AdminCancel().Handle(new CancelSubscriptionCommand(_bed.Studio.Id, "AdminNone", "agreed with the owner",
+            new AdminCancellationConfirmation("Active", charge.Id, 0m)), default);
+
+        SubscriptionRefund refund = await _bed.Db.SubscriptionRefunds.AsNoTracking().SingleAsync();
+        refund.Rule.Should().Be(RefundRule.AdminNone);
+        refund.Amount.Should().Be(0m);
+        refund.Status.Should().Be(RefundStatus.Succeeded, "nothing is owed");
+        await _bed.Notifications.DidNotReceive().SendEmailAsync(Arg.Any<string>(), Arg.Is<string>(s => s.StartsWith("Your refund")),
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Admin_default_cancel_of_a_monthly_POK_plan_with_a_charge_writes_no_refund_row()
+    {
+        _bed.SeedBilled();
+        SubscriptionInvoicePayment charge = _bed.SeedCharge(22m, UtcNow.AddDays(-5), null);
+        PokCancels(atPeriodEnd: false, PokLifecycleTestBed.Info("canceled"));
+
+        await AdminCancel().Handle(new CancelSubscriptionCommand(_bed.Studio.Id,
+            Confirmed: new AdminCancellationConfirmation("Active", charge.Id, 0m)), default);
+
+        (await _bed.Db.SubscriptionRefunds.CountAsync()).Should().Be(0);
+        (await Row()).PlanId.Should().Be(_bed.FreePlanId);
+    }
+
+    [Fact]
+    public async Task Admin_yearly_POK_cancel_uses_the_formula_and_a_stale_review_changes_nothing()
     {
         _bed.SeedBilled(yearly: true);
+        SubscriptionInvoicePayment charge = _bed.SeedCharge(220m, UtcNow.AddMonths(-2).AddDays(-5), 22m);
+        PokCancels(atPeriodEnd: false, PokLifecycleTestBed.Info("canceled"));
+        AdminCancellationQuoteResponse review = await AdminQuote().Handle(new GetAdminCancellationQuoteQuery(_bed.Studio.Id), default);
+        _bed.Db.ChangeTracker.Clear();
 
-        Func<Task> review = () => AdminQuote().Handle(new GetAdminCancellationQuoteQuery(_bed.Studio.Id), default);
-        Func<Task> cancel = () => AdminCancel().Handle(new CancelSubscriptionCommand(_bed.Studio.Id,
-            Confirmed: new AdminCancellationConfirmation("Active", null, 0m)), default);
+        Func<Task> stale = () => AdminCancel().Handle(new CancelSubscriptionCommand(_bed.Studio.Id,
+            Confirmed: new AdminCancellationConfirmation(review.Status, review.InvoiceId, review.FormulaRefund + 1m)), default);
+        await stale.Should().ThrowAsync<CancellationQuoteChangedException>();
+        await _bed.Pok.DidNotReceiveWithAnyArgs().CancelSubscriptionAsync(default!, default!, default, default);
 
-        (await review.Should().ThrowAsync<ConflictException>()).WithMessage(PokBilledSubscription.AdminYearlyOnPokComingSoon);
-        (await cancel.Should().ThrowAsync<ConflictException>()).WithMessage(PokBilledSubscription.AdminYearlyOnPokComingSoon);
-        (await Row()).Status.Should().Be(SubscriptionStatus.Active);
+        await AdminCancel().Handle(new CancelSubscriptionCommand(_bed.Studio.Id,
+            Confirmed: new AdminCancellationConfirmation(review.Status, review.InvoiceId, review.FormulaRefund)), default);
+
+        review.FormulaRefund.Should().Be(154m);
+        review.MonthsUsed.Should().Be(3);
+        review.Provider.Should().Be("Pok");
+        SubscriptionRefund refund = await _bed.Db.SubscriptionRefunds.AsNoTracking().SingleAsync();
+        refund.Rule.Should().Be(RefundRule.YearlyFormula);
+        refund.Amount.Should().Be(154m);
+        refund.SubscriptionInvoicePaymentId.Should().Be(charge.Id);
     }
 
     [Fact]

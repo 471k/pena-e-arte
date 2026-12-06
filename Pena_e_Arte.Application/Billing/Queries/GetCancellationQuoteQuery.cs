@@ -23,13 +23,18 @@ public class GetCancellationQuoteHandler(
 {
     public async Task<CancellationQuoteResponse> Handle(GetCancellationQuoteQuery query, CancellationToken ct)
     {
-        // W1 S4a: a POK card plan. Monthly: no refund, the plan runs to POK's period end. Yearly: 409 until S4b, the same
-        // answer the cancel command gives, so the dialog never offers a cancel the server would refuse.
+        // W1 S4a/S4b: a POK card plan. Monthly: no refund, the plan runs to POK's period end. Yearly: ends now, with the
+        // formula refund owed by bank transfer; 409 when that refund can't be worked out (the cancel refuses the same way,
+        // so the dialog never offers a cancel the server would refuse).
         PokBilledSubscription billed = await PokBilledSubscription.LoadAsync(db, tenant.StudioId, ct);
         if (billed.BilledOnPok)
         {
             if (billed.Subscription.BillingInterval == BillingInterval.Yearly)
-                throw new ConflictException(PokBilledSubscription.CancelYearlyComingSoon);
+            {
+                SubscriptionInvoicePayment? charge = await CancellationQuotes.LatestPokChargeAsync(db, billed.Subscription.Id, ct);
+                return (CancellationQuotes.BuildPokYearly(charge, clock.GetUtcNow().UtcDateTime)
+                        ?? throw new ConflictException(PokBilledSubscription.RefundCannotBeWorkedOut)).Response;
+            }
             return CancellationQuotes.BuildPokMonthly(await PokAccessEndAsync(billed, ct)).Response;
         }
 

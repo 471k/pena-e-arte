@@ -35,6 +35,9 @@ export interface SubscriptionResponse {
   pokBilledCurrency?:     PokCurrency | null;
   /** W1 S4 (S4-8): while POK-billed and past due, when POK tries the card again (UTC ISO); null when unknown. */
   pokNextRetryAt?:        string | null;
+  /** W1 S4b: a refund owed by bank transfer after a card plan was cancelled (upper-case currency); null when none. */
+  refundOwedAmount?:      number | null;
+  refundOwedCurrency?:    string | null;
 }
 
 // W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on

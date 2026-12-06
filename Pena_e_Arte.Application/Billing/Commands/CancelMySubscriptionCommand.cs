@@ -21,7 +21,8 @@ namespace Pena_e_Arte.Application.Billing.Commands;
 /// policy). Cash/transfer paid plan (W5): cancel at period end too, no refund; at the period end
 /// SubscriptionLifecycleSweepJob moves the studio to the Free plan and records the churn. Free plan
 /// (nothing billed): ends now. POK-billed monthly (W1 S4a): POK cancels at the period end first, then the row follows
-/// through PokSubscriptionSync (no refund, no undo); POK-billed yearly: 409 until S4b.
+/// through PokSubscriptionSync (no refund, no undo); POK-billed yearly (S4b): ends now on POK
+/// with the formula refund recorded as owed by bank transfer (PokCancellation.RecordOwedRefundAsync).
 ///
 /// Implements IAuditableCommand even though this is a tenant-scoped self-service action, not
 /// an admin action — the audit log doubles as MrrRules' only precise-cancellation-timestamp
@@ -59,6 +60,7 @@ public class CancelMySubscriptionHandler(
     ICurrentUser currentUser,
     ISender sender,
     PokCancellation pokCancellation,
+    TimeProvider clock,
     ILogger<CancelMySubscriptionHandler> logger)
     : IRequestHandler<CancelMySubscriptionCommand, SubscriptionResponse>
 {
@@ -174,7 +176,7 @@ public class CancelMySubscriptionHandler(
     {
         Subscription row = billed.Subscription;
         if (row.BillingInterval == BillingInterval.Yearly)
-            throw new ConflictException(PokBilledSubscription.CancelYearlyComingSoon);
+            return await CancelYearlyOnPokAsync(command, billed, ct);
         if (row.CancelAtPeriodEnd)
             throw new ConflictException(PokBilledSubscription.AlreadyEnding(row.CurrentPeriodEnd));
 
@@ -191,6 +193,43 @@ public class CancelMySubscriptionHandler(
         command.ScheduledOnPok = true;
         command.ComputedRefundAmount = 0m;
         command.ComputedMonthsUsed = null;
+
+        Subscription after = await db.Subscriptions.AsNoTracking()
+            .FirstAsync(s => s.StudioId == command.StudioId, ct);
+        return CreateSubscriptionHandler.Map(after);
+    }
+
+    /// <summary>
+    /// W1 S4b (S4-2): a yearly POK card plan ends now. The formula quote is rebuilt and compared before POK is called;
+    /// then POK cancels at once (it refunds nothing), the sync moves the studio to Free, and the formula refund is recorded
+    /// as owed by bank transfer, with an email repeating the amount (Terms §8(f)-(g)). Audited as
+    /// SubscriptionCancelledByOwner: the contract ends now.
+    /// </summary>
+    private async Task<SubscriptionResponse> CancelYearlyOnPokAsync(
+        CancelMySubscriptionCommand command, PokBilledSubscription billed, CancellationToken ct)
+    {
+        Subscription row = billed.Subscription;
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        SubscriptionInvoicePayment? charge = await CancellationQuotes.LatestPokChargeAsync(db, row.Id, ct);
+        CancellationQuote current = CancellationQuotes.BuildPokYearly(charge, now)
+            ?? throw new ConflictException(PokBilledSubscription.RefundCannotBeWorkedOut);
+        if (!CancellationQuotes.Matches(current.Response, command.ConfirmedQuote))
+        {
+            logger.LogInformation(
+                "Cancellation refused for studio {StudioId}: the confirmed quote no longer matches.", command.StudioId);
+            throw new CancellationQuoteChangedException();
+        }
+
+        await pokCancellation.CancelAsync(billed, atPeriodEnd: false, nameof(CancelMySubscriptionHandler), ct);
+
+        YearlyRefundQuote quote = current.Yearly!;
+        await pokCancellation.RecordOwedRefundAsync(
+            new OwedRefund(row.Id, row.StudioId, current.Invoice!, quote.RefundAmount, quote.MonthsUsed,
+                quote.MonthlyReferencePrice, RefundRule.YearlyFormula, currentUser.UserId, AdminReason: null),
+            now, ct);
+
+        command.ComputedRefundAmount = quote.RefundAmount;
+        command.ComputedMonthsUsed = quote.MonthsUsed;
 
         Subscription after = await db.Subscriptions.AsNoTracking()
             .FirstAsync(s => s.StudioId == command.StudioId, ct);

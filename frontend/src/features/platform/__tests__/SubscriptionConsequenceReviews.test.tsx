@@ -42,6 +42,15 @@ const POK_MONTHLY: AdminCancellationQuoteResponse = {
   currency: "all", formulaRefund: 0, fullRefund: 0, monthsUsed: null, amountPaid: null, invoiceId: null, provider: "Pok",
 };
 
+// W1 S4b: POK plans with a charge on record: the refund is owed by bank transfer (POK refunds nothing).
+const POK_YEARLY: AdminCancellationQuoteResponse = {
+  ...POK_MONTHLY, billingInterval: "Yearly", refundApplies: true, currency: "eur",
+  formulaRefund: 154, fullRefund: 220, monthsUsed: 3, amountPaid: 220, invoiceId: "c-1",
+};
+const POK_MONTHLY_CHARGED: AdminCancellationQuoteResponse = {
+  ...POK_MONTHLY, refundApplies: true, currency: "eur", formulaRefund: 0, fullRefund: 22, amountPaid: 22, invoiceId: "c-2",
+};
+
 let quote: AdminCancellationQuoteResponse = YEARLY;
 let quoteCalls = 0;
 
@@ -170,6 +179,32 @@ describe("CancelSubscriptionReview", () => {
     expect(within(review()).getByText(/no refund: it ends now, and pok refunds nothing automatically/i)).toBeInTheDocument();
     expect(within(review()).queryByText(/loses access straight away/i)).not.toBeInTheDocument();
     expect(within(review()).queryByRole("radio")).not.toBeInTheDocument();
+  });
+
+  it("a POK yearly plan: the formula refund is owed by bank transfer, never 'sent to Stripe' (W1 S4b)", async () => {
+    quote = POK_YEARLY;
+    const { review } = renderCancel();
+
+    expect(await within(review()).findByText(/a refund of €154 of the €220 paid \(3 months used\), owed by bank transfer/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/tattooos pays it by bank transfer within 14 days/i)).toBeInTheDocument();
+    expect(within(review()).queryByText(/can't be recalled/i)).not.toBeInTheDocument();
+    expect(within(review()).getByRole("radio", { name: /use the formula: €154/i })).toBeChecked();
+  });
+
+  it("a POK monthly plan: no refund by default; a full refund by override is owed by bank transfer (W1 S4b)", async () => {
+    quote = POK_MONTHLY_CHARGED;
+    const user = userEvent.setup();
+    const { review } = renderCancel();
+
+    expect(await within(review()).findByText(/no refund by default: a monthly card plan isn't refunded/i)).toBeInTheDocument();
+    expect(within(review()).getByRole("radio", { name: "Default: no refund" })).toBeChecked();
+    expect(within(review()).queryByText(/within 14 days/i)).not.toBeInTheDocument();
+
+    await user.click(within(review()).getByRole("radio", { name: /full refund: €22/i }));
+
+    expect(within(review()).getByText(/a full refund of €22, by your override, owed by bank transfer/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/tattooos pays it by bank transfer within 14 days/i)).toBeInTheDocument();
+    expect(within(review()).getByRole("button", { name: /^cancel subscription$/i })).toBeDisabled(); // reason required
   });
 
   it("POK not answering: says nothing was changed and keeps the review open (W1 S4a)", async () => {

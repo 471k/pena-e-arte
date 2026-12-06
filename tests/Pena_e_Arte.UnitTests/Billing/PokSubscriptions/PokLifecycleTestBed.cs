@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
@@ -33,7 +34,28 @@ internal sealed class PokLifecycleTestBed
     public PokSubscriptionSync Sync() => new(Db, Access, Notifications, Clock, NullLogger<PokSubscriptionSync>.Instance);
 
     /// <summary>W1 S4a: the POK-first cancel over this bed's POK substitute and sync.</summary>
-    public PokCancellation Cancellation() => new(Pok, Sync(), NullLogger<PokCancellation>.Instance);
+    public PokCancellation Cancellation() => new(Db, Pok, Sync(), Notifications, NullLogger<PokCancellation>.Instance);
+
+    /// <summary>W1 S4b: a succeeded POK charge on the subscription (the refund's invoice), saved.</summary>
+    public SubscriptionInvoicePayment SeedCharge(decimal amount, DateTime? periodStart, decimal? monthlyReference, string id = "chg-0001")
+    {
+        Subscription subscription = Db.Subscriptions.AsNoTracking().Single(s => s.StudioId == Studio.Id);
+        SubscriptionInvoicePayment charge = new()
+        {
+            SubscriptionId = subscription.Id,
+            StudioId = Studio.Id,
+            PokChargeId = id,
+            AmountPaid = amount,
+            Currency = "eur",
+            PaidAt = periodStart ?? UtcNow.AddDays(-1),
+            PeriodStart = periodStart,
+            MonthlyReferencePrice = monthlyReference,
+        };
+        Db.SubscriptionInvoicePayments.Add(charge);
+        Db.SaveChanges();
+        Db.ChangeTracker.Clear();
+        return charge;
+    }
 
     public ProcessPokSubscriptionEventHandler Process() => new(
         Db, Pok, Sync(), Notifications, Clock, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);

@@ -46,6 +46,9 @@ public static class PlatformEndpoints
         group.MapPatch("subscriptions/{studioId:guid}/cancel", CancelSubscription);
         group.MapGet("studios/{studioId:guid}/subscription/cancel-quote", GetCancellationQuote);
         group.MapGet("refunds/failed", GetFailedRefunds);
+        // W1 S4b: refunds owed by bank transfer ("ToPay") and paid in the last 90 days ("Paid"); mark one paid.
+        group.MapGet("refunds", GetRefunds);
+        group.MapPost("refunds/{refundId:guid}/mark-paid", MarkRefundPaid);
         group.MapGet("referral-codes", GetReferralCodes);
         group.MapPatch("referral-codes/{id:guid}/deactivate", DeactivateReferralCode);
         group.MapPost("studios/{studioId:guid}/referral-codes", GenerateReferralCodeForStudio);
@@ -261,6 +264,26 @@ public static class PlatformEndpoints
     {
         AdminCancellationQuoteResponse result = await mediator.Send(new GetAdminCancellationQuoteQuery(studioId), ct);
         return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetRefunds(
+        string? tab,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        SubscriptionRefundsResponse result = await mediator.Send(
+            new GetSubscriptionRefundsQuery(tab ?? GetSubscriptionRefundsQuery.ToPay), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> MarkRefundPaid(
+        Guid refundId,
+        MarkRefundPaidRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        await mediator.Send(new MarkRefundPaidCommand(refundId, request.Reference ?? string.Empty), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> GetFailedRefunds(

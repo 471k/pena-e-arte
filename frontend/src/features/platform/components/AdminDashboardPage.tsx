@@ -28,7 +28,7 @@ import { ExtendTrialReview } from "./ExtendTrialReview";
 import { TRIAL_EXTENDABLE } from "./subscriptionKnowledge";
 import { ActionReceiptArea } from "./ActionReceipt";
 import { useReportReceipt } from "./receipts";
-import { FailedRefundsCard } from "./RefundInvestigation";
+import { RefundsCard } from "./RefundInvestigation";
 import type { PlatformSubscriptionResponse } from "@/features/platform/platform.types";
 
 function KpiGridSkeleton() {
@@ -409,8 +409,8 @@ export function AdminDashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Failed refunds across studios (D07) */}
-        <FailedRefundsCard />
+        {/* Refunds across studios: to pay by bank transfer, paid, failed (D07, W1 S4b) */}
+        <RefundsCard />
 
         <Link
           to="/platform/help-insights"

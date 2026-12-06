@@ -52,6 +52,12 @@ public static class AuditMetadataBuilder
             ["cardBilledSkipped"] = c.CardBilledSkipped,
             ["cashBilledSnapshotted"] = c.CashBilledSnapshotted,
         },
+        // W1 S4b: amount and currency only; the transfer reference stays out of the audit log.
+        Platform.Commands.MarkRefundPaidCommand c => new Dictionary<string, object?>
+        {
+            ["amount"] = c.PaidAmount,
+            ["currency"] = c.PaidCurrency,
+        },
         // W1 S3: the outcome only (an enum name), never a POK id.
         Billing.PokSubscriptions.ResyncPokSubscriptionCommand c => new Dictionary<string, object?> { ["outcome"] = c.Outcome },
         BackfillRevenueLedgerCommand c => new Dictionary<string, object?>

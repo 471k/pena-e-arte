@@ -151,25 +151,27 @@ public class CancelSubscriptionHandler(
     }
 
     /// <summary>
-    /// W1 S4a (S4-9): a monthly POK card plan ends now. POK first (immediate cancel: POK refunds nothing), then
+    /// W1 S4a/S4b (S4-9, S4-2): a POK card plan ends now. The consequence (<see cref="AdminCancellationQuotes.PokOutcome"/>,
+    /// the same builder as the review) is checked before POK is called. Then POK cancels at once (it refunds nothing),
     /// PokSubscriptionSync moves the studio to Free and records the churn (the sync path only, so POK's later canceled
-    /// event writes no second row). The consequence is checked before POK is called: no refund, no invoice. Yearly and a
-    /// full-refund override wait for S4b's bank-transfer refunds; "none" is the default here and is accepted.
+    /// event writes no second row), and any refund is recorded as owed by bank transfer.
     /// </summary>
     private async Task CancelOnPokAsync(CancelSubscriptionCommand command, PokBilledSubscription billed, CancellationToken ct)
     {
         Subscription row = billed.Subscription;
-        if (row.BillingInterval == BillingInterval.Yearly)
-            throw new ConflictException(PokBilledSubscription.AdminYearlyOnPokComingSoon);
+        if (!AdminCancellationQuotes.Cancellable.Contains(row.Status))
+            throw new BusinessRuleViolationException($"A subscription with status '{row.Status}' cannot be cancelled.");
         if (!AdminCancellationQuotes.TryParseOverride(command.Override, out RefundRule? overrideRule))
             throw new BusinessRuleViolationException("Override must be AdminFull or AdminNone.");
-        if (overrideRule == RefundRule.AdminFull)
-            throw new ConflictException(PokBilledSubscription.AdminPokRefundsComingSoon);
+
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        SubscriptionInvoicePayment? charge = await CancellationQuotes.LatestPokChargeAsync(db, row.Id, ct);
+        AdminCancellationOutcome outcome = AdminCancellationQuotes.PokOutcome(row, charge, overrideRule, now);
 
         if (command.Confirmed is not AdminCancellationConfirmation confirmed
             || confirmed.Status != row.Status.ToString()
-            || confirmed.InvoiceId is not null
-            || confirmed.RefundAmount != 0m)
+            || confirmed.InvoiceId != outcome.Invoice?.Id
+            || confirmed.RefundAmount != outcome.RefundAmount)
         {
             throw new CancellationQuoteChangedException(QuoteChangedMessage);
         }
@@ -177,8 +179,17 @@ public class CancelSubscriptionHandler(
         PokCancelResult result = await pokCancellation.CancelAsync(
             billed, atPeriodEnd: false, nameof(CancelSubscriptionHandler), ct);
 
-        command.ComputedRefundAmount = 0m;
-        command.ComputedRule = overrideRule?.ToString();
+        if (AdminCancellationQuotes.PokWritesRefund(row, outcome, overrideRule))
+        {
+            await pokCancellation.RecordOwedRefundAsync(
+                new OwedRefund(row.Id, row.StudioId, outcome.Invoice!, outcome.RefundAmount, outcome.MonthsUsed ?? 0,
+                    outcome.Invoice!.MonthlyReferencePrice ?? 0m, outcome.Rule, currentUser.UserId, command.OverrideReason),
+                now, ct);
+            command.ComputedMonthsUsed = outcome.MonthsUsed;
+        }
+
+        command.ComputedRefundAmount = outcome.RefundAmount;
+        command.ComputedRule = outcome.Invoice is null ? overrideRule?.ToString() : outcome.Rule.ToString();
 
         if (result.Sync.Outcome != PokSyncOutcome.DroppedToFree)
             logger.LogWarning("Admin cancel for studio {StudioId}: POK accepted it but reports {PokStatus}; its canceled event or the reconciliation finishes the move to Free",

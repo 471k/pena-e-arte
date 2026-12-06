@@ -32,4 +32,8 @@ public record SubscriptionResponse(
     decimal? PokBilledAmount = null,
     string? PokBilledCurrency = null,
     // W1 S4 (S4-8): while PokBilled and past due, when POK tries the card again (UTC); null when unknown.
-    DateTime? PokNextRetryAt = null);
+    DateTime? PokNextRetryAt = null,
+    // W1 S4b: a refund TattooOS owes the studio by bank transfer after a card plan was cancelled (summed in the currency
+    // of the newest one; upper case). Null when nothing is owed. Billing says so; support contacts the owner.
+    decimal? RefundOwedAmount = null,
+    string? RefundOwedCurrency = null);
