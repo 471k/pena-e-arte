@@ -81,6 +81,7 @@ import { CategorizedImagesField } from "./CategorizedImagesField";
 import { DesiredPlacementField }                  from "./DesiredPlacementField";
 import { AppointmentAttachmentCategory } from "../appointment.types";
 import type { AppointmentResponse } from "../appointment.types";
+import { MAX_IMAGES_PER_CATEGORY } from "../appointmentImages";
 import type { ArtistResponse }      from "@/features/artists/artistsApi";
 import type { DepositRuleResponse } from "@/features/deposit-rules/depositRule.types";
 
@@ -88,8 +89,7 @@ import type { DepositRuleResponse } from "@/features/deposit-rules/depositRule.t
 
 const VALID_DURATIONS = [30, 45, 60, 90, 120, 180, 240, 300, 360, 480] as const;
 
-// Mirrors CreateAppointmentValidator.cs's MaxImageUrls.
-const MAX_REFERENCE_IMAGES = 6;
+const MAX_REFERENCE_IMAGES = MAX_IMAGES_PER_CATEGORY;
 
 const DURATION_OPTIONS: { value: number; label: string }[] = [
   { value: 30,  label: "30 min — Touch-up" },

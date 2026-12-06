@@ -77,7 +77,7 @@ function item(key: AppointmentPreparationItem["key"], satisfied: boolean): Appoi
     DepositPaid:    ["Deposit", "Secured", "Not paid yet", "The client can pay it from their appointment page."],
     IntakeForm:     ["Intake form", "Submitted", "Not submitted yet", "The client can fill it in from their appointment page."],
     ConsentForm:    ["Consent form", "Signed", "Not signed yet", "The client can sign it from their appointment page."],
-    ReferenceImage: ["Reference image", "Added", "None added", "Clients can only add reference images when they book, so ask the client about it."],
+    ReferenceImage: ["Reference image", "Added", "None added", "The client can add one from their appointment page."],
   };
   const [label, done, outstanding, followUp] = copy[key];
   return { key, label, satisfied, state: satisfied ? done : outstanding, followUp: satisfied ? null : followUp };
@@ -417,7 +417,7 @@ describe("TodayPage — artist framing", () => {
     await within(c).findByRole("list", { name: "Preparation" });
 
     const text = document.body.textContent ?? "";
-    for (const clientAction of ["Pay your deposit", "Pay deposit", "Fill in the intake form", "Sign the consent form", "Share a reference image"]) {
+    for (const clientAction of ["Pay your deposit", "Pay deposit", "Fill in the intake form", "Sign the consent form", "Add a reference image"]) {
       expect(text).not.toContain(clientAction);
     }
     // Every line of the itemised list is written about the client, not addressed to them.
