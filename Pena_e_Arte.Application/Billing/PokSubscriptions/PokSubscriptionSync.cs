@@ -149,6 +149,7 @@ public class PokSubscriptionSync(
                     decimal recoveredMrr = MrrRules.MonthlyEquivalent(subscription);
                     subscription.Status = SubscriptionStatus.Active;
                     subscription.PastDueSince = null;
+                    subscription.PokNextRetryAt = null; // S4-8: nothing left to retry
                     if (pok.CurrentPeriodEnd is { } recoveredEnd && recoveredEnd > subscription.CurrentPeriodEnd)
                         subscription.CurrentPeriodEnd = recoveredEnd;
                     email = SyncCancelAtPeriodEnd(subscription, pok);
@@ -162,6 +163,7 @@ public class PokSubscriptionSync(
                     bool extended = pok.CurrentPeriodEnd is { } end && end > subscription.CurrentPeriodEnd;
                     if (extended)
                         subscription.CurrentPeriodEnd = pok.CurrentPeriodEnd!.Value;
+                    subscription.PokNextRetryAt = null; // S4-8: an active subscription has no retry pending
                     email = SyncCancelAtPeriodEnd(subscription, pok);
                     outcome = email is not null ? PokSyncOutcome.CancelScheduled
                         : extended ? PokSyncOutcome.PeriodExtended

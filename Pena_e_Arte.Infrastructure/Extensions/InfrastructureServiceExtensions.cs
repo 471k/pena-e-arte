@@ -230,6 +230,8 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IPokSubscriptionClient, PokSubscriptionClient>();
         // W1 S3: the one apply method (POK state -> Subscription row), used by the event job, reconciliation, retry, re-sync.
         services.AddScoped<Application.Billing.PokSubscriptions.PokSubscriptionSync>();
+        // W1 S4a: POK-first cancel (owner, admin, suspension), applied through the sync above.
+        services.AddScoped<Application.Billing.PokSubscriptions.PokCancellation>();
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section));
         services.AddSingleton<IBillingProviderSettings, BillingProviderSettings>();
         // W1 S5a: the launch offer, off unless LaunchOffer:EndsAtUtc is set (runbook step 7.4, Phi's go).

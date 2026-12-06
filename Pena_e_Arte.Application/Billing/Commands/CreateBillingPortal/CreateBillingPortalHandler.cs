@@ -30,7 +30,7 @@ public sealed class CreateBillingPortalHandler(
 
         // W1 S3: Stripe's portal can't manage a POK card subscription (card and retry are on the Billing page).
         if ((await PokBilledSubscription.LoadAsync(db, tenant.StudioId, cancellationToken)).BilledOnPok)
-            throw new ConflictException(PokBilledSubscription.CancelInAppComingSoon);
+            throw new ConflictException(PokBilledSubscription.ManageOnBillingPage);
 
         string portalUrl = await billing.CreatePortalSessionAsync(
             sub.Studio.StripeCustomerId,

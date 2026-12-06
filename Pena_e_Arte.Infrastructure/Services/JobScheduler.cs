@@ -98,4 +98,7 @@ public class JobScheduler(IBackgroundJobClient backgroundJobs, IConnectionMultip
 
     public void EnqueuePokSubscriptionEvent(Guid pokSubscriptionEventId) =>
         backgroundJobs.Enqueue<ProcessPokSubscriptionEventJob>(j => j.ExecuteAsync(pokSubscriptionEventId, default));
+
+    public void EnqueuePokCancelOnSuspension(Guid studioId) =>
+        backgroundJobs.Enqueue<PokCancelOnSuspensionJob>(j => j.ExecuteAsync(studioId, null, default));
 }

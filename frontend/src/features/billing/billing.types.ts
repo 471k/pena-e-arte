@@ -33,6 +33,8 @@ export interface SubscriptionResponse {
   // price), and its currency. Null otherwise; optional so older responses still type-check.
   pokBilledAmount?:       number | null;
   pokBilledCurrency?:     PokCurrency | null;
+  /** W1 S4 (S4-8): while POK-billed and past due, when POK tries the card again (UTC ISO); null when unknown. */
+  pokNextRetryAt?:        string | null;
 }
 
 // W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on

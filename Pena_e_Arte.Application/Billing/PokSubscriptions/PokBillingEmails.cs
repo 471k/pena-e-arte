@@ -47,9 +47,9 @@ public static class PokBillingEmails
     public static string CancellationScheduledBody(string studioName, string planName, DateTime endsOn) => Wrap(
         $"Your {Encode(planName)} plan ends on {FormatDate(endsOn)}",
         studioName,
-        $"Your subscription was cancelled and won't renew. You keep the {Encode(planName)} plan until " +
-        $"{FormatDate(endsOn)}. After that your studio moves to the Free plan: your data stays, and you can subscribe " +
-        "again at any time.",
+        $"Your subscription was cancelled and won't renew. Your plan ends on {FormatDate(endsOn)}. You keep " +
+        $"everything on the {Encode(planName)} plan until then. After that your studio moves to the Free plan: your " +
+        "data stays, and you can choose a plan again on Billing from that date.",
         BillingUrl, "Open Billing");
 
     public static string NowOnFreeBody(string studioName, PokFreeDropReason reason) => Wrap(
@@ -70,12 +70,16 @@ public static class PokBillingEmails
         SubscribeUrl, "Subscribe again");
 
     /// <summary>PastDueReminderJob's body for a POK-billed studio: access stays on while POK retries (D16).</summary>
-    public static string PastDueReminderBody(string studioName, int daysPastDue) => Wrap(
+    /// <param name="nextRetryOn">W1 S4 (S4-8): POK's next try, already a date in the studio's time zone
+    /// (<see cref="FormatDateIn"/>); null when POK hasn't said.</param>
+    public static string PastDueReminderBody(string studioName, int daysPastDue, string? nextRetryOn = null) => Wrap(
         $"Your subscription payment is {daysPastDue} day{(daysPastDue == 1 ? "" : "s")} overdue",
         studioName,
         "We couldn't take your latest TattooOS subscription payment. Your studio keeps working while POK tries the " +
-        "card again over the next week. Update your card or retry the payment on the Billing page. If every try " +
-        "fails, your studio moves to the Free plan.",
+        (nextRetryOn is null
+            ? "card again over the next week. "
+            : $"card again: the next try is on {Encode(nextRetryOn)}. ") +
+        "Update your card or retry the payment on the Billing page. If every try fails, your studio moves to the Free plan.",
         BillingUrl, "Update card");
 
     /// <summary>Sends one email to the studio owner and adds its <see cref="NotificationLog"/> row; the caller saves.
@@ -116,6 +120,15 @@ public static class PokBillingEmails
     }
 
     internal static string FormatDate(DateTime date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>A UTC instant as a date in the studio's time zone ("12 December 2026"); UTC when the zone is unknown.</summary>
+    public static string FormatDateIn(DateTime utc, string? timeZoneId)
+    {
+        DateTime local = DateTime.SpecifyKind(utc, DateTimeKind.Utc);
+        if (!string.IsNullOrWhiteSpace(timeZoneId) && TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out TimeZoneInfo? zone))
+            local = TimeZoneInfo.ConvertTimeFromUtc(local, zone);
+        return FormatDate(local);
+    }
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
 

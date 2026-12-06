@@ -159,8 +159,8 @@ public static class StudioEndpoints
         ISender mediator,
         CancellationToken ct)
     {
-        await mediator.Send(new SuspendStudioCommand(id), ct);
-        return Results.NoContent();
+        SuspendStudioResponse result = await mediator.Send(new SuspendStudioCommand(id), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> UnsuspendStudio(

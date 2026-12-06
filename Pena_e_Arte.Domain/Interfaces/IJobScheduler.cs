@@ -50,4 +50,8 @@ public interface IJobScheduler
     /// <summary>Processes one stored POK subscription event (W1 S2: activation only; S3 adds the rest). Enqueued by
     /// the webhook right after the verified event is saved; safe to run more than once.</summary>
     void EnqueuePokSubscriptionEvent(Guid pokSubscriptionEventId);
+
+    /// <summary>W1 S4a: keeps telling POK to cancel a suspended studio's card subscription until POK accepts (Hangfire
+    /// retries, capped); enqueued when the suspension couldn't reach POK.</summary>
+    void EnqueuePokCancelOnSuspension(Guid studioId);
 }

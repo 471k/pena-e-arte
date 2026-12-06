@@ -77,6 +77,12 @@ public static class AdminCancellationQuotes
             invoice?.AmountPaid ?? 0m,
             formula.MonthsUsed,
             invoice?.AmountPaid,
-            invoice?.Id);
+            invoice?.Id,
+            subscription.StripeSubscriptionId is not null ? "Stripe" : "None");
     }
+
+    /// <summary>W1 S4a: a monthly POK card plan. The admin cancel ends it now on POK; nothing is refunded (POK refunds
+    /// nothing automatically, and bank-transfer refunds are S4b's), so no invoice and no refund under any rule.</summary>
+    public static AdminCancellationQuoteResponse BuildPokMonthly(Subscription subscription, DateTime now) =>
+        Build(subscription, null, now) with { Provider = "Pok" };
 }

@@ -16,7 +16,7 @@ public class SuspendUnsuspendStudioHandlerTests
     private readonly IStripeBillingService _stripe = Substitute.For<IStripeBillingService>();
 
     private SuspendStudioHandler CreateSuspendSut() =>
-        new(_db, _access, _stripe, NullLogger<SuspendStudioHandler>.Instance);
+        new(_db, _access, _stripe, TestPokCancellation.Create(_db), Substitute.For<IJobScheduler>(), NullLogger<SuspendStudioHandler>.Instance);
 
     private UnsuspendStudioHandler CreateUnsuspendSut() =>
         new(_db, _access, _stripe, NullLogger<UnsuspendStudioHandler>.Instance);

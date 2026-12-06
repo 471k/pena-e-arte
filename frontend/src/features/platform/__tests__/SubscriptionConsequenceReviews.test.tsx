@@ -33,6 +33,13 @@ const FAILED_URL = "http://localhost/api/v1/platform/refunds/failed";
 const YEARLY: AdminCancellationQuoteResponse = {
   status: "Active", planName: "Pro", billingInterval: "Yearly", billedThroughStripe: true, refundApplies: true,
   currency: "eur", formulaRefund: 553, fullRefund: 790, monthsUsed: 3, amountPaid: 790, invoiceId: "inv-1",
+  provider: "Stripe",
+};
+
+// W1 S4a: a monthly plan billed by card through POK.
+const POK_MONTHLY: AdminCancellationQuoteResponse = {
+  status: "Active", planName: "Solo", billingInterval: "Monthly", billedThroughStripe: false, refundApplies: false,
+  currency: "all", formulaRefund: 0, fullRefund: 0, monthsUsed: null, amountPaid: null, invoiceId: null, provider: "Pok",
 };
 
 let quote: AdminCancellationQuoteResponse = YEARLY;
@@ -152,6 +159,29 @@ describe("CancelSubscriptionReview", () => {
     expect(await within(review()).findByText(/no refund: only a yearly plan paid through stripe has one/i)).toBeInTheDocument();
     expect(within(review()).queryByRole("radio")).not.toBeInTheDocument();
     expect(within(review()).queryByText(/can't be recalled/i)).not.toBeInTheDocument();
+  });
+
+  it("a POK card plan: cancelled now on POK, moved to Free, and POK refunds nothing (W1 S4a)", async () => {
+    quote = POK_MONTHLY;
+    const { review } = renderCancel();
+
+    expect(await within(review()).findByText(/is cancelled on pok immediately/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/moves to the free plan straight away/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/no refund: it ends now, and pok refunds nothing automatically/i)).toBeInTheDocument();
+    expect(within(review()).queryByText(/loses access straight away/i)).not.toBeInTheDocument();
+    expect(within(review()).queryByRole("radio")).not.toBeInTheDocument();
+  });
+
+  it("POK not answering: says nothing was changed and keeps the review open (W1 S4a)", async () => {
+    quote = POK_MONTHLY;
+    server.use(http.patch(CANCEL_URL, () => HttpResponse.json({ status: 503, message: "POK unavailable" }, { status: 503 })));
+    const user = userEvent.setup();
+    const { onDone, review } = renderCancel();
+
+    await user.click(await within(review()).findByRole("button", { name: /^cancel subscription$/i }));
+
+    expect(await within(review()).findByRole("alert")).toHaveTextContent(/pok isn't answering\. nothing was changed\. try again in a few minutes/i);
+    expect(onDone).not.toHaveBeenCalled();
   });
 });
 

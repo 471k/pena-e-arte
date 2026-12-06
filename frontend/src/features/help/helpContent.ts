@@ -1822,15 +1822,16 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Paying by card through POK? Click \"Update card\" to change the card on POK's secure page, which opens in a new tab. Save the card there, then come back to the Billing tab: it shows the change without a reload. POK doesn't send you back by itself. If your browser blocks new tabs, POK's page opens in the same tab; come back to Billing afterwards.",
       "If a plan change is scheduled, click \"Keep current plan\" to cancel it before it takes effect.",
       "To cancel your plan, click \"Cancel plan\". Wait a moment while TattooOS works out what cancelling means for you, then read it: a monthly card plan keeps access until the end of the period you've paid for, a plan paid in cash or by transfer keeps it too and then moves to the Free plan, and a yearly plan shows the amount you'd get back, if any.",
-      "Click \"Cancel plan\" in the message to confirm, or \"Keep my plan\" to back out.",
+      "Click \"Cancel plan\" in the message to confirm, or \"Keep my plan\" (\"Don't cancel\" for a plan paid by card through POK) to back out.",
     ],
     tips: [
       "\"Cancel plan\" in the message only becomes available once that's been worked out. If it can't be (for example you're offline), the message says so and offers \"Try again\"; your plan stays as it is.",
       "What you confirm is exactly what happens. If the amount changes while the message is open (for example a new month of your yearly plan starts), nothing is cancelled: the message shows the new amount and you confirm again if you still want to.",
       "Paying by card through POK? The price on your plan card is what you're actually charged: if you subscribed during a launch offer, that's the offer price, not the list price.",
-      "If a card payment through POK fails, Billing shows \"Payment Failed\" and a \"Retry payment\" button. Retrying charges the card straight away and uses one of POK's scheduled retries, so the page asks you first. If the bank declines, update the card, then retry. When the retry goes through, the warning at the top of the app goes away too.",
+      "If a card payment through POK fails, Billing shows \"Payment Failed\", the date POK tries your card again (when POK has told us), and a \"Retry payment\" button. Retrying charges the card straight away and uses one of POK's scheduled retries, so the page asks you first. If the bank declines, update the card, then retry. When the retry goes through, the warning at the top of the app goes away too.",
       "If your plan was activated by the TattooOS team (paid in cash or by transfer), cancelling keeps your plan until the end of the period you paid for, then your studio moves to the Free plan. Until then, Billing shows \"Subscription ending\" with the date, and \"Keep my plan\" undoes the cancellation. No refund applies.",
-      "To cancel a plan you pay by card through POK, use the cancel link in POK's subscription email (cancelling in the app is coming soon). Your plan keeps running to the end of the period you've paid for: Billing says \"Your plan ends on (date); then your studio moves to the Free plan\", and you get an email confirming it.",
+      "Paying monthly by card through POK? \"Cancel plan\" tells POK to stop at the end of the period you've paid for. The message says the date: you keep everything until then, then your studio moves to the Free plan. No refund applies. This can't be undone: POK can't restart a cancelled card plan, so after that date choose a plan again on Billing. You get an email confirming it. If POK isn't answering, the message says so and nothing changes: try again in a few minutes.",
+      "Paying yearly by card through POK? Cancelling it in the app arrives in the next update; meanwhile write to support and we'll do it for you. The cancel link in POK's subscription email also still works.",
       "Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the 14-day trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked.",
       "Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the Plan usage card and your dashboard show how many requests came in this month with an Upgrade link, and you get one email about it that month.",
       "\"Card payment not confirmed yet\" means a card payment on POK's secure page was started but your plan isn't active yet. If you paid, it activates within a minute or two: refresh the page. If you didn't finish paying, click \"Back to plans\" and choose the same plan: it reopens the same payment page for 30 minutes.",
@@ -1852,7 +1853,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Unlike a full suspension, a past-due account can usually still be used while you sort out billing — check the banner for specifics.",
-      "Paying by card through POK? Your studio keeps working while POK tries the card again over the next days, and the banner (amber) says so. Open Billing from it to update the card or retry the payment now. If every try fails, your studio moves to the Free plan and you get an email saying why; your data stays, and you can subscribe again at any time.",
+      "Paying by card through POK? Your studio keeps working while POK tries the card again over the next days, and the banner (amber) says so, with the date of the next try when POK has told us. The reminder emails give that date too. Open Billing from it to update the card or retry the payment now. If every try fails, your studio moves to the Free plan and you get an email saying why; your data stays, and you can subscribe again at any time.",
       "Where a page can't save while the subscription needs attention (for example Studio Settings or adding an artist), its Save button stays on screen and says why when you hover over it or move to it with the Tab key.",
       "If reminder emails keep arriving after you've already fixed billing, contact support — there may be a delay in the payment reflecting on our side.",
     ],
@@ -1886,7 +1887,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "After paying, the page you come back to may say \"We couldn't find that payment\". That happens when the link belongs to another studio's account or an old checkout: open Billing to see your own plan.",
       "Opened an old payment link again, for a plan you already pay by card? The page says \"Your plan is already set up\": open Billing to see where your plan stands.",
       "Paying cash for a period that hasn't ended yet? You can switch to card payment from the day it ends.",
-      "POK emails you a link to manage your card subscription. Cancelling there ends your plan at the end of the period you've paid for; then your studio moves to the Free plan.",
+      "POK emails you a link to manage your card subscription. Cancelling there, or with \"Cancel plan\" on Billing, ends your plan at the end of the period you've paid for; then your studio moves to the Free plan.",
       "When card payments go through POK and your trial ends without a paid plan, your studio moves to the Free plan straight away (there's no read-only grace period). You can choose a paid plan at any time.",
     ],
     warnings: [
@@ -2129,10 +2130,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     warnings: [
       "Suspending a studio immediately hides it from Discover and blocks logins for its owner and all its artists — this takes effect right away, though it can be undone anytime with \"Reactivate Studio\".",
-      "Suspending also pauses the studio's card billing: no renewal is charged while it's suspended, and the period already paid isn't refunded. Reactivating resumes billing at the next renewal date. To end the subscription for good, use Cancel Subscription.",
+      "Suspending pauses card billing through Stripe: no renewal is charged while it's suspended, and the period already paid isn't refunded. Reactivating resumes billing at the next renewal date. To end the subscription for good, use Cancel Subscription.",
+      "A studio paying by card through POK is different: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund. After you reactivate the studio it's on the Free plan, and its owner subscribes again.",
     ],
     tips: [
       "After you confirm, a green receipt stays on the page until you dismiss it: the studio, its new state, the time (UTC), and a link to the entry in the audit log. If it fails, the message says why.",
+      "If POK isn't answering when you suspend a studio paying through POK, the studio is still suspended and the receipt says \"POK will be told again automatically\": TattooOS keeps trying for several hours and records it in the audit log. If it still can't, an error is logged for the team to cancel it in POK Business. Reactivating the studio meanwhile stops the retries.",
       "Suspended studios don't get payment-reminder emails, and their revenue shows as \"paused\" on the dashboard."],
   },
   {
@@ -2287,7 +2290,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "What you confirm is what happens. If anything changed while the review was open (for example a new month of a yearly plan started, or the studio's status moved), nothing is cancelled: the review shows the new consequence, keeps your choices, and you confirm again.",
       "The cancellation can't be reversed, and a refund can't be recalled once it's sent to Stripe. To come back, the studio subscribes again.",
       "If a refund then fails, it appears under \"Failed refunds\" on the dashboard and under \"Recent refunds\" on the studio's page.",
-      "A studio paying by card through POK can't be cancelled here yet: the review says so, because POK would keep charging it. Cancel it in POK Business first, then press Re-sync with POK on that studio: it moves to the Free plan.",
+      "A studio paying monthly by card through POK is cancelled on POK straight away: the review says POK stops charging the card, the studio moves to the Free plan now, and POK refunds nothing automatically, so there is no refund choice and a full refund can't be chosen. If POK isn't answering, the review says nothing was changed: try again in a few minutes.",
+      "A yearly card plan through POK can't be cancelled here yet (it arrives with POK refunds): the review says so. Meanwhile cancel it in POK Business, then press Re-sync with POK on that studio.",
     ],
   },
   {
@@ -2661,7 +2665,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-admin-suspend-effect",
     roles: [Admin],
     question: "What happens to a studio immediately after I suspend it?",
-    answer: "It's hidden from Discover right away, and its owner and all its artists are immediately blocked from logging in. Nothing is deleted, and you can reverse it anytime with \"Reactivate Studio\".",
+    answer: "It's hidden from Discover right away, and its owner and all its artists are immediately blocked from logging in. Nothing is deleted, and you can reverse it anytime with \"Reactivate Studio\". If the studio pays by card through POK, its card plan is also cancelled on POK straight away (POK can't pause one), with no refund, so after reactivation it's on the Free plan.",
     relatedArticleIds: ["admin-suspend-studio"],
   },
   {
