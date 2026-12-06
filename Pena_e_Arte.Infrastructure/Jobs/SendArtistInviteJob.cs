@@ -44,15 +44,6 @@ public class SendArtistInviteJob(
 
     private sealed record InviteRecipient(string Email, string FirstName, Guid StudioId);
 
-    /// <summary>
-    /// The pre-30 Nov 2026 signature, kept only so invites already sitting in hangfire_job (queued or waiting on a
-    /// retry when this deploys) still resolve: Hangfire binds a stored job by method name and parameter types, and a
-    /// missing method fails the job outright. Nothing enqueues it any more. Safe to delete once no job with this
-    /// signature remains in hangfire_job.
-    /// </summary>
-    public Task SendAsync(string email, string firstName, Guid studioId, bool isRejoiningArtist = false, CancellationToken ct = default) =>
-        SendCoreAsync(email, firstName, studioId, isRejoiningArtist, ct);
-
     private async Task SendCoreAsync(string email, string firstName, Guid studioId, bool isRejoiningArtist, CancellationToken ct)
     {
         (_, string? token, _) = await identity.GeneratePasswordResetTokenAsync(email);
