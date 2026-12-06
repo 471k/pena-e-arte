@@ -3,7 +3,7 @@ import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 
 const BAR = "inset-x-0 border-t bg-background/95 backdrop-blur-sm px-4 py-3 safe-area-inset-bottom page-lg:hidden";
-const BUTTON = "w-full bg-violet-600 hover:bg-violet-700 text-white border-0 min-h-[44px] text-sm font-semibold";
+const BUTTON = "w-full bg-primary hover:bg-primary-hover text-primary-foreground border-0 min-h-[44px] text-sm font-semibold";
 
 /**
  * The public portfolio pages' booking button, kept on screen below page-lg (1100), where the page's own Book
@@ -19,10 +19,11 @@ export function QuickBookBar({ to, label }: { to: string; label: string }) {
     <>
       <div aria-hidden="true" inert className={cn(BAR, "invisible")} data-testid="quick-book-spacer">
         {/* The same Button, so the twin's height follows the bar's at any text size (Button sets its own height). */}
-        <Button className={BUTTON} asChild tabIndex={-1}><span>{label}</span></Button>
+        <Button className={BUTTON} wrapLabel asChild tabIndex={-1}><span>{label}</span></Button>
       </div>
       <div className={cn(BAR, "fixed bottom-0 z-[90]")} aria-label="Quick book bar">
-        <Button className={BUTTON} asChild>
+        {/* wrapLabel (FU2): "Book with <a long first name>" wraps at 200% text instead of running off the screen. */}
+        <Button className={BUTTON} wrapLabel asChild>
           <Link to={to}>{label}</Link>
         </Button>
       </div>

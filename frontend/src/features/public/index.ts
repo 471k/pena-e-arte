@@ -26,4 +26,5 @@ export { HAS_FINAL_LEGAL_COPY, FINAL_LEGAL_COPY } from "./legal/legalFlags";
 export { UnsubscribePage } from "./components/UnsubscribePage";
 export { InstagramDataDeletionPage } from "./components/InstagramDataDeletionPage";
 export { NotFoundPage } from "./components/NotFoundPage";
+export { PublicThemeScope } from "./components/PublicThemeScope";
 export { marketingApi, useWithdrawMarketingOptInQuery } from "./marketingApi";

@@ -1448,7 +1448,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Connect your POK account for card deposits",
     route: "/studios/me?section=money",
-    keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits"],
+    keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits", "automatic withdrawal", "auto withdraw", "withdraw"],
     summary: "Connect your studio's own POK merchant account so clients can pay deposits by card — every studio brings its own account, there's no shared platform account.",
     steps: [
       "In your POK merchant dashboard, open E-payments → API Keys.",
@@ -1463,6 +1463,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "To switch to a different POK account, click \"Reconnect / change account\" and enter the new credentials — this replaces the old ones.",
       "Card deposits settle directly to your own merchant account — TattooOS never takes a commission or fee from any client deposit, card or cash, now or in the future. POK charges you its own card fee; \"Where card deposit money goes\" explains when, how much refunds cost, and where to see every figure.",
       "The card also reminds you that refunds are paid out of your POK Balance: an automatic withdrawal in POK that empties the Balance can leave it negative when a refund lands afterwards.",
+      "Keep automatic withdrawal turned off in POK Business for now and withdraw by hand, so a refund never meets an empty Balance. This advice stands until POK confirms how refunds work with automatic withdrawal.",
       "POK takes card deposits in ALL and EUR — the two currencies a studio can choose. A studio set up earlier in another currency shows Cash only even after you connect, until it switches to ALL or EUR.",
       "Lost your Key Secret? POK only shows it once. Create a new API key in POK, reconnect here with the new values, then delete the old key in POK.",
       "To stop taking card deposits, click \"Disconnect POK\" on the same card and confirm. Clients then pay deposits in cash, and your keys are deleted from TattooOS. Delete the API key in POK Business too (E-payments → API Keys).",
@@ -1487,7 +1488,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Where card deposit money goes (POK fees, refunds, payouts)",
     route: "/payments",
-    keywords: ["pok fee", "card fee", "commission", "bank commission", "net amount", "frozen balance", "where is my money", "payout", "withdraw", "transfer to bank", "automatic withdrawal", "recurring transfer", "negative balance", "refund cost", "fees", "total received"],
+    keywords: ["pok fee", "card fee", "commission", "bank commission", "net amount", "frozen balance", "where is my money", "payout", "withdraw", "transfer to bank", "automatic withdrawal", "auto withdraw", "turn off automatic withdrawal", "recurring transfer", "negative balance", "refund cost", "fees", "total received"],
     summary: "Card deposits go from the client's card straight to your own POK account — TattooOS never holds or touches the money. POK charges you its card fee when a deposit is charged. Here's what happens at each step, what refunds cost, and where to check every figure.",
     steps: [
       "The client pays: POK charges the client's card for the deposit straight away, and the amount reaches your Balance in POK Business, minus POK's card fee. There's nothing for you to capture.",
@@ -1497,6 +1498,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     warnings: [
       "Refunds are paid out of your POK Balance. An automatic withdrawal that empties the Balance can leave it negative when a refund lands afterwards.",
+      "Keep automatic withdrawal turned off in POK Business for now and withdraw by hand, so a refund never meets an empty Balance. This advice stands until POK confirms how refunds work with automatic withdrawal.",
       "POK refuses to refund a card payment more than 55 days old. TattooOS keeps card deposits inside that window: no card deposit is taken more than 50 days before its appointment, and a booking with a card deposit can't be moved more than 50 days past that payment. If a refund is still due on an older payment, TattooOS says so instead of trying: pay the client back another way (cash or bank transfer). For now such a booking can't be cancelled in TattooOS (cancelling says so and changes nothing); use Send feedback so it can be closed.",
     ],
     tips: [

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Button } from "@/shared/components/ui/button";
+import { Button, buttonVariants } from "@/shared/components/ui/button";
 
 // wrapLabel (28 Nov 2026): a label that must never push past its container wraps instead (200% text on a 320px
 // phone ran "Book an appointment" 27px off-screen). Whether it really wraps is real layout and is checked in
@@ -30,6 +30,26 @@ describe("Button wrapLabel", () => {
     const button = screen.getByRole("button", { name: "Go" });
     expect(button).toHaveClass("whitespace-nowrap", "h-9");
     expect(button).not.toHaveClass("max-w-full", "h-auto", "min-h-9");
+  });
+
+  // FU12 (6 Dec 2026): links styled with buttonVariants() directly, without cn(), kept the base whitespace-nowrap
+  // and never wrapped. buttonVariants() now merges its own classes, so the raw call is as safe as <Button>.
+  it.each([
+    ["default", undefined],
+    ["sm", "sm"],
+    ["lg", "lg"],
+  ] as const)("buttonVariants({ wrapLabel: true }) called raw drops whitespace-nowrap and the fixed height (%s)", (_name, size) => {
+    const classes = buttonVariants({ variant: "outline", size, wrapLabel: true }).split(" ");
+    expect(classes).toContain("whitespace-normal");
+    expect(classes).not.toContain("whitespace-nowrap");
+    expect(classes).toContain("h-auto");
+    expect(classes.filter((c) => /^h-\d/.test(c))).toEqual([]);
+  });
+
+  it("buttonVariants() without wrapLabel keeps one line at its fixed height", () => {
+    const classes = buttonVariants({ size: "sm" }).split(" ");
+    expect(classes).toContain("whitespace-nowrap");
+    expect(classes).toContain("h-9");
   });
 
   it("works through asChild, as the empty states' links use it", () => {
