@@ -272,7 +272,7 @@ public class InstagramMetaCallbackEndpointTests(DatabaseFixture fixture)
                     services.AddAuthorization();
 
                     services.AddDbContext<AppDbContext>(options =>
-                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+                        options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
                     services.AddScoped<ICurrentTenant, CurrentTenantService>();
                     services.AddScoped<ICurrentUser, CurrentUserService>();

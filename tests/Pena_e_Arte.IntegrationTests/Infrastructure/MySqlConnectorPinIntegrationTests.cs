@@ -42,7 +42,7 @@ public sealed class MySqlConnectorPinIntegrationTests : IAsyncLifetime
         CurrentTenantService tenant = new();
         if (tenantId is Guid id) tenant.SetTenant(id);
         DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(ConnectionString)
             .Options;
         return new AppDbContext(options, tenant);
     }

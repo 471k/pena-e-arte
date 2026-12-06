@@ -119,7 +119,7 @@ public class AuditLogHandlerIntegrationTests(DatabaseFixture fixture)
     private (IdentityService Identity, UserManager<IdentityUser> Users) BuildIdentity()
     {
         ServiceCollection services = new();
-        services.AddDbContext<AppDbContext>(opts => opts.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+        services.AddDbContext<AppDbContext>(opts => opts.UseTestMySql(fixture.ConnectionString));
         services.AddScoped<Microsoft.AspNetCore.Http.IHttpContextAccessor, Microsoft.AspNetCore.Http.HttpContextAccessor>();
         services.AddScoped<ICurrentTenant, CurrentTenantService>();
         services.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<AppDbContext>();
