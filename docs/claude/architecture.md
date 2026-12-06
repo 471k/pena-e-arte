@@ -8596,6 +8596,9 @@ was not forced by load, and nobody reading this should conclude the list was slo
   pass-through so invites already in `hangfire_job` at deploy time (queued, or waiting on a retry) still bind;
   Hangfire resolves a stored job by method name and parameter types and fails it outright if none matches.
   Nothing enqueues it. Delete it once no job with that signature is left.
+  **Removed 6 Dec 2026 (TD8):** a read-only production count of `hangfire_Job` found no artist-invite job of
+  either signature (360 stored jobs, pattern proven on them), so the overload and its test went; a reflection test now
+  fails if any public `SendAsync` on the job takes a `string` again.
 - **Known limitation, kept:** the `hangfire_` tables are still 3-byte utf8. Any future job that needs free text as
   an argument must either pass an id instead or do the utf8mb4 migration first.
 - **Tests:** `SendArtistInviteJobTests` (real MySQL, no tenant: emoji name sends, soft-deleted and missing artists
