@@ -83,7 +83,9 @@ public class SmsAllowance(
         // IgnoreQueryFilters approved: SmsAllowance, explicit studioId (jobs have no tenant context).
         int sent = await db.NotificationLogs.IgnoreQueryFilters()
             .Where(n => n.StudioId == studioId && n.DeletedAt == null
-                        && n.Channel == NotificationChannel.Sms && n.IsSuccess && n.CreatedAt >= monthStart)
+                        && n.Channel == NotificationChannel.Sms && n.IsSuccess
+                        // SentAt, not the wall-clock CreatedAt (Clock sweep, 6 Dec); rows without it fall back.
+                        && (n.SentAt ?? n.CreatedAt) >= monthStart)
             .CountAsync(ct);
 
         try

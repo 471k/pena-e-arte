@@ -40,7 +40,8 @@ public class GetPlanUsageReportHandler(IAppDbContext db)
         // W3: SMS the studio sent (provider accepted) this month: the count the SMS allowance uses.
         Dictionary<Guid, int> smsCounts = await db.NotificationLogs
             .IgnoreQueryFilters()
-            .Where(n => n.CreatedAt >= monthStart && n.DeletedAt == null
+            // Same window as SmsAllowance: SentAt, falling back to CreatedAt (Clock sweep, 6 Dec).
+            .Where(n => (n.SentAt ?? n.CreatedAt) >= monthStart && n.DeletedAt == null
                         && n.Channel == NotificationChannel.Sms && n.IsSuccess)
             .GroupBy(n => n.StudioId)
             .Select(g => new { StudioId = g.Key, Count = g.Count() })

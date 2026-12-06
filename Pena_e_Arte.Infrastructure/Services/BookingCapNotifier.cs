@@ -71,7 +71,10 @@ public class BookingCapNotifier(
                            && n.Channel == NotificationChannel.Email
                            && n.RecipientType == NotificationRecipientType.Studio
                            && (n.Subject == Subject || n.Subject == LegacySubject)
-                           && n.IsSuccess && n.CreatedAt >= monthStart, ct);
+                           // SentAt (written from the injected clock below), not TenantEntity.CreatedAt (wall clock):
+                           // under a faked or skewed clock the two disagree (Clock sweep, 6 Dec). Older rows without
+                           // SentAt fall back to CreatedAt.
+                           && n.IsSuccess && (n.SentAt ?? n.CreatedAt) >= monthStart, ct);
         if (alreadySent) return;
 
         OwnerContact? owner = await db.Studios
