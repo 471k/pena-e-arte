@@ -113,6 +113,49 @@ public class BookingCapNotifierTests
         await EmailsSent(1);
     }
 
+    [Theory]
+    [InlineData(BookingCapNotifier.Subject)]
+    [InlineData(BookingCapNotifier.LegacySubject)]
+    public async Task ThisMonthsNotice_UnderTheNewOrTheOldSubject_StopsASecondEmail_PrK(string earlierSubject)
+    {
+        await SeedStudio(20);
+        _db.NotificationLogs.Add(new NotificationLog
+        {
+            StudioId = _studioId,
+            RecipientId = _studioId,
+            RecipientType = NotificationRecipientType.Studio,
+            Channel = NotificationChannel.Email,
+            Subject = earlierSubject,
+            Body = "x",
+            IsSuccess = true,
+            CreatedAt = MonthStart.AddDays(2),
+        });
+        await _db.SaveChangesAsync();
+        await SeedAppointments(25);
+
+        await CreateSut().NotifyIfOverCapAsync(_studioId);
+
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+        _db.NotificationLogs.Should().ContainSingle(); // only the earlier notice
+    }
+
+    [Fact]
+    public async Task TheEmail_UsesMarketingsCopy_PrK()
+    {
+        await SeedStudio(20);
+        await SeedAppointments(21);
+
+        await CreateSut().NotifyIfOverCapAsync(_studioId);
+
+        BookingCapNotifier.Subject.Should().Be("Your studio is getting more bookings than your plan covers");
+        string body = _db.NotificationLogs.Single().Body;
+        body.Should().Contain("Your clients are booking more than your plan includes"); // K2 unchanged
+        body.Should().Contain("received 21 booking requests this month. Your plan includes 20 a month.");
+        body.Should().Contain("Every request came through: clients can still book, and nobody was turned away.");
+        body.Should().Contain("Appointments your team adds stop at 20 until next month.");
+        body.Should().Contain(">Upgrade your plan</a> for unlimited bookings.");
+    }
+
     [Fact]
     public async Task LastMonthsNotice_DoesNotStopThisMonths()
     {

@@ -51,7 +51,8 @@ describe("BookingCapCallout", () => {
     render(<MemoryRouter><BookingCapCallout appointments={{ current: 23, max: 20 }} /></MemoryRouter>);
 
     const callout = screen.getByTestId("booking-cap-callout");
-    expect(callout).toHaveTextContent("23 of 20 booking requests this month: your clients can still book; upgrade to Solo for unlimited.");
+    expect(callout).toHaveTextContent("23 of 20 booking requests this month. Clients can still book; upgrade for unlimited.");
+    expect(callout).not.toHaveTextContent(/Solo/); // K4: no plan name
     expect(screen.getByRole("link", { name: "Upgrade" })).toHaveAttribute("href", "/billing/subscribe");
   });
 

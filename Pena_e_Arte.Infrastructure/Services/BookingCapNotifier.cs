@@ -13,8 +13,9 @@ namespace Pena_e_Arte.Infrastructure.Services;
 /// <see cref="IBookingCapNotifier"/> (W4). Reads by explicit studioId (IgnoreQueryFilters + StudioId: the guest
 /// booking path runs anonymous, architecture.md IgnoreQueryFilters table, "BookingCapNotifier"); Subscriptions and
 /// Studios carry no tenant filter. The once-a-month key is a successful Email NotificationLog row to the studio
-/// (RecipientType Studio, the type every owner-addressed studio email uses) whose Subject is <see cref="Subject"/>;
-/// a failed send writes IsSuccess false, so the next over-cap booking tries again.
+/// (RecipientType Studio, the type every owner-addressed studio email uses) whose Subject is <see cref="Subject"/>
+/// (or, until 1 Jan 2027, <see cref="LegacySubject"/>); a failed send writes IsSuccess false, so the next over-cap
+/// booking tries again.
 /// </summary>
 public class BookingCapNotifier(
     IAppDbContext db,
@@ -23,9 +24,14 @@ public class BookingCapNotifier(
     TimeProvider clock,
     ILogger<BookingCapNotifier> logger) : IBookingCapNotifier
 {
-    /// <summary>Placeholder copy (F3, marked for marketing). Also the once-a-month key: change it and every
-    /// over-cap studio is emailed again that month.</summary>
-    public const string Subject = "Your studio has more booking requests than the Free plan includes";
+    /// <summary>Marketing's K1 (PR-K, 6 Dec 2026). Also the once-a-month key: change it and every over-cap studio is
+    /// emailed again that month, unless the old subject is still matched (see <see cref="LegacySubject"/>).</summary>
+    public const string Subject = "Your studio is getting more bookings than your plan covers";
+
+    /// <summary>The subject before PR-K (W4's placeholder). Still matched by the once-a-month check so a studio already
+    /// told in December 2026 isn't emailed again this month. Remove on or after 1 Jan 2027: from then on no row with
+    /// it can fall inside the current month.</summary>
+    public const string LegacySubject = "Your studio has more booking requests than the Free plan includes";
 
     public async Task NotifyIfOverCapAsync(Guid studioId, CancellationToken ct = default)
     {
@@ -64,7 +70,8 @@ public class BookingCapNotifier(
             .AnyAsync(n => n.StudioId == studioId && n.DeletedAt == null
                            && n.Channel == NotificationChannel.Email
                            && n.RecipientType == NotificationRecipientType.Studio
-                           && n.Subject == Subject && n.IsSuccess && n.CreatedAt >= monthStart, ct);
+                           && (n.Subject == Subject || n.Subject == LegacySubject)
+                           && n.IsSuccess && n.CreatedAt >= monthStart, ct);
         if (alreadySent) return;
 
         OwnerContact? owner = await db.Studios
@@ -109,16 +116,16 @@ public class BookingCapNotifier(
 
     private sealed record OwnerContact(string Name, string? OwnerEmail);
 
-    // Placeholder copy (F3).
+    // Marketing's K2 (unchanged) and K3 (PR-K, 6 Dec 2026).
     private static string BuildBody(string studioName, int count, int max, string billingUrl) =>
         $"""
         <!DOCTYPE html>
         <html>
         <body style="font-family:sans-serif;color:#222;max-width:600px;margin:auto">
           <h2 style="color:#1a1a1a">Your clients are booking more than your plan includes</h2>
-          <p>{WebUtility.HtmlEncode(studioName)} has received {count} booking requests this month. Your plan includes {max} a month.</p>
-          <p>Every request was kept: your clients can still book, and none were turned away.
-             Appointments your team creates stop at {max} until next month.</p>
+          <p>{WebUtility.HtmlEncode(studioName)} received {count} booking requests this month. Your plan includes {max} a month.</p>
+          <p>Every request came through: clients can still book, and nobody was turned away.
+             Appointments your team adds stop at {max} until next month.</p>
           <p><a href="{WebUtility.HtmlEncode(billingUrl)}">Upgrade your plan</a> for unlimited bookings.</p>
         </body>
         </html>
