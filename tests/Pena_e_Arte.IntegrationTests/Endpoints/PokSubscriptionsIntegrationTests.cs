@@ -190,7 +190,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext jobDb = Context(new CurrentTenantService(), rendezvous);
 
         FinalizePokCheckoutHandler finalize = new(finalizeDb, ownerTenant, _pok, Settings(), TimeProvider.System,
-            NullLogger<FinalizePokCheckoutHandler>.Instance);
+            Upgrades(finalizeDb), NullLogger<FinalizePokCheckoutHandler>.Instance);
         ProcessPokSubscriptionEventHandler job = EventHandler(jobDb);
 
         Task<PokCheckoutStatusResponse> returnPage = Task.Run(() => finalize.Handle(new FinalizePokCheckoutCommand("poksub-race-1"), default));
@@ -519,7 +519,13 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
 
     private ProcessPokSubscriptionEventHandler EventHandler(AppDbContext db, ISubscriptionAccessService? access = null) => new(
         db, _pok, Sync(db, access),
-        Substitute.For<INotificationService>(), TimeProvider.System, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+        Substitute.For<INotificationService>(), TimeProvider.System, Upgrades(db), NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+
+    // W1 S4c: the upgrade completion over the same context and POK substitute.
+    private PokUpgradeCompletion Upgrades(AppDbContext db) => new(
+        db, _pok, new PokCancellation(db, _pok, Sync(db, null), Substitute.For<INotificationService>(), NullLogger<PokCancellation>.Instance),
+        Substitute.For<ISubscriptionAccessService>(), Substitute.For<IJobScheduler>(), TimeProvider.System,
+        NullLogger<PokUpgradeCompletion>.Instance);
 
     private static PokSubscriptionSync Sync(AppDbContext db, ISubscriptionAccessService? access = null) => new(
         db, access ?? Substitute.For<ISubscriptionAccessService>(), Substitute.For<INotificationService>(),
@@ -542,6 +548,93 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         sub.CurrentPeriodEnd = DateTime.UtcNow.AddDays(10);
         await ctx.SaveChangesAsync();
         return (studioId, plan);
+    }
+
+    // ---- W1 S4c: plan change ----------------------------------------------------------------------------------------
+
+    /// <summary>An active Solo monthly POK studio with a 22 EUR charge 20 days into its period, and a Studio monthly row.</summary>
+    private async Task<Guid> SeedUpgradableStudioAsync(string pokSubscriptionId)
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, _) = await SeedActiveStudioAsync(pokSubscriptionId);
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        ctx.PokSubscriptionPlans.Add(new PokSubscriptionPlan
+        {
+            PlanId = PokPlanCatalog.StudioPlanId,
+            BillingInterval = BillingInterval.Monthly,
+            Currency = "EUR",
+            Amount = 49m,
+            PokMerchantId = _merchant,
+            PokPlanId = $"pokplan-{Guid.NewGuid():N}",
+            WebhookSecretPath = "platform/pok-merchants/x/plans/z",
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        });
+        ctx.SubscriptionInvoicePayments.Add(new SubscriptionInvoicePayment
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studioId,
+            PokChargeId = $"chg-{Guid.NewGuid():N}"[..20],
+            AmountPaid = 22m,
+            Currency = "eur",
+            PaidAt = DateTime.UtcNow.AddDays(-20),
+            PeriodStart = DateTime.UtcNow.AddDays(-20),
+        });
+        await ctx.SaveChangesAsync();
+        return studioId;
+    }
+
+    [Fact]
+    public async Task Only_the_owner_quotes_and_starts_an_upgrade_and_it_opens_a_POK_checkout_for_their_own_studio()
+    {
+        Guid studioId = await SeedUpgradableStudioAsync("poksub-up-own");
+        _pok.CreateSubscriptionAsync(_merchant, Arg.Any<string>(), studioId.ToString(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-up-new", "pending", "https://pok.example.test/confirm/x", cycles: 0));
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string quoteUrl = $"/api/v1/billing/subscription/pok-change/quote?planId={PokPlanCatalog.StudioPlanId}&billingInterval=Monthly";
+
+        (await Send(client, HttpMethod.Get, quoteUrl, BuildToken(studioId, "artist"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage quoted = await Send(client, HttpMethod.Get, quoteUrl, BuildToken(studioId, "owner"));
+        quoted.StatusCode.Should().Be(HttpStatusCode.OK);
+        PokPlanChangeQuoteResponse quote = (await quoted.Content.ReadFromJsonAsync<PokPlanChangeQuoteResponse>())!;
+        quote.Kind.Should().Be("Upgrade");
+        quote.NewPrice.Should().Be(49m);
+        quote.RefundAmount.Should().BeGreaterThan(0m);
+
+        ChangePokPlanRequest body = new(quote.PlanId, quote.BillingInterval, quote.Kind, quote.NewPrice, quote.RefundAmount,
+            quote.RefundChargeId, quote.EffectiveAt);
+        (await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/pok-change", BuildToken(studioId, "artist"), body))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage changed = await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/pok-change",
+            BuildToken(studioId, "owner"), body);
+
+        changed.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await changed.Content.ReadFromJsonAsync<PokPlanChangeResponse>())!.ConfirmUrl.Should().Be("https://pok.example.test/confirm/x");
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        PokUpgrade upgrade = await ctx.PokUpgrades.SingleAsync(u => u.StudioId == studioId);
+        upgrade.Status.Should().Be(PokUpgradeStatus.Open);
+        upgrade.PokSubscriptionId.Should().Be("poksub-up-new");
+        (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId)).PokSubscriptionId.Should().Be("poksub-up-own");
+    }
+
+    [Fact]
+    public async Task Another_studios_owner_never_reaches_this_studios_POK_plan_change()
+    {
+        Guid studioA = await SeedUpgradableStudioAsync("poksub-up-iso");
+        (Guid studioB, _) = await SeedStudioAsync("EUR");
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/pok-change",
+            BuildToken(studioB, "owner"),
+            new ChangePokPlanRequest(PokPlanCatalog.StudioPlanId, "Monthly", "Upgrade", 49m, 7.33m, null, DateTime.UtcNow));
+
+        response.StatusCode.Should().NotBe(HttpStatusCode.OK);
+        await _pok.DidNotReceiveWithAnyArgs().CreateSubscriptionAsync(default!, default!, default!, default, default);
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        (await ctx.PokUpgrades.AnyAsync(u => u.StudioId == studioA)).Should().BeFalse();
     }
 
     // ---- seed --------------------------------------------------------------------------------------------------------
@@ -686,6 +779,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
                     services.AddSingleton(Substitute.For<INotificationService>());
                     services.AddScoped<PokSubscriptionSync>();
                     services.AddScoped<PokCancellation>();
+                    services.AddScoped<PokUpgradeCompletion>();
                     services.AddSingleton(Substitute.For<IStripeBillingService>());
 
                     services.AddDbContext<AppDbContext>(options =>

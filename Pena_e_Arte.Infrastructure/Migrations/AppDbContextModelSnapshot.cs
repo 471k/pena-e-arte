@@ -2921,6 +2921,97 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("pok_subscription_plans", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PokUpgrade", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("MonthlyReferencePrice")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<int>("MonthsUsed")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PokMerchantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("PokSubscriptionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid>("PokSubscriptionPlanId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("RefundAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("RefundChargeId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("RefundCurrency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<string>("RefundRule")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("ReplacedCancelledAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ReplacedPokMerchantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("ReplacedPokSubscriptionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pok_upgrades");
+
+                    b.HasIndex("PokSubscriptionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pok_upgrades_pok_subscription_id");
+
+                    b.HasIndex("SubscriptionId");
+
+                    b.HasIndex("StudioId", "Status")
+                        .HasDatabaseName("ix_pok_upgrades_studio_id_status");
+
+                    b.ToTable("pok_upgrades", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PortfolioImage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5037,6 +5128,18 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasConstraintName("fk_pok_subscription_plans_plans");
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PokUpgrade", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.Subscription", "Subscription")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pok_upgrades_subscriptions");
+
+                    b.Navigation("Subscription");
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PortfolioImage", b =>

@@ -211,7 +211,8 @@ export interface SubscriptionRefundListItem {
   studioName:        string;
   amount:            number;
   currency:          string;
-  rule:              "YearlyFormula" | "AdminFull" | "AdminNone";
+  /** W1 S4c: "UpgradeUnusedDays" = the unused part of a POK plan the studio upgraded from. */
+  rule:              "YearlyFormula" | "AdminFull" | "AdminNone" | "UpgradeUnusedDays";
   method:            "Stripe" | "BankTransfer";
   status:            "Pending" | "Succeeded" | "Failed";
   createdAt:         string;

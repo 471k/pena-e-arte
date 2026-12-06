@@ -232,6 +232,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<Application.Billing.PokSubscriptions.PokSubscriptionSync>();
         // W1 S4a: POK-first cancel (owner, admin, suspension), applied through the sync above.
         services.AddScoped<Application.Billing.PokSubscriptions.PokCancellation>();
+        services.AddScoped<Application.Billing.PokSubscriptions.PokUpgradeCompletion>();
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section));
         services.AddSingleton<IBillingProviderSettings, BillingProviderSettings>();
         // W1 S5a: the launch offer, off unless LaunchOffer:EndsAtUtc is set (runbook step 7.4, Phi's go).

@@ -108,14 +108,8 @@ public class CreatePokSubscriptionCheckoutHandler(
         // 5. The plan must be provisioned on the active merchant (never a founding plan here). W1 S5a: the launch-offer
         // row while the offer is open and one exists, else the standard row; never an offer row for a missing standard
         // one. The oldest row wins if a duplicate ever exists (the one provisioned first, as the public plans read it).
-        List<PokSubscriptionPlan> candidates = await db.PokSubscriptionPlans.AsNoTracking()
-            .Where(p => p.PokMerchantId == merchant && p.PlanId == planId && p.BillingInterval == interval
-                && p.Currency == currency && !p.IsFounding && p.IsActive)
-            .OrderBy(p => p.CreatedAt)
-            .ToListAsync(ct);
-        PokSubscriptionPlan? offerPlan = launchOffer.IsOpen(now) ? candidates.FirstOrDefault(p => p.IsLaunchOffer) : null;
-        PokSubscriptionPlan plan = offerPlan
-            ?? candidates.FirstOrDefault(p => !p.IsLaunchOffer)
+        PokSubscriptionPlan plan = await PokPlanChanges.SellableRowAsync(
+                db, merchant, planId, interval, currency, launchOffer.IsOpen(now), ct)
             ?? throw new BusinessRuleViolationException("This plan isn't available yet. Please try again later or contact us.");
         string planKind = plan.IsLaunchOffer ? PlanKindLaunchOffer : PlanKindStandard;
 

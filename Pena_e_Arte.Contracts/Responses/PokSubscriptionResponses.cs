@@ -84,3 +84,31 @@ public record PokRetryPaymentResponse(bool Charged, string Status, string? Messa
 
 /// <summary>POST /api/v1/platform/subscriptions/{studioId}/pok-sync: what applying POK's state did.</summary>
 public record PokResyncResponse(string Outcome, string? PokStatus, string? PokSubscriptionPrefix, string SubscriptionStatus);
+
+/// <summary>
+/// W1 S4c: what changing a POK card plan to another plan or interval does. Upgrade (a higher plan, or monthly → yearly):
+/// the new plan is paid in full now at POK's checkout (<paramref name="NewPrice"/>), the current plan ends when that
+/// payment goes through, and <paramref name="RefundAmount"/> for its unused part is owed by bank transfer
+/// (<paramref name="RefundRule"/> "UpgradeUnusedDays": amount paid × unused days ÷ days in the period, rounded down;
+/// "YearlyFormula" for a yearly current plan). Downgrade (a lower plan, or yearly → monthly): the current plan ends at
+/// <paramref name="EffectiveAt"/> (its period end), then the new plan is confirmed with a card; no refund.
+/// </summary>
+public record PokPlanChangeQuoteResponse(
+    string Kind,
+    Guid PlanId,
+    string PlanName,
+    string BillingInterval,
+    decimal NewPrice,
+    string Currency,
+    bool IsLaunchOffer,
+    DateTime EffectiveAt,
+    decimal RefundAmount,
+    string? RefundRule,
+    Guid? RefundChargeId,
+    int? UnusedDays,
+    int? DaysInPeriod,
+    int? MonthsUsed);
+
+/// <summary>W1 S4c: an upgrade answers with POK's checkout page (<paramref name="ConfirmUrl"/>; nothing changes until it's
+/// paid); a downgrade answers with the subscription, now ending at the period end with the new plan pending.</summary>
+public record PokPlanChangeResponse(string Kind, string? ConfirmUrl, SubscriptionResponse? Subscription);

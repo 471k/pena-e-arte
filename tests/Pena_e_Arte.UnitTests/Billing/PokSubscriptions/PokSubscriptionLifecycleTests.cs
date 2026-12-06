@@ -260,7 +260,7 @@ public class PokSubscriptionLifecycleTests
         PokSubscriptionEvent stored = _bed.StoreEvent(H.ChargedEvent, "active", ChargedBody(chargeId: null));
         ListLogger<H> logger = new();
 
-        await new H(_bed.Db, _bed.Pok, _bed.Sync(), _bed.Notifications, _bed.Clock, logger)
+        await new H(_bed.Db, _bed.Pok, _bed.Sync(), _bed.Notifications, _bed.Clock, _bed.Upgrades(), logger)
             .Handle(new ProcessPokSubscriptionEventCommand(stored.Id), default);
 
         (await _bed.Db.SubscriptionInvoicePayments.SingleAsync()).PokChargeId.Should().Be("evt:" + stored.EventId);

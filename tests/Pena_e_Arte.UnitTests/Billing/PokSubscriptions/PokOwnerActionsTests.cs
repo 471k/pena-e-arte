@@ -306,7 +306,7 @@ public class PokOwnerActionsTests
         AsOwner();
         _bed.PokSays(Info("active", cycles: 2));
         FinalizePokCheckoutHandler finalize = new(_bed.Db, _tenant, _bed.Pok, PokTestSettings.Pok(Merchant), _bed.Clock,
-            NullLogger<FinalizePokCheckoutHandler>.Instance);
+            _bed.Upgrades(), NullLogger<FinalizePokCheckoutHandler>.Instance);
 
         PokCheckoutStatusResponse result = await finalize.Handle(new FinalizePokCheckoutCommand(PokId), default);
 

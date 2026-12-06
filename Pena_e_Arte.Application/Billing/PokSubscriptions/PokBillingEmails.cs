@@ -56,13 +56,59 @@ public static class PokBillingEmails
     /// No bank details are asked for here or stored in the app: support contacts the owner (§0.3 item 1).</summary>
     public static string RefundOwedSubject(string amount) => $"Your refund of {amount}";
 
-    public static string RefundOwedBody(string studioName, string amount) => Wrap(
+    /// <param name="forUpgrade">W1 S4c: owed for the unused part of the previous plan after an upgrade.</param>
+    public static string RefundOwedBody(string studioName, string amount, bool forUpgrade = false) => Wrap(
         $"Refund of {Encode(amount)} owed",
         studioName,
-        $"Your card plan was cancelled, and we owe you a refund of {Encode(amount)}. We pay it by bank transfer, to an " +
-        "account in your studio's own name, within 14 days of the cancellation. Our support team will contact you for " +
-        "the account to send it to. Please don't send bank details by email before we contact you.",
+        (forUpgrade
+            ? $"You moved to a higher plan, and we owe you a refund of {Encode(amount)} for the unused part of your " +
+              "previous plan. We pay it by bank transfer, to an account in your studio's own name, within 14 days of the " +
+              "change. "
+            : $"Your card plan was cancelled, and we owe you a refund of {Encode(amount)}. We pay it by bank transfer, to " +
+              "an account in your studio's own name, within 14 days of the cancellation. ") +
+        "Our support team will contact you for the account to send it to. Please don't send bank details by email " +
+        "before we contact you.",
         BillingUrl, "Open Billing");
+
+    /// <summary>W1 S4c (S4-4): "Studio (monthly)", the plan a scheduled change moves to.</summary>
+    public static string PlanLabel(string planName, BillingInterval interval) =>
+        $"{planName} ({(interval == BillingInterval.Yearly ? "yearly" : "monthly")})";
+
+    /// <summary>W1 S4c: a downgrade (or yearly → monthly) was scheduled for the period end.</summary>
+    public static string PlanChangeScheduledSubject(string newPlan, DateTime endsOn) =>
+        $"Your plan changes to {newPlan} on {FormatDate(endsOn)}";
+
+    public static string PlanChangeScheduledBody(string studioName, string currentPlan, string newPlan, DateTime endsOn) => Wrap(
+        $"Your plan changes to {Encode(newPlan)} on {FormatDate(endsOn)}",
+        studioName,
+        $"Your {Encode(currentPlan)} plan won't renew: it ends on {FormatDate(endsOn)}, and you keep everything on it " +
+        $"until then. POK can't move a card plan to another price, so on that date your studio moves to the Free plan " +
+        $"and Billing asks you to confirm {Encode(newPlan)} with your card. Your data stays. This can't be undone " +
+        "before that date.",
+        BillingUrl, "Open Billing");
+
+    /// <summary>W1 S4c: reminders before a scheduled change; the date keeps each subject unique, so one is sent per change.</summary>
+    public static string PlanChangeReminderSubject(string newPlan, DateTime endsOn, bool tomorrow) =>
+        tomorrow
+            ? $"Tomorrow, {FormatDate(endsOn)}: confirm your {newPlan} plan"
+            : $"In a week, {FormatDate(endsOn)}: your plan changes to {newPlan}";
+
+    public static string PlanChangeReminderBody(string studioName, string currentPlan, string newPlan, DateTime endsOn) => Wrap(
+        $"Your plan changes to {Encode(newPlan)} on {FormatDate(endsOn)}",
+        studioName,
+        $"Your {Encode(currentPlan)} plan ends on {FormatDate(endsOn)}. Then your studio moves to the Free plan until " +
+        $"you confirm {Encode(newPlan)} with your card on Billing: it takes a minute, and your data stays.",
+        BillingUrl, "Open Billing");
+
+    /// <summary>W1 S4c: the scheduled change's day: the current plan has ended, and the new one waits for a card.</summary>
+    public static string PlanReadySubject(string newPlan) => $"Your {newPlan} plan is ready: confirm with your card";
+
+    public static string PlanReadyBody(string studioName, string newPlan) => Wrap(
+        $"Your {Encode(newPlan)} plan is ready",
+        studioName,
+        $"Your previous plan has ended, so your studio is on the Free plan for now. Confirm {Encode(newPlan)} with your " +
+        "card on Billing to start it. Your data stays.",
+        BillingUrl, "Confirm with your card");
 
     public static string NowOnFreeBody(string studioName, PokFreeDropReason reason) => Wrap(
         "Your studio is now on the Free plan",

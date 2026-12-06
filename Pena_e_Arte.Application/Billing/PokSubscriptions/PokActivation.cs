@@ -79,6 +79,9 @@ public static class PokActivation
         subscription.Status = SubscriptionStatus.Active;
         subscription.CurrentPeriodEnd = pokSubscription.CurrentPeriodEnd ?? DefaultPeriodEnd(now, plan.BillingInterval);
         subscription.TrialExpiresAt = null;
+        // W1 S4c: the plan a scheduled change waited for is now bought (or the owner chose another): nothing pending.
+        subscription.PendingPlanId = null;
+        subscription.PendingBillingInterval = null;
 
         await RevenueEventRecorder.RecordActivationAsync(
             db, subscription, mrrBefore, MrrRules.MonthlyEquivalent(subscription), source, ct);

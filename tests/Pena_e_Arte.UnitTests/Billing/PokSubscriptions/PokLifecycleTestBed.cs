@@ -58,7 +58,11 @@ internal sealed class PokLifecycleTestBed
     }
 
     public ProcessPokSubscriptionEventHandler Process() => new(
-        Db, Pok, Sync(), Notifications, Clock, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+        Db, Pok, Sync(), Notifications, Clock, Upgrades(), NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+
+    /// <summary>W1 S4c: the upgrade completion on this bed (its POK, clock, jobs, access and notifications).</summary>
+    public PokUpgradeCompletion Upgrades() => new(
+        Db, Pok, Cancellation(), Access, Jobs, Clock, NullLogger<PokUpgradeCompletion>.Instance);
 
     /// <summary>The studio, paying Solo monthly EUR 22 through POK, Active until 10 days from now (shape to change it).</summary>
     public Subscription SeedBilled(Action<Subscription>? shape = null, bool yearly = false)
