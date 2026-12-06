@@ -117,15 +117,15 @@ public class SendArtistInviteJobTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task LegacySignature_StillSends_ForJobsQueuedBeforeTheChange()
+    public void NoPublicSendAsync_TakesAString_SoNoAddressOrNameIsStoredInHangfire()
     {
-        // Jobs stored before 30 Nov 2026 carry (email, firstName, studioId, rejoining); Hangfire binds them by
-        // parameter types, so the overload has to stay until none remain.
-        (_, Guid studioId, _) = await SeedArtist();
-        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        // TD8 (6 Dec 2026): the pre-30 Nov (email, firstName, studioId, rejoining) overload was removed once a
+        // read-only production count found no stored job with that signature. Hangfire stores a job's arguments, so a
+        // string parameter here would put an address or a name back into job storage (CLAUDE.md rule 3).
+        IEnumerable<System.Reflection.MethodInfo> sends = typeof(SendArtistInviteJob).GetMethods()
+            .Where(m => m.Name == nameof(SendArtistInviteJob.SendAsync));
 
-        await CreateSut(db).SendAsync("legacy@artist.test", "Rui", studioId, false, CancellationToken.None);
-
-        await _notifications.Received(1).SendEmailAsync("legacy@artist.test", "You've been invited to Ink Studio", "<html/>", Arg.Any<CancellationToken>());
+        sends.Should().ContainSingle()
+            .Which.GetParameters().Select(p => p.ParameterType).Should().NotContain(typeof(string));
     }
 }
