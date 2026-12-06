@@ -212,7 +212,7 @@ export interface SubscriptionRefundListItem {
   amount:            number;
   currency:          string;
   /** W1 S4c: "UpgradeUnusedDays" = the unused part of a POK plan the studio upgraded from. */
-  rule:              "YearlyFormula" | "AdminFull" | "AdminNone" | "UpgradeUnusedDays";
+  rule:              "YearlyFormula" | "AdminFull" | "AdminNone" | "UpgradeUnusedDays" | "FirstMonth";
   method:            "Stripe" | "BankTransfer";
   status:            "Pending" | "Succeeded" | "Failed";
   createdAt:         string;

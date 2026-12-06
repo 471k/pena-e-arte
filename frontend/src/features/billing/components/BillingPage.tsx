@@ -91,7 +91,10 @@ function isQuoteChanged(error: unknown): boolean {
 function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, isPok, pokCurrency }: CancelSubscriptionDialogProps) {
   const { currentData: quote, isFetching: loadingQuote, isError: quoteFailed, error: quoteError, refetch: refetchQuote, fulfilledTimeStamp } =
     useGetCancellationQuoteQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true });
+  // W1 S4d (dormant): the server only sends rule "FirstMonth" once the first-month refund is switched on.
+  const firstMonth = isPok && quote?.rule === "FirstMonth";
   const pokYearly = isPok && isYearly;
+  const endsNow = pokYearly || firstMonth;
   const pokMoney = (amount: number) => formatCurrency(amount, (pokCurrency ?? PLATFORM_CURRENCY).toUpperCase());
   const [cancelSubscription, { isLoading: cancelling }] = useCancelSubscriptionMutation();
   const [quoteChanged, setQuoteChanged] = useState(false);
@@ -106,7 +109,7 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, 
     if (!quote) return;
     try {
       await cancelSubscription(toConfirmation(quote)).unwrap();
-      toast.success(pokYearly
+      toast.success(endsNow
         ? quote.refundAmount > 0
           ? `Your plan has ended. ${refundOwedSentence(pokMoney(quote.refundAmount))}`
           : "Your plan has ended. Your studio is on the Free plan."
@@ -139,6 +142,9 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, 
     }
     if (loadingQuote || !quote) {
       return "Checking your refund eligibility…";
+    }
+    if (firstMonth) {
+      return `Your plan ends today and your studio moves to the Free plan. As this is your first paid ${isYearly ? "year" : "month"}, you get all of it back. ${refundOwedSentence(pokMoney(quote.refundAmount))}`;
     }
     if (pokYearly) {
       return quote.refundAmount > 0
@@ -179,7 +185,7 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, 
             {breakdown && <span className="block text-xs">{breakdown}</span>}
             {isPok && quote && !loadingQuote && !quoteFailed && (
               <span className="block font-medium text-foreground" data-testid="pok-cancel-no-undo">
-                {pokYearly
+                {endsNow
                   ? "This can't be undone. You can choose a plan again at any time."
                   : `This can't be undone. You can subscribe again after ${formatDate(quote.accessEndDate)}.`}
               </span>
