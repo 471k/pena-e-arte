@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Routes, Route, useSearchParams } from "react-router-dom";
+import { MemoryRouter, Routes, Route, useNavigationType, useSearchParams } from "react-router-dom";
 import { Provider }     from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
@@ -55,13 +55,14 @@ function makeAuthStore() {
   });
 }
 
-function CurrentSearch({ onRender }: { onRender: (s: string) => void }) {
+function CurrentSearch({ onRender }: { onRender: (s: string, navigationType: string) => void }) {
   const [params] = useSearchParams();
-  onRender(params.toString());
+  const navigationType = useNavigationType();
+  onRender(params.toString(), navigationType);
   return null;
 }
 
-function renderPageAt(initialPath: string, onSearchChange: (s: string) => void) {
+function renderPageAt(initialPath: string, onSearchChange: (s: string, navigationType: string) => void) {
   render(
     <Provider store={makeStore()}>
       <MemoryRouter initialEntries={[initialPath]}>
@@ -229,10 +230,10 @@ describe("DiscoverPage", () => {
     expect(search).toBe("");
   });
 
-  it("renders hero heading for logged-out users when location is Lisbon (default fallback)", async () => {
-    // Geolocation is denied in this suite → falls back to Lisbon → locationName is non-empty
+  it("renders the value-prop strip for logged-out users when location is Tirana (default fallback)", async () => {
+    // Geolocation is denied in this suite → falls back to Tirana (LP3 D7) → locationName is non-empty
     // Hero only shows when !token && !locationName. Since geo is denied and locationName becomes
-    // Lisbon via fallback, the hero won't show after that. Test what IS shown instead.
+    // Tirana via fallback, the hero won't show after that. Test what IS shown instead.
     renderPage();
     // The value-prop strip (above tabs) should be present since token is null
     const strip = screen.getByText(/discover tattoo artists and studios near you/i);
@@ -390,6 +391,187 @@ describe("DiscoverPage", () => {
     const studiosTab = screen.getByRole("tab", { name: /studios/i });
     await user.click(studiosTab);
     expect(studiosTab).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+// ── LP3 PR-1: Tirana default and the search kept in the URL ────────────────────────────────────
+
+function styleChip(label: string): HTMLElement {
+  return within(screen.getByRole("group", { name: /filter by tattoo style/i })).getByRole("radio", { name: label });
+}
+
+function nominatimSearch(onCall: (q: string) => void, results: unknown[] = [
+  { lat: "41.3275", lon: "19.8187", display_name: "Durrës, Durrës County, Albania" },
+]) {
+  return http.get("https://nominatim.openstreetmap.org/search", ({ request }) => {
+    onCall(new URL(request.url).searchParams.get("q") ?? "");
+    return HttpResponse.json(results);
+  });
+}
+
+describe("DiscoverPage — Tirana default (LP3 D7)", () => {
+  it("falls back to Tirana, Albania when geolocation fails, and asks for studios around it", async () => {
+    let nearbyUrl = "";
+    server.use(
+      http.get("http://localhost/api/v1/public/studios/nearby", ({ request }) => {
+        nearbyUrl = request.url;
+        return HttpResponse.json(STUDIOS);
+      }),
+    );
+    renderPage();
+    expect(await screen.findByLabelText("Current location: Tirana, Albania")).toBeInTheDocument();
+    expect(screen.queryByText(/lisbon/i)).not.toBeInTheDocument();
+
+    await switchToStudiosTab();
+    await screen.findByText("Ink & Soul");
+    const params = new URL(nearbyUrl).searchParams;
+    expect(params.get("lat")).toBe("41.3275");
+    expect(params.get("lng")).toBe("19.8187");
+    expect(screen.getByText(/1 studio near/i)).toHaveTextContent("Tirana, Albania");
+  });
+});
+
+describe("DiscoverPage — search in the URL (LP3 D11)", () => {
+  it("?q= fills the keyword box and the first feed request already carries it (no debounce wait)", async () => {
+    const feedUrls: string[] = [];
+    server.use(
+      http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
+        feedUrls.push(request.url);
+        return HttpResponse.json([]);
+      }),
+    );
+    renderPageAt("/discover?q=dragon", () => {});
+
+    expect(screen.getByLabelText(/search tattoo styles or artist names/i)).toHaveValue("dragon");
+    await waitFor(() => expect(feedUrls.length).toBeGreaterThan(0));
+    expect(new URL(feedUrls[0]).searchParams.get("search")).toBe("dragon");
+  });
+
+  it("?where= geocodes that text once on load, uses the result, and doesn't ask the browser for a location", async () => {
+    const geocoded: string[] = [];
+    server.use(nominatimSearch((q) => geocoded.push(q)));
+    const geoSpy = vi.mocked(navigator.geolocation.getCurrentPosition);
+    geoSpy.mockClear();
+    // jsdom isn't a secure context, so Discover would never ask for a location anyway; make it one, so this
+    // checks that ?where= is what stops the request.
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    try {
+      renderPageAt("/discover?where=Durr%C3%ABs", () => {});
+
+      expect(await screen.findByLabelText("Current location: Durrës, Durrës County")).toBeInTheDocument();
+      expect(geocoded).toEqual(["Durrës"]);
+      expect(geoSpy).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
+    }
+  });
+
+  it("without ?where= in a secure context, Discover still asks the browser for a location", async () => {
+    const geoSpy = vi.mocked(navigator.geolocation.getCurrentPosition);
+    geoSpy.mockClear();
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    try {
+      renderPageAt("/discover", () => {});
+      expect(geoSpy).toHaveBeenCalledTimes(1);
+      expect(await screen.findByLabelText("Current location: Tirana, Albania")).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
+    }
+  });
+
+  it("?where= that can't be found shows the error and falls back to Tirana", async () => {
+    server.use(nominatimSearch(() => {}, []));
+    renderPageAt("/discover?where=Nowhere", () => {});
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/location not found/i);
+    expect(await screen.findByLabelText("Current location: Tirana, Albania")).toBeInTheDocument();
+  });
+
+  it("?style= with a known style turns its chip on and filters the feed", async () => {
+    let feedUrl = "";
+    server.use(
+      http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
+        feedUrl = request.url;
+        return HttpResponse.json([]);
+      }),
+    );
+    renderPageAt("/discover?style=fineline", () => {});
+
+    expect(styleChip("Fineline")).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(new URL(feedUrl).searchParams.get("style")).toBe("fineline"));
+    expect(await screen.findByText("No Fineline work yet")).toBeInTheDocument();
+  });
+
+  it("?style= with an unknown value is ignored", async () => {
+    renderPageAt("/discover?style=%3Cscript%3E", () => {});
+    expect(styleChip("All")).toHaveAttribute("aria-checked", "true");
+    expect(await screen.findByText("No portfolio work yet")).toBeInTheDocument();
+  });
+
+  it("?tab=studios still opens the Studios tab alongside the search params", () => {
+    renderPageAt("/discover?tab=studios&q=dragon", () => {});
+    expect(screen.getByRole("tab", { name: /studios/i })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("typing a keyword writes ?q= with replace, and clearing it drops q but keeps tab and style", async () => {
+    const user = userEvent.setup();
+    let search = "";
+    let navigationType = "";
+    renderPageAt("/discover?style=realism", (s, n) => { search = s; navigationType = n; });
+
+    const input = screen.getByLabelText(/search tattoo styles or artist names/i);
+    await user.type(input, "koi fish");
+    expect(new URLSearchParams(search).get("q")).toBe("koi fish");
+    expect(new URLSearchParams(search).get("style")).toBe("realism");
+    expect(navigationType).toBe("REPLACE");
+
+    await user.clear(input);
+    expect(new URLSearchParams(search).has("q")).toBe(false);
+    expect(new URLSearchParams(search).get("style")).toBe("realism");
+  });
+
+  it("a style chip click writes ?style=, and 'All' removes it", async () => {
+    const user = userEvent.setup();
+    let search = "";
+    renderPageAt("/discover", (s) => { search = s; });
+
+    await user.click(styleChip("Japanese"));
+    expect(search).toBe("style=japanese");
+    await user.click(styleChip("All"));
+    expect(search).toBe("");
+  });
+
+  it("'Show all styles' on a style-filtered empty feed clears ?style=", async () => {
+    const user = userEvent.setup();
+    let search = "";
+    renderPageAt("/discover?style=watercolor", (s) => { search = s; });
+
+    await user.click(await screen.findByRole("button", { name: "Show all styles" }));
+    expect(search).toBe("");
+    expect(styleChip("All")).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("a city search writes ?where= with replace", async () => {
+    server.use(nominatimSearch(() => {}));
+    const user = userEvent.setup();
+    let search = "";
+    let navigationType = "";
+    renderPageAt("/discover?tab=studios", (s, n) => { search = s; navigationType = n; });
+
+    await user.type(screen.getByLabelText(/search for a city/i), "Durrës");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(new URLSearchParams(search).get("where")).toBe("Durrës"));
+    expect(new URLSearchParams(search).get("tab")).toBe("studios");
+    expect(navigationType).toBe("REPLACE");
+  });
+
+  it("a style kept in the URL survives a tab switch and back", async () => {
+    const user = userEvent.setup();
+    renderPageAt("/discover?style=geometric", () => {});
+
+    await user.click(screen.getByRole("tab", { name: /studios/i }));
+    await user.click(screen.getByRole("tab", { name: /portfolio/i }));
+    expect(styleChip("Geometric")).toHaveAttribute("aria-checked", "true");
   });
 });
 
