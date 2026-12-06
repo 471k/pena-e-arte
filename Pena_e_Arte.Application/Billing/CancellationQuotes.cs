@@ -73,6 +73,37 @@ public static class CancellationQuotes
                 charge)
             : null;
 
+    /// <summary>
+    /// W1 S4d (D21, dormant): the studio's first paid period, i.e. its only succeeded POK charge ever, when no first-month
+    /// refund was ever recorded for it. Null otherwise (a second charge, an earlier first-month refund, no charge). Studio
+    /// wide, so cancelling, resubscribing and cancelling again never qualifies twice; and because the refund points at
+    /// that one charge, the unique charge index on subscription_refunds turns a race into "already recorded".
+    /// </summary>
+    public static async Task<SubscriptionInvoicePayment?> FirstMonthChargeAsync(
+        IAppDbContext db, Guid studioId, CancellationToken ct)
+    {
+        List<SubscriptionInvoicePayment> charges = await db.SubscriptionInvoicePayments
+            .Where(p => p.StudioId == studioId && p.PokChargeId != null && p.AmountPaid > 0m)
+            .OrderBy(p => p.PaidAt)
+            .Take(2)
+            .ToListAsync(ct);
+        if (charges.Count != 1)
+            return null;
+        bool refundedBefore = await db.SubscriptionRefunds
+            .AnyAsync(r => r.StudioId == studioId && r.Rule == RefundRule.FirstMonth, ct);
+        return refundedBefore ? null : charges[0];
+    }
+
+    /// <summary>W1 S4d: the first charge in full, monthly or yearly (D21 "first paid month… unconditionally", read as the
+    /// first charge, flagged), and the plan ends now. <see cref="CancellationQuoteResponse.Rule"/> = "FirstMonth" tells the
+    /// dialog which sentence to show.</summary>
+    public static CancellationQuote BuildPokFirstMonth(BillingInterval interval, SubscriptionInvoicePayment charge, DateTime now) =>
+        new(new CancellationQuoteResponse(
+                interval.ToString(), charge.AmountPaid, null, now, charge.AmountPaid, null, charge.Id,
+                nameof(RefundRule.FirstMonth)),
+            null,
+            charge);
+
     /// <summary>W1 S4a (S4-1): a monthly POK card plan. No refund; access runs to POK's period end (the stored one, which
     /// every renewal moves forward). Checked by the cancel command with <see cref="Matches"/> like every other quote.</summary>
     public static CancellationQuote BuildPokMonthly(DateTime accessEnd) =>

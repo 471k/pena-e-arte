@@ -61,6 +61,7 @@ public class CancelMySubscriptionHandler(
     ISender sender,
     PokCancellation pokCancellation,
     TimeProvider clock,
+    IFirstMonthRefund firstMonth,
     ILogger<CancelMySubscriptionHandler> logger)
     : IRequestHandler<CancelMySubscriptionCommand, SubscriptionResponse>
 {
@@ -175,6 +176,14 @@ public class CancelMySubscriptionHandler(
         CancelMySubscriptionCommand command, PokBilledSubscription billed, CancellationToken ct)
     {
         Subscription row = billed.Subscription;
+        // W1 S4d (dormant): the first paid period comes back in full and the plan ends now, monthly or yearly.
+        if (firstMonth.Enabled && !row.CancelAtPeriodEnd
+            && await CancellationQuotes.FirstMonthChargeAsync(db, row.StudioId, ct) is { } first
+            && first.SubscriptionId == row.Id)
+        {
+            return await CancelFirstMonthOnPokAsync(command, billed, first, ct);
+        }
+
         if (row.BillingInterval == BillingInterval.Yearly)
             return await CancelYearlyOnPokAsync(command, billed, ct);
         if (row.CancelAtPeriodEnd)
@@ -192,6 +201,41 @@ public class CancelMySubscriptionHandler(
 
         command.ScheduledOnPok = true;
         command.ComputedRefundAmount = 0m;
+        command.ComputedMonthsUsed = null;
+
+        Subscription after = await db.Subscriptions.AsNoTracking()
+            .FirstAsync(s => s.StudioId == command.StudioId, ct);
+        return CreateSubscriptionHandler.Map(after);
+    }
+
+    /// <summary>
+    /// W1 S4d (D21, dormant behind Billing:FirstMonthRefund:Enabled): cancelling during the first paid period. The quote
+    /// (the first charge in full) is rebuilt and compared before POK is called; POK cancels at once, the sync moves the
+    /// studio to Free, and the refund is recorded as owed by bank transfer with Rule FirstMonth. Once per studio: the
+    /// eligibility check is studio wide, and the refund's unique charge index makes a concurrent second cancel find it
+    /// already recorded. Audited as SubscriptionCancelledByOwner: the contract ends now.
+    /// </summary>
+    private async Task<SubscriptionResponse> CancelFirstMonthOnPokAsync(
+        CancelMySubscriptionCommand command, PokBilledSubscription billed, SubscriptionInvoicePayment first,
+        CancellationToken ct)
+    {
+        Subscription row = billed.Subscription;
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        CancellationQuote current = CancellationQuotes.BuildPokFirstMonth(row.BillingInterval, first, now);
+        if (!CancellationQuotes.Matches(current.Response, command.ConfirmedQuote))
+        {
+            logger.LogInformation(
+                "Cancellation refused for studio {StudioId}: the confirmed quote no longer matches.", command.StudioId);
+            throw new CancellationQuoteChangedException();
+        }
+
+        await pokCancellation.CancelAsync(billed, atPeriodEnd: false, nameof(CancelMySubscriptionHandler), ct);
+        await pokCancellation.RecordOwedRefundAsync(
+            new OwedRefund(row.Id, row.StudioId, first, first.AmountPaid, 0, first.MonthlyReferencePrice ?? 0m,
+                RefundRule.FirstMonth, currentUser.UserId, AdminReason: null),
+            now, ct);
+
+        command.ComputedRefundAmount = first.AmountPaid;
         command.ComputedMonthsUsed = null;
 
         Subscription after = await db.Subscriptions.AsNoTracking()

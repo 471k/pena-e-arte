@@ -18,6 +18,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Xunit;
+using Pena_e_Arte.UnitTests.Helpers;
 using static Pena_e_Arte.UnitTests.Billing.PokSubscriptions.PokCheckoutTestData;
 
 namespace Pena_e_Arte.UnitTests.Billing.PokSubscriptions;
@@ -31,7 +32,7 @@ public class PokCancelTests
     private readonly ICurrentUser _user = Substitute.For<ICurrentUser>();
 
     private CancelMySubscriptionHandler OwnerCancel() => new(
-        _bed.Db, _stripe, _user, Substitute.For<ISender>(), _bed.Cancellation(), _bed.Clock, NullLogger<CancelMySubscriptionHandler>.Instance);
+        _bed.Db, _stripe, _user, Substitute.For<ISender>(), _bed.Cancellation(), _bed.Clock, FirstMonthRefundTestData.Off, NullLogger<CancelMySubscriptionHandler>.Instance);
 
     private KeepMySubscriptionHandler Keep() => new(_bed.Db, _stripe, NullLogger<KeepMySubscriptionHandler>.Instance);
 
@@ -47,7 +48,7 @@ public class PokCancelTests
     {
         ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
         tenant.StudioId.Returns(_bed.Studio.Id);
-        CancellationQuoteResponse quote = await new GetCancellationQuoteHandler(_bed.Db, tenant, _bed.Pok, _bed.Clock)
+        CancellationQuoteResponse quote = await new GetCancellationQuoteHandler(_bed.Db, tenant, _bed.Pok, _bed.Clock, FirstMonthRefundTestData.Off)
             .Handle(new GetCancellationQuoteQuery(), default);
         _bed.Db.ChangeTracker.Clear();
         return quote;

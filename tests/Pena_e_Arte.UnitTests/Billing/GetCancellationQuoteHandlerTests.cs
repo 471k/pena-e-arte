@@ -18,7 +18,7 @@ public class GetCancellationQuoteHandlerTests
 
     public GetCancellationQuoteHandlerTests() => _tenant.StudioId.Returns(_studioId);
 
-    private GetCancellationQuoteHandler CreateSut() => new(_db, _tenant, Substitute.For<IPokSubscriptionClient>(), TimeProvider.System);
+    private GetCancellationQuoteHandler CreateSut() => new(_db, _tenant, Substitute.For<IPokSubscriptionClient>(), TimeProvider.System, FirstMonthRefundTestData.Off);
 
     [Fact]
     public async Task Handle_Monthly_ReturnsZeroRefundQuote()

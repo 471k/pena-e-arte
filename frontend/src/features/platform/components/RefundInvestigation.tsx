@@ -262,7 +262,7 @@ function OwedRefundRow({ refund, asOf }: { refund: SubscriptionRefundListItem; a
     <>
       <RefundHeading refund={refund} />
       <p className={overdue ? "text-destructive-text" : "text-muted-foreground"}>
-        {refund.rule === "UpgradeUnusedDays" ? "Upgrade, unused days" : "Cancellation"} · Owed since {formatDay(refund.createdAt)} · {overdue ? "overdue: was due" : "due"} by {formatDay(refund.dueBy)}
+        {refund.rule === "UpgradeUnusedDays" ? "Upgrade, unused days" : refund.rule === "FirstMonth" ? "First month, in full" : "Cancellation"} · Owed since {formatDay(refund.createdAt)} · {overdue ? "overdue: was due" : "due"} by {formatDay(refund.dueBy)}
       </p>
       {!open ? (
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setOpen(true)}>

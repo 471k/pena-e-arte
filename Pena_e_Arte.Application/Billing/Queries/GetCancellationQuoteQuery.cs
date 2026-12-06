@@ -18,7 +18,7 @@ namespace Pena_e_Arte.Application.Billing.Queries;
 public record GetCancellationQuoteQuery : IRequest<CancellationQuoteResponse>;
 
 public class GetCancellationQuoteHandler(
-    IAppDbContext db, ICurrentTenant tenant, IPokSubscriptionClient pok, TimeProvider clock)
+    IAppDbContext db, ICurrentTenant tenant, IPokSubscriptionClient pok, TimeProvider clock, IFirstMonthRefund firstMonth)
     : IRequestHandler<GetCancellationQuoteQuery, CancellationQuoteResponse>
 {
     public async Task<CancellationQuoteResponse> Handle(GetCancellationQuoteQuery query, CancellationToken ct)
@@ -29,6 +29,15 @@ public class GetCancellationQuoteHandler(
         PokBilledSubscription billed = await PokBilledSubscription.LoadAsync(db, tenant.StudioId, ct);
         if (billed.BilledOnPok)
         {
+            // W1 S4d (dormant): the first paid period comes back in full, and the plan ends now.
+            if (firstMonth.Enabled && !billed.Subscription.CancelAtPeriodEnd
+                && await CancellationQuotes.FirstMonthChargeAsync(db, billed.Subscription.StudioId, ct) is { } first
+                && first.SubscriptionId == billed.Subscription.Id)
+            {
+                return CancellationQuotes.BuildPokFirstMonth(
+                    billed.Subscription.BillingInterval, first, clock.GetUtcNow().UtcDateTime).Response;
+            }
+
             if (billed.Subscription.BillingInterval == BillingInterval.Yearly)
             {
                 SubscriptionInvoicePayment? charge = await CancellationQuotes.LatestPokChargeAsync(db, billed.Subscription.Id, ct);

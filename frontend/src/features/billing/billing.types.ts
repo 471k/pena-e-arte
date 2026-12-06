@@ -261,6 +261,8 @@ export interface CancellationQuoteResponse {
   monthlyReferencePrice: number | null;
   // The invoice a yearly refund was computed from; sent back on confirm (E05b-2).
   invoiceId:             string | null;
+  // W1 S4d: "FirstMonth" when the first paid period comes back in full and the plan ends now (dormant until switched on).
+  rule?:                 "FirstMonth" | null;
 }
 
 // Camelcase mirror of Pena_e_Arte.Contracts.Requests.CancelMySubscriptionRequest: the quote the owner is

@@ -67,6 +67,12 @@ describe("RefundsCard (W1 S4b)", () => {
     expect(await screen.findByText(/Upgrade, unused days · Owed since 1 Nov 2026/)).toBeInTheDocument();
   });
 
+  it("W1 S4d: a first-month refund owed says so", async () => {
+    toPay = { items: [{ ...OWED, rule: "FirstMonth", amount: 22 }], totalCount: 1 };
+    renderCard();
+    expect(await screen.findByText(/First month, in full · Owed since 1 Nov 2026/)).toBeInTheDocument();
+  });
+
   it("Mark as paid needs the transfer reference, sends it trimmed, and the row leaves To pay", async () => {
     let posted: { url: string; body: unknown } | null = null;
     server.use(http.post(`${API}/platform/refunds/:id/mark-paid`, async ({ request }) => {

@@ -14,4 +14,5 @@ public record CancellationQuoteResponse(
     DateTime AccessEndDate,
     decimal? AmountPaid,
     decimal? MonthlyReferencePrice,
-    Guid? InvoiceId);
+    Guid? InvoiceId,
+    string? Rule = null);
