@@ -249,6 +249,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<Guid?>("ArtistId")
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("BookedByClient")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
@@ -2409,6 +2412,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<bool>("IsSuccess")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<string>("Kind")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<Guid?>("RecipientId")
                         .HasColumnType("char(36)");
 
@@ -2451,7 +2458,74 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.HasIndex("StudioId", "RecipientId")
                         .HasDatabaseName("ix_notification_logs_studio_recipient");
 
+                    b.HasIndex("StudioId", "Kind", "SentAt")
+                        .HasDatabaseName("ix_notification_logs_studio_kind_sent_at");
+
                     b.ToTable("notification_logs", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.OwnerMonthlyReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("AfterHoursBookingsCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("DepositsKeptAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("DepositsKeptCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DepositsOtherCurrencyCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EmailedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("GeneratedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int>("RemindersSentEmail")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RemindersSentSms")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_owner_monthly_reports");
+
+                    b.HasIndex("StudioId")
+                        .HasDatabaseName("ix_owner_monthly_reports_studio_id");
+
+                    b.HasIndex("StudioId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("ix_owner_monthly_reports_studio_month");
+
+                    b.ToTable("owner_monthly_reports", (string)null);
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.Package", b =>

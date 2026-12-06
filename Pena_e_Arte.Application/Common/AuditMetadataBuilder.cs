@@ -69,6 +69,12 @@ public static class AuditMetadataBuilder
         },
         // W1 S3: the outcome only (an enum name), never a POK id.
         Billing.PokSubscriptions.ResyncPokSubscriptionCommand c => new Dictionary<string, object?> { ["outcome"] = c.Outcome },
+        RerunOwnerMonthlyReportsCommand c => new Dictionary<string, object?>
+        {
+            ["month"] = c.Month,
+            ["created"] = c.Created,
+            ["overwritten"] = c.Overwritten,
+        },
         BackfillRevenueLedgerCommand c => new Dictionary<string, object?>
         {
             ["created"] = c.Created,

@@ -1,3 +1,4 @@
+using Pena_e_Arte.Domain.Constants;
 using System.Globalization;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
@@ -131,7 +132,8 @@ public class AppointmentReminderJob(
             Subject = subject,
             Body = body,
             SentAt = DateTime.UtcNow,
-            IsSuccess = success
+            IsSuccess = success,
+            Kind = NotificationKinds.Reminder,
         };
 
     private static string BuildEmailBody(Appointment appointment, DateTime localDate, string timeLabel) =>

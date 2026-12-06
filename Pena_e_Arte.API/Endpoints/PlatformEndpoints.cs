@@ -56,6 +56,7 @@ public static class PlatformEndpoints
         group.MapDelete("referral-codes/{id:guid}", DeleteReferralCode);
         group.MapGet("reports/industry", GetIndustryReports);
         group.MapPost("reports/industry/trigger", TriggerIndustryReport);
+        group.MapPost("reports/owner-monthly/{month}/rerun", RerunOwnerMonthlyReports);
         group.MapGet("plan-usage-report", GetPlanUsageReport);
         group.MapGet("help-search-insights", GetHelpSearchInsights);
         group.MapGet("audit-log", GetAuditLog);
@@ -329,6 +330,16 @@ public static class PlatformEndpoints
     {
         IReadOnlyList<IndustryReportSummaryResponse> result =
             await mediator.Send(new GetIndustryReportsQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    // W6: recompute one ended month's owner summaries (yyyy-MM), overwriting; audited, never emails.
+    private static async Task<IResult> RerunOwnerMonthlyReports(
+        string month,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        OwnerMonthlyRerunResponse result = await mediator.Send(new RerunOwnerMonthlyReportsCommand(month), ct);
         return Results.Ok(result);
     }
 

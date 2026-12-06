@@ -47,6 +47,7 @@ public static class AuditActions
     /// table by action + target type, and a backfill must never be mistaken for one.</summary>
     public const string SubscriptionBilledAmountsBackfilled = "Platform.BilledAmountsBackfilled";
     public const string RevenueLedgerBackfilled = "Platform.RevenueLedgerBackfilled";
+    public const string OwnerMonthlyReportsRerun = "Platform.OwnerMonthlyReportsRerun";
     public const string PlanCreated = "Plan.Created";
     public const string PlanUpdated = "Plan.Updated";
     /// <summary>Metadata carries the deleted plan's name, since the row is gone afterwards.</summary>
