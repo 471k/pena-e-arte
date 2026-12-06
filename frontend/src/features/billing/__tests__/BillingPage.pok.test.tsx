@@ -296,6 +296,32 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     expect(posted).toMatchObject({ billingInterval: "Monthly", refundAmount: 0 });
   });
 
+  it("W1 S4d (dormant): a first-month quote says the plan ends today and the whole first month comes back", async () => {
+    const firstMonthQuote = { ...QUOTE, refundAmount: 2000, amountPaid: 2000, invoiceId: "c-1", rule: "FirstMonth" };
+    let posted: unknown = null;
+    server.use(
+      http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(firstMonthQuote)),
+      http.post(`${API}/billing/subscription/cancel`, async ({ request }) => {
+        posted = await request.json();
+        return HttpResponse.json({ ...POK_ACTIVE, status: "Active", planId: "plan-free", pokBilled: false });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/Your plan ends today and your studio moves to the Free plan\. As this is your first paid month, you get all of it back\./);
+    expect(dialog).toHaveTextContent(/Refund of .*2,?000.* owed/);
+    expect(screen.getByTestId("pok-cancel-no-undo")).toHaveTextContent("This can't be undone. You can choose a plan again at any time.");
+
+    await user.click(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)!);
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Your plan has ended\. Refund of/)));
+    expect(posted).toMatchObject({ billingInterval: "Monthly", refundAmount: 2000, invoiceId: "c-1" });
+  });
+
   it("POK not answering: the cancel says nothing was changed", async () => {
     server.use(
       http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(QUOTE)),
