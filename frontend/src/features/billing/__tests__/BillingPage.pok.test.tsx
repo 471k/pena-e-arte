@@ -175,6 +175,22 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     expect(readPokCardUpdateFlag()).toBe(false);
   });
 
+  it("shows what the studio is billed (a launch-offer price), not the plan's list price (W1 S5a)", async () => {
+    subscription = { ...POK_ACTIVE, pokBilledAmount: 400, pokBilledCurrency: "ALL" };
+    renderPage();
+
+    await screen.findByRole("button", { name: /update card/i });
+    expect(screen.getByText(/ALL\s?400|400\s?ALL|Lek\s?400/)).toBeInTheDocument();
+    expect(screen.queryByText(/2,000|2\.000|2 000/)).not.toBeInTheDocument();
+  });
+
+  it("falls back to the list price when no billed amount comes back", async () => {
+    renderPage();
+
+    await screen.findByRole("button", { name: /update card/i });
+    expect(screen.getByText(/2,000|2\.000|2 000/)).toBeInTheDocument();
+  });
+
   it("past due: says the studio keeps working, offers Update card and Retry payment, and no Reactivate", async () => {
     subscription = POK_PAST_DUE;
     renderPage();

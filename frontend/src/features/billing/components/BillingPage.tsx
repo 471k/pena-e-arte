@@ -497,7 +497,13 @@ export function BillingPage() {
   const isPokBilled   = sub.pokBilled === true;
   const isCashBilled  = sub.stripeSubscriptionId === null && !isPokBilled;
   const currentPrice  = currentPlan ? priceFor(currentPlan, sub.billingInterval) : undefined;
-  const pokPrice      = isPokBilled ? currentPlan?.pokPrices?.find((p) => p.interval === sub.billingInterval) : undefined;
+  // W1 S5a: what the studio is actually billed (the stored billed amount: a launch-offer subscriber's offer price, not
+  // the list price). The list price only stands in if the billed amount is missing.
+  const pokPrice      = !isPokBilled
+    ? undefined
+    : sub.pokBilledAmount != null && sub.pokBilledCurrency
+      ? { amount: sub.pokBilledAmount, currency: sub.pokBilledCurrency }
+      : currentPlan?.pokPrices?.find((p) => p.interval === sub.billingInterval);
   const isFreePlan    = (currentPrice?.price ?? -1) === 0;
   // Free-plan studios are Active + cash-billed by the existing model, but still need a
   // way to move to a paid plan — canSubscribe therefore also covers "Active on Free".
