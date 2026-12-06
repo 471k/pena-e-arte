@@ -44,7 +44,7 @@ public class OwnerMonthlyReportGenerator(
             .OrderBy(s => s.CreatedAt)
             .ToListAsync(ct);
 
-        int created = 0, overwritten = 0, unchanged = 0, emailed = 0, emailSkipped = 0, emailFailed = 0;
+        int created = 0, overwritten = 0, unchanged = 0, summariesSent = 0, summariesSkipped = 0, summariesFailed = 0;
         foreach (Studio studio in studios)
         {
             (DateTime _, DateTime end) = OwnerMonthlyReportCalculator.MonthWindow(month, studio.Timezone);
@@ -92,14 +92,14 @@ public class OwnerMonthlyReportGenerator(
                 if (figures.AppointmentsInMonth == 0
                     || !await prefs.IsEnabledAsync(studio.Id, NotificationType.MonthlySummary, NotificationChannel.Email, ct))
                 {
-                    emailSkipped++;
+                    summariesSkipped++;
                     continue;
                 }
 
                 if (await SendAsync(studio, report, now, ct))
-                    emailed++;
+                    summariesSent++;
                 else
-                    emailFailed++;
+                    summariesFailed++;
             }
             finally
             {
@@ -108,9 +108,9 @@ public class OwnerMonthlyReportGenerator(
         }
 
         logger.LogInformation(
-            "Owner monthly summaries for {Month}: {Created} created, {Overwritten} overwritten, {Unchanged} already stored, {Emailed} emailed, {EmailSkipped} not emailed (no activity or turned off), {EmailFailed} email failures",
-            month.ToString("yyyy-MM"), created, overwritten, unchanged, emailed, emailSkipped, emailFailed);
-        return new OwnerMonthlyRunResult(created, overwritten, unchanged, emailed, emailSkipped, emailFailed);
+            "Owner monthly summaries for {Month}: {Created} created, {Overwritten} overwritten, {Unchanged} already stored, {Sent} sent by email, {Skipped} not sent (no activity or turned off), {Failed} failed to send",
+            month.ToString("yyyy-MM"), created, overwritten, unchanged, summariesSent, summariesSkipped, summariesFailed);
+        return new OwnerMonthlyRunResult(created, overwritten, unchanged, summariesSent, summariesSkipped, summariesFailed);
     }
 
     private async Task<bool> SendAsync(Studio studio, OwnerMonthlyReport report, DateTime now, CancellationToken ct)
