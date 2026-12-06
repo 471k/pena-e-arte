@@ -11,7 +11,7 @@ import { useNavShell } from "@/shared/hooks/useNavShell";
 import { withNavBadges } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch } from "@/app/hooks";
-import { logout } from "@/features/auth/authSlice";
+import { signOut } from "@/features/auth/signOut";
 import { useGetFeedbackReportsQuery } from "@/features/feedback";
 import { useGetPlatformConductReportsQuery } from "@/features/conduct-reports";
 import { useAdminNotificationHub } from "@/shared/hooks/useAdminNotificationHub";
@@ -76,7 +76,7 @@ export function AdminLayout() {
   });
 
   function handleLogout() {
-    dispatch(logout());
+    dispatch(signOut());
     navigate("/login", { replace: true });
   }
 

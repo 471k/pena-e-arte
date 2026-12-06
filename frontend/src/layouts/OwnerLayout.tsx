@@ -25,7 +25,7 @@ import { withNavBadges } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
 import { buildArtistSections } from "@/layouts/artistNavSections";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { logout } from "@/features/auth/authSlice";
+import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { useGetSubscriptionQuery } from "@/features/billing/billingApi";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
@@ -246,7 +246,7 @@ export function OwnerLayout() {
   const navSections: NavSection[] = isArtistMode && hasArtistProfile ? artistSections : ownerSections;
 
   function handleLogout() {
-    dispatch(logout());
+    dispatch(signOut());
     navigate("/login", { replace: true });
   }
 
