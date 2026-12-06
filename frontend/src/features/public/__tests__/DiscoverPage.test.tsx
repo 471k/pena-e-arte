@@ -198,7 +198,8 @@ describe("DiscoverPage", () => {
     renderPage();
     const portfolioTab = screen.getByRole("tab", { name: /portfolio/i });
     expect(portfolioTab).toHaveAttribute("aria-selected", "true");
-    expect(portfolioTab.className).toMatch(/border-violet/);
+    expect(portfolioTab.className).toMatch(/border-primary/);
+    expect(portfolioTab.className).not.toMatch(/violet-/);
   });
 
   it("switching to studios tab makes it aria-selected and deselects portfolio", async () => {

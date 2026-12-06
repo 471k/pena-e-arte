@@ -41,7 +41,7 @@ import {
   LiveTrafficPage,
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
-import { StudioPortfolioPage, ArtistPortfolioPage, SharedDesignPage, EmbedPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, ClientTermsPage, RefundPolicyPage, ContactPage, UnsubscribePage, InstagramDataDeletionPage, NotFoundPage, FeaturesPage, PricingPage, UseCaseBookingPage, UseCaseDepositsPage, UseCaseConsentFormsPage, FaqPage } from "@/features/public";
+import { PublicThemeScope, StudioPortfolioPage, ArtistPortfolioPage, SharedDesignPage, EmbedPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, ClientTermsPage, RefundPolicyPage, ContactPage, UnsubscribePage, InstagramDataDeletionPage, NotFoundPage, FeaturesPage, PricingPage, UseCaseBookingPage, UseCaseDepositsPage, UseCaseConsentFormsPage, FaqPage } from "@/features/public";
 import { ConductReportsPage, ConductReportInboxPage } from "@/features/conduct-reports";
 import { MessagesInboxPage } from "@/features/messaging";
 import { WaitlistQueuePage, MyWaitlistPage, WaitlistClaimPage } from "@/features/waitlist";
@@ -119,7 +119,7 @@ function IndexRedirect() {
 function NotFoundRoute() {
   const role = useAppSelector((s) => s.auth.role);
   const impersonating = useAppSelector((s) => s.auth.impersonation !== null);
-  if (!role) return <NotFoundPage homePath="/" homeLabel="Go to the home page" showDiscover />;
+  if (!role) return <PublicThemeScope><NotFoundPage homePath="/" homeLabel="Go to the home page" showDiscover /></PublicThemeScope>;
   return <NotFoundPage homePath={getRoleRedirectPath(role, impersonating)} homeLabel="Back to TattooOS" />;
 }
 
@@ -178,9 +178,10 @@ export const routes = [
   { path: "/register",         element: <RegisterStudioPage /> },
   { path: "/client-register", element: <ClientRegisterPage /> },
   { path: "/map",             element: <StudioMapPage /> },
-  { path: "/discover",        element: <DiscoverPage /> },
-  { path: "/s/:slug",                 element: <StudioPortfolioPage /> },
-  { path: "/artist/:slug",            element: <ArtistPortfolioPage /> },
+  // FU8: brand accents (data-theme="public") for the public pages outside PublicContentLayout.
+  { path: "/discover",        element: <PublicThemeScope><DiscoverPage /></PublicThemeScope> },
+  { path: "/s/:slug",                 element: <PublicThemeScope><StudioPortfolioPage /></PublicThemeScope> },
+  { path: "/artist/:slug",            element: <PublicThemeScope><ArtistPortfolioPage /></PublicThemeScope> },
   { path: "/share/:token",            element: <SharedDesignPage /> },
   { path: "/embed/:studioSlug",       element: <EmbedPage /> },
   { path: "/s/:slug/gift-cards/buy",  element: <PurchaseGiftCardPage /> },

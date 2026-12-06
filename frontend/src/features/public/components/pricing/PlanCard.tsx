@@ -44,7 +44,8 @@ export function PlanCard({ plan, period, now }: PlanCardProps) {
   return (
     <section
       aria-labelledby={headingId}
-      className={cn("flex flex-col rounded-lg border bg-card p-6", recommended && "border-2 border-primary")}
+      // min-w-0 (FU11): a grid item is as wide as its widest word by default; this lets the card fit the column.
+      className={cn("flex min-w-0 flex-col rounded-lg border bg-card p-6 max-[359px]:p-4", recommended && "border-2 border-primary")}
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2 id={headingId} className="text-lg font-semibold">

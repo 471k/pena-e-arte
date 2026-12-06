@@ -81,6 +81,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Billing/PokSubscriptions/PokBillingEmails.cs"] = "studio billing email to the owner",
         ["Pena_e_Arte.Infrastructure/Jobs/PastDueReminderJob.cs"] = "studio billing email to the owner",
         ["Pena_e_Arte.Infrastructure/Jobs/TrialExpiryWarningJob.cs"] = "studio billing email to the owner",
+        ["Pena_e_Arte.Application/Reports/OwnerMonthly/OwnerMonthlyReportGenerator.cs"] = "monthly summary to the owner: three counts, an amount and the studio name only",
         ["Pena_e_Arte.Application/ConductReports/ConductReportNotifier.cs"] = "conduct-report alert: category and studio name only",
         ["Pena_e_Arte.Application/Contact/Commands/SubmitContactRequestCommand.cs"] = "public contact form: the sender's own message to the platform",
         ["Pena_e_Arte.Application/Studios/Commands/SendStudioRegisteredNotificationCommand.cs"] = "admin notice of a new studio",

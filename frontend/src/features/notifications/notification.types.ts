@@ -27,7 +27,8 @@ export type NotificationType =
   | "ConsentFormSigned"
   | "DesignReviewed"
   | "MessageReceived"
-  | "DepositHoldLost";
+  | "DepositHoldLost"
+  | "MonthlySummary";
 
 export type NotificationChannel = "Email" | "Sms";
 
