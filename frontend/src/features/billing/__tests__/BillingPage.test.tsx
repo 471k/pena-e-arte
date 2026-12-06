@@ -886,6 +886,59 @@ describe("BillingPage", () => {
     expect(screen.getByTestId("booking-cap-callout")).toHaveTextContent("41 of 40 booking requests this month");
   });
 
+  // FU10: a trialing studio (no plan yet) sees the card, with SMS capped at the trial allowance and the rest unlimited.
+  const TRIAL_USAGE: PlanUsageResponse = {
+    planName:              "Trial",
+    artists:               { current: 2,   max: null },
+    appointmentsPerMonth:  { current: 9,   max: null },
+    smsPerMonth:           { current: 31,  max: 120 },
+    storageGb:             { current: 0.4, max: null },
+    locations:             { current: 1,   max: null },
+    isTrial:               true,
+  };
+
+  it("during the trial shows the usage card with the trial SMS allowance and everything else unlimited", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () => HttpResponse.json(TRIAL_USAGE)));
+    renderPage();
+    await screen.findByText("Usage during your trial");
+
+    expect(screen.queryByText("Plan usage")).not.toBeInTheDocument();
+    expect(screen.getByText("During your trial you can send up to 120 SMS a month; everything else is unlimited."))
+      .toBeInTheDocument();
+    expect(screen.getByText("31 / 120")).toBeInTheDocument();
+    expect(screen.getByText("2 · Unlimited")).toBeInTheDocument();
+    expect(screen.queryByTestId("booking-cap-callout")).not.toBeInTheDocument();
+  });
+
+  it("during the trial, a used-up SMS allowance says messages go by email", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...TRIAL_USAGE, smsPerMonth: { current: 120, max: 120 } })));
+    renderPage();
+    await screen.findByText("Usage during your trial");
+
+    expect(screen.getByText("120 / 120")).toBeInTheDocument();
+    expect(screen.getByText(/allowance used: messages go by email/i)).toBeInTheDocument();
+  });
+
+  it("a paid plan's card keeps the \"Plan usage\" heading and no trial note", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...USAGE, isTrial: false })));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.queryByText("Usage during your trial")).not.toBeInTheDocument();
+    expect(screen.queryByText(/during your trial you can send/i)).not.toBeInTheDocument();
+  });
+
+  it("hides the usage card, and the rest of Billing still works, when the usage request fails", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () => new HttpResponse(null, { status: 500 })));
+    renderPage();
+    await screen.findByText("Active");
+
+    expect(screen.queryByText(/plan usage/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Usage during your trial")).not.toBeInTheDocument();
+  });
+
   it("shows no booking callout at or under the cap", async () => {
     server.use(http.get("http://localhost/api/v1/billing/usage", () => HttpResponse.json(USAGE)));
     renderPage();

@@ -356,10 +356,18 @@ function SmsUsageRow({ dim }: { dim: PlanUsageDimension }) {
 }
 
 function PlanUsagePanel({ usage }: { usage: PlanUsageResponse }) {
+  // FU10: during the trial (no plan yet) only SMS has a limit; the heading and a note say so.
+  const isTrial = usage.isTrial === true;
+  const trialSmsMax = usage.smsPerMonth?.max;
   return (
     <Card>
       <CardContent className="p-5 space-y-4">
-        <p className="text-sm font-medium">Plan usage</p>
+        <p className="text-sm font-medium">{isTrial ? "Usage during your trial" : "Plan usage"}</p>
+        {isTrial && typeof trialSmsMax === "number" && (
+          <p className="text-xs text-muted-foreground">
+            During your trial you can send up to {trialSmsMax} SMS a month; everything else is unlimited.
+          </p>
+        )}
         <BookingCapCallout appointments={usage.appointmentsPerMonth} />
         <div className="space-y-3">
           <UsageRow label="Artists"                    dim={usage.artists} />

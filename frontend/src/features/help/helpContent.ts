@@ -1817,7 +1817,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Shows your studio's current subscription plan, status, and usage against your plan's limits, plus options to change or manage your billing.",
     steps: [
       "Go to Billing to see your plan, status, and next renewal or trial end date.",
-      "Review the \"Plan usage\" card to see how close you are to your plan's limits. \"SMS this month\" shows the texts sent against your plan's allowance; on the Free plan it reads \"0 of 0 — reminders go by email\".",
+      "Review the \"Plan usage\" card to see how close you are to your plan's limits. \"SMS this month\" shows the texts sent against your plan's allowance; on the Free plan it reads \"0 of 0 — reminders go by email\". During your trial the card is called \"Usage during your trial\": it shows your SMS against the trial's 120 a month, and everything else as unlimited.",
       "If you're on a paid card-billed plan, click \"Change plan\" or \"Manage billing\". If your card payments go through POK, you see \"Update card\" instead (below).",
       "Paying by card through POK? Click \"Update card\" to change the card on POK's secure page, which opens in a new tab. Save the card there, then come back to the Billing tab: it shows the change without a reload. POK doesn't send you back by itself. If your browser blocks new tabs, POK's page opens in the same tab; come back to Billing afterwards.",
       "If a plan change is scheduled, click \"Keep current plan\" to cancel it before it takes effect.",

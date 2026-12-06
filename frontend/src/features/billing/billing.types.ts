@@ -179,6 +179,9 @@ export interface PlanUsageResponse {
    *  Optional only so a page served by an API from before W3 still renders. The API's retired
    *  notificationsPerMonth field is ignored. */
   smsPerMonth?:          PlanUsageDimension;
+  /** FU10: true while the studio has no plan yet (its trial). SMS is capped at the trial allowance
+   *  (smsPerMonth.max); every other dimension is unlimited. Optional for an API from before FU10. */
+  isTrial?:              boolean;
 }
 
 export interface BillingPortalResponse {
