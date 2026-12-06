@@ -151,24 +151,48 @@ public class RevenueLedgerEndpointTests(DatabaseFixture fixture)
         db.SubscriptionRevenueEvents.Add(NewEvent(sub, eventId));
         await db.SaveChangesAsync();
 
+        // A different movement carrying the same provider event id. (The same movement again is no longer an error
+        // since PB8: see the next test.)
         await using AppDbContext second = fixture.CreateDbContext(Guid.Empty);
-        second.SubscriptionRevenueEvents.Add(NewEvent(sub, eventId));
+        second.SubscriptionRevenueEvents.Add(NewEvent(sub, eventId, RevenueEventType.Recovered));
 
         Func<Task> act = () => second.SaveChangesAsync();
         await act.Should().ThrowAsync<DbUpdateException>();
     }
 
-    private static SubscriptionRevenueEvent NewEvent(Subscription sub, string stripeEventId) => new()
+    // PB8: this used to be the error above. A webhook delivered twice writes the same movement twice; the second is
+    // now dropped before it reaches the database, so the redelivery succeeds and the ledger has one row.
+    [Fact]
+    public async Task Ledger_TheSameMovementAgain_IsDroppedQuietly()
     {
-        SubscriptionId = sub.Id,
-        StudioId = sub.StudioId,
-        OccurredAt = DateTime.UtcNow,
-        Type = RevenueEventType.PastDue,
-        MrrBefore = 29m,
-        MrrAfter = 29m,
-        Source = "test",
-        StripeEventId = stripeEventId,
-    };
+        Guid subscriptionId = await SeedActivePaidSubscriptionAsync(billedAmount: 29m);
+        string eventId = $"evt_{Guid.NewGuid():N}";
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await db.Subscriptions.SingleAsync(s => s.Id == subscriptionId);
+        db.SubscriptionRevenueEvents.Add(NewEvent(sub, eventId));
+        await db.SaveChangesAsync();
+
+        await using AppDbContext second = fixture.CreateDbContext(Guid.Empty);
+        second.SubscriptionRevenueEvents.Add(NewEvent(sub, eventId));
+        Func<Task> act = () => second.SaveChangesAsync();
+
+        await act.Should().NotThrowAsync();
+        (await second.SubscriptionRevenueEvents.AsNoTracking().CountAsync(e => e.StripeEventId == eventId)).Should().Be(1);
+    }
+
+    private static SubscriptionRevenueEvent NewEvent(
+        Subscription sub, string stripeEventId, RevenueEventType type = RevenueEventType.PastDue) => new()
+        {
+            SubscriptionId = sub.Id,
+            StudioId = sub.StudioId,
+            OccurredAt = DateTime.UtcNow,
+            Type = type,
+            MrrBefore = 29m,
+            MrrAfter = 29m,
+            Source = "test",
+            StripeEventId = stripeEventId,
+        };
 
     private async Task<Guid> SeedActivePaidSubscriptionAsync(decimal billedAmount)
     {

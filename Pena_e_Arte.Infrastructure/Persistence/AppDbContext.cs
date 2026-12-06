@@ -227,6 +227,42 @@ public class AppDbContext(
         configurationBuilder.Properties<DateTime?>().HaveConversion<UtcNullableDateTimeConverter>();
     }
 
+    // PB8: every save goes through the revenue ledger's write-once rule (see RevenueLedgerIdempotency). It lives here,
+    // not in an interceptor, because an interceptor cannot save again after a refused row and is missing from every
+    // context built by hand. It costs nothing unless the unit of work holds a new ledger row.
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        await RevenueLedgerIdempotency.PrepareAsync(this, cancellationToken);
+
+        while (true)
+        {
+            try
+            {
+                return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            }
+            catch (DbUpdateException refused) when (RevenueLedgerIdempotency.DropRefusedRow(this, refused))
+            {
+                // One row fewer each time round, so this ends.
+            }
+        }
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        RevenueLedgerIdempotency.Prepare(this);
+
+        while (true)
+        {
+            try
+            {
+                return base.SaveChanges(acceptAllChangesOnSuccess);
+            }
+            catch (DbUpdateException refused) when (RevenueLedgerIdempotency.DropRefusedRow(this, refused))
+            {
+            }
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
