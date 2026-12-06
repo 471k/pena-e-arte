@@ -329,6 +329,7 @@ public class CreateAppointmentHandler(
                 DurationMinutes = durationMinutes,
                 Status = AppointmentStatus.Pending,
                 DepositStatus = depositStatus,
+                BookedByClient = selfBooking, // W6: client or guest, not staff (the monthly summary's after-hours count)
                 DepositAmount = depositAmount,
                 Notes = req.Notes
             };

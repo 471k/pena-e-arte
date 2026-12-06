@@ -40,6 +40,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<ConsentTemplate> ConsentTemplates => Set<ConsentTemplate>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<StudioNotificationPreference> StudioNotificationPreferences => Set<StudioNotificationPreference>();
+    public DbSet<OwnerMonthlyReport> OwnerMonthlyReports => Set<OwnerMonthlyReport>();
     public DbSet<ClientNotificationPreference> ClientNotificationPreferences => Set<ClientNotificationPreference>();
     public DbSet<ManualReminder> ManualReminders => Set<ManualReminder>();
     public DbSet<Studio> Studios => Set<Studio>();

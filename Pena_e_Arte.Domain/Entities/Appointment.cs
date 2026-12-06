@@ -12,6 +12,9 @@ public class Appointment : TenantEntity
     public int DurationMinutes { get; set; }
     public AppointmentStatus Status { get; set; }
     public DepositStatus DepositStatus { get; set; }
+
+    /// <summary>W6: booked by the client (signed in) or a guest, not by staff. False on rows from before W6.</summary>
+    public bool BookedByClient { get; set; }
     public decimal DepositAmount { get; set; }
     public string? Notes { get; set; }
     public CancellationReason? CancellationReason { get; set; }

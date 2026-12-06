@@ -231,6 +231,19 @@ public class SmsAllowanceTests
         _studioId, "Test", alreadyEmailed, email, "Appointment Confirmed", "<p>body</p>",
         Guid.NewGuid(), NotificationRecipientType.Client, Guid.NewGuid());
 
+    [Theory]
+    [InlineData("ManualReminder", "Reminder")]
+    [InlineData("AppointmentReminder", "Reminder")]
+    [InlineData("Test", null)]
+    public async Task FallBack_EmailInstead_KeepsAReminderAReminder_W6(string path, string? kind)
+    {
+        SmsFallback fallback = Fallback(alreadyEmailed: false) with { Path = path };
+
+        await CreateSut().FallBackAsync(fallback);
+
+        _db.NotificationLogs.Single().Kind.Should().Be(kind);
+    }
+
     [Fact]
     public async Task FallBack_WhenTheEventAlreadyEmailed_SendsNothingMore()
     {
