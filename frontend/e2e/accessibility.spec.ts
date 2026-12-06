@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
+  mockHomeRows,
   STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID, PAYMENT_ID,
   CLIENT_TOKEN, OWNER_TOKEN,
   mockAuthLogin, mockApiFallback, mockStudioZone, mockPublicStudio, PUBLIC_STUDIO_FIXTURE, loginAs,
@@ -493,6 +494,18 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
       await assertNoViolations(new AxeBuilder({ page }), page);
     });
   }
+
+  // LP3 (2026-12-06): / with its data rows filled (studios near Tirana, latest work), in this project's scheme. The
+  // loop above scans / with no studios (the studio line instead of the row).
+  test("/ with studios near Tirana and latest work has no violations", async ({ page }) => {
+    await mockApiFallback(page);
+    await mockHomeRows(page);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 2, name: "Studios near Tirana" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Latest work" })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  });
 
   // LP2 (2026-12-04): /pricing with a catalogue loaded, then with each of its pop-ups open. Radix portals the
   // dialog to <body>, outside the layout, so this also proves the public accent scope reaches it.

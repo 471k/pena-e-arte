@@ -6,22 +6,24 @@ import { Card, CardContent } from "@/shared/components/ui/card";
 import { StarRating } from "@/shared/components/ui/StarRating";
 import type { NearbyStudioResponse } from "../publicApi";
 
-// Moved unchanged out of DiscoverPage.tsx (LP3 PR-1) so the home page's "Studios near Tirana" row can
-// render the same card. Markup and behaviour are exactly as they were on Discover.
+// Moved out of DiscoverPage.tsx (LP3 PR-1) so the home page's "Studios near Tirana" row renders the same card.
+// LP3 PR-2 (6 Dec 2026), found by the home page's 320px / 200% text and axe checks, so Discover gains them too:
+// every line wraps (name, city, the rating row, the city/distance row) instead of setting a minimum width, and the
+// distance unit no longer fades to opacity 60% (it failed WCAG contrast on the light card).
 
 function DistanceLabel({ km }: { km: number }): ReactElement {
   if (km < 1) {
     return (
       <span>
         {Math.round(km * 1000)}{" "}
-        <span className="text-[10px] opacity-60">m</span>
+        <span className="text-[10px]">m</span>
       </span>
     );
   }
   return (
     <span>
       {km}{" "}
-      <span className="text-[10px] opacity-60">km</span>
+      <span className="text-[10px]">km</span>
     </span>
   );
 }
@@ -68,9 +70,9 @@ export function StudioCard({ studio }: { studio: NearbyStudioResponse }): ReactE
           <StudioMonogram name={studio.name} />
         )}
         <CardContent className="p-4 space-y-2">
-          <p className="font-semibold text-sm leading-tight line-clamp-1">{studio.name}</p>
+          <p className="font-semibold text-sm leading-tight line-clamp-2 break-words">{studio.name}</p>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {studio.reviewCount > 0 ? (
               <>
                 <StarRating value={Math.round(studio.averageRating ?? 0)} />
@@ -81,9 +83,9 @@ export function StudioCard({ studio }: { studio: NearbyStudioResponse }): ReactE
             )}
           </div>
 
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">{studio.city}</span>
+            <span className="min-w-0 break-words">{studio.city}</span>
             <span className="ml-auto font-medium text-foreground/80 whitespace-nowrap">
               <DistanceLabel km={studio.distanceKm} />
             </span>
@@ -103,11 +105,12 @@ export function StudioCard({ studio }: { studio: NearbyStudioResponse }): ReactE
 
 // ── Studio grid skeleton ───────────────────────────────────────────────────────
 
-export function StudioSkeleton(): ReactElement {
+/** `count` cards (Discover shows 6; the home page's studios row 3, LP3). */
+export function StudioSkeleton({ count = 6 }: { count?: number } = {}): ReactElement {
   return (
     <div className="grid grid-cols-1 gap-4 page-md:grid-cols-2 page-lg:grid-cols-3"
          aria-label="Loading studios" aria-busy="true">
-      {Array.from({ length: 6 }).map((_, i) => (
+      {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="rounded-lg overflow-hidden border border-border/40">
           <Skeleton className="h-40 w-full rounded-none" />
           <div className="p-4 space-y-2.5">
