@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MediatR;
 using Pena_e_Arte.Application.Auth.Commands;
 using Pena_e_Arte.Application.Auth.Queries;
+using Pena_e_Arte.Application.Auth.Sessions;
 using Pena_e_Arte.Application.Studios.StudioJoinInvites;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -23,6 +24,12 @@ public static class AuthEndpoints
         group.MapPost("/reset-password", ResetPassword).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/refresh", Refresh).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPatch("/change-password", ChangePassword).RequireAuthorization("ClientAndAbove");
+
+        // PB3: signed-in devices. Every role; each handler works on the caller's own sessions only.
+        group.MapPost("/sign-out", SignOut).RequireAuthorization("ClientAndAbove");
+        group.MapGet("/sessions", GetMySessions).RequireAuthorization("ClientAndAbove");
+        group.MapDelete("/sessions/{id:guid}", RevokeMySession).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth");
+        group.MapPost("/sessions/revoke-others", RevokeOtherSessions).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth");
         group.MapPost("/change-email", RequestChangeEmail).RequireAuthorization("ClientAndAbove");
         group.MapGet("/confirm-change-email", ConfirmChangeEmail).AllowAnonymous();
         group.MapGet("/verify-email", VerifyEmail).AllowAnonymous().RequireRateLimiting("auth");
@@ -114,6 +121,30 @@ public static class AuthEndpoints
         CancellationToken ct)
     {
         AuthResponse response = await mediator.Send(new RefreshTokenCommand(request), ct);
+        return Results.Ok(response);
+    }
+
+    private static async Task<IResult> SignOut(ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new SignOutCommand(), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetMySessions(ISender mediator, CancellationToken ct)
+    {
+        IReadOnlyList<UserSessionResponse> sessions = await mediator.Send(new GetMySessionsQuery(), ct);
+        return Results.Ok(sessions);
+    }
+
+    private static async Task<IResult> RevokeMySession(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new RevokeMySessionCommand(id), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> RevokeOtherSessions(ISender mediator, CancellationToken ct)
+    {
+        RevokeOtherSessionsResponse response = await mediator.Send(new RevokeOtherSessionsCommand(), ct);
         return Results.Ok(response);
     }
 

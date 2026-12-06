@@ -197,7 +197,6 @@
 4	Pena_e_Arte.Infrastructure/Jobs/WebhookDeliveryJob.cs
 5	Pena_e_Arte.Infrastructure/Persistence/Seed/DataSeeder.cs
 1	Pena_e_Arte.Infrastructure/Persistence/Seed/StripeDemoSeeder.cs
-3	Pena_e_Arte.Infrastructure/Services/IdentityService.cs
 1	Pena_e_Arte.Infrastructure/Services/InstagramService.cs
 1	Pena_e_Arte.Infrastructure/Services/JobScheduler.cs
 1	Pena_e_Arte.Infrastructure/Services/ManualReminderQuotaService.cs
