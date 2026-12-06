@@ -1,7 +1,9 @@
 # AGENTS.md — Tattoo Studio SaaS
 
-> Primary reference for Codex. Read this first, then load the relevant
-> file from `docs/Codex/` for the layer you are working on.
+> Primary reference for Codex: the mirror of `CLAUDE.md`. The rules and the "never do" list below are the
+> same as there; when the two differ, `CLAUDE.md` is right and this file needs fixing. Read this first, then
+> load the relevant file from `docs/claude/` for the layer you are working on (one set of per-layer files
+> serves every agent; there is no `docs/Codex/` folder).
 
 ---
 
@@ -20,11 +22,11 @@ splits, automated notifications.
 
 | Working on | Read this file |
 |---|---|
-| Backend / API | `docs/Codex/backend.md` |
-| Frontend / React | `docs/Codex/frontend.md` |
-| Database / EF Core | `docs/Codex/database.md` |
-| Architecture patterns | `docs/Codex/architecture.md` |
-| Coding conventions | `docs/Codex/conventions.md` |
+| Backend / API | `docs/claude/backend.md` |
+| Frontend / React | `docs/claude/frontend.md` |
+| Database / EF Core | `docs/claude/database.md` |
+| Architecture patterns | `docs/claude/architecture.md` |
+| Coding conventions | `docs/claude/conventions.md` |
 
 ---
 
@@ -40,12 +42,14 @@ Backend       ASP.NET Core 10 · C# · Minimal API
               JWT · Policy-based RBAC · SignalR
               Serilog · OpenTelemetry
 
-Data          MySQL 8.4 · EF Core 10 (Pomelo) · Redis
+Data          MySQL 8.4 · EF Core 9 (Pomelo 9; EF Core 10 waits for a Pomelo build) · Redis
 
-Services      Stripe.net · Resend · Twilio · Hangfire · Cloudflare R2
+Services      POK (card payments; the only payment provider for studios' clients)
+              Stripe.net (subscription billing code, being replaced by POK)
+              Resend · Twilio · Hangfire · Cloudflare R2
 
 Infra         Docker · K3s · Traefik · GitHub Actions
-              Cloudflare · Hetzner/AWS
+              Cloudflare · Hetzner (K3s) · DigitalOcean (managed MySQL) · Vault
               Grafana · Prometheus · Loki · Tempo
 ```
 
@@ -57,7 +61,7 @@ Infra         Docker · K3s · Traefik · GitHub Actions
 /
 ├── AGENTS.md
 ├── docs/
-│   └── Codex/                       ← per-layer instruction files
+│   └── claude/                      ← per-layer instruction files (shared by every agent)
 │       ├── backend.md
 │       ├── frontend.md
 │       ├── database.md
@@ -89,7 +93,11 @@ Infra         Docker · K3s · Traefik · GitHub Actions
    unless the role is `admin`.
 
 2. **RBAC at the endpoint.** Every endpoint must have `.RequireAuthorization()`
-   with the correct policy. No unprotected endpoints except `/auth` and `/health`.
+   with the correct policy. No unprotected endpoints except `/auth`, `/health`, and
+   the documented, individually-justified rows in `docs/claude/architecture.md`'s
+   "AllowAnonymous Exceptions" table (e.g. public read-only pages, signed-token
+   links, provider webhooks). A new `AllowAnonymous` endpoint is not allowed unless
+   it is added to that table with its specific mitigation in the same change.
 
 3. **Never log PII.** Logs must include `tenant_id`, `user_id`, `request_id`.
    Never include names, emails, phone numbers, or card data.
@@ -108,7 +116,7 @@ Infra         Docker · K3s · Traefik · GitHub Actions
    audit logs, support tooling). This applies to backend architecture/structure/
    conventions and to frontend UI/UX equally, and must hold for every tenant this
    touches — client, artist, owner, and admin — not just the role the feature was
-   built for. See `docs/Codex/architecture.md`'s "Industry-Standard Benchmark" note
+   built for. See `docs/claude/architecture.md`'s "Industry-Standard Benchmark" note
    for the concrete comparison set and how to verify against it.
 
 7. **Keep Help in sync — every time.** Every feature added or changed must update,
@@ -116,7 +124,7 @@ Infra         Docker · K3s · Traefik · GitHub Actions
    (`frontend/src/features/help/helpContent.ts`), the standalone user manual
    (`frontend/public/user-manual/index.html`), and any onboarding-tour step it
    affects (`frontend/src/features/help/tours/*.ts`). A feature is not done until
-   Help describes it correctly. See `docs/Codex/architecture.md`'s "In-App Help
+   Help describes it correctly. See `docs/claude/architecture.md`'s "In-App Help
    Menu" section for why these three surfaces exist and must stay aligned.
 
 ---
