@@ -257,6 +257,10 @@ try
             "exchange-rate-fetch-1700", j => j.RunAsync(CancellationToken.None), "0 17 * * 1-5", tiraneTime);
         recurringJobs.AddOrUpdate<ExchangeRateFetchJob>(
             "exchange-rate-stale-check", j => j.CheckStaleAsync(CancellationToken.None), "0 9 * * *", tiraneTime);
+
+        // W6 (D27): last month's owner summaries, the 1st at 08:00 Tirane time.
+        recurringJobs.AddOrUpdate<OwnerMonthlyReportJob>(
+            "owner-monthly-report", j => j.RunAsync(CancellationToken.None), "0 8 1 * *", tiraneTime);
     }
 
     // k8s/base/migration-job.yaml runs this exact image as a one-off Job (restartPolicy:

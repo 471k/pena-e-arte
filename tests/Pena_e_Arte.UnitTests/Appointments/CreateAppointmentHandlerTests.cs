@@ -365,6 +365,15 @@ public class CreateAppointmentHandlerTests
         result.ClientId.Should().Be(ownClient.Id);
         result.ClientId.Should().NotBe(spoofedId);
         result.ClientId.Should().NotBe(jwtUserId); // ClientId is the Client entity, not the user id
+        _db.Appointments.Single().BookedByClient.Should().BeTrue(); // W6: a client's own booking
+    }
+
+    [Fact]
+    public async Task Handle_StaffBooking_IsNotMarkedAsBookedByTheClient_W6()
+    {
+        await CreateSut().Handle(new CreateAppointmentCommand(ValidRequest()), default);
+
+        _db.Appointments.Single().BookedByClient.Should().BeFalse();
     }
 
     [Fact]

@@ -154,7 +154,7 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
     {
         ServiceCollection services = new();
         services.AddDbContext<AppDbContext>(opts =>
-            opts.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+            opts.UseTestMySql(fixture.ConnectionString));
         services.AddScoped<Microsoft.AspNetCore.Http.IHttpContextAccessor,
                            Microsoft.AspNetCore.Http.HttpContextAccessor>();
         services.AddScoped<ICurrentTenant, CurrentTenantService>();

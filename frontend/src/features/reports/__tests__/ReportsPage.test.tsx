@@ -43,6 +43,8 @@ vi.mock("@/shared/utils/downloadAuthenticatedFile", () => ({
 
 const server = setupServer(
   http.get("http://localhost/api/v1/reports/revenue-summary", () => HttpResponse.json(SUMMARY)),
+  // W6: the page also shows the monthly summary card (its own states are in MonthlySummaryCard.test.tsx).
+  http.get("http://localhost/api/v1/reports/monthly-summaries", () => HttpResponse.json([])),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));

@@ -19,4 +19,8 @@ public class NotificationLog : TenantEntity
     /// records delivery or reading.
     /// </summary>
     public Guid? AppointmentId { get; set; }
+
+    /// <summary>W6: what it was sent for, where something counts it (<see cref="Constants.NotificationKinds"/>); null
+    /// otherwise.</summary>
+    public string? Kind { get; set; }
 }

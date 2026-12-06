@@ -236,7 +236,7 @@ public class BookingRaceIntegrationTests(DatabaseFixture fixture)
     private AppDbContext CreateGatedDbContext(CurrentTenantService tenant, WriteRendezvous gate)
     {
         DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(fixture.ConnectionString)
             .AddInterceptors(gate)
             .Options;
         return new AppDbContext(options, tenant);

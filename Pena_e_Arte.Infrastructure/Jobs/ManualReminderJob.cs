@@ -1,3 +1,4 @@
+using Pena_e_Arte.Domain.Constants;
 using System.Globalization;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
@@ -140,7 +141,8 @@ public class ManualReminderJob(
             Channel = NotificationChannel.Sms,
             Body = body,
             SentAt = DateTime.UtcNow,
-            IsSuccess = success
+            IsSuccess = success,
+            Kind = NotificationKinds.Reminder,
         };
         db.NotificationLogs.Add(log);
 

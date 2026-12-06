@@ -1,5 +1,6 @@
 import type { PublicPlanResponse } from "../../publicApi";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
+import { breakableAtCurrency } from "./priceText";
 import { monthlyEquivalent, offerPriceFor, priceFor, type BillingPeriod } from "./pricingPlans";
 import { MONTHLY_ONLY, PER_MONTH, PER_MONTH_BILLED_YEARLY, PRICE_NOW, PRICE_WAS, yearlyTotal } from "../../pricingCopy";
 
@@ -27,9 +28,9 @@ export function PlanPrice({ plan, period, now }: PlanPriceProps) {
     const charged = offerYearly ?? yearly.price;
     return (
       <div className="mt-3">
-        <p className="text-3xl font-semibold tracking-tight">
+        <p className="text-3xl font-semibold tracking-tight max-[359px]:text-2xl">
           {offerYearly !== null && <span className="sr-only">{PRICE_NOW} </span>}
-          {money(monthlyEquivalent(charged))}
+          {breakableAtCurrency(money(monthlyEquivalent(charged)))}
           <span className="text-sm font-normal text-muted-foreground"> {PER_MONTH_BILLED_YEARLY}</span>
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -60,9 +61,9 @@ export function PlanPrice({ plan, period, now }: PlanPriceProps) {
           </s>
         </p>
       )}
-      <p className="text-3xl font-semibold tracking-tight">
+      <p className="text-3xl font-semibold tracking-tight max-[359px]:text-2xl">
         {offerMonthly !== null && <span className="sr-only">{PRICE_NOW} </span>}
-        {money(offerMonthly ?? monthly.price)}
+        {breakableAtCurrency(money(offerMonthly ?? monthly.price))}
         <span className="text-sm font-normal text-muted-foreground"> {PER_MONTH}</span>
       </p>
       {period === "Yearly" && <p className="mt-1 text-sm text-muted-foreground">{MONTHLY_ONLY}</p>}

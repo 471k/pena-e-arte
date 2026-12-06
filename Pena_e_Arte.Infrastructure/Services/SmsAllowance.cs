@@ -1,3 +1,4 @@
+using Pena_e_Arte.Domain.Constants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
@@ -152,6 +153,7 @@ public class SmsAllowance(
             SentAt = clock.GetUtcNow().UtcDateTime,
             IsSuccess = sent,
             AppointmentId = fallback.AppointmentId,
+            Kind = NotificationKinds.ForPath(fallback.Path),
         };
 
         try

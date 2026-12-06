@@ -562,13 +562,15 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 
+  // FU8 (6 Dec 2026): /s/<slug> now carries the public accent scope too (PublicThemeScope), like the marketing pages;
+  // /login and the embed (it renders inside other sites) stay unscoped. The page palette is the unscoped one on all.
   test("public pages outside the four layouts keep the unscoped palette", async ({ page, context }) => {
     await mockApiFallback(page);
     // LP3: the studio pages get a real studio, so the checks below run on the real page, not on React Router's
     // error page (which the fallback's `[]` produced).
     await mockPublicStudio(page);
     const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
-    const accentScoped = ["/", "/features", "/pricing", "/faq", "/contact"];
+    const accentScoped = ["/", "/features", "/pricing", "/faq", "/contact", "/s/tinta-alma"];
     const studioPages = ["/s/tinta-alma", "/embed/tinta-alma"];
     for (const path of ["/login", ...accentScoped, ...studioPages]) {
       // LP3: /embed/tinta-alma gets a fresh page (a new page in the same context keeps the colour scheme). The loop's
@@ -615,6 +617,46 @@ test.describe("Signed-in public header (avatar tokens)", () => {
       await expect(page.getByRole("button", { name: "Account menu" })).toBeVisible();
       await page.waitForLoadState("networkidle");
       await assertNoViolations(new AxeBuilder({ page }).include("header"), page);
+    });
+  }
+});
+
+// FU3 + FU8 (6 Dec 2026): Discover, the studio and artist portfolio pages and the signed-out 404 render outside
+// PublicContentLayout. Their raw violet classes became tokens and they now sit inside the same data-theme="public"
+// scope (PublicThemeScope), so their accents are the brand violet measured for the marketing pages. No scan covered
+// these pages before. Colour contrast only, on purpose: that is what this change can affect, in both schemes.
+test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", () => {
+  const ARTIST_FIXTURE = {
+    artistId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", name: "Rafaela Costa", slug: "rafaela-costa", bio: "Fine line and botanicals.",
+    profileImageUrl: null, portfolioImages: [], specializations: ["Fine line"], hourlyRate: 80, averageRating: 4.9, reviewCount: 1,
+    studioName: PUBLIC_STUDIO_FIXTURE.name, studioSlug: "tinta-alma", showBookingCta: true, isOwnProfile: false, socialLinks: [],
+    currency: "EUR", countryCode: "AL",
+  };
+  const REVIEWS_FIXTURE = {
+    averageRating: 4.8, reviewCount: 1,
+    reviews: [{ id: "r1", authorName: "Ana K.", rating: 5, body: "Wonderful.", createdAt: "2026-11-01T10:00:00Z",
+      isVerifiedBooking: true, ownerResponse: null, ownerResponseAt: null }],
+  };
+  const body = (value: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+
+  for (const path of ["/discover", "/s/tinta-alma", "/artist/rafaela-costa", "/no-such-page"]) {
+    test(`${path} is inside the public accent scope and has no contrast violations`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+      await mockApiFallback(page);
+      await mockHomeRows(page, 3);
+      await mockPublicStudio(page);
+      await page.route("**/api/v1/public/studios/tinta-alma/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
+      await page.route("**/api/v1/public/artists/rafaela-costa", (route) => route.fulfill(body(ARTIST_FIXTURE)));
+      await page.route("**/api/v1/public/artists/rafaela-costa/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
+      await page.goto(path);
+      // Discover shows its h1 only to a signed-out visitor with no location yet, so wait for its tabs instead.
+      await expect(page.locator("h1, [role='tablist']").first()).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator('[data-theme="public"]')).toHaveCount(1);
+      await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(0);
+      await waitForToastsToSettle(page);
+      const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+      expect(results.violations, violationSummary(results.violations)).toEqual([]);
     });
   }
 });

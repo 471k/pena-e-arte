@@ -111,12 +111,20 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
         // Tokens, not raw violets (LP3): brand violet inside data-theme="public", neutral outside it.
-        className="h-8 w-8 rounded-full bg-primary/20 border border-primary/40
-                   text-link text-xs font-semibold flex items-center justify-center
-                   hover:bg-primary/30 transition-colors
-                   focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        // FU1: a 44px hit area (min-h-11, the app's standard) around the same 32px circle; -my-1.5 keeps the
+        // header's height.
+        className="group -my-1.5 flex h-11 w-11 items-center justify-center rounded-full
+                   focus-visible:outline-hidden"
       >
-        {initials}
+        <span
+          aria-hidden="true"
+          className="h-8 w-8 rounded-full bg-primary/20 border border-primary/40
+                     text-link text-xs font-semibold flex items-center justify-center
+                     group-hover:bg-primary/30 transition-colors
+                     group-focus-visible:ring-2 group-focus-visible:ring-ring"
+        >
+          {initials}
+        </span>
       </button>
 
       {open && (
@@ -136,7 +144,7 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
             role="menuitem"
             to={dashboardPath}
             onClick={() => setOpen(false)}
-            className="flex w-full items-center px-3 py-2 text-sm
+            className="flex w-full min-h-11 items-center px-3 py-2 text-sm
                        hover:bg-muted/40 transition-colors"
           >
             Dashboard
@@ -145,7 +153,7 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
             role="menuitem"
             to="/book"
             onClick={() => setOpen(false)}
-            className="flex w-full items-center px-3 py-2 text-sm
+            className="flex w-full min-h-11 items-center px-3 py-2 text-sm
                        hover:bg-muted/40 transition-colors"
           >
             Book appointment
@@ -154,7 +162,7 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
             role="menuitem"
             to="/saved"
             onClick={() => setOpen(false)}
-            className="flex w-full items-center px-3 py-2 text-sm
+            className="flex w-full min-h-11 items-center px-3 py-2 text-sm
                        hover:bg-muted/40 transition-colors"
           >
             Saved
@@ -164,7 +172,7 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
               role="menuitem"
               type="button"
               onClick={handleSignOut}
-              className="flex w-full items-center px-3 py-2 text-sm
+              className="flex w-full min-h-11 items-center px-3 py-2 text-sm
                          text-destructive-text hover:bg-muted/40 transition-colors"
             >
               Sign out
@@ -203,7 +211,7 @@ export function PublicPageHeader() {
         <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Site navigation">
           <Link
             to="/discover"
-            className="text-xs text-muted-foreground hover:text-foreground
+            className="inline-flex min-h-11 -my-1.5 items-center text-xs text-muted-foreground hover:text-foreground
                        transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
           >
             Discover
@@ -215,14 +223,14 @@ export function PublicPageHeader() {
             <>
               <Link
                 to="/login"
-                className="text-xs text-muted-foreground hover:text-foreground
+                className="inline-flex min-h-11 -my-1.5 items-center text-xs text-muted-foreground hover:text-foreground
                            transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
               >
                 Sign in
               </Link>
               <Link
                 to="/client-register"
-                className="text-xs text-muted-foreground hover:text-foreground
+                className="inline-flex min-h-11 -my-1.5 items-center text-xs text-muted-foreground hover:text-foreground
                            transition-colors px-3 py-2 rounded-md hover:bg-muted/40"
               >
                 Sign up
@@ -232,7 +240,9 @@ export function PublicPageHeader() {
                   Tokens, not raw violets: brand violet inside data-theme="public", neutral outside it. */}
               <Link
                 to="/features"
-                className="text-xs font-medium px-3 py-2 rounded-md
+                // -my-1, not the plain links' -my-1.5: with its 2px border this link was the row's tallest (36px), so the
+                // header keeps its 57px.
+                className="inline-flex min-h-11 -my-1 items-center text-xs font-medium px-3 py-2 rounded-md
                            border-2 border-primary text-link bg-accent/40 hover:bg-accent
                            transition-colors
                            focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"

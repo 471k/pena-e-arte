@@ -39,6 +39,7 @@ public interface IAppDbContext
     DbSet<ConsentTemplate> ConsentTemplates { get; }
     DbSet<NotificationLog> NotificationLogs { get; }
     DbSet<StudioNotificationPreference> StudioNotificationPreferences { get; }
+    DbSet<OwnerMonthlyReport> OwnerMonthlyReports { get; }
     DbSet<ClientNotificationPreference> ClientNotificationPreferences { get; }
     DbSet<ManualReminder> ManualReminders { get; }
     DbSet<Conversation> Conversations { get; }

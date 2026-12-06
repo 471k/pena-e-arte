@@ -25,7 +25,7 @@ public sealed class PokChargeIdMigrationTests : IAsyncLifetime
         $"Server=127.0.0.1;Port=3306;Database={_databaseName};User=root;Password=root;AllowPublicKeyRetrieval=true;SslMode=None;";
 
     private AppDbContext CreateContext() => new(
-        new DbContextOptionsBuilder<AppDbContext>().UseMySql(ConnectionString, DatabaseServerVersion.MySql).Options,
+        new DbContextOptionsBuilder<AppDbContext>().UseTestMySql(ConnectionString).Options,
         new CurrentTenantService());
 
     public async Task InitializeAsync()
