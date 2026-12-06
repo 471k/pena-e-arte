@@ -129,7 +129,9 @@ public class ProcessPokSubscriptionEventHandler(
         {
             case CardExpiringEvent:
                 return await ProcessCardExpiringAsync(stored, ct);
-            case CardUpdatedEvent or RetryScheduledEvent:
+            case RetryScheduledEvent:
+                return await ProcessRetryScheduledAsync(stored, pokPrefix, ct);
+            case CardUpdatedEvent:
                 Subscription? row = await FindRowAsync(stored, ct);
                 logger.LogInformation("POK event {EventType} for {PokSubscriptionPrefix}, studio {StudioId}: logged only",
                     type, pokPrefix, row?.StudioId);
@@ -243,6 +245,32 @@ public class ProcessPokSubscriptionEventHandler(
         await db.SaveChangesAsync(ct);
         logger.LogInformation("POK card expiring for studio {StudioId}: owner emailed", row.StudioId);
         return "card expiring: owner emailed";
+    }
+
+    /// <summary>
+    /// W1 S4 (S4-8): stores when POK tries the card again, for Billing, the past-due banner and the reminder emails.
+    /// Only on the studio's current subscription while it is past due, and only a date still ahead: events arrive out
+    /// of order, and a retry_scheduled that lands after the recovery must not put a date back on an active plan.
+    /// </summary>
+    private async Task<string> ProcessRetryScheduledAsync(PokSubscriptionEvent stored, string pokPrefix, CancellationToken ct)
+    {
+        Subscription? row = await db.Subscriptions
+            .FirstOrDefaultAsync(s => s.PokSubscriptionId == stored.PokSubscriptionId, ct);
+        DateTime? nextRetryAt = PokEventBody.Parse(stored.RawBody).NextRetryAt;
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+
+        if (row is null)
+            return "retry scheduled: not a current subscription";
+        if (row.Status != SubscriptionStatus.PastDue)
+            return "retry scheduled: not past due, ignored";
+        if (nextRetryAt is not { } at || at <= now)
+            return "retry scheduled: no future date, ignored";
+
+        row.PokNextRetryAt = at;
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("POK retry scheduled for {PokSubscriptionPrefix}, studio {StudioId}: next try stored",
+            pokPrefix, row.StudioId);
+        return "retry scheduled: date stored";
     }
 
     private async Task AuditCustomerCancellationAsync(Subscription row, PokSubscriptionEvent stored, CancellationToken ct)

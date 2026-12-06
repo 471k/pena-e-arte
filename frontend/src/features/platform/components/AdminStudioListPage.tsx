@@ -32,7 +32,7 @@ import { useGetAdminPlansQuery } from "@/features/billing/billingApi";
 import type { PlanResponse } from "@/features/billing/billing.types";
 import { ActivationReceiptNotice, CashActivationForm, type ActivationReceipt } from "./CashActivationForm";
 import { ActionReceiptArea } from "./ActionReceipt";
-import { AUDIT_ACTIONS, makeReceipt, useReportReceipt } from "./receipts";
+import { AUDIT_ACTIONS, makeReceipt, suspendedSummary, useReportReceipt } from "./receipts";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
@@ -160,10 +160,11 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
 
   async function executePlatform() {
     try {
-      if (confirmPlatform === "suspend")   await suspend(studio.id).unwrap();
+      // An empty body (a server from before W1 S4a, mid-deploy) reads as "nothing pending".
+      const suspended = confirmPlatform === "suspend" ? await suspend(studio.id).unwrap() : undefined;
       if (confirmPlatform === "unsuspend") await unsuspend(studio.id).unwrap();
       reportReceipt(confirmPlatform === "suspend"
-        ? makeReceipt(`${studio.name} is suspended.`, AUDIT_ACTIONS.studioSuspended, studio.id)
+        ? makeReceipt(suspendedSummary(studio.name, suspended?.pokCancelPending === true), AUDIT_ACTIONS.studioSuspended, studio.id)
         : makeReceipt(`${studio.name} is reinstated.`, AUDIT_ACTIONS.studioUnsuspended, studio.id));
     } catch (err) {
       toast.error(extractErrorMessage(err, confirmPlatform === "suspend" ? "Failed to suspend studio" : "Failed to reinstate studio"));

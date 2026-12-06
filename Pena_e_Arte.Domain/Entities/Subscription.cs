@@ -49,6 +49,11 @@ public class Subscription
     /// past due. Drives PastDueReminderJob's day-1/3/7 escalation schedule.</summary>
     public DateTime? PastDueSince { get; set; }
 
+    /// <summary>W1 S4 (S4-8): when POK will next try the card of a past-due POK subscription, from
+    /// <c>subscription.dunning.retry_scheduled</c>'s <c>data.nextRetryAt</c> (UTC). Cleared on recovery, on a drop to
+    /// Free and whenever POK reports the subscription active. Null when unknown or not past due.</summary>
+    public DateTime? PokNextRetryAt { get; set; }
+
     /// <summary>Admin-set opt-out of the automated dunning email schedule for this studio.
     /// Does not affect the TenantMiddleware PastDue request block — only the reminder emails.</summary>
     public bool DunningExcludedManually { get; set; }

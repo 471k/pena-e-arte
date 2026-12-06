@@ -31,6 +31,7 @@ import {
 } from "../billingApi";
 import { markPokCardUpdateStarted } from "../pokCardUpdate";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
+import { formatPokRetryDate } from "@/shared/utils/pokRetryDate";
 import { useGetMyStudioQuery, studiosApi } from "@/features/studios/studiosApi";
 import { useAppDispatch } from "@/app/hooks";
 import { priceFor, toConfirmation, type SubscriptionResponse, type OwnerPlanResponse, type PlanUsageDimension, type PlanUsageResponse } from "../billing.types";
@@ -63,6 +64,15 @@ interface CancelSubscriptionDialogProps {
   onOpenChange: (open: boolean) => void;
   isCashBilled: boolean;
   isYearly:     boolean;
+  /** W1 S4a: a monthly plan billed by card through POK: ends at the period end, and can't be undone (POK has no undo). */
+  isPok:        boolean;
+}
+
+// W1 S4a: POK didn't answer; the server changed nothing.
+const POK_NOT_ANSWERING = "POK isn't answering. Nothing was changed. Try again in a few minutes.";
+
+function isServiceUnavailable(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "status" in error && (error as { status: unknown }).status === 503;
 }
 
 function isQuoteChanged(error: unknown): boolean {
@@ -71,7 +81,7 @@ function isQuoteChanged(error: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { code?: unknown }).code === "CANCELLATION_QUOTE_CHANGED";
 }
 
-function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }: CancelSubscriptionDialogProps) {
+function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, isPok }: CancelSubscriptionDialogProps) {
   const { currentData: quote, isFetching: loadingQuote, isError: quoteFailed, refetch: refetchQuote, fulfilledTimeStamp } =
     useGetCancellationQuoteQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true });
   const [cancelSubscription, { isLoading: cancelling }] = useCancelSubscriptionMutation();
@@ -87,7 +97,9 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }
     if (!quote) return;
     try {
       await cancelSubscription(toConfirmation(quote)).unwrap();
-      toast.success("Your subscription has been cancelled.");
+      toast.success(isPok
+        ? `Your plan ends on ${formatDate(quote.accessEndDate)}. You keep everything until then.`
+        : "Your subscription has been cancelled.");
       handleOpenChange(false);
     } catch (error) {
       if (isQuoteChanged(error)) {
@@ -95,7 +107,13 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }
         void refetchQuote();
         return;
       }
-      toast.error("Failed to cancel your subscription. Please try again.");
+      if (isServiceUnavailable(error)) {
+        toast.error(POK_NOT_ANSWERING);
+        return;
+      }
+      toast.error(isPok
+        ? extractErrorMessage(error, "Failed to cancel your subscription. Please try again.")
+        : "Failed to cancel your subscription. Please try again.");
     }
   }
 
@@ -105,6 +123,9 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }
     }
     if (loadingQuote || !quote) {
       return "Checking your refund eligibility…";
+    }
+    if (isPok) {
+      return `Your plan ends on ${formatDate(quote.accessEndDate)}. You keep everything until then. After that your studio moves to the Free plan. No refund: you've already paid for this period.`;
     }
     if (isCashBilled) {
       // W5: a paid cash/transfer plan keeps its paid period (the quote's access end is in the future); a plan with
@@ -135,6 +156,11 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }
           <AlertDialogDescription className="space-y-1">
             <span className="block">{body()}</span>
             {breakdown && <span className="block text-xs">{breakdown}</span>}
+            {isPok && quote && !loadingQuote && !quoteFailed && (
+              <span className="block font-medium text-foreground" data-testid="pok-cancel-no-undo">
+                This can't be undone. You can subscribe again after {formatDate(quote.accessEndDate)}.
+              </span>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {quoteChanged && !quoteFailed && (
@@ -152,7 +178,7 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }
           </div>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={cancelling}>Keep my plan</AlertDialogCancel>
+          <AlertDialogCancel disabled={cancelling}>{isPok ? "Don't cancel" : "Keep my plan"}</AlertDialogCancel>
           <AlertDialogAction
             onClick={(e) => { e.preventDefault(); void handleConfirm(); }}
             disabled={!canConfirm}
@@ -170,9 +196,16 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly }
 // W1 S3: a plan billed by card through POK. "Update card" opens POK's own card page in a new tab (Active or past due):
 // POK doesn't send the owner back after a card change (4 Dec staging run), so Billing stays open here and re-reads the
 // plan when the owner returns to this tab. "Retry
-// payment" charges the card now (past due only) and says first that it uses one of POK's scheduled tries. Cancelling
-// in the app is S4: until then the owner uses the link in POK's email, which this card says.
-function PokCardActions({ pastDue }: { pastDue: boolean }) {
+// payment" charges the card now (past due only) and says first that it uses one of POK's scheduled tries. W1 S4a:
+// "Cancel plan" (monthly, not already ending) opens the cancel dialog; a yearly card plan's cancel arrives in S4b.
+interface PokCardActionsProps {
+  pastDue:           boolean;
+  yearly:            boolean;
+  cancelAtPeriodEnd: boolean;
+  onCancel:          () => void;
+}
+
+function PokCardActions({ pastDue, yearly, cancelAtPeriodEnd, onCancel }: PokCardActionsProps) {
   const [startCardUpdate, { isLoading: openingCardPage }] = useStartPokCardUpdateMutation();
   const [retryPayment, { isLoading: retrying }] = useRetryPokPaymentMutation();
   const [confirmRetry, setConfirmRetry] = useState(false);
@@ -239,6 +272,13 @@ function PokCardActions({ pastDue }: { pastDue: boolean }) {
             Retry payment
           </Button>
         )}
+        {!yearly && !cancelAtPeriodEnd && (
+          <Button size="sm" variant="ghost" className="gap-1.5 text-destructive-text hover:text-destructive-text"
+                  disabled={busy} onClick={onCancel}>
+            <XCircle className="h-3.5 w-3.5" />
+            Cancel plan
+          </Button>
+        )}
       </div>
       {cardTabOpen && (
         <p role="status" className="text-xs text-muted-foreground">
@@ -246,10 +286,12 @@ function PokCardActions({ pastDue }: { pastDue: boolean }) {
           {pastDue ? " and retry the payment" : ""}.
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        To cancel, use the link in POK's subscription email: your plan then runs to the end of the period you paid
-        for, and your studio moves to the Free plan. Cancelling in the app is coming soon.
-      </p>
+      {yearly && !cancelAtPeriodEnd && (
+        <p className="text-xs text-muted-foreground" data-testid="pok-yearly-cancel-note">
+          Cancelling a yearly card plan in the app arrives in the next update. Meanwhile write to support and we'll do
+          it for you.
+        </p>
+      )}
 
       <AlertDialog open={confirmRetry} onOpenChange={(next) => { if (!retrying) setConfirmRetry(next); }}>
         <AlertDialogContent>
@@ -672,8 +714,10 @@ export function BillingPage() {
                   Your last card payment didn't go through{sub.pastDueSince ? ` (${formatDate(sub.pastDueSince)})` : ""}.
                 </p>
                 <p>
-                  POK tries the card again automatically, and your studio keeps working meanwhile. Update your card or
-                  retry the payment now. If every try fails, your studio moves to the Free plan.
+                  {sub.pokNextRetryAt
+                    ? <>POK tries your card again on <span className="font-medium" data-testid="pok-next-retry">{formatPokRetryDate(sub.pokNextRetryAt, studio?.timezone)}</span>, and your studio keeps working meanwhile.</>
+                    : "POK tries the card again automatically, and your studio keeps working meanwhile."}{" "}
+                  Update your card or retry the payment now. If every try fails, your studio moves to the Free plan.
                 </p>
               </div>
             ) : (
@@ -685,7 +729,12 @@ export function BillingPage() {
 
             {/* W1 S3: card actions for a plan billed by card through POK (Active or past due). */}
             {isPokBilled && (sub.status === "Active" || sub.status === "PastDue") && (
-              <PokCardActions pastDue={sub.status === "PastDue"} />
+              <PokCardActions
+                pastDue={sub.status === "PastDue"}
+                yearly={sub.billingInterval === "Yearly"}
+                cancelAtPeriodEnd={sub.cancelAtPeriodEnd}
+                onCancel={() => setCancelDialogOpen(true)}
+              />
             )}
 
             {/* Cancelled */}
@@ -736,7 +785,8 @@ export function BillingPage() {
           </CardContent>
         </Card>
 
-        {/* W1 S3: cancelled on POK (its email link). The plan runs to the period end, then Free. Undoing it is S4. */}
+        {/* W1 S3/S4a: cancelled on POK (in the app or POK's email link). The plan runs to the period end, then Free.
+            No "Keep my plan": POK has no undo, so the owner chooses a plan again after the end date. */}
         {sub.status === "Active" && sub.cancelAtPeriodEnd && isPokBilled && (
           <Card className="border-amber-500/20" data-testid="pok-cancelling">
             <CardContent className="p-5 space-y-2">
@@ -747,7 +797,8 @@ export function BillingPage() {
               <p className="text-sm text-muted-foreground">
                 Your plan ends on{" "}
                 <span className="font-medium text-foreground">{formatDate(sub.currentPeriodEnd)}</span>; then your
-                studio moves to the Free plan. You keep everything until then, and you can subscribe again at any time.
+                studio moves to the Free plan. You keep everything until then. A card plan that's set to end can't be
+                restarted before it ends: after that date, choose a plan again here.
               </p>
             </CardContent>
           </Card>
@@ -896,6 +947,7 @@ export function BillingPage() {
           onOpenChange={setCancelDialogOpen}
           isCashBilled={isCashBilled}
           isYearly={sub.billingInterval === "Yearly"}
+          isPok={isPokBilled}
         />
 
       </main>

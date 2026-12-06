@@ -51,6 +51,7 @@ public static class FreePlanState
         subscription.BilledCurrency = MrrRules.PlatformCurrency;
         subscription.CancelAtPeriodEnd = false;
         subscription.PastDueSince = null;
+        subscription.PokNextRetryAt = null;
         subscription.PendingPlanId = null;
         subscription.PendingBillingInterval = null;
         if (!pokSubscriptionEnded)

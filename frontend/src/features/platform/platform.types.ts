@@ -221,6 +221,8 @@ export interface AdminCancellationQuoteResponse {
   monthsUsed:          number | null;
   amountPaid:          number | null;
   invoiceId:           string | null;
+  /** W1 S4a: who bills the plan. "Pok": cancelled now on POK, which refunds nothing automatically. */
+  provider:            "Pok" | "Stripe" | "None";
 }
 
 export type CancelRefundChoice = "formula" | "AdminFull" | "AdminNone";

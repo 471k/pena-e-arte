@@ -38,7 +38,9 @@ public class GetSubscriptionHandler(IAppDbContext db, ICurrentTenant tenant, IBi
             PokBilled = pokBilled,
             // W1 S5a: the amount actually billed (an offer subscriber's 400, not the 2,000 list price).
             PokBilledAmount = pokBilled ? subscription.BilledUnitAmount : null,
-            PokBilledCurrency = pokBilled ? subscription.BilledCurrency?.ToUpperInvariant() : null
+            PokBilledCurrency = pokBilled ? subscription.BilledCurrency?.ToUpperInvariant() : null,
+            // W1 S4 (S4-8): "POK tries your card again on {date}".
+            PokNextRetryAt = pokBilled && subscription.Status == SubscriptionStatus.PastDue ? subscription.PokNextRetryAt : null
         };
     }
 }

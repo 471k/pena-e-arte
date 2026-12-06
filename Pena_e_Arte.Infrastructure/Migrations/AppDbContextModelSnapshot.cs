@@ -3924,6 +3924,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<DateTime?>("PokNextRetryAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("PokSubscriptionId")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");

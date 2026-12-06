@@ -43,6 +43,11 @@ public static class CancellationQuotes
                 .FirstOrDefaultAsync(ct)
             : Task.FromResult<SubscriptionInvoicePayment?>(null);
 
+    /// <summary>W1 S4a (S4-1): a monthly POK card plan. No refund; access runs to POK's period end (the stored one, which
+    /// every renewal moves forward). Checked by the cancel command with <see cref="Matches"/> like every other quote.</summary>
+    public static CancellationQuote BuildPokMonthly(DateTime accessEnd) =>
+        new(new CancellationQuoteResponse("Monthly", 0m, null, accessEnd, null, null, null), null, null);
+
     public static CancellationQuote Build(Subscription subscription, SubscriptionInvoicePayment? invoice, DateTime now)
     {
         if (!HasRefundFormula(subscription))

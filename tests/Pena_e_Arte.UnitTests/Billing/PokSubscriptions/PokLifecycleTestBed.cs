@@ -32,6 +32,9 @@ internal sealed class PokLifecycleTestBed
 
     public PokSubscriptionSync Sync() => new(Db, Access, Notifications, Clock, NullLogger<PokSubscriptionSync>.Instance);
 
+    /// <summary>W1 S4a: the POK-first cancel over this bed's POK substitute and sync.</summary>
+    public PokCancellation Cancellation() => new(Pok, Sync(), NullLogger<PokCancellation>.Instance);
+
     public ProcessPokSubscriptionEventHandler Process() => new(
         Db, Pok, Sync(), Notifications, Clock, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
 

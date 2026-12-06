@@ -30,4 +30,6 @@ public record SubscriptionResponse(
     // W1 S5a: while PokBilled, what each renewal actually charges (the stored BilledUnitAmount and its currency,
     // upper case), so a launch-offer subscriber sees the offer price, not the list price. Null otherwise.
     decimal? PokBilledAmount = null,
-    string? PokBilledCurrency = null);
+    string? PokBilledCurrency = null,
+    // W1 S4 (S4-8): while PokBilled and past due, when POK tries the card again (UTC); null when unknown.
+    DateTime? PokNextRetryAt = null);
