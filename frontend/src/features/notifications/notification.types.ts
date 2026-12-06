@@ -28,7 +28,8 @@ export type NotificationType =
   | "DesignReviewed"
   | "MessageReceived"
   | "DepositHoldLost"
-  | "MonthlySummary";
+  | "MonthlySummary"
+  | "ReadinessReminder";
 
 export type NotificationChannel = "Email" | "Sms";
 

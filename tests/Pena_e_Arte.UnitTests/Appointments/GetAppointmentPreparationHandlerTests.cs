@@ -71,7 +71,7 @@ public class GetAppointmentPreparationHandlerTests
         }
 
         // The client's own instructions, as the client endpoint words them.
-        string[] clientActions = ["Pay your deposit", "Fill in the intake form", "Sign the consent form", "Share a reference image"];
+        string[] clientActions = ["Pay your deposit", "Fill in the intake form", "Sign the consent form", "Add a reference image"];
         copy.Should().NotContain(s => clientActions.Any(a => s.Contains(a, StringComparison.OrdinalIgnoreCase)));
         // No imperative client verb opening a line, and no second person: these are written about the client.
         copy.Should().NotContain(s => Regex.IsMatch(s, @"^(Sign|Fill|Pay|Share|Submit|Upload|Add)\b"));
