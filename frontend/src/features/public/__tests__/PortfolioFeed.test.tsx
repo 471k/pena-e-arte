@@ -268,8 +268,8 @@ describe("PortfolioFeed", () => {
     renderFeed();
     await screen.findByRole("group", { name: /filter by tattoo style/i });
     await user.click(screen.getByRole("radio", { name: /realism/i }));
-    // Wait for the network call to fire
-    await screen.findByText(/no portfolio work yet/i);
+    // Wait for the network call to fire (LP3: a style-filtered empty feed names the style)
+    await screen.findByText("No Realism work yet");
     expect(capturedUrl).toContain("style=realism");
   });
 
@@ -479,7 +479,7 @@ describe("PortfolioFeed — category tabs", () => {
     const categoryGroup = await screen.findByRole("group", { name: /filter by portfolio category/i });
     await user.click(within(categoryGroup).getByRole("radio", { name: /fresh tattoos/i }));
     await user.click(screen.getByRole("radio", { name: /blackwork/i }));
-    await screen.findByText(/no portfolio work yet/i);
+    await screen.findByText("No Blackwork work yet");
     expect(capturedUrl).toContain("category=fresh");
     expect(capturedUrl).toContain("style=blackwork");
   });
@@ -491,5 +491,79 @@ describe("PortfolioFeed — category tabs", () => {
     await user.click(screen.getByLabelText(/Tattoo by Ana Lima/i));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/fresh tattoos/i)).toBeInTheDocument();
+  });
+});
+
+// ── LP3 PR-1: a style from Discover's ?style=, and the style-named empty state (F2) ──────────────────────
+
+describe("PortfolioFeed — initial style and style-filtered empty state (LP3)", () => {
+  it("starts on a known initialStyle: its chip is checked and the first feed request carries it", async () => {
+    let capturedUrl = "";
+    server.use(
+      http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
+        capturedUrl = request.url;
+        return HttpResponse.json(IMAGES);
+      }),
+    );
+    renderFeed({ initialStyle: "realism" });
+
+    const group = screen.getByRole("group", { name: /filter by tattoo style/i });
+    expect(within(group).getByRole("radio", { name: "Realism" })).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(new URL(capturedUrl).searchParams.get("style")).toBe("realism"));
+  });
+
+  it("ignores an unknown initialStyle: 'All' stays checked and no style param is sent", async () => {
+    let capturedUrl = "";
+    server.use(
+      http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
+        capturedUrl = request.url;
+        return HttpResponse.json(IMAGES);
+      }),
+    );
+    renderFeed({ initialStyle: "tribal-not-a-style" });
+
+    const group = screen.getByRole("group", { name: /filter by tattoo style/i });
+    expect(within(group).getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(capturedUrl).not.toBe(""));
+    expect(new URL(capturedUrl).searchParams.has("style")).toBe(false);
+  });
+
+  it("tells onStyleChange about a chip click", async () => {
+    const changes: string[] = [];
+    const user = userEvent.setup();
+    renderFeed({ onStyleChange: (style) => changes.push(style) });
+
+    await user.click(screen.getByRole("radio", { name: "Japanese" }));
+    expect(changes).toEqual(["japanese"]);
+  });
+
+  it("an empty feed with a style on names the style and offers 'Show all styles', which clears it", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) =>
+        HttpResponse.json(new URL(request.url).searchParams.get("style") ? [] : IMAGES)),
+    );
+    const changes: string[] = [];
+    const user = userEvent.setup();
+    renderFeed({ initialStyle: "blackwork", onStyleChange: (style) => changes.push(style) });
+
+    expect(await screen.findByText("No Blackwork work yet")).toBeInTheDocument();
+    expect(screen.queryByText("No portfolio work yet")).not.toBeInTheDocument();
+    const showAll = screen.getByRole("button", { name: "Show all styles" });
+    expect(showAll.className).toMatch(/min-h-11/);
+    expect(showAll.className).not.toMatch(/violet-/);
+
+    await user.click(showAll);
+    expect(changes).toEqual([""]);
+    expect(await screen.findByLabelText(/Tattoo by Ana Lima/i)).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: /filter by tattoo style/i }))
+      .getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("an empty feed with no style keeps the general heading and no 'Show all styles'", async () => {
+    server.use(http.get("http://localhost/api/v1/public/portfolio/feed", () => HttpResponse.json([])));
+    renderFeed();
+
+    expect(await screen.findByText("No portfolio work yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show all styles" })).not.toBeInTheDocument();
   });
 });

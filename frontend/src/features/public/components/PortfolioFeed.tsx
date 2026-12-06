@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark, MapPin, X, ChevronLeft, ChevronRight } from "lucide-react";
-import { Button }   from "@/shared/components/ui/button";
+import { Button, buttonVariants } from "@/shared/components/ui/button";
 import { Badge }    from "@/shared/components/ui/badge";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
@@ -26,6 +26,7 @@ import {
 import { ReviewSection } from "./ReviewSection";
 import { CategoryTabs } from "./CategoryTabs";
 import { CATEGORIES } from "./categoryConstants";
+import { SHOW_ALL_STYLES_LABEL, styleEmptyHeading } from "../discoverCopy";
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -37,6 +38,14 @@ interface PortfolioFeedProps {
   keyword:        string;
   locationSource: "geo" | "default" | "search";
   locationLabel:  string;
+  /** The style chip to start on (Discover's ?style=, LP3). Ignored unless it is one of TATTOO_STYLE_OPTIONS' values. */
+  initialStyle?:  string;
+  /** Told about every style chip change, so Discover can keep ?style= in step. */
+  onStyleChange?: (style: string) => void;
+}
+
+function isKnownStyle(value: string | undefined): value is string {
+  return value !== undefined && TATTOO_STYLE_OPTIONS.some((option) => option.value === value);
 }
 
 // ── Style chips ───────────────────────────────────────────────────────────────
@@ -461,10 +470,10 @@ function MasonryGrid({ images, onOpen, savedIds, onToggleSave, token }: MasonryG
 // ── Main feed component ───────────────────────────────────────────────────────
 
 export function PortfolioFeed({
-  lat, lng, radiusKm, nearOnly, keyword, locationSource, locationLabel,
+  lat, lng, radiusKm, nearOnly, keyword, locationSource, locationLabel, initialStyle, onStyleChange,
 }: PortfolioFeedProps) {
   const [page,          setPage]         = useState(1);
-  const [activeStyle,   setActiveStyle]  = useState("");
+  const [activeStyle,   setActiveStyle]  = useState<string>(() => (isKnownStyle(initialStyle) ? initialStyle : ""));
   const [activeCategory, setActiveCategory] = useState("");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [allImages,     setAllImages]    = useState<PortfolioImageResponse[]>([]);
@@ -483,7 +492,7 @@ export function PortfolioFeed({
   // never changes reference to re-trigger the accumulate effect below.
   // A keyword search is global by default — it must NOT silently inherit
   // whatever ambient location DiscoverPage currently has (geolocation result
-  // or the Lisbon fallback). It only becomes location-scoped when the visitor
+  // or the Tirana fallback). It only becomes location-scoped when the visitor
   // explicitly searched a city (locationSource === "search") AND "Near me" is
   // still on — so the existing "Near me" pill remains the one on/off switch
   // for location scoping in every case, keyword or not; a keyword just adds
@@ -537,7 +546,10 @@ export function PortfolioFeed({
     setActiveStyle(style);
     setPage(1);
     setAllImages([]);
+    onStyleChange?.(style);
   }
+
+  const activeStyleLabel = TATTOO_STYLE_OPTIONS.find((option) => option.value === activeStyle)?.label;
 
   function handleCategoryChange(category: string) {
     setActiveCategory(category);
@@ -614,7 +626,11 @@ export function PortfolioFeed({
             </svg>
           </div>
           <div className="space-y-1.5">
-            <p className="text-base font-semibold">No portfolio work yet</p>
+            {/* With a style chip on, the heading names it (LP3 F2): until portfolios exist, every style link from
+                the home page lands here, and "No portfolio work yet" would hide that a filter is the reason. */}
+            <p className="text-base font-semibold">
+              {activeStyleLabel ? styleEmptyHeading(activeStyleLabel) : "No portfolio work yet"}
+            </p>
             <p className="text-sm text-muted-foreground max-w-xs">
               {hasKeyword
                 ? `No tattoos matching "${keyword.trim()}"${useLocationScope ? ` in ${locationLabel}` : ""} found. Try a different search term${useLocationScope ? " or a wider area" : ""}.`
@@ -629,6 +645,15 @@ export function PortfolioFeed({
                         : "Be among the first artists to show your work here."}
             </p>
           </div>
+          {activeStyleLabel && (
+            <button
+              type="button"
+              onClick={() => handleStyleChange("")}
+              className={buttonVariants({ variant: "outline", wrapLabel: true, className: "min-h-11" })}
+            >
+              {SHOW_ALL_STYLES_LABEL}
+            </button>
+          )}
           <Link
             to="/register"
             className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline
