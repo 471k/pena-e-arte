@@ -311,6 +311,12 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
   --color-link: #6430A8;
   --color-accent: #EEE7FA;
   --color-accent-foreground: #19161D;
+  /* LP3 D9: the home page's hero plate, from the brand package's "Before the ink" composition (.art-plate:
+     #120F15 ground, 1px #514657 rule). The plate keeps its own dark ground in both schemes, so these are not
+     overridden in the dark block below. Decorative image only (alt=""): the rule's 2.6:1 on white is a frame,
+     not a control boundary (WCAG 1.4.11 does not apply to decoration). */
+  --home-plate-bg: #120F15;
+  --home-plate-border: #514657;
 }
 
 @media (prefers-color-scheme: dark) {

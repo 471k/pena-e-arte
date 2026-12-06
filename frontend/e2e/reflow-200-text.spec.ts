@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { STUDIO_ID, ARTIST_ID, OWNER_TOKEN, CLIENT_TOKEN, ARTIST_TOKEN, mockApiFallback, mockPublicStudio, loginAs } from "./helpers";
+import { STUDIO_ID, ARTIST_ID, OWNER_TOKEN, CLIENT_TOKEN, ARTIST_TOKEN, mockApiFallback, mockPublicStudio, loginAs, mockHomeRows } from "./helpers";
 
 // Page content at 200% text on the narrowest phones (28 Nov 2026 follow-ups). Each page scrolled sideways on main:
 // client bookings 27px (the empty state's button and "Copy share link"), owner dashboard 100px (the page bar's
@@ -218,3 +218,47 @@ for (const withOffer of [false, true]) {
     }), { message: "a new line runs past its box or the screen" }).toEqual([]);
   });
 }
+
+// LP3 (2026-12-06): the fuller home page at 320px and 200% text, with 3 studios (the row's threshold) and 12 photos.
+// Nothing in <main> runs past the screen, and the search form, a studio card and the style row can each get as narrow
+// as main's content column (min-content, not "fits today": #526's card overflow, FU11, passed the second and not the
+// first).
+test("/ at 320px and 200% text with the rows filled: the search, a studio card and the style row reflow", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+  });
+  await mockApiFallback(page);
+  await mockHomeRows(page, 3);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2, name: "Studios near Tirana" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Latest work" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const past: string[] = Array.from(document.querySelectorAll("main *"))
+      .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > vw + 0.5; })
+      .map((el) => `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}" runs past the screen`);
+    const main = document.querySelector("main")!;
+    const ms = getComputedStyle(main);
+    const column = main.clientWidth - parseFloat(ms.paddingLeft) - parseFloat(ms.paddingRight);
+    const narrowest = (el: HTMLElement): number => {
+      const before = el.style.width;
+      el.style.width = "min-content";
+      const w = el.getBoundingClientRect().width;
+      el.style.width = before;
+      return w;
+    };
+    const targets: [string, HTMLElement | null][] = [
+      ["the search form", document.querySelector<HTMLElement>("main form[role=search]")],
+      ["a studio card", document.querySelector<HTMLElement>('main a[href="/s/black-lotus-0"]')],
+      ["the style row", document.getElementById("home-styles")?.closest("section")?.querySelector<HTMLElement>("ul") ?? null],
+    ];
+    for (const [name, el] of targets) {
+      if (!el) { past.push(`${name} is missing`); continue; }
+      const w = narrowest(el);
+      if (w > column + 0.5) past.push(`${name} can't get narrower than ${Math.round(w)} > ${Math.round(column)}`);
+    }
+    return past;
+  }), { message: "the home page doesn't reflow at 320px and 200% text" }).toEqual([]);
+});

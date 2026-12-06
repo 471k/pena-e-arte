@@ -152,3 +152,21 @@ export async function mockStudioZone(page: Page, timeZone = "Europe/Tirane") {
     });
   });
 }
+
+// LP3 (2026-12-06): the home page's two data rows. Six studios near Tirana (the row shows from 3) with long names, and
+// twelve published photos (the strip shows from 12), served from the page's own plate image so nothing leaves the host.
+export const HOME_STUDIOS = Array.from({ length: 6 }, (_, i) => ({
+  studioId: `home-studio-${i}`, name: `Black Lotus Tattoo Collective ${i}`, slug: `black-lotus-${i}`,
+  city: "Tirana", coverImageUrl: null, distanceKm: 1.5 + i, artistCount: 3, averageRating: 4.6, reviewCount: 12,
+}));
+export const HOME_PHOTOS = Array.from({ length: 12 }, (_, i) => ({
+  imageId: `home-photo-${i}`, imageUrl: "/images/home/engraved-plate-480.webp", style: "blackwork", category: null,
+  artistName: `Artist ${i}`, artistSlug: `artist-${i}`, studioName: `Studio ${i}`, studioSlug: `studio-${i}`,
+  averageRating: null, reviewCount: 0, imageAverageRating: null, imageReviewCount: 0, distanceKm: null, viewCount: 0,
+}));
+export async function mockHomeRows(page: Page, studios: number = 6) {
+  await page.route("**/api/v1/public/studios/nearby*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(HOME_STUDIOS.slice(0, studios)) }));
+  await page.route("**/api/v1/public/portfolio/feed*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(HOME_PHOTOS) }));
+}
