@@ -258,7 +258,10 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     subscription = { ...POK_ACTIVE, cancelAtPeriodEnd: true, pokSubscriptionState: "cancelling" };
     renderPage();
 
-    expect(await screen.findByTestId("pok-cancelling")).toHaveTextContent(/your plan ends on 3 Jan 2027; then your studio moves to the Free plan/i);
+    // Billing dates are platform instants shown in the READER's zone (S01 audit, BillingPage = viewer): 11:00Z on
+    // 3 Jan is already 4 Jan in Pacific/Kiritimati (UTC+14, Clock sweep), so the expectation follows the zone too.
+    const periodEnd = new Date(POK_ACTIVE.currentPeriodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    expect(await screen.findByTestId("pok-cancelling")).toHaveTextContent(`Your plan ends on ${periodEnd}; then your studio moves to the Free plan`);
     expect(screen.queryByRole("button", { name: /keep my plan/i })).not.toBeInTheDocument();
   });
 

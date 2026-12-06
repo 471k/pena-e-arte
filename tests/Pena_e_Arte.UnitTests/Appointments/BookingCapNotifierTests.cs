@@ -139,6 +139,57 @@ public class BookingCapNotifierTests
         _db.NotificationLogs.Should().ContainSingle(); // only the earlier notice
     }
 
+    [Theory]
+    [InlineData(-3)] // wall clock months behind the injected clock (faketime, a skewed host)
+    [InlineData(2)]  // or ahead of it
+    public async Task ThisMonthsNotice_IsFoundBySentAt_WhateverTheWallClockCreatedAtSays_ClockSweep(int createdAtMonthOffset)
+    {
+        await SeedStudio(20);
+        // SentAt is the injected clock's month; CreatedAt is TenantEntity's DateTime.UtcNow.
+        _db.NotificationLogs.Add(new NotificationLog
+        {
+            StudioId = _studioId,
+            RecipientId = _studioId,
+            RecipientType = NotificationRecipientType.Studio,
+            Channel = NotificationChannel.Email,
+            Subject = BookingCapNotifier.Subject,
+            Body = "x",
+            IsSuccess = true,
+            SentAt = MonthStart.AddDays(2),
+            CreatedAt = MonthStart.AddMonths(createdAtMonthOffset),
+        });
+        await _db.SaveChangesAsync();
+        await SeedAppointments(25);
+
+        await CreateSut().NotifyIfOverCapAsync(_studioId);
+
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task LastMonthsNotice_BySentAt_DoesNotStopThisMonths_EvenWithAThisMonthCreatedAt_ClockSweep()
+    {
+        await SeedStudio(20);
+        _db.NotificationLogs.Add(new NotificationLog
+        {
+            StudioId = _studioId,
+            RecipientId = _studioId,
+            RecipientType = NotificationRecipientType.Studio,
+            Channel = NotificationChannel.Email,
+            Subject = BookingCapNotifier.Subject,
+            Body = "x",
+            IsSuccess = true,
+            SentAt = MonthStart.AddSeconds(-1),
+            CreatedAt = MonthStart.AddDays(3),
+        });
+        await _db.SaveChangesAsync();
+        await SeedAppointments(21);
+
+        await CreateSut().NotifyIfOverCapAsync(_studioId);
+
+        await EmailsSent(1);
+    }
+
     [Fact]
     public async Task TheEmail_UsesMarketingsCopy_PrK()
     {

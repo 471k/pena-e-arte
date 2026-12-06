@@ -46,7 +46,7 @@ public class SmsAllowanceTests
     }
 
     private async Task SeedSms(int count, Guid? studioId = null, bool success = true,
-        NotificationChannel channel = NotificationChannel.Sms, DateTime? createdAt = null)
+        NotificationChannel channel = NotificationChannel.Sms, DateTime? createdAt = null, DateTime? sentAt = null)
     {
         for (int i = 0; i < count; i++)
             _db.NotificationLogs.Add(new NotificationLog
@@ -57,6 +57,7 @@ public class SmsAllowanceTests
                 Body = "x",
                 IsSuccess = success,
                 CreatedAt = createdAt ?? Now.UtcDateTime.AddHours(-1),
+                SentAt = sentAt,
             });
         await _db.SaveChangesAsync();
     }
@@ -109,6 +110,25 @@ public class SmsAllowanceTests
         await SeedSms(10, createdAt: MonthStart.AddSeconds(-1));
 
         (await CreateSut().CanSendAsync(_studioId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TheMonth_IsReadFromSentAt_NotTheWallClockCreatedAt_ClockSweep()
+    {
+        await SeedTrial();
+        // Sent last month by the injected clock, CreatedAt (DateTime.UtcNow) this month: not counted.
+        await SeedSms(TrialPolicy.SmsDuringTrial, sentAt: MonthStart.AddSeconds(-1), createdAt: MonthStart.AddDays(2));
+
+        (await CreateSut().CanSendAsync(_studioId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ASmsSentThisMonth_CountsEvenWhenTheWallClockCreatedAtIsAnotherMonth_ClockSweep()
+    {
+        await SeedTrial();
+        await SeedSms(TrialPolicy.SmsDuringTrial, sentAt: MonthStart.AddDays(1), createdAt: MonthStart.AddMonths(-2));
+
+        (await CreateSut().CanSendAsync(_studioId)).Should().BeFalse();
     }
 
     [Fact]
