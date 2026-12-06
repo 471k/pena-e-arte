@@ -32,6 +32,7 @@ import { AppointmentStatusBadge } from "./AppointmentStatusBadge";
 import { DepositStatusBadge } from "./DepositStatusBadge";
 import { AppointmentImageGallery } from "./AppointmentImageGallery";
 import { splitAppointmentImages } from "../appointmentImages";
+import { AddReferenceImages } from "./AddReferenceImages";
 import { CancelArea, DepositArea, RescheduleArea } from "./MyBookingsSection";
 
 // The client's own appointment page (DEC02), reached from each card in My bookings and deep-linkable
@@ -340,7 +341,7 @@ function ExpandableText({ text }: { text: string }) {
   );
 }
 
-function Design({ appt }: { appt: AppointmentResponse }) {
+function Design({ appt, canAddImages }: { appt: AppointmentResponse; canAddImages: boolean }) {
   const { areaPhotoUrls, referenceUrls } = splitAppointmentImages(appt);
   const placement = appt.desiredPlacementLocations ?? [];
   const nothing = !appt.tattooDescription && !appt.style && placement.length === 0
@@ -373,6 +374,8 @@ function Design({ appt }: { appt: AppointmentResponse }) {
           <AppointmentImageGallery label="Reference images" imageAlt="Reference image" urls={referenceUrls} />
         </>
       )}
+      {/* PB1: reference images can be added after booking, while the appointment is still ahead. */}
+      {canAddImages && <AddReferenceImages appointmentId={appt.id} existingCount={referenceUrls.length} />}
     </Section>
   );
 }
@@ -601,7 +604,7 @@ function AppointmentView({
       {appt.status === AppointmentStatus.Completed && data.aftercare && (
         <Aftercare aftercare={data.aftercare} zone={zone} />
       )}
-      <Design appt={appt} />
+      <Design appt={appt} canAddImages={upcoming} />
       {upcoming && <Visit appt={appt} visit={data.visit} />}
       <Contact appointmentId={appt.id} contact={data.contact} />
       {upcoming && <ChangeOrCancel appt={appt} />}
