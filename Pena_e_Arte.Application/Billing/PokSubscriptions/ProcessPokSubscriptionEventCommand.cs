@@ -40,6 +40,7 @@ public class ProcessPokSubscriptionEventHandler(
     PokSubscriptionSync sync,
     INotificationService notifications,
     TimeProvider clock,
+    PokUpgradeCompletion upgrades,
     ILogger<ProcessPokSubscriptionEventHandler> logger)
     : IRequestHandler<ProcessPokSubscriptionEventCommand>
 {
@@ -150,6 +151,11 @@ public class ProcessPokSubscriptionEventHandler(
         Subscription? row = await FindRowAsync(stored, ct);
         bool isCharge = stored.EventType == ChargedEvent;
 
+        // W1 S4c: not the studio's current subscription, but maybe an upgrade's checkout: its payment completes the upgrade.
+        if (row is null && await db.PokUpgrades.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.PokSubscriptionId == stored.PokSubscriptionId, ct) is { } upgrade)
+            return await ProcessUpgradeEventAsync(stored, upgrade, isCharge, pokPrefix, ct);
+
         // Not (or no longer) any studio's current POK subscription. A charge still needs its studio (money was taken),
         // so only a charge goes on to POK; anything else is done.
         if (row is null && !isCharge)
@@ -199,6 +205,34 @@ public class ProcessPokSubscriptionEventHandler(
         logger.LogInformation("POK event {EventType} for {PokSubscriptionPrefix}, studio {StudioId}, subscription {SubscriptionId}: {Outcome}",
             stored.EventType, pokPrefix, row.StudioId, row.Id, result.Outcome);
         return result.Outcome + chargeOutcome;
+    }
+
+    /// <summary>W1 S4c: an event on an upgrade's new subscription. A charge is recorded against the studio (money was
+    /// taken), then <see cref="PokUpgradeCompletion"/> applies POK's state: active completes the upgrade, ended unpaid
+    /// abandons it, pending waits.</summary>
+    private async Task<string> ProcessUpgradeEventAsync(
+        PokSubscriptionEvent stored, PokUpgrade upgrade, bool isCharge, string pokPrefix, CancellationToken ct)
+    {
+        PokSubscriptionInfo? pokSubscription = await pok.GetSubscriptionAsync(upgrade.PokMerchantId, stored.PokSubscriptionId, ct);
+        if (pokSubscription is null)
+        {
+            logger.LogWarning("POK event {EventType}: POK no longer knows upgrade checkout {PokSubscriptionPrefix}; marked processed",
+                stored.EventType, pokPrefix);
+            return "upgrade: unknown to POK";
+        }
+
+        string chargeOutcome = string.Empty;
+        if (isCharge)
+        {
+            PokChargeOutcome recorded = await PokChargeRecorder.RecordAsync(
+                db, upgrade.SubscriptionId, upgrade.StudioId, stored, PokEventBody.Parse(stored.RawBody), pok.Environment, logger, ct);
+            chargeOutcome = $", charge: {recorded}";
+        }
+
+        PokUpgradeOutcome outcome = await upgrades.CompleteAsync(pokSubscription, nameof(ProcessPokSubscriptionEventHandler), ct);
+        logger.LogInformation("POK event {EventType} for upgrade checkout {PokSubscriptionPrefix}, studio {StudioId}: {Outcome}",
+            stored.EventType, pokPrefix, upgrade.StudioId, outcome);
+        return $"upgrade: {outcome}{chargeOutcome}";
     }
 
     private async Task<string> RecordChargeAsync(

@@ -14,10 +14,11 @@ public sealed record PokCancelResult(PokSubscriptionInfo Pok, PokSyncResult Sync
 
 /// <summary>W1 S4b: a refund TattooOS owes after a POK cancel, paid by bank transfer (POK has no subscription refund).
 /// <paramref name="Charge"/> is the POK charge refunded (one refund per charge, unique index); MonthsUsed and
-/// MonthlyReferencePrice are 0 when the rule isn't the yearly formula.</summary>
+/// MonthlyReferencePrice are 0 when the rule isn't the yearly formula. <paramref name="ForUpgrade"/> (W1 S4c): owed
+/// because the owner moved to a higher plan, not because the plan was cancelled (the email says which).</summary>
 public sealed record OwedRefund(
     Guid SubscriptionId, Guid StudioId, SubscriptionInvoicePayment Charge, decimal Amount, int MonthsUsed,
-    decimal MonthlyReferencePrice, RefundRule Rule, Guid InitiatedByUserId, string? AdminReason);
+    decimal MonthlyReferencePrice, RefundRule Rule, Guid InitiatedByUserId, string? AdminReason, bool ForUpgrade = false);
 
 /// <summary>
 /// W1 S4: cancels a studio's POK subscription, POK first, then local (rule 1 of the S4 spec). POK is called before
@@ -44,8 +45,11 @@ public class PokCancellation(
     /// <param name="atPeriodEnd">True: no further charge, the plan runs to the period end, then Free (owner, monthly).
     /// False: ends now and the studio moves to Free at once (admin, suspension).</param>
     /// <param name="source">Who cancelled, for the logs and the revenue rows (a handler or job name).</param>
+    /// <param name="scheduledChange">W1 S4c: a downgrade (with <paramref name="atPeriodEnd"/> true): the new plan is
+    /// stored as pending when POK's answer is applied, never before POK accepted.</param>
     public async Task<PokCancelResult> CancelAsync(
-        PokBilledSubscription billed, bool atPeriodEnd, string source, CancellationToken ct)
+        PokBilledSubscription billed, bool atPeriodEnd, string source, CancellationToken ct,
+        PokScheduledChange? scheduledChange = null)
     {
         Guid studioId = billed.Subscription.StudioId;
         string prefix = PokIds.Prefix(billed.PokSubscriptionId);
@@ -77,7 +81,7 @@ public class PokCancellation(
             }
         }
 
-        PokSyncResult result = await sync.ApplyAsync(studioId, info, new PokSyncSource(source), ct);
+        PokSyncResult result = await sync.ApplyAsync(studioId, info, new PokSyncSource(source, ScheduledChange: scheduledChange), ct);
         logger.LogInformation("POK cancel of {PokSubscriptionPrefix} for studio {StudioId} ({Source}, at period end {AtPeriodEnd}): POK {PokStatus}, {Outcome}",
             prefix, studioId, source, atPeriodEnd, info.Status, result.Outcome);
         return new PokCancelResult(info, result);
@@ -138,7 +142,7 @@ public class PokCancellation(
         {
             string amount = MoneyText.Format(owed.Amount, owed.Charge.Currency);
             await PokBillingEmails.SendAsync(db, notifications, studio,
-                PokBillingEmails.RefundOwedSubject(amount), PokBillingEmails.RefundOwedBody(studio.Name, amount),
+                PokBillingEmails.RefundOwedSubject(amount), PokBillingEmails.RefundOwedBody(studio.Name, amount, owed.ForUpgrade),
                 now, logger, "refund-owed", ct);
             await db.SaveChangesAsync(ct);
         }

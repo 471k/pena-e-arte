@@ -27,14 +27,15 @@ public class PokActivationPathsTests
     private readonly FixedTimeProvider _clock = new(Now);
 
     private FinalizePokCheckoutHandler Finalize() => new(
-        _db, _tenant, _pok, PokTestSettings.Pok(Merchant), _clock, NullLogger<FinalizePokCheckoutHandler>.Instance);
+        _db, _tenant, _pok, PokTestSettings.Pok(Merchant), _clock, TestPokUpgradeCompletion.Create(_db, _pok, _clock),
+        NullLogger<FinalizePokCheckoutHandler>.Instance);
 
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
 
     private ProcessPokSubscriptionEventHandler Process() => new(
         _db, _pok,
         new PokSubscriptionSync(_db, Substitute.For<ISubscriptionAccessService>(), _notifications, _clock, NullLogger<PokSubscriptionSync>.Instance),
-        _notifications, _clock, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+        _notifications, _clock, TestPokUpgradeCompletion.Create(_db, _pok, _clock), NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
 
     /// <summary>A trial studio with a stored (not yet activated) POK checkout for Solo monthly ALL.</summary>
     private (Studio Studio, PokSubscriptionPlan Plan) SeedCheckout(string currency = "ALL", Action<Subscription>? shape = null)
@@ -206,7 +207,7 @@ public class PokActivationPathsTests
     {
         SeedCheckout();
         FinalizePokCheckoutHandler stripe = new(_db, _tenant, _pok, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), _clock,
-            NullLogger<FinalizePokCheckoutHandler>.Instance);
+            TestPokUpgradeCompletion.Create(_db, _pok, _clock), NullLogger<FinalizePokCheckoutHandler>.Instance);
 
         Func<Task> act = () => stripe.Handle(new FinalizePokCheckoutCommand(PokId), default);
 

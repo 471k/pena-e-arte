@@ -34,6 +34,13 @@ public static class AuditActions
     /// reference, no bank details).</summary>
     public const string SubscriptionRefundMarkedPaid = "Subscription.RefundMarkedPaid";
 
+    /// <summary>W1 S4c: the owner started an upgrade of a POK card plan (the new plan's checkout; nothing changes until
+    /// it's paid).</summary>
+    public const string SubscriptionUpgradeStartedOnPok = "Subscription.UpgradeStartedOnPok";
+
+    /// <summary>W1 S4c: the owner scheduled a downgrade (or yearly → monthly) of a POK card plan for the period end.</summary>
+    public const string SubscriptionDowngradeScheduledOnPok = "Subscription.DowngradeScheduledOnPok";
+
     /// <summary>Platform-wide bulk writes triggered by an admin (target: TargetType Platform, empty
     /// TargetId). Metadata carries counts only. Deliberately NOT under "Subscription." with
     /// TargetType Subscription — MrrInputLoader reads cancellation/suspension timestamps out of this

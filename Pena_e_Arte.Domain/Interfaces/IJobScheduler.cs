@@ -54,4 +54,8 @@ public interface IJobScheduler
     /// <summary>W1 S4a: keeps telling POK to cancel a suspended studio's card subscription until POK accepts (Hangfire
     /// retries, capped); enqueued when the suspension couldn't reach POK.</summary>
     void EnqueuePokCancelOnSuspension(Guid studioId);
+
+    /// <summary>W1 S4c: retry the cancel of the POK subscription an upgrade replaced (POK didn't answer at the switch).
+    /// The upgrade's id only: the job reads the POK ids from its row.</summary>
+    void EnqueuePokCancelReplacedSubscription(Guid upgradeId);
 }
