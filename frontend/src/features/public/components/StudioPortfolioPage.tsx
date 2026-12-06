@@ -162,7 +162,8 @@ function ArtistCard({ artist }: { artist: PublicArtistSummary }) {
               profileImageUrl={artist.profileImageUrl}
             />
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-sm leading-tight truncate">
+              {/* FU2: the whole name, broken if it must, rather than cut off by truncate at 200% text. */}
+              <p className="font-semibold text-sm leading-tight [overflow-wrap:anywhere]">
                 {artist.name}
               </p>
               {primarySpec && (
@@ -336,17 +337,18 @@ export function StudioPortfolioPage() {
 
       <PublicPageHeader />
 
-      {/* Hero */}
-      <div className="relative h-72 bg-zinc-900 overflow-hidden">
+      {/* Hero. FU2: the text layer sets the height (at least h-72, as before) and the cover sits behind it, so a long
+          studio name at 200% text grows the hero downwards instead of being cut off at its top. */}
+      <div className="relative bg-zinc-900 overflow-hidden">
         {studio.coverImageUrl ? (
           <img
             src={studio.coverImageUrl}
             alt={`${studio.name} cover`}
-            className="w-full h-full object-cover"
+            className="absolute inset-0 w-full h-full object-cover"
           />
         ) : (
           <div
-            className="w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900
+            className="absolute inset-0 w-full h-full bg-gradient-to-br from-zinc-800 to-zinc-900
                        flex items-center justify-center"
             aria-hidden="true"
           >
@@ -356,10 +358,10 @@ export function StudioPortfolioPage() {
           </div>
         )}
         <div
-          className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent
+          className="relative min-h-72 bg-gradient-to-t from-black/70 via-black/20 to-transparent
                      flex flex-col justify-end px-6 py-6"
         >
-          <h1 className="text-3xl font-bold text-white tracking-tight drop-shadow-lg">
+          <h1 className="text-3xl font-bold text-white tracking-tight drop-shadow-lg [overflow-wrap:anywhere]">
             {studio.name}
           </h1>
         </div>
@@ -499,8 +501,8 @@ export function StudioPortfolioPage() {
             <div className="rounded-xl border bg-muted/10 p-5 space-y-4">
               {studio.showBookingCta && (
                 <Button
-                  className="w-full bg-violet-600 hover:bg-violet-700
-                             text-white border-0 min-h-[44px] text-sm font-semibold"
+                  className="w-full bg-primary hover:bg-primary-hover
+                             text-primary-foreground border-0 min-h-[44px] text-sm font-semibold"
                   asChild
                 >
                   <Link to={ctaUrl}>Book an Appointment</Link>

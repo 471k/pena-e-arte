@@ -817,7 +817,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
 
     private AppDbContext Context(CurrentTenantService tenant, IInterceptor interceptor) => new(
         new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(fixture.ConnectionString)
             .AddInterceptors(interceptor)
             .Options,
         tenant);
@@ -860,7 +860,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
                     services.AddSingleton(Substitute.For<IStripeBillingService>());
 
                     services.AddDbContext<AppDbContext>(options =>
-                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+                        options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
                     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;

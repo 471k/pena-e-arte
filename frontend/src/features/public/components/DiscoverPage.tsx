@@ -355,7 +355,7 @@ export function DiscoverPage() {
               onClick={() => void handleLocationSearch()}
               disabled={isGeocoding || !searchInput.trim()}
               aria-label="Search"
-              className="h-9 px-3 bg-violet-600 hover:bg-violet-700 text-white border-0"
+              className="h-9 px-3 bg-primary hover:bg-primary-hover text-primary-foreground border-0"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -379,7 +379,7 @@ export function DiscoverPage() {
                 className={`px-4 py-2 text-xs font-medium transition-colors capitalize
                             border-b-2 -mb-px
                             ${activeTab === tab
-                              ? "border-violet-500 text-foreground font-semibold"
+                              ? "border-primary text-foreground font-semibold"
                               : "border-transparent text-muted-foreground hover:text-foreground"
                             }`}
               >
@@ -409,7 +409,7 @@ export function DiscoverPage() {
                     className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border
                                 transition-colors ${
                                   nearOnly
-                                    ? "bg-violet-600/20 border-violet-500/60 text-violet-800 dark:text-violet-300"
+                                    ? "bg-primary/20 border-primary/60 text-link"
                                     : "border-border text-muted-foreground hover:text-foreground"
                                 }`}
                   >
@@ -427,8 +427,7 @@ export function DiscoverPage() {
               <button
                 type="button"
                 onClick={handleUseMyLocation}
-                className="flex items-center gap-1 text-xs text-violet-700 dark:text-violet-400
-                           hover:text-violet-800 dark:hover:text-violet-300 transition-colors"
+                className="flex items-center gap-1 text-xs text-link hover:text-foreground transition-colors"
               >
                 <Locate className="h-3 w-3" aria-hidden="true" />
                 Use my location
@@ -457,20 +456,20 @@ export function DiscoverPage() {
             </p>
             <div className="flex items-center justify-center gap-3 pt-1">
               <Link to="/login"
-                className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline
+                className="text-sm text-link hover:text-foreground underline
                            underline-offset-4 transition-colors">
                 Sign in
               </Link>
               <span aria-hidden="true" className="text-border">·</span>
               <Link to="/client-register"
-                className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline
+                className="text-sm text-link hover:text-foreground underline
                            underline-offset-4 transition-colors">
                 Sign up as a client
               </Link>
               <span aria-hidden="true" className="text-border">·</span>
               <Link to="/register"
                 className="text-sm font-medium px-4 py-1.5 rounded-md
-                           bg-violet-600 hover:bg-violet-700 text-white transition-colors">
+                           bg-primary hover:bg-primary-hover text-primary-foreground transition-colors">
                 Register your studio
               </Link>
             </div>
@@ -536,7 +535,7 @@ export function DiscoverPage() {
                       <p className="text-sm text-muted-foreground">Try a larger radius.</p>
                     </div>
                     <Link to="/register"
-                      className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline underline-offset-4">
+                      className="text-sm text-link hover:text-foreground underline underline-offset-4">
                       Register your studio →
                     </Link>
                   </div>
