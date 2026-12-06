@@ -724,7 +724,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Optionally write a custom message, or leave it blank to send the studio's default reminder text.",
       "Toggle \"Schedule for later\" and pick a date/time, or leave it off to send immediately. The time is studio time (the label names your studio's time zone), wherever you're sending from; clock changes work the same way as when booking or rescheduling.",
       "Click \"Send now\" or \"Schedule reminder\".",
-      "Reopen the dialog to see the send history and cancel any reminder that's still Scheduled. A Failed reminder says why — for example the client has opted out of SMS, the month's SMS allowance was used up and the client has no email address to send it to instead, or the SMS provider couldn't deliver it. The history updates on its own when a scheduled reminder goes out.",
+      "Reopen the dialog to see the send history and cancel any reminder that's still Scheduled. A Failed reminder says why — for example the client has opted out of SMS, the month's SMS allowance was used up and there's no email address to send it to instead, or the SMS provider couldn't deliver it. The history updates on its own when a scheduled reminder goes out.",
     ],
     tips: [
       "A Quick Reminder sent to a typed-in name and phone number does not create a client record — it stays a one-off text.",
