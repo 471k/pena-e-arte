@@ -185,6 +185,16 @@ the token itself (since 2026-10-21 — the production token had silently expired
   policy rewrite dropped them. Fix: see "Changing the app policy on a running Vault"; the existing token
   picks the new policy up at once.
 
+**Two blind spots (TD11, 6 Dec 2026):**
+- **Pod readiness says nothing about the seal.** The readiness probe passes on a sealed Vault
+  (`sealedcode=200`, see the comment in `k8s/base/vault-statefulset.yaml`), so `kubectl get pods` reads
+  `1/1 Running` while sealed. Always check `vault status`.
+- **The alert needs the app and Hangfire.** Its only inputs are log lines from `VaultHealthCheckJob` (a
+  Hangfire job) and from real payment requests. If Hangfire is down too (or the API pods are), a sealed
+  Vault raises nothing. After any incident that restarted the node or the API, run `vault status` by
+  hand. An alert from outside the app (Alloy's built-in blackbox exporter probing `/v1/sys/health`) is
+  specified in the 6 Dec run report §16; it is not built yet.
+
 Real payment requests that hit a dead Vault log `Secrets store unavailable`. The Grafana rule `vault-unavailable` (`k8s/observability/grafana-alerting-
 configmap.yaml`) emails ops@ when either line appears in production in the last 15 minutes.
 
