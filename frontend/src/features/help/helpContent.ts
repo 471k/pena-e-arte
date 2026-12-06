@@ -724,7 +724,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Optionally write a custom message, or leave it blank to send the studio's default reminder text.",
       "Toggle \"Schedule for later\" and pick a date/time, or leave it off to send immediately. The time is studio time (the label names your studio's time zone), wherever you're sending from; clock changes work the same way as when booking or rescheduling.",
       "Click \"Send now\" or \"Schedule reminder\".",
-      "Reopen the dialog to see the send history and cancel any reminder that's still Scheduled. A Failed reminder says why — for example the client has opted out of SMS, the month's SMS allowance was used up and there was no email address to send it to instead, or the SMS provider couldn't deliver it. The history updates on its own when a scheduled reminder goes out.",
+      "Reopen the dialog to see the send history and cancel any reminder that's still Scheduled. A Failed reminder says why — for example the client has opted out of SMS, the month's SMS allowance was used up and the client has no email address to send it to instead, or the SMS provider couldn't deliver it. The history updates on its own when a scheduled reminder goes out.",
     ],
     tips: [
       "A Quick Reminder sent to a typed-in name and phone number does not create a client record — it stays a one-off text.",
@@ -948,7 +948,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "\"Unpaid deposits (7 days)\" isn't everything you're owed: it leaves out cash the client promised to pay (that's \"Cash to confirm\") and deposits for sessions more than 7 days away.",
       "When nothing needs you, \"Needs you\" says so. That's the good state.",
       "The \"+ Book Appointment\" button in the top right takes you straight to the Schedule to add a new appointment.",
-      "On the Free plan, once more than 20 booking requests come in during a month, an amber note at the top shows the count with an Upgrade link. Every request was kept: your clients can still book.",
+      "On the Free plan, once more than 20 booking requests come in during a month, an amber note at the top shows the count with an Upgrade link. Every request came through: clients can still book.",
     ],
     relatedArticleIds: ["owner-studio-setup", "owner-cash-confirm"],
   },

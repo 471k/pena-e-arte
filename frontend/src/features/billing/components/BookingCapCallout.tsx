@@ -5,7 +5,7 @@ import type { PlanUsageDimension } from "../billing.types";
 /**
  * W4 (R8): a capped plan's booking requests over this month's limit. Clients can always book (the request is kept),
  * so this is a nudge to upgrade, not an error: shown only when the count is OVER the cap. Under or exactly at the cap,
- * or with no cap, it renders nothing. Copy is placeholder (F3).
+ * or with no cap, it renders nothing. Copy: marketing's K4 (PR-K, 6 Dec; no plan name, Phi's form Q1).
  */
 export function BookingCapCallout({ appointments }: { appointments: PlanUsageDimension | undefined }) {
   if (!appointments || appointments.max === null || appointments.current <= appointments.max) return null;
@@ -20,7 +20,7 @@ export function BookingCapCallout({ appointments }: { appointments: PlanUsageDim
         <span className="font-medium tabular-nums">
           {appointments.current} of {appointments.max}
         </span>{" "}
-        booking requests this month: your clients can still book; upgrade to Solo for unlimited.
+        booking requests this month. Clients can still book; upgrade for unlimited.
       </p>
       <Link to="/billing/subscribe" className="mt-1 inline-block font-medium underline underline-offset-2">
         Upgrade
