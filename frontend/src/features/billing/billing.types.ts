@@ -116,6 +116,46 @@ export interface PokCheckoutResponse {
   confirmUrl: string;
 }
 
+// W1 S4c: changing a card plan paid through POK. An upgrade is paid in full on a new POK checkout (the refund for the
+// unused part of the current plan is owed by bank transfer); a downgrade, or yearly → monthly, waits for the period end.
+export type PokPlanChangeKind = "Upgrade" | "Downgrade";
+
+export interface PokPlanChangeQuoteResponse {
+  kind:            PokPlanChangeKind;
+  planId:          string;
+  planName:        string;
+  billingInterval: "Monthly" | "Yearly";
+  newPrice:        number;
+  currency:        PokCurrency;
+  isLaunchOffer:   boolean;
+  // ISO 8601 UTC: now for an upgrade, the current period end for a downgrade.
+  effectiveAt:     string;
+  refundAmount:    number;
+  refundRule:      "UpgradeUnusedDays" | "YearlyFormula" | null;
+  refundChargeId:  string | null;
+  unusedDays:      number | null;
+  daysInPeriod:    number | null;
+  monthsUsed:      number | null;
+}
+
+// Echoes the quote the owner confirmed; the server refuses (409) if it no longer matches.
+export interface ChangePokPlanRequest {
+  planId:          string;
+  billingInterval: "Monthly" | "Yearly";
+  kind:            PokPlanChangeKind;
+  newPrice:        number;
+  refundAmount:    number;
+  refundChargeId:  string | null;
+  effectiveAt:     string;
+}
+
+export interface PokPlanChangeResponse {
+  kind:         PokPlanChangeKind;
+  // Upgrade: POK's own page to pay the new plan. Null for a downgrade.
+  confirmUrl:   string | null;
+  subscription: SubscriptionResponse | null;
+}
+
 // W1 S3: the owner's card change (POK's own page) and payment retry.
 export interface PokCardUpdateResponse {
   confirmUrl: string;

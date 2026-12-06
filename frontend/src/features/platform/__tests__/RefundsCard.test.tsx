@@ -58,7 +58,13 @@ describe("RefundsCard (W1 S4b)", () => {
     renderCard();
     expect(await screen.findByRole("link", { name: "Ink Soul" })).toHaveAttribute("href", "/platform/studios/s-1");
     expect(screen.getByText(/€154/)).toBeInTheDocument();
-    expect(screen.getByText(/Owed since 1 Nov 2026 · overdue: was due by 15 Nov 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Cancellation · Owed since 1 Nov 2026 · overdue: was due by 15 Nov 2026/)).toBeInTheDocument();
+  });
+
+  it("W1 S4c: a refund owed after an upgrade says so", async () => {
+    toPay = { items: [{ ...OWED, rule: "UpgradeUnusedDays", amount: 7.33 }], totalCount: 1 };
+    renderCard();
+    expect(await screen.findByText(/Upgrade, unused days · Owed since 1 Nov 2026/)).toBeInTheDocument();
   });
 
   it("Mark as paid needs the transfer reference, sends it trimmed, and the row leaves To pay", async () => {

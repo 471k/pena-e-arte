@@ -27,9 +27,11 @@ import {
   useKeepSubscriptionMutation,
   useStartPokCardUpdateMutation,
   useRetryPokPaymentMutation,
+  useCreatePokCheckoutMutation,
   billingApi,
 } from "../billingApi";
-import { markPokCardUpdateStarted } from "../pokCardUpdate";
+import { markPokCardUpdateStarted, clearPokCardUpdateFlag } from "../pokCardUpdate";
+import { PokChangePlanDialog } from "./PokChangePlanDialog";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { formatPokRetryDate } from "@/shared/utils/pokRetryDate";
 import { refundOwedSentence } from "@/features/billing/refundOwed";
@@ -224,9 +226,11 @@ interface PokCardActionsProps {
   pastDue:           boolean;
   cancelAtPeriodEnd: boolean;
   onCancel:          () => void;
+  // W1 S4c: open the plan change (not while past due or ending).
+  onChangePlan:      () => void;
 }
 
-function PokCardActions({ pastDue, cancelAtPeriodEnd, onCancel }: PokCardActionsProps) {
+function PokCardActions({ pastDue, cancelAtPeriodEnd, onCancel, onChangePlan }: PokCardActionsProps) {
   const [startCardUpdate, { isLoading: openingCardPage }] = useStartPokCardUpdateMutation();
   const [retryPayment, { isLoading: retrying }] = useRetryPokPaymentMutation();
   const [confirmRetry, setConfirmRetry] = useState(false);
@@ -287,6 +291,12 @@ function PokCardActions({ pastDue, cancelAtPeriodEnd, onCancel }: PokCardActions
           Update card
           {!openingCardPage && <ExternalLink className="h-3 w-3 opacity-40" />}
         </Button>
+        {!pastDue && !cancelAtPeriodEnd && (
+          <Button size="sm" className="gap-1.5" disabled={busy} onClick={onChangePlan}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Change plan
+          </Button>
+        )}
         {pastDue && (
           <Button size="sm" variant="outline" className="gap-1.5" disabled={busy} onClick={() => setConfirmRetry(true)}>
             {retrying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
@@ -478,6 +488,20 @@ export function BillingPage() {
   const [cancelPlanChange, { isLoading: cancellingChange }] = useCancelPlanChangeMutation();
   const [keepSubscription, { isLoading: keepingSubscription }] = useKeepSubscriptionMutation();
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [pokChangeOpen, setPokChangeOpen] = useState(false);
+  const [createPokCheckout, { isLoading: confirmingPending }] = useCreatePokCheckoutMutation();
+
+  // W1 S4c: after a scheduled POK change the studio is on Free with the new plan kept as pending; the owner confirms it
+  // with a card on a new POK checkout (POK can't move a card subscription to another plan by itself).
+  async function handleConfirmPendingPlan(planId: string, billingInterval: "Monthly" | "Yearly") {
+    try {
+      const { confirmUrl } = await createPokCheckout({ planId, billingInterval }).unwrap();
+      clearPokCardUpdateFlag();
+      window.location.href = confirmUrl;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Could not start the card payment. Please try again."));
+    }
+  }
 
   async function handleKeepSubscription() {
     try {
@@ -691,7 +715,9 @@ export function BillingPage() {
                 {!isFreePlan && (
                   <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
                     <Calendar className="h-3.5 w-3.5 shrink-0" />
-                    {sub.cancelAtPeriodEnd
+                    {sub.cancelAtPeriodEnd && isPokBilled && sub.pendingPlanId
+                      ? <span>Changes to {pendingPlanName(sub, plans ?? []) ?? "another plan"} on {formatDate(sub.currentPeriodEnd)}</span>
+                      : sub.cancelAtPeriodEnd
                       ? <span className="text-warning-text dark:text-amber-400">Cancels on {formatDate(sub.currentPeriodEnd)}</span>
                       : isPokBilled
                         ? <span>Renews on {formatDate(sub.currentPeriodEnd)}</span>
@@ -756,6 +782,17 @@ export function BillingPage() {
                 pastDue={sub.status === "PastDue"}
                 cancelAtPeriodEnd={sub.cancelAtPeriodEnd}
                 onCancel={() => setCancelDialogOpen(true)}
+                onChangePlan={() => setPokChangeOpen(true)}
+              />
+            )}
+            {isPokBilled && (
+              <PokChangePlanDialog
+                open={pokChangeOpen}
+                onOpenChange={setPokChangeOpen}
+                plans={plans ?? []}
+                currentPlanId={sub.planId}
+                currentInterval={sub.billingInterval === "Yearly" ? "Yearly" : "Monthly"}
+                currentPlanName={currentPlan?.name ?? "your current plan"}
               />
             )}
 
@@ -809,7 +846,7 @@ export function BillingPage() {
 
         {/* W1 S3/S4a: cancelled on POK (in the app or POK's email link). The plan runs to the period end, then Free.
             No "Keep my plan": POK has no undo, so the owner chooses a plan again after the end date. */}
-        {sub.status === "Active" && sub.cancelAtPeriodEnd && isPokBilled && (
+        {sub.status === "Active" && sub.cancelAtPeriodEnd && isPokBilled && !sub.pendingPlanId && (
           <Card className="border-amber-500/20" data-testid="pok-cancelling">
             <CardContent className="p-5 space-y-2">
               <p className="text-sm font-medium flex items-center gap-2 text-warning-text dark:text-amber-400">
@@ -863,8 +900,47 @@ export function BillingPage() {
         {/* Plan usage — current vs. cap across all five dimensions */}
         {usage && <PlanUsagePanel usage={usage} />}
 
+        {/* W1 S4c: a POK change scheduled for the period end. No "Keep current plan": POK can't undo it. */}
+        {sub.pendingPlanId && isPokBilled && (
+          <Card data-testid="pok-change-scheduled">
+            <CardContent className="p-5 space-y-2">
+              <p className="text-sm font-medium flex items-center gap-2">
+                <CalendarClock className="h-4 w-4" />
+                Scheduled plan change
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Your plan changes to{" "}
+                <span className="font-medium text-foreground">{pendingPlanName(sub, plans ?? []) ?? "another plan"}</span>{" "}
+                on {formatDate(sub.currentPeriodEnd)}. You keep your current plan until then. That day your studio moves
+                to the Free plan until you confirm the new plan with your card; we email you a week before, the day
+                before and on the day. A scheduled change can't be undone.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* W1 S4c: the scheduled change came due: Free now, the new plan waits for the owner's card. */}
+        {sub.pendingPlanId && !isPokBilled && sub.billingProvider === "Pok" && isFreePlan && sub.status === "Active" && (
+          <Card className="border-primary/30" data-testid="pok-plan-ready">
+            <CardContent className="p-5 space-y-3">
+              <p className="text-sm font-medium flex items-center gap-2">
+                <CalendarClock className="h-4 w-4" />
+                Your {pendingPlanName(sub, plans ?? []) ?? "new"} plan is ready
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Your studio is on the Free plan until you confirm it with your card on POK's secure page.
+              </p>
+              <Button size="sm" className="w-full gap-1.5" disabled={confirmingPending}
+                      onClick={() => void handleConfirmPendingPlan(sub.pendingPlanId!, sub.pendingBillingInterval ?? "Monthly")}>
+                {confirmingPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
+                Confirm with your card
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Scheduled plan change (downgrade at period end) */}
-        {sub.pendingPlanId && (
+        {sub.pendingPlanId && !isPokBilled && !(sub.billingProvider === "Pok" && isFreePlan && sub.status === "Active") && (
           <Card>
             <CardContent className="p-5 space-y-3">
               <p className="text-sm font-medium flex items-center gap-2">

@@ -106,7 +106,8 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     expect(screen.getByText(/paid by card/i)).toBeInTheDocument();
     expect(screen.getByText(/renews on/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /cancel plan/i })).toBeEnabled(); // W1 S4a: cancelled in the app now
-    for (const name of [/manage billing/i, /change plan/i, /retry payment/i, /switch to card billing/i, /upgrade|subscribe|reactivate/i]) {
+    expect(screen.getByRole("button", { name: /change plan/i })).toBeEnabled(); // W1 S4c: changed in the app now
+    for (const name of [/manage billing/i, /retry payment/i, /switch to card billing/i, /upgrade|subscribe|reactivate/i]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     expect(screen.queryByText(/cash-billed subscription/i)).not.toBeInTheDocument();
