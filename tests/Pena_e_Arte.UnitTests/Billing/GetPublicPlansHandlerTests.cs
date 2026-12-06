@@ -21,11 +21,13 @@ public class GetPublicPlansHandlerTests
     private readonly CapturingLogger<GetPublicPlansHandler> _logger = new();
 
     // Stripe mode by default: the pre-W2 behaviour, unchanged.
-    private GetPublicPlansHandler CreateSut() =>
-        new(_db, PokTestSettings.Pok(null, BillingProvider.Stripe), _logger);
+    private GetPublicPlansHandler CreateSut(ILaunchOffer? offer = null) =>
+        new(_db, PokTestSettings.Pok(null, BillingProvider.Stripe), offer ?? LaunchOfferTestData.Off,
+            new FixedTimeProvider(PokCheckoutTestData.Now), _logger);
 
-    private GetPublicPlansHandler PokSut(string? merchant = Merchant) =>
-        new(_db, PokTestSettings.Pok(merchant), _logger);
+    private GetPublicPlansHandler PokSut(string? merchant = Merchant, ILaunchOffer? offer = null) =>
+        new(_db, PokTestSettings.Pok(merchant), offer ?? LaunchOfferTestData.Off,
+            new FixedTimeProvider(PokCheckoutTestData.Now), _logger);
 
     [Fact]
     public async Task Handle_NoPlans_ReturnsEmptyList()
@@ -231,6 +233,87 @@ public class GetPublicPlansHandlerTests
         _logger.Entries.Should().Contain(e => e.Level == LogLevel.Warning);
     }
 
+    // ── W1 S5a: the launch offer ──
+
+    private void SeedOfferRows(string merchant, string currency = "ALL", Guid? onlyPlan = null)
+    {
+        foreach (PokPlanDefinition d in PokPlanCatalog.All.Where(d => d.IsLaunchOffer && d.Currency == currency
+                     && (onlyPlan is null || d.PlanId == onlyPlan)))
+        {
+            PokSubscriptionPlan row = PokRow(merchant, d.PlanId, d.Interval, d.Currency, d.Amount);
+            row.IsLaunchOffer = true;
+            _db.PokSubscriptionPlans.Add(row);
+        }
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task Pok_OfferOpen_EachTierWithOfferRowsCarriesTheOffer_PricesStayStandard()
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
+        SeedOfferRows(Merchant);
+        SeedOfferRows(Merchant, "EUR");
+        DateTime end = PokCheckoutTestData.UtcNow.AddDays(9);
+
+        List<PublicPlanResponse> result = await PokSut(offer: LaunchOfferTestData.EndingAt(end)).Handle(new GetPublicPlansQuery(), default);
+
+        PublicPlanResponse solo = result.Single(p => p.Name == "Solo");
+        solo.Prices.Select(pp => pp.Price).Should().Equal(2000m, 20000m);
+        solo.Offer.Should().NotBeNull();
+        solo.Offer!.PercentOff.Should().Be(80);
+        solo.Offer.EndsAtUtc.Should().Be(end);
+        solo.Offer.Prices.Select(pp => (pp.Interval, pp.Price)).Should().Equal(("Monthly", 400m), ("Yearly", 4000m));
+        result.Single(p => p.Name == "Studio Plus").Offer!.Prices.Select(pp => pp.Price).Should().Equal(1800m, 18000m);
+        result.Single(p => p.Name == "Free").Offer.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Pok_OfferOff_OrEnded_OrTierWithoutOfferRows_HasNoOffer()
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: false, includeFounding: false);
+        SeedOfferRows(Merchant, onlyPlan: PokPlanCatalog.SoloPlanId);
+
+        List<PublicPlanResponse> off = await PokSut().Handle(new GetPublicPlansQuery(), default);
+        List<PublicPlanResponse> ended = await PokSut(offer: LaunchOfferTestData.EndingAt(PokCheckoutTestData.UtcNow))
+            .Handle(new GetPublicPlansQuery(), default);
+        List<PublicPlanResponse> open = await PokSut(offer: LaunchOfferTestData.EndingAt(PokCheckoutTestData.UtcNow.AddDays(1)))
+            .Handle(new GetPublicPlansQuery(), default);
+
+        off.Should().OnlyContain(p => p.Offer == null);
+        ended.Should().OnlyContain(p => p.Offer == null, because: "the offer closes at its end instant");
+        open.Single(p => p.Name == "Solo").Offer.Should().NotBeNull();
+        open.Where(p => p.Name != "Solo").Should().OnlyContain(p => p.Offer == null);
+        // Offer rows never leak into the standard prices, offer or not.
+        off.Concat(open).SelectMany(p => p.Prices).Should().NotContain(pp => pp.Price == 400m || pp.Price == 4000m);
+    }
+
+    [Fact]
+    public async Task Pok_OfferRowsAlone_NeverListATier()
+    {
+        await SeedW2CatalogueAsync();
+        SeedOfferRows(Merchant);
+
+        List<PublicPlanResponse> result = await PokSut(offer: LaunchOfferTestData.EndingAt(PokCheckoutTestData.UtcNow.AddDays(1)))
+            .Handle(new GetPublicPlansQuery(), default);
+
+        result.Select(p => p.Name).Should().Equal("Free");
+    }
+
+    [Fact]
+    public async Task StripeMode_NeverCarriesAnOffer()
+    {
+        await SeedW2CatalogueAsync();
+        SeedOfferRows(Merchant);
+
+        List<PublicPlanResponse> result = await CreateSut(LaunchOfferTestData.EndingAt(PokCheckoutTestData.UtcNow.AddDays(1)))
+            .Handle(new GetPublicPlansQuery(), default);
+
+        result.Should().OnlyContain(p => p.Offer == null);
+    }
+
     [Fact]
     public async Task Pok_PricesNeverMixPlanPriceAndPokAmounts()
     {
@@ -337,7 +420,7 @@ public class GetPublicPlansHandlerTests
     // (or by the next SaveChangesAsync), amounts scaled by allMultiplier so another merchant's rows are recognisable.
     private void SeedPokCatalogue(string merchant, bool includeEur, bool includeFounding, decimal allMultiplier = 1m)
     {
-        foreach (PokPlanDefinition d in PokPlanCatalog.All.Where(d => !d.IsFounding && (d.Currency == "ALL" || includeEur)))
+        foreach (PokPlanDefinition d in PokPlanCatalog.All.Where(d => !d.IsFounding && !d.IsLaunchOffer && (d.Currency == "ALL" || includeEur)))
             _db.PokSubscriptionPlans.Add(PokRow(merchant, d.PlanId, d.Interval, d.Currency,
                 d.Currency == "ALL" ? d.Amount * allMultiplier : d.Amount));
         if (includeFounding)

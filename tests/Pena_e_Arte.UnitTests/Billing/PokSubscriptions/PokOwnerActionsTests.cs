@@ -192,6 +192,37 @@ public class PokOwnerActionsTests
         response.PastDueSince.Should().Be(status == SubscriptionStatus.PastDue ? UtcNow.AddDays(-1) : null);
     }
 
+    // W1 S5a: the billing card shows what the studio is actually charged (an offer subscriber keeps the offer price
+    // after the offer ends), so the read carries the billed amount; never for a studio not billed on POK.
+    [Fact]
+    public async Task The_read_carries_the_billed_POK_amount_only_while_billed_on_POK()
+    {
+        // An offer subscriber: billed 4.40 on the Solo EUR offer row (BilledBy compares the billed amount to that row's).
+        PokSubscriptionPlan offer = PlanRow(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "EUR", 4.40m, "pokplan-solo-eur-m-offer");
+        offer.IsLaunchOffer = true;
+        _bed.SeedBilled(s => { s.PokSubscriptionPlanId = offer.Id; s.BilledUnitAmount = 4.40m; });
+        _bed.Db.PokSubscriptionPlans.Add(offer);
+        await _bed.Db.SaveChangesAsync();
+        AsOwner();
+
+        SubscriptionResponse response = await Read();
+
+        response.PokBilledAmount.Should().Be(4.40m);
+        response.PokBilledCurrency.Should().Be("EUR");
+    }
+
+    [Fact]
+    public async Task A_checkout_that_never_activated_has_no_billed_amount()
+    {
+        _bed.SeedCheckoutOnly();
+        AsOwner();
+
+        SubscriptionResponse response = await Read();
+
+        response.PokBilledAmount.Should().BeNull();
+        response.PokBilledCurrency.Should().BeNull();
+    }
+
     [Fact]
     public async Task A_late_renewal_still_reads_active_not_pending()
     {

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Billing;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Contracts.Responses.Public;
@@ -18,10 +19,17 @@ namespace Pena_e_Arte.Application.Public.Queries;
 /// Free is always shown at 0. The limits and feature flags always come from <see cref="Plan"/>.
 /// <see cref="PublicPlanResponse.TrialEndsOnFree"/> is true on every plan exactly when billing runs on POK: the same
 /// switch that sends a lapsed trial to Free (R14); on Stripe it lapses into the grace period instead.
+/// <see cref="PublicPlanResponse.Offer"/> (W1 S5a, contracts §2) is set only in POK mode, while the launch offer is open,
+/// on a tier with an active lek offer plan: the price checkout would charge. <c>Prices</c> stay the standard plans.
 /// </summary>
 public record GetPublicPlansQuery : IRequest<List<PublicPlanResponse>>;
 
-public class GetPublicPlansHandler(IAppDbContext db, IBillingProviderSettings billing, ILogger<GetPublicPlansHandler> logger)
+public class GetPublicPlansHandler(
+    IAppDbContext db,
+    IBillingProviderSettings billing,
+    ILaunchOffer launchOffer,
+    TimeProvider clock,
+    ILogger<GetPublicPlansHandler> logger)
     : IRequestHandler<GetPublicPlansQuery, List<PublicPlanResponse>>
 {
     /// <summary>The currency of the public catalogue in POK mode (D5): Albanian lek.</summary>
@@ -67,12 +75,15 @@ public class GetPublicPlansHandler(IAppDbContext db, IBillingProviderSettings bi
     private async Task<List<PublicPlanResponse>> PokResponsesAsync(List<Plan> plans, bool trialEndsOnFree, CancellationToken ct)
     {
         // PokSubscriptionPlan is platform catalogue too (no tenant filter), the same read GetOwnerPlansQuery does,
-        // narrowed to lek (D5) and never a founding plan (D4).
-        List<PokSubscriptionPlan> pokPlans = billing.ActiveMerchantId is not { } merchant
+        // narrowed to lek (D5) and never a founding plan (D4). Standard and launch-offer rows are split below (W1 S5a).
+        List<PokSubscriptionPlan> lekPlans = billing.ActiveMerchantId is not { } merchant
             ? []
             : await db.PokSubscriptionPlans.AsNoTracking()
                 .Where(p => p.PokMerchantId == merchant && p.IsActive && !p.IsFounding && p.Currency == PokCatalogueCurrency)
                 .ToListAsync(ct);
+        List<PokSubscriptionPlan> pokPlans = lekPlans.Where(p => !p.IsLaunchOffer).ToList();
+        DateTime? offerEndsAtUtc = launchOffer.IsOpen(clock.GetUtcNow().UtcDateTime) ? launchOffer.EndsAtUtc : null;
+        List<PokSubscriptionPlan> offerPlans = offerEndsAtUtc is null ? [] : lekPlans.Where(p => p.IsLaunchOffer).ToList();
 
         List<PublicPlanResponse> responses = [];
         List<Guid> leftOut = [];
@@ -85,19 +96,19 @@ public class GetPublicPlansHandler(IAppDbContext db, IBillingProviderSettings bi
                 continue;
             }
 
-            // One price per interval; if a duplicate row ever exists, the oldest wins (the one provisioned first).
-            List<PublicPlanPriceResponse> prices = pokPlans
-                .Where(p => p.PlanId == plan.Id)
-                .OrderBy(p => p.CreatedAt)
-                .GroupBy(p => p.BillingInterval)
-                .OrderBy(g => g.Key)
-                .Select(g => new PublicPlanPriceResponse(g.Key.ToString(), g.First().Amount))
-                .ToList();
+            List<PublicPlanPriceResponse> prices = PricesFor(pokPlans, plan.Id);
 
             if (prices.Count == 0)
+            {
                 leftOut.Add(plan.Id); // the page never shows a price checkout can't charge
-            else
-                responses.Add(ToResponse(plan, PokCatalogueCurrency, prices, trialEndsOnFree));
+                continue;
+            }
+
+            List<PublicPlanPriceResponse> offerPrices = PricesFor(offerPlans, plan.Id);
+            PublicPlanOfferResponse? offer = offerEndsAtUtc is { } endsAtUtc && offerPrices.Count > 0
+                ? new PublicPlanOfferResponse(launchOffer.PercentOff, endsAtUtc, offerPrices)
+                : null;
+            responses.Add(ToResponse(plan, PokCatalogueCurrency, prices, trialEndsOnFree) with { Offer = offer });
         }
 
         if (leftOut.Count > 0)
@@ -110,6 +121,16 @@ public class GetPublicPlansHandler(IAppDbContext db, IBillingProviderSettings bi
 
         return responses;
     }
+
+    /// <summary>One price per interval; if a duplicate row ever exists, the oldest wins (the one provisioned first).</summary>
+    private static List<PublicPlanPriceResponse> PricesFor(List<PokSubscriptionPlan> rows, Guid planId) =>
+        rows
+            .Where(p => p.PlanId == planId)
+            .OrderBy(p => p.CreatedAt)
+            .GroupBy(p => p.BillingInterval)
+            .OrderBy(g => g.Key)
+            .Select(g => new PublicPlanPriceResponse(g.Key.ToString(), g.First().Amount))
+            .ToList();
 
     /// <summary>Free = every active price is 0 (the prompt's rule; not keyed on the display name).</summary>
     private static bool IsFree(Plan plan) => plan.Prices.Where(pp => pp.IsActive).All(pp => pp.Price == 0m);

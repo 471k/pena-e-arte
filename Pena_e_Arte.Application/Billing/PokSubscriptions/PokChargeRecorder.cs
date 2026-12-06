@@ -90,8 +90,9 @@ public static class PokChargeRecorder
     public static string ChargeKey(PokEventCharge charge, PokSubscriptionEvent stored) =>
         string.IsNullOrWhiteSpace(charge.Id) ? "evt:" + stored.EventId : charge.Id;
 
-    /// <summary>Yearly charges only: the matching monthly, non-founding POK price (same plan, currency and merchant), for the
-    /// yearly refund calculator. Null for monthly charges or when that row doesn't exist.</summary>
+    /// <summary>Yearly charges only: the matching monthly, non-founding POK price (same plan, currency and merchant, and the
+    /// same kind: an offer yearly charge is measured against the offer's monthly price, R2, Phi 6 Dec, Terms §8 "monthly
+    /// price at purchase"), for the yearly refund calculator. Null for monthly charges or when that row doesn't exist.</summary>
     private static async Task<decimal?> MonthlyReferencePriceAsync(IAppDbContext db, PokSubscriptionPlan? plan, CancellationToken ct)
     {
         if (plan is not { BillingInterval: BillingInterval.Yearly })
@@ -99,7 +100,7 @@ public static class PokChargeRecorder
 
         return await db.PokSubscriptionPlans.AsNoTracking()
             .Where(p => p.PlanId == plan.PlanId && p.Currency == plan.Currency && p.PokMerchantId == plan.PokMerchantId
-                && p.BillingInterval == BillingInterval.Monthly && !p.IsFounding)
+                && p.BillingInterval == BillingInterval.Monthly && !p.IsFounding && p.IsLaunchOffer == plan.IsLaunchOffer)
             .OrderByDescending(p => p.IsActive).ThenByDescending(p => p.CreatedAt)
             .Select(p => (decimal?)p.Amount)
             .FirstOrDefaultAsync(ct);

@@ -232,6 +232,8 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<Application.Billing.PokSubscriptions.PokSubscriptionSync>();
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section));
         services.AddSingleton<IBillingProviderSettings, BillingProviderSettings>();
+        // W1 S5a: the launch offer, off unless LaunchOffer:EndsAtUtc is set (runbook step 7.4, Phi's go).
+        services.AddLaunchOffer(configuration);
         services.AddScoped<IStripeBillingService, StripeBillingService>();
         services.AddScoped<IStripeDiscountService, StripeDiscountService>();
         services.AddScoped<IReferralRewardService, ReferralRewardService>();

@@ -21,6 +21,10 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// <para>Refusals, in order: not a paid plan; studio currency not ALL or EUR (ruling B); a live Stripe subscription
 /// (use change plan); a paid period still running (an activated POK subscription: change plan; cash: it would pay
 /// twice for the overlap); the plan not provisioned on the active merchant. Founding plans are never offered here (ruling D: eligibility is S5).</para>
+/// <para>W1 S5a: while the launch offer is open (<see cref="ILaunchOffer"/>) and an active offer row exists for the plan,
+/// interval and currency on the active merchant, that row is sold (the price the subscribe page shows); otherwise the
+/// standard row. A missing standard row never falls back to an offer row. A pending offer checkout left open past the
+/// end is replaced by a standard one (<see cref="ResolveExistingCheckoutAsync"/> reuses only the same row).</para>
 /// <para>At most one live checkout per studio: a still-pending one for the same plan is reused; a pending one for
 /// another plan is cancelled first (and if POK won't cancel it, the new checkout is refused); an expired or
 /// canceled one is replaced. A stored subscription POK already reports active (paid, confirmation in flight) is
@@ -45,12 +49,19 @@ public class CreatePokSubscriptionCheckoutHandler(
     ICurrentTenant tenant,
     IPokSubscriptionClient pok,
     IBillingProviderSettings settings,
+    ILaunchOffer launchOffer,
     TimeProvider clock,
     ILogger<CreatePokSubscriptionCheckoutHandler> logger)
     : IRequestHandler<CreatePokSubscriptionCheckoutCommand, PokCheckoutResponse>
 {
     /// <summary>How long POK keeps the checkout link (and the pending subscription) usable.</summary>
     public const int CheckoutExpiresAfterMinutes = 30;
+
+    /// <summary>The <c>PlanKind</c> log value for a standard plan row (W1 S5a).</summary>
+    public const string PlanKindStandard = "standard";
+
+    /// <summary>The <c>PlanKind</c> log value for a launch-offer plan row (W1 S5a).</summary>
+    public const string PlanKindLaunchOffer = "launch_offer";
 
     public async Task<PokCheckoutResponse> Handle(CreatePokSubscriptionCheckoutCommand command, CancellationToken ct)
     {
@@ -94,11 +105,19 @@ public class CreatePokSubscriptionCheckoutHandler(
                 ? "Your studio already has a card subscription. Use change plan instead."
                 : $"Your paid period runs until {subscription.CurrentPeriodEnd:d MMM yyyy}. You can switch to card payment from that date.");
 
-        // 5. The plan must be provisioned on the active merchant (never a founding plan here).
-        PokSubscriptionPlan plan = await db.PokSubscriptionPlans.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.PokMerchantId == merchant && p.PlanId == planId && p.BillingInterval == interval
-                && p.Currency == currency && !p.IsFounding && p.IsActive, ct)
+        // 5. The plan must be provisioned on the active merchant (never a founding plan here). W1 S5a: the launch-offer
+        // row while the offer is open and one exists, else the standard row; never an offer row for a missing standard
+        // one. The oldest row wins if a duplicate ever exists (the one provisioned first, as the public plans read it).
+        List<PokSubscriptionPlan> candidates = await db.PokSubscriptionPlans.AsNoTracking()
+            .Where(p => p.PokMerchantId == merchant && p.PlanId == planId && p.BillingInterval == interval
+                && p.Currency == currency && !p.IsFounding && p.IsActive)
+            .OrderBy(p => p.CreatedAt)
+            .ToListAsync(ct);
+        PokSubscriptionPlan? offerPlan = launchOffer.IsOpen(now) ? candidates.FirstOrDefault(p => p.IsLaunchOffer) : null;
+        PokSubscriptionPlan plan = offerPlan
+            ?? candidates.FirstOrDefault(p => !p.IsLaunchOffer)
             ?? throw new BusinessRuleViolationException("This plan isn't available yet. Please try again later or contact us.");
+        string planKind = plan.IsLaunchOffer ? PlanKindLaunchOffer : PlanKindStandard;
 
         string? reusable = await ResolveExistingCheckoutAsync(subscription, plan, ct);
         if (reusable is not null)
@@ -114,8 +133,9 @@ public class CreatePokSubscriptionCheckoutHandler(
         subscription.PokMerchantId = merchant;
         await db.SaveChangesAsync(ct);
 
-        logger.LogInformation("POK checkout started for studio {StudioId}, subscription {SubscriptionId}, POK subscription {PokSubscriptionPrefix}",
-            subscription.StudioId, subscription.Id, PokIds.Prefix(created.Id));
+        logger.LogInformation(
+            "POK checkout started for studio {StudioId}, subscription {SubscriptionId}, POK subscription {PokSubscriptionPrefix}, plan kind {PlanKind}",
+            subscription.StudioId, subscription.Id, PokIds.Prefix(created.Id), planKind);
         return new PokCheckoutResponse(created.ConfirmUrl);
     }
 

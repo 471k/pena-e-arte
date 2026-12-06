@@ -37,6 +37,7 @@ using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Infrastructure.Services.Pok;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
@@ -57,6 +58,8 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
     private readonly string _merchant = $"merchant-{Guid.NewGuid():N}"[..20];
     private readonly IPokSubscriptionClient _pok = Substitute.For<IPokSubscriptionClient>();
     private readonly ISecretsProvider _secrets = Substitute.For<ISecretsProvider>();
+    // W1 S5a: LaunchOffer:EndsAtUtc as the host sees it; null (the deployed default) means no offer.
+    private string? _launchOfferEndsAtUtc;
 
     [Fact]
     public async Task An_owner_cannot_provision_POK_plans()
@@ -72,7 +75,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task An_admin_provisions_the_12_plans_and_the_run_is_audited()
+    public async Task An_admin_provisions_the_24_plans_and_the_run_is_audited()
     {
         _pok.GetDunningPolicyAsync(_merchant, Arg.Any<CancellationToken>())
             .Returns(new PokDunningPolicy("TattooOS default", [1, 3, 7], "unpaid", true));
@@ -88,15 +91,17 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         string raw = await response.Content.ReadAsStringAsync();
         response.StatusCode.Should().Be(HttpStatusCode.OK, raw);
         PokProvisionResultResponse? result = await response.Content.ReadFromJsonAsync<PokProvisionResultResponse>();
-        result!.Created.Should().Be(12); // W2: founding plans dropped
+        result!.Created.Should().Be(24); // W2: founding plans dropped; W1 S5a: + 12 launch offer
         raw.Should().NotContain(_merchant, "the merchant id appears by prefix only");
 
         HttpResponseMessage overview = await Send(client, HttpMethod.Get, "/api/v1/platform/pok/plans", admin);
         PokPlansOverviewResponse? panel = await overview.Content.ReadFromJsonAsync<PokPlansOverviewResponse>();
-        panel!.Plans.Should().HaveCount(12).And.OnlyContain(p => p.State == "Provisioned");
+        panel!.Plans.Should().HaveCount(24).And.OnlyContain(p => p.State == "Provisioned");
+        panel.Plans.Count(p => p.IsLaunchOffer).Should().Be(12);
 
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
-        (await ctx.PokSubscriptionPlans.CountAsync(p => p.PokMerchantId == _merchant)).Should().Be(12);
+        (await ctx.PokSubscriptionPlans.CountAsync(p => p.PokMerchantId == _merchant)).Should().Be(24);
+        (await ctx.PokSubscriptionPlans.CountAsync(p => p.PokMerchantId == _merchant && p.IsLaunchOffer)).Should().Be(12);
         (await ctx.AuditLogEntries.AnyAsync(a => a.Action == "Platform.PokPlansProvisioned")).Should().BeTrue();
     }
 
@@ -123,6 +128,48 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         sub.PokMerchantId.Should().Be(_merchant);
         sub.PokSubscriptionPlanId.Should().Be(plan.Id);
         sub.Status.Should().Be(SubscriptionStatus.Trialing);
+    }
+
+    // W1 S5a, on real MySQL (the new column and lookup index): while the offer is open, checkout sells the offer row
+    // and stores it on the subscription; the standard row stays for after the offer.
+    [Fact]
+    public async Task While_the_launch_offer_is_open_checkout_sells_the_offer_plan()
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, PokSubscriptionPlan standard) = await SeedStudioAsync("ALL");
+        PokSubscriptionPlan offer;
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            offer = new PokSubscriptionPlan
+            {
+                PlanId = PokPlanCatalog.SoloPlanId,
+                BillingInterval = BillingInterval.Monthly,
+                Currency = "ALL",
+                Amount = 400m,
+                IsLaunchOffer = true,
+                PokMerchantId = _merchant,
+                PokPlanId = $"pokplan-{Guid.NewGuid():N}",
+                WebhookSecretPath = "platform/pok-merchants/x/plans/z",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            };
+            seed.PokSubscriptionPlans.Add(offer);
+            await seed.SaveChangesAsync();
+        }
+        _launchOfferEndsAtUtc = DateTime.UtcNow.AddDays(5).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+        _pok.CreateSubscriptionAsync(_merchant, offer.PokPlanId, studioId.ToString(), 30, Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-int-offer", "pending", "https://checkout.example.test/c/offer"));
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/pok-checkout",
+            BuildToken(studioId, "owner"), new CreatePokCheckoutRequest(PokPlanCatalog.SoloPlanId, "Monthly"));
+
+        string raw = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.OK, raw);
+        await _pok.DidNotReceive().CreateSubscriptionAsync(_merchant, standard.PokPlanId, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await using AppDbContext ctx = fixture.CreateDbContext(studioId);
+        (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId)).PokSubscriptionPlanId.Should().Be(offer.Id);
     }
 
     [Fact]
@@ -473,6 +520,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
                     services.AddSingleton(_secrets);
                     services.AddSingleton(Settings());
                     services.AddSingleton(TimeProvider.System);
+                    services.AddSingleton<ILaunchOffer>(new LaunchOffer(Options.Create(new LaunchOfferSettings { EndsAtUtc = _launchOfferEndsAtUtc })));
                     services.AddSingleton(Substitute.For<IJobScheduler>());
                     services.AddSingleton(Substitute.For<INotificationService>());
                     services.AddScoped<PokSubscriptionSync>();
