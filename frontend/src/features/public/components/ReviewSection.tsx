@@ -32,7 +32,7 @@ function OwnerReplyForm({ reviewId }: { reviewId: string }) {
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="text-xs text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 transition-colors
+        className="text-xs text-link hover:text-foreground transition-colors
                    underline underline-offset-2"
       >
         Reply
@@ -67,7 +67,7 @@ function OwnerReplyForm({ reviewId }: { reviewId: string }) {
           size="sm"
           onClick={handleSubmit}
           disabled={isLoading || text.trim().length === 0}
-          className="bg-violet-600 hover:bg-violet-700 text-white disabled:opacity-50"
+          className="bg-primary hover:bg-primary-hover text-primary-foreground disabled:opacity-50"
         >
           {isLoading ? "Posting…" : "Post reply"}
         </Button>
@@ -87,15 +87,15 @@ function ReviewCard({ review, canRespond }: { review: ReviewResponse; canRespond
   return (
     <div className="py-4 border-b last:border-b-0 space-y-2">
       <div className="flex items-start justify-between gap-2 flex-wrap">
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm font-medium">{review.authorName}</span>
+        <div className="min-w-0 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{review.authorName}</span>
             {review.isVerifiedBooking && (
               <span
                 className="inline-flex items-center gap-0.5
-                           text-[10px] font-medium text-violet-700 dark:text-violet-400
+                           text-[10px] font-medium text-link
                            px-1.5 py-0.5 rounded-full
-                           bg-violet-500/10 border border-violet-500/20"
+                           bg-primary/10 border border-primary/20"
                 title="This reviewer booked at this studio"
               >
                 <BadgeCheck className="h-2.5 w-2.5" aria-hidden="true" />
@@ -279,7 +279,7 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
         <p className="text-sm text-muted-foreground">
           Sign in to share your experience with this {target === "tattoo" ? "tattoo" : target}.
         </p>
-        <Button size="sm" asChild>
+        <Button size="sm" wrapLabel asChild>
           <Link to={`/login?redirect=${encodeURIComponent(returnUrl)}`}>
             Sign in to leave a review
           </Link>
@@ -362,7 +362,7 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
         onClick={handleSubmit}
         disabled={isSubmitting || rating === 0 || (needsAppointment && !selectedAppointmentId)}
         aria-label="Post review"
-        className="bg-violet-600 hover:bg-violet-700 text-white
+        className="bg-primary hover:bg-primary-hover text-primary-foreground
                    disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {isSubmitting ? "Posting…" : "Post Review"}
@@ -414,7 +414,7 @@ function ReviewList({
   return (
     <>
       {averageRating !== null && reviewCount > 0 && (
-        <div className="flex items-center gap-2 pb-3">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-3">
           <StarRating value={Math.round(averageRating)} size="sm" />
           <span className="text-sm font-semibold tabular-nums">
             {averageRating.toFixed(1)}

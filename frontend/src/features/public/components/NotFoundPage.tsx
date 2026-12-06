@@ -28,7 +28,7 @@ export function NotFoundPage({ homePath, homeLabel, showDiscover = false }: NotF
           The page you&apos;re looking for doesn&apos;t exist or has moved. Check the link, or carry on from here.
         </p>
         <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
-          <Button asChild className="bg-violet-600 hover:bg-violet-700 text-white">
+          <Button asChild className="bg-primary hover:bg-primary-hover text-primary-foreground">
             <Link to={homePath}>{homeLabel}</Link>
           </Button>
           {showDiscover && (

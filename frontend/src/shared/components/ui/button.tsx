@@ -9,7 +9,7 @@ import { cn } from "@/shared/utils/cn";
 // success are announced by the surface that caused them (LiveAnnouncement, the form's error summary, a toast).
 // `aria-disabled` is styled exactly like `disabled` because `loading` and `disabledReason` use it: both keep
 // the button focusable, which `disabled` would not.
-export const buttonVariants = cva(
+const buttonVariantsRaw = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:brightness-95 disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:brightness-100",
   {
     variants: {
@@ -48,6 +48,16 @@ export const buttonVariants = cva(
     },
   }
 );
+
+/**
+ * The variant classes, already merged with `cn()` (tailwind-merge). A later class wins over an earlier conflicting
+ * one, so `wrapLabel`'s `whitespace-normal` and `h-auto` really replace the base `whitespace-nowrap` and the size's
+ * height. Raw cva output keeps both, and Tailwind's own order then left `whitespace-nowrap` winning: a label that
+ * never wrapped wherever `buttonVariants()` was used without `cn()` (FU12, 6 Dec 2026).
+ */
+export function buttonVariants(props?: Parameters<typeof buttonVariantsRaw>[0]): string {
+  return cn(buttonVariantsRaw(props));
+}
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
