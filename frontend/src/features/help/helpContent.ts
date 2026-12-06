@@ -950,7 +950,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The \"+ Book Appointment\" button in the top right takes you straight to the Schedule to add a new appointment.",
       "On the Free plan, once more than 20 booking requests come in during a month, an amber note at the top shows the count with an Upgrade link. Every request came through: clients can still book.",
     ],
-    relatedArticleIds: ["owner-studio-setup", "owner-cash-confirm"],
+    relatedArticleIds: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary"],
   },
   {
     id: "owner-studio-setup",
@@ -1794,7 +1794,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Review sent notifications",
     route: "/notifications",
-    keywords: ["email log", "sms log", "delivery status", "notification preferences", "turn off notifications", "hold ended"],
+    keywords: ["email log", "sms log", "delivery status", "notification preferences", "turn off notifications", "hold ended", "monthly summary email"],
     summary: "A log of every email and SMS notification your studio has sent to clients, showing whether each one was sent successfully. \"Sent\" means our email or text provider accepted it; whether it reached the client isn't tracked.",
     steps: [
       "Go to Notifications to see the full log.",
@@ -1807,8 +1807,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "An email whose subject ends with \"(SMS allowance used)\" was sent in place of a text, because your plan's SMS for the month were used up.",
       "Choose which notifications are sent on the \"Notification preferences\" card in Studio Settings, under \"Notifications\": one switch per event and channel. A dash means that event isn't sent by that channel.",
       "\"Card deposit hold ended\" goes to you, not the client: an email (and a bell notification) when POK ends a deposit's hold before you charged it, so you can ask for the deposit again.",
+      "\"Monthly summary email\" goes to you on the 1st of each month: last month's deposits kept, bookings made while you were closed, and reminders sent. Turning it off leaves the summary in Reports.",
     ],
-    relatedArticleIds: ["owner-payments"],
+    relatedArticleIds: ["owner-payments", "owner-monthly-summary"],
   },
   {
     id: "owner-billing",
@@ -1923,8 +1924,32 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A period's dates are your studio's calendar days: \"1 to 30 November\" runs from midnight at the start of 1 November to midnight at the end of 30 November, studio time, including when the clocks change.",
       "Each row's amounts are in that payment's own currency and are never converted or added together. \"Retained Amount\" is the amount minus any refund.",
       "On a phone the chart labels every other month to keep the labels readable. Every month is still plotted: tap or hover a point to see its month and amount.",
+      "The \"Monthly summary\" card at the top of Reports shows deposits kept, bookings made while you were closed, and reminders sent, month by month. See \"Your monthly summary\".",
     ],
-    relatedArticleIds: ["owner-card-money-flow", "owner-payments"],
+    relatedArticleIds: ["owner-monthly-summary", "owner-card-money-flow", "owner-payments"],
+  },
+  {
+    id: "owner-monthly-summary",
+    roles: [Owner],
+    title: "Your monthly summary",
+    route: "/reports",
+    keywords: ["monthly summary", "monthly report", "monthly email", "deposits kept", "no-show", "after hours", "booked while closed", "reminders sent", "value"],
+    summary: "On the 1st of each month TattooOS records three numbers for the month before (deposits kept, bookings made while you were closed, and reminders sent) and emails them to you. They're also on the Reports page.",
+    steps: [
+      "On the 1st of each month, at 8:00 (Albania time), TattooOS records last month's numbers for your studio.",
+      "You get them by email if your studio had at least one appointment that month. A month with none has no email; the summary is still in Reports.",
+      "Go to Reports to see the \"Monthly summary\" card: one row per month, the last 12 months, newest first.",
+      "To stop the email, go to Studio Settings, \"Notifications\", and turn off \"Monthly summary email (to you)\". The summary in Reports stays.",
+    ],
+    tips: [
+      "Recorded numbers only, no estimates: each number counts things TattooOS recorded. Once a month is recorded it doesn't change, so the email and the app always agree.",
+      "Deposits kept: appointments in the month whose deposit you kept because the client didn't show up or cancelled late, and how much you kept. Counted by the appointment's date. Payments in another currency are left out and counted separately.",
+      "Booked while closed: bookings a client made themselves (signed in or as a guest) at a time your studio was closed, by your opening hours, in your studio's time zone. Closed days count. Bookings your team made don't. With no opening hours set, this stays at 0.",
+      "Reminders sent: appointment reminders and the reminders you scheduled that went out successfully, by text and by email. That includes emails sent instead of a text when your plan's texts for the month were used up.",
+      "The month follows your studio's time zone: a booking made at 00:30 on the 1st, studio time, belongs to the new month.",
+      "No client names are in the email, only the three numbers and your studio's name.",
+    ],
+    relatedArticleIds: ["owner-reports", "owner-notifications", "owner-dashboard"],
   },
   {
     id: "owner-campaigns",
@@ -2441,7 +2466,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "The receipts on the admin pages link here, filtered to that action (and to the studio, when there is one).",
-      "Times are in UTC. The From and To dates are whole UTC days, both included, so To = 14 Nov covers all of 14 Nov.", "The filters and the page are in the page's address, so reloading, going back, or sending the link to another admin opens the same view. Only ids, dates and the named choices go in the address, never a name.", "Entries never store names, emails, or free text — only IDs, roles, and structural values, so this log is safe to reference without exposing personal data. The studio's name and a staff actor's name are looked up when you view the log, so they show the current name: someone renamed since appears under their new name. A client is never named here, only \"Client\" and an id. The name is the first name on the person's account, so \"No name on file\" means the account has none.", "An impersonation session's own actions show as actor role \"admin-impersonating\" — distinguishable from a normal admin action even though the actor id is the same real admin.", "Running a Data maintenance backfill on the Subscriptions page is recorded here too, as a platform-wide entry (target \"Platform\") named Platform.BilledAmountsBackfilled or Platform.RevenueLedgerBackfilled.", "Changing a feedback report's status or internal note is recorded as Feedback.StatusUpdated under that report's studio. The details say whether the internal note changed, never what it says. A deleted plan's entry keeps the plan's name, since the plan itself is gone."],
+      "Times are in UTC. The From and To dates are whole UTC days, both included, so To = 14 Nov covers all of 14 Nov.", "The filters and the page are in the page's address, so reloading, going back, or sending the link to another admin opens the same view. Only ids, dates and the named choices go in the address, never a name.", "Entries never store names, emails, or free text — only IDs, roles, and structural values, so this log is safe to reference without exposing personal data. The studio's name and a staff actor's name are looked up when you view the log, so they show the current name: someone renamed since appears under their new name. A client is never named here, only \"Client\" and an id. The name is the first name on the person's account, so \"No name on file\" means the account has none.", "An impersonation session's own actions show as actor role \"admin-impersonating\" — distinguishable from a normal admin action even though the actor id is the same real admin.", "Running a Data maintenance backfill on the Subscriptions page is recorded here too, as a platform-wide entry (target \"Platform\") named Platform.BilledAmountsBackfilled or Platform.RevenueLedgerBackfilled. Re-running the owners' monthly summaries for a month is recorded the same way, as Platform.OwnerMonthlyReportsRerun, with the month and how many summaries were created or overwritten.", "Changing a feedback report's status or internal note is recorded as Feedback.StatusUpdated under that report's studio. The details say whether the internal note changed, never what it says. A deleted plan's entry keeps the plan's name, since the plan itself is gone."],
     relatedArticleIds: ["admin-impersonation"],
   },
   {
