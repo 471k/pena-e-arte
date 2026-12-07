@@ -9059,3 +9059,21 @@ From marketing's handoff (`claude-shared\landing-page\engineering-handoff-public
 - **Follow-up, not this change:** at 320px and 200% text the paid plan cards are wider than the screen before this change (the price,
   e.g. "ALL 2,000" in `text-3xl`, can't break); the new e2e check pins only that the trial card and the taglines wrap.
 
+---
+
+## Specs waiting on a decision (written 2026-12-07, not built)
+
+Written in the everything-buildable run (Phase 14) so these items are not lost. **None is built.** Each file says
+what it is, the named decision it waits on, entities, endpoints, migration shape, UI, tests, the Help-sync
+obligations and the open questions. Remove a row when its item ships, and add its Decisions Log entry then.
+
+| Item | Spec | Waits on |
+|---|---|---|
+| A4. Fiscal e-invoice for every TattooOS charge | `docs/specs/a4-fiscal-e-invoice-2026-12-06.md` | Legal and Finance: the fiscalisation route and the issuing entity |
+| PB5. Observability inside the admin page | `docs/specs/pb5-admin-observability-2026-12-06.md` | Phi: native pages first, or a public Grafana with a login |
+| PB6. POK fee and net per payment; several refunds per payment | `docs/specs/pb6-pok-fee-net-and-multiple-refunds-2026-12-06.md` | Finance's C-12; POK's answer on the fee per charge |
+| TD1. Database: restore drill, standby, staging split, trusted sources, billing alert | `docs/specs/td1-db-standby-and-staging-split-2026-12-06.md` | Finance (recurring spend); DigitalOcean access for the drill and the alert. Holds the runbooks |
+| TD3. EF Core 10 | `docs/specs/td3-ef-core-10-2026-12-06.md` | A package decision: no Pomelo build for EF Core 10; the route is a fork |
+| D29. "No contract, cancel in the app, export your data" on `/pricing` | `docs/specs/d29-pricing-cancel-export-line-2026-12-06.md` | W1 step 4 (production on POK). Lists what the exports do not cover today (E23) |
+| S4-auto, S5b step-up, MRR in lek | `docs/specs/s4-auto-plan-switch-2026-12-06.md` | POK: can a card saved by a subscription checkout be charged; Finance: MRR in lek |
+| TD11. Vault: sealed and "ready"; an alert outside the application | `docs/specs/td11-vault-probe-2026-12-06.md` | Phi: an operations decision; any StatefulSet change seals Vault |
