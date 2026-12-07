@@ -35,18 +35,18 @@ public class GetPresignedGuestUploadUrlHandlerTests
         _db.Studios.Add(studio);
         await _db.SaveChangesAsync();
 
-        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(("upload-url", "public-url"));
 
         PresignUploadResponse result = await CreateSut().Handle(
-            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area")),
+            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)),
             default);
 
         result.UploadUrl.Should().Be("upload-url");
         result.PublicUrl.Should().Be("public-url");
         await _r2.Received(1).GeneratePresignedUploadUrlAsync(
             Arg.Is<string>(key => key.StartsWith($"appointments/guest-pending/{studio.Id}/area/") && key.EndsWith(".png")),
-            "image/png", Arg.Any<CancellationToken>());
+            "image/png", 1024L, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -56,23 +56,23 @@ public class GetPresignedGuestUploadUrlHandlerTests
         _db.Studios.Add(studio);
         await _db.SaveChangesAsync();
 
-        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(("u", "p"));
 
         await CreateSut().Handle(
-            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/jpeg", "reference")),
+            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/jpeg", "reference", 1024)),
             default);
 
         await _r2.Received(1).GeneratePresignedUploadUrlAsync(
             Arg.Is<string>(key => key.Contains($"/{studio.Id}/reference/") && key.EndsWith(".jpg")),
-            "image/jpeg", Arg.Any<CancellationToken>());
+            "image/jpeg", Arg.Any<long?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_UnknownSlug_ThrowsNotFoundException()
     {
         Func<Task> act = () => CreateSut().Handle(
-            new GetPresignedGuestUploadUrlQuery("no-such-slug", new PresignGuestUploadRequest("image/png", "area")),
+            new GetPresignedGuestUploadUrlQuery("no-such-slug", new PresignGuestUploadRequest("image/png", "area", 1024)),
             default);
 
         await act.Should().ThrowAsync<NotFoundException>();
@@ -85,12 +85,12 @@ public class GetPresignedGuestUploadUrlHandlerTests
         _db.Studios.Add(studio);
         await _db.SaveChangesAsync();
 
-        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(("u", "p"));
 
         GetPresignedGuestUploadUrlHandler sut = CreateSut();
-        await sut.Handle(new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area")), default);
-        await sut.Handle(new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area")), default);
+        await sut.Handle(new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)), default);
+        await sut.Handle(new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)), default);
 
         List<string> keys = _r2.ReceivedCalls().Select(c => (string)c.GetArguments()[0]!).ToList();
         keys.Should().HaveCount(2);
@@ -108,11 +108,11 @@ public class GetPresignedGuestUploadUrlHandlerTests
             .Returns(Task.FromException(new PlanLimitExceededException("over quota")));
 
         Func<Task> act = () => CreateSut().Handle(
-            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area")),
+            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)),
             default);
 
         await act.Should().ThrowAsync<PlanLimitExceededException>();
         await _r2.DidNotReceiveWithAnyArgs()
-            .GeneratePresignedUploadUrlAsync(default!, default!, default);
+            .GeneratePresignedUploadUrlAsync(default!, default!, default, default);
     }
 }

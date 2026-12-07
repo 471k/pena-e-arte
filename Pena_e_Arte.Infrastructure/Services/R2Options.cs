@@ -20,6 +20,17 @@ public class R2Options
     public string[] LegacyPublicUrls { get; init; } = [];
 
     /// <summary>
+    /// Sign the declared file size into every upload URL, so storage accepts a body of exactly that length and
+    /// the per-file limit (<c>UploadLimits.MaxFileBytes</c>, checked when the URL is asked for) cannot be passed
+    /// by declaring a small size and sending a large file.
+    /// <para>With it on, a request that states no size is refused (only a browser tab from before sizes were sent
+    /// does that). Off by default: with it off the limit is still validated when a size is stated, but the URL
+    /// does not hold the caller to what it declared, and a missing size passes. On for staging first (7 Dec 2026), so one real upload there proves R2 and the browser
+    /// agree before production depends on it; production is switched on in its own overlay afterwards.</para>
+    /// </summary>
+    public bool BindUploadSize { get; init; }
+
+    /// <summary>
     /// Destination bucket for R2ExportJob's daily backup copy (same Cloudflare account as
     /// BucketName, different bucket). Left unset until a dedicated backup bucket exists —
     /// R2ExportService degrades to a no-op when empty, same pattern as GeoIp:* being unset.

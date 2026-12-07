@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
+import { FILE_TOO_LARGE_MESSAGE, isTooLarge } from "@/shared/uploads/uploadLimits";
 import { cn } from "@/shared/utils/cn";
 import { generateUuid } from "@/shared/utils/uuid";
 import { FEEDBACK_TYPE } from "../feedback.types";
@@ -105,6 +106,10 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
       const ext = ACCEPTED_TYPES[file.type];
       if (!ext) {
         setAttachmentError("Only JPEG/PNG/WebP images or MP4/WebM/MOV videos are accepted.");
+        continue;
+      }
+      if (isTooLarge(file)) {
+        setAttachmentError(FILE_TOO_LARGE_MESSAGE);
         continue;
       }
 

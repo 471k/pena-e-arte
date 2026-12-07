@@ -123,6 +123,42 @@ describe("UploadRevisionPage", () => {
     expect(screen.getByText("Only JPEG, PNG, and WebP images are accepted.")).toBeInTheDocument();
   });
 
+  it("refuses an image over the size limit when it is picked, with the reason, and asks for no upload URL", async () => {
+    let presignCalls = 0;
+    server.use(http.post("http://localhost/api/v1/files/presign", () => {
+      presignCalls++;
+      return HttpResponse.json({ uploadUrl: PRESIGN_UPLOAD_URL, publicUrl: PRESIGN_PUBLIC_URL });
+    }));
+    const user = userEvent.setup();
+    renderPage();
+    const huge = makeJpeg("huge.jpg");
+    Object.defineProperty(huge, "size", { value: 25 * 1024 * 1024 + 1 });
+
+    await user.upload(getFileInput(), huge);
+    expect(screen.getByText("This file is too large. Files can be up to 25 MB.")).toBeInTheDocument();
+
+    // Nothing is selected, so submitting asks for a file instead of sending the large one.
+    await user.click(screen.getByRole("button", { name: /upload revision/i }));
+    expect(presignCalls).toBe(0);
+  });
+
+  it("sends the image's size with the request for an upload URL", async () => {
+    let body: unknown = null;
+    server.use(http.post("http://localhost/api/v1/files/presign", async ({ request }) => {
+      body = await request.json();
+      return HttpResponse.json({ uploadUrl: PRESIGN_UPLOAD_URL, publicUrl: PRESIGN_PUBLIC_URL });
+    }));
+    const user = userEvent.setup();
+    renderPage();
+    const image = makeJpeg();
+
+    await user.upload(getFileInput(), image);
+    await user.click(screen.getByRole("button", { name: /upload revision/i }));
+
+    expect(await screen.findByTestId("detail-page")).toBeInTheDocument();
+    expect(body).toMatchObject({ contentType: "image/jpeg", sizeBytes: image.size });
+  });
+
   it("shows 'Select an image' error when submitting with no file chosen", async () => {
     const user = userEvent.setup();
     renderPage();

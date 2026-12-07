@@ -8,8 +8,11 @@ public record R2ObjectStat(long SizeBytes, string? ETag);
 
 public interface IR2Service
 {
+    /// <param name="sizeBytes">The size the caller declared, already checked against the upload limit; null when
+    /// it declared none. When <c>CloudflareR2:BindUploadSize</c> is on it is signed into the URL, so storage accepts
+    /// exactly that many bytes, and a missing size is refused with a <c>BusinessRuleViolationException</c>.</param>
     Task<(string UploadUrl, string PublicUrl)> GeneratePresignedUploadUrlAsync(
-        string objectKey, string contentType, CancellationToken ct);
+        string objectKey, string contentType, long? sizeBytes, CancellationToken ct);
 
     Task<string> GeneratePresignedReadUrlAsync(string fileUrl, CancellationToken ct);
 

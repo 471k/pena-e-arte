@@ -615,3 +615,169 @@ describe("PortfolioFeed — initial style and style-filtered empty state (LP3)",
     expect(screen.queryByRole("button", { name: "Show all styles" })).not.toBeInTheDocument();
   });
 });
+
+// ── A new rating reaches the feed without a reload (7 Dec 2026) ──────────────────────────────────────────────────
+// The feed is one infinite query: every loaded page lives in one cache entry, and a saved rating invalidates it, so
+// each loaded page is fetched again and the list is swapped in place.
+describe("PortfolioFeed — after a new rating", () => {
+  const FEED = "http://localhost/api/v1/public/portfolio/feed";
+  const REVIEWS = "http://localhost/api/v1/public/portfolio/:imageId/reviews";
+
+  function makeSignedInStore() {
+    return configureStore({
+      reducer: {
+        auth: authReducer,
+        [publicApi.reducerPath]:      publicApi.reducer,
+        [savedImagesApi.reducerPath]: savedImagesApi.reducer,
+      },
+      middleware: (gd) => gd().concat(publicApi.middleware, savedImagesApi.middleware),
+      preloadedState: {
+        auth: {
+          user: { id: "u-1", email: "client@example.test", name: "Test Client" },
+          token: "fake-jwt-token", refreshToken: null, tenantId: "t-1", role: "client" as const,
+          pendingReferralCode: null, impersonation: null,
+        },
+      },
+    });
+  }
+
+  const UNRATED: PortfolioImageResponse = {
+    ...IMAGES[0], imageId: "img-rate", artistName: "Ana Lima",
+    averageRating: 4.0, reviewCount: 2, imageAverageRating: null, imageReviewCount: 0,
+  };
+  const RATED: PortfolioImageResponse = {
+    ...UNRATED, averageRating: 4.3, reviewCount: 3, imageAverageRating: 5, imageReviewCount: 1,
+  };
+
+  it("a rating given in the lightbox updates the tile and the open lightbox, and the lightbox stays open", async () => {
+    let saved = false;
+    const feedPages: string[] = [];
+    server.use(
+      http.get(FEED, ({ request }) => {
+        feedPages.push(new URL(request.url).searchParams.get("page") ?? "");
+        return HttpResponse.json([saved ? RATED : UNRATED]);
+      }),
+      http.get(REVIEWS, () => HttpResponse.json({ reviews: [], averageRating: saved ? 5 : null, reviewCount: saved ? 1 : 0 })),
+      http.post(REVIEWS, () => { saved = true; return new HttpResponse(null, { status: 201 }); }),
+    );
+    const user = userEvent.setup();
+    renderFeed({}, makeSignedInStore());
+
+    expect(await screen.findByLabelText("Rating: 4.0 out of 5")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /view tattoo by Ana Lima/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(feedPages).toEqual(["1"]);
+
+    await user.click(within(dialog).getByRole("radio", { name: /Rate 5 of 5/ }));
+    await user.type(within(dialog).getByLabelText("Write a review"), "Clean lines, healed beautifully.");
+    await user.click(within(dialog).getByRole("button", { name: "Post review" }));
+
+    // The tile behind the lightbox shows the artist's new average...
+    expect(await screen.findByLabelText("Rating: 4.3 out of 5", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Rating: 4.0 out of 5")).not.toBeInTheDocument();
+    // ...the lightbox header shows the tattoo's own rating, which it did not have before...
+    expect(within(dialog).getByText("(1)")).toBeInTheDocument();
+    // ...and it is still the same open lightbox: nothing closed, nothing was loaded twice.
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    expect(feedPages).toEqual(["1", "1"]);
+    // hidden: the open dialog hides the page behind it from the accessibility tree.
+    expect(screen.getAllByRole("listitem", { hidden: true })).toHaveLength(1);
+  });
+
+  it("with two pages loaded, both are fetched again in order: page one is not left stale and nothing is doubled", async () => {
+    let saved = false;
+    const feedPages: string[] = [];
+    const page1 = (): PortfolioImageResponse[] => Array.from({ length: 24 }, (_, i) => ({
+      ...(i === 0 ? (saved ? RATED : UNRATED) : IMAGES[1]),
+      imageId: i === 0 ? "img-rate" : `p1-${i}`,
+    }));
+    const page2: PortfolioImageResponse[] = [{ ...IMAGES[1], imageId: "p2-0", studioName: "Page Two Studio" }];
+    server.use(
+      http.get(FEED, ({ request }) => {
+        const page = new URL(request.url).searchParams.get("page") ?? "";
+        feedPages.push(page);
+        return HttpResponse.json(page === "2" ? page2 : page1());
+      }),
+      http.post(REVIEWS, () => { saved = true; return new HttpResponse(null, { status: 201 }); }),
+    );
+    const user = userEvent.setup();
+    const store = makeSignedInStore();
+    renderFeed({}, store);
+    await user.click(await screen.findByRole("button", { name: /load more/i }));
+    await screen.findByLabelText(/Tattoo by João Costa at Page Two Studio/i);
+    expect(screen.getAllByRole("listitem")).toHaveLength(25);
+    expect(feedPages).toEqual(["1", "2"]);
+
+    await store.dispatch(publicApi.endpoints.createPortfolioImageReview.initiate(
+      { imageId: "img-rate", rating: 5, body: "Clean lines, healed beautifully." },
+    ));
+
+    // The rated tattoo is on page ONE while page two was the last one fetched: the old paging would have refetched
+    // page two only, appended it a second time, and left this number as it was.
+    expect(await screen.findByLabelText("Rating: 4.3 out of 5", {}, { timeout: 3000 })).toBeInTheDocument();
+    await waitFor(() => expect(feedPages).toEqual(["1", "2", "1", "2"]));
+    expect(screen.getAllByRole("listitem")).toHaveLength(25);
+    // "Load more" is gone for the same reason as before the rating: page two was short.
+    expect(screen.queryByRole("button", { name: /load more/i })).not.toBeInTheDocument();
+  });
+
+  it("a refused rating fetches nothing again", async () => {
+    const feedPages: string[] = [];
+    server.use(
+      http.get(FEED, ({ request }) => {
+        feedPages.push(new URL(request.url).searchParams.get("page") ?? "");
+        return HttpResponse.json([UNRATED]);
+      }),
+      http.post(REVIEWS, () => HttpResponse.json({ title: "Already reviewed" }, { status: 409 })),
+    );
+    const store = makeSignedInStore();
+    renderFeed({}, store);
+    await screen.findByLabelText("Rating: 4.0 out of 5");
+
+    const result = await store.dispatch(publicApi.endpoints.createPortfolioImageReview.initiate(
+      { imageId: "img-rate", rating: 5, body: "Clean lines, healed beautifully." },
+    ));
+    expect("error" in result).toBe(true);
+    // Long enough for a refetch to have started if one had been asked for.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(feedPages).toEqual(["1"]);
+  });
+
+  it("a tattoo the server returns on two pages is shown once", async () => {
+    // What a new upload between two page fetches does: the list shifts by one, so the last tattoo of page one comes
+    // back as the first of page two.
+    const page1: PortfolioImageResponse[] = Array.from({ length: 24 }, (_, i) => ({ ...IMAGES[1], imageId: `p1-${i}` }));
+    const page2: PortfolioImageResponse[] = [page1[23], { ...IMAGES[1], imageId: "p2-new", studioName: "Page Two Studio" }];
+    server.use(http.get(FEED, ({ request }) =>
+      HttpResponse.json(new URL(request.url).searchParams.get("page") === "2" ? page2 : page1)));
+    const user = userEvent.setup();
+    renderFeed();
+    await user.click(await screen.findByRole("button", { name: /load more/i }));
+    await screen.findByLabelText(/Tattoo by João Costa at Page Two Studio/i);
+    expect(screen.getAllByRole("listitem")).toHaveLength(25);
+  });
+
+  it("a changed filter shows the loading state, not 'nothing found', until its answer arrives", async () => {
+    let releaseFiltered: () => void = () => undefined;
+    const filteredMayAnswer = new Promise<void>((resolve) => { releaseFiltered = resolve; });
+    server.use(http.get(FEED, async ({ request }) => {
+      if (new URL(request.url).searchParams.get("style")) {
+        await filteredMayAnswer;
+        return HttpResponse.json([{ ...IMAGES[0], imageId: "img-filtered", artistName: "Mira Oni" }]);
+      }
+      return HttpResponse.json(IMAGES);
+    }));
+    const user = userEvent.setup();
+    renderFeed();
+    await screen.findAllByRole("listitem");
+
+    await user.click(screen.getByRole("radio", { name: /blackwork/i }));
+    expect(await screen.findByLabelText("Loading portfolio")).toBeInTheDocument();
+    expect(screen.queryByText(/No blackwork tattoos found/i)).not.toBeInTheDocument();
+    // The previous filter's tattoos are not shown under the new filter's name either.
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+
+    releaseFiltered();
+    expect(await screen.findByRole("button", { name: /view tattoo by Mira Oni/i })).toBeInTheDocument();
+  });
+});

@@ -5,6 +5,7 @@ import { Button } from "@/shared/components/ui/button";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { useCategorizedImageUpload } from "@/shared/hooks/useCategorizedImageUpload";
 import { useAddMyAppointmentImagesMutation, usePresignMyAppointmentImageMutation } from "../appointmentsApi";
+import { UPLOAD_SIZE_HINT } from "@/shared/uploads/uploadLimits";
 import { AppointmentAttachmentCategory } from "../appointment.types";
 import { MAX_IMAGES_PER_CATEGORY, REFERENCE_IMAGES_ANCHOR } from "../appointmentImages";
 import { CategorizedImagesField } from "./CategorizedImagesField";
@@ -32,7 +33,7 @@ export function AddReferenceImages({ appointmentId, existingCount }: { appointme
 
   async function upload(file: File): Promise<string | null> {
     try {
-      const result = await presign({ id: appointmentId, contentType: file.type });
+      const result = await presign({ id: appointmentId, contentType: file.type, sizeBytes: file.size });
       if ("error" in result || !result.data) return null;
       const put = await fetch(result.data.uploadUrl, {
         method: "PUT",
@@ -97,7 +98,7 @@ export function AddReferenceImages({ appointmentId, existingCount }: { appointme
             category={AppointmentAttachmentCategory.Reference}
             label="Add reference images"
             purpose="Show your artist what you have in mind. The studio is told when you add images."
-            helperText={`Click to choose images — JPEG, PNG, or WebP (${room} more at most)`}
+            helperText={`Click to choose images — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (${room} more at most)`}
             required={false}
             max={room}
             images={images}

@@ -14,7 +14,7 @@ public class GetPresignedGuestUploadUrlValidatorTests
     [Fact]
     public void Validate_ValidRequest_IsValid()
     {
-        _sut.ShouldBeValid(new GetPresignedGuestUploadUrlQuery("guest-studio", new PresignGuestUploadRequest("image/png", "area")));
+        _sut.ShouldBeValid(new GetPresignedGuestUploadUrlQuery("guest-studio", new PresignGuestUploadRequest("image/png", "area", 1024)));
     }
 
     [Theory]
@@ -24,7 +24,7 @@ public class GetPresignedGuestUploadUrlValidatorTests
     public void Validate_DisallowedContentType_FailsOnContentType(string contentType)
     {
         _sut.ShouldFailOn(
-            new GetPresignedGuestUploadUrlQuery("guest-studio", new PresignGuestUploadRequest(contentType, "area")),
+            new GetPresignedGuestUploadUrlQuery("guest-studio", new PresignGuestUploadRequest(contentType, "area", 1024)),
             "Request.ContentType");
     }
 
@@ -35,7 +35,7 @@ public class GetPresignedGuestUploadUrlValidatorTests
     public void Validate_DisallowedCategory_FailsOnCategory(string category)
     {
         _sut.ShouldFailOn(
-            new GetPresignedGuestUploadUrlQuery("guest-studio", new PresignGuestUploadRequest("image/png", category)),
+            new GetPresignedGuestUploadUrlQuery("guest-studio", new PresignGuestUploadRequest("image/png", category, 1024)),
             "Request.Category");
     }
 
@@ -43,7 +43,7 @@ public class GetPresignedGuestUploadUrlValidatorTests
     public void Validate_EmptyStudioSlug_FailsOnStudioSlug()
     {
         _sut.ShouldFailOn(
-            new GetPresignedGuestUploadUrlQuery("", new PresignGuestUploadRequest("image/png", "area")),
+            new GetPresignedGuestUploadUrlQuery("", new PresignGuestUploadRequest("image/png", "area", 1024)),
             "StudioSlug");
     }
 }

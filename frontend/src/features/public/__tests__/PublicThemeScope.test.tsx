@@ -12,7 +12,11 @@ describe("PublicThemeScope", () => {
     expect(scope).toHaveClass("contents");
   });
 
-  it.each(["/discover", "/s/:slug", "/artist/:slug"])("the %s route renders inside the scope", (path) => {
+  // 7 Dec 2026: sign-in, client sign-up and the payment return page joined when their raw violet classes became
+  // tokens. Outside a scope the tokens are near-black, so their brand buttons would have turned black.
+  it.each([
+    "/discover", "/s/:slug", "/artist/:slug", "/login", "/client-register", "/payment-result",
+  ])("the %s route renders inside the scope", (path) => {
     const route = routes.find((r) => r.path === path);
     expect(route).toBeDefined();
     expect((route!.element as { type: unknown }).type).toBe(PublicThemeScope);

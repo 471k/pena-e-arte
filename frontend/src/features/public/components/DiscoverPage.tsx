@@ -444,6 +444,14 @@ export function DiscoverPage() {
       {/* ── Content area ─────────────────────────────────────────────────── */}
       <main className="flex-1 px-4 py-5 max-w-6xl mx-auto w-full">
 
+        {/* Exactly one h1 in every state. The visible one belongs to the hero below, which only a signed-out
+            visitor with no location yet sees; everyone else got a page with no h1 at all. The design has no
+            visible heading once the feed is showing, so it is visually hidden: a screen reader still lands on
+            it and the page still has a name in the heading outline. */}
+        {(token || locationName) && (
+          <h1 className="sr-only">Discover tattoo artists and studios</h1>
+        )}
+
         {/* Value-prop hero for first-time logged-out visitors (before location is known) */}
         {!token && !locationName && (
           <section aria-labelledby="hero-heading" className="py-10 text-center space-y-3">

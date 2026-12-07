@@ -410,6 +410,40 @@ function nominatimSearch(onCall: (q: string) => void, results: unknown[] = [
   });
 }
 
+describe("DiscoverPage — exactly one h1 in every state", () => {
+  it("a signed-out visitor whose location is known gets one h1 (visually hidden: the design has no visible heading)", async () => {
+    renderPage();
+    // Geolocation is denied in this suite, so the page falls back to Tirana and the hero goes away.
+    const heading = await screen.findByRole("heading", { level: 1, name: "Discover tattoo artists and studios" });
+
+    expect(heading).toHaveClass("sr-only");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.queryByRole("heading", { level: 1, name: "Discover tattoo artists near you" })).not.toBeInTheDocument();
+  });
+
+  it("a signed-in visitor gets one h1 from the first render, before any location is known", () => {
+    renderLoggedInPage();
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Discover tattoo artists and studios");
+  });
+
+  it("never renders two h1s: the hero's and the hidden one are either-or", async () => {
+    renderPage();
+    // First paint (hero or not), then after the location settles: one h1 each time.
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    await screen.findByRole("heading", { level: 1, name: "Discover tattoo artists and studios" });
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("on the Studios tab too", async () => {
+    renderPageAt("/discover?tab=studios", () => {});
+
+    await screen.findByRole("heading", { level: 1, name: "Discover tattoo artists and studios" });
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+});
+
 describe("DiscoverPage — Tirana default (LP3 D7)", () => {
   it("falls back to Tirana, Albania when geolocation fails, and asks for studios around it", async () => {
     let nearbyUrl = "";
