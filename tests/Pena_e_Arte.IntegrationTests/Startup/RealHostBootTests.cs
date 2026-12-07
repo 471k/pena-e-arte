@@ -132,7 +132,15 @@ public sealed class RealHostFactory(string connectionString) : WebApplicationFac
     }
 }
 
+// Real clock only. The nightly clock sweep fakes the test process's clock with libfaketime, and the host factory
+// that boots Program.cs waits for the app's entry point with a timed wait that then gives up at once ("Timed out
+// waiting for the entry point to build the IHost after 00:05:00", in about a millisecond, on all seven moments
+// including the midday control; sweep run of 7 Dec 2026 on ea1faad1). This is the only test that uses
+// WebApplicationFactory, so it is the only one affected. What it checks (every handler, validator, job and hosted
+// service can be built) does not depend on the time of day, so the sweep skips it (Clock=RealOnly, see
+// clock-sweep.yml) and CI runs it on every pull request as before.
 [Collection(RealHostCollection.Name)]
+[Trait("Clock", "RealOnly")]
 public sealed class RealHostBootTests(RealHostFixture host, ITestOutputHelper output)
 {
     private static readonly Assembly[] AppAssemblies =
