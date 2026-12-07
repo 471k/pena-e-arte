@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -40,7 +41,8 @@ public class GetMyAppointmentImageUploadUrlHandler(
             $"{MyAppointmentImageRules.KeyPrefix(appointment.StudioId, appointment.Id)}{Guid.NewGuid():N}.{extension}";
 
         (string uploadUrl, string publicUrl) =
-            await r2.GeneratePresignedUploadUrlAsync(objectKey, query.Request.ContentType, ct);
+            await r2.GeneratePresignedUploadUrlAsync(
+                objectKey, query.Request.ContentType, query.Request.SizeBytes, ct);
         return new PresignUploadResponse(uploadUrl, publicUrl);
     }
 }
@@ -54,5 +56,6 @@ public class GetMyAppointmentImageUploadUrlValidator : AbstractValidator<GetMyAp
             .NotEmpty()
             .Must(type => type is not null && MyAppointmentImageRules.ExtensionsByContentType.ContainsKey(type))
             .WithMessage("ContentType must be one of: image/jpeg, image/png, image/webp.");
+        RuleFor(x => x.Request.SizeBytes).MustBeAnAllowedFileSize();
     }
 }

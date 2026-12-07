@@ -1,4 +1,5 @@
 using FluentValidation;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Public.Queries;
 
 namespace Pena_e_Arte.Application.Public.Validators;
@@ -21,5 +22,7 @@ public class GetPresignedGuestUploadUrlValidator : AbstractValidator<GetPresigne
             .NotEmpty()
             .Must(c => AllowedCategories.Contains(c))
             .WithMessage("Category must be one of: area, reference.");
+
+        RuleFor(x => x.Request.SizeBytes).MustBeAnAllowedFileSize();
     }
 }
