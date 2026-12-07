@@ -56,6 +56,31 @@ describe("<Money>", () => {
     expect(screen.queryByText(/error|unavailable/i)).not.toBeInTheDocument();
   });
 
+  // The rate is a network answer. Each of these used to reach the multiplication and print "ALL NaN"
+  // (or "ALL 0") beside the studio's real price.
+  it.each([
+    ["an empty list",              []],
+    ["null",                       null],
+    ["an empty object",            {}],
+    ["a null rate",                { ...RATE, rate: null }],
+    ["a zero rate",                { ...RATE, rate: 0 }],
+    ["a negative rate",            { ...RATE, rate: -90.74 }],
+    ["a rate that is text",        { ...RATE, rate: "abc" }],
+    ["a numeric string",           { ...RATE, rate: "90.74" }],
+  ])("shows the studio's own price alone when the rate answer is %s", async (_label, body) => {
+    server.use(http.get("http://localhost/api/v1/public/exchange-rates/eur-all", () => {
+      rateRequests++;
+      return HttpResponse.json(body);
+    }));
+    renderMoney(<p data-testid="price"><Money amount={50} currency="EUR" studio={AL_EUR} /></p>);
+    await waitForRequests(1);
+    // Let the answer settle into the cache and the component re-render before reading.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.getByTestId("price")).toHaveTextContent(/^€50$/);
+    expect(screen.getByTestId("price").textContent).not.toMatch(/NaN|ALL|≈|Infinity/);
+  });
+
   it("shows the frozen lek without ≈ and fetches no rate", () => {
     renderMoney(
       <Money amount={50} currency="EUR" studio={AL_EUR} frozen={{ referenceAmount: 4500, referenceCurrency: "ALL" }} />,

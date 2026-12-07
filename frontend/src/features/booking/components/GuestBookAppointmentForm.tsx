@@ -809,8 +809,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
       )}
       <Button
         type="submit"
-        className="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium
-                   disabled:bg-violet-600/50"
+        className="w-full font-medium"
         disabled={submitting || slotStatus?.available === false || anyImageUploading}
       >
         {submitting ? (

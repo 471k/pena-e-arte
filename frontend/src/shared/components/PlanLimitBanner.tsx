@@ -12,7 +12,7 @@ export function PlanLimitBanner() {
   if (!message) return null;
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 bg-violet-500/10 border-b border-violet-500/30 text-violet-700 dark:text-violet-400 text-sm">
+    <div className="flex items-center gap-3 px-4 py-2.5 bg-primary/10 border-b border-primary/30 text-link text-sm">
       <TrendingUp className="h-4 w-4 shrink-0" />
       <span className="flex-1">
         {message}{" "}
@@ -28,7 +28,7 @@ export function PlanLimitBanner() {
         type="button"
         aria-label="Dismiss"
         onClick={() => dispatch(clearPlanLimitError())}
-        className="p-0.5 rounded hover:bg-violet-500/20 transition-colors"
+        className="p-0.5 rounded hover:bg-primary/20 transition-colors"
       >
         <X className="h-4 w-4" />
       </button>
