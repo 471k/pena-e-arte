@@ -175,25 +175,21 @@ public class TenantMiddleware
 
 ## SignalR Hubs
 
-One hub per domain. Clients join groups by `studioId`.
+One hub per domain. Connections join a studio's group through the one shared `JoinStudio`, which decides the
+group from the caller's role (see "Who hears a studio's events" in `architecture.md`): staff get payloads, the
+studio's clients get event names only, everyone else is refused.
 
 ```csharp
-// Infrastructure/Hubs/ScheduleHub.cs
+// Infrastructure/Hubs/ScheduleHub.cs: a studio-scoped hub inherits JoinStudio/LeaveStudio, never declares its own
 [Authorize]
-public class ScheduleHub : Hub
-{
-    public async Task JoinStudio(string studioId) =>
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"studio:{studioId}");
-
-    public async Task LeaveStudio(string studioId) =>
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"studio:{studioId}");
-}
+public class ScheduleHub(ILogger<ScheduleHub> logger) : StudioGroupHub(logger);
 ```
 
-Push from anywhere via `IHubContext<ScheduleHub>`:
+Push from the Application layer through `IRealtimeNotifier`, never through `IHubContext` directly and never with a
+hand-built group name (a guard test fails on a literal `"studio:` outside `StudioGroups`):
 ```csharp
-await _hub.Clients.Group($"studio:{studioId}")
-    .SendAsync("AppointmentCreated", response, ct);
+await realtime.NotifyStudioAsync(studioId, "AppointmentCreated", response, ct);
+// staff group: the payload; the studio's clients: the event name only
 ```
 
 ---
