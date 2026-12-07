@@ -1,5 +1,23 @@
 # Overnight master prompt: everything buildable, one autonomous run (6 Dec 2026)
 
+> **Corrections, 7 Dec** (found during and after the run; the text below is the record of what was asked and is
+> left as written):
+> 1. The W1-S4 "10-minute check" for Phi is neither 10 minutes nor possible on staging.tattooos.co, which has no POK
+>    subscription setup. It needs the local app against POK staging, the tunnel and the staging key in the local
+>    Vault (about an hour of setup, Phi enters the test card). It moves to the W1 step 4 preparation session.
+> 2. There is **no demo studio in production** (seeding is off there). "The demo studio" was Phi's own test studio.
+>    It is kept and unlisted from Discover (#568).
+> 3. TD1: the existing database cluster **does** offer a standby (+$30.45 a month). The "about $100 a month" branch
+>    does not apply. See `docs/specs/td1-db-standby-and-staging-split-2026-12-06.md`.
+> 4. A patch upgrade on the single database node is **about a minute of errors** (73 s measured on 7 December, 500
+>    and 502 answers), not a restart nobody notices.
+> 5. "Q22" names two different POK questions in these documents. In Desktop's it means **question 22 of the 2 Dec POK
+>    email** (the price per subscription charge, and refunds). Where the other meaning was intended ("can a
+>    subscription checkout's card be charged later"), read the question's words, not the number.
+> 6. **The POK SDK watcher runs daily.** Its state file's `checkedAt` read 7 Dec 09:30. The log file is written only
+>    when a version or tag changes or the check fails, so a quiet log means "nothing new", not "not running". The
+>    run's handoff said "silent since 18 November, not repaired": that read the log, not the state file.
+
 | | |
 |---|---|
 | Date | 2026-12-06, written ~15:55 (Europe/Paris) by Claude Desktop (Engineering Consultation) |

@@ -6,6 +6,7 @@ import { MapPin } from "lucide-react";
 import { useGetStudioMapQuery } from "@/features/studios";
 import { buildGoogleMapsDirectionsUrl, hasPinnedLocation } from "@/shared/utils/googleMaps";
 import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
+import { DEFAULT_LAT, DEFAULT_LNG } from "@/features/public/defaultLocation";
 
 const studioPin = divIcon({
   className: "",
@@ -18,7 +19,8 @@ const studioPin = divIcon({
   popupAnchor: [0, -38],
 });
 
-const DEFAULT_CENTER: [number, number] = [38.7169, -9.1395];
+// Where the map opens: the same default the Discover and home pages use (Tirana), from one place.
+const DEFAULT_CENTER: [number, number] = [DEFAULT_LAT, DEFAULT_LNG];
 const DEFAULT_ZOOM = 6;
 
 export function StudioMapPage() {
