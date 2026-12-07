@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -278,6 +278,27 @@ describe("ArtistPortfolioPage", () => {
     mockUseGetPublicArtistQuery.mockReturnValue({ data: ownProfileArtist, isLoading: false, isError: false });
     renderPage();
     expect(screen.getByText(/profile.*% complete/i)).toBeInTheDocument();
+  });
+
+  it("an unlisted studio's artist page asks search engines not to list it, and tells only the artist why", () => {
+    mockUseGetPublicArtistQuery.mockReturnValue({ data: { ...ARTIST, listedOnDiscover: false }, isLoading: false, isError: false });
+    renderPage();
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
+    // A visitor is not told the studio chose to stay off Discover.
+    expect(screen.queryByText(/not listed on Discover/i)).not.toBeInTheDocument();
+    cleanup();
+
+    mockUseGetPublicArtistQuery.mockReturnValue({ data: { ...ARTIST, listedOnDiscover: false, isOwnProfile: true }, isLoading: false, isError: false });
+    renderPage();
+    expect(screen.getByRole("note")).toHaveTextContent(/Your studio is not listed on Discover/);
+    expect(screen.getByRole("note")).toHaveTextContent(/Your link still works/);
+  });
+
+  it("a listed studio's artist page carries no robots tag and no notice, own page included", () => {
+    mockUseGetPublicArtistQuery.mockReturnValue({ data: { ...ARTIST, listedOnDiscover: true, isOwnProfile: true }, isLoading: false, isError: false });
+    renderPage();
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+    expect(screen.queryByText(/not listed on Discover/i)).not.toBeInTheDocument();
   });
 
   it("hides profile strength nudge when isOwnProfile is false", () => {

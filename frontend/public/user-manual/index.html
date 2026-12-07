@@ -500,6 +500,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#owner-publish-studio" data-nav-link>Publish your studio</a></li>
           <li><a href="#owner-social-verification" data-nav-link>Verify social media accounts</a></li>
           <li><a href="#owner-branding" data-nav-link>Branding</a></li>
+          <li><a href="#owner-discover-listing" data-nav-link>Discover listing</a></li>
           <li><a href="#owner-embed" data-nav-link>Embed code</a></li>
           <li><a href="#owner-referral" data-nav-link>Referral programme</a></li>
           <li><a href="#owner-developer-api" data-nav-link>Developer — API access</a></li>
@@ -2312,6 +2313,7 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> your hourly rate is used to calculate percentage-based deposit rules at booking time.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Discover's category tabs and style filters both match an image's own tags, not the "Specializations" text on your profile — an uncategorized or untagged image stays in your portfolio but won't show up under either filter.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> if your studio's owner has switched <a href="#owner-discover-listing">List my studio on Discover</a> off, your work is left out of Discover and search engines, and your own public page shows you a note saying so. Your link still works: anyone you send it to can see your work and book you.</div>
 <div class="crosslinks">See also: <a href="#guest-artist-portfolio">Guest: artist profile page</a>, <a href="#owner-artist-detail">Owner: artist detail</a>, <a href="#owner-social-verification">Verify social media accounts</a></div>
 </section>
 
@@ -3627,7 +3629,7 @@ ol.steps li { margin: 6px 0; }
 <tr><td>Business details</td><td>Studio URL, the studio details form (name, phone, NIPT, street address, country, map location, timezone), <a href="#owner-social-verification">Social Media</a></td></tr>
 <tr><td>Hours and closures</td><td>Studio hours, Booking start times (how far apart the open times clients are offered are: every session length by default, or every 15 or 30 minutes or hour), Studio closures</td></tr>
 <tr><td>Payments and artist pay</td><td><a href="#owner-studio-currency">Currency</a>, Card deposits — POK, <a href="#owner-artist-pay-model">How artists get paid</a></td></tr>
-<tr><td>Online booking</td><td><a href="#owner-embed">Booking widget</a>, <a href="#owner-branding">Platform branding</a> (the "Powered by TattooOS" badge on the widget), Marketing QR code</td></tr>
+<tr><td>Online booking</td><td><a href="#owner-embed">Booking widget</a>, <a href="#owner-branding">Platform branding</a> (the "Powered by TattooOS" badge on the widget), Marketing QR code, <a href="#owner-discover-listing">Discover listing</a></td></tr>
 <tr><td>Notifications</td><td><a href="#owner-notifications-prefs">Notification preferences</a></td></tr>
 <tr><td>Integrations</td><td>Developer — API access, Developer — Webhooks</td></tr>
 <tr><td>Referral programme</td><td><a href="#owner-referral">Referral programme</a></td></tr>
@@ -3675,7 +3677,7 @@ ol.steps li { margin: 6px 0; }
 <li>If you haven't added your <span class="step-title">Business tax ID (NIPT)</span> yet, a banner prompts you to add it — its <span class="step-title">Add now</span> opens Business details and puts you in the field. Format is one letter, 8 digits, one letter (e.g. L01234567A). Once saved, the field becomes read-only; contact support to change it. It's never shown to clients.</li>
 <li><span class="step-title">Hours and closures</span>: <span class="step-title">Studio hours</span> (weekly opening hours — clients can only book within these, regardless of any individual artist's own working hours; a default Mon–Fri, 9am–6pm schedule is applied automatically at registration; studio hours, artists' hours, closures and time off all follow your studio's timezone, all year round) and <span class="step-title">Studio closures</span> (dates the whole studio is shut).</li>
 <li><span class="step-title">Payments and artist pay</span>: the <span class="step-title">Currency</span> card (see <a href="#owner-studio-currency">Your studio's currency</a>), <span class="step-title">Card deposits — POK</span> (paste your studio's own POK <span class="step-title">Key ID</span>, <span class="step-title">Key Secret</span>, and <span class="step-title">Merchant ID</span> from your POK dashboard's API Keys section, then <span class="step-title">Connect</span> — every studio brings its own POK account, there is no shared platform account, and card deposits stay unavailable to clients until this is connected; card or cash, TattooOS never takes a commission or fee from a client's deposit), and <a href="#owner-artist-pay-model">How artists get paid</a>.</li>
-<li><span class="step-title">Online booking</span>: <a href="#owner-embed">Booking widget</a>, <a href="#owner-branding">Platform branding</a>, and the Marketing QR code (its link uses your public address on <code>tattooos.co</code>). <span class="step-title">Notifications</span>: <a href="#owner-notifications-prefs">Notification preferences</a>. <span class="step-title">Integrations</span>: API access and webhooks. Then <a href="#owner-referral">Referral programme</a> and "Recent studio activity".</li>
+<li><span class="step-title">Online booking</span>: <a href="#owner-embed">Booking widget</a>, <a href="#owner-branding">Platform branding</a>, the Marketing QR code (its link uses your public address on <code>tattooos.co</code>), and the <a href="#owner-discover-listing">Discover listing</a> switch. <span class="step-title">Notifications</span>: <a href="#owner-notifications-prefs">Notification preferences</a>. <span class="step-title">Integrations</span>: API access and webhooks. Then <a href="#owner-referral">Referral programme</a> and "Recent studio activity".</li>
 </ol>
 <div class="callout callout-warn"><strong>Warning:</strong> the studio URL slug can only be changed once — choose carefully. Changing currency doesn't convert your prices — the numbers stay the same and are read in the new currency; review your services, deposit rules, packages and gift-card amounts after changing. Use your POK <em>production</em> credentials, not the staging/sandbox pair — sandbox keys will not process real payments, and your Key Secret is never shown again after you connect. POK only opens merchant accounts for businesses registered in Albania — if your studio isn't registered there, you won't be able to get POK credentials to connect, and should use Cash for deposits instead.</div>
 <div class="crosslinks">See also: <a href="#guest-studio-portfolio">Guest: studio profile page</a>, <a href="#admin-audit-log">Admin: audit log</a>, <a href="#owner-studio-currency">Your studio's currency</a>, <a href="#owner-social-verification">Verify social media accounts</a>, <a href="#owner-payments">Payment list</a></div>
@@ -3770,7 +3772,8 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Save changes</span> — publishing happens automatically the moment a real city and location are saved. There's no separate "Publish" button.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> your own artist page stays public and bookable the whole time, even before your studio is published — clients who already have your link can always book you.</div>
-<div class="crosslinks">See also: <a href="#owner-solo-studio">Solo studio &amp; Free plan</a>, <a href="#owner-studio-profile">Studio profile</a></div>
+<div class="callout callout-tip"><strong>Tip:</strong> staying out of Discover on purpose is a different switch, and it is yours to turn on and off: see <a href="#owner-discover-listing">Discover listing</a>.</div>
+<div class="crosslinks">See also: <a href="#owner-solo-studio">Solo studio &amp; Free plan</a>, <a href="#owner-studio-profile">Studio profile</a>, <a href="#owner-discover-listing">Discover listing</a></div>
 </section>
 
 <section id="owner-social-verification" data-role="owner">
@@ -3838,6 +3841,35 @@ ol.steps li { margin: 6px 0; }
 <li>Toggle the switch off to remove the credit from client emails, consent forms, receipts, the signed-in booking page and your website's booking widget at once (requires an eligible plan).</li>
 </ol>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Choose / change plan</a>, <a href="#owner-embed">Embed code</a></div>
+</section>
+
+<section id="owner-discover-listing" data-role="owner">
+<h2><span class="role-badge role-owner">Owner</span> Discover listing</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>view only</td></tr></table>
+<p>A single switch, on the Studio Settings page under <span class="step-title">Online booking</span>, that decides whether people who are browsing can find your studio. It is on for every studio unless its owner turns it off, and every plan has it.</p>
+<p><strong>On</strong> (listed): your studio shows in Discover's Studios tab and on the Studio Map, your artists' work shows in Discover's portfolio feed, and your studio and artist pages are in the list TattooOS gives search engines.</p>
+<p><strong>Off</strong> (direct link only): your studio and its artists are left out of all of those, and your studio and artist pages ask search engines not to list them. Nothing else changes: your studio page (<code>/s/&lt;slug&gt;</code>), each artist's page (<code>/artist/&lt;slug&gt;</code>), the booking widget on your website, your QR code and every link you have shared keep working, so a client you send there can still see your work and book.</p>
+<figure class="wireframe">
+<svg viewBox="0 0 760 480" role="img" aria-label="Discover listing settings wireframe">
+<rect x="210" y="170" width="340" height="120" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="230" y="195" font-size="11" font-weight="700">Discover listing</text>
+<text x="230" y="217" font-size="9" font-weight="600">List my studio on Discover</text>
+<text x="230" y="233" font-size="8" fill-opacity="0.6">On: shown on Discover, the Studio Map and in search engines.</text>
+<text x="230" y="246" font-size="8" fill-opacity="0.6">Off: left out of all three. Your links keep working.</text>
+<rect x="490" y="207" width="36" height="18" rx="9" fill="#22c55e" fill-opacity="0.7"/><circle cx="516" cy="216" r="7" fill="#fff"/>
+</svg>
+</figure>
+<figcaption>Discover listing — one switch, the last card under Online booking</figcaption>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open <span class="step-title">Studio Settings</span>, then <span class="step-title">Online booking</span>. The <span class="step-title">Discover listing</span> card is the last one.</li>
+<li>Switch <span class="step-title">List my studio on Discover</span> off or on. It saves straight away, and the change is recorded in Recent activity.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> a search engine that already knows one of your pages can take a few weeks to drop it. TattooOS asks; the search engine decides when.</div>
+<div class="callout callout-tip"><strong>Tip (artists):</strong> while your studio is off Discover, your own public page shows you a short note saying so. Visitors don't see it, and your link still works.</div>
+<div class="callout callout-warn"><strong>Note:</strong> this is not the same as an unpublished solo studio, which is hidden only until it has a real city and map location (see <a href="#owner-publish-studio">Publish your studio</a>). A studio that is listed but not yet published is told so on this card.</div>
+<div class="crosslinks">See also: <a href="#owner-publish-studio">Publish your studio</a>, <a href="#owner-embed">Embed code</a>, <a href="#guest-discover">Discover feed</a></div>
 </section>
 
 <section id="owner-embed" data-role="owner">
@@ -4364,7 +4396,7 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Studio detail — Info card, Actions card, and a Referral codes card</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Review studio info: slug, city, registration date, branding setting, plan, and subscription status.</li>
+<li>Review studio info: slug, city, registration date, branding setting, Discover listing (Listed, or Off (direct link only) when the owner turned <a href="#owner-discover-listing">List my studio on Discover</a> off), plan, and subscription status.</li>
 <li>Click <span class="step-title">View public portfolio</span> to see what clients see.</li>
 <li>Under <span class="step-title">Recent refunds</span>, a failed refund shows why it failed, when, the Stripe invoice it was for, and what to do next, as text (not a hover tooltip). Amounts are in the refund's own currency.</li>
 <li>Use the <span class="step-title">Actions</span> card for the same extend/activate/suspend/cancel controls, and the same review before each, as the list view. The subscription actions appear only once the subscription status has loaded. If it couldn't be loaded, the page says <strong>Subscription unknown</strong> (never "No subscription") with a Retry button.</li>

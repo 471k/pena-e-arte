@@ -51,7 +51,8 @@ public class UpdateStudioBrandingHandler(IAppDbContext db, ICurrentTenant tenant
             studio.SlugLockedAt, studio.PhoneNumber, studio.InstagramHandle, studio.Nipt,
             studio.IsSolo, studio.IsPublished, studio.Timezone,
             AddressLine1: studio.AddressLine1, AddressLine2: studio.AddressLine2, PostalCode: studio.PostalCode,
-            CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: currencyLocked);
+            CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: currencyLocked,
+            ListedOnDiscover: studio.ListedOnDiscover);
     }
 }
 

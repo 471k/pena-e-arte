@@ -1148,8 +1148,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Until published, your studio won't appear on the Studio Map, the /discover Studios tab, or your public studio page — but your own artist page stays public and bookable the entire time, so clients who already have your link can still book you.",
       "A banner reappears each time you log in, reminding you to finish this, until it's actually resolved — dismissing it only hides it for the current browser session.",
       "This is a one-way flip — once published, a studio never goes back to unpublished through this flow.",
+      "Staying out of Discover on purpose is a different switch, and it is yours to turn on and off: see \"Take your studio off Discover (or put it back)\".",
     ],
-    relatedArticleIds: ["owner-solo-studio", "owner-studio-profile"],
+    relatedArticleIds: ["owner-solo-studio", "owner-studio-profile", "owner-discover-listing"],
   },
   {
     id: "owner-solo-upgrade",
@@ -1754,6 +1755,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
   },
   {
+    id: "owner-discover-listing",
+    roles: [Owner],
+    title: "Take your studio off Discover (or put it back)",
+    route: "/studios/me?section=booking",
+    keywords: ["discover listing", "unlist", "hide studio", "private studio", "not on discover", "studio map", "search engines", "google", "noindex", "visibility", "direct link only"],
+    summary: "One switch decides whether people who are browsing can find you: on Discover, on the Studio Map and in search engines. Off, your pages still work for everyone you send them to.",
+    steps: [
+      "Go to Studio Settings and open \"Online booking\". The \"Discover listing\" card is the last one.",
+      "Switch \"List my studio on Discover\" off to stop being shown to people who are browsing, or on to be shown again. It saves straight away.",
+    ],
+    tips: [
+      "Off removes your studio from Discover's Studios tab and the Studio Map, your artists' work from Discover's portfolio feed, and your studio and artist pages from the list TattooOS gives search engines. Those pages also ask search engines not to list them.",
+      "Everything you share keeps working: your studio page, each artist's page, the booking widget on your website, your QR code and any link you have sent. A client who has the link can still see your work and book.",
+      "A search engine that already knows one of your pages can take a few weeks to drop it. TattooOS can ask, but the search engine decides when.",
+      "Every plan has this switch, and you can change it as often as you like. Each change is recorded in \"Recent activity\".",
+      "This is not the same as an unpublished solo studio, which is hidden only until it has a real city and map location. See \"Publish your studio on the Map and in Discover\".",
+      "Your artists see a short note on their own public page while the studio is off Discover, so they know why their work isn't in the feed. Visitors don't see that note.",
+    ],
+    relatedArticleIds: ["owner-publish-studio", "owner-embed", "owner-studio-profile"],
+  },
+  {
     id: "owner-embed",
     roles: [Owner],
     title: "Get your booking widget embed code",
@@ -2186,7 +2208,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["studio detail", "owner info"],
     summary: "A full profile of one studio — its info, owner, usage numbers, referral codes, and all the actions you can take on it.",
     steps: [
-      "Review the studio info card (slug, city, registered date, branding setting, plan, subscription status).",
+      "Review the studio info card (slug, city, registered date, branding setting, Discover listing, plan, subscription status).",
       "Review the Studio Overview card (owner name/email, artist/client/appointment counts).",
       "Generate or manage referral codes for this studio.",
       "Use the Actions panel on the right for Extend Trial, Activate, Suspend/Reactivate, or Cancel Subscription.",
@@ -2195,6 +2217,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Each action here leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.",
       "Click \"View public portfolio\" to open the studio's live public page in a new tab.",
+      "\"Discover listing\" says Listed, or Off (direct link only) when the owner switched \"List my studio on Discover\" off in their Studio Settings. Off explains a studio that is active and published but missing from Discover, the Studio Map and the sitemap; only the owner can change it.",
       "Every subscription action (Extend Trial, Activate, Cancel Subscription) opens the same review before you confirm, wherever you start it: who it's for, what will happen, and what can't be undone.",
     ],
   },
@@ -2707,6 +2730,13 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: "Can I remove the \"Powered by TattooOS\" footer?",
     answer: "Yes, from Studio Settings, under \"Online booking\" → \"Platform branding\" — though on some plans this may require upgrading first. One switch covers your clients' emails, consent forms, receipts, the signed-in booking page and the booking widget on your own website. Your studio and artist pages on tattooos.co always show it, because they're part of TattooOS's own site.",
     relatedArticleIds: ["owner-branding"],
+  },
+  {
+    id: "faq-not-on-discover",
+    roles: [Owner, Artist],
+    question: "Why isn't my studio (or my work) on Discover?",
+    answer: "Two things can keep a studio out of Discover and off the Studio Map. A new solo studio is hidden until it has a real city and map location saved in Studio Settings. And the studio's owner can switch \"List my studio on Discover\" off, in Studio Settings under \"Online booking\": that also takes the studio's artists out of the portfolio feed and asks search engines not to list the pages. In both cases your pages still open for anyone who has the link, and clients can still book from them.",
+    relatedArticleIds: ["owner-discover-listing", "owner-publish-studio"],
   },
   {
     id: "faq-referral-reward",

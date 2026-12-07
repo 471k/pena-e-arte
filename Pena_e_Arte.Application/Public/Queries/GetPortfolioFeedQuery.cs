@@ -59,7 +59,10 @@ public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer re
         IQueryable<PortfolioImage> imageQuery = db.PortfolioImages
             .IgnoreQueryFilters()
             .Include(p => p.Artist)
-            .Where(p => p.Artist.DeletedAt == null && !string.IsNullOrEmpty(p.Artist.Slug));
+            .Where(p => p.Artist.DeletedAt == null && !string.IsNullOrEmpty(p.Artist.Slug))
+            // A studio whose owner took it off Discover is not offered here either. In the query, not after
+            // paging, so a page is never short because of images nobody may see. Studio has no query filter.
+            .Where(p => !db.Studios.Any(s => s.Id == p.StudioId && !s.ListedOnDiscover));
 
         if (filteredStudioIds is not null)
             imageQuery = imageQuery.Where(p => filteredStudioIds.Contains(p.StudioId));

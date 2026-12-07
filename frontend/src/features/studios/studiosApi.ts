@@ -53,6 +53,11 @@ export interface StudioResponse {
   countryCode:          string;
   currency:             string;
   currencyLocked:       boolean;
+  /**
+   * The owner's choice: shown on Discover, the Studio Map and to search engines (true, the default), or
+   * reachable by direct link only (false). Optional because older cached responses do not carry it.
+   */
+  listedOnDiscover?:    boolean;
 }
 
 /** PATCH /studios/{id}/suspend (W1 S4a): true when POK couldn't be told to cancel the studio's card plan yet; the
@@ -302,6 +307,10 @@ export const studiosApi = createApi({
       }),
       invalidatesTags: ["Studio"],
     }),
+    updateStudioDiscoverListing: builder.mutation<StudioResponse, { listedOnDiscover: boolean }>({
+      query: (body) => ({ url: "studios/me/discover-listing", method: "PUT", body }),
+      invalidatesTags: ["Studio"],
+    }),
     getApiKeyStatus: builder.query<StudioApiKeyStatusResponse, void>({
       query: () => "studios/me/api-key",
       providesTags: ["StudioApiKey"],
@@ -447,6 +456,7 @@ export const {
   useUpdateMyStudioMutation,
   useUpdateMyStudioCurrencyMutation,
   useUpdateStudioBrandingMutation,
+  useUpdateStudioDiscoverListingMutation,
   useGetApiKeyStatusQuery,
   useGenerateApiKeyMutation,
   useRevokeApiKeyMutation,

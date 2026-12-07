@@ -10,6 +10,7 @@ public static class AuditActions
     public const string StudioUnsuspended = "Studio.Unsuspended";
     public const string StudioTrialExtended = "Studio.TrialExtended";
     public const string StudioCurrencyChanged = "Studio.CurrencyChanged";
+    public const string StudioDiscoverListingChanged = "Studio.DiscoverListingChanged";
     public const string SubscriptionCancelledByAdmin = "Subscription.CancelledByAdmin";
     public const string SubscriptionCancelledByOwner = "Subscription.CancelledByOwner";
     public const string SubscriptionActivatedManually = "Subscription.ActivatedManually";

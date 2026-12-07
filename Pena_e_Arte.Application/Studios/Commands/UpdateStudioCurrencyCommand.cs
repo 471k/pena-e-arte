@@ -68,7 +68,8 @@ public class UpdateStudioCurrencyHandler(IAppDbContext db, ICurrentTenant tenant
             // Locked the moment this save completes — even on the very call that just changed it,
             // if that change itself moved money (it never does, but the check stays honest).
             CountryCode: studio.CountryCode, Currency: studio.Currency,
-            CurrencyLocked: await StudioCurrencyLock.IsLockedAsync(db, studio.Id, ct));
+            CurrencyLocked: await StudioCurrencyLock.IsLockedAsync(db, studio.Id, ct),
+            ListedOnDiscover: studio.ListedOnDiscover);
     }
 }
 

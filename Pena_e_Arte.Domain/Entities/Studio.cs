@@ -64,6 +64,13 @@ public class Studio
     /// section names as the correct fix for exactly this situation.</summary>
     public bool IsPublished { get; set; } = true;
 
+    /// <summary>The owner's choice: whether the studio and its artists are offered to people who are browsing
+    /// (Discover's Studios tab and portfolio feed, the Studio Map, the sitemap). False takes them out of those
+    /// and marks the studio and artist pages "noindex" for search engines; the pages themselves, booking and
+    /// every direct link keep working. Distinct from <c>IsPublished</c> (set by the platform, and it also turns
+    /// the studio page off) and from <c>IsActive</c> (tenant access). See architecture.md, "Listed on Discover".</summary>
+    public bool ListedOnDiscover { get; set; } = true;
+
     public bool ShowPlatformBranding { get; private set; } = true;
     public DateTime? SlugLockedAt { get; set; }
 

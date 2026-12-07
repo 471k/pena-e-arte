@@ -40,17 +40,19 @@ const SCHEMA_DAY_NAMES = [
 ];
 
 function StudioMeta({
-  name, slug, description, coverImageUrl, city, latitude, longitude, averageRating, reviewCount, hours,
+  name, slug, description, coverImageUrl, city, latitude, longitude, averageRating, reviewCount, hours, noindex,
 }: {
   name: string; slug: string; description: string | null; coverImageUrl: string | null;
   city: string; latitude: number; longitude: number; averageRating: number | null; reviewCount: number;
   hours: PublicStudioHoursResponse[];
+  noindex: boolean;
 }) {
   useDocumentMeta({
     title:       `${name} — Book a Tattoo on TattooOS`,
     description: description ?? `Book your next tattoo at ${name}.`,
     ogImage:     coverImageUrl ?? undefined,
     canonical:   `${SITE_URL}/s/${slug}`,
+    noindex,
   });
   const openHours = hours.filter((h) => h.isOpen);
   useStructuredData({
@@ -327,6 +329,7 @@ export function StudioPortfolioPage() {
         averageRating={studio.averageRating}
         reviewCount={studio.reviewCount}
         hours={studio.hours}
+        noindex={studio.listedOnDiscover === false}
       />
 
       <GalleryLightbox

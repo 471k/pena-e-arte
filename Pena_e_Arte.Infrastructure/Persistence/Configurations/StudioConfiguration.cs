@@ -26,6 +26,7 @@ public class StudioConfiguration : IEntityTypeConfiguration<Studio>
         builder.Property(s => s.PostalCode).HasMaxLength(20);
         builder.Property(s => s.IsSolo).HasDefaultValue(false);
         builder.Property(s => s.IsPublished).HasDefaultValue(true);
+        builder.Property(s => s.ListedOnDiscover).HasDefaultValue(true);
         builder.Property(s => s.Timezone).HasMaxLength(100).HasDefaultValue("Europe/Tirane");
         builder.Property(s => s.PokMerchantId).HasMaxLength(64);
         builder.Property(s => s.CountryCode).HasMaxLength(2).IsFixedLength().IsRequired();

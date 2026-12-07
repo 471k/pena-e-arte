@@ -45,15 +45,16 @@ import { SITE_URL } from "@/shared/constants/legalEntity";
 // ── Document meta ──────────────────────────────────────────────────────────────
 
 function ArtistMeta({
-  name, slug, bio, coverImage,
+  name, slug, bio, coverImage, noindex,
 }: {
-  name: string; slug: string; bio: string | null; coverImage?: string;
+  name: string; slug: string; bio: string | null; coverImage?: string; noindex: boolean;
 }) {
   useDocumentMeta({
     title:       `${name} — Tattoo Artist on TattooOS`,
     description: bio ?? `View the tattoo portfolio of ${name}.`,
     ogImage:     coverImage,
     canonical:   `${SITE_URL}/artist/${slug}`,
+    noindex,
   });
   useStructuredData({
     "@context":  "https://schema.org",
@@ -536,6 +537,7 @@ export function ArtistPortfolioPage() {
         slug={artist.slug}
         bio={artist.bio}
         coverImage={artist.portfolioImages[0]?.imageUrl ?? artist.profileImageUrl ?? undefined}
+        noindex={artist.listedOnDiscover === false}
       />
 
       <Lightbox
@@ -568,6 +570,14 @@ export function ArtistPortfolioPage() {
 
           {/* LEFT: sticky profile panel */}
           <aside className="page-lg:sticky page-lg:top-[72px] space-y-5">
+
+            {/* Only the artist sees this: visitors are not told the studio chose to stay off Discover. */}
+            {artist.isOwnProfile && artist.listedOnDiscover === false && (
+              <p role="note" className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+                Your studio is not listed on Discover, so this page is left out of Discover and search
+                engines. Your link still works: anyone you send it to can see your work and book you.
+              </p>
+            )}
 
             {artist.isOwnProfile && (
               <ProfileStrengthNudge
