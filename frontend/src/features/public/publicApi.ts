@@ -317,6 +317,31 @@ export interface PortfolioFeedArgs {
   search?:   string;
 }
 
+/** One feed (one cache entry): everything but the page, which the infinite query carries itself. */
+export type PortfolioFeedPagesArgs = Omit<PortfolioFeedArgs, "page">;
+
+export const PORTFOLIO_FEED_PAGE_SIZE = 24;
+
+function portfolioFeedUrl(
+  { lat, lng, radiusKm, page, pageSize = PORTFOLIO_FEED_PAGE_SIZE, style, category, search }: PortfolioFeedArgs,
+): string {
+  const params = new URLSearchParams();
+  params.set("radiusKm", String(radiusKm));
+  params.set("page",     String(page));
+  params.set("pageSize", String(pageSize));
+  if (lat != null) params.set("lat", String(lat));
+  if (lng != null) params.set("lng", String(lng));
+  if (style)        params.set("style",    style);
+  if (category)     params.set("category", category);
+  if (search)       params.set("search", search);
+  return `portfolio/feed?${params.toString()}`;
+}
+
+// A new rating changes numbers on screens other than the one it was given on: the Discover feed shows each tattoo's
+// and its artist's average (and ranks by them), the studio cards show the studio's. Only after a rating that was
+// saved: a refused one changed nothing.
+const RATING_SHOWN_ELSEWHERE = ["PortfolioFeed", "NearbyStudios"] as const;
+
 // Attaches the JWT when available so authenticated endpoints (e.g. POST reviews)
 // work without triggering the global session-expired redirect for anonymous calls.
 const publicBaseQuery = fetchBaseQuery({
@@ -418,22 +443,28 @@ export const publicApi = createApi({
       query: (slug) => `studios/${slug}/design-catalog`,
       providesTags: ["DesignCatalog"],
     }),
+    // One page of the feed (the home page's "Latest work" row).
     getPortfolioFeed: builder.query<PortfolioImageResponse[], PortfolioFeedArgs>({
-      query: ({ lat, lng, radiusKm, page, pageSize = 24, style, category, search }) => {
-        const params = new URLSearchParams();
-        params.set("radiusKm", String(radiusKm));
-        params.set("page",     String(page));
-        params.set("pageSize", String(pageSize));
-        if (lat != null) params.set("lat", String(lat));
-        if (lng != null) params.set("lng", String(lng));
-        if (style)        params.set("style",    style);
-        if (category)     params.set("category", category);
-        if (search)       params.set("search", search);
-        return `portfolio/feed?${params.toString()}`;
-      },
+      query: portfolioFeedUrl,
       providesTags: ["PortfolioFeed"],
       // Evict immediately on unmount — navigating back to /discover always
       // fetches fresh data; newly uploaded images won't hide behind stale cache.
+      keepUnusedDataFor: 0,
+    }),
+    // The Discover feed with "Load more": every loaded page lives in ONE cache entry. When the "PortfolioFeed" tag is
+    // invalidated (a new rating), RTK Query fetches each loaded page again, in order, and swaps the list in place, so
+    // the numbers update without a reload and the visitor stays where they scrolled to. Before 7 Dec 2026 the
+    // component kept its own list and only the last page was subscribed: a refetch would have appended that page a
+    // second time and left the earlier pages stale.
+    getPortfolioFeedPages: builder.infiniteQuery<PortfolioImageResponse[], PortfolioFeedPagesArgs, number>({
+      infiniteQueryOptions: {
+        initialPageParam: 1,
+        // A full page means there may be another; a short one is the end (the API returns no total).
+        getNextPageParam: (lastPage, _allPages, lastPageParam, _allPageParams, queryArg) =>
+          lastPage.length >= (queryArg.pageSize ?? PORTFOLIO_FEED_PAGE_SIZE) ? lastPageParam + 1 : undefined,
+      },
+      query: ({ queryArg, pageParam }) => portfolioFeedUrl({ ...queryArg, page: pageParam }),
+      providesTags: ["PortfolioFeed"],
       keepUnusedDataFor: 0,
     }),
     recordArtistView: builder.mutation<void, string>({
@@ -465,7 +496,9 @@ export const publicApi = createApi({
         body:   { appointmentId, rating, body },
       }),
       // The studio page's own rating changes too, not only the list.
-      invalidatesTags: (_result, _err, { slug }) => [{ type: "StudioReviews", id: slug }, "PublicStudio"],
+      invalidatesTags: (_result, error, { slug }) => [
+        { type: "StudioReviews", id: slug }, "PublicStudio", ...(error ? [] : RATING_SHOWN_ELSEWHERE),
+      ],
     }),
     createArtistReview: builder.mutation<void, CreateReviewArgs>({
       query: ({ slug, appointmentId, rating, body }) => ({
@@ -474,7 +507,9 @@ export const publicApi = createApi({
         body:   { appointmentId, rating, body },
       }),
       // The artist page's rating and the studio page's artist card change too.
-      invalidatesTags: (_result, _err, { slug }) => [{ type: "ArtistReviews", id: slug }, "PublicArtist", "PublicStudio"],
+      invalidatesTags: (_result, error, { slug }) => [
+        { type: "ArtistReviews", id: slug }, "PublicArtist", "PublicStudio", ...(error ? [] : RATING_SHOWN_ELSEWHERE),
+      ],
     }),
     getPortfolioImageReviews: builder.query<ReviewListResponse, string>({
       query: (imageId) => `portfolio/${imageId}/reviews`,
@@ -486,7 +521,10 @@ export const publicApi = createApi({
         method: "POST",
         body:   { rating, body },
       }),
-      invalidatesTags: (_result, _err, { imageId }) => [{ type: "PortfolioImageReviews", id: imageId }],
+      // The feed tile and the lightbox header show this tattoo's average, and the feed ranks by it.
+      invalidatesTags: (_result, error, { imageId }) => [
+        { type: "PortfolioImageReviews", id: imageId }, ...(error ? [] : RATING_SHOWN_ELSEWHERE),
+      ],
     }),
     getArtistInstagramPosts: builder.query<ArtistInstagramPostResponse[], string>({
       query: (slug) => `artists/${slug}/instagram-posts`,
@@ -567,6 +605,7 @@ export const {
   useGetNearbyStudiosQuery,
   useGetDesignCatalogQuery,
   useGetPortfolioFeedQuery,
+  useGetPortfolioFeedPagesInfiniteQuery,
   useRecordArtistViewMutation,
   useGetStudioReviewsQuery,
   useGetArtistReviewsQuery,
