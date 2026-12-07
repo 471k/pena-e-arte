@@ -1,9 +1,24 @@
 # TD1. Database: standby node, staging split, restore drill, trusted sources, billing alert
 
-**Status:** spec and runbook only. Nothing here was applied. **Blocked on:** recurring spend (Finance) for the
-standby and the split; DigitalOcean access for the drill and the alert (the run's session had no `doctl` and no
-route to the cluster).
+**Status (updated 7 December 2026, afternoon):** the restore drill, the trusted-sources inventory and the billing
+alert are **done** (see "Results, 7 December"). The standby is **decided**: it is added when the first paying studio
+signs up. The staging split is still **open** (Finance). The text under "What exists today" and "Why it is blocked"
+is the state on the morning of 7 December and is kept as the record.
 **Written:** 6 and 7 December 2026, everything-buildable run, Phases 12 and 14.
+
+## Results, 7 December
+
+Done with Phi in the DigitalOcean panel. Nothing was changed on the production data.
+
+| Item | Result |
+|---|---|
+| Restore drill | **Passed**, the first restore ever tested. A copy of the cluster was restored to a new cluster in **about 11.5 minutes** at today's size. 99 tables in both; 95 with identical row counts, including every business table; the 4 that differ are Hangfire's (jobs ran between the two reads). The copy inherited the single trusted source, so it was never open to the internet. Destroyed the same hour; cost a cent or two |
+| Recovery point | **Point-in-time recovery to any transaction in the last 7 days** (answers open question 5) |
+| Trusted sources | One entry, the Hetzner node. Nothing to change. In the panel the list is under the **Network Access** tab |
+| Billing alert | **$60 a month**, notifies at 75% and 100%. Raise it to about $90 when the standby is added |
+| Patch upgrade | MySQL 8.4.11 to 8.4.13, applied by hand. The database was unreachable for **73 seconds**; production answered 500 and 502 meanwhile and recovered alone, no pod restarted. On the single node every future patch costs **about a minute of errors** |
+| Upgrade window | Moved to **Tuesday 04:00 to 08:00** (Europe/Paris), so that minute falls at night |
+| Standby | **Open question 1 is answered: the existing cluster offers "Add one standby node" at +$30.45 a month.** The "about $100 more" branch does not apply. Phi decided on 7 December: add it at the first paying studio |
 
 ## What
 
@@ -97,7 +112,10 @@ snapshot; read them again on the day.
 | Additional storage, Standard edition | $0.215 per GiB | both |
 | Advanced edition, 8 GiB, 2 vCPU (may add two standby nodes) | from $130.00 | documentation |
 
-**A fact to establish before deciding.** The documentation says that since 30 November 2026, **new** Standard
+**Established on 7 December: the standby is offered on the existing cluster, at +$30.45 a month.** The "Offered"
+branch below applies; the "Not offered" branch is kept only as the record of what was unknown.
+
+**The fact that had to be established.** The documentation says that since 30 November 2026, **new** Standard
 edition clusters "cannot use plans with more than 4 GiB of RAM or add standby or read-only nodes", and points to
 the Advanced edition for high availability. It does not say whether an **existing** Standard cluster may still add
 a standby. Open the cluster's Settings and look at whether "Add standby node" is offered:
@@ -145,10 +163,10 @@ system.
 
 ## Open questions
 
-1. Does the existing cluster still offer "Add standby node"? (Decides $30 or $100 more a month.)
-2. Which restore time is acceptable to the business? The drill gives the number; someone must say whether it is
-   good enough.
-3. Staging: a separate cluster (about $15 a month) or inside K3s?
-4. Who receives the billing alert, and is the backup card current?
-5. Are backups kept for long enough? The pages read on 7 December did not state the retention for this plan; read
-   it in the cluster's Backups tab during the drill.
+1. ~~Does the existing cluster still offer "Add standby node"?~~ **Answered 7 December: yes, +$30.45 a month.**
+   Decided the same day: add it when the first paying studio signs up, and raise the billing alert to about $90.
+2. Which restore time is acceptable to the business? The drill gave the number, **about 11.5 minutes**; someone
+   must still say whether it is good enough.
+3. Staging: a separate cluster (about $15 a month) or inside K3s? **Still open (Finance).**
+4. ~~Who receives the billing alert, and is the backup card current?~~ **The alert exists since 7 December ($60).**
+5. ~~Are backups kept for long enough?~~ **Answered 7 December: point-in-time recovery over 7 days.**
