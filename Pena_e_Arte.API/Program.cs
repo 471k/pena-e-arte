@@ -267,6 +267,10 @@ try
         // W6 (D27): last month's owner summaries, the 1st at 08:00 Tirane time.
         recurringJobs.AddOrUpdate<OwnerMonthlyReportJob>(
             "owner-monthly-report", j => j.RunAsync(CancellationToken.None), "0 8 1 * *", tiraneTime);
+
+        // PB2: the "get ready" email for confirmed appointments about two days ahead, daily at 09:00 Tirane time.
+        recurringJobs.AddOrUpdate<ReadinessReminderJob>(
+            "readiness-reminder", j => j.RunAsync(CancellationToken.None), "0 9 * * *", tiraneTime);
     }
 
     // k8s/base/migration-job.yaml runs this exact image as a one-off Job (restartPolicy:

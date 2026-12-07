@@ -237,6 +237,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<Application.Billing.PokSubscriptions.PokUpgradeCompletion>();
         // W6: the owner monthly summary (job on the 1st, admin re-run).
         services.AddScoped<Application.Reports.OwnerMonthly.OwnerMonthlyReportGenerator>();
+        services.AddScoped<Application.Appointments.Readiness.ReadinessReminderSender>();
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section));
         services.AddSingleton<IBillingProviderSettings, BillingProviderSettings>();
         // W1 S5a: the launch offer, off unless LaunchOffer:EndsAtUtc is set (runbook step 7.4, Phi's go).
