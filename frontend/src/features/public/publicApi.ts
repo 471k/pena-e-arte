@@ -304,6 +304,8 @@ export interface PresignGuestUploadArgs {
   slug:        string;
   contentType: string;
   category:    "area" | "reference";
+  /** The file's size in bytes. Required: the server refuses a file over the limit. */
+  sizeBytes:   number;
 }
 
 export interface PortfolioFeedArgs {
@@ -547,10 +549,10 @@ export const publicApi = createApi({
       query: ({ slug, body }) => ({ url: `studios/${slug}/book`, method: "POST", body }),
     }),
     presignGuestUpload: builder.mutation<PresignUploadResponse, PresignGuestUploadArgs>({
-      query: ({ slug, contentType, category }) => ({
+      query: ({ slug, contentType, category, sizeBytes }) => ({
         url:    `studios/${slug}/booking/presign`,
         method: "POST",
-        body:   { contentType, category },
+        body:   { contentType, category, sizeBytes },
       }),
     }),
   }),

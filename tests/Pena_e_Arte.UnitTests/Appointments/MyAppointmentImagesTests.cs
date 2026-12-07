@@ -43,7 +43,7 @@ public class MyAppointmentImagesTests
         _r2.IsR2Url(Arg.Any<string>()).Returns(call => call.Arg<string>().StartsWith(Cdn, StringComparison.Ordinal));
         _r2.TryGetObjectKey(Arg.Any<string>()).Returns(call =>
             call.Arg<string>().StartsWith(Cdn, StringComparison.Ordinal) ? call.Arg<string>()[Cdn.Length..] : null);
-        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(call => ($"https://upload.test/{call.ArgAt<string>(0)}", $"{Cdn}{call.ArgAt<string>(0)}"));
         _db.Studios.Add(new Studio
         {
@@ -59,7 +59,7 @@ public class MyAppointmentImagesTests
 
     private Task<PresignUploadResponse> Presign(Guid id, string contentType = "image/jpeg") =>
         new GetMyAppointmentImageUploadUrlHandler(_db, _currentUser, _r2, _planLimits, new FixedTimeProvider(Now))
-            .Handle(new GetMyAppointmentImageUploadUrlQuery(id, new PresignMyAppointmentImageRequest(contentType)), default);
+            .Handle(new GetMyAppointmentImageUploadUrlQuery(id, new PresignMyAppointmentImageRequest(contentType, 1024)), default);
 
     private Task<IReadOnlyList<AppointmentAttachmentResponse>> Attach(Guid id, params string[] urls) =>
         new AddMyAppointmentImagesHandler(_db, _currentUser, _r2, _realtime, new FixedTimeProvider(Now), _logger)
@@ -93,7 +93,7 @@ public class MyAppointmentImagesTests
 
         await presign.Should().ThrowAsync<NotFoundException>();
         await attach.Should().ThrowAsync<NotFoundException>();
-        await _r2.DidNotReceiveWithAnyArgs().GeneratePresignedUploadUrlAsync(default!, default!, default);
+        await _r2.DidNotReceiveWithAnyArgs().GeneratePresignedUploadUrlAsync(default!, default!, default, default);
         (await _db.AppointmentAttachments.CountAsync()).Should().Be(0);
         (await _db.NotificationLogs.CountAsync()).Should().Be(0);
     }
@@ -133,10 +133,23 @@ public class MyAppointmentImagesTests
     }
 
     [Fact]
-    public void TheRequest_CarriesNothingButTheContentType()
+    public void TheRequest_CarriesNothingButTheContentTypeAndTheFileSize()
     {
         // The general presign request has an ObjectKey the caller fills in; this one must never grow one.
-        typeof(PresignMyAppointmentImageRequest).GetProperties().Select(p => p.Name).Should().Equal("ContentType");
+        // SizeBytes (7 Dec 2026) says how big the image is; it decides nothing about where it is stored.
+        typeof(PresignMyAppointmentImageRequest).GetProperties().Select(p => p.Name)
+            .Should().Equal("ContentType", "SizeBytes");
+    }
+
+    [Fact]
+    public async Task UploadUrl_IsSignedForTheSizeTheClientDeclared()
+    {
+        Guid id = await SeedAppointment(await SeedClient(_userId), Now.UtcDateTime.AddHours(1));
+
+        await Presign(id);
+
+        await _r2.Received(1).GeneratePresignedUploadUrlAsync(
+            Arg.Any<string>(), "image/jpeg", 1024L, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -148,9 +161,9 @@ public class MyAppointmentImagesTests
     {
         GetMyAppointmentImageUploadUrlValidator validator = new();
 
-        validator.Validate(new GetMyAppointmentImageUploadUrlQuery(Guid.NewGuid(), new PresignMyAppointmentImageRequest(contentType)))
+        validator.Validate(new GetMyAppointmentImageUploadUrlQuery(Guid.NewGuid(), new PresignMyAppointmentImageRequest(contentType, 1024)))
             .IsValid.Should().BeFalse();
-        validator.Validate(new GetMyAppointmentImageUploadUrlQuery(Guid.NewGuid(), new PresignMyAppointmentImageRequest("image/webp")))
+        validator.Validate(new GetMyAppointmentImageUploadUrlQuery(Guid.NewGuid(), new PresignMyAppointmentImageRequest("image/webp", 1024)))
             .IsValid.Should().BeTrue();
     }
 
@@ -164,7 +177,7 @@ public class MyAppointmentImagesTests
         Func<Task> act = () => Presign(id);
 
         (await act.Should().ThrowAsync<BusinessRuleViolationException>()).WithMessage("*already has 6 reference images*");
-        await _r2.DidNotReceiveWithAnyArgs().GeneratePresignedUploadUrlAsync(default!, default!, default);
+        await _r2.DidNotReceiveWithAnyArgs().GeneratePresignedUploadUrlAsync(default!, default!, default, default);
     }
 
     [Fact]

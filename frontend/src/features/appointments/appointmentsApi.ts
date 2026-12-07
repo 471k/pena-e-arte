@@ -72,11 +72,11 @@ export const appointmentsApi = createApi({
       query: (id) => `appointments/mine/${id}`,
       providesTags: ["Appointment"],
     }),
-    // PB1: the client adds reference images to their own upcoming appointment. Only the content type is sent: the
-    // server decides where the file is stored.
-    presignMyAppointmentImage: builder.mutation<PresignUploadResponse, { id: string; contentType: string }>({
-      query: ({ id, contentType }) => ({
-        url: `appointments/mine/${id}/attachments/presign`, method: "POST", body: { contentType },
+    // PB1: the client adds reference images to their own upcoming appointment. Only the content type and the file's
+    // size are sent: the server decides where the file is stored, and refuses a file over the size limit.
+    presignMyAppointmentImage: builder.mutation<PresignUploadResponse, { id: string; contentType: string; sizeBytes: number }>({
+      query: ({ id, contentType, sizeBytes }) => ({
+        url: `appointments/mine/${id}/attachments/presign`, method: "POST", body: { contentType, sizeBytes },
       }),
     }),
     // Attaches the uploaded images; the page refetches, so the gallery and the readiness checklist show the result.

@@ -1,6 +1,8 @@
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Options;
+using Pena_e_Arte.Application.Files;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Infrastructure.Services;
@@ -10,7 +12,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
     private readonly R2Options _opts = options.Value;
 
     public Task<(string UploadUrl, string PublicUrl)> GeneratePresignedUploadUrlAsync(
-        string objectKey, string contentType, CancellationToken ct)
+        string objectKey, string contentType, long? sizeBytes, CancellationToken ct)
     {
         GetPreSignedUrlRequest request = new()
         {
@@ -20,6 +22,19 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
             ContentType = contentType,
             Expires = DateTime.UtcNow.AddMinutes(15)
         };
+
+        // A header set here becomes part of the signature (X-Amz-SignedHeaders), exactly as Content-Type above
+        // already is. The browser sends the body's real length itself, so a body of any other size no longer
+        // matches the signature and storage refuses it (403). R2 has no POST policy (content-length-range), so
+        // this is its way to make the declared size binding.
+        if (_opts.BindUploadSize)
+        {
+            // No size, no URL: an unsigned length would let any size through. Only a browser tab still running the
+            // app from before sizes were sent gets here, so the message tells the person to reload.
+            if (sizeBytes is not long declaredSize)
+                throw new BusinessRuleViolationException(UploadLimits.SizeRequiredMessage);
+            request.Headers.ContentLength = declaredSize;
+        }
 
         string uploadUrl = s3.GetPreSignedURL(request);
         string publicUrl = $"{_opts.PublicUrl.TrimEnd('/')}/{objectKey}";
