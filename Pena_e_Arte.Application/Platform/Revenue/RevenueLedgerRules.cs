@@ -35,7 +35,20 @@ public static class RevenueLedgerRules
     // either committed, and both wrote a Recovered). The ledger is append-only, so the duplicate row
     // stays, but it must not be counted twice in a movement total. Rows for the same subscription,
     // type and amounts within this window are one movement.
-    private static readonly TimeSpan SimultaneousDuplicateWindow = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan SimultaneousDuplicateWindow = TimeSpan.FromSeconds(60);
+
+    /// <summary>The rule above for one pair: <paramref name="row"/> is the same movement as a row of the same
+    /// subscription that is already in the ledger. Since PB8 the writer applies it too (RevenueLedgerIdempotency),
+    /// so such a row is no longer written; the collapse below stays for the rows written before that.
+    /// <para>The gap counts in both directions. The row saved second can carry the EARLIER time: its writer noted
+    /// the time first and saved last. (The collapse below sorts by time before it compares, which comes to the same.)</para></summary>
+    public static bool IsSameMovement(
+        RevenueEventType storedType, decimal storedMrrBefore, decimal storedMrrAfter, DateTime storedOccurredAt,
+        SubscriptionRevenueEvent row) =>
+        storedType == row.Type
+        && storedMrrBefore == row.MrrBefore
+        && storedMrrAfter == row.MrrAfter
+        && (row.OccurredAt - storedOccurredAt).Duration() <= SimultaneousDuplicateWindow;
 
     private static List<SubscriptionRevenueEvent> CollapseNearSimultaneousDuplicates(
         IEnumerable<SubscriptionRevenueEvent> events)
