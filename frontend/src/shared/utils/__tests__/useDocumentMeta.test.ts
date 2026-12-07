@@ -90,4 +90,30 @@ describe("useDocumentMeta", () => {
     expect(document.head.querySelector('meta[property="og:image"]')).toBeNull();
     expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
   });
+
+  it("adds no robots tag by default (no tag means the page may be indexed)", () => {
+    renderHook(() => useDocumentMeta({ title: "T", canonical: "https://example.com/" }));
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+    cleanup();
+  });
+
+  it("asks search engines not to list the page when noindex is set, and takes the tag away on unmount", () => {
+    const { unmount } = renderHook(() =>
+      useDocumentMeta({ title: "T", canonical: "https://example.com/", noindex: true }),
+    );
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
+    unmount();
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+  });
+
+  it("drops the robots tag when the page becomes listed again", () => {
+    const { rerender } = renderHook(
+      ({ noindex }: { noindex: boolean }) => useDocumentMeta({ title: "T", canonical: "https://example.com/", noindex }),
+      { initialProps: { noindex: true } },
+    );
+    expect(document.head.querySelector('meta[name="robots"]')).not.toBeNull();
+    rerender({ noindex: false });
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+    cleanup();
+  });
 });

@@ -1,10 +1,12 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import type { BookingDraftResponse, ResumeBookingDraftResponse, SaveBookingDraftRequest } from "./bookingDraft";
 import { baseQuery } from "@/shared/api/baseQuery";
+import type { PresignUploadResponse } from "@/shared/api/filesApi";
 // paymentsApi imports this slice too; the cycle is safe because each side only uses the other
 // inside callbacks that run after both modules have loaded.
 import { paymentsApi } from "@/features/payments/paymentsApi";
 import type {
+  AppointmentAttachmentResponse,
   AppointmentCommunicationResponse,
   AppointmentPreparationResponse,
   AppointmentResponse,
@@ -69,6 +71,18 @@ export const appointmentsApi = createApi({
     getMyAppointment: builder.query<ClientAppointmentDetailResponse, string>({
       query: (id) => `appointments/mine/${id}`,
       providesTags: ["Appointment"],
+    }),
+    // PB1: the client adds reference images to their own upcoming appointment. Only the content type is sent: the
+    // server decides where the file is stored.
+    presignMyAppointmentImage: builder.mutation<PresignUploadResponse, { id: string; contentType: string }>({
+      query: ({ id, contentType }) => ({
+        url: `appointments/mine/${id}/attachments/presign`, method: "POST", body: { contentType },
+      }),
+    }),
+    // Attaches the uploaded images; the page refetches, so the gallery and the readiness checklist show the result.
+    addMyAppointmentImages: builder.mutation<AppointmentAttachmentResponse[], { id: string; urls: string[] }>({
+      query: ({ id, urls }) => ({ url: `appointments/mine/${id}/attachments`, method: "POST", body: { urls } }),
+      invalidatesTags: ["Appointment"],
     }),
     // Advisory only: what cancelling would do with the deposit, worked out by the server. Never
     // cached between dialog openings (keepUnusedDataFor: 0) — the studio's rule or the payment can
@@ -228,6 +242,8 @@ export const {
   useGetAppointmentPreparationQuery,
   useGetMyAppointmentsQuery,
   useGetMyAppointmentQuery,
+  usePresignMyAppointmentImageMutation,
+  useAddMyAppointmentImagesMutation,
   useGetCancellationPreviewQuery,
   useCreateAppointmentMutation,
   useCancelAppointmentMutation,

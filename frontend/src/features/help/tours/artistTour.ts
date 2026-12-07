@@ -54,6 +54,11 @@ export const artistTourSteps: TourStep[] = [
     body: "If a client ever files a conduct report about you, you can read it here — their identity is never shown to you.",
   },
   {
+    targetSelector: '[data-tour="artist-quick-search-nav"]',
+    title: "Find anything fast",
+    body: "Press Ctrl K (⌘K on a Mac) from anywhere, or choose Search here, to find a client, an upcoming appointment, a page or a help article.",
+  },
+  {
     targetSelector: '[data-tour="artist-help-button"]',
     title: "Need help?",
     body: "Open this any time for searchable guides and FAQ — or press Shift+? from anywhere.",

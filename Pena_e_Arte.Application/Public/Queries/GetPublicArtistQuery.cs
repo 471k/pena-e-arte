@@ -74,6 +74,7 @@ public class GetPublicArtistHandler(IAppDbContext db)
             isOwnProfile,
             socialLinks,
             studio.Currency,
-            studio.CountryCode);
+            studio.CountryCode,
+            ListedOnDiscover: studio.ListedOnDiscover);
     }
 }

@@ -174,6 +174,12 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 5)); // staggered after retention-purge (4am)
 
+        // PB3: signed-in devices that ended more than 30 days ago.
+        recurringJobs.AddOrUpdate<UserSessionCleanupJob>(
+            "user-session-cleanup",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 5, minute: 30));
+
         // Saved booking drafts live seven days from their last save (S04, Phi's decision).
         recurringJobs.AddOrUpdate<BookingDraftExpiryJob>(
             "booking-draft-expiry",
@@ -261,6 +267,10 @@ try
         // W6 (D27): last month's owner summaries, the 1st at 08:00 Tirane time.
         recurringJobs.AddOrUpdate<OwnerMonthlyReportJob>(
             "owner-monthly-report", j => j.RunAsync(CancellationToken.None), "0 8 1 * *", tiraneTime);
+
+        // PB2: the "get ready" email for confirmed appointments about two days ahead, daily at 09:00 Tirane time.
+        recurringJobs.AddOrUpdate<ReadinessReminderJob>(
+            "readiness-reminder", j => j.RunAsync(CancellationToken.None), "0 9 * * *", tiraneTime);
     }
 
     // k8s/base/migration-job.yaml runs this exact image as a one-off Job (restartPolicy:
@@ -358,6 +368,7 @@ try
     app.MapFeedbackEndpoints();
     app.MapReviewEndpoints();
     app.MapHelpEndpoints();
+    app.MapSearchEndpoints();
     app.MapReportEndpoints();
     app.MapConductReportEndpoints();
     app.MapMessagingEndpoints();

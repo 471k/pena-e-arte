@@ -17,6 +17,7 @@ public class SubscriptionRevenueEventConfiguration : IEntityTypeConfiguration<Su
         builder.Property(e => e.MrrAfter).HasPrecision(10, 2);
         builder.Property(e => e.Source).HasMaxLength(100).IsRequired();
         builder.Property(e => e.StripeEventId).HasMaxLength(255);
+        builder.Property(e => e.IdempotencyKey).HasMaxLength(128);
 
         builder.HasIndex(e => e.SubscriptionId).HasDatabaseName("ix_subscription_revenue_events_subscription_id");
         builder.HasIndex(e => e.OccurredAt).HasDatabaseName("ix_subscription_revenue_events_occurred_at");
@@ -26,6 +27,10 @@ public class SubscriptionRevenueEventConfiguration : IEntityTypeConfiguration<Su
         // a deterministic synthetic key from RevenueEventRecorder so it still does useful work.
         builder.HasIndex(e => e.StripeEventId).IsUnique()
                .HasDatabaseName("ix_subscription_revenue_events_stripe_event_id");
+
+        // PB8: null on rows older than the key (MySQL allows any number of nulls in a unique index).
+        builder.HasIndex(e => e.IdempotencyKey).IsUnique()
+               .HasDatabaseName(RevenueLedgerIdempotency.IndexName);
 
         builder.HasOne<Subscription>().WithMany().HasForeignKey(e => e.SubscriptionId)
                .HasConstraintName("fk_subscription_revenue_events_subscriptions").OnDelete(DeleteBehavior.Cascade);

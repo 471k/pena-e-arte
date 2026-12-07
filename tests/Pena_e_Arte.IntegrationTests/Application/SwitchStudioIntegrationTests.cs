@@ -51,7 +51,7 @@ public class SwitchStudioIntegrationTests(DatabaseFixture fixture)
             await roleManager.CreateAsync(new IdentityRole("client"));
 
         UserManager<IdentityUser> um = sp.GetRequiredService<UserManager<IdentityUser>>();
-        return (um, new IdentityService(um, Config));
+        return (um, TestIdentity.Create(um, Config, fixture));
     }
 
     [Fact]

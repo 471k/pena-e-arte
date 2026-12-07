@@ -31,4 +31,7 @@ public record PublicStudioResponse(
     string? AddressLine2 = null,
     string? PostalCode = null,
     string Currency = "",
-    string CountryCode = "");
+    string CountryCode = "",
+    // False when the owner took the studio off Discover: the page then asks search engines not to index it.
+    // It says nothing about the plan; the page itself carries the same "noindex" for anyone to read.
+    bool ListedOnDiscover = true);

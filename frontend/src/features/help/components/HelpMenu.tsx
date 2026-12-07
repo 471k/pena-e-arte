@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { useAppSelector } from "@/app/hooks";
 import { HELP_ARTICLES, FAQ_ITEMS } from "../helpContent";
 import { searchHelp } from "../helpSearch";
+import { OPEN_HELP_ARTICLE_EVENT } from "../openHelpArticle";
 import { useLogHelpSearchMutation } from "../helpApi";
 import { useOnboardingTour } from "../useOnboardingTour";
 import { HelpSearchInput } from "./HelpSearchInput";
@@ -120,8 +121,19 @@ export function HelpMenu({
         setOpen(true);
       }
     }
+    // The quick search opens Help at an article (openHelpArticle). An article outside this role's guides
+    // simply shows the Help home, as an unknown id always has.
+    function onOpenArticle(e: Event) {
+      setQuery("");
+      setSelectedArticleId((e as CustomEvent<string>).detail);
+      setOpen(true);
+    }
     window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
+    window.addEventListener(OPEN_HELP_ARTICLE_EVENT, onOpenArticle);
+    return () => {
+      window.removeEventListener("keydown", handler);
+      window.removeEventListener(OPEN_HELP_ARTICLE_EVENT, onOpenArticle);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setOpen only switches between two stable setters
   }, []);
 
