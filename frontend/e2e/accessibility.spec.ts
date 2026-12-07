@@ -649,7 +649,7 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       await page.route("**/api/v1/public/artists/rafaela-costa", (route) => route.fulfill(body(ARTIST_FIXTURE)));
       await page.route("**/api/v1/public/artists/rafaela-costa/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
       await page.goto(path);
-      // Discover shows its h1 only to a signed-out visitor with no location yet, so wait for its tabs instead.
+      // Discover's h1 is visually hidden once a location is known, so wait for its tabs instead.
       await expect(page.locator("h1, [role='tablist']").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expect(page.locator('[data-theme="public"]')).toHaveCount(1);
@@ -659,4 +659,22 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       expect(results.violations, violationSummary(results.violations)).toEqual([]);
     });
   }
+
+  // Discover had no h1 once a location was known (every visitor after the first second, and every signed-in
+  // one). axe's "page-has-heading-one" is a best-practice rule outside the WCAG tags the other scans use, so it
+  // is asked for by name here, with the count asserted directly as well.
+  test("/discover has exactly one h1 once the location is known", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockApiFallback(page);
+    await mockHomeRows(page, 3);
+    await page.goto("/discover");
+    await expect(page.locator("[role='tablist']").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Discover tattoo artists and studios");
+    await waitForToastsToSettle(page);
+    const results = await new AxeBuilder({ page }).withRules(["page-has-heading-one"]).analyze();
+    expect(results.violations, violationSummary(results.violations)).toEqual([]);
+  });
 });
