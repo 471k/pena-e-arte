@@ -45,6 +45,17 @@ export function formatAtFrozenRate(amount: number, currency: string, frozen: Fro
   return formatWithReference(amount, currency, frozenReference(frozen, amount));
 }
 
+/**
+ * True only for an answer whose rate is a positive, finite number. The rate comes over the network, so its
+ * TypeScript type is a hope, not a fact: an empty list, a null, a zero or a string would otherwise multiply
+ * into "ALL NaN" (or "ALL 0") next to a real price. Anything else means "no rate": show the amount alone.
+ */
+export function isUsableRate(rate: unknown): rate is ExchangeRateResponse {
+  if (typeof rate !== "object" || rate === null) return false;
+  const value: unknown = (rate as { rate?: unknown }).rate;
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
 /** `amount` in lek at the latest rate, approximate; carries the rate's date when it is stale. */
 export function referenceAtLatestRate(amount: number, rate: ExchangeRateResponse): MoneyReference {
   return {
