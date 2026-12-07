@@ -147,6 +147,7 @@ public class RegisterStudioHandler(
             AddressLine1: studio.AddressLine1, AddressLine2: studio.AddressLine2, PostalCode: studio.PostalCode,
             // A brand-new studio can never be locked — no money has moved yet in the same
             // transaction that just created it. Cheaper and just as correct as querying.
-            CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: false);
+            CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: false,
+            ListedOnDiscover: studio.ListedOnDiscover);
     }
 }

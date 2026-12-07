@@ -3688,6 +3688,11 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<double>("Latitude")
                         .HasColumnType("double");
 
+                    b.Property<bool>("ListedOnDiscover")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(true);
+
                     b.Property<double>("Longitude")
                         .HasColumnType("double");
 

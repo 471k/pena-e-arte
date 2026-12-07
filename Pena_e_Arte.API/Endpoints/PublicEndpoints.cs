@@ -170,6 +170,8 @@ public static class PublicEndpoints
         if (result is null) return Results.NotFound();
 
         http.Response.Headers.CacheControl = "public, max-age=300";
+        // Taken off Discover by its owner: reachable by link, not offered to search engines (the shell's meta says the same).
+        if (!result.ListedOnDiscover) http.Response.Headers["X-Robots-Tag"] = "noindex";
         return Results.Text(SeoShellHtmlWriter.BuildStudioShell(result, SiteBaseUrl), "text/html; charset=utf-8");
     }
 
@@ -183,6 +185,7 @@ public static class PublicEndpoints
         if (result is null) return Results.NotFound();
 
         http.Response.Headers.CacheControl = "public, max-age=300";
+        if (!result.ListedOnDiscover) http.Response.Headers["X-Robots-Tag"] = "noindex";
         return Results.Text(SeoShellHtmlWriter.BuildArtistShell(result, SiteBaseUrl), "text/html; charset=utf-8");
     }
 

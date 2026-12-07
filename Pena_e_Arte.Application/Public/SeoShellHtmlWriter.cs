@@ -88,7 +88,7 @@ public static class SeoShellHtmlWriter
             body.Append("</ul>");
         }
 
-        return BuildDocument(title, description, canonical, image, jsonLd, body.ToString());
+        return BuildDocument(title, description, canonical, image, jsonLd, body.ToString(), studio.ListedOnDiscover);
     }
 
     public static string BuildArtistShell(PublicArtistResponse artist, string siteBaseUrl)
@@ -114,7 +114,7 @@ public static class SeoShellHtmlWriter
         body.Append("<p>").Append(Encode(description)).Append("</p>");
         body.Append("<p>").Append(Encode(artist.StudioName)).Append("</p>");
 
-        return BuildDocument(title, description, canonical, image, jsonLd, body.ToString());
+        return BuildDocument(title, description, canonical, image, jsonLd, body.ToString(), artist.ListedOnDiscover);
     }
 
     private static string BuildDocument(
@@ -123,7 +123,8 @@ public static class SeoShellHtmlWriter
         string canonical,
         string? image,
         Dictionary<string, object?> jsonLd,
-        string bodyHtml)
+        string bodyHtml,
+        bool indexable)
     {
         string encodedTitle = Encode(title);
         string encodedDescription = Encode(description);
@@ -137,7 +138,10 @@ public static class SeoShellHtmlWriter
         html.Append("<meta charset=\"UTF-8\" />");
         html.Append("<title>").Append(encodedTitle).Append("</title>");
         html.Append("<meta name=\"description\" content=\"").Append(encodedDescription).Append("\" />");
-        html.Append("<meta name=\"robots\" content=\"index,follow\" />");
+        // A studio taken off Discover by its owner stays reachable by link but is not offered to search engines.
+        html.Append(indexable
+            ? "<meta name=\"robots\" content=\"index,follow\" />"
+            : "<meta name=\"robots\" content=\"noindex\" />");
         html.Append("<link rel=\"canonical\" href=\"").Append(encodedCanonical).Append("\" />");
         html.Append("<meta property=\"og:type\" content=\"website\" />");
         html.Append("<meta property=\"og:url\" content=\"").Append(encodedCanonical).Append("\" />");

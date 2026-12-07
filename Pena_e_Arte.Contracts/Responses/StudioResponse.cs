@@ -32,4 +32,7 @@ public record StudioResponse(
     // same rule as TenantMiddleware's pass-through. The owner sees a warning banner instead of a suspension.
     bool PastDueKeepsAccess = false,
     // W1 S4 (S4-8): while PastDueKeepsAccess, when POK tries the card again (UTC); null when unknown. The owner's banner.
-    DateTime? PokNextRetryAt = null);
+    DateTime? PokNextRetryAt = null,
+    // The owner's choice (Studio Settings): offered on Discover, the Studio Map and the sitemap, or reachable by
+    // direct link only.
+    bool ListedOnDiscover = true);
