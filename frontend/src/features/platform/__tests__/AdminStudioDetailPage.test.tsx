@@ -206,6 +206,18 @@ describe("AdminStudioDetailPage", () => {
     expect(await screen.findByText("Porto")).toBeInTheDocument();
   });
 
+  it("says whether the studio is listed on Discover (support: 'why am I not on Discover?')", async () => {
+    renderPage();
+    const label = await screen.findByText("Discover listing");
+    expect(label.parentElement).toHaveTextContent("Listed");
+    cleanup();
+
+    server.use(http.get("http://localhost/api/v1/studios/s1", () => HttpResponse.json({ ...STUDIO, listedOnDiscover: false })));
+    renderPage();
+    const offLabel = await screen.findByText("Discover listing");
+    expect(offLabel.parentElement).toHaveTextContent("Off (direct link only)");
+  });
+
   it("opened from a shared link, Back goes to the studio list focused on this studio", async () => {
     renderPage();
     await screen.findAllByText("Ink Soul");

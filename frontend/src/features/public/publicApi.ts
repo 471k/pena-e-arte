@@ -52,6 +52,8 @@ export interface PublicStudioResponse {
    * is public, never the plan behind it. The studio and artist pages on tattooos.co ignore it on purpose.
    */
   showPlatformBranding: boolean;
+  /** False when the owner took the studio off Discover: the page still opens, and asks search engines not to list it. */
+  listedOnDiscover?: boolean;
   addressLine1:   string | null;
   addressLine2:   string | null;
   postalCode:     string | null;
@@ -98,6 +100,8 @@ export interface PublicArtistResponse {
   currency:        string;
   /** The studio's ISO country code (with currency: lek is shown next to euro for Albanian EUR studios). */
   countryCode?:    string;
+  /** False when the artist's studio is off Discover: the page still opens, and asks search engines not to list it. */
+  listedOnDiscover?: boolean;
 }
 
 /** The newest Bank of Albania EUR/ALL official rate (lek per euro). */

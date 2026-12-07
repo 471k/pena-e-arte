@@ -296,6 +296,10 @@ export function AdminStudioDetailPage() {
                     <p>{studio.showPlatformBranding ? "Shown" : "Hidden"}</p>
                   </div>
                   <div>
+                    <span className="text-muted-foreground">Discover listing</span>
+                    <p>{studio.listedOnDiscover === false ? "Off (direct link only)" : "Listed"}</p>
+                  </div>
+                  <div>
                     <span className="text-muted-foreground">Plan</span>
                     <p>
                       {subStatus === "Trialing"

@@ -6,11 +6,16 @@ export interface DocMeta {
   description?: string;
   ogImage?:     string;
   canonical:    string;
+  /**
+   * True asks search engines not to list this page (a studio taken off Discover by its owner, and its
+   * artists). The page itself still opens for anyone with the link.
+   */
+  noindex?:     boolean;
 }
 
 const ATTR = "data-doc-meta";
 
-export function useDocumentMeta({ title, description, ogImage, canonical }: DocMeta): void {
+export function useDocumentMeta({ title, description, ogImage, canonical, noindex = false }: DocMeta): void {
   useEffect(() => {
     const prevTitle = document.title;
 
@@ -46,9 +51,12 @@ export function useDocumentMeta({ title, description, ogImage, canonical }: DocM
 
     inject("link", { rel: "canonical", href: canonical });
 
+    // No robots tag at all means "index", so one is added only to say the opposite.
+    if (noindex) inject("meta", { name: "robots", content: "noindex" });
+
     return () => {
       document.title = prevTitle;
       document.querySelectorAll(`[${ATTR}]`).forEach((el) => el.remove());
     };
-  }, [title, description, ogImage, canonical]);
+  }, [title, description, ogImage, canonical, noindex]);
 }
