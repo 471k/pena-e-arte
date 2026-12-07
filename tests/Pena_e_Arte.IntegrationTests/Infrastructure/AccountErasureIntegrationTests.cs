@@ -35,7 +35,7 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
     public async Task Erasure_DisablesLoginImmediately()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
-        IdentityService identity = new(um, Config);
+        IdentityService identity = TestIdentity.Create(um, Config, fixture);
         Guid tenantId = Guid.NewGuid();
 
         string email = UniqueEmail();
@@ -45,7 +45,7 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
         (Guid clientId, _, _) = await SeedClientAsync(tenantId, userId, email);
 
         // Login works before erasure.
-        (bool okBefore, _, _) = await identity.LoginAsync(email, "Password1!");
+        (bool okBefore, _, _, _) = await identity.LoginAsync(email, "Password1!");
         okBefore.Should().BeTrue();
 
         // Erase (client self-service path).
@@ -56,7 +56,7 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
         }
 
         // Login is now blocked.
-        (bool okAfter, _, string? err) = await identity.LoginAsync(email, "Password1!");
+        (bool okAfter, _, _, string? err) = await identity.LoginAsync(email, "Password1!");
         okAfter.Should().BeFalse(because: "the account was erased and its login disabled");
         err.Should().Be("Invalid credentials.");
 
@@ -70,7 +70,7 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
     public async Task HardPurge_AfterGrace_RemovesProfile_AnonymizesClient_DeletesLogin()
     {
         UserManager<IdentityUser> um = await BuildUserManagerAsync();
-        IdentityService identity = new(um, Config);
+        IdentityService identity = TestIdentity.Create(um, Config, fixture);
         Guid tenantId = Guid.NewGuid();
 
         string email = UniqueEmail();

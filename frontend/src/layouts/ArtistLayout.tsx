@@ -14,7 +14,7 @@ import { withNavBadges } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
 import { buildArtistSections } from "@/layouts/artistNavSections";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { logout } from "@/features/auth/authSlice";
+import { signOut } from "@/features/auth/signOut";
 import { FeedbackDialog } from "@/features/feedback";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
@@ -53,7 +53,7 @@ export function ArtistLayout() {
   );
 
   function handleLogout() {
-    dispatch(logout());
+    dispatch(signOut());
     navigate("/login", { replace: true });
   }
 
