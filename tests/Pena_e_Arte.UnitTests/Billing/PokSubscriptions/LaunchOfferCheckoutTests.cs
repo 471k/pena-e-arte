@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,12 @@ public class LaunchOfferCheckoutTests
 
     private static readonly ILaunchOffer Open = LaunchOfferTestData.EndingAt(UtcNow.AddDays(10));
     private static readonly ILaunchOffer Ended = LaunchOfferTestData.EndingAt(UtcNow.AddMinutes(-1));
+
+    // The checkout log line carries two random ids (studio, subscription). Two random GUIDs contain "400" in about
+    // 1 run in 56, so "the line has no 400 in it" failed in CI on 7 Dec 2026 on an id ending "...5f440045ac0b".
+    // The ids are taken out before the line is searched for an amount.
+    private static readonly Regex Ids = new("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
+    private static string WithoutIds(string message) => Ids.Replace(message, "<id>");
 
     public LaunchOfferCheckoutTests()
     {
@@ -67,8 +74,19 @@ public class LaunchOfferCheckoutTests
         await _pok.Received(1).CreateSubscriptionAsync(Merchant, OfferPokPlanId, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         (await _db.Subscriptions.SingleAsync()).PokSubscriptionPlanId.Should().Be(offer!.Id);
         _logger.Entries.Should().Contain(e => e.Level == LogLevel.Information && e.Message.Contains("plan kind launch_offer"));
-        _logger.Entries.Should().NotContain(e => e.Message.Contains("400") || e.Message.Contains("Test studio"),
+        _logger.Entries.Should().NotContain(e => WithoutIds(e.Message).Contains("400") || e.Message.Contains("Test studio"),
             because: "no amounts or studio names in logs");
+    }
+
+    [Fact]
+    public void The_amount_check_ignores_ids_but_still_sees_an_amount()
+    {
+        const string line = "POK checkout started for studio cab969a6-8ed0-4787-84bc-0aae8eae3e8d, "
+            + "subscription 17fb629f-f21d-4f66-a14d-5f440045ac0b, plan kind launch_offer";
+
+        line.Should().Contain("400", "this is the id that failed the check in CI");
+        WithoutIds(line).Should().NotContain("400");
+        WithoutIds(line + ", amount 400 ALL").Should().Contain("400");
     }
 
     [Fact]
