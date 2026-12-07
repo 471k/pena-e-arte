@@ -42,7 +42,7 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
     {
         ServiceCollection services = new();
         services.AddDbContext<AppDbContext>(opts =>
-            opts.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+            opts.UseTestMySql(fixture.ConnectionString));
         services.AddScoped<Microsoft.AspNetCore.Http.IHttpContextAccessor,
                            Microsoft.AspNetCore.Http.HttpContextAccessor>();
         services.AddScoped<ICurrentTenant, CurrentTenantService>();
@@ -60,7 +60,7 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
         }
 
         UserManager<IdentityUser> um = sp.GetRequiredService<UserManager<IdentityUser>>();
-        return new IdentityService(um, Config);
+        return TestIdentity.Create(um, Config, fixture);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
         // 6. THE critical proof: even a brand-new login session — not just the tokens returned
         // by Accept itself — can never resolve back to the old studio, and no longer carries
         // the owner role that would have unlocked owner-only endpoints there.
-        (bool loginSuccess, string? freshToken, _) = await identity.LoginAsync(email, "Password1!");
+        (bool loginSuccess, string? freshToken, _, _) = await identity.LoginAsync(email, "Password1!");
         loginSuccess.Should().BeTrue();
         JwtSecurityToken freshJwt = new JwtSecurityTokenHandler().ReadJwtToken(freshToken);
         freshJwt.Claims.Where(c => c.Type == "tenant_id").Should().ContainSingle()

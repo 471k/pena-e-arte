@@ -106,10 +106,21 @@ export interface MyStudioJoinInviteResponse {
   expiresAt:  string;
 }
 
+/** PB3: one signed-in device of the current user. Device and times only: the server sends no address. */
+export interface UserSessionResponse {
+  id:           string;
+  /** Browser and system, for example "Chrome on Windows". */
+  device:       string;
+  signedInAt:   string;
+  lastActiveAt: string;
+  /** The device this request came from. */
+  current:      boolean;
+}
+
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery,
-  tagTypes: ["MyStudios", "ClientStudioNotificationPreferences", "JoinInvites"],
+  tagTypes: ["MyStudios", "ClientStudioNotificationPreferences", "JoinInvites", "Sessions"],
   endpoints: (builder) => ({
     login: builder.mutation<AuthResponse, LoginRequest>({
       query: (body) => ({ url: "auth/login", method: "POST", body }),
@@ -137,6 +148,22 @@ export const authApi = createApi({
     }),
     changePassword: builder.mutation<void, ChangePasswordRequest>({
       query: (body) => ({ url: "auth/change-password", method: "PATCH", body }),
+      // Changing the password signs every other device out.
+      invalidatesTags: ["Sessions"],
+    }),
+    // PB3: signed-in devices. Never served from an old cache: the list is about what is true right now.
+    getMySessions: builder.query<UserSessionResponse[], void>({
+      query: () => "auth/sessions",
+      providesTags: ["Sessions"],
+      keepUnusedDataFor: 0,
+    }),
+    revokeMySession: builder.mutation<void, string>({
+      query: (id) => ({ url: `auth/sessions/${id}`, method: "DELETE" }),
+      invalidatesTags: ["Sessions"],
+    }),
+    revokeOtherSessions: builder.mutation<{ signedOut: number }, void>({
+      query: () => ({ url: "auth/sessions/revoke-others", method: "POST" }),
+      invalidatesTags: ["Sessions"],
     }),
     requestChangeEmail: builder.mutation<void, RequestChangeEmailRequest>({
       query: (body) => ({ url: "auth/change-email", method: "POST", body }),
@@ -206,6 +233,9 @@ export const {
   useResetPasswordMutation,
   useRefreshTokenMutation,
   useChangePasswordMutation,
+  useGetMySessionsQuery,
+  useRevokeMySessionMutation,
+  useRevokeOtherSessionsMutation,
   useRequestChangeEmailMutation,
   useResendVerificationEmailMutation,
   useSwitchStudioMutation,

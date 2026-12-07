@@ -185,6 +185,7 @@ public static class InfrastructureServiceExtensions
 
         services.Configure<RetentionOptions>(configuration.GetSection(RetentionOptions.Section));
         services.AddTransient<RetentionPurgeJob>();
+        services.AddTransient<UserSessionCleanupJob>();
         services.AddTransient<GuestPendingUploadCleanupJob>();
         services.AddTransient<BookingDraftExpiryJob>();
         services.AddTransient<StoredObjectReferenceReader>();
@@ -210,6 +211,7 @@ public static class InfrastructureServiceExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentTenant, CurrentTenantService>();
         services.AddScoped<ICurrentUser, CurrentUserService>();
+        services.AddScoped<IRequestSessionContext, RequestSessionContext>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IRealtimeNotifier, RealtimeNotifier>();
         services.AddScoped<IJobScheduler, JobScheduler>();
@@ -235,6 +237,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<Application.Billing.PokSubscriptions.PokUpgradeCompletion>();
         // W6: the owner monthly summary (job on the 1st, admin re-run).
         services.AddScoped<Application.Reports.OwnerMonthly.OwnerMonthlyReportGenerator>();
+        services.AddScoped<Application.Appointments.Readiness.ReadinessReminderSender>();
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section));
         services.AddSingleton<IBillingProviderSettings, BillingProviderSettings>();
         // W1 S5a: the launch offer, off unless LaunchOffer:EndsAtUtc is set (runbook step 7.4, Phi's go).

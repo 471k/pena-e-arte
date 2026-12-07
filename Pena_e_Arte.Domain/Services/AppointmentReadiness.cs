@@ -34,7 +34,7 @@ public sealed record ReadinessFacts(
 
 /// <summary>
 /// <paramref name="Available"/>: the client can do this in the app right now. Always false once
-/// satisfied, and false for a requirement the app has no client path for.
+/// satisfied. Since PB1 every requirement has a client path while the appointment is Pending or Confirmed.
 /// </summary>
 public sealed record ReadinessItem(ReadinessRequirement Requirement, bool Satisfied, bool Available);
 
@@ -70,10 +70,10 @@ public static class AppointmentReadiness
         if (f.RequiresConsentForm)
             items.Add(new ReadinessItem(ReadinessRequirement.ConsentForm, f.ConsentSigned, !f.ConsentSigned && active));
 
-        // Reference images are attached when booking; there is no client path to add one afterwards,
-        // so an outstanding one is never offered as an action.
+        // PB1: a client can add reference images from their appointment page after booking, so an outstanding
+        // one is an action like the forms. (Until then it was never offered: booking was the only moment.)
         if (f.RequiresReferenceImage)
-            items.Add(new ReadinessItem(ReadinessRequirement.ReferenceImage, f.HasReferenceImage, false));
+            items.Add(new ReadinessItem(ReadinessRequirement.ReferenceImage, f.HasReferenceImage, !f.HasReferenceImage && active));
 
         return items;
     }

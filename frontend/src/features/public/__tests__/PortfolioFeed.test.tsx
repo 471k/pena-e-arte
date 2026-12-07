@@ -23,9 +23,12 @@ function makeStore() {
   });
 }
 
-function renderFeed(props: Partial<React.ComponentProps<typeof PortfolioFeed>> = {}) {
+function renderFeed(
+  props: Partial<React.ComponentProps<typeof PortfolioFeed>> = {},
+  store: ReturnType<typeof makeStore> = makeStore(),
+) {
   render(
-    <Provider store={makeStore()}>
+    <Provider store={store}>
       <MemoryRouter>
         <PortfolioFeed
           lat={null} lng={null} radiusKm={50} nearOnly={false}
@@ -389,6 +392,51 @@ describe("PortfolioFeed", () => {
     const nextBtn = screen.getByRole("button", { name: /next image/i });
     await user.click(nextBtn);
     expect(screen.getByLabelText(/image 2 of 3/i)).toBeInTheDocument();
+  });
+
+  // ── PB7: the lightbox follows its image, not a position ────────────────────
+  // Three different artists, so the dialog says which tattoo it is showing.
+  const A: PortfolioImageResponse = { ...IMAGES[0], imageId: "img-a", artistName: "Ana Lima" };
+  const B: PortfolioImageResponse = { ...IMAGES[1], imageId: "img-b", artistName: "João Costa" };
+  const C: PortfolioImageResponse = { ...IMAGES[0], imageId: "img-c", artistName: "Mira Oni", artistSlug: "mira-oni" };
+
+  function feedReturns(images: PortfolioImageResponse[]) {
+    server.use(http.get("http://localhost/api/v1/public/portfolio/feed", () => HttpResponse.json(images)));
+  }
+
+  it("keeps showing the same tattoo when the list under an open lightbox is re-sorted", async () => {
+    feedReturns([A, B, C]);
+    const store = makeStore();
+    const user = userEvent.setup();
+    renderFeed({}, store);
+    await user.click(await screen.findByRole("button", { name: /view tattoo by Mira Oni/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/image 3 of 3/i)).toBeInTheDocument();
+
+    // The same three images come back in another order (what a refetch after a new rating would do).
+    feedReturns([C, A, B]);
+    store.dispatch(publicApi.util.invalidateTags(["PortfolioFeed"]));
+
+    expect(await within(dialog).findByLabelText(/image 1 of 3/i)).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Mira Oni" })).toBeInTheDocument();
+  });
+
+  it("closes when its tattoo leaves the list, and does not open again by itself when it comes back", async () => {
+    feedReturns([A, B, C]);
+    const store = makeStore();
+    const user = userEvent.setup();
+    renderFeed({}, store);
+    await user.click(await screen.findByRole("button", { name: /view tattoo by Mira Oni/i }));
+    await screen.findByRole("dialog");
+
+    feedReturns([A, B]);
+    store.dispatch(publicApi.util.invalidateTags(["PortfolioFeed"]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    feedReturns([A, B, C]);
+    store.dispatch(publicApi.util.invalidateTags(["PortfolioFeed"]));
+    await screen.findByRole("button", { name: /view tattoo by Mira Oni/i });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("lightbox has at least one close button named 'Close'", async () => {

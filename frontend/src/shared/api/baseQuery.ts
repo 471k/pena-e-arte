@@ -24,9 +24,11 @@ const EXPIRY_MARGIN_SECONDS = 30;
 
 const isAccessTokenExpired = (token: string) => isTokenExpired(token, EXPIRY_MARGIN_SECONDS);
 
-// The backend keeps ONE refresh token per user and replaces it on every renewal, so a second tab
-// renewing with the old one is refused. Before renewing, and again if a renewal is refused, take
-// the session another tab has already renewed (it is in the shared storage) instead of signing out.
+// The backend keeps one refresh token per signed-in device (a session) and replaces it on every
+// renewal. Tabs of one browser share that session, so a second tab renewing with the old token is
+// refused, and an old token presented later than a minute ends the session (it looks like a copied
+// token). Before renewing, and again if a renewal is refused, take the session another tab has
+// already renewed (it is in the shared storage) instead of signing out.
 function adoptStoredSession(api: BaseQueryApi, refreshTokenUsed: string | null): boolean {
   const stored = readStoredSession();
   if (!stored.token || !stored.refreshToken || stored.refreshToken === refreshTokenUsed) return false;
@@ -75,8 +77,15 @@ async function renewSession(
 
   try {
     const outcome = await withCrossTabLock(async (): Promise<Renewal> => {
-      const { refreshToken } = (api.getState() as RootState).auth;
-      if (adoptStoredSession(api, refreshToken)) return "renewed";
+      const { refreshToken: ownRefreshToken } = (api.getState() as RootState).auth;
+      if (adoptStoredSession(api, ownRefreshToken)) return "renewed";
+
+      // A tab left idle while another renewed holds a replaced token; the storage they share holds the
+      // newest. Renewing with this tab's own would be refused, and after a minute it would end the
+      // session for both. (With "remember me" off each tab has its own storage, so they are the same.)
+      // Only for a tab that has a token of its own: one acting as a studio has none and must not borrow one.
+      const storedRefreshToken = readStoredSession().refreshToken;
+      const refreshToken = ownRefreshToken && storedRefreshToken ? storedRefreshToken : ownRefreshToken;
 
       const refreshResult = await rawBaseQuery(
         { url: "auth/refresh", method: "POST", body: { refreshToken } },

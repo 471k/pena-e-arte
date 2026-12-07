@@ -8,6 +8,10 @@ public static class NotificationKinds
 {
     public const string Reminder = "Reminder";
 
+    /// <summary>PB2: the "get ready" email. Its own kind: one per appointment, and not one of the monthly summary's
+    /// "reminders sent" (those are the appointment reminders a studio's plan pays for).</summary>
+    public const string ReadinessReminder = "ReadinessReminder";
+
     /// <summary>The kind for an SMS-allowance fallback email (<c>SmsFallback.Path</c>): reminders stay reminders.</summary>
     public static string? ForPath(string path) => path is "AppointmentReminder" or "ManualReminder" ? Reminder : null;
 }

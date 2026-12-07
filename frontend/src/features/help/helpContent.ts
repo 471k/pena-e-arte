@@ -71,7 +71,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Describe what you're looking to get done, optionally pick a Style (or leave it unset for \"artist's choice\"), and optionally pick how you heard about the studio and add any safety notes (medical conditions, allergies, medications, skin concerns).",
       "Mark your desired placement: tick the areas in the \"Front of body\" and \"Back of body\" lists, or click them on the figure. Left and right mean your own left and right.",
       "Signed in? You can add optional \"Notes\" for anything else the studio should know. Notes are emailed to the studio and your artist, so put health details (conditions, allergies, medications) in \"Anything else I should know?\" instead, as the hint under the box says. Your own confirmation and reminder emails don't repeat your notes.",
-      "Attach an \"Area photo\" (a photo of the body area) and \"Reference images\" (style/inspiration photos) — up to 6 each, JPEG, PNG, or WebP. Both are required if you're booking without an account; optional if you're already signed in. Each says why the studio wants it. The photo button works with the mouse, Enter or Space. If a photo doesn't upload, its thumbnail says \"Upload failed\": click \"Retry\" to send the same photo again, or remove it.",
+      "Attach an \"Area photo\" (a photo of the body area) and \"Reference images\" (style/inspiration photos) — up to 6 each, JPEG, PNG, or WebP. Both are required if you're booking without an account; optional if you're already signed in. Each says why the studio wants it. The photo button works with the mouse, Enter or Space. If a photo doesn't upload, its thumbnail says \"Upload failed\": click \"Retry\" to send the same photo again, or remove it. You can also add reference images later, from the appointment's own page, until the appointment starts.",
       "Before you submit, check \"Review your request\". It repeats the studio and its time zone, the artist, the service and session length, the date and time, your idea, placement and photos, any code you entered, and your contact details if you're booking without an account. Each part has a \"Change\" button that takes you to it with everything kept; \"Back to review\" brings you straight back. It also says what the booking is: a request, not a confirmed appointment, until the studio confirms it.",
       "Submit the booking request. If anything needs fixing, a box at the top lists every problem at once, including the description and photos; click one to jump to that field. Everything you entered stays filled in.",
       "If you try to leave the page with details entered, you're asked first: stay, or leave and lose them. Nothing you enter is saved as a draft, so leaving loses it.",
@@ -145,6 +145,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "My bookings shows the studio you're active at. If you book at more than one studio, switch on My Studios to see the other one's bookings.",
       "Your \"Refer a friend\" card is on this page too.",
+      "To add reference images to a booking you've already made, open \"View appointment details\" and use \"Add reference images\" under \"Your design\".",
+      "About two days before a confirmed appointment that still has something for you to do (a form, a reference image, a deposit to pay by card), your studio may email you a reminder with a link to each thing. You get it once per appointment.",
     ],
     relatedArticleIds: ["client-appointment-page", "client-book-appointment", "client-my-studios"],
   },
@@ -153,14 +155,15 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Your appointment page",
     route: "/my-appointments",
-    keywords: ["appointment details", "appointment page", "view appointment", "booking details", "checklist", "things to do", "before your appointment", "next step", "preparation", "consent form", "intake form", "studio address", "where is the studio", "directions", "message the studio", "contact the studio", "aftercare", "bookmark appointment"],
+    keywords: ["appointment details", "appointment page", "view appointment", "booking details", "checklist", "things to do", "before your appointment", "next step", "preparation", "consent form", "intake form", "studio address", "where is the studio", "directions", "message the studio", "contact the studio", "aftercare", "bookmark appointment", "add reference images", "add photos after booking", "upload reference", "get ready email", "reminder email"],
     summary: "Each booking has its own page with everything about it in one place: when it is, what to do before it, your design, where to go, and how to reach the studio.",
     steps: [
       "Under \"My Bookings\", click \"View appointment details\" on any booking. You can bookmark the page or open it from a link; if you're signed out, you're asked to sign in and then taken straight to it.",
       "At the top: the date, start and end time, length, your artist, and two separate statuses: the booking itself (Requested, Confirmed, Cancelled, Completed or No Show) and your deposit. The date and times are the studio's local time, so they match what the studio expects even if you're somewhere else; for a moment while the page loads they show \"…\" rather than a time in your own zone.",
-      "If there's something to do before your appointment, the next one is a single button under \"Next step\", for example \"Pay your deposit\", \"Fill in the intake form\" or \"Sign the consent form\". The form pages open with this appointment already selected.",
+      "If there's something to do before your appointment, the next one is a single button under \"Next step\", for example \"Pay your deposit\", \"Fill in the intake form\", \"Sign the consent form\" or \"Add a reference image\". The form pages open with this appointment already selected; \"Add a reference image\" takes you down this page to \"Add reference images\".",
       "\"Before your appointment\" lists anything else still to do. Things you've already done are folded under \"Done\"; open it to check them.",
       "\"Your design\" shows what you described, the style and placement, and your photos. A long description is shortened: click \"Show more\" to read all of it.",
+      "To add reference images after booking, click \"Add reference images\" under \"Your design\" and choose JPEG, PNG or WebP images. Each one uploads straight away and shows as a thumbnail; remove any you picked by mistake (the X on the thumbnail), or click \"Retry\" on one that says \"Upload failed\". Nothing is added until you click \"Add to appointment\". Then the page says how many were added, they appear under \"Reference images\", and the studio is told.",
       "\"Your visit\" shows the studio's address once your booking is confirmed. While it's still a request, the address isn't shown.",
       "\"Contact the studio\": type a message and click \"Send\". It goes to your artist, or to the studio owner if no artist who can receive messages is on the booking, and it's linked to this appointment so you don't need to say which one you mean. Then \"Open the conversation\" takes you to Messages.",
       "To move or cancel the booking, open \"Need to change or cancel?\" at the bottom. It works exactly like Reschedule and Cancel appointment in My Bookings.",
@@ -169,7 +172,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Your studio decides, per service, which items are on the checklist. If it hasn't asked for anything, there's no checklist at all.",
       "The checklist never stops your booking going ahead: the studio can still confirm it, and anything outstanding can be done with them at the studio.",
-      "A reference image can only be added while booking. If the checklist asks for one and you didn't add it, contact the studio.",
+      "You can add reference images while the booking is a request or confirmed and hasn't started yet. An appointment holds up to 6 reference images, counting the ones you added when booking; at 6 the page says so and offers no more. A cancelled, completed or past appointment can't take new images.",
+      "About two days before a confirmed appointment, if something on the checklist is still open and you can do it here, your studio may email you a reminder listing each thing with its link (once per appointment). A cash deposit you'll pay at the studio doesn't trigger it. The links ask you to sign in; if you booked without an account, create one with the same email address and your appointment will be there.",
       "If you chose to pay your deposit in cash, it stays on the list until the studio confirms they've received it.",
       "If the studio hasn't entered its full address yet, the page says so; message or call them for directions.",
       "If messaging isn't available for your studio, the page shows its phone number and Instagram instead.",
@@ -545,7 +549,30 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Re-enter the new password to confirm.",
       "Click \"Change password\".",
     ],
-    relatedArticleIds: ["client-change-email"],
+    tips: [
+      "Changing your password signs out every other device. The one you change it on stays signed in.",
+    ],
+    relatedArticleIds: ["client-change-email", "client-signed-in-devices"],
+  },
+  {
+    id: "client-signed-in-devices",
+    roles: [Client, Artist, Owner, Admin],
+    title: "See and sign out your devices",
+    route: "/account/devices",
+    keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security"],
+    summary: "See every browser and device signed in to your account, and sign out the ones you don't want.",
+    steps: [
+      "Open the user menu (your name, top right) and choose \"Signed-in devices\".",
+      "Each row shows the browser and system, when it was last active and the day it signed in. The one you're using is marked \"This device\".",
+      "Click \"Sign out\" on a row to sign that device out.",
+      "Click \"Sign out of all other devices\" and confirm to keep only this one.",
+    ],
+    tips: [
+      "A device you sign out can keep working for up to 15 minutes, then it has to sign in again.",
+      "If you see a device you don't recognise, sign it out and change your password.",
+      "The list shows the device and its last activity. It doesn't show an address or a place.",
+    ],
+    relatedArticleIds: ["client-change-password"],
   },
   {
     id: "client-change-email",
@@ -628,13 +655,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Open appointment\" for the full record, including notes, safety notes and the forms, or \"Open schedule\" for the week view.",
     ],
     tips: [
-      "Preparation is worked out from the studio's real records (signed consent forms, submitted intake forms, reference images added at booking, and the deposit payment), so it updates as soon as the client does something. Nothing has to be ticked off by hand.",
+      "Preparation is worked out from the studio's real records (signed consent forms, submitted intake forms, reference images added when booking or afterwards, and the deposit payment), so it updates as soon as the client does something. Nothing has to be ticked off by hand.",
       "Preparation never blocks a session. You can always go ahead, for example by completing a form with the client at the studio.",
-      "Reference images can only be added when the client books, so ask the client about a missing one directly.",
+      "A client can add reference images after booking, from their own appointment page, until the session starts. When they do, you get a bell notification.",
       "A client without a TattooOS account can't be messaged here; contact them another way.",
       "Owners who also work as artists see only their own assigned sessions here. Requests that still need an artist are on the Schedule and the Dashboard.",
     ],
-    relatedArticleIds: ["artist-schedule", "artist-appointment-detail", "artist-messaging"],
+    relatedArticleIds: ["artist-schedule", "artist-appointment-detail", "artist-messaging", "staff-quick-search"],
   },
   {
     id: "artist-schedule",
@@ -684,7 +711,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Open an appointment's details",
     route: "/schedule",
-    keywords: ["confirm", "reschedule", "cancel", "decline", "decline request", "no-show", "complete appointment"],
+    keywords: ["confirm", "reschedule", "cancel", "decline", "decline request", "no-show", "complete appointment", "reference images", "new reference image", "client added images"],
     summary: "Shows the full details of a single appointment — client, date/time, duration, status, and deposit — plus actions to move it forward.",
     steps: [
       "Review the client, date/time, duration, status, and deposit info.",
@@ -699,6 +726,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "The client's name is a link straight to their client profile.",
+      "A client can add reference images after booking (up to 6 in all). When they do, you get a bell notification, \"New reference image from your client\", that names the appointment by its date and time; open the appointment to see the images. If no artist is assigned yet, the studio owner gets it.",
       "The back arrow, and cancelling, return you to the page you came from. If you opened the appointment from an email, a notification or a new tab, they take you to your Schedule instead.",
       "When you cancel or decline, the client gets an email naming your studio, your phone number and a link to book another time (replies reach your studio email), plus a text message if they gave a phone number. Any deposit they paid is refunded in full.",
       "On the Schedule, the trash icon on a request declines it; on a confirmed appointment it cancels it.",
@@ -889,7 +917,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Check your notifications",
     keywords: ["bell icon", "alerts", "unread"],
-    summary: "The bell icon in the header shows your recent alerts (like new bookings or form submissions) and how many are unread.",
+    summary: "The bell icon in the header shows your recent alerts (like new bookings, form submissions or a client adding reference images) and how many are unread.",
     steps: [
       "Click the bell icon in the top header.",
       "Browse the most recent notifications in the dropdown.",
@@ -926,6 +954,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
 
   // ── Owner ───────────────────────────────────────────────────────────────
   {
+    id: "staff-quick-search",
+    roles: [Artist, Owner, Admin],
+    title: "Find a client, appointment or page with quick search",
+    keywords: ["search", "quick search", "find", "ctrl k", "cmd k", "command k", "shortcut", "look up client", "jump to page", "command palette"],
+    summary: "One search box for the whole app: press Ctrl K (⌘K on a Mac), type a name or a page, and open what you were looking for.",
+    steps: [
+      "Press Ctrl K (⌘K on a Mac) from anywhere, or choose \"Search\" at the top of the menu. On a phone, open the menu first.",
+      "Type at least 2 characters. Results appear in groups: Clients, Upcoming appointments, Pages and Help articles.",
+      "Move through the results with the up and down arrow keys and press Enter, or click or tap a result.",
+      "Press Esc to close the search without opening anything.",
+    ],
+    tips: [
+      "Clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.",
+      "\"Upcoming appointments\" lists sessions that haven't ended yet and aren't cancelled, soonest first. An artist sees their own sessions; an owner sees the whole studio's.",
+      "Each group shows up to 5 results. If the one you want isn't there, type more of the name.",
+      "Archived clients aren't listed. Find them on the Clients page with \"Show archived\".",
+      "A platform admin's search finds studios by name, plus pages and Help articles.",
+    ],
+    relatedArticleIds: ["owner-dashboard", "artist-today"],
+  },
+  {
     id: "owner-dashboard",
     roles: [Owner],
     title: "Understand your dashboard",
@@ -950,7 +999,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The \"+ Book Appointment\" button in the top right takes you straight to the Schedule to add a new appointment.",
       "On the Free plan, once more than 20 booking requests come in during a month, an amber note at the top shows the count with an Upgrade link. Every request came through: clients can still book.",
     ],
-    relatedArticleIds: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary"],
+    relatedArticleIds: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary", "staff-quick-search"],
   },
   {
     id: "owner-studio-setup",
@@ -1340,7 +1389,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Duration must be between 5 and 600 minutes.",
-      "A cash deposit counts as paid only once you confirm you've received it. A reference image can only be added by the client while booking.",
+      "A cash deposit counts as paid only once you confirm you've received it. The client can add a reference image while booking or afterwards, from their appointment page.",
       "Many services can be active at the same time — unlike deposit rules, there's no single-active limit.",
     ],
   },
@@ -1448,7 +1497,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Connect your POK account for card deposits",
     route: "/studios/me?section=money",
-    keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits"],
+    keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits", "automatic withdrawal", "auto withdraw", "withdraw"],
     summary: "Connect your studio's own POK merchant account so clients can pay deposits by card — every studio brings its own account, there's no shared platform account.",
     steps: [
       "In your POK merchant dashboard, open E-payments → API Keys.",
@@ -1463,6 +1512,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "To switch to a different POK account, click \"Reconnect / change account\" and enter the new credentials — this replaces the old ones.",
       "Card deposits settle directly to your own merchant account — TattooOS never takes a commission or fee from any client deposit, card or cash, now or in the future. POK charges you its own card fee; \"Where card deposit money goes\" explains when, how much refunds cost, and where to see every figure.",
       "The card also reminds you that refunds are paid out of your POK Balance: an automatic withdrawal in POK that empties the Balance can leave it negative when a refund lands afterwards.",
+      "Keep automatic withdrawal turned off in POK Business for now and withdraw by hand, so a refund never meets an empty Balance. This advice stands until POK confirms how refunds work with automatic withdrawal.",
       "POK takes card deposits in ALL and EUR — the two currencies a studio can choose. A studio set up earlier in another currency shows Cash only even after you connect, until it switches to ALL or EUR.",
       "Lost your Key Secret? POK only shows it once. Create a new API key in POK, reconnect here with the new values, then delete the old key in POK.",
       "To stop taking card deposits, click \"Disconnect POK\" on the same card and confirm. Clients then pay deposits in cash, and your keys are deleted from TattooOS. Delete the API key in POK Business too (E-payments → API Keys).",
@@ -1487,7 +1537,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Where card deposit money goes (POK fees, refunds, payouts)",
     route: "/payments",
-    keywords: ["pok fee", "card fee", "commission", "bank commission", "net amount", "frozen balance", "where is my money", "payout", "withdraw", "transfer to bank", "automatic withdrawal", "recurring transfer", "negative balance", "refund cost", "fees", "total received"],
+    keywords: ["pok fee", "card fee", "commission", "bank commission", "net amount", "frozen balance", "where is my money", "payout", "withdraw", "transfer to bank", "automatic withdrawal", "auto withdraw", "turn off automatic withdrawal", "recurring transfer", "negative balance", "refund cost", "fees", "total received"],
     summary: "Card deposits go from the client's card straight to your own POK account — TattooOS never holds or touches the money. POK charges you its card fee when a deposit is charged. Here's what happens at each step, what refunds cost, and where to check every figure.",
     steps: [
       "The client pays: POK charges the client's card for the deposit straight away, and the amount reaches your Balance in POK Business, minus POK's card fee. There's nothing for you to capture.",
@@ -1497,6 +1547,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     warnings: [
       "Refunds are paid out of your POK Balance. An automatic withdrawal that empties the Balance can leave it negative when a refund lands afterwards.",
+      "Keep automatic withdrawal turned off in POK Business for now and withdraw by hand, so a refund never meets an empty Balance. This advice stands until POK confirms how refunds work with automatic withdrawal.",
       "POK refuses to refund a card payment more than 55 days old. TattooOS keeps card deposits inside that window: no card deposit is taken more than 50 days before its appointment, and a booking with a card deposit can't be moved more than 50 days past that payment. If a refund is still due on an older payment, TattooOS says so instead of trying: pay the client back another way (cash or bank transfer). For now such a booking can't be cancelled in TattooOS (cancelling says so and changes nothing); use Send feedback so it can be closed.",
     ],
     tips: [
@@ -1792,7 +1843,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Review sent notifications",
     route: "/notifications",
-    keywords: ["email log", "sms log", "delivery status", "notification preferences", "turn off notifications", "hold ended", "monthly summary email"],
+    keywords: ["email log", "sms log", "delivery status", "notification preferences", "turn off notifications", "hold ended", "monthly summary email", "get ready reminder", "readiness reminder", "remind clients to get ready", "48 hours"],
     summary: "A log of every email and SMS notification your studio has sent to clients, showing whether each one was sent successfully. \"Sent\" means our email or text provider accepted it; whether it reached the client isn't tracked.",
     steps: [
       "Go to Notifications to see the full log.",
@@ -1806,6 +1857,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Choose which notifications are sent on the \"Notification preferences\" card in Studio Settings, under \"Notifications\": one switch per event and channel. A dash means that event isn't sent by that channel.",
       "\"Card deposit hold ended\" goes to you, not the client: an email (and a bell notification) when POK ends a deposit's hold before you charged it, so you can ask for the deposit again.",
       "\"Monthly summary email\" goes to you on the 1st of each month: last month's deposits kept, bookings made while you were closed, and reminders sent. Turning it off leaves the summary in Reports.",
+      "\"Remind clients to get ready (48 h before)\" is on unless you turn it off. Every morning (09:00 Tirana time) TattooOS emails the clients of confirmed appointments about two days ahead that still have something they can do in the app: a form to fill in or sign, a reference image to add, a deposit to pay by card. The email lists only those things, each with its link, and a client gets it once per appointment. It's an email, never a text, so it doesn't use your plan's SMS; it isn't one of the \"reminders sent\" in your monthly summary. A client who is ready, or whose only open item is a cash deposit to pay at the studio, gets nothing.",
     ],
     relatedArticleIds: ["owner-payments", "owner-monthly-summary"],
   },
@@ -2674,7 +2726,15 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-stay-signed-in",
     roles: [Client, Artist, Owner, Admin],
     question: "How long do I stay signed in?",
-    answer: "With \"Remember me\" ticked, you stay signed in on that device until you sign out, sign in on another device, or don't open TattooOS for 30 days. Without it, closing the browser tab signs you out. If you open a link that needs signing in — from an email, say — you land on that page once you've signed in.",
+    answer: "With \"Remember me\" ticked, you stay signed in on that device until you sign out or don't open TattooOS for 30 days. Signing in on another device doesn't sign this one out: each device is signed in on its own. Without \"Remember me\", closing the browser tab signs you out. If you open a link that needs signing in — from an email, say — you land on that page once you've signed in.",
+    relatedArticleIds: ["client-signed-in-devices"],
+  },
+  {
+    id: "faq-signed-in-devices",
+    roles: [Client, Artist, Owner, Admin],
+    question: "Where can I see which devices are signed in to my account?",
+    answer: "Open the user menu and choose \"Signed-in devices\". It lists each browser and device with when it was last active, and marks the one you're using. Sign out a single device, or \"Sign out of all other devices\" to keep only this one. Use it when you signed in on a shared or borrowed computer, lost a phone, or see a device you don't recognise (then change your password too). A device you sign out can keep working for up to 15 minutes.",
+    relatedArticleIds: ["client-signed-in-devices", "client-change-password"],
   },
   {
     id: "faq-qr-code-use",
@@ -2694,7 +2754,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-forgot-password",
     roles: [Client, Artist, Owner, Admin],
     question: "I forgot my password — what do I do?",
-    answer: "Click \"Forgot password?\" on the login screen and enter your email. You'll get a reset link — click it to set a new password. Reset links expire 1 hour after they're sent; if yours has expired, the reset page shows a \"Request a new reset link\" button that takes you straight back to the forgot-password form.",
+    answer: "Click \"Forgot password?\" on the login screen and enter your email. You'll get a reset link — click it to set a new password. Reset links expire 1 hour after they're sent; if yours has expired, the reset page shows a \"Request a new reset link\" button that takes you straight back to the forgot-password form. Setting a new password this way signs out every device, so sign in again with the new password.",
   },
   {
     id: "faq-admin-suspend-effect",

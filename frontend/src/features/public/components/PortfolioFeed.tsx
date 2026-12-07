@@ -81,7 +81,7 @@ function StyleChips({ activeStyle, onChange }: StyleChipsProps) {
             className={`shrink-0 px-3 py-2 min-h-[44px] rounded-full text-xs font-medium
                         border transition-colors whitespace-nowrap flex items-center
                         ${isActive
-                          ? "bg-violet-600 border-violet-500 text-white"
+                          ? "bg-primary border-primary text-primary-foreground"
                           : "border-border text-muted-foreground hover:text-foreground hover:border-border/80"
                         }`}
           >
@@ -264,8 +264,8 @@ function PortfolioLightbox({ images, currentIndex, token, onClose, onNavigate }:
                   to={`/artist/${image.artistSlug}`}
                   onClick={onClose}
                   className="flex items-center justify-center gap-2 w-full
-                             rounded-md bg-violet-600 hover:bg-violet-700
-                             text-white text-sm font-medium py-2 px-4
+                             rounded-md bg-primary hover:bg-primary-hover
+                             text-primary-foreground text-sm font-medium py-2 px-4
                              transition-colors"
                 >
                   Book with {image.artistName}
@@ -362,7 +362,7 @@ function PortfolioTile({ image, isSaved, onOpen, onToggleSave, showBookmark }: T
               <span className="text-white/60 text-[10px]">({image.imageReviewCount})</span>
             </div>
           )}
-          <span className="text-violet-800 dark:text-violet-300 text-xs font-medium">View tattoo →</span>
+          <span className="text-link text-xs font-medium">View tattoo →</span>
         </div>
       </button>
 
@@ -391,7 +391,7 @@ function PortfolioTile({ image, isSaved, onOpen, onToggleSave, showBookmark }: T
           className={`absolute top-2 left-2 z-10 p-1.5 rounded-full
                       backdrop-blur-sm
                       ${isSaved
-                        ? "bg-violet-600 text-white"
+                        ? "bg-primary text-primary-foreground"
                         : "bg-black/60 text-white/70 hover:text-white hover:bg-black/80"
                       }
                       opacity-0 group-hover:opacity-100 group-focus-within:opacity-100
@@ -475,13 +475,20 @@ export function PortfolioFeed({
   const [page,          setPage]         = useState(1);
   const [activeStyle,   setActiveStyle]  = useState<string>(() => (isKnownStyle(initialStyle) ? initialStyle : ""));
   const [activeCategory, setActiveCategory] = useState("");
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  // The open image is remembered by its ID, never by its position (PB7). A position is only right while the list
+  // under it doesn't change: a refetch that re-sorts, a new image arriving first or a filter change would leave the
+  // same number pointing at a different tattoo. By ID the lightbox follows its image wherever it moves, and closes
+  // when the image is no longer in the list.
+  const [lightboxImageId, setLightboxImageId] = useState<string | null>(null);
   const [allImages,     setAllImages]    = useState<PortfolioImageResponse[]>([]);
 
   const token  = useAppSelector((s) => s.auth.token);
   const userId = useAppSelector((s) => s.auth.user?.id);
 
-  const lightboxImage = lightboxIndex !== null ? (allImages[lightboxIndex] ?? null) : null;
+  const lightboxIndex = lightboxImageId === null ? -1 : allImages.findIndex((i) => i.imageId === lightboxImageId);
+  // Gone from the list: forget it, so the lightbox can't open again by itself if the image comes back later.
+  // (Adjusting state while rendering is React's own pattern for this; an effect would paint the stale state first.)
+  if (lightboxImageId !== null && lightboxIndex < 0) setLightboxImageId(null);
 
   // Effective values actually sent to the backend — distinct from the raw nearOnly/lat/lng
   // props because of the `nearOnly &&` short-circuit below. Effects must key off these, not
@@ -540,12 +547,14 @@ export function PortfolioFeed({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPage(1);
     setAllImages([]);
+    setLightboxImageId(null);
   }, [effectiveLat, effectiveLng, effectiveRadiusKm, keyword]);
 
   function handleStyleChange(style: string) {
     setActiveStyle(style);
     setPage(1);
     setAllImages([]);
+    setLightboxImageId(null);
     onStyleChange?.(style);
   }
 
@@ -555,6 +564,7 @@ export function PortfolioFeed({
     setActiveCategory(category);
     setPage(1);
     setAllImages([]);
+    setLightboxImageId(null);
   }
 
   function handleToggleSave(imageId: string, isSaved: boolean) {
@@ -597,7 +607,7 @@ export function PortfolioFeed({
           <button
             type="button"
             onClick={() => { setPage(1); setAllImages([]); }}
-            className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline
+            className="text-sm text-link hover:text-foreground underline
                        underline-offset-4 transition-colors"
           >
             Retry
@@ -656,7 +666,7 @@ export function PortfolioFeed({
           )}
           <Link
             to="/register"
-            className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline
+            className="text-sm text-link hover:text-foreground underline
                        underline-offset-4 transition-colors"
           >
             Register your studio →
@@ -675,10 +685,7 @@ export function PortfolioFeed({
 
       <MasonryGrid
         images={allImages}
-        onOpen={(img) => {
-          const idx = allImages.findIndex((i) => i.imageId === img.imageId);
-          setLightboxIndex(idx >= 0 ? idx : null);
-        }}
+        onOpen={(img) => setLightboxImageId(img.imageId)}
         savedIds={savedSet}
         onToggleSave={handleToggleSave}
         token={token}
@@ -698,13 +705,13 @@ export function PortfolioFeed({
         </div>
       )}
 
-      {lightboxIndex !== null && lightboxImage !== null && (
+      {lightboxIndex >= 0 && (
         <PortfolioLightbox
           images={allImages}
           currentIndex={lightboxIndex}
           token={token}
-          onClose={() => setLightboxIndex(null)}
-          onNavigate={(idx) => setLightboxIndex(idx)}
+          onClose={() => setLightboxImageId(null)}
+          onNavigate={(idx) => setLightboxImageId(allImages[idx]?.imageId ?? null)}
         />
       )}
     </div>

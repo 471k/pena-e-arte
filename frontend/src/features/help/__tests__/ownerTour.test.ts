@@ -45,6 +45,14 @@ describe("getOwnerTourSteps", () => {
             .filter((s) => !CONDITIONAL.includes(s))).toEqual(others);
   });
 
+  it("points at the quick search just before Help, whatever the facts (PB4)", () => {
+    for (const hasArtistProfile of [true, false]) {
+      const all = selectors({ hasArtistProfile });
+      expect(all.at(-2)).toBe('[data-tour="owner-quick-search-nav"]');
+      expect(all.at(-1)).toBe('[data-tour="owner-help-button"]');
+    }
+  });
+
   it("a solo owner with everything applicable keeps the original order of the conditional steps", () => {
     const all = selectors({ showsPublishBanner: true, hasJoinInvite: true });
     expect(all.indexOf(CTA)).toBeLessThan(all.indexOf(BANNER));

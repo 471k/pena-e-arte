@@ -136,6 +136,11 @@ export const ownerTourSteps: TourStep[] = [
     body: "If a client ever reports a serious issue with your studio or an artist, it lands here.",
   },
   {
+    targetSelector: '[data-tour="owner-quick-search-nav"]',
+    title: "Find anything fast",
+    body: "Press Ctrl K (⌘K on a Mac) from anywhere, or choose Search here, to find a client, an upcoming appointment, a page or a help article.",
+  },
+  {
     targetSelector: '[data-tour="owner-help-button"]',
     title: "Need help?",
     body: "Open this any time for searchable guides and FAQ — or press Shift+? from anywhere.",
