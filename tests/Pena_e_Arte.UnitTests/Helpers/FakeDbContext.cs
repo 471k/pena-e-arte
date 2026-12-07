@@ -53,6 +53,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<PokSubscriptionPlan> PokSubscriptionPlans => Set<PokSubscriptionPlan>();
     public DbSet<PokSubscriptionEvent> PokSubscriptionEvents => Set<PokSubscriptionEvent>();
     public DbSet<PokUpgrade> PokUpgrades => Set<PokUpgrade>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();
     public DbSet<StudioJoinInvite> StudioJoinInvites => Set<StudioJoinInvite>();

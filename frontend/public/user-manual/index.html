@@ -343,6 +343,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#client-verify-email" data-nav-link>Verify email</a></li>
           <li><a href="#client-change-password" data-nav-link>Change password</a></li>
           <li><a href="#client-change-email" data-nav-link>Change email</a></li>
+          <li><a href="#client-signed-in-devices" data-nav-link>Signed-in devices</a></li>
           <li><a href="#client-messaging" data-nav-link>Messages</a></li>
           <li><a href="#client-my-bookings" data-nav-link>My bookings</a></li>
           <li><a href="#client-referrals" data-nav-link>Refer a friend</a></li>
@@ -1013,7 +1014,7 @@ ol.steps li { margin: 6px 0; }
 <h3>Steps (in field order)</h3>
 <ol class="steps">
 <li>Enter <span class="step-title">Email</span> and <span class="step-title">Password</span>.</li>
-<li>Toggle <span class="step-title">Remember me</span> to stay signed in on this device until you sign out, sign in on another device, or don't open TattooOS for 30 days. Without it, closing the browser tab signs you out.</li>
+<li>Toggle <span class="step-title">Remember me</span> to stay signed in on this device until you sign out or don't open TattooOS for 30 days. Signing in on another device doesn't sign this one out: each device is signed in on its own (see <a href="#client-signed-in-devices">Signed-in devices</a>). Without it, closing the browser tab signs you out.</li>
 <li>Click <span class="step-title">Forgot password?</span> if needed.</li>
 <li>Click <span class="step-title">Sign in</span>, or use the <span class="step-title">Google</span> button instead (an <span class="step-title">Apple</span> button appears alongside it once Apple Sign-In is configured for this deployment).</li>
 <li>Links at the bottom lead to client sign-up or studio registration.</li>
@@ -1044,6 +1045,7 @@ ol.steps li { margin: 6px 0; }
 <li>Open the reset link from your email, which takes you to a page pre-filled with your email and reset token — both shown read-only with a pencil icon to edit them if needed.</li>
 <li>Enter and confirm a <span class="step-title">new password</span> (at least 8 characters, with an uppercase letter, a lowercase letter, and a number) — a live checkmark confirms once the two entries match.</li>
 <li>Submit. If the link has expired or is invalid, the page explains this and offers a <span class="step-title">Request a new reset link</span> button back to <code>/forgot-password</code>.</li>
+<li>A new password set this way signs out every device, so sign in again with it.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#guest-login">Sign in</a>, <a href="#client-change-password">Change password</a></div>
 </section>
@@ -1697,7 +1699,8 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Confirm new password</span>.</li>
 <li>Submit — you're taken back to the previous page on success.</li>
 </ol>
-<div class="crosslinks">See also: <a href="#guest-forgot-password">Forgot password</a>, <a href="#client-change-email">Change email</a></div>
+<div class="callout callout-tip"><strong>Tip:</strong> changing your password signs out every other device. The one you change it on stays signed in.</div>
+<div class="crosslinks">See also: <a href="#guest-forgot-password">Forgot password</a>, <a href="#client-change-email">Change email</a>, <a href="#client-signed-in-devices">Signed-in devices</a></div>
 </section>
 
 <section id="client-change-email" data-role="client">
@@ -1724,6 +1727,43 @@ ol.steps li { margin: 6px 0; }
 <li>Open the confirmation email at the new address and click the link to complete the change.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#client-change-password">Change password</a></div>
+</section>
+
+<section id="client-signed-in-devices" data-role="client">
+<h2><span class="role-badge role-client">Client</span> Signed-in devices</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>At <code>/account/devices</code>, shared by every signed-in role and opened from the user menu. It lists every browser and device signed in to your account. Each device is signed in on its own, so signing in somewhere else doesn't sign this one out; this page is where you sign a device out on purpose.</p>
+<figure class="wireframe">
+<svg viewBox="0 0 760 480" role="img" aria-label="Signed-in devices wireframe">
+<rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
+<text x="16" y="25" font-size="11" font-weight="700">Signed-in devices</text>
+<rect x="200" y="70" width="360" height="190" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="216" y="96" font-size="10" font-weight="700">Where you're signed in</text>
+<text x="216" y="124" font-size="9">Chrome on Windows</text><rect x="312" y="114" width="58" height="14" rx="7" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="320" y="124" font-size="8" fill-opacity="0.6">This device</text>
+<text x="216" y="138" font-size="8" fill-opacity="0.6">Active now · Signed in 3 Dec 2026</text>
+<line x1="216" y1="150" x2="544" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+<text x="216" y="170" font-size="9">Safari on iOS</text>
+<text x="216" y="184" font-size="8" fill-opacity="0.6">Last active 3h ago · Signed in 4 Dec 2026</text>
+<rect x="484" y="162" width="60" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="496" y="177" font-size="9">Sign out</text>
+<line x1="216" y1="198" x2="544" y2="198" stroke="currentColor" stroke-opacity="0.12"/>
+<text x="216" y="218" font-size="9">Chrome on Android</text>
+<text x="216" y="232" font-size="8" fill-opacity="0.6">Last active 2d ago · Signed in 26 Nov 2026</text>
+<rect x="484" y="210" width="60" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="496" y="225" font-size="9">Sign out</text>
+<rect x="200" y="276" width="190" height="26" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="212" y="293" font-size="9">Sign out of all other devices</text>
+</svg>
+</figure>
+<figcaption>Signed-in devices — this device first, then the others by most recent activity</figcaption>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the user menu (your name, top right) and choose <span class="step-title">Signed-in devices</span>.</li>
+<li>Each row shows the browser and system, when it was last active and the day it signed in. The one you're using is marked <span class="step-title">This device</span>.</li>
+<li>Click <span class="step-title">Sign out</span> on a row to sign that device out.</li>
+<li>Click <span class="step-title">Sign out of all other devices</span> and confirm to keep only this one.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> a device you sign out can keep working for up to 15 minutes, then it has to sign in again. If you see a device you don't recognise, sign it out and change your password.</div>
+<p>The list shows the device and its last activity. It doesn't show an address or a place.</p>
+<div class="crosslinks">See also: <a href="#client-change-password">Change password</a>, <a href="#guest-login">Sign in</a></div>
 </section>
 
 <section id="client-report" data-role="client">

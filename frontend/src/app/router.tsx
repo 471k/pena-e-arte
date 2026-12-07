@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, useNavigate } from "react-router-dom";
 import type { Location } from "react-router-dom";
-import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, MyStudiosPage } from "@/features/auth";
+import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, SignedInDevicesPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, MyStudiosPage } from "@/features/auth";
 import { RegisterStudioPage, StudioProfilePage } from "@/features/studios";
 import { BillingPage, PokReturnPage, SubscribePage } from "@/features/billing";
 import { DashboardPage } from "@/features/dashboard";
@@ -601,6 +601,11 @@ export const routes = [
                 path: "account/change-password",
                 element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [{ index: true, element: <ErrorBoundary><ChangePasswordPage /></ErrorBoundary> }],
+              },
+              {
+                path: "account/devices",
+                element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
+                children: [{ index: true, element: <ErrorBoundary><SignedInDevicesPage /></ErrorBoundary> }],
               },
               {
                 path: "account/change-email",

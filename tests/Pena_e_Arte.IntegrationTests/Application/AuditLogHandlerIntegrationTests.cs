@@ -124,7 +124,7 @@ public class AuditLogHandlerIntegrationTests(DatabaseFixture fixture)
         services.AddScoped<ICurrentTenant, CurrentTenantService>();
         services.AddIdentityCore<IdentityUser>().AddEntityFrameworkStores<AppDbContext>();
         UserManager<IdentityUser> users = services.BuildServiceProvider().GetRequiredService<UserManager<IdentityUser>>();
-        return (new IdentityService(users, Config), users);
+        return (TestIdentity.Create(users, Config, fixture), users);
     }
 
     private static async Task<Guid> CreateAccount(UserManager<IdentityUser> users, string givenName)

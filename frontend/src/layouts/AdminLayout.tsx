@@ -14,7 +14,7 @@ import { useQuickSearch } from "@/features/search/useQuickSearch";
 import { quickSearchShortcut } from "@/features/search/quickSearchItems";
 import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch } from "@/app/hooks";
-import { logout } from "@/features/auth/authSlice";
+import { signOut } from "@/features/auth/signOut";
 import { useGetFeedbackReportsQuery } from "@/features/feedback";
 import { useGetPlatformConductReportsQuery } from "@/features/conduct-reports";
 import { useAdminNotificationHub } from "@/shared/hooks/useAdminNotificationHub";
@@ -79,7 +79,7 @@ export function AdminLayout() {
   });
 
   function handleLogout() {
-    dispatch(logout());
+    dispatch(signOut());
     navigate("/login", { replace: true });
   }
 

@@ -174,6 +174,12 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 5)); // staggered after retention-purge (4am)
 
+        // PB3: signed-in devices that ended more than 30 days ago.
+        recurringJobs.AddOrUpdate<UserSessionCleanupJob>(
+            "user-session-cleanup",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 5, minute: 30));
+
         // Saved booking drafts live seven days from their last save (S04, Phi's decision).
         recurringJobs.AddOrUpdate<BookingDraftExpiryJob>(
             "booking-draft-expiry",

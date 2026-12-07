@@ -3,6 +3,7 @@ export { ClientRegisterPage } from "./components/ClientRegisterPage";
 export { ForgotPasswordPage } from "./components/ForgotPasswordPage";
 export { ResetPasswordPage } from "./components/ResetPasswordPage";
 export { ChangePasswordPage } from "./components/ChangePasswordPage";
+export { SignedInDevicesPage } from "./components/SignedInDevicesPage";
 export { RequestChangeEmailPage } from "./components/RequestChangeEmailPage";
 export { ConfirmChangeEmailPage } from "./components/ConfirmChangeEmailPage";
 export { VerifyEmailPage } from "./components/VerifyEmailPage";

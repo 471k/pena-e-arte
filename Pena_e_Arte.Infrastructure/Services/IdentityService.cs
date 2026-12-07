@@ -6,14 +6,23 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Services;
 
 namespace Pena_e_Arte.Infrastructure.Services;
 
 public class IdentityService(
     UserManager<IdentityUser> userManager,
-    IConfiguration configuration) : IIdentityService
+    IConfiguration configuration,
+    IAppDbContext db,
+    IRequestSessionContext requestSession,
+    TimeProvider time,
+    ILogger<IdentityService> logger) : IIdentityService
 {
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(
         string email, string password, string role, Guid? studioId, string? firstName = null)
@@ -36,23 +45,22 @@ public class IdentityService(
         return (true, Guid.Parse(user.Id), []);
     }
 
-    public async Task<(bool Success, string? Token, string? Error)> LoginAsync(string email, string password)
+    public async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginAsync(
+        string email, string password)
     {
         IdentityUser? user = await userManager.FindByEmailAsync(email);
-        if (user is null) return (false, null, "Invalid credentials.");
+        if (user is null) return (false, null, null, "Invalid credentials.");
 
         // A locked-out account (e.g. after account erasure) can never log in. CheckPasswordAsync
         // alone does NOT enforce lockout, so this check is required.
-        if (await userManager.IsLockedOutAsync(user)) return (false, null, "Invalid credentials.");
+        if (await userManager.IsLockedOutAsync(user)) return (false, null, null, "Invalid credentials.");
 
         bool valid = await userManager.CheckPasswordAsync(user, password);
-        if (!valid) return (false, null, "Invalid credentials.");
+        if (!valid) return (false, null, null, "Invalid credentials.");
 
-        IList<string> roles = await userManager.GetRolesAsync(user);
-        IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
-        Guid? activeTenantId = await ReadActiveTenantIdAsync(user);
-
-        return (true, GenerateJwt(user, roles, userClaims, activeTenantId), null);
+        // PB3: a sign-in starts a session for this device and leaves the user's other devices signed in.
+        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user);
+        return (true, accessToken, refreshToken, null);
     }
 
     public async Task DisableLoginAsync(Guid userId, CancellationToken ct)
@@ -63,8 +71,9 @@ public class IdentityService(
         await userManager.SetLockoutEnabledAsync(user, true);
         // Far-future but within MySQL's datetime range (DateTimeOffset.MaxValue can overflow it).
         await userManager.SetLockoutEndDateAsync(user, new DateTimeOffset(9999, 12, 31, 23, 59, 59, TimeSpan.Zero));
-        // Kill any existing refresh token so an in-flight session can't refresh past the lockout.
-        await userManager.RemoveAuthenticationTokenAsync(user, "App", "RefreshToken");
+        // End every session (and the old single token) so no device can renew past the lockout.
+        await RevokeSessionsAsync(userId, exceptSessionId: null);
+        await RemoveLegacyRefreshTokenAsync(user);
     }
 
     public async Task EnableLoginAsync(Guid userId, CancellationToken ct)
@@ -82,6 +91,7 @@ public class IdentityService(
     {
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return;
+        await db.UserSessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);
         await userManager.DeleteAsync(user);
     }
 
@@ -104,73 +114,231 @@ public class IdentityService(
 
         IdentityResult result = await userManager.ResetPasswordAsync(user, token, newPassword);
         if (result.Succeeded)
+        {
+            // PB3: a reset password means "someone else may have had my account": every device signs in again.
+            await RevokeSessionsAsync(Guid.Parse(user.Id), exceptSessionId: null);
+            await RemoveLegacyRefreshTokenAsync(user);
             return (true, [], false);
+        }
 
         bool tokenInvalid = result.Errors.Any(e => e.Code == "InvalidToken");
         return (false, result.Errors.Select(e => e.Description).ToArray(), tokenInvalid);
     }
 
-    public async Task<string> CreateRefreshTokenAsync(string email)
+    // ── PB3: one session per signed-in device ────────────────────────────────────────────────────────────────────────
+    //
+    // A refresh token is "{sessionId}.{random}". The server keeps a hash of the random part on the session row and
+    // replaces it on every renewal. A session unused for Jwt:RefreshTokenExpiryDays (default 30) is refused; each
+    // renewal starts a new period, so only that long without opening the app signs a device out.
+
+    /// <summary>
+    /// How long the token a session had before its last renewal is still recognised as "the other tab". Two tabs of
+    /// one browser share a session; when both renew at once, one wins and the other presents the token that was
+    /// valid a moment ago. Inside this window that is refused without ending the session (the tab then takes the
+    /// winner's token from storage); after it, an old token is a sign the token was copied, and the session ends.
+    /// </summary>
+    public static readonly TimeSpan RotationGrace = TimeSpan.FromSeconds(60);
+
+    private static readonly (bool, string?, string?, string?) InvalidRefreshToken = (false, null, null, "Invalid refresh token.");
+
+    private int RefreshTokenExpiryDays => configuration.GetValue<int?>("Jwt:RefreshTokenExpiryDays") ?? 30;
+
+    private async Task<(string AccessToken, string RefreshToken)> StartSessionAndIssueTokensAsync(
+        IdentityUser user, Guid? activeStudioId = null)
     {
-        IdentityUser user = (await userManager.FindByEmailAsync(email))!;
-        return await IssueRefreshTokenAsync(user);
+        DateTime now = time.GetUtcNow().UtcDateTime;
+        string randomPart = RefreshTokens.NewRandomPart();
+        UserSession session = new()
+        {
+            UserId = Guid.Parse(user.Id),
+            TokenHash = RefreshTokens.Hash(randomPart),
+            CreatedAt = now,
+            LastUsedAt = now,
+            ExpiresAt = now.AddDays(RefreshTokenExpiryDays),
+            DeviceLabel = requestSession.DeviceLabel,
+            IpPrefix = requestSession.IpPrefix,
+        };
+        db.UserSessions.Add(session);
+        await db.SaveChangesAsync();
+
+        return (await AccessTokenAsync(user, session.Id, activeStudioId), RefreshTokens.Format(session.Id, randomPart));
     }
 
-    // One refresh token per user, replaced on every sign-in and renewal. Its issue time is kept
-    // beside it so a token unused for Jwt:RefreshTokenExpiryDays (default 30) is refused; each
-    // renewal starts a new period, so only that long without opening the app signs someone out.
-    private const string RefreshTokenIssuedAtName = "RefreshTokenIssuedAt";
-
-    private async Task<string> IssueRefreshTokenAsync(IdentityUser user)
+    private async Task<string> AccessTokenAsync(IdentityUser user, Guid sessionId, Guid? activeStudioId = null)
     {
-        string randomPart = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        string refreshToken = $"{user.Id}.{randomPart}";
-
-        await userManager.SetAuthenticationTokenAsync(user, "App", "RefreshToken", refreshToken);
-        await userManager.SetAuthenticationTokenAsync(user, "App", RefreshTokenIssuedAtName,
-            DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
-        return refreshToken;
-    }
-
-    private async Task<bool> RefreshTokenExpiredAsync(IdentityUser user)
-    {
-        string? issuedAtRaw = await userManager.GetAuthenticationTokenAsync(user, "App", RefreshTokenIssuedAtName);
-        // Tokens issued before the issue time was recorded have none: accepted once, and the
-        // renewal that follows records one.
-        if (!long.TryParse(issuedAtRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long issuedAt))
-            return false;
-
-        int expiryDays = configuration.GetValue<int?>("Jwt:RefreshTokenExpiryDays") ?? 30;
-        return DateTimeOffset.FromUnixTimeSeconds(issuedAt).AddDays(expiryDays) < DateTimeOffset.UtcNow;
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
+        Guid? activeTenantId = activeStudioId ?? await ReadActiveTenantIdAsync(user);
+        return GenerateJwt(user, roles, userClaims, activeTenantId, sessionId: sessionId);
     }
 
     public async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> RefreshTokenAsync(
         string refreshToken)
     {
-        int dotIndex = refreshToken.IndexOf('.');
-        if (dotIndex < 0) return (false, null, null, "Invalid refresh token.");
+        if (!RefreshTokens.TryParse(refreshToken, out Guid id, out string? randomPart))
+            return InvalidRefreshToken;
 
-        string userId = refreshToken[..dotIndex];
-        IdentityUser? user = await userManager.FindByIdAsync(userId);
-        if (user is null) return (false, null, null, "Invalid refresh token.");
+        DateTime now = time.GetUtcNow().UtcDateTime;
+        UserSession? session = await db.UserSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
+        if (session is null)
+            return await RefreshLegacyTokenAsync(id, refreshToken);
+        if (!session.IsLive(now))
+            return InvalidRefreshToken;
 
-        string? stored = await userManager.GetAuthenticationTokenAsync(user, "App", "RefreshToken");
-        if (stored != refreshToken) return (false, null, null, "Invalid refresh token.");
-
-        if (await RefreshTokenExpiredAsync(user))
+        if (!RefreshTokens.Matches(session.TokenHash, randomPart))
         {
-            await userManager.RemoveAuthenticationTokenAsync(user, "App", "RefreshToken");
-            return (false, null, null, "Invalid refresh token.");
+            bool otherTabJustRenewed = session.RotatedAt is DateTime rotatedAt
+                && now - rotatedAt <= RotationGrace
+                && RefreshTokens.Matches(session.PreviousTokenHash, randomPart);
+            if (!otherTabJustRenewed)
+            {
+                // A token that is not this session's current one: it was replaced earlier, so two holders exist.
+                // End the session; whoever is legitimate signs in again. Ids only, never the token or an address.
+                await db.UserSessions.Where(s => s.Id == session.Id && s.RevokedAt == null)
+                    .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now));
+                logger.LogWarning(
+                    "Refresh token reuse: session {SessionId} of user {UserId} was ended", session.Id, session.UserId);
+            }
+
+            return InvalidRefreshToken;
         }
 
-        string newRefreshToken = await IssueRefreshTokenAsync(user);
+        IdentityUser? user = await userManager.FindByIdAsync(session.UserId.ToString());
+        if (user is null || await userManager.IsLockedOutAsync(user))
+        {
+            await db.UserSessions.Where(s => s.Id == session.Id && s.RevokedAt == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now));
+            return InvalidRefreshToken;
+        }
 
-        IList<string> roles = await userManager.GetRolesAsync(user);
-        IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
-        Guid? activeTenantId = await ReadActiveTenantIdAsync(user);
-        string newAccessToken = GenerateJwt(user, roles, userClaims, activeTenantId);
+        string? newRandomPart = await RotateAsync(session, now, default);
+        if (newRandomPart is null)
+            return InvalidRefreshToken;
 
-        return (true, newAccessToken, newRefreshToken, null);
+        return (true, await AccessTokenAsync(user, session.Id), RefreshTokens.Format(session.Id, newRandomPart), null);
+    }
+
+    /// <summary>
+    /// Gives the session a new token, in one statement that only succeeds for the token it was read with: of two
+    /// requests carrying the same valid token exactly one renews, and the other (null here) is told to use the
+    /// winner's. The replaced hash is written from the value that was read, not from the column, so what is kept
+    /// as "the token from a moment ago" never depends on the order a database applies assignments in.
+    /// </summary>
+    private async Task<string?> RotateAsync(UserSession session, DateTime now, CancellationToken ct)
+    {
+        string newRandomPart = RefreshTokens.NewRandomPart();
+        string newHash = RefreshTokens.Hash(newRandomPart);
+        string replacedHash = session.TokenHash;
+        DateTime expiresAt = now.AddDays(RefreshTokenExpiryDays);
+        string deviceLabel = requestSession.DeviceLabel;
+        string? ipPrefix = requestSession.IpPrefix;
+        int renewed = await db.UserSessions
+            .Where(s => s.Id == session.Id && s.TokenHash == replacedHash && s.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(s => s.PreviousTokenHash, replacedHash)
+                .SetProperty(s => s.RotatedAt, now)
+                .SetProperty(s => s.TokenHash, newHash)
+                .SetProperty(s => s.LastUsedAt, now)
+                .SetProperty(s => s.ExpiresAt, expiresAt)
+                .SetProperty(s => s.DeviceLabel, deviceLabel)
+                .SetProperty(s => s.IpPrefix, ipPrefix), ct);
+        return renewed == 1 ? newRandomPart : null;
+    }
+
+    // ── The token from before sessions: "{userId}.{random}", one per user, stored in clear ──────────────────────────
+    //
+    // Accepted once, so the deploy signs nobody out: a matching old token becomes a session and is deleted.
+
+    private const string LegacyRefreshTokenName = "RefreshToken";
+    private const string LegacyRefreshTokenIssuedAtName = "RefreshTokenIssuedAt";
+
+    private async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> RefreshLegacyTokenAsync(
+        Guid userId, string refreshToken)
+    {
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null) return InvalidRefreshToken;
+
+        string? stored = await userManager.GetAuthenticationTokenAsync(user, "App", LegacyRefreshTokenName);
+        if (!RefreshTokens.SameToken(stored, refreshToken)) return InvalidRefreshToken;
+
+        bool expired = await LegacyRefreshTokenExpiredAsync(user);
+        // Used or expired, it is gone either way: it works once.
+        await RemoveLegacyRefreshTokenAsync(user);
+        if (expired || await userManager.IsLockedOutAsync(user)) return InvalidRefreshToken;
+
+        (string accessToken, string newRefreshToken) = await StartSessionAndIssueTokensAsync(user);
+        return (true, accessToken, newRefreshToken, null);
+    }
+
+    private async Task<bool> LegacyRefreshTokenExpiredAsync(IdentityUser user)
+    {
+        string? issuedAtRaw = await userManager.GetAuthenticationTokenAsync(user, "App", LegacyRefreshTokenIssuedAtName);
+        // The oldest tokens have no issue time recorded: accepted, as they were before.
+        if (!long.TryParse(issuedAtRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long issuedAt))
+            return false;
+
+        return DateTimeOffset.FromUnixTimeSeconds(issuedAt).AddDays(RefreshTokenExpiryDays) < time.GetUtcNow();
+    }
+
+    private async Task RemoveLegacyRefreshTokenAsync(IdentityUser user)
+    {
+        await userManager.RemoveAuthenticationTokenAsync(user, "App", LegacyRefreshTokenName);
+        await userManager.RemoveAuthenticationTokenAsync(user, "App", LegacyRefreshTokenIssuedAtName);
+    }
+
+    private async Task<bool> IsLiveSessionOfAsync(Guid userId, Guid? sessionId, CancellationToken ct)
+    {
+        if (sessionId is not Guid id) return false;
+        DateTime now = time.GetUtcNow().UtcDateTime;
+        return await db.UserSessions.AnyAsync(
+            s => s.Id == id && s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > now, ct);
+    }
+
+    public async Task<SessionRevokeOutcome> RevokeSessionAsync(
+        Guid userId, Guid? callerSessionId, Guid sessionId, CancellationToken ct)
+    {
+        if (!await IsLiveSessionOfAsync(userId, callerSessionId, ct))
+            return SessionRevokeOutcome.CallerSessionEnded;
+
+        DateTime now = time.GetUtcNow().UtcDateTime;
+        int ended = await db.UserSessions
+            .Where(s => s.Id == sessionId && s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > now)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now), ct);
+        if (ended == 0) return SessionRevokeOutcome.NotFound;
+
+        logger.LogInformation("User {UserId} signed out session {SessionId}", userId, sessionId);
+        return SessionRevokeOutcome.Done;
+    }
+
+    public async Task<(SessionRevokeOutcome Outcome, int Ended)> RevokeOtherSessionsAsync(
+        Guid userId, Guid? callerSessionId, CancellationToken ct)
+    {
+        if (!await IsLiveSessionOfAsync(userId, callerSessionId, ct))
+            return (SessionRevokeOutcome.CallerSessionEnded, 0);
+
+        int ended = await RevokeSessionsAsync(userId, exceptSessionId: callerSessionId);
+        // A device that signed in before sessions existed holds the old single token: it is "another device" too.
+        IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is not null) await RemoveLegacyRefreshTokenAsync(user);
+
+        logger.LogInformation("User {UserId} signed out {SessionCount} other session(s)", userId, ended);
+        return (SessionRevokeOutcome.Done, ended);
+    }
+
+    public async Task SignOutAsync(Guid userId, Guid sessionId, CancellationToken ct)
+    {
+        DateTime now = time.GetUtcNow().UtcDateTime;
+        await db.UserSessions
+            .Where(s => s.Id == sessionId && s.UserId == userId && s.RevokedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now), ct);
+    }
+
+    private async Task<int> RevokeSessionsAsync(Guid userId, Guid? exceptSessionId)
+    {
+        DateTime now = time.GetUtcNow().UtcDateTime;
+        return await db.UserSessions
+            .Where(s => s.UserId == userId && s.RevokedAt == null && (exceptSessionId == null || s.Id != exceptSessionId))
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now));
     }
 
     public async Task<(bool Success, string[] Errors)> ChangePasswordAsync(
@@ -180,9 +348,13 @@ public class IdentityService(
         if (user is null) return (false, ["User not found."]);
 
         IdentityResult result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
-        return result.Succeeded
-            ? (true, [])
-            : (false, result.Errors.Select(e => e.Description).ToArray());
+        if (!result.Succeeded)
+            return (false, result.Errors.Select(e => e.Description).ToArray());
+
+        // PB3: the device the password was changed on stays signed in; every other device signs in again.
+        await RevokeSessionsAsync(userId, exceptSessionId: requestSession.SessionId);
+        await RemoveLegacyRefreshTokenAsync(user);
+        return (true, []);
     }
 
     public async Task<string> GenerateEmailConfirmationTokenAsync(Guid userId)
@@ -273,23 +445,20 @@ public class IdentityService(
             await userManager.ReplaceClaimAsync(user, existing, updated);
     }
 
-    public async Task<(bool Success, string? AccessToken, string? Error)> LoginWithVerifiedEmailAsync(
+    public async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginWithVerifiedEmailAsync(
         string email)
     {
         IdentityUser? user = await userManager.FindByEmailAsync(email);
 
         if (user is null)
-            return (false, null, "No account found with this email. Please register first.");
+            return (false, null, null, "No account found with this email. Please register first.");
 
         // A locked-out account (e.g. after erasure) can't log in via OAuth either.
         if (await userManager.IsLockedOutAsync(user))
-            return (false, null, "No account found with this email. Please register first.");
+            return (false, null, null, "No account found with this email. Please register first.");
 
-        IList<string> roles = await userManager.GetRolesAsync(user);
-        IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
-        Guid? activeTenantId = await ReadActiveTenantIdAsync(user);
-
-        return (true, GenerateJwt(user, roles, userClaims, activeTenantId), null);
+        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user);
+        return (true, accessToken, refreshToken, null);
     }
 
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateOAuthUserAsync(
@@ -348,12 +517,19 @@ public class IdentityService(
 
         await userManager.SetAuthenticationTokenAsync(user, "App", "ActiveTenantId", activeStudioId.ToString());
 
-        string newRefreshToken = await IssueRefreshTokenAsync(user);
+        // PB3: the device that switched keeps its session and gets a renewed token for it. A request whose access
+        // token names no live session of this user (issued before sessions existed) starts one.
+        if (requestSession.SessionId is Guid sessionId)
+        {
+            DateTime now = time.GetUtcNow().UtcDateTime;
+            UserSession? session = await db.UserSessions.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId, ct);
+            string? newRandomPart = session is not null && session.IsLive(now) ? await RotateAsync(session, now, ct) : null;
+            if (newRandomPart is not null)
+                return (true, await AccessTokenAsync(user, sessionId, activeStudioId), RefreshTokens.Format(sessionId, newRandomPart), null);
+        }
 
-        IList<string> roles = await userManager.GetRolesAsync(user);
-        IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
-        string accessToken = GenerateJwt(user, roles, userClaims, activeStudioId);
-
+        (string accessToken, string newRefreshToken) = await StartSessionAndIssueTokensAsync(user, activeStudioId);
         return (true, accessToken, newRefreshToken, null);
     }
 
@@ -481,7 +657,7 @@ public class IdentityService(
 
     private string GenerateJwt(
         IdentityUser user, IList<string> roles, IList<Claim> userClaims, Guid? activeStudioId = null,
-        IReadOnlyList<Claim>? extraClaims = null, DateTime? expiresAtOverride = null)
+        IReadOnlyList<Claim>? extraClaims = null, DateTime? expiresAtOverride = null, Guid? sessionId = null)
     {
         string secretKey = configuration["Jwt:SecretKey"]!;
         string issuer = configuration["Jwt:Issuer"]!;
@@ -503,6 +679,9 @@ public class IdentityService(
         tokenClaims.AddRange(userClaims.Where(c => c.Type != "tenant_id"));
         if (extraClaims is not null)
             tokenClaims.AddRange(extraClaims);
+        // PB3: which signed-in device this token belongs to. Absent on an impersonation token (no session).
+        if (sessionId is Guid sid)
+            tokenClaims.Add(new Claim(RefreshTokens.SessionIdClaim, sid.ToString()));
 
         // A user may hold a "tenant_id" claim for every studio they belong to, but the
         // token must carry exactly one — the caller-selected active studio if given,
@@ -520,7 +699,7 @@ public class IdentityService(
             claims: tokenClaims,
             // Impersonation caps expiry to the session's own hard limit (45 min), shorter
             // than the normal access-token lifetime — see IssueImpersonationTokenAsync.
-            expires: expiresAtOverride ?? DateTime.UtcNow.AddMinutes(expiryMins),
+            expires: expiresAtOverride ?? time.GetUtcNow().UtcDateTime.AddMinutes(expiryMins),
             signingCredentials: creds);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
