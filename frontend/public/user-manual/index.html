@@ -355,6 +355,7 @@ ol.steps li { margin: 6px 0; }
         <button class="nav-section-toggle" aria-expanded="true">Schedule</button>
         <ul class="nav-section-list">
           <li><a href="#artist-today" data-nav-link>Today</a></li>
+          <li><a href="#artist-quick-search" data-nav-link>Quick search</a></li>
           <li><a href="#artist-schedule" data-nav-link>Weekly schedule</a></li>
           <li><a href="#artist-availability" data-nav-link>Working hours &amp; time off</a></li>
           <li><a href="#artist-appointment-detail" data-nav-link>Appointment detail</a></li>
@@ -398,6 +399,7 @@ ol.steps li { margin: 6px 0; }
         <button class="nav-section-toggle" aria-expanded="true">Dashboard</button>
         <ul class="nav-section-list">
           <li><a href="#owner-dashboard" data-nav-link>Dashboard</a></li>
+          <li><a href="#owner-quick-search" data-nav-link>Quick search</a></li>
           <li><a href="#owner-setup-checklist" data-nav-link>Setup checklist</a></li>
           <li><a href="#owner-solo-studio" data-nav-link>Solo studio &amp; Free plan</a></li>
         </ul>
@@ -522,6 +524,7 @@ ol.steps li { margin: 6px 0; }
         <button class="nav-section-toggle" aria-expanded="true">Platform admin</button>
         <ul class="nav-section-list">
           <li><a href="#admin-dashboard" data-nav-link>Platform overview</a></li>
+          <li><a href="#admin-quick-search" data-nav-link>Quick search</a></li>
           <li><a href="#admin-live-traffic" data-nav-link>Live traffic</a></li>
           <li><a href="#admin-studios" data-nav-link>Studio list</a></li>
           <li><a href="#admin-studio-detail" data-nav-link>Studio detail</a></li>
@@ -1801,6 +1804,22 @@ ol.steps li { margin: 6px 0; }
 <div class="crosslinks">See also: <a href="#client-book">Book an appointment</a></div>
 </section>
 
+<section id="artist-quick-search" data-role="artist">
+<h2><span class="role-badge role-artist">Artist</span> Quick search</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (the studio's clients, own appointments)</td></tr><tr><td>Owner</td><td>✓ (the studio's clients and appointments)</td></tr><tr><td>Admin</td><td>✓ (studios)</td></tr></table>
+<p>One search box for the whole app. Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) from anywhere, or choose <span class="step-title">Search</span> at the top of the menu (on a phone, open the menu first). It finds clients, upcoming appointments, pages and Help articles.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the search and type at least 2 characters.</li>
+<li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.</div>
+<p><span class="step-title">Upcoming appointments</span> lists your own sessions that haven't ended yet and aren't cancelled, soonest first. Each group shows up to 5 results: type more of the name to narrow it. Archived clients aren't listed.</p>
+<div class="crosslinks">See also: <a href="#artist-today">Today</a>, <a href="#artist-schedule">Weekly schedule</a></div>
+</section>
+
 <section id="artist-today" data-role="artist">
 <h2><span class="role-badge role-artist">Artist</span> Today</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
@@ -2354,6 +2373,22 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Refunds:</strong> a refunded payment still shows what the client paid. A full refund shows the amount crossed out and marked <em>Refunded</em>, with a share of 0; a partial refund shows both, for example "Client paid €380 · €80 refunded", and your share is worked out on what was kept.</div>
 <div class="callout callout-tip"><strong>Lek prices:</strong> at studios in Albania that price in euros, booth-rent amounts on this page (and your hourly rate on your artist profile) also show the amount in lek (≈), at the Bank of Albania's official rate. Earnings totals stay in euros, because they add up payments made at different rates.</div>
 <div class="crosslinks">See also: <a href="#owner-artist-pay-model">Owner: how artists get paid</a>, <a href="#owner-reports">Owner: revenue reports</a>, <a href="#owner-become-artist">Owner: enable your own artist profile</a></div>
+</section>
+
+<section id="owner-quick-search" data-role="owner">
+<h2><span class="role-badge role-owner">Owner</span> Quick search</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (the studio's clients, own appointments)</td></tr><tr><td>Owner</td><td>✓ (the studio's clients and appointments)</td></tr><tr><td>Admin</td><td>✓ (studios)</td></tr></table>
+<p>One search box for the whole app. Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) from anywhere, or choose <span class="step-title">Search</span> at the top of the menu (on a phone, open the menu first). It finds clients, upcoming appointments, pages and Help articles.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the search and type at least 2 characters.</li>
+<li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.</div>
+<p><span class="step-title">Upcoming appointments</span> lists the whole studio's sessions that haven't ended yet and aren't cancelled, soonest first (an artist sees only their own). Each group shows up to 5 results: type more of the name to narrow it. Archived clients aren't listed.</p>
+<div class="crosslinks">See also: <a href="#owner-dashboard">Dashboard</a></div>
 </section>
 
 <section id="owner-dashboard" data-role="owner">
@@ -4165,6 +4200,21 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Unsent text:</strong> text you haven't sent isn't kept if you open another conversation, so it can never be sent to the wrong person. If your messages can't be loaded, the page says so with a <span class="step-title">Try again</span> button rather than showing an empty inbox.</div>
 <div class="callout callout-tip"><strong>Which appointment a message is about:</strong> when a client writes from their appointment's page, their message carries a small label with that appointment's day, time and service, in your studio's local time. Click it to open the appointment's detail page. It also shows under the preview in the conversation list when the latest message is about an appointment, and follows any reschedule.</div>
 <div class="crosslinks">See also: <a href="#artist-appointment-detail">Artist: appointment detail</a></div>
+</section>
+
+<section id="admin-quick-search" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Quick search</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (the studio's clients, own appointments)</td></tr><tr><td>Owner</td><td>✓ (the studio's clients and appointments)</td></tr><tr><td>Admin</td><td>✓ (studios)</td></tr></table>
+<p>One search box for the whole app. Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) from anywhere, or choose <span class="step-title">Search</span> at the top of the menu (on a phone, open the menu first). It finds studios, pages and Help articles.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the search and type at least 2 characters.</li>
+<li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
+</ol>
+<p>Studios are found by name or address slug, up to 5 at a time; choosing one opens its page. Clients and appointments belong to a studio and aren't searched from the platform.</p>
+<div class="crosslinks">See also: <a href="#admin-dashboard">Platform overview</a></div>
 </section>
 
 <section id="admin-dashboard" data-role="admin">
