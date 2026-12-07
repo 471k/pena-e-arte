@@ -28,7 +28,7 @@ export function SpecializationsField({ value, onChange, id }: SpecializationsFie
             className={`px-3 py-1.5 min-h-[36px] rounded-full text-xs font-medium border
                         transition-colors
                         ${isActive
-                          ? "bg-violet-600 border-violet-500 text-white"
+                          ? "bg-primary border-primary text-primary-foreground"
                           : "border-border text-muted-foreground hover:text-foreground hover:border-border/80"
                         }`}
           >

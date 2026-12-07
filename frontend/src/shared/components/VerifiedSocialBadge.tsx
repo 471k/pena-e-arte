@@ -13,9 +13,9 @@ export function VerifiedSocialBadge({ platform, className }: VerifiedSocialBadge
   return (
     <span
       className={`inline-flex items-center gap-0.5
-                  text-[10px] font-medium text-violet-700 dark:text-violet-400
+                  text-[10px] font-medium text-link
                   px-1.5 py-0.5 rounded-full
-                  bg-violet-500/10 border border-violet-500/20 ${className ?? ""}`}
+                  bg-primary/10 border border-primary/20 ${className ?? ""}`}
       title={`We've directly confirmed this ${platform} account belongs to them.`}
     >
       <BadgeCheck className="h-2.5 w-2.5" aria-hidden="true" />
