@@ -4,12 +4,13 @@ import { MemoryRouter } from "react-router-dom";
 
 import { StudioMapPage } from "@/features/map/components/StudioMapPage";
 import type { StudioMapItem } from "@/features/studios/studiosApi";
+import { DEFAULT_LAT, DEFAULT_LNG } from "@/features/public/defaultLocation";
 
 // ── Mock react-leaflet ────────────────────────────────────────────────────────
 
 vi.mock("react-leaflet", () => ({
-  MapContainer: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="map-container">{children}</div>
+  MapContainer: ({ children, center, zoom }: { children: React.ReactNode; center: [number, number]; zoom: number }) => (
+    <div data-testid="map-container" data-center={center.join(",")} data-zoom={zoom}>{children}</div>
   ),
   TileLayer: () => <div data-testid="tile-layer" />,
   Marker: ({ children }: { children: React.ReactNode }) => (
@@ -61,6 +62,26 @@ describe("StudioMapPage", () => {
   it("renders the map container", () => {
     renderPage();
     expect(screen.getByTestId("map-container")).toBeInTheDocument();
+  });
+
+  it("opens on Tirana, the app's default location, without asking for the visitor's position", () => {
+    const getCurrentPosition = vi.fn();
+    vi.stubGlobal("navigator", { ...navigator, geolocation: { getCurrentPosition } });
+
+    renderPage();
+
+    expect(screen.getByTestId("map-container")).toHaveAttribute("data-center", `${DEFAULT_LAT},${DEFAULT_LNG}`);
+    expect(screen.getByTestId("map-container")).toHaveAttribute("data-center", "41.3275,19.8187");
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("opens on Tirana even when there are no studios to show", () => {
+    mockUseGetStudioMapQuery.mockReturnValue({ data: [], isLoading: false, isError: false });
+
+    renderPage();
+
+    expect(screen.getByTestId("map-container")).toHaveAttribute("data-center", "41.3275,19.8187");
   });
 
   it("renders a marker for each studio returned by the API", () => {
