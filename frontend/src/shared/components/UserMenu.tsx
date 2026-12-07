@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { ChevronDown, Lock, LogOut, Mail } from "lucide-react";
+import { ChevronDown, Lock, LogOut, Mail, MonitorSmartphone } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import { UserChip } from "./UserChip";
@@ -57,6 +57,14 @@ export function UserMenu({ onLogout, context, compact = false }: { onLogout: () 
           >
             <Mail className="h-4 w-4" />
             Change email
+          </Link>
+          <Link
+            to="/account/devices"
+            onClick={close}
+            className="flex items-center gap-2 w-full px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <MonitorSmartphone className="h-4 w-4" />
+            Signed-in devices
           </Link>
           <div className="my-1 border-t" />
           <button

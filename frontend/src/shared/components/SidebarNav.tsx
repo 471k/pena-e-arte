@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { groupBadgeTotal, groupContainsActive, isNavGroup } from "@/shared/utils/navSections";
 import type { NavGroup, NavItem, NavSection } from "@/shared/types/navItem";
@@ -18,6 +18,17 @@ interface SidebarNavProps {
   /** Rail mode only: a group icon was clicked, so the parent should expand out of the rail. */
   onExpandRequest?: () => void;
   ariaLabel?: string;
+  /** Staff layouts: opens the quick search. Renders a "Search" row above the sections. */
+  search?: NavSearch;
+}
+
+/** The quick search's row in the navigation (PB4). */
+export interface NavSearch {
+  onOpen: () => void;
+  /** "Ctrl K" or "⌘K", shown beside the label where there is a keyboard. */
+  shortcut: string;
+  /** `data-tour` id for the onboarding step that points here. Ends in "-nav", so the tour opens the drawer. */
+  tourId?: string;
 }
 
 interface GroupOverride {
@@ -47,7 +58,7 @@ function DotBadge({ count }: { count: number }) {
 
 export function SidebarNav({
   sections, collapsed = false, touch = false, revealTourId = null, onNavigate, onExpandRequest,
-  ariaLabel = "Main navigation",
+  ariaLabel = "Main navigation", search,
 }: SidebarNavProps) {
   const { pathname } = useLocation();
   const [overrides, setOverrides] = useState<Record<string, GroupOverride>>({});
@@ -149,6 +160,37 @@ export function SidebarNav({
 
   return (
     <nav aria-label={ariaLabel} className="flex flex-col">
+      {search && (
+        <button
+          type="button"
+          // The same marker QuickSearch looks for when it gives focus back (QUICK_SEARCH_TRIGGER_ATTR).
+          data-quick-search-trigger=""
+          data-tour={search.tourId}
+          aria-keyshortcuts="Control+K Meta+K"
+          aria-label={collapsed ? "Search" : undefined}
+          title={collapsed ? `Search (${search.shortcut})` : undefined}
+          onClick={() => {
+            // In the drawer this closes it first, so the search isn't opened over an open drawer.
+            onNavigate?.();
+            search.onOpen();
+          }}
+          className={cn(
+            "relative mb-2 flex items-center rounded-md border text-sm text-muted-foreground transition-colors",
+            "hover:bg-muted hover:text-foreground",
+            rowHeight,
+            collapsed ? "mx-auto h-9 w-9 justify-center" : "w-full gap-3 px-3",
+          )}
+        >
+          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {!collapsed && <span className="truncate">Search</span>}
+          {/* A phone has no Ctrl key: the drawer leaves the hint out. */}
+          {!collapsed && !touch && (
+            <kbd className="ml-auto shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-normal" aria-hidden="true">
+              {search.shortcut}
+            </kbd>
+          )}
+        </button>
+      )}
       {sections.map((section, index) => (
         <div key={section.id} className={cn(index > 0 && (collapsed || !section.label) && "mt-2 border-t pt-2")}>
           {!collapsed && section.label && (

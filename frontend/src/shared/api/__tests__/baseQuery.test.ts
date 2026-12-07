@@ -212,6 +212,23 @@ describe("baseQuery — session renewal", () => {
     expect(store.getState().ui.sessionExpired).toBe(false);
   });
 
+  it("a tab left idle renews with the session's newest token from shared storage, not its own replaced one", async () => {
+    // Another tab renewed long ago: storage holds its refresh token, but the access token beside it has run out
+    // too, so there is nothing to adopt. Sending this tab's own "rt-old" would be refused, and after a minute the
+    // server would end the session for both tabs (a replaced token looks like a copied one).
+    useRenewalHandlers("rt-other-tab");
+    localStorage.setItem("auth_token", EXPIRED);
+    localStorage.setItem("auth_refresh_token", "rt-other-tab");
+    const store = makeSignedInStore(EXPIRED, "rt-old");
+
+    const result = await baseQuery("protected", makeFakeApi(store), {});
+
+    expect(result.data).toEqual({ ok: true });
+    expect(refreshCalls).toBe(1);
+    expect(store.getState().auth.token).toBe(RENEWED);
+    expect(store.getState().ui.sessionExpired).toBe(false);
+  });
+
   it("signs out and flags the session as expired when renewal is refused", async () => {
     useRenewalHandlers("rt-something-else");
     localStorage.setItem("auth_token", EXPIRED);

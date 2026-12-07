@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { cn } from "@/shared/utils/cn";
-import { SidebarNav } from "@/shared/components/SidebarNav";
+import { SidebarNav, type NavSearch } from "@/shared/components/SidebarNav";
 import { useSidebarCollapsed } from "@/shared/hooks/useSidebarCollapsed";
 import { isNavGroup } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
@@ -8,6 +8,8 @@ import type { NavSection } from "@/shared/types/navItem";
 interface AppSidebarProps {
   sections: NavSection[];
   revealTourId?: string | null;
+  /** Staff layouts: the quick search's row above the sections. */
+  search?: NavSearch;
 }
 
 /**
@@ -15,7 +17,7 @@ interface AppSidebarProps {
  * groups that folds down to an icon-only strip (the toggle in the layout header's SidebarToggle, or Ctrl/Cmd+B).
  * Sticks below the 3.5rem layout header; below `lg` the NavDrawer takes over instead.
  */
-export function AppSidebar({ sections, revealTourId = null }: AppSidebarProps) {
+export function AppSidebar({ sections, revealTourId = null, search }: AppSidebarProps) {
   const { collapsed, setCollapsed, toggle } = useSidebarCollapsed();
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export function AppSidebar({ sections, revealTourId = null }: AppSidebarProps) {
           collapsed={railed}
           revealTourId={revealTourId}
           onExpandRequest={() => setCollapsed(false)}
+          search={search}
         />
       </div>
     </aside>
