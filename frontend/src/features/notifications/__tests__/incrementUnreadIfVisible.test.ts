@@ -86,6 +86,34 @@ describe("incrementUnreadIfVisible", () => {
     expect(store.getState().notifications.unreadCount).toBe(1);
   });
 
+  it("works from the id and time alone, which is all a client's connection is sent", async () => {
+    serveList([pushedRow()]);
+    const { store, dispatch } = makeStore();
+
+    await incrementUnreadIfVisible(dispatch, { id: "log-1", sentAt: SENT_AT });
+
+    expect(store.getState().notifications.unreadCount).toBe(1);
+    expect(requestedUrls).toHaveLength(1);
+  });
+
+  it("does not count another client's notification: the signal reaches every client, the list does not", async () => {
+    serveList([]);
+    const { store, dispatch } = makeStore();
+
+    await incrementUnreadIfVisible(dispatch, { id: "someone-elses-row", sentAt: SENT_AT });
+
+    expect(store.getState().notifications.unreadCount).toBe(0);
+  });
+
+  it("counts without a request when the push carries null", async () => {
+    const { store, dispatch } = makeStore();
+
+    await incrementUnreadIfVisible(dispatch, null);
+
+    expect(store.getState().notifications.unreadCount).toBe(1);
+    expect(requestedUrls).toHaveLength(0);
+  });
+
   it("counts without a request when the push carries no payload", async () => {
     const { store, dispatch } = makeStore();
 
