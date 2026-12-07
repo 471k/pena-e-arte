@@ -215,6 +215,28 @@ describe("AdminDashboardPage", () => {
     expect(await screen.findByText(/\+12\.5% vs last month/i)).toBeInTheDocument();
   });
 
+  // 7 Dec 2026: MRR leaves lek subscriptions out, so the card says so, whatever the figure is.
+  it("the MRR card always says that only EUR subscriptions are counted", async () => {
+    renderPage();
+    expect(await screen.findByText(
+      "MRR counts EUR subscriptions only for now; lek subscriptions aren't included.",
+    )).toBeInTheDocument();
+  });
+
+  it("the MRR card says so when MRR is zero too, which is when it explains the most", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/platform/stats", () =>
+        HttpResponse.json({ ...STATS, mrr: 0, mrrGrowthPercent: null, payingStudios: 0 }),
+      ),
+    );
+    renderPage();
+    const note = await screen.findByText(
+      "MRR counts EUR subscriptions only for now; lek subscriptions aren't included.",
+    );
+    // On the MRR card itself, not elsewhere on the page.
+    expect(note.parentElement).toHaveTextContent(/^MRR/);
+  });
+
   it("shows 'No MRR last month' when mrrGrowthPercent is null", async () => {
     server.use(
       http.get("http://localhost/api/v1/platform/stats", () =>

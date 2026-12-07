@@ -6,6 +6,25 @@ import { KpiCard, type KpiAccent } from "../components/KpiCard";
 // Accessibility cleanup (2026-11-04): the accent icon colours moved from hard-coded
 // text-blue-500 / -amber-500 / -emerald-500 / -red-500 (2.19–3.38:1 on white, under even the
 // 3:1 icon bar) to the semantic tokens. The label and value still render as text beside it.
+describe("KpiCard note", () => {
+  it("shows a note under the subtitle when given one, and nothing extra when not", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <KpiCard label="MRR" value="€0" subtitle="No MRR last month" note="Only EUR is counted." icon={<svg aria-hidden="true" />} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Only EUR is counted.")).toBeInTheDocument();
+    expect(screen.getByText("No MRR last month")).toBeInTheDocument();
+
+    rerender(
+      <MemoryRouter>
+        <KpiCard label="MRR" value="€0" subtitle="No MRR last month" icon={<svg aria-hidden="true" />} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText("Only EUR is counted.")).toBeNull();
+  });
+});
+
 describe("KpiCard accent colours", () => {
   it.each<[KpiAccent, string]>([
     ["default", "text-muted-foreground"],
