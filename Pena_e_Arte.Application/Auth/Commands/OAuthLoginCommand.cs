@@ -22,14 +22,13 @@ public class OAuthLoginHandler(
                              $"Unsupported OAuth provider: {command.Request.Provider}"),
         };
 
-        (bool success, string? accessToken, string? error) =
+        (bool success, string? accessToken, string? refreshToken, string? error) =
             await identity.LoginWithVerifiedEmailAsync(info.Email);
 
         if (!success)
             throw new BusinessRuleViolationException(
                 error ?? "No account found. Please register first.");
 
-        string refreshToken = await identity.CreateRefreshTokenAsync(info.Email);
-        return new AuthResponse(accessToken!, refreshToken);
+        return new AuthResponse(accessToken!, refreshToken!);
     }
 }

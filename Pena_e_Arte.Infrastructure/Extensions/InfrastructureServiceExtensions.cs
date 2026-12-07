@@ -185,6 +185,7 @@ public static class InfrastructureServiceExtensions
 
         services.Configure<RetentionOptions>(configuration.GetSection(RetentionOptions.Section));
         services.AddTransient<RetentionPurgeJob>();
+        services.AddTransient<UserSessionCleanupJob>();
         services.AddTransient<GuestPendingUploadCleanupJob>();
         services.AddTransient<BookingDraftExpiryJob>();
         services.AddTransient<StoredObjectReferenceReader>();
@@ -210,6 +211,7 @@ public static class InfrastructureServiceExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentTenant, CurrentTenantService>();
         services.AddScoped<ICurrentUser, CurrentUserService>();
+        services.AddScoped<IRequestSessionContext, RequestSessionContext>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IRealtimeNotifier, RealtimeNotifier>();
         services.AddScoped<IJobScheduler, JobScheduler>();

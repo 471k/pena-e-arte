@@ -549,7 +549,30 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Re-enter the new password to confirm.",
       "Click \"Change password\".",
     ],
-    relatedArticleIds: ["client-change-email"],
+    tips: [
+      "Changing your password signs out every other device. The one you change it on stays signed in.",
+    ],
+    relatedArticleIds: ["client-change-email", "client-signed-in-devices"],
+  },
+  {
+    id: "client-signed-in-devices",
+    roles: [Client, Artist, Owner, Admin],
+    title: "See and sign out your devices",
+    route: "/account/devices",
+    keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security"],
+    summary: "See every browser and device signed in to your account, and sign out the ones you don't want.",
+    steps: [
+      "Open the user menu (your name, top right) and choose \"Signed-in devices\".",
+      "Each row shows the browser and system, when it was last active and the day it signed in. The one you're using is marked \"This device\".",
+      "Click \"Sign out\" on a row to sign that device out.",
+      "Click \"Sign out of all other devices\" and confirm to keep only this one.",
+    ],
+    tips: [
+      "A device you sign out can keep working for up to 15 minutes, then it has to sign in again.",
+      "If you see a device you don't recognise, sign it out and change your password.",
+      "The list shows the device and its last activity. It doesn't show an address or a place.",
+    ],
+    relatedArticleIds: ["client-change-password"],
   },
   {
     id: "client-change-email",
@@ -638,7 +661,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A client without a TattooOS account can't be messaged here; contact them another way.",
       "Owners who also work as artists see only their own assigned sessions here. Requests that still need an artist are on the Schedule and the Dashboard.",
     ],
-    relatedArticleIds: ["artist-schedule", "artist-appointment-detail", "artist-messaging"],
+    relatedArticleIds: ["artist-schedule", "artist-appointment-detail", "artist-messaging", "staff-quick-search"],
   },
   {
     id: "artist-schedule",
@@ -931,6 +954,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
 
   // ── Owner ───────────────────────────────────────────────────────────────
   {
+    id: "staff-quick-search",
+    roles: [Artist, Owner, Admin],
+    title: "Find a client, appointment or page with quick search",
+    keywords: ["search", "quick search", "find", "ctrl k", "cmd k", "command k", "shortcut", "look up client", "jump to page", "command palette"],
+    summary: "One search box for the whole app: press Ctrl K (⌘K on a Mac), type a name or a page, and open what you were looking for.",
+    steps: [
+      "Press Ctrl K (⌘K on a Mac) from anywhere, or choose \"Search\" at the top of the menu. On a phone, open the menu first.",
+      "Type at least 2 characters. Results appear in groups: Clients, Upcoming appointments, Pages and Help articles.",
+      "Move through the results with the up and down arrow keys and press Enter, or click or tap a result.",
+      "Press Esc to close the search without opening anything.",
+    ],
+    tips: [
+      "Clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.",
+      "\"Upcoming appointments\" lists sessions that haven't ended yet and aren't cancelled, soonest first. An artist sees their own sessions; an owner sees the whole studio's.",
+      "Each group shows up to 5 results. If the one you want isn't there, type more of the name.",
+      "Archived clients aren't listed. Find them on the Clients page with \"Show archived\".",
+      "A platform admin's search finds studios by name, plus pages and Help articles.",
+    ],
+    relatedArticleIds: ["owner-dashboard", "artist-today"],
+  },
+  {
     id: "owner-dashboard",
     roles: [Owner],
     title: "Understand your dashboard",
@@ -955,7 +999,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The \"+ Book Appointment\" button in the top right takes you straight to the Schedule to add a new appointment.",
       "On the Free plan, once more than 20 booking requests come in during a month, an amber note at the top shows the count with an Upgrade link. Every request came through: clients can still book.",
     ],
-    relatedArticleIds: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary"],
+    relatedArticleIds: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary", "staff-quick-search"],
   },
   {
     id: "owner-studio-setup",
@@ -2682,7 +2726,15 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-stay-signed-in",
     roles: [Client, Artist, Owner, Admin],
     question: "How long do I stay signed in?",
-    answer: "With \"Remember me\" ticked, you stay signed in on that device until you sign out, sign in on another device, or don't open TattooOS for 30 days. Without it, closing the browser tab signs you out. If you open a link that needs signing in — from an email, say — you land on that page once you've signed in.",
+    answer: "With \"Remember me\" ticked, you stay signed in on that device until you sign out or don't open TattooOS for 30 days. Signing in on another device doesn't sign this one out: each device is signed in on its own. Without \"Remember me\", closing the browser tab signs you out. If you open a link that needs signing in — from an email, say — you land on that page once you've signed in.",
+    relatedArticleIds: ["client-signed-in-devices"],
+  },
+  {
+    id: "faq-signed-in-devices",
+    roles: [Client, Artist, Owner, Admin],
+    question: "Where can I see which devices are signed in to my account?",
+    answer: "Open the user menu and choose \"Signed-in devices\". It lists each browser and device with when it was last active, and marks the one you're using. Sign out a single device, or \"Sign out of all other devices\" to keep only this one. Use it when you signed in on a shared or borrowed computer, lost a phone, or see a device you don't recognise (then change your password too). A device you sign out can keep working for up to 15 minutes.",
+    relatedArticleIds: ["client-signed-in-devices", "client-change-password"],
   },
   {
     id: "faq-qr-code-use",
@@ -2702,7 +2754,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-forgot-password",
     roles: [Client, Artist, Owner, Admin],
     question: "I forgot my password — what do I do?",
-    answer: "Click \"Forgot password?\" on the login screen and enter your email. You'll get a reset link — click it to set a new password. Reset links expire 1 hour after they're sent; if yours has expired, the reset page shows a \"Request a new reset link\" button that takes you straight back to the forgot-password form.",
+    answer: "Click \"Forgot password?\" on the login screen and enter your email. You'll get a reset link — click it to set a new password. Reset links expire 1 hour after they're sent; if yours has expired, the reset page shows a \"Request a new reset link\" button that takes you straight back to the forgot-password form. Setting a new password this way signs out every device, so sign in again with the new password.",
   },
   {
     id: "faq-admin-suspend-effect",

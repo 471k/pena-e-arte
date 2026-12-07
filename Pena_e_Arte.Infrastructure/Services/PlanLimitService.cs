@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Application.Platform;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
@@ -82,10 +83,13 @@ public class PlanLimitService(
         double appointments = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.AppointmentsPerMonth, ct);
         // W3: the same count ISmsAllowance decides on (successful SMS since the UTC month start).
         double sms = await smsAllowance.CountSentThisMonthAsync(tenant.StudioId, ct);
-        double storageBytes = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.StorageBytes, ct);
+        long storageBytes = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.StorageBytes, ct);
         double locations = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Locations, ct);
 
-        double storageGb = Math.Round(storageBytes / 1024.0 / 1024.0 / 1024.0, 1);
+        // PB7: a display figure. Nothing compares it with the plan's limit: EnsureWithinLimitAsync above checks
+        // whole bytes against whole bytes. So a figure rounded up to the cap ("2.0 / 2 GB") never blocks an
+        // upload; the upload is blocked only when the bytes reach the limit.
+        double storageGb = (double)DisplayNumbers.StorageGb(storageBytes);
 
         if (plan is null)
             return new PlanUsageSnapshot(

@@ -4,7 +4,7 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from "@/shared/components/ui/sheet";
-import { SidebarNav } from "@/shared/components/SidebarNav";
+import { SidebarNav, type NavSearch } from "@/shared/components/SidebarNav";
 import { isOnboardingTourEvent } from "@/shared/utils/onboardingTourDom";
 import type { NavSection } from "@/shared/types/navItem";
 
@@ -20,10 +20,12 @@ interface NavDrawerProps {
   top?: ReactNode;
   /** Which studio and role this is (S08): below `sm` the header has no room for it, so the drawer says it. */
   context?: ReactNode;
+  /** Staff layouts: the quick search's row above the sections. Choosing it closes the drawer. */
+  search?: NavSearch;
 }
 
 /** Below `lg` the sidebar is replaced by this slide-in drawer, rendering the same sections and groups. */
-export function NavDrawer({ sections, title, open, onOpenChange, revealTourId, modal = true, top, context }: NavDrawerProps) {
+export function NavDrawer({ sections, title, open, onOpenChange, revealTourId, modal = true, top, context, search }: NavDrawerProps) {
   return (
     <>
       <Button
@@ -56,6 +58,7 @@ export function NavDrawer({ sections, title, open, onOpenChange, revealTourId, m
               revealTourId={revealTourId}
               onNavigate={() => onOpenChange(false)}
               ariaLabel="Mobile navigation"
+              search={search}
             />
           </div>
         </SheetContent>

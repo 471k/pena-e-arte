@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
+import { SCREEN_MARGIN, shiftIntoView } from "./tourPlacement";
 
 export interface TourStep {
   targetSelector: string;
@@ -224,7 +225,24 @@ function TourPopover({ step, targetRect, stepIndex, totalSteps, onBack, onNext, 
     placement = "top";
   }
 
-  const style: React.CSSProperties = { position: "fixed", width: POPOVER_WIDTH };
+  // Never taller than the screen: a long step at large text scrolls inside the popover instead.
+  const style: React.CSSProperties = {
+    position: "fixed", width: POPOVER_WIDTH, maxHeight: `calc(100dvh - ${2 * SCREEN_MARGIN}px)`, overflowY: "auto",
+  };
+
+  // The placement below works from an estimated height, which is right at ordinary text sizes and wrong by a
+  // factor of three at 200% text (the same 300px-wide popover is then about 700px tall). So once it is laid out,
+  // measure it and pull it back inside the screen. A layout effect runs before the browser paints: no flicker.
+  // Covering the target is the lesser evil; a Next button off the screen ends the tour for that person.
+  const popoverRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    el.style.transform = "";
+    const rect = el.getBoundingClientRect();
+    const shift = shiftIntoView(rect.top, rect.bottom, window.innerHeight);
+    if (shift !== 0) el.style.transform = `translateY(${shift}px)`;
+  });
 
   // Side placements: align the popover's top with the target's top, unless that would push the
   // bottom off-screen — then align its bottom with the target's bottom (kept on-screen).
@@ -263,6 +281,7 @@ function TourPopover({ step, targetRect, stepIndex, totalSteps, onBack, onNext, 
 
   return (
     <div
+      ref={popoverRef}
       role="dialog"
       aria-label={step.title}
       className="rounded-lg border bg-background shadow-lg p-4 space-y-3"

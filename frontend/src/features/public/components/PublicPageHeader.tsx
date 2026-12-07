@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate }           from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath }           from "@/app/router";
-import { logout }                        from "@/features/auth/authSlice";
+import { signOut }                       from "@/features/auth/signOut";
 import type { Role }                     from "@/shared/types/roles";
 import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
 
@@ -97,7 +97,7 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
   const dashboardPath = role ? getRoleRedirectPath(role) : "/";
 
   function handleSignOut() {
-    dispatch(logout());
+    dispatch(signOut());
     setOpen(false);
     navigate("/login");
   }
