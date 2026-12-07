@@ -191,7 +191,7 @@ public class GetPlatformStatsHandlerTests
         PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
 
         result.GracePeriodStudios.Should().Be(1);
-        result.TrialConversionRate.Should().BeApproximately(1.0 / 3.0, 0.001);
+        result.TrialConversionRate.Should().Be(1.0 / 3.0); // PB7: the exact share; the dashboard rounds it once
     }
 
     [Fact]
