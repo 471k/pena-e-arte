@@ -286,7 +286,8 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
 /* ── Public: brand accents for the public marketing pages (LP1, 2026-12-04) ──
    PublicContentLayout (Home, Features, Pricing, FAQ, Contact, the use-case pages and the
    policy pages) sets data-theme="public" on its root div; PublicThemeScope does the same for
-   Discover, the studio and artist portfolio pages and the signed-out 404 (FU8, 2026-12-06). The brand package keeps After Hours
+   Discover, the studio and artist portfolio pages and the signed-out 404 (FU8, 2026-12-06), and for sign-in, client
+   sign-up, the payment return page and guest booking (2026-12-07). The brand package keeps After Hours
    off public surfaces (decision D3), so these pages get the brand's ACCENTS only: primary,
    ring, link and accent. Background, foreground, card, muted, border and input stay the public
    palette above (white / #09090B; the ivory canvas is a brand decision, F3).

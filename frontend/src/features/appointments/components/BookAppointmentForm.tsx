@@ -168,7 +168,7 @@ function ArtistAvatar({ artist }: { artist: ArtistResponse }) {
   return (
     <InitialsGlyph
       initials={initials}
-      className="h-6 w-6 rounded-full bg-violet-600/20 text-violet-800 dark:text-violet-300
+      className="h-6 w-6 rounded-full bg-primary/20 text-link
                  text-[9px] font-semibold flex items-center justify-center shrink-0"
     />
   );
@@ -791,7 +791,7 @@ export function BookAppointmentForm() {
         <p className="text-sm text-muted-foreground">
           You haven&apos;t joined a studio yet. Browse studios to book your first appointment.
         </p>
-        <Button asChild className="bg-violet-600 hover:bg-violet-700 text-white">
+        <Button asChild>
           <Link to="/discover">Browse studios</Link>
         </Button>
       </div>
@@ -1331,8 +1331,7 @@ export function BookAppointmentForm() {
       >
       <Button
         type="submit"
-        className="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium
-                   disabled:bg-violet-600/50"
+        className="w-full font-medium"
         disabled={isLoading || slotStatus?.available === false || anyImageUploading}
       >
         {isLoading ? (

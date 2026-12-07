@@ -59,10 +59,19 @@ function overflowsPastScreen(): string[] {
   const past: string[] = [];
   // A deliberate sideways strip (Discover's style chips: overflow-x auto) scrolls inside itself, so what it clips is
   // not past the screen. Only the strip's own box counts.
+  // Visually hidden text (the sr-only pattern: an absolutely positioned box of at most 1px that hides its overflow) is
+  // drawn nowhere, so it cannot run past the screen, although its unwrapped glyphs still have layout rects that do.
+  // Discover's h1 is one such element once a location is known. Only that exact pattern is exempt.
+  const visuallyHidden = (el: Element): boolean => {
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    return style.position === "absolute" && style.overflowX === "hidden" && box.width <= 1 && box.height <= 1;
+  };
   const clipped = (node: Node): boolean => {
     for (let a = node.parentElement; a && a !== document.body; a = a.parentElement) {
       const ox = getComputedStyle(a).overflowX;
       if (ox === "auto" || ox === "scroll") return true;
+      if (visuallyHidden(a)) return true;
     }
     return false;
   };
