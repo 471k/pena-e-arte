@@ -52,7 +52,7 @@ public class GetPlanUsageReportHandler(IAppDbContext db)
             .Select(s =>
             {
                 Plan plan = s.Subscription!.Plan!;
-                double storageGb = Math.Round(s.StorageUsageBytes / 1024.0 / 1024.0 / 1024.0, 1);
+                double storageGb = (double)DisplayNumbers.StorageGb(s.StorageUsageBytes);
 
                 return new StudioPlanUsageRow(
                     s.Id, s.Name, plan.Name,

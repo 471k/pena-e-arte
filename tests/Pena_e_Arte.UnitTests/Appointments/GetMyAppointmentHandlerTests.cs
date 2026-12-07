@@ -143,8 +143,11 @@ public class GetMyAppointmentHandlerTests
         before.Readiness.Single(r => r.Key == "IntakeForm").Destination
             .Should().Be($"/forms/intake/new?appointmentId={id}");
         before.Readiness.Single(r => r.Key == "DepositPaid").Destination.Should().BeNull();
-        before.Readiness.Single(r => r.Key == "ReferenceImage").Available.Should().BeFalse();
-        before.Readiness.Single(r => r.Key == "ReferenceImage").Note.Should().NotBeNullOrEmpty();
+        // PB1: added from the appointment page itself, at its "Reference images" block.
+        before.Readiness.Single(r => r.Key == "ReferenceImage").Available.Should().BeTrue();
+        before.Readiness.Single(r => r.Key == "ReferenceImage").Destination
+            .Should().Be($"/my-appointments/{id}#reference-images");
+        before.Readiness.Single(r => r.Key == "ReferenceImage").Note.Should().BeNull();
 
         _db.ConsentForms.Add(new ConsentForm { StudioId = _studioId, ClientId = clientId, AppointmentId = id, SignedAt = DateTime.UtcNow });
         _db.IntakeForms.Add(new IntakeForm { StudioId = _studioId, ClientId = clientId, AppointmentId = id, SubmittedAt = DateTime.UtcNow, FormData = "{}" });

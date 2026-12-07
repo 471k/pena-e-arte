@@ -5,16 +5,19 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.Core;
 using Pena_e_Arte.Application.Appointments.Commands;
+using Pena_e_Arte.Application.Appointments.Readiness;
 using Pena_e_Arte.Application.ConsentForms.Commands;
 using Pena_e_Arte.Application.IntakeForms.Commands;
 using Pena_e_Arte.Application.Payments.Commands;
 using Pena_e_Arte.Application.Waitlists.Commands;
+using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.ValueObjects;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
+using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.Infrastructure.Services.MailKit;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
@@ -63,6 +66,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/IntakeForms/Commands/SendIntakeFormSubmittedNotificationCommand.cs"] = ["IntakeFormSubmitted"],
         ["Pena_e_Arte.Application/ConsentForms/Commands/SendConsentFormSignedNotificationCommand.cs"] = ["ConsentFormSigned"],
         ["Pena_e_Arte.Infrastructure/Jobs/AppointmentReminderJob.cs"] = ["AppointmentReminder"],
+        ["Pena_e_Arte.Application/Appointments/Readiness/ReadinessReminderSender.cs"] = ["ReadinessReminder"],
         ["Pena_e_Arte.Infrastructure/Jobs/ManualReminderJob.cs"] = ["ManualReminder"],
         ["Pena_e_Arte.Infrastructure/Jobs/DepositHoldLostNotificationJob.cs"] = ["DepositHoldLost"],
     };
@@ -172,7 +176,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
     [
         "AppointmentCreated", "AppointmentConfirmed", "ArtistAssigned", "AppointmentCancelled", "Aftercare",
         "DepositCaptured", "PaymentRefunded", "WaitlistSlotAvailable", "IntakeFormSubmitted", "ConsentFormSigned",
-        "AppointmentReminder", "ManualReminder", "DepositHoldLost",
+        "AppointmentReminder", "ManualReminder", "DepositHoldLost", "ReadinessReminder",
     ];
 
     [Theory]
@@ -232,6 +236,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
                 "DepositHoldLost" => new DepositHoldLostNotificationJob(db, renderer, sent, prefs, realtime, appSettings,
                     NullLogger<DepositHoldLostNotificationJob>.Instance)
                     .ExecuteAsync(s.FailedPaymentId),
+                "ReadinessReminder" => RunReadinessReminderAsync(s, sent, prefs, appSettings),
                 _ => throw new ArgumentOutOfRangeException(nameof(caseName), caseName, "no such case"),
             };
             await run;
@@ -249,6 +254,13 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
         List<NotificationLog> logs = await verify.NotificationLogs.IgnoreQueryFilters()
             .Where(n => n.StudioId == s.StudioId).ToListAsync();
+        if (caseName == "ReadinessReminder")
+        {
+            // This job runs over every studio in the shared database, so "something was sent" could be another
+            // test's appointment. The sentinel studio's own appointment must be the one reminded.
+            logs.Should().Contain(l => l.Kind == NotificationKinds.ReadinessReminder && l.AppointmentId == s.AppointmentId);
+        }
+
         foreach (NotificationLog log in logs)
         {
             (log.Subject ?? string.Empty).Should().NotContain(Sentinel, "notification log subject ({0})", log.Channel);
@@ -260,6 +272,38 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
             string payload = JsonSerializer.Serialize(call.GetArguments().Where(a => a is not CancellationToken).ToArray());
             payload.Should().NotContain(Sentinel, "in-app notification {0}", call.GetMethodInfo().Name);
         }
+    }
+
+    /// <summary>The readiness reminder is a job over every studio and sets the tenant itself, so it gets a context
+    /// of its own (the other cases run inside the sentinel studio's). It only writes to a client who still has
+    /// something to do, so the sentinel appointment first gets a service that asks for a reference image it
+    /// doesn't have (its intake form and consent form, the two that hold health answers, are done).</summary>
+    private async Task RunReadinessReminderAsync(
+        Seeded s, INotificationService sent, INotificationPreferenceService prefs, IAppSettings appSettings)
+    {
+        await using (AppDbContext seed = fixture.CreateDbContext(s.StudioId))
+        {
+            Service service = new()
+            {
+                StudioId = s.StudioId,
+                Name = "Sentinel session",
+                DurationMinutes = 120,
+                IsActive = true,
+                RequiresIntakeForm = true,
+                RequiresConsentForm = true,
+                RequiresReferenceImage = true,
+            };
+            seed.Services.Add(service);
+            Appointment appointment = await seed.Appointments.SingleAsync(a => a.Id == s.AppointmentId);
+            appointment.ServiceId = service.Id;
+            await seed.SaveChangesAsync();
+        }
+
+        CurrentTenantService tenant = new();
+        await using AppDbContext db = fixture.CreateDbContext(tenant);
+        ReadinessReminderSender sender = new(
+            db, tenant, sent, prefs, appSettings, TimeProvider.System, NullLogger<ReadinessReminderSender>.Instance);
+        await sender.RunAsync(default);
     }
 
     /// <summary>The sentinel really is in the database (each health field, on the rows the handlers read), so a

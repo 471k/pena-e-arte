@@ -55,9 +55,7 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
 
         decimal mrr = MrrRules.MrrAt(inputs, now, now);
         decimal lastMonthMrr = MrrRules.MrrAt(inputs, MrrRules.EndOfMonth(lastMonth), now);
-        double? mrrGrowthPercent = lastMonthMrr == 0
-            ? null
-            : Math.Round((double)((mrr - lastMonthMrr) / lastMonthMrr) * 100, 1);
+        double? mrrGrowthPercent = (double?)DisplayNumbers.PercentChange(mrr, lastMonthMrr);
 
         decimal atRiskMrr = MrrRules.AtRiskMrr(inputs);
         decimal scheduledChurnMrr = MrrRules.ScheduledChurnMrr(inputs);
@@ -65,8 +63,10 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
         int payingStudios = MrrRules.PayingStudios(inputs);
 
         int conversionDenominator = activeSubscriptions + trialStudios + gracePeriodStudios;
+        // PB7: the exact share, not rounded here. The dashboard turns it into a percentage and rounds that once;
+        // rounding to four places first and to one place there could move the shown figure by 0.1.
         double trialConversionRate = conversionDenominator > 0
-            ? Math.Round((double)activeSubscriptions / conversionDenominator, 4)
+            ? (double)activeSubscriptions / conversionDenominator
             : 0;
 
         int newStudiosThisMonth = studios.Count(s => s.CreatedAt >= monthStart);
