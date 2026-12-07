@@ -661,7 +661,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A client without a TattooOS account can't be messaged here; contact them another way.",
       "Owners who also work as artists see only their own assigned sessions here. Requests that still need an artist are on the Schedule and the Dashboard.",
     ],
-    relatedArticleIds: ["artist-schedule", "artist-appointment-detail", "artist-messaging"],
+    relatedArticleIds: ["artist-schedule", "artist-appointment-detail", "artist-messaging", "staff-quick-search"],
   },
   {
     id: "artist-schedule",
@@ -954,6 +954,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
 
   // ── Owner ───────────────────────────────────────────────────────────────
   {
+    id: "staff-quick-search",
+    roles: [Artist, Owner, Admin],
+    title: "Find a client, appointment or page with quick search",
+    keywords: ["search", "quick search", "find", "ctrl k", "cmd k", "command k", "shortcut", "look up client", "jump to page", "command palette"],
+    summary: "One search box for the whole app: press Ctrl K (⌘K on a Mac), type a name or a page, and open what you were looking for.",
+    steps: [
+      "Press Ctrl K (⌘K on a Mac) from anywhere, or choose \"Search\" at the top of the menu. On a phone, open the menu first.",
+      "Type at least 2 characters. Results appear in groups: Clients, Upcoming appointments, Pages and Help articles.",
+      "Move through the results with the up and down arrow keys and press Enter, or click or tap a result.",
+      "Press Esc to close the search without opening anything.",
+    ],
+    tips: [
+      "Clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.",
+      "\"Upcoming appointments\" lists sessions that haven't ended yet and aren't cancelled, soonest first. An artist sees their own sessions; an owner sees the whole studio's.",
+      "Each group shows up to 5 results. If the one you want isn't there, type more of the name.",
+      "Archived clients aren't listed. Find them on the Clients page with \"Show archived\".",
+      "A platform admin's search finds studios by name, plus pages and Help articles.",
+    ],
+    relatedArticleIds: ["owner-dashboard", "artist-today"],
+  },
+  {
     id: "owner-dashboard",
     roles: [Owner],
     title: "Understand your dashboard",
@@ -978,7 +999,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The \"+ Book Appointment\" button in the top right takes you straight to the Schedule to add a new appointment.",
       "On the Free plan, once more than 20 booking requests come in during a month, an amber note at the top shows the count with an Upgrade link. Every request came through: clients can still book.",
     ],
-    relatedArticleIds: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary"],
+    relatedArticleIds: ["owner-studio-setup", "owner-cash-confirm", "owner-monthly-summary", "staff-quick-search"],
   },
   {
     id: "owner-studio-setup",

@@ -368,6 +368,7 @@ try
     app.MapFeedbackEndpoints();
     app.MapReviewEndpoints();
     app.MapHelpEndpoints();
+    app.MapSearchEndpoints();
     app.MapReportEndpoints();
     app.MapConductReportEndpoints();
     app.MapMessagingEndpoints();
