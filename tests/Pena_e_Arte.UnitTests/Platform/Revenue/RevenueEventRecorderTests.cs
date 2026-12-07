@@ -145,4 +145,71 @@ public class RevenueEventRecorderTests
 
         (await RevenueEventRecorder.LatestTypeAsync(_db, sub.Id, default)).Should().Be(RevenueEventType.Paused);
     }
+
+    // ── PB8: the idempotency key ──────────────────────────────────────────────────────────────────────────────
+
+    private static SubscriptionRevenueEvent Row(Guid subscriptionId, RevenueEventType type, decimal before, decimal after, string source) => new()
+    {
+        SubscriptionId = subscriptionId,
+        StudioId = Guid.NewGuid(),
+        Type = type,
+        MrrBefore = before,
+        MrrAfter = after,
+        Source = source,
+        OccurredAt = DateTime.UtcNow,
+    };
+
+    [Fact]
+    public void IdempotencyKey_IsTheSame_WhoeverWritesTheMovement()
+    {
+        Guid subscriptionId = Guid.NewGuid();
+        Guid follows = Guid.NewGuid();
+
+        string fromTheJob = RevenueEventRecorder.IdempotencyKeyFor(
+            Row(subscriptionId, RevenueEventType.Churn, 29m, 0m, "grace-period-end"), follows);
+        string fromTheSweep = RevenueEventRecorder.IdempotencyKeyFor(
+            Row(subscriptionId, RevenueEventType.Churn, 29m, 0m, "lifecycle-sweep"), follows);
+
+        fromTheSweep.Should().Be(fromTheJob, "the source was what let two churn rows through");
+        fromTheJob.Should().Be($"{subscriptionId:N}:Churn:29.00:0.00:{follows:N}");
+    }
+
+    [Fact]
+    public void IdempotencyKey_Differs_ForAnotherType_Amount_OrRowItFollows()
+    {
+        Guid subscriptionId = Guid.NewGuid();
+        Guid follows = Guid.NewGuid();
+        string key = RevenueEventRecorder.IdempotencyKeyFor(Row(subscriptionId, RevenueEventType.Expansion, 10m, 20m, "s"), follows);
+
+        string[] others =
+        [
+            RevenueEventRecorder.IdempotencyKeyFor(Row(subscriptionId, RevenueEventType.Reactivation, 10m, 20m, "s"), follows),
+            RevenueEventRecorder.IdempotencyKeyFor(Row(subscriptionId, RevenueEventType.Expansion, 10m, 40m, "s"), follows),
+            RevenueEventRecorder.IdempotencyKeyFor(Row(subscriptionId, RevenueEventType.Expansion, 10m, 20m, "s"), Guid.NewGuid()),
+            RevenueEventRecorder.IdempotencyKeyFor(Row(subscriptionId, RevenueEventType.Expansion, 10m, 20m, "s"), null),
+            RevenueEventRecorder.IdempotencyKeyFor(Row(Guid.NewGuid(), RevenueEventType.Expansion, 10m, 20m, "s"), follows),
+        ];
+
+        others.Should().NotContain(key).And.OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public void IdempotencyKey_FitsItsColumn_AndDoesNotDependOnTheMachinesCulture()
+    {
+        System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            // A culture that writes 1234,5 would otherwise give a different key on another machine.
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("sq-AL");
+            string key = RevenueEventRecorder.IdempotencyKeyFor(
+                Row(Guid.NewGuid(), RevenueEventType.Reactivation, 99999999.99m, 99999999.99m, "s"), Guid.NewGuid());
+
+            key.Should().Contain(":99999999.99:99999999.99:");
+            key.Length.Should().BeLessThanOrEqualTo(128);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    }
 }

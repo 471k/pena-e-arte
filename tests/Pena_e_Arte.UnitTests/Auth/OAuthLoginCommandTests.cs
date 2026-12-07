@@ -21,8 +21,7 @@ public class OAuthLoginCommandTests
         _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>())
             .Returns(new OAuthUserInfo("user@example.com", "sub-1", "Rui"));
         _identity.LoginWithVerifiedEmailAsync("user@example.com")
-            .Returns((true, "access-token", (string?)null));
-        _identity.CreateRefreshTokenAsync("user@example.com").Returns("refresh-token");
+            .Returns((true, "access-token", "refresh-token", (string?)null));
 
         AuthResponse response = await CreateSut().Handle(
             new OAuthLoginCommand(new OAuthLoginRequest("google", "google-token")), default);
@@ -37,8 +36,7 @@ public class OAuthLoginCommandTests
         _validator.ValidateAppleTokenAsync("apple-token", Arg.Any<CancellationToken>())
             .Returns(new OAuthUserInfo("user@example.com", "sub-1", "Rui"));
         _identity.LoginWithVerifiedEmailAsync("user@example.com")
-            .Returns((true, "access-token", (string?)null));
-        _identity.CreateRefreshTokenAsync("user@example.com").Returns("refresh-token");
+            .Returns((true, "access-token", "refresh-token", (string?)null));
 
         AuthResponse response = await CreateSut().Handle(
             new OAuthLoginCommand(new OAuthLoginRequest("apple", "apple-token")), default);
@@ -61,7 +59,7 @@ public class OAuthLoginCommandTests
         _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>())
             .Returns(new OAuthUserInfo("nobody@example.com", "sub-1", null));
         _identity.LoginWithVerifiedEmailAsync("nobody@example.com")
-            .Returns((false, (string?)null, "No account found with this email. Please register first."));
+            .Returns((false, (string?)null, (string?)null, "No account found with this email. Please register first."));
 
         Func<Task> act = () => CreateSut().Handle(
             new OAuthLoginCommand(new OAuthLoginRequest("google", "google-token")), default);

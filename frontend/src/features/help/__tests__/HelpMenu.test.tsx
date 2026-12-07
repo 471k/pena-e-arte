@@ -12,6 +12,8 @@ import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { helpApi } from "../helpApi";
 import { onboardingApi } from "../onboardingApi";
 import { HelpMenu } from "../components/HelpMenu";
+import { openHelpArticle } from "../openHelpArticle";
+import { act } from "@testing-library/react";
 import type { Role } from "@/shared/types/roles";
 
 const server = setupServer(
@@ -57,6 +59,24 @@ function renderMenu(role: Role = "client" as Role) {
 }
 
 describe("HelpMenu", () => {
+  it("opens at an article when something outside asks (the quick search does, PB4)", async () => {
+    renderMenu("owner" as Role);
+    expect(screen.queryByRole("heading", { name: /help/i })).not.toBeInTheDocument();
+
+    act(() => openHelpArticle("staff-quick-search"));
+
+    expect(await screen.findByRole("heading", { name: "Find a client, appointment or page with quick search" })).toBeInTheDocument();
+  });
+
+  it("asked for an article this role doesn't have, it opens Help's home instead of a blank sheet", async () => {
+    renderMenu("client" as Role);
+
+    act(() => openHelpArticle("staff-quick-search"));
+
+    expect(await screen.findByRole("tab", { name: "Guides" })).toBeInTheDocument();
+    expect(screen.queryByText("Find a client, appointment or page with quick search")).not.toBeInTheDocument();
+  });
+
   it("opens the sheet when the help button is clicked", async () => {
     const user = userEvent.setup();
     renderMenu();

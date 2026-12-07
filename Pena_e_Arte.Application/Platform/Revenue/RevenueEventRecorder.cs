@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
@@ -10,6 +11,10 @@ namespace Pena_e_Arte.Application.Platform.Revenue;
 /// this, so "compute before/after, skip if unchanged, build an idempotency key, insert" lives
 /// in exactly one place. See architecture.md Decisions Log, "Subscription revenue ledger
 /// (2026-09-24)".
+/// <para>PB8 (6 Dec 2026): a movement is written once. The row's <c>IdempotencyKey</c> (see
+/// <see cref="IdempotencyKeyFor"/>) is set when the row is saved, and a row that repeats a movement already in the
+/// ledger is dropped there, not here: only at save time is the ledger's latest row known. See
+/// <c>RevenueLedgerIdempotency</c> in Infrastructure.</para>
 /// </summary>
 public static class RevenueEventRecorder
 {
@@ -49,6 +54,17 @@ public static class RevenueEventRecorder
             StripeEventId = stripeEventId ?? $"{source}:{subscription.Id}:{type}:{at:O}",
         });
     }
+
+    /// <summary>
+    /// The key that makes a ledger row unique (PB8): the subscription, the type, the amounts and the ledger row this
+    /// movement follows ("first" when the subscription has none). <b>Source is deliberately not part of it</b>: the
+    /// old synthetic key began with the source, so a grace-period job and the sweep ending the same grace period
+    /// wrote two churn rows. The row it follows is what tells a repeat from a real second movement: upgrade,
+    /// downgrade and upgrade again inside a minute are three rows, each following a different one.
+    /// </summary>
+    public static string IdempotencyKeyFor(SubscriptionRevenueEvent row, Guid? followsEventId) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"{row.SubscriptionId:N}:{row.Type}:{row.MrrBefore:0.00}:{row.MrrAfter:0.00}:{(followsEventId is Guid id ? id.ToString("N") : "first")}");
 
     /// <summary>The MRR a subscription contributes right before an activation: its contracted
     /// amount only when it was already billing (Active), otherwise 0 — a Cancelled/Trialing/

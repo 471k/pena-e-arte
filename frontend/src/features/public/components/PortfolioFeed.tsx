@@ -475,13 +475,20 @@ export function PortfolioFeed({
   const [page,          setPage]         = useState(1);
   const [activeStyle,   setActiveStyle]  = useState<string>(() => (isKnownStyle(initialStyle) ? initialStyle : ""));
   const [activeCategory, setActiveCategory] = useState("");
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  // The open image is remembered by its ID, never by its position (PB7). A position is only right while the list
+  // under it doesn't change: a refetch that re-sorts, a new image arriving first or a filter change would leave the
+  // same number pointing at a different tattoo. By ID the lightbox follows its image wherever it moves, and closes
+  // when the image is no longer in the list.
+  const [lightboxImageId, setLightboxImageId] = useState<string | null>(null);
   const [allImages,     setAllImages]    = useState<PortfolioImageResponse[]>([]);
 
   const token  = useAppSelector((s) => s.auth.token);
   const userId = useAppSelector((s) => s.auth.user?.id);
 
-  const lightboxImage = lightboxIndex !== null ? (allImages[lightboxIndex] ?? null) : null;
+  const lightboxIndex = lightboxImageId === null ? -1 : allImages.findIndex((i) => i.imageId === lightboxImageId);
+  // Gone from the list: forget it, so the lightbox can't open again by itself if the image comes back later.
+  // (Adjusting state while rendering is React's own pattern for this; an effect would paint the stale state first.)
+  if (lightboxImageId !== null && lightboxIndex < 0) setLightboxImageId(null);
 
   // Effective values actually sent to the backend — distinct from the raw nearOnly/lat/lng
   // props because of the `nearOnly &&` short-circuit below. Effects must key off these, not
@@ -540,12 +547,14 @@ export function PortfolioFeed({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPage(1);
     setAllImages([]);
+    setLightboxImageId(null);
   }, [effectiveLat, effectiveLng, effectiveRadiusKm, keyword]);
 
   function handleStyleChange(style: string) {
     setActiveStyle(style);
     setPage(1);
     setAllImages([]);
+    setLightboxImageId(null);
     onStyleChange?.(style);
   }
 
@@ -555,6 +564,7 @@ export function PortfolioFeed({
     setActiveCategory(category);
     setPage(1);
     setAllImages([]);
+    setLightboxImageId(null);
   }
 
   function handleToggleSave(imageId: string, isSaved: boolean) {
@@ -675,10 +685,7 @@ export function PortfolioFeed({
 
       <MasonryGrid
         images={allImages}
-        onOpen={(img) => {
-          const idx = allImages.findIndex((i) => i.imageId === img.imageId);
-          setLightboxIndex(idx >= 0 ? idx : null);
-        }}
+        onOpen={(img) => setLightboxImageId(img.imageId)}
         savedIds={savedSet}
         onToggleSave={handleToggleSave}
         token={token}
@@ -698,13 +705,13 @@ export function PortfolioFeed({
         </div>
       )}
 
-      {lightboxIndex !== null && lightboxImage !== null && (
+      {lightboxIndex >= 0 && (
         <PortfolioLightbox
           images={allImages}
           currentIndex={lightboxIndex}
           token={token}
-          onClose={() => setLightboxIndex(null)}
-          onNavigate={(idx) => setLightboxIndex(idx)}
+          onClose={() => setLightboxImageId(null)}
+          onNavigate={(idx) => setLightboxImageId(allImages[idx]?.imageId ?? null)}
         />
       )}
     </div>

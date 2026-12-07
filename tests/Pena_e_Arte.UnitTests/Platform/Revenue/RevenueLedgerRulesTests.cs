@@ -270,6 +270,33 @@ public class RevenueLedgerRulesTests
         totals.Churn.Should().Be(-49m);
     }
 
+    // PB8: the writer uses the same rule for one pair, in both directions (the row saved second can carry the
+    // earlier time).
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(-2, true)]
+    [InlineData(60, true)]
+    [InlineData(61, false)]
+    [InlineData(-61, false)]
+    public void IsSameMovement_SameTypeAndAmounts_WithinSixtySecondsEitherWay(int secondsAfterTheStoredRow, bool expected)
+    {
+        DateTime stored = Utc(2026, 3, 20);
+        SubscriptionRevenueEvent row = Event(SubA, RevenueEventType.Churn, stored.AddSeconds(secondsAfterTheStoredRow), 49m, 0m);
+
+        RevenueLedgerRules.IsSameMovement(RevenueEventType.Churn, 49m, 0m, stored, row).Should().Be(expected);
+    }
+
+    [Fact]
+    public void IsSameMovement_AnotherTypeOrAmount_IsNot()
+    {
+        DateTime stored = Utc(2026, 3, 20);
+        SubscriptionRevenueEvent row = Event(SubA, RevenueEventType.Churn, stored.AddSeconds(1), 49m, 0m);
+
+        RevenueLedgerRules.IsSameMovement(RevenueEventType.Contraction, 49m, 0m, stored, row).Should().BeFalse();
+        RevenueLedgerRules.IsSameMovement(RevenueEventType.Churn, 59m, 0m, stored, row).Should().BeFalse();
+        RevenueLedgerRules.IsSameMovement(RevenueEventType.Churn, 49m, 10m, stored, row).Should().BeFalse();
+    }
+
     [Fact]
     public void MovementsFor_SimilarRowsThatAreNotTheSameTransition_AreAllCounted()
     {

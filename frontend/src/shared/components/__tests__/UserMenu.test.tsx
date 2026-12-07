@@ -147,6 +147,14 @@ describe("UserMenu", () => {
       .toHaveAttribute("href", "/account/change-email");
   });
 
+  it("links to /account/devices (PB3: signed-in devices)", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    await user.click(screen.getByRole("button", { name: /user menu/i }));
+    expect(screen.getByRole("link", { name: "Signed-in devices" }))
+      .toHaveAttribute("href", "/account/devices");
+  });
+
   it("closes menu when Change email is clicked", async () => {
     const user = userEvent.setup();
     renderMenu();

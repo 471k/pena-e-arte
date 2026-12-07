@@ -46,6 +46,7 @@ public class GetMyStudioHandler(IAppDbContext db, ICurrentTenant tenant)
             CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: currencyLocked,
             // Same rule as SubscriptionAccessService's KeepsAccessWhenPastDue (the middleware's pass-through).
             PastDueKeepsAccess: keepsAccess,
-            PokNextRetryAt: keepsAccess ? studio.Subscription!.PokNextRetryAt : null);
+            PokNextRetryAt: keepsAccess ? studio.Subscription!.PokNextRetryAt : null,
+            ListedOnDiscover: studio.ListedOnDiscover);
     }
 }

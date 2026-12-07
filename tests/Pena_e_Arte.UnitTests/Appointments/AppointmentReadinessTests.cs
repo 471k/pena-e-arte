@@ -66,15 +66,17 @@ public class AppointmentReadinessTests
         item.Available.Should().Be(available);
     }
 
+    // PB1: a client can add reference images from their appointment page, so an outstanding one is an action.
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public void ReferenceImage_IsSatisfiedByAReferenceAttachment_AndIsNeverAnInAppAction(bool hasReference, bool satisfied)
+    [InlineData(false, false, true)]
+    [InlineData(true, true, false)]
+    public void ReferenceImage_IsSatisfiedByAReferenceAttachment_AndIsAnActionUntilThen(
+        bool hasReference, bool satisfied, bool available)
     {
         ReadinessItem item = AppointmentReadiness.Derive(Facts(reference: true, hasReference: hasReference)).Single();
 
         item.Satisfied.Should().Be(satisfied);
-        item.Available.Should().BeFalse("there is no client path to add an attachment after booking");
+        item.Available.Should().Be(available);
     }
 
     [Theory]
@@ -128,9 +130,9 @@ public class AppointmentReadinessTests
     [Theory]
     [InlineData(AppointmentStatus.Pending)]
     [InlineData(AppointmentStatus.Confirmed)]
-    public void Upcoming_OutstandingFormsAndDepositAreAvailable(AppointmentStatus status)
+    public void Upcoming_EveryOutstandingRequirementIsAvailable(AppointmentStatus status)
     {
-        IReadOnlyList<ReadinessItem> items = AppointmentReadiness.Derive(Facts(true, true, true, false, status: status));
+        IReadOnlyList<ReadinessItem> items = AppointmentReadiness.Derive(Facts(true, true, true, true, status: status));
 
         items.Should().OnlyContain(i => i.Available && !i.Satisfied);
     }
