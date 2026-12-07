@@ -9,6 +9,9 @@ import { AppSidebar } from "@/shared/components/AppSidebar";
 import { SidebarToggle } from "@/shared/components/SidebarToggle";
 import { useNavShell } from "@/shared/hooks/useNavShell";
 import { withNavBadges } from "@/shared/utils/navSections";
+import { QuickSearch } from "@/features/search/components/QuickSearch";
+import { useQuickSearch } from "@/features/search/useQuickSearch";
+import { quickSearchShortcut } from "@/features/search/quickSearchItems";
 import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch } from "@/app/hooks";
 import { logout } from "@/features/auth/authSlice";
@@ -81,6 +84,10 @@ export function AdminLayout() {
   }
 
   const { ref: headerRef, folded: headerFolded } = useHeaderFold<HTMLElement>(HEADER_FOLD_BELOW_REM.admin);
+  // PB4: the quick search (Ctrl K). Its row tops the sidebar and the drawer, not the header: the header has 7px
+  // to spare on a 390px phone, and its fold is measured to the pixel (S05).
+  const quickSearch = useQuickSearch();
+  const navSearch = { onOpen: quickSearch.show, shortcut: quickSearchShortcut(), tourId: "admin-quick-search-nav" };
   return (
     <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
       <SkipToContent />
@@ -93,7 +100,7 @@ export function AdminLayout() {
         {/* Folded, the title gives its room to the controls (S05: 200% text on a phone); the drawer still names it. */}
         {!headerFolded && <span className="font-semibold tracking-tight">Platform Admin</span>}
 
-        <NavDrawer sections={navSections} title="Platform Admin" open={navOpen} onOpenChange={setNavOpen} revealTourId={revealTourId} modal={navModal} />
+        <NavDrawer sections={navSections} title="Platform Admin" open={navOpen} onOpenChange={setNavOpen} revealTourId={revealTourId} modal={navModal} search={navSearch} />
 
         {/* Help is the admin's only foldable control, so it stays inline: a one-item menu would save nothing. */}
         <HeaderActions
@@ -104,11 +111,12 @@ export function AdminLayout() {
       </header>
 
       <div className="flex flex-1 min-h-0">
-        <AppSidebar sections={navSections} revealTourId={revealTourId} />
+        <AppSidebar sections={navSections} revealTourId={revealTourId} search={navSearch} />
         <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 focus:outline-none">
           <Outlet />
         </div>
       </div>
+      <QuickSearch open={quickSearch.open} onOpenChange={quickSearch.setOpen} sections={navSections} scope="platform" />
     </div>
   );
 }

@@ -11,6 +11,9 @@ import { AppSidebar } from "@/shared/components/AppSidebar";
 import { SidebarToggle } from "@/shared/components/SidebarToggle";
 import { useNavShell } from "@/shared/hooks/useNavShell";
 import { withNavBadges } from "@/shared/utils/navSections";
+import { QuickSearch } from "@/features/search/components/QuickSearch";
+import { useQuickSearch } from "@/features/search/useQuickSearch";
+import { quickSearchShortcut } from "@/features/search/quickSearchItems";
 import type { NavSection } from "@/shared/types/navItem";
 import { buildArtistSections } from "@/layouts/artistNavSections";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
@@ -58,6 +61,10 @@ export function ArtistLayout() {
   }
 
   const { ref: headerRef, folded: headerFolded } = useHeaderFold<HTMLElement>(HEADER_FOLD_BELOW_REM.artist);
+  // PB4: the quick search (Ctrl K). Its row tops the sidebar and the drawer, not the header: the header has 7px
+  // to spare on a 390px phone, and its fold is measured to the pixel (S05).
+  const quickSearch = useQuickSearch();
+  const navSearch = { onOpen: quickSearch.show, shortcut: quickSearchShortcut(), tourId: "artist-quick-search-nav" };
   return (
     <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
       <SkipToContent />
@@ -74,7 +81,7 @@ export function ArtistLayout() {
         <RoleHeaderBrand folded={headerFolded} fit="artist" />
         <StudioContextLabel variant="header" />
 
-        <NavDrawer sections={navSections} title="TattooOS" context={<StudioContextLabel variant="drawer" />} open={navOpen} onOpenChange={setNavOpen} revealTourId={revealTourId} modal={navModal} />
+        <NavDrawer sections={navSections} title="TattooOS" context={<StudioContextLabel variant="drawer" />} open={navOpen} onOpenChange={setNavOpen} revealTourId={revealTourId} modal={navModal} search={navSearch} />
 
         <HeaderActions
           folded={headerFolded}
@@ -86,7 +93,7 @@ export function ArtistLayout() {
       </header>
 
       <div className="flex flex-1 min-h-0">
-        <AppSidebar sections={navSections} revealTourId={revealTourId} />
+        <AppSidebar sections={navSections} revealTourId={revealTourId} search={navSearch} />
         <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 focus:outline-none">
           {/* Staff screens show lek next to euro for Albanian EUR studios (spec Q3, 2026-10-26). */}
           <MoneyStudioContext.Provider value={moneyStudio}>
@@ -95,6 +102,7 @@ export function ArtistLayout() {
         </div>
       </div>
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
+      <QuickSearch open={quickSearch.open} onOpenChange={quickSearch.setOpen} sections={navSections} scope="studio" />
     </div>
   );
 }
