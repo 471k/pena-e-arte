@@ -22,10 +22,12 @@ data:
   # set Payments__CardDepositsEnabled back to "false" (runbook "Emergency: turn card deposits off").
   Pok__BaseUrl: "https://api.pokpay.io"
   Pok__WebhookCallbackBaseUrl: "https://app.tattooos.co"
-  # W1 S2: who runs the owner checkout. Stays Stripe until Phi's go (prompt 12, step 4). The POK merchant id
+  # W1 S2: who runs the owner checkout. "Pok" since 8 Dec 2026 (W1 step 4, Phi's go): studios pay their TattooOS
+  # plan through POK Subscriptions, under the POK production business "Ali Kreku". Revert to "Stripe" only while
+  # no real POK subscription exists; after the first one, switching back would strand subscribers. The POK merchant id
   # is NOT here (public repo): it lives in the tattooos-api-secrets Secret as PokSubscriptions__ActiveMerchantId.
   # POK URLs derive from Pok__WebhookCallbackBaseUrl and App__BaseUrl unless PokSubscriptions__*Url is set.
-  Billing__Provider: "Stripe"
+  Billing__Provider: "Pok"
   Payments__CardDepositsEnabled: "true"
   # Saved cards (backlog C-9): on since 2026-10-31, after a real card was saved, charged with the saved card and
   # refunded against POK production with an ordinary E-payments key. Only takes effect while card deposits are
