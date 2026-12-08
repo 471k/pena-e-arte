@@ -16,6 +16,9 @@ export interface PlatformStatsResponse {
   pausedMrr:           number;
   discountsThisMonth:  number;
   refundsThisMonth:    number;
+  /** W1 S4b: refunds owed by bank transfer, not yet marked paid, and the oldest one's age in days (null when none). */
+  refundsOwedCount?:      number;
+  refundsOwedOldestDays?: number | null;
 }
 
 export type SubscriptionStatus =
@@ -199,6 +202,31 @@ export interface FailedSubscriptionRefundResponse {
   reachedStripe:    boolean;
 }
 
+/** W1 S4b: the admin Refunds list. "ToPay" = owed by bank transfer, oldest first; "Paid" = marked paid in 90 days. */
+export type RefundTab = "ToPay" | "Paid";
+
+export interface SubscriptionRefundListItem {
+  id:                string;
+  studioId:          string;
+  studioName:        string;
+  amount:            number;
+  currency:          string;
+  /** W1 S4c: "UpgradeUnusedDays" = the unused part of a POK plan the studio upgraded from. */
+  rule:              "YearlyFormula" | "AdminFull" | "AdminNone" | "UpgradeUnusedDays" | "FirstMonth";
+  method:            "Stripe" | "BankTransfer";
+  status:            "Pending" | "Succeeded" | "Failed";
+  createdAt:         string;
+  /** Terms 8(f): paid within 14 days of the cancellation. */
+  dueBy:             string;
+  paidAt:            string | null;
+  transferReference: string | null;
+}
+
+export interface SubscriptionRefundsResponse {
+  items:      SubscriptionRefundListItem[];
+  totalCount: number;
+}
+
 export interface FailedSubscriptionRefundsResponse {
   items:      FailedSubscriptionRefundResponse[];
   /** All failed refunds; items holds at most the newest 50. */
@@ -221,6 +249,8 @@ export interface AdminCancellationQuoteResponse {
   monthsUsed:          number | null;
   amountPaid:          number | null;
   invoiceId:           string | null;
+  /** W1 S4a: who bills the plan. "Pok": cancelled now on POK, which refunds nothing automatically. */
+  provider:            "Pok" | "Stripe" | "None";
 }
 
 export type CancelRefundChoice = "formula" | "AdminFull" | "AdminNone";
@@ -250,8 +280,9 @@ export interface StudioPlanUsageRow {
   maxArtists:               number | null;
   appointmentsThisMonth:    number;
   maxAppointmentsPerMonth:  number | null;
-  notificationsThisMonth:   number;
-  maxNotificationsPerMonth: number | null;
+  /** W3: successful SMS this UTC month, against the plan's SMS allowance (null = unlimited). */
+  smsThisMonth:             number;
+  maxSmsPerMonth:           number | null;
   storageGbUsed:            number;
   maxStorageGb:             number | null;
 }

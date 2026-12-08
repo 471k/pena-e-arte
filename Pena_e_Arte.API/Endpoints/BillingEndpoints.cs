@@ -48,6 +48,12 @@ public static class BillingEndpoints
             .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
         billingGroup.MapPost("/subscription/pok-retry", RetryPokPayment)
             .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
+        // W1 S4c: change the caller's own POK card plan: the quote, then the change with the quote confirmed (404 unless
+        // Billing:Provider = Pok).
+        billingGroup.MapGet("/subscription/pok-change/quote", GetPokPlanChangeQuote)
+            .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
+        billingGroup.MapPost("/subscription/pok-change", ChangePokPlan)
+            .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
         billingGroup.MapPut("/subscription/plan", ChangePlan).RequireAuthorization("OwnerOnly");
         billingGroup.MapDelete("/subscription/plan/pending", CancelPlanChange).RequireAuthorization("OwnerOnly");
         billingGroup.MapGet("/subscription/cancel/quote", GetCancellationQuote).RequireAuthorization("OwnerOnly");
@@ -167,6 +173,26 @@ public static class BillingEndpoints
 
         // Null = checkout not yet completed at Stripe; tell the client to keep waiting.
         return result is null ? Results.Accepted() : Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetPokPlanChangeQuote(
+        Guid planId,
+        string billingInterval,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PokPlanChangeQuoteResponse result = await mediator.Send(new GetPokPlanChangeQuoteQuery(planId, billingInterval), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> ChangePokPlan(
+        ChangePokPlanRequest request,
+        ICurrentTenant tenant,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PokPlanChangeResponse result = await mediator.Send(new ChangePokPlanCommand(tenant.StudioId, request), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> CreatePokCheckout(

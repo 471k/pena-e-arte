@@ -10,6 +10,14 @@ export interface NotificationLogResponse {
   createdAt:   string;
 }
 
+/**
+ * What a "NotificationReceived" push is guaranteed to carry. Staff connections receive the whole row;
+ * a client's connection receives only the row's id and time (the server never sends a client the
+ * name or text of a notification over the socket, since the same event goes to every client of the
+ * studio). Code that handles the push must rely on nothing more than this.
+ */
+export type NotificationPushSignal = Pick<NotificationLogResponse, "id" | "sentAt">;
+
 export interface NotificationsFilter {
   recipientId?: string;
   channel?:     "Email" | "Sms" | "InApp";
@@ -27,7 +35,9 @@ export type NotificationType =
   | "ConsentFormSigned"
   | "DesignReviewed"
   | "MessageReceived"
-  | "DepositHoldLost";
+  | "DepositHoldLost"
+  | "MonthlySummary"
+  | "ReadinessReminder";
 
 export type NotificationChannel = "Email" | "Sms";
 

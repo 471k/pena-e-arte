@@ -35,7 +35,7 @@ public sealed class StudioCurrencyMigrationTests : IAsyncLifetime
     private AppDbContext CreateContext()
     {
         DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(ConnectionString)
             .Options;
         return new AppDbContext(options, new CurrentTenantService());
     }

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, useNavigate } from "react-router-dom";
 import type { Location } from "react-router-dom";
-import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, MyStudiosPage } from "@/features/auth";
+import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, SignedInDevicesPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, MyStudiosPage } from "@/features/auth";
 import { RegisterStudioPage, StudioProfilePage } from "@/features/studios";
 import { BillingPage, PokReturnPage, SubscribePage } from "@/features/billing";
 import { DashboardPage } from "@/features/dashboard";
@@ -41,7 +41,7 @@ import {
   LiveTrafficPage,
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
-import { StudioPortfolioPage, ArtistPortfolioPage, SharedDesignPage, EmbedPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, ClientTermsPage, RefundPolicyPage, ContactPage, UnsubscribePage, InstagramDataDeletionPage, NotFoundPage, FeaturesPage, PricingPage, UseCaseBookingPage, UseCaseDepositsPage, UseCaseConsentFormsPage, FaqPage } from "@/features/public";
+import { PublicThemeScope, StudioPortfolioPage, ArtistPortfolioPage, SharedDesignPage, EmbedPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, ClientTermsPage, RefundPolicyPage, ContactPage, UnsubscribePage, InstagramDataDeletionPage, NotFoundPage, FeaturesPage, PricingPage, UseCaseBookingPage, UseCaseDepositsPage, UseCaseConsentFormsPage, FaqPage } from "@/features/public";
 import { ConductReportsPage, ConductReportInboxPage } from "@/features/conduct-reports";
 import { MessagesInboxPage } from "@/features/messaging";
 import { WaitlistQueuePage, MyWaitlistPage, WaitlistClaimPage } from "@/features/waitlist";
@@ -119,7 +119,7 @@ function IndexRedirect() {
 function NotFoundRoute() {
   const role = useAppSelector((s) => s.auth.role);
   const impersonating = useAppSelector((s) => s.auth.impersonation !== null);
-  if (!role) return <NotFoundPage homePath="/" homeLabel="Go to the home page" showDiscover />;
+  if (!role) return <PublicThemeScope><NotFoundPage homePath="/" homeLabel="Go to the home page" showDiscover /></PublicThemeScope>;
   return <NotFoundPage homePath={getRoleRedirectPath(role, impersonating)} homeLabel="Back to TattooOS" />;
 }
 
@@ -170,17 +170,21 @@ function AppLayout() {
 }
 
 export const routes = [
-  { path: "/login",           element: <LoginPage /> },
+  // Sign-in, client sign-up and the payment return page are public pages outside every themed layout. They
+  // carry the brand accents through the same scope as the other public pages (FU8), so their buttons and links
+  // are the brand violet through tokens, not raw violet classes (7 Dec 2026).
+  { path: "/login",           element: <PublicThemeScope><LoginPage /></PublicThemeScope> },
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
   { path: "/reset-password",  element: <ResetPasswordPage /> },
   { path: "/verify-email",    element: <VerifyEmailPage /> },
   { path: "/confirm-change-email", element: <ConfirmChangeEmailPage /> },
   { path: "/register",         element: <RegisterStudioPage /> },
-  { path: "/client-register", element: <ClientRegisterPage /> },
+  { path: "/client-register", element: <PublicThemeScope><ClientRegisterPage /></PublicThemeScope> },
   { path: "/map",             element: <StudioMapPage /> },
-  { path: "/discover",        element: <DiscoverPage /> },
-  { path: "/s/:slug",                 element: <StudioPortfolioPage /> },
-  { path: "/artist/:slug",            element: <ArtistPortfolioPage /> },
+  // FU8: brand accents (data-theme="public") for the public pages outside PublicContentLayout.
+  { path: "/discover",        element: <PublicThemeScope><DiscoverPage /></PublicThemeScope> },
+  { path: "/s/:slug",                 element: <PublicThemeScope><StudioPortfolioPage /></PublicThemeScope> },
+  { path: "/artist/:slug",            element: <PublicThemeScope><ArtistPortfolioPage /></PublicThemeScope> },
   { path: "/share/:token",            element: <SharedDesignPage /> },
   { path: "/embed/:studioSlug",       element: <EmbedPage /> },
   { path: "/s/:slug/gift-cards/buy",  element: <PurchaseGiftCardPage /> },
@@ -203,7 +207,7 @@ export const routes = [
   // Status page Meta links to after its Instagram Data Deletion callback (App Review requirement).
   { path: "/data-deletion/instagram", element: <InstagramDataDeletionPage /> },
   // Where POK's hosted payment page returns the payer (G-12) — public: the payer may not be signed in.
-  { path: "/payment-result", element: <PaymentResultPage /> },
+  { path: "/payment-result", element: <PublicThemeScope><PaymentResultPage /></PublicThemeScope> },
 
   {
     path: "/",
@@ -600,6 +604,11 @@ export const routes = [
                 path: "account/change-password",
                 element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [{ index: true, element: <ErrorBoundary><ChangePasswordPage /></ErrorBoundary> }],
+              },
+              {
+                path: "account/devices",
+                element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
+                children: [{ index: true, element: <ErrorBoundary><SignedInDevicesPage /></ErrorBoundary> }],
               },
               {
                 path: "account/change-email",

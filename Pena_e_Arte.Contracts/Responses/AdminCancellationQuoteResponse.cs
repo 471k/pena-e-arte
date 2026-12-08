@@ -19,4 +19,7 @@ public record AdminCancellationQuoteResponse(
     decimal FullRefund,
     int? MonthsUsed,
     decimal? AmountPaid,
-    Guid? InvoiceId);
+    Guid? InvoiceId,
+    // W1 S4a: who bills the plan, so the admin dialog can word the cancel: "Pok" (POK cancels it now and refunds
+    // nothing automatically), "Stripe", or "None" (cash, transfer, the Free plan, a trial).
+    string Provider = "None");

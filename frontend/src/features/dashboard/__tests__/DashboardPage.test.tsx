@@ -147,6 +147,8 @@ const server = setupServer(
   http.get("http://localhost/api/v1/billing/subscription", () =>
     HttpResponse.json(SUB_ACTIVE),
   ),
+  // W4: the booking-cap callout reads plan usage; null = no plan to compare against.
+  http.get("http://localhost/api/v1/billing/usage", () => HttpResponse.json(null)),
   http.get("http://localhost/api/v1/appointments", () =>
     HttpResponse.json([]),
   ),

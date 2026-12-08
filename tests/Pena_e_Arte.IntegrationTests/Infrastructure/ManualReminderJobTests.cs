@@ -1,5 +1,8 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -8,6 +11,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
+using Pena_e_Arte.Infrastructure.Services;
 
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
@@ -18,7 +22,110 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
 
     private ManualReminderJob CreateSut(AppDbContext db) =>
-        new(_notifications, db, _realtime, NullLogger<ManualReminderJob>.Instance);
+        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), NullLogger<ManualReminderJob>.Instance);
+
+    private ManualReminderJob CreateSutWithRealAllowance(AppDbContext db) =>
+        new(_notifications, db, _realtime, RealAllowance(db), NullLogger<ManualReminderJob>.Instance);
+
+    // W3: the studio's plan (SMS allowance) and the SMS it has already sent this month.
+    private async Task SeedSmsPlan(Guid studioId, int? maxSms, int smsSentThisMonth, bool addStudio)
+    {
+        await using AppDbContext setup = fixture.CreateDbContext(Guid.Empty);
+        Plan plan = new() { Name = $"W3 {maxSms}", MaxSmsPerMonth = maxSms };
+        setup.Plans.Add(plan);
+        if (addStudio)
+            setup.Studios.Add(new Studio
+            {
+                Id = studioId,
+                Name = "Test Studio",
+                Slug = $"w3-{studioId:N}",
+                OwnerEmail = "owner@test.com",
+            });
+        setup.Subscriptions.Add(new Subscription
+        {
+            StudioId = studioId,
+            PlanId = plan.Id,
+            Status = SubscriptionStatus.Active,
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
+            GracePeriodEnd = DateTime.UtcNow.AddDays(37),
+        });
+        for (int i = 0; i < smsSentThisMonth; i++)
+            setup.NotificationLogs.Add(new NotificationLog
+            {
+                StudioId = studioId,
+                RecipientType = NotificationRecipientType.Client,
+                Channel = NotificationChannel.Sms,
+                Body = "earlier",
+                SentAt = DateTime.UtcNow,
+                IsSuccess = true,
+            });
+        await setup.SaveChangesAsync();
+    }
+
+    private SmsAllowance RealAllowance(AppDbContext db) => new(
+        db, _notifications, new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions())),
+        TimeProvider.System, NullLogger<SmsAllowance>.Instance);
+
+    [Fact]
+    public async Task SendAsync_UnderTheSmsAllowance_SendsTheSms()
+    {
+        Guid studioId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId);
+        await SeedSmsPlan(studioId, maxSms: 50, smsSentThisMonth: 49, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.Received(1).SendSmsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.ManualReminders.SingleAsync(m => m.Id == reminderId)).Status.Should().Be(ManualReminderStatus.Sent);
+    }
+
+    [Fact]
+    public async Task SendAsync_SmsAllowanceUsed_ClientWithEmail_GoesByEmailInstead()
+    {
+        Guid studioId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid());
+        await SeedSmsPlan(studioId, maxSms: 0, smsSentThisMonth: 0, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.DidNotReceiveWithAnyArgs().SendSmsAsync(default!, default!, default);
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), "Reminder from Test Studio (SMS allowance used)",
+            Arg.Is<string>(b => !b.Contains("Reply STOP")), Arg.Any<CancellationToken>());
+
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        ManualReminder reminder = await verify.ManualReminders.SingleAsync(m => m.Id == reminderId);
+        reminder.Status.Should().Be(ManualReminderStatus.Sent);
+        reminder.FailureReason.Should().BeNull();
+        NotificationLog log = await verify.NotificationLogs.SingleAsync();
+        log.Channel.Should().Be(NotificationChannel.Email);
+        await _realtime.Received(1).NotifyStudioAsync(
+            studioId, "NotificationReceived", Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendAsync_SmsAllowanceUsed_NoEmailToUse_SendsNothing_MarksFailedPlanLimit()
+    {
+        Guid studioId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId); // walk-in: phone only
+        await SeedSmsPlan(studioId, maxSms: 50, smsSentThisMonth: 50, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.DidNotReceiveWithAnyArgs().SendSmsAsync(default!, default!, default);
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        ManualReminder reminder = await verify.ManualReminders.SingleAsync(m => m.Id == reminderId);
+        reminder.Status.Should().Be(ManualReminderStatus.Failed);
+        reminder.FailureReason.Should().Be(ManualReminderFailureReason.PlanLimit);
+        reminder.SentAt.Should().NotBeNull();
+        (await verify.NotificationLogs.CountAsync()).Should().Be(50, "nothing new was logged");
+    }
 
     private async Task<(Guid ReminderId, Guid StudioId)> SeedReminder(
         Guid studioId,
@@ -277,7 +384,7 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task SendAsync_StudioOverNotificationsPerMonthCapAtSendTime_SkipsSendAndMarksFailed()
+    public async Task SendAsync_RetiredNotificationsCap_NoLongerBlocks_R5()
     {
         Guid studioId = Guid.NewGuid();
         (Guid reminderId, _) = await SeedReminder(studioId);
@@ -301,7 +408,7 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
                 CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
                 GracePeriodEnd = DateTime.UtcNow.AddDays(37),
             });
-            // Already at this month's cap (MaxNotificationsPerMonth = 1) before the send is attempted.
+            // At the old notifications cap (MaxNotificationsPerMonth = 1): retired in W3, so it no longer blocks.
             setup.NotificationLogs.Add(new NotificationLog
             {
                 StudioId = studioId,
@@ -317,12 +424,12 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         await CreateSut(db).SendAsync(reminderId);
 
-        await _notifications.DidNotReceive().SendSmsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _notifications.Received(1).SendSmsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
 
         await using AppDbContext verify = fixture.CreateDbContext(studioId);
         ManualReminder reminder = await verify.ManualReminders.SingleAsync(m => m.Id == reminderId);
-        reminder.Status.Should().Be(ManualReminderStatus.Failed);
-        reminder.FailureReason.Should().Be(ManualReminderFailureReason.PlanLimit);
+        reminder.Status.Should().Be(ManualReminderStatus.Sent);
+        reminder.FailureReason.Should().BeNull();
     }
 
     [Fact]

@@ -24,4 +24,8 @@ public record PlatformStatsResponse(
     decimal ScheduledChurnMrr,
     decimal PausedMrr,
     decimal DiscountsThisMonth,
-    decimal RefundsThisMonth);
+    decimal RefundsThisMonth,
+    // W1 S4b: refunds owed by bank transfer and not yet marked paid (any currency), and how many days the oldest has
+    // waited (Terms §8(f): within 14 days). Kept apart from RefundsThisMonth so owed money is never counted as paid.
+    int RefundsOwedCount = 0,
+    int? RefundsOwedOldestDays = null);

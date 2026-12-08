@@ -11,4 +11,12 @@ public static class PokCurrencies
             "EUR" => "EUR",
             _ => null,
         };
+
+    /// <summary>W1 S4c: an amount rounded DOWN to the currency's smallest unit: whole lek for ALL (lek has no subunit in
+    /// use), cents otherwise. Refunds are rounded down, never up (H-new-2).</summary>
+    public static decimal RoundDown(decimal amount, string currency)
+    {
+        decimal factor = string.Equals(currency, "ALL", StringComparison.OrdinalIgnoreCase) ? 1m : 100m;
+        return Math.Floor(amount * factor) / factor;
+    }
 }

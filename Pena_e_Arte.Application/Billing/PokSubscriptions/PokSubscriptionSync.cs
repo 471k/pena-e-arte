@@ -48,8 +48,14 @@ public enum PokSyncOutcome
 }
 
 /// <summary>Who is applying POK's state. <paramref name="EventId"/> (event-driven calls only) keys the revenue rows
-/// (R10); <paramref name="FailedAt"/> is the failed event's time, used as <see cref="Subscription.PastDueSince"/>.</summary>
-public sealed record PokSyncSource(string Name, string? EventId = null, DateTime? FailedAt = null);
+/// (R10); <paramref name="FailedAt"/> is the failed event's time, used as <see cref="Subscription.PastDueSince"/>.
+/// <paramref name="ScheduledChange"/> (W1 S4c): the owner's downgrade, stored as the pending plan when POK's period-end
+/// cancel is applied (only then, and in the same transaction).</summary>
+public sealed record PokSyncSource(
+    string Name, string? EventId = null, DateTime? FailedAt = null, PokScheduledChange? ScheduledChange = null);
+
+/// <summary>W1 S4c (S4-4): the plan a POK card plan moves to at its period end (a downgrade, or yearly → monthly).</summary>
+public sealed record PokScheduledChange(Guid PlanId, BillingInterval Interval);
 
 public sealed record PokSyncResult(PokSyncOutcome Outcome, Guid StudioId, Guid? SubscriptionId)
 {
@@ -149,9 +155,10 @@ public class PokSubscriptionSync(
                     decimal recoveredMrr = MrrRules.MonthlyEquivalent(subscription);
                     subscription.Status = SubscriptionStatus.Active;
                     subscription.PastDueSince = null;
+                    subscription.PokNextRetryAt = null; // S4-8: nothing left to retry
                     if (pok.CurrentPeriodEnd is { } recoveredEnd && recoveredEnd > subscription.CurrentPeriodEnd)
                         subscription.CurrentPeriodEnd = recoveredEnd;
-                    email = SyncCancelAtPeriodEnd(subscription, pok);
+                    email = SyncCancelAtPeriodEnd(subscription, pok, source);
                     RevenueEventRecorder.Record(db, subscription, recoveredMrr, recoveredMrr, RevenueEventType.Recovered,
                         source.Name, LedgerKey(source), now);
                     outcome = PokSyncOutcome.Recovered;
@@ -162,7 +169,8 @@ public class PokSubscriptionSync(
                     bool extended = pok.CurrentPeriodEnd is { } end && end > subscription.CurrentPeriodEnd;
                     if (extended)
                         subscription.CurrentPeriodEnd = pok.CurrentPeriodEnd!.Value;
-                    email = SyncCancelAtPeriodEnd(subscription, pok);
+                    subscription.PokNextRetryAt = null; // S4-8: an active subscription has no retry pending
+                    email = SyncCancelAtPeriodEnd(subscription, pok, source);
                     outcome = email is not null ? PokSyncOutcome.CancelScheduled
                         : extended ? PokSyncOutcome.PeriodExtended
                         : PokSyncOutcome.AlreadyActive;
@@ -173,14 +181,14 @@ public class PokSubscriptionSync(
                     decimal pastDueMrr = MrrRules.MonthlyEquivalent(subscription);
                     subscription.Status = SubscriptionStatus.PastDue;
                     subscription.PastDueSince ??= source.FailedAt ?? now;
-                    email = SyncCancelAtPeriodEnd(subscription, pok);
+                    email = SyncCancelAtPeriodEnd(subscription, pok, source);
                     RevenueEventRecorder.Record(db, subscription, pastDueMrr, pastDueMrr, RevenueEventType.PastDue,
                         source.Name, LedgerKey(source), now);
                     outcome = PokSyncOutcome.PastDue;
                     break;
 
                 case PastDueStatus when activated:
-                    email = SyncCancelAtPeriodEnd(subscription, pok);
+                    email = SyncCancelAtPeriodEnd(subscription, pok, source);
                     outcome = email is not null ? PokSyncOutcome.CancelScheduled : PokSyncOutcome.NoChange;
                     break;
 
@@ -198,17 +206,30 @@ public class PokSubscriptionSync(
                             pokPrefix, studioId);
                     Guid freePlanId = await FreePlanState.FindPlanIdAsync(db, ct);
                     decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
+                    // W1 S4c: a scheduled change keeps its plan through the drop, so Billing can offer "confirm with
+                    // your card" (FreePlanState clears it for every other path).
+                    PokScheduledChange? keptChange = subscription is { CancelAtPeriodEnd: true, PendingPlanId: { } pendingPlan }
+                        ? new PokScheduledChange(pendingPlan, subscription.PendingBillingInterval ?? BillingInterval.Monthly)
+                        : null;
                     // Recorded before the move, so the churn row names the plan the studio left. Always written: an
                     // ALL plan has MRR 0 before and after (EUR-only MrrRules until S5) and the churn must still count.
                     RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
                         source.Name, LedgerKey(source), now, recordWhenUnchanged: true);
                     FreePlanState.Apply(subscription, freePlanId, now, pokSubscriptionEnded: true);
-                    email = PendingEmail.NowOnFree(pok.Status switch
+                    if (keptChange is not null)
                     {
-                        Unpaid => PokFreeDropReason.PaymentsFailed,
-                        Expired => PokFreeDropReason.Ended,
-                        _ => PokFreeDropReason.Cancelled,
-                    });
+                        subscription.PendingPlanId = keptChange.PlanId;
+                        subscription.PendingBillingInterval = keptChange.Interval;
+                    }
+
+                    email = keptChange is not null && pok.Status == Canceled
+                        ? PendingEmail.PlanReady(keptChange)
+                        : PendingEmail.NowOnFree(pok.Status switch
+                        {
+                            Unpaid => PokFreeDropReason.PaymentsFailed,
+                            Expired => PokFreeDropReason.Ended,
+                            _ => PokFreeDropReason.Cancelled,
+                        });
                     outcome = PokSyncOutcome.DroppedToFree;
                     break;
 
@@ -262,37 +283,70 @@ public class PokSubscriptionSync(
 
     private static string? LedgerKey(PokSyncSource source) => source.EventId is { } id ? "pok:" + id : null;
 
-    /// <summary>Copies POK's period-end cancel flag; returns the confirmation email when it has just turned on (R9).</summary>
-    private static PendingEmail? SyncCancelAtPeriodEnd(Subscription subscription, PokSubscriptionInfo pok)
+    /// <summary>Copies POK's period-end cancel flag; returns the confirmation email when it has just turned on (R9). W1 S4c:
+    /// with the owner's downgrade in <paramref name="source"/>, the new plan is stored as pending in the same change and
+    /// the email says the plan changes, not that it ends.</summary>
+    private static PendingEmail? SyncCancelAtPeriodEnd(Subscription subscription, PokSubscriptionInfo pok, PokSyncSource source)
     {
         bool newlyScheduled = pok.CancelAtPeriodEnd && !subscription.CancelAtPeriodEnd;
         subscription.CancelAtPeriodEnd = pok.CancelAtPeriodEnd;
-        return newlyScheduled ? PendingEmail.CancelScheduled(pok.CurrentPeriodEnd ?? subscription.CurrentPeriodEnd) : null;
+        if (!newlyScheduled)
+            return null;
+
+        DateTime endsOn = pok.CurrentPeriodEnd ?? subscription.CurrentPeriodEnd;
+        if (source.ScheduledChange is not { } change)
+            return PendingEmail.CancelScheduled(endsOn);
+
+        subscription.PendingPlanId = change.PlanId;
+        subscription.PendingBillingInterval = change.Interval;
+        return PendingEmail.ChangeScheduled(endsOn, change);
     }
 
     private async Task SendAsync(Subscription subscription, PendingEmail email, DateTime now, CancellationToken ct)
     {
         Studio studio = subscription.Studio;
-        if (email.EndsOn is { } endsOn)
+        string planName = subscription.Plan?.Name ?? "current";
+        string newPlan = email.Change is { } change
+            ? PokBillingEmails.PlanLabel(PokPlanCatalog.TierName(change.PlanId) ?? "new", change.Interval)
+            : string.Empty;
+        switch (email.Kind)
         {
-            string planName = subscription.Plan?.Name ?? "current";
-            await PokBillingEmails.SendAsync(db, notifications, studio,
-                PokBillingEmails.CancellationScheduledSubject(planName, endsOn),
-                PokBillingEmails.CancellationScheduledBody(studio.Name, planName, endsOn),
-                now, logger, "cancellation-scheduled", ct);
-        }
-        else
-        {
-            await PokBillingEmails.SendAsync(db, notifications, studio,
-                PokBillingEmails.NowOnFreeSubject,
-                PokBillingEmails.NowOnFreeBody(studio.Name, email.Reason),
-                now, logger, "now-on-free", ct);
+            case PendingEmailKind.CancelScheduled:
+                await PokBillingEmails.SendAsync(db, notifications, studio,
+                    PokBillingEmails.CancellationScheduledSubject(planName, email.EndsOn!.Value),
+                    PokBillingEmails.CancellationScheduledBody(studio.Name, planName, email.EndsOn!.Value),
+                    now, logger, "cancellation-scheduled", ct);
+                break;
+            case PendingEmailKind.ChangeScheduled:
+                await PokBillingEmails.SendAsync(db, notifications, studio,
+                    PokBillingEmails.PlanChangeScheduledSubject(newPlan, email.EndsOn!.Value),
+                    PokBillingEmails.PlanChangeScheduledBody(studio.Name, planName, newPlan, email.EndsOn!.Value),
+                    now, logger, "plan-change-scheduled", ct);
+                break;
+            case PendingEmailKind.PlanReady:
+                await PokBillingEmails.SendAsync(db, notifications, studio,
+                    PokBillingEmails.PlanReadySubject(newPlan), PokBillingEmails.PlanReadyBody(studio.Name, newPlan),
+                    now, logger, "plan-ready", ct);
+                break;
+            default:
+                await PokBillingEmails.SendAsync(db, notifications, studio,
+                    PokBillingEmails.NowOnFreeSubject,
+                    PokBillingEmails.NowOnFreeBody(studio.Name, email.Reason),
+                    now, logger, "now-on-free", ct);
+                break;
         }
     }
 
-    private sealed record PendingEmail(DateTime? EndsOn, PokFreeDropReason Reason)
+    private enum PendingEmailKind { CancelScheduled, ChangeScheduled, NowOnFree, PlanReady }
+
+    private sealed record PendingEmail(
+        PendingEmailKind Kind, DateTime? EndsOn, PokFreeDropReason Reason, PokScheduledChange? Change)
     {
-        public static PendingEmail CancelScheduled(DateTime endsOn) => new(endsOn, default);
-        public static PendingEmail NowOnFree(PokFreeDropReason reason) => new(null, reason);
+        public static PendingEmail CancelScheduled(DateTime endsOn) => new(PendingEmailKind.CancelScheduled, endsOn, default, null);
+        public static PendingEmail ChangeScheduled(DateTime endsOn, PokScheduledChange change) =>
+            new(PendingEmailKind.ChangeScheduled, endsOn, default, change);
+        public static PendingEmail NowOnFree(PokFreeDropReason reason) => new(PendingEmailKind.NowOnFree, null, reason, null);
+        public static PendingEmail PlanReady(PokScheduledChange change) =>
+            new(PendingEmailKind.PlanReady, null, PokFreeDropReason.Cancelled, change);
     }
 }

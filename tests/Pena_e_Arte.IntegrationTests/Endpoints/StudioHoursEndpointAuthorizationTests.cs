@@ -172,7 +172,7 @@ public class StudioHoursEndpointAuthorizationTests(DatabaseFixture fixture)
                     services.AddSingleton(subscriptions);
 
                     services.AddDbContext<AppDbContext>(options =>
-                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+                        options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
                     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;

@@ -12,7 +12,7 @@ public class GetPresignedUploadUrlValidatorTests
     private static GetPresignedUploadUrlQuery ValidQuery(
         string objectKey = "designs/photo.png",
         string contentType = "image/png") =>
-        new(new PresignUploadRequest(objectKey, contentType));
+        new(new PresignUploadRequest(objectKey, contentType, 1024));
 
     [Fact]
     public void Validate_ValidImageQuery_IsValid()

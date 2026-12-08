@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Public.Commands;
 using Pena_e_Arte.Application.Waitlists.Commands;
@@ -248,7 +249,7 @@ public class WaitlistClaimJourneyIntegrationTests(DatabaseFixture fixture)
             new Pena_e_Arte.Infrastructure.Services.BookingDrafts.BookingDraftResumeTokens(
                 new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()),
             TimeProvider.System,
-            NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>());
+            NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
 
         await handler.Handle(new CreateGuestAppointmentCommand(studio.Slug, new CreateGuestAppointmentRequest(
             "Jamie", "Guest", email, "+351912345678", MarketingOptIn: false,
@@ -261,7 +262,7 @@ public class WaitlistClaimJourneyIntegrationTests(DatabaseFixture fixture)
         CurrentTenantService tenant = new();
         tenant.SetTenant(studioId);
         await using AppDbContext db = fixture.CreateDbContext(tenant);
-        CreateAppointmentHandler handler = new(db, tenant, client, Locker(), _jobs, _realtime, RoutingSender(db), _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
+        CreateAppointmentHandler handler = new(db, tenant, client, Locker(), _jobs, _realtime, RoutingSender(db), _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
 
         await handler.Handle(new CreateAppointmentCommand(new CreateAppointmentRequest(
             artistId, clientId, start, 60, null, "A small rose", WaitlistClaimToken: token)), default);

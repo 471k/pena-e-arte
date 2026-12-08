@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Application.Platform;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
@@ -20,6 +23,7 @@ public class PlanLimitService(
     IAppDbContext db,
     ICurrentTenant tenant,
     IDistributedCache cache,
+    ISmsAllowance smsAllowance,
     ILogger<PlanLimitService> logger) : IPlanLimitService
 {
     private const string CacheKeyPrefix = "plan:usage:";
@@ -43,7 +47,6 @@ public class PlanLimitService(
         {
             QuotaType.Artists => plan.MaxArtists,
             QuotaType.AppointmentsPerMonth => plan.MaxAppointmentsPerMonth,
-            QuotaType.NotificationsPerMonth => plan.MaxNotificationsPerMonth,
             QuotaType.StorageBytes => plan.MaxStorageGb,
             QuotaType.Locations => plan.MaxLocations,
             _ => null
@@ -61,24 +64,48 @@ public class PlanLimitService(
                 $"This studio's plan allows up to {max.Value} {Describe(quotaType)}. Upgrade the plan to continue.");
     }
 
+    /// <summary>PlanName of the trial snapshot (FU10). The card's heading comes from IsTrial, not this text.</summary>
+    public const string TrialPlanName = "Trial";
+
     public async Task<PlanUsageSnapshot?> GetUsageSnapshotAsync(CancellationToken ct = default)
     {
-        Plan? plan = await ResolveCurrentPlanAsync(tenant.StudioId, ct);
-        if (plan is null) return null;
+        Subscription? subscription = await db.Subscriptions
+            .AsNoTracking()
+            .Include(s => s.Plan)
+            .FirstOrDefaultAsync(s => s.StudioId == tenant.StudioId, ct);
+        if (subscription is null) return null;
+
+        // FU10: no plan yet (a trial). SMS uses the trial allowance, the same one ISmsAllowance applies; nothing else
+        // is capped without a plan (EnsureWithinLimitAsync returns early), so those maxes are null (unlimited).
+        Plan? plan = subscription.Plan;
 
         double artists = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Artists, ct);
         double appointments = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.AppointmentsPerMonth, ct);
-        double notifications = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.NotificationsPerMonth, ct);
-        double storageBytes = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.StorageBytes, ct);
+        // W3: the same count ISmsAllowance decides on (successful SMS since the UTC month start).
+        double sms = await smsAllowance.CountSentThisMonthAsync(tenant.StudioId, ct);
+        long storageBytes = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.StorageBytes, ct);
         double locations = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Locations, ct);
 
-        double storageGb = Math.Round(storageBytes / 1024.0 / 1024.0 / 1024.0, 1);
+        // PB7: a display figure. Nothing compares it with the plan's limit: EnsureWithinLimitAsync above checks
+        // whole bytes against whole bytes. So a figure rounded up to the cap ("2.0 / 2 GB") never blocks an
+        // upload; the upload is blocked only when the bytes reach the limit.
+        double storageGb = (double)DisplayNumbers.StorageGb(storageBytes);
+
+        if (plan is null)
+            return new PlanUsageSnapshot(
+                TrialPlanName,
+                new PlanUsageDimension(artists, null),
+                new PlanUsageDimension(appointments, null),
+                new PlanUsageDimension(sms, TrialPolicy.SmsDuringTrial),
+                new PlanUsageDimension(storageGb, null),
+                new PlanUsageDimension(locations, null),
+                IsTrial: true);
 
         return new PlanUsageSnapshot(
             plan.Name,
             new PlanUsageDimension(artists, plan.MaxArtists),
             new PlanUsageDimension(appointments, plan.MaxAppointmentsPerMonth),
-            new PlanUsageDimension(notifications, plan.MaxNotificationsPerMonth),
+            new PlanUsageDimension(sms, plan.MaxSmsPerMonth),
             new PlanUsageDimension(storageGb, plan.MaxStorageGb),
             new PlanUsageDimension(locations, plan.MaxLocations));
     }
@@ -152,10 +179,6 @@ public class PlanLimitService(
                 .Where(a => a.StudioId == studioId && a.DeletedAt == null && a.CreatedAt >= monthStart)
                 .CountAsync(ct),
 
-            QuotaType.NotificationsPerMonth => await db.NotificationLogs.IgnoreQueryFilters()
-                .Where(n => n.StudioId == studioId && n.DeletedAt == null && n.CreatedAt >= monthStart)
-                .CountAsync(ct),
-
             QuotaType.StorageBytes => await db.Studios
                 .Where(s => s.Id == studioId)
                 .Select(s => s.StorageUsageBytes)
@@ -185,7 +208,6 @@ public class PlanLimitService(
     {
         QuotaType.Artists => "artists",
         QuotaType.AppointmentsPerMonth => "appointments per month",
-        QuotaType.NotificationsPerMonth => "notifications per month",
         QuotaType.StorageBytes => "GB of storage",
         QuotaType.Locations => "locations",
         _ => "items"

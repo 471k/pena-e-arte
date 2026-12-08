@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -18,6 +18,7 @@ vi.mock("react-router-dom", async (importOriginal) => {
 const mockUseGetPublicArtistQuery  = vi.fn();
 const mockUseGetArtistReviewsQuery = vi.fn();
 const mockUseGetDesignCatalogQuery = vi.fn();
+const mockUseGetEurAllRateQuery    = vi.fn();
 
 vi.mock("@/features/public/publicApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/public/publicApi")>();
@@ -34,6 +35,7 @@ vi.mock("@/features/public/publicApi", async (importOriginal) => {
     useRecordArtistViewMutation:           () => [vi.fn(), { isLoading: false }],
     useGetArtistInstagramPostsQuery:       () => ({ data: [], isLoading: false }),
     useGetDesignCatalogQuery:              (...args: unknown[]) => mockUseGetDesignCatalogQuery(...args),
+    useGetEurAllRateQuery:                 (...args: unknown[]) => mockUseGetEurAllRateQuery(...args),
   };
 });
 
@@ -90,6 +92,7 @@ describe("ArtistPortfolioPage", () => {
     mockUseGetPublicArtistQuery.mockReturnValue({ data: ARTIST, isLoading: false, isError: false });
     mockUseGetArtistReviewsQuery.mockReturnValue({ data: { reviews: [], averageRating: null, reviewCount: 0 }, isLoading: false });
     mockUseGetDesignCatalogQuery.mockReturnValue({ data: [], isLoading: false });
+    mockUseGetEurAllRateQuery.mockReturnValue({ data: undefined, isLoading: false });
   });
 
   it("renders artist name", () => {
@@ -218,6 +221,34 @@ describe("ArtistPortfolioPage", () => {
     expect(screen.getByText(/€120\/hr/i)).toBeInTheDocument();
   });
 
+  it("shows the lek beside the hourly rate for an Albanian EUR studio, at the latest rate", () => {
+    mockUseGetPublicArtistQuery.mockReturnValue({
+      data: { ...ARTIST, countryCode: "AL" }, isLoading: false, isError: false,
+    });
+    mockUseGetEurAllRateQuery.mockReturnValue({
+      data: { rate: 90.74, rateDate: "2026-12-04", source: "BoA-Fix", isStale: false }, isLoading: false,
+    });
+    renderPage();
+    expect(screen.getByText(/€120 \(≈ ALL\s10,889\)\/hr/)).toBeInTheDocument();
+  });
+
+  // The page used to print "€120 (≈ ALL NaN)/hr" when the exchange-rate answer was not a usable rate.
+  it.each([
+    ["null",          null],
+    ["a zero rate",   { rate: 0, rateDate: "2026-12-04", source: "BoA-Fix", isStale: false }],
+    ["text",          { rate: "abc", rateDate: "2026-12-04", source: "BoA-Fix", isStale: false }],
+    ["an empty list", []],
+  ])("shows only the studio's own price when the exchange-rate answer is %s", (_label, data) => {
+    mockUseGetPublicArtistQuery.mockReturnValue({
+      data: { ...ARTIST, countryCode: "AL" }, isLoading: false, isError: false,
+    });
+    mockUseGetEurAllRateQuery.mockReturnValue({ data, isLoading: false });
+    renderPage();
+
+    expect(screen.getByText(/^€120\/hr$/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/NaN|≈|ALL\s/);
+  });
+
   it("does not render hourly rate when hourlyRate is null", () => {
     mockUseGetPublicArtistQuery.mockReturnValue({
       data: { ...ARTIST, hourlyRate: null },
@@ -278,6 +309,27 @@ describe("ArtistPortfolioPage", () => {
     mockUseGetPublicArtistQuery.mockReturnValue({ data: ownProfileArtist, isLoading: false, isError: false });
     renderPage();
     expect(screen.getByText(/profile.*% complete/i)).toBeInTheDocument();
+  });
+
+  it("an unlisted studio's artist page asks search engines not to list it, and tells only the artist why", () => {
+    mockUseGetPublicArtistQuery.mockReturnValue({ data: { ...ARTIST, listedOnDiscover: false }, isLoading: false, isError: false });
+    renderPage();
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
+    // A visitor is not told the studio chose to stay off Discover.
+    expect(screen.queryByText(/not listed on Discover/i)).not.toBeInTheDocument();
+    cleanup();
+
+    mockUseGetPublicArtistQuery.mockReturnValue({ data: { ...ARTIST, listedOnDiscover: false, isOwnProfile: true }, isLoading: false, isError: false });
+    renderPage();
+    expect(screen.getByRole("note")).toHaveTextContent(/Your studio is not listed on Discover/);
+    expect(screen.getByRole("note")).toHaveTextContent(/Your link still works/);
+  });
+
+  it("a listed studio's artist page carries no robots tag and no notice, own page included", () => {
+    mockUseGetPublicArtistQuery.mockReturnValue({ data: { ...ARTIST, listedOnDiscover: true, isOwnProfile: true }, isLoading: false, isError: false });
+    renderPage();
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+    expect(screen.queryByText(/not listed on Discover/i)).not.toBeInTheDocument();
   });
 
   it("hides profile strength nudge when isOwnProfile is false", () => {

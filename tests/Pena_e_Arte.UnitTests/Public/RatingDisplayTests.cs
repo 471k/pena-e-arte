@@ -32,11 +32,8 @@ public class RatingDisplayTests
     }
 
     // ── Guard: one rule, everywhere a rating average is shown ─────────────────────────────────────────
-    // Scoped to ratings on purpose. Math.Round on doubles with the default mode also appears on admin-facing
-    // numbers (GetPlanUsageReportQuery storage GB, GetPlatformStatsQuery percentages, PlanLimitService storage
-    // GB); those are the same class of issue and deliberately out of scope here. PlanLimitService's value is
-    // the odd one out: it goes into a PlanUsageSnapshot, which something may compare against a plan limit,
-    // so check that one for a decision path rather than assuming it is only displayed.
+    // Scoped to ratings on purpose. The same class of issue on the usage and growth figures (storage GB, MRR
+    // growth, trial conversion) has its own rule and guard since PB7: DisplayNumbers and DisplayNumbersTests.
     //
     // How much these scans carry: the first guard is the compiler. RatingDisplay.Average takes (int, int), so a
     // double mean cannot be handed to it, and any site that uses the helper refuses the mutation at build time.

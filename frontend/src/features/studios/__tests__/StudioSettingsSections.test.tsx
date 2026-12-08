@@ -28,6 +28,7 @@ vi.mock("@/features/studios/components/StudioHoursCard", async () => ({ StudioHo
 vi.mock("@/features/studios/components/StudioClosuresCard", async () => ({ StudioClosuresCard: (await import("./settingsCardStub")).makeCardStub("Closures") }));
 vi.mock("@/features/studios/components/StudioSocialLinksCard", async () => ({ StudioSocialLinksCard: (await import("./settingsCardStub")).makeCardStub("Social") }));
 vi.mock("@/features/studios/components/BrandingSettingsCard", async () => ({ BrandingSettingsCard: (await import("./settingsCardStub")).makeCardStub("Branding") }));
+vi.mock("@/features/studios/components/DiscoverListingCard", async () => ({ DiscoverListingCard: (await import("./settingsCardStub")).makeCardStub("Discover") }));
 vi.mock("@/features/studios/components/EmbedCodeCard", async () => ({ EmbedCodeCard: (await import("./settingsCardStub")).makeCardStub("Embed") }));
 vi.mock("@/features/studios/components/QrCodeSection", async () => ({ QrCodeSection: (await import("./settingsCardStub")).makeCardStub("Qr") }));
 vi.mock("@/features/studios/components/DeveloperSettingsCard", async () => ({ DeveloperSettingsCard: (await import("./settingsCardStub")).makeCardStub("Developer") }));
@@ -40,7 +41,7 @@ const EXPECTED: Record<string, string[]> = {
   profile:       ["Details", "Social"],
   hours:         ["Hours", "Closures"],
   money:         ["Currency", "Pok", "PayModel"],
-  booking:       ["Embed", "Branding", "Qr"],
+  booking:       ["Embed", "Branding", "Qr", "Discover"],
   notifications: ["NotificationPrefs"],
   integrations:  ["Developer", "Webhooks"],
   referrals:     ["Referral"],

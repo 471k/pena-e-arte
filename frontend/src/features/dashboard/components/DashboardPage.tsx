@@ -19,6 +19,7 @@ import type { AppointmentResponse } from "@/features/appointments/appointment.ty
 import type { ArtistResponse } from "@/features/artists/artistsApi";
 import { SetupChecklist } from "./SetupChecklist";
 import { OwnerExceptions } from "./OwnerExceptions";
+import { OwnerBookingCapCallout } from "@/features/billing/components/BookingCapCallout";
 import { OwnerExceptionKind } from "../dashboard.types";
 import { useStudioZone } from "@/features/studios/useStudioZone";
 import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
@@ -347,6 +348,8 @@ export function DashboardPage() {
 
       <main className="max-w-2xl mx-auto px-4 py-6 space-y-4">
         {sub && <SubscriptionBanner sub={sub} />}
+        {/* W4 (R8): over a capped plan's monthly bookings, the requests were kept; nudge to upgrade. */}
+        <OwnerBookingCapCallout />
         {/* Includes "Add your services" (C04): one source with the server, which replaced 6d's separate notice. */}
         <SetupChecklist />
 

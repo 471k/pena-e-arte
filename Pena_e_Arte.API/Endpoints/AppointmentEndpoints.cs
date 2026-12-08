@@ -1,4 +1,5 @@
 using MediatR;
+using Pena_e_Arte.Application.Appointments.ClientImages;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Appointments.Queries;
 using Pena_e_Arte.Application.Common;
@@ -32,6 +33,10 @@ public static class AppointmentEndpoints
         group.MapGet("{id:guid}/calendar.ics", GetIcs).RequireAuthorization("ClientAndAbove");
         // The client appointment page (DEC02): one of the caller's own appointments, 404 for anyone else's.
         group.MapGet("/mine/{id:guid}", GetMyAppointment).RequireAuthorization("ClientAndAbove");
+        // PB1: the client adds reference images to their own appointment after booking. Ownership is checked in
+        // the handlers (another client's appointment is a 404); the storage key is built by the server.
+        group.MapPost("/mine/{id:guid}/attachments/presign", GetMyAppointmentImageUploadUrl).RequireAuthorization("ClientAndAbove");
+        group.MapPost("/mine/{id:guid}/attachments", AddMyAppointmentImages).RequireAuthorization("ClientAndAbove");
         group.MapGet("{id:guid}/cancellation-preview", GetCancellationPreview).RequireAuthorization("ClientAndAbove");
         // E04b: whether this appointment can be moved at all, by the same rule the save applies.
         group.MapGet("{id:guid}/reschedule-preview", GetReschedulePreview).RequireAuthorization("ClientAndAbove");
@@ -90,6 +95,27 @@ public static class AppointmentEndpoints
         CancellationToken ct)
     {
         ClientAppointmentDetailResponse result = await mediator.Send(new GetMyAppointmentQuery(id), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetMyAppointmentImageUploadUrl(
+        Guid id,
+        PresignMyAppointmentImageRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PresignUploadResponse result = await mediator.Send(new GetMyAppointmentImageUploadUrlQuery(id, request), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> AddMyAppointmentImages(
+        Guid id,
+        AddMyAppointmentImagesRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        IReadOnlyList<AppointmentAttachmentResponse> result =
+            await mediator.Send(new AddMyAppointmentImagesCommand(id, request), ct);
         return Results.Ok(result);
     }
 

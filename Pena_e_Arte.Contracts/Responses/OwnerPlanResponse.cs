@@ -30,7 +30,19 @@ public record OwnerPlanResponse(
     string Currency,
     // W1 S2: in Pok mode, the POK prices in the studio's own currency (founding plans never listed); empty when
     // not provisioned or the currency doesn't qualify. Null in Stripe mode.
-    List<OwnerPokPriceResponse>? PokPrices = null);
+    List<OwnerPokPriceResponse>? PokPrices = null,
+    // W3 (D7): SMS per calendar month; null = unlimited, 0 = none.
+    int? MaxSmsPerMonth = null,
+    // W1 S5a: in Pok mode, the launch offer in the studio's own currency, null unless checkout charges it (the offer is
+    // open and this tier has an active offer plan in that currency). PokPrices stay the standard prices.
+    OwnerPokOfferResponse? PokOffer = null);
+
+/// <summary>
+/// W1 S5a: the launch offer on a plan, as the subscribe page shows it. <see cref="Prices"/> lists exactly the intervals
+/// with an active offer plan; the amounts are those plans' own prices (what checkout charges), never computed from
+/// <see cref="PercentOff"/>. <see cref="EndsAtUtc"/> is the instant the offer closes.
+/// </summary>
+public record OwnerPokOfferResponse(int PercentOff, DateTime EndsAtUtc, List<OwnerPokPriceResponse> Prices);
 
 /// <summary>
 /// A plan price as an owner sees it: no StripePriceId. <see cref="IsPurchasable"/> is true when the price is

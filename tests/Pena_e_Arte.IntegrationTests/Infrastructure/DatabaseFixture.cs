@@ -36,7 +36,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public AppDbContext CreateDbContext(CurrentTenantService tenant)
     {
         DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(ConnectionString)
             .Options;
 
         return new AppDbContext(options, tenant);

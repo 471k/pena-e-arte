@@ -27,6 +27,8 @@ import type {
   AdminCancellationQuoteResponse,
   CancelSubscriptionArgs,
   FailedSubscriptionRefundsResponse,
+  RefundTab,
+  SubscriptionRefundsResponse,
   PokResyncResponse,
 } from "./platform.types";
 import type { SubscriptionResponse } from "@/features/billing/billing.types";
@@ -34,7 +36,7 @@ import type { SubscriptionResponse } from "@/features/billing/billing.types";
 export const platformApi = createApi({
   reducerPath: "platformApi",
   baseQuery,
-  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "PlatformStudioOptions", "AdminStudioList"],
+  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "Refunds", "PlatformStudioOptions", "AdminStudioList"],
   endpoints: (builder) => ({
     getPlatformStats: builder.query<PlatformStatsResponse, void>({
       query: () => "platform/stats",
@@ -178,7 +180,7 @@ export const platformApi = createApi({
         },
       }),
       invalidatesTags: (_result, _err, { studioId }) => [
-        "PlatformSubscription", "PlatformStats", "FailedRefunds",
+        "PlatformSubscription", "PlatformStats", "FailedRefunds", "Refunds",
         { type: "AdminStudioSummary", id: studioId }, { type: "CancellationQuote", id: studioId },
       ],
     }),
@@ -186,6 +188,16 @@ export const platformApi = createApi({
     getFailedRefunds: builder.query<FailedSubscriptionRefundsResponse, void>({
       query: () => "platform/refunds/failed",
       providesTags: ["FailedRefunds"],
+    }),
+    // W1 S4b: refunds owed by bank transfer (ToPay) and paid in the last 90 days (Paid).
+    getRefunds: builder.query<SubscriptionRefundsResponse, RefundTab>({
+      query: (tab) => `platform/refunds?tab=${tab}`,
+      providesTags: (_result, _err, tab) => [{ type: "Refunds", id: tab }],
+    }),
+    // W1 S4b: record that an owed refund was paid by bank transfer (audited). The reference is the transfer's own.
+    markRefundPaid: builder.mutation<void, { refundId: string; reference: string }>({
+      query: ({ refundId, reference }) => ({ url: `platform/refunds/${refundId}/mark-paid`, method: "POST", body: { reference } }),
+      invalidatesTags: ["Refunds", "PlatformStats", "AdminStudioSummary"],
     }),
     // W1 S3: read the studio's POK subscription from POK and apply POK's state now (audited).
     resyncPokSubscription: builder.mutation<PokResyncResponse, { studioId: string }>({
@@ -274,6 +286,8 @@ export const {
   useCancelSubscriptionMutation,
   useGetCancellationQuoteQuery,
   useGetFailedRefundsQuery,
+  useGetRefundsQuery,
+  useMarkRefundPaidMutation,
   useSetDunningExclusionMutation,
   useResyncPokSubscriptionMutation,
   useGetPlanUsageReportQuery,

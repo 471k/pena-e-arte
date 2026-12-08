@@ -23,6 +23,10 @@ public sealed class PokEventBody
     /// <summary><c>data.initiatedBy</c> on cancellation_scheduled and terminated: "merchant" or "customer".</summary>
     public string? InitiatedBy { get; private init; }
 
+    /// <summary><c>data.nextRetryAt</c> on subscription.dunning.retry_scheduled (W1 S4, S4-8): when POK tries the card
+    /// again, UTC.</summary>
+    public DateTime? NextRetryAt { get; private init; }
+
     public static PokEventBody Parse(string? rawBody)
     {
         if (string.IsNullOrWhiteSpace(rawBody))
@@ -50,6 +54,7 @@ public sealed class PokEventBody
                     : null,
                 CurrentPeriodStart = subscription.ValueKind == JsonValueKind.Object ? Date(subscription, "currentPeriodStart") : null,
                 InitiatedBy = String(data, "initiatedBy"),
+                NextRetryAt = Date(data, "nextRetryAt"),
             };
         }
         catch (JsonException)

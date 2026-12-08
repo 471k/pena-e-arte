@@ -28,6 +28,7 @@ import { UnsavedChangesGuard } from "@/shared/components/UnsavedChangesGuard";
 import { extraErrorItem, rhfErrorItems } from "@/shared/utils/formErrorItems";
 import { StudioDateTimeNote } from "@/shared/components/StudioDateTimeNote";
 import { useCategorizedImageUpload } from "@/shared/hooks/useCategorizedImageUpload";
+import { UPLOAD_SIZE_HINT } from "@/shared/uploads/uploadLimits";
 import { useDebouncedSlotCheckArgs } from "@/shared/hooks/useDebouncedSlotCheckArgs";
 import {
   useGetPublicBookingArtistsQuery,
@@ -59,7 +60,8 @@ import { claimHandoffDefaults, claimHandoffScheduledAt, type WaitlistClaimHandof
 import { WaitlistClaimNotice } from "@/features/waitlist/components/WaitlistClaimNotice";
 
 const VALID_DURATIONS = [30, 45, 60, 90, 120, 180, 240, 300, 360, 480] as const;
-// Mirrors GetPresignedGuestUploadUrlValidator's accepted content types.
+// Mirrors GetPresignedGuestUploadUrlValidator's accepted content types. The size limit it also checks is
+// UPLOAD_SIZE_HINT's (shared/uploads/uploadLimits.ts).
 const MAX_IMAGES = 6;
 
 const DURATION_OPTIONS: { value: number; label: string }[] = [
@@ -118,7 +120,7 @@ function useGuestPresignUpload() {
   return function buildUpload(slug: string, category: "area" | "reference") {
     return async (file: File) => {
       try {
-        const result = await presign({ slug, contentType: file.type, category }).unwrap();
+        const result = await presign({ slug, contentType: file.type, category, sizeBytes: file.size }).unwrap();
         const putResp = await fetch(result.uploadUrl, {
           method:  "PUT",
           body:    file,
@@ -661,7 +663,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
         category={AppointmentAttachmentCategory.AreaPhoto}
         label="Area photo"
         purpose="So your artist can see the skin, the size and the placement before your session."
-        helperText={`Click to add a photo of the area — JPEG, PNG, or WebP (up to ${MAX_IMAGES})`}
+        helperText={`Click to add a photo of the area — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_IMAGES})`}
         required
         max={MAX_IMAGES}
         images={areaPhotos.images}
@@ -675,7 +677,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
         category={AppointmentAttachmentCategory.Reference}
         label="Reference images"
         purpose="The style or idea you have in mind, so your artist can plan the design."
-        helperText={`Click to add photos — JPEG, PNG, or WebP (up to ${MAX_IMAGES})`}
+        helperText={`Click to add photos — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_IMAGES})`}
         required
         max={MAX_IMAGES}
         images={referenceImages.images}
@@ -809,8 +811,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
       )}
       <Button
         type="submit"
-        className="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium
-                   disabled:bg-violet-600/50"
+        className="w-full font-medium"
         disabled={submitting || slotStatus?.available === false || anyImageUploading}
       >
         {submitting ? (

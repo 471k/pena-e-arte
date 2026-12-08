@@ -119,7 +119,7 @@ public class OneConnectionPerHandlerIntegrationTests(DatabaseFixture fixture)
     private AppDbContext CreateCountingContext(OpenCounter counter)
     {
         DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(fixture.ConnectionString)
             .AddInterceptors(counter)
             .Options;
         return new AppDbContext(options, new CurrentTenantService());

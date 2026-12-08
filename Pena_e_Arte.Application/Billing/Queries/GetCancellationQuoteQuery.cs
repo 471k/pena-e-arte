@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Contracts.Responses;
@@ -16,11 +17,36 @@ namespace Pena_e_Arte.Application.Billing.Queries;
 /// (their cancellation policy is "no refund" by design, not an edge case of the formula).</summary>
 public record GetCancellationQuoteQuery : IRequest<CancellationQuoteResponse>;
 
-public class GetCancellationQuoteHandler(IAppDbContext db, ICurrentTenant tenant)
+public class GetCancellationQuoteHandler(
+    IAppDbContext db, ICurrentTenant tenant, IPokSubscriptionClient pok, TimeProvider clock, IFirstMonthRefund firstMonth)
     : IRequestHandler<GetCancellationQuoteQuery, CancellationQuoteResponse>
 {
     public async Task<CancellationQuoteResponse> Handle(GetCancellationQuoteQuery query, CancellationToken ct)
     {
+        // W1 S4a/S4b: a POK card plan. Monthly: no refund, the plan runs to POK's period end. Yearly: ends now, with the
+        // formula refund owed by bank transfer; 409 when that refund can't be worked out (the cancel refuses the same way,
+        // so the dialog never offers a cancel the server would refuse).
+        PokBilledSubscription billed = await PokBilledSubscription.LoadAsync(db, tenant.StudioId, ct);
+        if (billed.BilledOnPok)
+        {
+            // W1 S4d (dormant): the first paid period comes back in full, and the plan ends now.
+            if (firstMonth.Enabled && !billed.Subscription.CancelAtPeriodEnd
+                && await CancellationQuotes.FirstMonthChargeAsync(db, billed.Subscription.StudioId, ct) is { } first
+                && first.SubscriptionId == billed.Subscription.Id)
+            {
+                return CancellationQuotes.BuildPokFirstMonth(
+                    billed.Subscription.BillingInterval, first, clock.GetUtcNow().UtcDateTime).Response;
+            }
+
+            if (billed.Subscription.BillingInterval == BillingInterval.Yearly)
+            {
+                SubscriptionInvoicePayment? charge = await CancellationQuotes.LatestPokChargeAsync(db, billed.Subscription.Id, ct);
+                return (CancellationQuotes.BuildPokYearly(charge, clock.GetUtcNow().UtcDateTime)
+                        ?? throw new ConflictException(PokBilledSubscription.RefundCannotBeWorkedOut)).Response;
+            }
+            return CancellationQuotes.BuildPokMonthly(await PokAccessEndAsync(billed, ct)).Response;
+        }
+
         Subscription subscription = await db.Subscriptions
             .FirstOrDefaultAsync(s => s.StudioId == tenant.StudioId, ct)
             ?? throw new NotFoundException(nameof(Subscription), tenant.StudioId);
@@ -30,5 +56,24 @@ public class GetCancellationQuoteHandler(IAppDbContext db, ICurrentTenant tenant
         // cash-billed subscriptions report a zero-refund quote: A3, no refund formula.
         SubscriptionInvoicePayment? invoice = await CancellationQuotes.LatestInvoiceAsync(db, subscription, ct);
         return CancellationQuotes.Build(subscription, invoice, DateTime.UtcNow).Response;
+    }
+
+    /// <summary>The stored period end, which every renewal moves forward. If it has already passed (a renewal that is
+    /// past due, or a missed event), POK's own answer is read instead; when POK can't be reached, the stored date stands
+    /// (the quote's access end is information, not part of what the cancel compares).</summary>
+    private async Task<DateTime> PokAccessEndAsync(PokBilledSubscription billed, CancellationToken ct)
+    {
+        DateTime stored = billed.Subscription.CurrentPeriodEnd;
+        if (stored > clock.GetUtcNow().UtcDateTime)
+            return stored;
+        try
+        {
+            PokSubscriptionInfo? info = await pok.GetSubscriptionAsync(billed.Merchant, billed.PokSubscriptionId, ct);
+            return info?.CurrentPeriodEnd ?? stored;
+        }
+        catch (ServiceUnavailableException)
+        {
+            return stored;
+        }
     }
 }

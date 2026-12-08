@@ -46,6 +46,9 @@ public static class PlatformEndpoints
         group.MapPatch("subscriptions/{studioId:guid}/cancel", CancelSubscription);
         group.MapGet("studios/{studioId:guid}/subscription/cancel-quote", GetCancellationQuote);
         group.MapGet("refunds/failed", GetFailedRefunds);
+        // W1 S4b: refunds owed by bank transfer ("ToPay") and paid in the last 90 days ("Paid"); mark one paid.
+        group.MapGet("refunds", GetRefunds);
+        group.MapPost("refunds/{refundId:guid}/mark-paid", MarkRefundPaid);
         group.MapGet("referral-codes", GetReferralCodes);
         group.MapPatch("referral-codes/{id:guid}/deactivate", DeactivateReferralCode);
         group.MapPost("studios/{studioId:guid}/referral-codes", GenerateReferralCodeForStudio);
@@ -53,6 +56,7 @@ public static class PlatformEndpoints
         group.MapDelete("referral-codes/{id:guid}", DeleteReferralCode);
         group.MapGet("reports/industry", GetIndustryReports);
         group.MapPost("reports/industry/trigger", TriggerIndustryReport);
+        group.MapPost("reports/owner-monthly/{month}/rerun", RerunOwnerMonthlyReports);
         group.MapGet("plan-usage-report", GetPlanUsageReport);
         group.MapGet("help-search-insights", GetHelpSearchInsights);
         group.MapGet("audit-log", GetAuditLog);
@@ -263,6 +267,26 @@ public static class PlatformEndpoints
         return Results.Ok(result);
     }
 
+    private static async Task<IResult> GetRefunds(
+        string? tab,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        SubscriptionRefundsResponse result = await mediator.Send(
+            new GetSubscriptionRefundsQuery(tab ?? GetSubscriptionRefundsQuery.ToPay), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> MarkRefundPaid(
+        Guid refundId,
+        MarkRefundPaidRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        await mediator.Send(new MarkRefundPaidCommand(refundId, request.Reference ?? string.Empty), ct);
+        return Results.NoContent();
+    }
+
     private static async Task<IResult> GetFailedRefunds(
         ISender mediator,
         CancellationToken ct)
@@ -306,6 +330,16 @@ public static class PlatformEndpoints
     {
         IReadOnlyList<IndustryReportSummaryResponse> result =
             await mediator.Send(new GetIndustryReportsQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    // W6: recompute one ended month's owner summaries (yyyy-MM), overwriting; audited, never emails.
+    private static async Task<IResult> RerunOwnerMonthlyReports(
+        string month,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        OwnerMonthlyRerunResponse result = await mediator.Send(new RerunOwnerMonthlyReportsCommand(month), ct);
         return Results.Ok(result);
     }
 

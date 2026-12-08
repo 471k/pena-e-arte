@@ -54,7 +54,8 @@ public class GetPresignedGuestUploadUrlHandler(IAppDbContext db, IR2Service r2, 
         string objectKey = $"appointments/guest-pending/{studio.Id}/{category}/{Guid.NewGuid():N}.{extension}";
 
         (string uploadUrl, string publicUrl) =
-            await r2.GeneratePresignedUploadUrlAsync(objectKey, query.Request.ContentType, ct);
+            await r2.GeneratePresignedUploadUrlAsync(
+                objectKey, query.Request.ContentType, query.Request.SizeBytes, ct);
         return new PresignUploadResponse(uploadUrl, publicUrl);
     }
 }

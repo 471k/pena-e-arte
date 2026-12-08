@@ -37,8 +37,12 @@ spec:
               mountPath: /vault/config
             - name: data
               mountPath: /vault/data
-          # No readinessProbe override — Vault's own default behavior (sealed = not ready)
-          # is the correct signal here. Do not mark this pod ready before it's unsealed.
+          # sealedcode=200 and uninitcode=200: a SEALED (or uninitialised) Vault reports READY, so
+          # `kubectl get pods` shows 1/1 Running while every secret read fails. Deliberate for now:
+          # sealed = not ready would hold every rollout on a manual unseal and drop the Service
+          # endpoint; that trade-off is a separate decision (TD11-probe, 6 Dec 2026 run report §16).
+          # Seal state is watched by the "vault-unavailable" Grafana alert instead (runbook: "After
+          # every Vault pod restart"). Check `vault status`, never this probe, during an incident.
           readinessProbe:
             httpGet:
               path: /v1/sys/health?standbyok=true&sealedcode=200&uninitcode=200

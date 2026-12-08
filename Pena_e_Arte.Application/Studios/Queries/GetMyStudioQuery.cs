@@ -30,6 +30,8 @@ public class GetMyStudioHandler(IAppDbContext db, ICurrentTenant tenant)
             ? await db.PokSubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == pokPlanId, ct)
             : null;
 
+        bool keepsAccess = studio.Subscription is { } subscription
+            && PokSubscriptionStates.KeepsAccessWhenPastDue(subscription, pokPlan);
         return new StudioResponse(
             studio.Id, studio.Name, studio.Slug, studio.City,
             studio.Latitude, studio.Longitude,
@@ -43,7 +45,8 @@ public class GetMyStudioHandler(IAppDbContext db, ICurrentTenant tenant)
             AddressLine1: studio.AddressLine1, AddressLine2: studio.AddressLine2, PostalCode: studio.PostalCode,
             CountryCode: studio.CountryCode, Currency: studio.Currency, CurrencyLocked: currencyLocked,
             // Same rule as SubscriptionAccessService's KeepsAccessWhenPastDue (the middleware's pass-through).
-            PastDueKeepsAccess: studio.Subscription is { } subscription
-                && PokSubscriptionStates.KeepsAccessWhenPastDue(subscription, pokPlan));
+            PastDueKeepsAccess: keepsAccess,
+            PokNextRetryAt: keepsAccess ? studio.Subscription!.PokNextRetryAt : null,
+            ListedOnDiscover: studio.ListedOnDiscover);
     }
 }

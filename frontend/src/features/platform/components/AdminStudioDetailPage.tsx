@@ -40,7 +40,7 @@ import { SUPPORT_VIEW_HOME } from "@/shared/hooks/useSupportView";
 import { ReferralCodeRow } from "./PlatformReferralPage";
 import { ActivationReceiptNotice, CashActivationForm, type ActivationReceipt } from "./CashActivationForm";
 import { ActionReceiptNotice } from "./ActionReceipt";
-import { AUDIT_ACTIONS, receiptFromState, useActionReceipt } from "./receipts";
+import { AUDIT_ACTIONS, receiptFromState, suspendedSummary, useActionReceipt } from "./receipts";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
@@ -158,10 +158,13 @@ export function AdminStudioDetailPage() {
   async function executePlatform() {
     if (!studioId) return;
     try {
-      if (confirmPlatform === "suspend")   await suspend(studioId).unwrap();
-      if (confirmPlatform === "unsuspend") await unsuspend(studioId).unwrap();
       const name = studio?.name ?? "The studio";
-      if (confirmPlatform === "suspend") actionReceipt.show(`${name} is suspended.`, AUDIT_ACTIONS.studioSuspended, studioId);
+      if (confirmPlatform === "suspend") {
+        // An empty body (a server from before W1 S4a, mid-deploy) reads as "nothing pending".
+        const suspended = await suspend(studioId).unwrap();
+        actionReceipt.show(suspendedSummary(name, suspended?.pokCancelPending === true), AUDIT_ACTIONS.studioSuspended, studioId);
+      }
+      if (confirmPlatform === "unsuspend") await unsuspend(studioId).unwrap();
       if (confirmPlatform === "unsuspend") actionReceipt.show(`${name} is reinstated.`, AUDIT_ACTIONS.studioUnsuspended, studioId);
     } catch (err) {
       toast.error(extractErrorMessage(err, confirmPlatform === "suspend" ? "Failed to suspend studio" : "Failed to reinstate studio"));
@@ -291,6 +294,10 @@ export function AdminStudioDetailPage() {
                   <div>
                     <span className="text-muted-foreground">Platform branding</span>
                     <p>{studio.showPlatformBranding ? "Shown" : "Hidden"}</p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Discover listing</span>
+                    <p>{studio.listedOnDiscover === false ? "Off (direct link only)" : "Listed"}</p>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Plan</span>
@@ -564,6 +571,8 @@ export function AdminStudioDetailPage() {
                       {confirmPlatform === "suspend" && (
                         <p className="text-xs text-muted-foreground">
                           This immediately hides the studio from Discover and blocks all owner and artist logins.
+                          If it pays by card through POK, its card plan is cancelled now, with no refund; after it's
+                          reactivated, it's on the Free plan and subscribes again.
                         </p>
                       )}
                       <div className="flex items-center gap-2 mt-0.5">

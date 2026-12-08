@@ -329,4 +329,41 @@ public class MrrRulesTests
 
         MrrRules.MonthlyEquivalent(sub).Should().Be(79m);
     }
+
+    /// <summary>W5: a cash/transfer plan the owner cancelled stays Active with CancelAtPeriodEnd until its period end:
+    /// it still counts in headline MRR and in scheduled churn. At the end the sweep moves it to Free (billed 0), so it
+    /// counts nothing after.</summary>
+    [Fact]
+    public void W5_CancelledCashPlan_CountsUntilItsPeriodEnd_AndNothingAfterTheMoveToFree()
+    {
+        Plan plan = PremiumPlan();
+        Subscription sub = new()
+        {
+            PlanId = plan.Id,
+            Plan = plan,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            CancelAtPeriodEnd = true,
+            StripeSubscriptionId = null,
+            BilledUnitAmount = 79m,
+            BilledQuantity = 1,
+            BilledCurrency = MrrRules.PlatformCurrency,
+            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            CurrentPeriodEnd = Now.AddDays(10),
+        };
+        SubscriptionRevenueInput input = new(sub, new DateTime(2026, 1, 15, 0, 0, 0, DateTimeKind.Utc), null, true, null);
+
+        MrrRules.MrrAt([input], Now, Now).Should().Be(79m);
+        MrrRules.ScheduledChurnMrr([input]).Should().Be(79m);
+        MrrRules.PayingStudios([input]).Should().Be(1);
+
+        Plan free = new() { Name = "Free" };
+        DateTime periodEnd = Now.AddDays(10);
+        Pena_e_Arte.Application.Billing.FreePlanState.Apply(sub, free.Id, periodEnd, pokSubscriptionEnded: false);
+        sub.Plan = free;
+
+        MrrRules.MrrAt([input], periodEnd, periodEnd).Should().Be(0m);
+        MrrRules.ScheduledChurnMrr([input]).Should().Be(0m);
+        MrrRules.PayingStudios([input]).Should().Be(0);
+    }
 }

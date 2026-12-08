@@ -117,6 +117,20 @@ public class CreatePlanHandlerTests
         result.AllowApiAccess.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(50)]
+    [InlineData(null)]
+    public async Task Handle_MaxSmsPerMonth_PersistsAndReturnsIt(int? sms)
+    {
+        PlanResponse result = await CreateSut().Handle(
+            new CreatePlanCommand(new CreatePlanRequest(
+                "Sms", 17, [new PlanPriceRequest("Monthly", 49m)], MaxSmsPerMonth: sms)), default);
+
+        result.MaxSmsPerMonth.Should().Be(sms);
+        _db.Plans.Single(p => p.Id == result.Id).MaxSmsPerMonth.Should().Be(sms);
+    }
+
     [Fact]
     public async Task Handle_NoLimitFields_ReturnsNullMeaningUnlimited()
     {

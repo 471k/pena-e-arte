@@ -1,7 +1,7 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import { studiosApi } from "@/features/studios/studiosApi";
-import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
+import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlanChangeQuoteResponse, PokPlanChangeResponse, ChangePokPlanRequest, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
 
 export interface PlanPriceRequest {
   interval:       string;
@@ -16,7 +16,10 @@ export interface CreatePlanRequest {
   prices:                   PlanPriceRequest[];
   maxArtists?:              number | null;
   maxAppointmentsPerMonth?: number | null;
+  /** Retired in W3: not enforced; the admin editor no longer sends it. */
   maxNotificationsPerMonth?: number | null;
+  /** W3: SMS per calendar month; null = unlimited, 0 = none. */
+  maxSmsPerMonth?:          number | null;
   maxStorageGb?:            number | null;
   maxLocations?:            number | null;
   allowApiAccess?:          boolean;
@@ -32,7 +35,10 @@ export interface UpdatePlanRequest {
   allowBrandingRemoval:     boolean;
   maxArtists?:              number | null;
   maxAppointmentsPerMonth?: number | null;
+  /** Retired in W3: not enforced; the admin editor no longer sends it. */
   maxNotificationsPerMonth?: number | null;
+  /** W3: SMS per calendar month; null = unlimited, 0 = none. */
+  maxSmsPerMonth?:          number | null;
   maxStorageGb?:            number | null;
   maxLocations?:            number | null;
   allowApiAccess?:          boolean;
@@ -121,6 +127,20 @@ export const billingApi = createApi({
         }
       },
     }),
+    // W1 S4c: the quote for changing the POK card plan (never cached: the refund moves with the clock), then the change
+    // with that quote echoed. An upgrade answers POK's checkout page and changes nothing until it's paid; a downgrade
+    // is scheduled on POK at once, so the subscription is re-read.
+    getPokPlanChangeQuote: builder.query<PokPlanChangeQuoteResponse, { planId: string; billingInterval: "Monthly" | "Yearly" }>({
+      query: ({ planId, billingInterval }) => ({
+        url: "billing/subscription/pok-change/quote",
+        params: { planId, billingInterval },
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    changePokPlan: builder.mutation<PokPlanChangeResponse, ChangePokPlanRequest>({
+      query: (body) => ({ url: "billing/subscription/pok-change", method: "POST", body }),
+      invalidatesTags: (result) => (result?.kind === "Downgrade" ? ["Subscription"] : []),
+    }),
     // W1 S3: POK's own page to change the card (the client never builds the URL). No tag: nothing changes until POK
     // confirms, and the Billing page refetches when the owner comes back.
     startPokCardUpdate: builder.mutation<PokCardUpdateResponse, void>({
@@ -190,6 +210,8 @@ export const {
   useCreatePokCheckoutMutation,
   useStartPokCardUpdateMutation,
   useRetryPokPaymentMutation,
+  useGetPokPlanChangeQuoteQuery,
+  useChangePokPlanMutation,
   useFinalizePokCheckoutQuery,
   useGetPokPlansQuery,
   useProvisionPokPlansMutation,

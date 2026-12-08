@@ -5,7 +5,7 @@ namespace Pena_e_Arte.Infrastructure.Services;
 internal sealed class NullR2Service : IR2Service
 {
     public Task<(string UploadUrl, string PublicUrl)> GeneratePresignedUploadUrlAsync(
-        string objectKey, string contentType, CancellationToken ct)
+        string objectKey, string contentType, long? sizeBytes, CancellationToken ct)
         => throw new InvalidOperationException("Cloudflare R2 is not configured.");
 
     public Task<string> GeneratePresignedReadUrlAsync(string fileUrl, CancellationToken ct)

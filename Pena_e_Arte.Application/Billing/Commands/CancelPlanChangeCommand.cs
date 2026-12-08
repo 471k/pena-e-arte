@@ -28,6 +28,12 @@ public class CancelPlanChangeHandler(
         if (subscription.PendingPlanId is null)
             throw new BusinessRuleViolationException("There is no pending plan change to cancel.");
 
+        // W1 S4c: a POK downgrade is a cancel at the period end, and POK can't undo it; clearing the pending plan here
+        // would only lose the plan the owner chose. (Once the plan has ended, the pending plan can be dropped.)
+        if (subscription.PokSubscriptionId is not null && subscription.CancelAtPeriodEnd)
+            throw new ConflictException(
+                $"POK can't undo a scheduled plan change: your current plan ends on {subscription.CurrentPeriodEnd:d MMM yyyy}. You can choose any plan from that date.");
+
         if (subscription.StripeSubscriptionId is not null)
             await billing.CancelScheduledPriceChangeAsync(subscription.StripeSubscriptionId, ct);
 

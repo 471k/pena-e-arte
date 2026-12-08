@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -15,6 +16,7 @@ public class SendAftercareNotificationHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     INotificationPreferenceService prefs,
+    ISmsAllowance smsAllowance,
     ILogger<SendAftercareNotificationHandler> logger)
     : IRequestHandler<SendAftercareNotificationCommand>
 {
@@ -58,9 +60,9 @@ public class SendAftercareNotificationHandler(
         bool emailEnabled = await prefs.IsEnabledAsync(
             studio.Id, NotificationType.Aftercare, NotificationChannel.Email, ct);
 
+        string subject = $"Tattoo aftercare instructions — {studio.Name}";
         if (emailEnabled)
         {
-            string subject = $"Tattoo aftercare instructions — {studio.Name}";
             bool emailSent = true;
             try
             {
@@ -82,7 +84,10 @@ public class SendAftercareNotificationHandler(
         bool smsEnabled = await prefs.IsEnabledAsync(
             studio.Id, NotificationType.Aftercare, NotificationChannel.Sms, ct);
 
-        if (smsEnabled && appointment.Client.Phone is not null)
+        if (smsEnabled && appointment.Client.Phone is not null
+            && await smsAllowance.CheckOrFallBackAsync(new SmsFallback(
+                studio.Id, "Aftercare", AlreadyEmailed: emailEnabled, appointment.Client.Email, subject, body,
+                appointment.ClientId, NotificationRecipientType.Client, appointment.Id), ct))
         {
             bool smsSent = true;
             try
@@ -102,6 +107,7 @@ public class SendAftercareNotificationHandler(
         // both were off), exactly as before. Whether each message actually went out is the log rows above.
         appointment.AftercareSentAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await smsAllowance.InvalidateSmsUsageAsync(studio.Id, ct);
     }
 
     // E04b (A08): one row per attempted channel, linked to the appointment, the way the other client

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.BookingDrafts.Queries;
 using Pena_e_Arte.Application.Public.Commands;
 using Pena_e_Arte.Contracts.Requests;
@@ -58,7 +59,7 @@ public class GuestCollisionDraftTests
     private CreateGuestAppointmentHandler Sut() => new(
         _db, _tenant, _identity, Substitute.For<ISlotLocker>(), Substitute.For<IJobScheduler>(),
         Substitute.For<IRealtimeNotifier>(), Substitute.For<MediatR.ISender>(), Substitute.For<IPlanLimitService>(),
-        _emailRenderer, _notifications, _appSettings, _tokens, _time, _logger, Substitute.For<IPaymentProvider>());
+        _emailRenderer, _notifications, _appSettings, _tokens, _time, _logger, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
 
     private static CreateGuestAppointmentRequest Request(string? safetyNotes = "Allergic to latex") => new(
         "Jamie", "Guest", Email, "+355691234567", MarketingOptIn: false,

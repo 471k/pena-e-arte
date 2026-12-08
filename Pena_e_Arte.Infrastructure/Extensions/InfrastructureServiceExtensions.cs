@@ -185,6 +185,7 @@ public static class InfrastructureServiceExtensions
 
         services.Configure<RetentionOptions>(configuration.GetSection(RetentionOptions.Section));
         services.AddTransient<RetentionPurgeJob>();
+        services.AddTransient<UserSessionCleanupJob>();
         services.AddTransient<GuestPendingUploadCleanupJob>();
         services.AddTransient<BookingDraftExpiryJob>();
         services.AddTransient<StoredObjectReferenceReader>();
@@ -210,6 +211,7 @@ public static class InfrastructureServiceExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentTenant, CurrentTenantService>();
         services.AddScoped<ICurrentUser, CurrentUserService>();
+        services.AddScoped<IRequestSessionContext, RequestSessionContext>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IRealtimeNotifier, RealtimeNotifier>();
         services.AddScoped<IJobScheduler, JobScheduler>();
@@ -230,8 +232,18 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IPokSubscriptionClient, PokSubscriptionClient>();
         // W1 S3: the one apply method (POK state -> Subscription row), used by the event job, reconciliation, retry, re-sync.
         services.AddScoped<Application.Billing.PokSubscriptions.PokSubscriptionSync>();
+        // W1 S4a: POK-first cancel (owner, admin, suspension), applied through the sync above.
+        services.AddScoped<Application.Billing.PokSubscriptions.PokCancellation>();
+        services.AddScoped<Application.Billing.PokSubscriptions.PokUpgradeCompletion>();
+        // W6: the owner monthly summary (job on the 1st, admin re-run).
+        services.AddScoped<Application.Reports.OwnerMonthly.OwnerMonthlyReportGenerator>();
+        services.AddScoped<Application.Appointments.Readiness.ReadinessReminderSender>();
         services.Configure<BillingOptions>(configuration.GetSection(BillingOptions.Section));
         services.AddSingleton<IBillingProviderSettings, BillingProviderSettings>();
+        // W1 S5a: the launch offer, off unless LaunchOffer:EndsAtUtc is set (runbook step 7.4, Phi's go).
+        services.AddLaunchOffer(configuration);
+        // W1 S4d: the first-month refund, off unless Billing:FirstMonthRefund:Enabled (after Terms L12, Phi's go).
+        services.AddFirstMonthRefund(configuration);
         services.AddScoped<IStripeBillingService, StripeBillingService>();
         services.AddScoped<IStripeDiscountService, StripeDiscountService>();
         services.AddScoped<IReferralRewardService, ReferralRewardService>();
@@ -244,6 +256,8 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<INotificationPreferenceService, NotificationPreferenceService>();
         services.AddScoped<ISubscriptionAccessService, SubscriptionAccessService>();
         services.AddScoped<IPlanLimitService, PlanLimitService>();
+        services.AddScoped<Pena_e_Arte.Application.Notifications.ISmsAllowance, SmsAllowance>();
+        services.AddScoped<Pena_e_Arte.Application.Appointments.IBookingCapNotifier, BookingCapNotifier>();
         services.AddScoped<IManualReminderQuotaService, ManualReminderQuotaService>();
         services.AddSingleton<IEmailRenderer, EmailRenderer>();
         services.AddSingleton<IAppSettings, AppSettings>();

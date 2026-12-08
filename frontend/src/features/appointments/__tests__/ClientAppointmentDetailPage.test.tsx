@@ -72,14 +72,15 @@ function item(key: AppointmentReadinessItem["key"], satisfied: boolean, extra: P
     DepositPaid:    ["Deposit", "Pay your deposit", null],
     IntakeForm:     ["Intake form", "Fill in the intake form", "/forms/intake/new?appointmentId=appt-001"],
     ConsentForm:    ["Consent form", "Sign the consent form", "/forms/consent/new?appointmentId=appt-001"],
-    ReferenceImage: ["Reference image", "Share a reference image", null],
+    // PB1: added from this page's own "Add reference images" block.
+    ReferenceImage: ["Reference image", "Add a reference image", "/my-appointments/appt-001#reference-images"],
   };
   const [label, actionLabel, destination] = labels[key];
-  const available = !satisfied && key !== "ReferenceImage";
+  const available = !satisfied;
   return {
     key, label, actionLabel, required: true, satisfied, available,
     destination: available ? destination : null,
-    note: key === "ReferenceImage" && !satisfied ? "Reference images are added when you book." : null,
+    note: null,
     ...extra,
   };
 }
@@ -328,10 +329,56 @@ describe("ClientAppointmentDetailPage — progressive disclosure", () => {
     const todo = screen.getByRole("list", { name: "Still to do" });
     expect(within(todo).queryByText("Fill in the intake form")).not.toBeInTheDocument();
     expect(within(todo).getByRole("link", { name: "Sign the consent form" })).toBeInTheDocument();
-    // Not actionable in the app: listed with its note, never as a link.
-    expect(within(todo).getByText("Share a reference image")).toBeInTheDocument();
-    expect(within(todo).queryByRole("link", { name: "Share a reference image" })).not.toBeInTheDocument();
-    expect(within(todo).getByText(/added when you book/i)).toBeInTheDocument();
+    // PB1: a reference image is added on this page, so the checklist links to that block.
+    expect(within(todo).getByRole("link", { name: "Add a reference image" }))
+      .toHaveAttribute("href", "/my-appointments/appt-001#reference-images");
+  });
+
+  it("PB1: the checklist's reference-image link lands on the add-images block and focuses its picker", async () => {
+    server.use(detailReturns(detail({}, [item("IntakeForm", false), item("ReferenceImage", false)])));
+    renderPage();
+    await loaded();
+    const picker = screen.getByRole("button", { name: /Add reference images/ });
+    expect(picker).not.toHaveFocus();
+
+    await userEvent.click(screen.getByRole("link", { name: "Add a reference image" }));
+
+    expect(picker).toHaveFocus();
+    expect(picker.closest("#reference-images")).not.toBeNull();
+  });
+
+  it("PB1: arriving from the reminder email's link (the fragment) focuses the picker", async () => {
+    renderPage("appt-001#reference-images");
+    await loaded();
+
+    expect(screen.getByRole("button", { name: /Add reference images/ })).toHaveFocus();
+  });
+
+  it.each(["Pending", "Confirmed"] as const)("PB1: a %s appointment offers Add reference images", async (status) => {
+    server.use(detailReturns(detail({ status })));
+    renderPage();
+    await loaded();
+
+    expect(screen.getByRole("button", { name: /Add reference images/ })).toBeInTheDocument();
+  });
+
+  it.each(["Cancelled", "Completed", "NoShow"] as const)("PB1: a %s appointment does not", async (status) => {
+    server.use(detailReturns(detail({ status })));
+    renderPage();
+    await loaded();
+
+    expect(screen.queryByRole("button", { name: /Add reference images/ })).toBeNull();
+    expect(document.getElementById("reference-images")).toBeNull();
+  });
+
+  it("PB1: with six reference images already, it says the limit is reached and offers no picker", async () => {
+    const attachments = Array.from({ length: 6 }, (_, i) => ({ url: `https://cdn.test/${i}.jpg`, category: "Reference" as const }));
+    server.use(detailReturns(detail({ attachments })));
+    renderPage();
+    await loaded();
+
+    expect(screen.getByText("This appointment has 6 reference images, which is the most it can have.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add reference images/ })).toBeNull();
   });
 
   it("1. a deposit as the next step is the one filled pay button; the summary shows only its status", async () => {

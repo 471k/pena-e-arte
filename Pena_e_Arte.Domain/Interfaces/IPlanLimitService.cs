@@ -12,16 +12,20 @@ namespace Pena_e_Arte.Domain.Interfaces;
 public sealed record PlanUsageDimension(double Current, int? Max);
 
 /// <summary>
-/// A snapshot of the current tenant's usage across all five Plan-capped dimensions.
+/// A snapshot of the current tenant's usage across the Plan's dimensions. SmsPerMonth (W3) is shown,
+/// never enforced here: ISmsAllowance decides each SMS and falls back to email.
 /// Mirrors how SubscriptionSnapshot lives alongside ISubscriptionAccessService.
+/// <para>IsTrial (FU10): the subscription has no plan yet. Only SMS is capped then (the trial allowance); the other
+/// dimensions are unlimited, as EnsureWithinLimitAsync enforces nothing without a plan.</para>
 /// </summary>
 public sealed record PlanUsageSnapshot(
     string PlanName,
     PlanUsageDimension Artists,
     PlanUsageDimension AppointmentsPerMonth,
-    PlanUsageDimension NotificationsPerMonth,
+    PlanUsageDimension SmsPerMonth,
     PlanUsageDimension StorageGb,
-    PlanUsageDimension Locations);
+    PlanUsageDimension Locations,
+    bool IsTrial = false);
 
 /// <summary>
 /// Checks the current tenant's usage against its Plan's limits for a given dimension.
@@ -44,8 +48,9 @@ public interface IPlanLimitService
     Task EnsureWithinLimitAsync(Guid studioId, QuotaType quotaType, CancellationToken ct = default);
 
     /// <summary>
-    /// Returns current usage vs. cap for all five dimensions, or null if the studio has
-    /// no resolvable Plan (e.g. mid-trial before a plan is chosen).
+    /// Returns current usage vs. cap for all five dimensions, or null if the studio has no
+    /// subscription. With a subscription but no plan yet (a trial), IsTrial is true: SMS is capped
+    /// at the trial allowance and every other dimension is unlimited (FU10).
     /// </summary>
     Task<PlanUsageSnapshot?> GetUsageSnapshotAsync(CancellationToken ct = default);
 

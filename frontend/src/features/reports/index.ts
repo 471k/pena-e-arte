@@ -1,5 +1,5 @@
 export { reportsApi } from "./reportsApi";
-export { useGetRevenueSummaryQuery, useGetMyEarningsQuery } from "./reportsApi";
+export { useGetRevenueSummaryQuery, useGetMyEarningsQuery, useGetMonthlySummariesQuery } from "./reportsApi";
 export type {
   RevenueSummaryResponse,
   MonthlyRevenuePoint,
@@ -7,6 +7,7 @@ export type {
   ArtistEarningsResponse,
   EarningsPaymentLine,
   EarningsMonthPoint,
+  OwnerMonthlySummary,
 } from "./report.types";
 export { ReportsPage } from "./components/ReportsPage";
 export { MyEarningsPage } from "./components/MyEarningsPage";

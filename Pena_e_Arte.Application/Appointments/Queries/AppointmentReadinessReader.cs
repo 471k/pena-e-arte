@@ -98,7 +98,7 @@ internal static class AppointmentReadinessReader
                 "Reference image",
                 "Added",
                 "None added",
-                "Clients can only add reference images when they book, so ask the client about it."),
+                "The client can add one from their appointment page."),
             _ => throw new ArgumentOutOfRangeException(nameof(item), item.Requirement, null),
         };
 
@@ -109,6 +109,13 @@ internal static class AppointmentReadinessReader
             item.Satisfied ? done : outstanding,
             item.Satisfied || !upcoming ? null : followUp);
     }
+
+    /// <summary>PB1: where a client adds reference images: the "Reference images" block of their own appointment
+    /// page. The page reads the fragment, so the email link and the in-page action land on the same place.</summary>
+    public const string ReferenceImagesFragment = "reference-images";
+
+    internal static string ReferenceImagesDestination(Guid appointmentId) =>
+        $"/my-appointments/{appointmentId}#{ReferenceImagesFragment}";
 
     private static AppointmentReadinessItemResponse ToResponse(ReadinessItem item, ReadinessFacts facts, Guid appointmentId)
     {
@@ -134,9 +141,9 @@ internal static class AppointmentReadinessReader
                 null),
             ReadinessRequirement.ReferenceImage => (
                 "Reference image",
-                "Share a reference image",
-                null,
-                "Reference images are added when you book, so one can't be added here. Contact the studio about it."),
+                "Add a reference image",
+                ReferenceImagesDestination(appointmentId),
+                null),
             _ => throw new ArgumentOutOfRangeException(nameof(item), item.Requirement, null),
         };
 

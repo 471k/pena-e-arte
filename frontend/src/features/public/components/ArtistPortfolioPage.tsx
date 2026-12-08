@@ -45,15 +45,16 @@ import { SITE_URL } from "@/shared/constants/legalEntity";
 // ── Document meta ──────────────────────────────────────────────────────────────
 
 function ArtistMeta({
-  name, slug, bio, coverImage,
+  name, slug, bio, coverImage, noindex,
 }: {
-  name: string; slug: string; bio: string | null; coverImage?: string;
+  name: string; slug: string; bio: string | null; coverImage?: string; noindex: boolean;
 }) {
   useDocumentMeta({
     title:       `${name} — Tattoo Artist on TattooOS`,
     description: bio ?? `View the tattoo portfolio of ${name}.`,
     ogImage:     coverImage,
     canonical:   `${SITE_URL}/artist/${slug}`,
+    noindex,
   });
   useStructuredData({
     "@context":  "https://schema.org",
@@ -111,7 +112,7 @@ function chipClass(active: boolean): string {
   return `shrink-0 px-3 py-2 min-h-[44px] rounded-full text-xs font-medium
           border transition-colors whitespace-nowrap flex items-center
           ${active
-            ? "bg-violet-600 border-violet-500 text-white"
+            ? "bg-primary border-primary text-primary-foreground"
             : "border-border text-muted-foreground hover:text-foreground hover:border-border/80"
           }`;
 }
@@ -152,7 +153,7 @@ function RatingSummary({
         <button
           type="button"
           onClick={onWriteReview}
-          className="text-xs text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 transition-colors
+          className="text-xs text-link hover:text-foreground transition-colors
                      underline underline-offset-2"
         >
           Be the first to review
@@ -169,7 +170,7 @@ function RatingSummary({
       <button
         type="button"
         onClick={onWriteReview}
-        className="text-xs text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 transition-colors
+        className="text-xs text-link hover:text-foreground transition-colors
                    underline underline-offset-2 ml-auto"
       >
         Leave a review
@@ -536,6 +537,7 @@ export function ArtistPortfolioPage() {
         slug={artist.slug}
         bio={artist.bio}
         coverImage={artist.portfolioImages[0]?.imageUrl ?? artist.profileImageUrl ?? undefined}
+        noindex={artist.listedOnDiscover === false}
       />
 
       <Lightbox
@@ -553,13 +555,14 @@ export function ArtistPortfolioPage() {
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground
+          className="inline-flex max-w-full items-center gap-1 text-left text-sm text-muted-foreground
                      hover:text-foreground transition-colors
                      py-2 -my-2 min-h-[44px]"
           aria-label={canGoBack ? "Go back" : `Back to ${artist.studioName}`}
         >
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          {canGoBack ? "Back" : artist.studioName}
+          <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {/* FU2: a long one-word studio name breaks instead of running past a 320px screen at 200% text. */}
+          <span className="min-w-0 [overflow-wrap:anywhere]">{canGoBack ? "Back" : artist.studioName}</span>
         </button>
 
         {/* Two-column layout */}
@@ -567,6 +570,14 @@ export function ArtistPortfolioPage() {
 
           {/* LEFT: sticky profile panel */}
           <aside className="page-lg:sticky page-lg:top-[72px] space-y-5">
+
+            {/* Only the artist sees this: visitors are not told the studio chose to stay off Discover. */}
+            {artist.isOwnProfile && artist.listedOnDiscover === false && (
+              <p role="note" className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+                Your studio is not listed on Discover, so this page is left out of Discover and search
+                engines. Your link still works: anyone you send it to can see your work and book you.
+              </p>
+            )}
 
             {artist.isOwnProfile && (
               <ProfileStrengthNudge
@@ -584,8 +595,8 @@ export function ArtistPortfolioPage() {
             />
 
             <div className="space-y-1.5">
-              <h1 className="text-2xl font-bold tracking-tight">{artist.name}</h1>
-              <p className="text-sm text-muted-foreground">
+              <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{artist.name}</h1>
+              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
                 at{" "}
                 <Link
                   to={`/s/${artist.studioSlug}`}
@@ -649,8 +660,8 @@ export function ArtistPortfolioPage() {
 
             {artist.showBookingCta && (
               <Button
-                className="w-full bg-violet-600 hover:bg-violet-700
-                           text-white border-0 min-h-[44px] text-sm font-semibold"
+                className="w-full bg-primary hover:bg-primary-hover
+                           text-primary-foreground border-0 min-h-[44px] text-sm font-semibold"
                 asChild
               >
                 <Link to={ctaUrl}>
@@ -665,7 +676,7 @@ export function ArtistPortfolioPage() {
               </p>
               <Link
                 to={`/s/${artist.studioSlug}`}
-                className="text-sm font-medium hover:underline underline-offset-2"
+                className="text-sm font-medium hover:underline underline-offset-2 [overflow-wrap:anywhere]"
               >
                 {artist.studioName}
               </Link>

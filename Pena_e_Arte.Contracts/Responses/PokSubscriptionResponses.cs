@@ -3,8 +3,8 @@ namespace Pena_e_Arte.Contracts.Responses;
 // W1 S2: POK Subscriptions. POK ids and merchant ids appear only as 8-character prefixes ("1a2b3c4d…"): the admin
 // panel needs to recognise them, nothing needs the full value, and full ids stay out of logs and screenshots.
 
-/// <summary>GET /api/v1/platform/pok/plans: the switch, the active merchant, each of the 12 catalogue plans' state, then any
-/// retired rows (W2: founding plans created earlier).</summary>
+/// <summary>GET /api/v1/platform/pok/plans: the switch, the active merchant, each of the 24 catalogue plans' state (12 standard,
+/// 12 launch offer since W1 S5a), then any retired rows (W2: founding plans created earlier).</summary>
 public record PokPlansOverviewResponse(
     string BillingProvider,
     string? MerchantPrefix,
@@ -23,7 +23,9 @@ public record PokPlanStatusResponse(
     bool IsFounding,
     int? TotalCycles,
     string State,
-    string? PokPlanIdPrefix);
+    string? PokPlanIdPrefix,
+    // W1 S5a: a launch-offer plan (the admin panel badges it). Last, with a default, so existing callers are unchanged.
+    bool IsLaunchOffer = false);
 
 /// <summary>POST /api/v1/platform/pok/plans/provision. <see cref="Stopped"/> = it stopped early (dunning or a failure).</summary>
 public record PokProvisionResultResponse(
@@ -44,7 +46,9 @@ public record PokProvisionItemResponse(
     bool IsFounding,
     string Outcome,
     string? PokPlanIdPrefix,
-    string? Error);
+    string? Error,
+    // W1 S5a: a launch-offer plan. Last, with a default, so existing callers are unchanged.
+    bool IsLaunchOffer = false);
 
 /// <summary>The dunning policy read back from POK after setting it; <see cref="Mismatch"/> explains a difference.</summary>
 public record PokDunningResultResponse(
@@ -80,3 +84,31 @@ public record PokRetryPaymentResponse(bool Charged, string Status, string? Messa
 
 /// <summary>POST /api/v1/platform/subscriptions/{studioId}/pok-sync: what applying POK's state did.</summary>
 public record PokResyncResponse(string Outcome, string? PokStatus, string? PokSubscriptionPrefix, string SubscriptionStatus);
+
+/// <summary>
+/// W1 S4c: what changing a POK card plan to another plan or interval does. Upgrade (a higher plan, or monthly → yearly):
+/// the new plan is paid in full now at POK's checkout (<paramref name="NewPrice"/>), the current plan ends when that
+/// payment goes through, and <paramref name="RefundAmount"/> for its unused part is owed by bank transfer
+/// (<paramref name="RefundRule"/> "UpgradeUnusedDays": amount paid × unused days ÷ days in the period, rounded down;
+/// "YearlyFormula" for a yearly current plan). Downgrade (a lower plan, or yearly → monthly): the current plan ends at
+/// <paramref name="EffectiveAt"/> (its period end), then the new plan is confirmed with a card; no refund.
+/// </summary>
+public record PokPlanChangeQuoteResponse(
+    string Kind,
+    Guid PlanId,
+    string PlanName,
+    string BillingInterval,
+    decimal NewPrice,
+    string Currency,
+    bool IsLaunchOffer,
+    DateTime EffectiveAt,
+    decimal RefundAmount,
+    string? RefundRule,
+    Guid? RefundChargeId,
+    int? UnusedDays,
+    int? DaysInPeriod,
+    int? MonthsUsed);
+
+/// <summary>W1 S4c: an upgrade answers with POK's checkout page (<paramref name="ConfirmUrl"/>; nothing changes until it's
+/// paid); a downgrade answers with the subscription, now ending at the period end with the new plan pending.</summary>
+public record PokPlanChangeResponse(string Kind, string? ConfirmUrl, SubscriptionResponse? Subscription);

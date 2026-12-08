@@ -20,19 +20,15 @@ namespace Pena_e_Arte.Application.Reminders.Commands;
 // returning works correctly — unlike CancelAppointmentCommand's AuditTargetId, which is a
 // pre-existing AppointmentId known up front from the request.
 public record CreateManualReminderCommand(CreateManualReminderRequest Request)
-    : IRequest<ManualReminderResponse>, IAuditableCommand, IQuotaCheckedCommand
+    : IRequest<ManualReminderResponse>, IAuditableCommand
 {
     public string AuditAction => AuditActions.ManualReminderSent;
     public string AuditTargetType => AuditTargetTypes.ManualReminder;
     public Guid AuditTargetId { get; set; }
 
-    // Manual reminders write to the same NotificationLog table every other notification-
-    // sending command counts against — without this, a studio could blow past its plan's
-    // NotificationsPerMonth cap purely via manual SMS, bypassing the enforcement every other
-    // notification path already participates in (the flat 20/day/artist Redis quota below is
-    // a separate, purpose-built abuse guard — see Decision 6 in architecture.md — not a
-    // substitute for plan-tier enforcement).
-    public QuotaType QuotaType => QuotaType.NotificationsPerMonth;
+    // W3 (R5): no longer quota-checked. The SMS a reminder sends is decided at send time by ISmsAllowance
+    // (ManualReminderJob), which never refuses: over the allowance it goes by email instead. The flat
+    // 20/day/artist Redis quota below stays: it is an abuse guard (Decision 6 in architecture.md), not a plan limit.
 }
 
 public class CreateManualReminderHandler(

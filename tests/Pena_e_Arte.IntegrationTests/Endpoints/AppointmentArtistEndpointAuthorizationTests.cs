@@ -20,7 +20,9 @@ using NSubstitute;
 using Pena_e_Arte.API.Endpoints;
 using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.API.Middleware;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Common.Behaviors;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -242,10 +244,12 @@ public class AppointmentArtistEndpointAuthorizationTests(DatabaseFixture fixture
                     services.AddSingleton(r2);
                     // CreateAppointmentHandler's 50-day card-deposit check (2 Dec 2026); production registers both.
                     services.AddSingleton(Substitute.For<IPaymentProvider>());
+                    services.AddSingleton(Substitute.For<IBookingCapNotifier>());
+                    services.AddSingleton<ISmsAllowance>(new UnlimitedSmsAllowance());
                     services.AddSingleton(TimeProvider.System);
 
                     services.AddDbContext<AppDbContext>(options =>
-                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+                        options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
                     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;

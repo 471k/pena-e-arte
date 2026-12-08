@@ -37,6 +37,7 @@ using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Infrastructure.Services.Pok;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
@@ -57,6 +58,9 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
     private readonly string _merchant = $"merchant-{Guid.NewGuid():N}"[..20];
     private readonly IPokSubscriptionClient _pok = Substitute.For<IPokSubscriptionClient>();
     private readonly ISecretsProvider _secrets = Substitute.For<ISecretsProvider>();
+    // W1 S5a: LaunchOffer:EndsAtUtc as the host sees it; null (the deployed default) means no offer.
+    private string? _launchOfferEndsAtUtc;
+    private bool _firstMonthRefundEnabled; // W1 S4d: off unless a test switches it on
 
     [Fact]
     public async Task An_owner_cannot_provision_POK_plans()
@@ -72,7 +76,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task An_admin_provisions_the_12_plans_and_the_run_is_audited()
+    public async Task An_admin_provisions_the_24_plans_and_the_run_is_audited()
     {
         _pok.GetDunningPolicyAsync(_merchant, Arg.Any<CancellationToken>())
             .Returns(new PokDunningPolicy("TattooOS default", [1, 3, 7], "unpaid", true));
@@ -88,15 +92,17 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         string raw = await response.Content.ReadAsStringAsync();
         response.StatusCode.Should().Be(HttpStatusCode.OK, raw);
         PokProvisionResultResponse? result = await response.Content.ReadFromJsonAsync<PokProvisionResultResponse>();
-        result!.Created.Should().Be(12); // W2: founding plans dropped
+        result!.Created.Should().Be(24); // W2: founding plans dropped; W1 S5a: + 12 launch offer
         raw.Should().NotContain(_merchant, "the merchant id appears by prefix only");
 
         HttpResponseMessage overview = await Send(client, HttpMethod.Get, "/api/v1/platform/pok/plans", admin);
         PokPlansOverviewResponse? panel = await overview.Content.ReadFromJsonAsync<PokPlansOverviewResponse>();
-        panel!.Plans.Should().HaveCount(12).And.OnlyContain(p => p.State == "Provisioned");
+        panel!.Plans.Should().HaveCount(24).And.OnlyContain(p => p.State == "Provisioned");
+        panel.Plans.Count(p => p.IsLaunchOffer).Should().Be(12);
 
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
-        (await ctx.PokSubscriptionPlans.CountAsync(p => p.PokMerchantId == _merchant)).Should().Be(12);
+        (await ctx.PokSubscriptionPlans.CountAsync(p => p.PokMerchantId == _merchant)).Should().Be(24);
+        (await ctx.PokSubscriptionPlans.CountAsync(p => p.PokMerchantId == _merchant && p.IsLaunchOffer)).Should().Be(12);
         (await ctx.AuditLogEntries.AnyAsync(a => a.Action == "Platform.PokPlansProvisioned")).Should().BeTrue();
     }
 
@@ -125,6 +131,48 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         sub.Status.Should().Be(SubscriptionStatus.Trialing);
     }
 
+    // W1 S5a, on real MySQL (the new column and lookup index): while the offer is open, checkout sells the offer row
+    // and stores it on the subscription; the standard row stays for after the offer.
+    [Fact]
+    public async Task While_the_launch_offer_is_open_checkout_sells_the_offer_plan()
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, PokSubscriptionPlan standard) = await SeedStudioAsync("ALL");
+        PokSubscriptionPlan offer;
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            offer = new PokSubscriptionPlan
+            {
+                PlanId = PokPlanCatalog.SoloPlanId,
+                BillingInterval = BillingInterval.Monthly,
+                Currency = "ALL",
+                Amount = 400m,
+                IsLaunchOffer = true,
+                PokMerchantId = _merchant,
+                PokPlanId = $"pokplan-{Guid.NewGuid():N}",
+                WebhookSecretPath = "platform/pok-merchants/x/plans/z",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+            };
+            seed.PokSubscriptionPlans.Add(offer);
+            await seed.SaveChangesAsync();
+        }
+        _launchOfferEndsAtUtc = DateTime.UtcNow.AddDays(5).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+        _pok.CreateSubscriptionAsync(_merchant, offer.PokPlanId, studioId.ToString(), 30, Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-int-offer", "pending", "https://checkout.example.test/c/offer"));
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/pok-checkout",
+            BuildToken(studioId, "owner"), new CreatePokCheckoutRequest(PokPlanCatalog.SoloPlanId, "Monthly"));
+
+        string raw = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.OK, raw);
+        await _pok.DidNotReceive().CreateSubscriptionAsync(_merchant, standard.PokPlanId, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await using AppDbContext ctx = fixture.CreateDbContext(studioId);
+        (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId)).PokSubscriptionPlanId.Should().Be(offer.Id);
+    }
+
     [Fact]
     public async Task Return_page_and_webhook_job_racing_activate_once()
     {
@@ -143,7 +191,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext jobDb = Context(new CurrentTenantService(), rendezvous);
 
         FinalizePokCheckoutHandler finalize = new(finalizeDb, ownerTenant, _pok, Settings(), TimeProvider.System,
-            NullLogger<FinalizePokCheckoutHandler>.Instance);
+            Upgrades(finalizeDb), NullLogger<FinalizePokCheckoutHandler>.Instance);
         ProcessPokSubscriptionEventHandler job = EventHandler(jobDb);
 
         Task<PokCheckoutStatusResponse> returnPage = Task.Run(() => finalize.Handle(new FinalizePokCheckoutCommand("poksub-race-1"), default));
@@ -309,9 +357,176 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
             .Should().Be(1);
     }
 
+    // ---- W1 S4a: cancel through the real pipeline (auth policies, tenant scope, AuditLogBehavior) -----------------------
+
+    [Fact]
+    public async Task An_owner_cancels_their_POK_plan_at_the_period_end_and_an_artist_cannot()
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, PokSubscriptionPlan plan) = await SeedActiveStudioAsync("poksub-cxl-own");
+        DateTime periodEnd = await PeriodEndAsync(studioId);
+        _pok.CancelSubscriptionAsync(_merchant, "poksub-cxl-own", true, Arg.Any<CancellationToken>())
+            .Returns(new PokSubscriptionInfo("poksub-cxl-own", plan.PokPlanId, "active", null, periodEnd.AddMonths(-1),
+                periodEnd, null, null, 1, true, DateTime.UtcNow, null, null));
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string owner = BuildToken(studioId, "owner");
+
+        HttpResponseMessage asArtist = await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/cancel",
+            BuildToken(studioId, "artist"), new CancelMySubscriptionRequest("Monthly", 0m, null, null, null));
+        asArtist.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        HttpResponseMessage quoteResponse = await Send(client, HttpMethod.Get, "/api/v1/billing/subscription/cancel/quote", owner);
+        quoteResponse.StatusCode.Should().Be(HttpStatusCode.OK, await quoteResponse.Content.ReadAsStringAsync());
+        CancellationQuoteResponse quote = (await quoteResponse.Content.ReadFromJsonAsync<CancellationQuoteResponse>())!;
+        quote.RefundAmount.Should().Be(0m);
+        quote.AccessEndDate.Should().BeCloseTo(periodEnd, TimeSpan.FromSeconds(1));
+
+        HttpResponseMessage cancel = await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/cancel", owner,
+            new CancelMySubscriptionRequest(quote.BillingInterval, quote.RefundAmount, quote.MonthsUsed, quote.AmountPaid, quote.InvoiceId));
+
+        cancel.StatusCode.Should().Be(HttpStatusCode.OK, await cancel.Content.ReadAsStringAsync());
+        await _pok.Received(1).CancelSubscriptionAsync(_merchant, "poksub-cxl-own", true, Arg.Any<CancellationToken>());
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.CancelAtPeriodEnd.Should().BeTrue();
+        sub.PokSubscriptionId.Should().Be("poksub-cxl-own", "the plan runs to its period end");
+        (await ctx.AuditLogEntries.CountAsync(a => a.StudioId == studioId
+            && a.Action == Domain.Constants.AuditActions.SubscriptionCancellationScheduledOnPok)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Another_studios_owner_cancelling_never_reaches_this_studios_POK_plan()
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioA, _) = await SeedActiveStudioAsync("poksub-cxl-iso");
+        (Guid studioB, _) = await SeedStudioAsync("EUR");
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/cancel", BuildToken(studioB, "owner"),
+            new CancelMySubscriptionRequest("Monthly", 0m, null, null, null));
+
+        await _pok.DidNotReceiveWithAnyArgs().CancelSubscriptionAsync(default!, default!, default, default);
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription subA = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioA);
+        subA.CancelAtPeriodEnd.Should().BeFalse();
+        subA.PokSubscriptionId.Should().Be("poksub-cxl-iso");
+    }
+
+    [Fact]
+    public async Task Only_an_admin_cancels_a_POK_plan_now_and_the_studio_moves_to_Free()
+    {
+        await EnsureCorePlansAsync();
+        Guid freePlanId = await FreePlanSeed.EnsureAsync(fixture);
+        (Guid studioId, PokSubscriptionPlan plan) = await SeedActiveStudioAsync("poksub-cxl-adm");
+        PokSubscriptionInfo ended = new("poksub-cxl-adm", plan.PokPlanId, "canceled", null, DateTime.UtcNow.AddDays(-20),
+            DateTime.UtcNow.AddDays(10), null, null, 1, false, DateTime.UtcNow, DateTime.UtcNow, null);
+        _pok.CancelSubscriptionAsync(_merchant, "poksub-cxl-adm", false, Arg.Any<CancellationToken>()).Returns(ended);
+        _pok.GetSubscriptionAsync(_merchant, "poksub-cxl-adm", Arg.Any<CancellationToken>()).Returns(ended);
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string quoteUrl = $"/api/v1/platform/studios/{studioId}/subscription/cancel-quote";
+        string cancelUrl = $"/api/v1/platform/subscriptions/{studioId}/cancel";
+        string owner = BuildToken(studioId, "owner");
+        string admin = BuildToken(null, "admin");
+
+        (await Send(client, HttpMethod.Get, quoteUrl, owner)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage quoteResponse = await Send(client, HttpMethod.Get, quoteUrl, admin);
+        quoteResponse.StatusCode.Should().Be(HttpStatusCode.OK, await quoteResponse.Content.ReadAsStringAsync());
+        AdminCancellationQuoteResponse quote = (await quoteResponse.Content.ReadFromJsonAsync<AdminCancellationQuoteResponse>())!;
+        quote.Provider.Should().Be("Pok");
+        CancelSubscriptionRequest body = new(null, null, quote.Status, quote.InvoiceId, quote.FormulaRefund);
+
+        (await Send(client, HttpMethod.Patch, cancelUrl, owner, body)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage cancel = await Send(client, HttpMethod.Patch, cancelUrl, admin, body);
+
+        cancel.StatusCode.Should().Be(HttpStatusCode.NoContent, await cancel.Content.ReadAsStringAsync());
+        await _pok.Received(1).CancelSubscriptionAsync(_merchant, "poksub-cxl-adm", false, Arg.Any<CancellationToken>());
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.PlanId.Should().Be(freePlanId);
+        sub.PokSubscriptionId.Should().BeNull();
+        (await ctx.SubscriptionRevenueEvents.CountAsync(e => e.SubscriptionId == sub.Id && e.Type == RevenueEventType.Churn))
+            .Should().Be(1);
+    }
+
+    // ---- W1 S4b: refunds owed by bank transfer ----------------------------------------------------------------------
+
+    [Fact]
+    public async Task Only_an_admin_lists_and_marks_a_refund_paid_never_with_an_account_number_and_it_is_audited()
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, _) = await SeedActiveStudioAsync("poksub-refund-1");
+        Guid refundId;
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            Subscription sub = await seed.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+            SubscriptionRefund refund = new()
+            {
+                SubscriptionId = sub.Id,
+                StudioId = studioId,
+                SubscriptionInvoicePaymentId = Guid.NewGuid(),
+                StripeInvoiceId = string.Empty,
+                Method = RefundMethod.BankTransfer,
+                Amount = 154m,
+                Currency = "eur",
+                MonthsUsed = 3,
+                AmountPaid = 220m,
+                MonthlyReferencePrice = 22m,
+                Rule = RefundRule.YearlyFormula,
+                InitiatedByUserId = Guid.NewGuid(),
+                Status = RefundStatus.Pending,
+            };
+            seed.SubscriptionRefunds.Add(refund);
+            await seed.SaveChangesAsync();
+            refundId = refund.Id;
+        }
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string url = $"/api/v1/platform/refunds/{refundId}/mark-paid";
+        string admin = BuildToken(null, "admin");
+
+        (await Send(client, HttpMethod.Get, "/api/v1/platform/refunds?tab=ToPay", BuildToken(studioId, "owner")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage list = await Send(client, HttpMethod.Get, "/api/v1/platform/refunds?tab=ToPay", admin);
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await list.Content.ReadFromJsonAsync<SubscriptionRefundsResponse>())!.Items.Should().Contain(i => i.Id == refundId);
+
+        (await Send(client, HttpMethod.Post, url, BuildToken(studioId, "owner"), new MarkRefundPaidRequest("TRF-1")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage iban = await Send(client, HttpMethod.Post, url, admin, new MarkRefundPaidRequest("AL47 2121 1009 0000 0002 3569 8741"));
+        iban.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await iban.Content.ReadAsStringAsync()).Should().Contain("not an account number");
+        HttpResponseMessage paid = await Send(client, HttpMethod.Post, url, admin, new MarkRefundPaidRequest("TRF-2026-0042"));
+        paid.StatusCode.Should().Be(HttpStatusCode.NoContent, await paid.Content.ReadAsStringAsync());
+        (await Send(client, HttpMethod.Post, url, admin, new MarkRefundPaidRequest("TRF-again")))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        SubscriptionRefund row = await ctx.SubscriptionRefunds.AsNoTracking().SingleAsync(r => r.Id == refundId);
+        row.Status.Should().Be(RefundStatus.Succeeded);
+        row.TransferReference.Should().Be("TRF-2026-0042");
+        AuditLogEntry audit = await ctx.AuditLogEntries.AsNoTracking()
+            .SingleAsync(a => a.StudioId == studioId && a.Action == Domain.Constants.AuditActions.SubscriptionRefundMarkedPaid);
+        audit.Metadata.Should().Contain("154").And.NotContain("TRF-2026-0042");
+    }
+
+    private async Task<DateTime> PeriodEndAsync(Guid studioId)
+    {
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        return (await ctx.Subscriptions.AsNoTracking().SingleAsync(s => s.StudioId == studioId)).CurrentPeriodEnd;
+    }
+
     private ProcessPokSubscriptionEventHandler EventHandler(AppDbContext db, ISubscriptionAccessService? access = null) => new(
         db, _pok, Sync(db, access),
-        Substitute.For<INotificationService>(), TimeProvider.System, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+        Substitute.For<INotificationService>(), TimeProvider.System, Upgrades(db), NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+
+    // W1 S4c: the upgrade completion over the same context and POK substitute.
+    private PokUpgradeCompletion Upgrades(AppDbContext db) => new(
+        db, _pok, new PokCancellation(db, _pok, Sync(db, null), Substitute.For<INotificationService>(), NullLogger<PokCancellation>.Instance),
+        Substitute.For<ISubscriptionAccessService>(), Substitute.For<IJobScheduler>(), TimeProvider.System,
+        NullLogger<PokUpgradeCompletion>.Instance);
 
     private static PokSubscriptionSync Sync(AppDbContext db, ISubscriptionAccessService? access = null) => new(
         db, access ?? Substitute.For<ISubscriptionAccessService>(), Substitute.For<INotificationService>(),
@@ -334,6 +549,168 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         sub.CurrentPeriodEnd = DateTime.UtcNow.AddDays(10);
         await ctx.SaveChangesAsync();
         return (studioId, plan);
+    }
+
+    // ---- W1 S4d: first-month refund (dormant) ------------------------------------------------------------------------
+
+    /// <summary>An active Solo monthly POK studio with its one and only charge (22 EUR); POK cancels it at once.</summary>
+    private async Task<Guid> SeedFirstMonthStudioAsync(string pokSubscriptionId)
+    {
+        await EnsureCorePlansAsync();
+        await FreePlanSeed.EnsureAsync(fixture); // the plan ends now: the sync moves the studio to Free
+        (Guid studioId, PokSubscriptionPlan plan) = await SeedActiveStudioAsync(pokSubscriptionId);
+        await using (AppDbContext ctx = fixture.CreateDbContext(Guid.Empty))
+        {
+            Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+            ctx.SubscriptionInvoicePayments.Add(new SubscriptionInvoicePayment
+            {
+                SubscriptionId = sub.Id,
+                StudioId = studioId,
+                PokChargeId = $"chg-{Guid.NewGuid():N}"[..20],
+                AmountPaid = 22m,
+                Currency = "eur",
+                PaidAt = DateTime.UtcNow.AddDays(-3),
+                PeriodStart = DateTime.UtcNow.AddDays(-3),
+            });
+            await ctx.SaveChangesAsync();
+        }
+
+        PokSubscriptionInfo ended = new(pokSubscriptionId, plan.PokPlanId, "canceled", null, DateTime.UtcNow.AddDays(-3),
+            DateTime.UtcNow.AddDays(27), null, null, 1, false, DateTime.UtcNow, DateTime.UtcNow, null);
+        _pok.CancelSubscriptionAsync(_merchant, pokSubscriptionId, false, Arg.Any<CancellationToken>()).Returns(ended);
+        _pok.GetSubscriptionAsync(_merchant, pokSubscriptionId, Arg.Any<CancellationToken>()).Returns(ended);
+        return studioId;
+    }
+
+    [Fact]
+    public async Task First_month_refund_off_leaves_the_monthly_quote_as_it_was()
+    {
+        Guid studioId = await SeedFirstMonthStudioAsync("poksub-fm-off");
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await Send(client, HttpMethod.Get, "/api/v1/billing/subscription/cancel/quote", BuildToken(studioId, "owner"));
+
+        CancellationQuoteResponse quote = (await response.Content.ReadFromJsonAsync<CancellationQuoteResponse>())!;
+        quote.Rule.Should().BeNull();
+        quote.RefundAmount.Should().Be(0m);
+    }
+
+    [Fact]
+    public async Task First_month_refund_on_ends_the_plan_now_and_owes_the_first_charge_once_even_when_two_cancels_race()
+    {
+        _firstMonthRefundEnabled = true;
+        Guid studioId = await SeedFirstMonthStudioAsync("poksub-fm-on");
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string owner = BuildToken(studioId, "owner");
+
+        CancellationQuoteResponse quote = (await (await Send(client, HttpMethod.Get, "/api/v1/billing/subscription/cancel/quote", owner))
+            .Content.ReadFromJsonAsync<CancellationQuoteResponse>())!;
+        quote.Rule.Should().Be("FirstMonth");
+        quote.RefundAmount.Should().Be(22m);
+
+        CancelMySubscriptionRequest confirm = new(quote.BillingInterval, quote.RefundAmount, quote.MonthsUsed, quote.AmountPaid, quote.InvoiceId);
+        HttpResponseMessage[] both = await Task.WhenAll(
+            Send(client, HttpMethod.Post, "/api/v1/billing/subscription/cancel", owner, confirm),
+            Send(client, HttpMethod.Post, "/api/v1/billing/subscription/cancel", owner, confirm));
+
+        string bodies = (await both[0].Content.ReadAsStringAsync()) + " || " + (await both[1].Content.ReadAsStringAsync());
+        both.Should().Contain(r => r.StatusCode == HttpStatusCode.OK, bodies);
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        List<SubscriptionRefund> refunds = await ctx.SubscriptionRefunds.Where(r => r.StudioId == studioId).ToListAsync();
+        refunds.Should().ContainSingle();
+        refunds[0].Rule.Should().Be(RefundRule.FirstMonth);
+        refunds[0].Amount.Should().Be(22m);
+        refunds[0].Method.Should().Be(RefundMethod.BankTransfer);
+        (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId)).PokSubscriptionId.Should().BeNull("the plan ends now");
+    }
+
+    // ---- W1 S4c: plan change ----------------------------------------------------------------------------------------
+
+    /// <summary>An active Solo monthly POK studio with a 22 EUR charge 20 days into its period, and a Studio monthly row.</summary>
+    private async Task<Guid> SeedUpgradableStudioAsync(string pokSubscriptionId)
+    {
+        await EnsureCorePlansAsync();
+        (Guid studioId, _) = await SeedActiveStudioAsync(pokSubscriptionId);
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        ctx.PokSubscriptionPlans.Add(new PokSubscriptionPlan
+        {
+            PlanId = PokPlanCatalog.StudioPlanId,
+            BillingInterval = BillingInterval.Monthly,
+            Currency = "EUR",
+            Amount = 49m,
+            PokMerchantId = _merchant,
+            PokPlanId = $"pokplan-{Guid.NewGuid():N}",
+            WebhookSecretPath = "platform/pok-merchants/x/plans/z",
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        });
+        ctx.SubscriptionInvoicePayments.Add(new SubscriptionInvoicePayment
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studioId,
+            PokChargeId = $"chg-{Guid.NewGuid():N}"[..20],
+            AmountPaid = 22m,
+            Currency = "eur",
+            PaidAt = DateTime.UtcNow.AddDays(-20),
+            PeriodStart = DateTime.UtcNow.AddDays(-20),
+        });
+        await ctx.SaveChangesAsync();
+        return studioId;
+    }
+
+    [Fact]
+    public async Task Only_the_owner_quotes_and_starts_an_upgrade_and_it_opens_a_POK_checkout_for_their_own_studio()
+    {
+        Guid studioId = await SeedUpgradableStudioAsync("poksub-up-own");
+        _pok.CreateSubscriptionAsync(_merchant, Arg.Any<string>(), studioId.ToString(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-up-new", "pending", "https://pok.example.test/confirm/x", cycles: 0));
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string quoteUrl = $"/api/v1/billing/subscription/pok-change/quote?planId={PokPlanCatalog.StudioPlanId}&billingInterval=Monthly";
+
+        (await Send(client, HttpMethod.Get, quoteUrl, BuildToken(studioId, "artist"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage quoted = await Send(client, HttpMethod.Get, quoteUrl, BuildToken(studioId, "owner"));
+        quoted.StatusCode.Should().Be(HttpStatusCode.OK);
+        PokPlanChangeQuoteResponse quote = (await quoted.Content.ReadFromJsonAsync<PokPlanChangeQuoteResponse>())!;
+        quote.Kind.Should().Be("Upgrade");
+        quote.NewPrice.Should().Be(49m);
+        quote.RefundAmount.Should().BeGreaterThan(0m);
+
+        ChangePokPlanRequest body = new(quote.PlanId, quote.BillingInterval, quote.Kind, quote.NewPrice, quote.RefundAmount,
+            quote.RefundChargeId, quote.EffectiveAt);
+        (await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/pok-change", BuildToken(studioId, "artist"), body))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage changed = await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/pok-change",
+            BuildToken(studioId, "owner"), body);
+
+        changed.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await changed.Content.ReadFromJsonAsync<PokPlanChangeResponse>())!.ConfirmUrl.Should().Be("https://pok.example.test/confirm/x");
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        PokUpgrade upgrade = await ctx.PokUpgrades.SingleAsync(u => u.StudioId == studioId);
+        upgrade.Status.Should().Be(PokUpgradeStatus.Open);
+        upgrade.PokSubscriptionId.Should().Be("poksub-up-new");
+        (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId)).PokSubscriptionId.Should().Be("poksub-up-own");
+    }
+
+    [Fact]
+    public async Task Another_studios_owner_never_reaches_this_studios_POK_plan_change()
+    {
+        Guid studioA = await SeedUpgradableStudioAsync("poksub-up-iso");
+        (Guid studioB, _) = await SeedStudioAsync("EUR");
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await Send(client, HttpMethod.Post, "/api/v1/billing/subscription/pok-change",
+            BuildToken(studioB, "owner"),
+            new ChangePokPlanRequest(PokPlanCatalog.StudioPlanId, "Monthly", "Upgrade", 49m, 7.33m, null, DateTime.UtcNow));
+
+        response.StatusCode.Should().NotBe(HttpStatusCode.OK);
+        await _pok.DidNotReceiveWithAnyArgs().CreateSubscriptionAsync(default!, default!, default!, default, default);
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        (await ctx.PokUpgrades.AnyAsync(u => u.StudioId == studioA)).Should().BeFalse();
     }
 
     // ---- seed --------------------------------------------------------------------------------------------------------
@@ -440,7 +817,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
 
     private AppDbContext Context(CurrentTenantService tenant, IInterceptor interceptor) => new(
         new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(fixture.ConnectionString)
             .AddInterceptors(interceptor)
             .Options,
         tenant);
@@ -473,12 +850,17 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
                     services.AddSingleton(_secrets);
                     services.AddSingleton(Settings());
                     services.AddSingleton(TimeProvider.System);
+                    services.AddSingleton<ILaunchOffer>(new LaunchOffer(Options.Create(new LaunchOfferSettings { EndsAtUtc = _launchOfferEndsAtUtc })));
+                    services.AddSingleton<IFirstMonthRefund>(new FirstMonthRefund(Options.Create(new FirstMonthRefundSettings { Enabled = _firstMonthRefundEnabled })));
                     services.AddSingleton(Substitute.For<IJobScheduler>());
                     services.AddSingleton(Substitute.For<INotificationService>());
                     services.AddScoped<PokSubscriptionSync>();
+                    services.AddScoped<PokCancellation>();
+                    services.AddScoped<PokUpgradeCompletion>();
+                    services.AddSingleton(Substitute.For<IStripeBillingService>());
 
                     services.AddDbContext<AppDbContext>(options =>
-                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+                        options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
                     Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;

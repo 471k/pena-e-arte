@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark, MapPin, X, ChevronLeft, ChevronRight } from "lucide-react";
-import { Button }   from "@/shared/components/ui/button";
+import { Button, buttonVariants } from "@/shared/components/ui/button";
 import { Badge }    from "@/shared/components/ui/badge";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
@@ -14,9 +14,9 @@ import {
 import { useAppSelector } from "@/app/hooks";
 import { TATTOO_STYLE_OPTIONS } from "@/shared/constants/tattooStyles";
 import {
-  useGetPortfolioFeedQuery,
+  useGetPortfolioFeedPagesInfiniteQuery,
   type PortfolioImageResponse,
-  type PortfolioFeedArgs,
+  type PortfolioFeedPagesArgs,
 } from "../publicApi";
 import {
   useGetSavedImageIdsQuery,
@@ -26,6 +26,7 @@ import {
 import { ReviewSection } from "./ReviewSection";
 import { CategoryTabs } from "./CategoryTabs";
 import { CATEGORIES } from "./categoryConstants";
+import { SHOW_ALL_STYLES_LABEL, styleEmptyHeading } from "../discoverCopy";
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
@@ -37,6 +38,14 @@ interface PortfolioFeedProps {
   keyword:        string;
   locationSource: "geo" | "default" | "search";
   locationLabel:  string;
+  /** The style chip to start on (Discover's ?style=, LP3). Ignored unless it is one of TATTOO_STYLE_OPTIONS' values. */
+  initialStyle?:  string;
+  /** Told about every style chip change, so Discover can keep ?style= in step. */
+  onStyleChange?: (style: string) => void;
+}
+
+function isKnownStyle(value: string | undefined): value is string {
+  return value !== undefined && TATTOO_STYLE_OPTIONS.some((option) => option.value === value);
 }
 
 // ── Style chips ───────────────────────────────────────────────────────────────
@@ -72,7 +81,7 @@ function StyleChips({ activeStyle, onChange }: StyleChipsProps) {
             className={`shrink-0 px-3 py-2 min-h-[44px] rounded-full text-xs font-medium
                         border transition-colors whitespace-nowrap flex items-center
                         ${isActive
-                          ? "bg-violet-600 border-violet-500 text-white"
+                          ? "bg-primary border-primary text-primary-foreground"
                           : "border-border text-muted-foreground hover:text-foreground hover:border-border/80"
                         }`}
           >
@@ -255,8 +264,8 @@ function PortfolioLightbox({ images, currentIndex, token, onClose, onNavigate }:
                   to={`/artist/${image.artistSlug}`}
                   onClick={onClose}
                   className="flex items-center justify-center gap-2 w-full
-                             rounded-md bg-violet-600 hover:bg-violet-700
-                             text-white text-sm font-medium py-2 px-4
+                             rounded-md bg-primary hover:bg-primary-hover
+                             text-primary-foreground text-sm font-medium py-2 px-4
                              transition-colors"
                 >
                   Book with {image.artistName}
@@ -353,7 +362,7 @@ function PortfolioTile({ image, isSaved, onOpen, onToggleSave, showBookmark }: T
               <span className="text-white/60 text-[10px]">({image.imageReviewCount})</span>
             </div>
           )}
-          <span className="text-violet-800 dark:text-violet-300 text-xs font-medium">View tattoo →</span>
+          <span className="text-link text-xs font-medium">View tattoo →</span>
         </div>
       </button>
 
@@ -382,7 +391,7 @@ function PortfolioTile({ image, isSaved, onOpen, onToggleSave, showBookmark }: T
           className={`absolute top-2 left-2 z-10 p-1.5 rounded-full
                       backdrop-blur-sm
                       ${isSaved
-                        ? "bg-violet-600 text-white"
+                        ? "bg-primary text-primary-foreground"
                         : "bg-black/60 text-white/70 hover:text-white hover:bg-black/80"
                       }
                       opacity-0 group-hover:opacity-100 group-focus-within:opacity-100
@@ -461,29 +470,27 @@ function MasonryGrid({ images, onOpen, savedIds, onToggleSave, token }: MasonryG
 // ── Main feed component ───────────────────────────────────────────────────────
 
 export function PortfolioFeed({
-  lat, lng, radiusKm, nearOnly, keyword, locationSource, locationLabel,
+  lat, lng, radiusKm, nearOnly, keyword, locationSource, locationLabel, initialStyle, onStyleChange,
 }: PortfolioFeedProps) {
-  const [page,          setPage]         = useState(1);
-  const [activeStyle,   setActiveStyle]  = useState("");
+  const [activeStyle,   setActiveStyle]  = useState<string>(() => (isKnownStyle(initialStyle) ? initialStyle : ""));
   const [activeCategory, setActiveCategory] = useState("");
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [allImages,     setAllImages]    = useState<PortfolioImageResponse[]>([]);
+  // The open image is remembered by its ID, never by its position (PB7). A position is only right while the list
+  // under it doesn't change: a refetch that re-sorts, a new image arriving first or a filter change would leave the
+  // same number pointing at a different tattoo. By ID the lightbox follows its image wherever it moves, and closes
+  // when the image is no longer in the list.
+  const [lightboxImageId, setLightboxImageId] = useState<string | null>(null);
 
   const token  = useAppSelector((s) => s.auth.token);
   const userId = useAppSelector((s) => s.auth.user?.id);
 
-  const lightboxImage = lightboxIndex !== null ? (allImages[lightboxIndex] ?? null) : null;
-
   // Effective values actually sent to the backend — distinct from the raw nearOnly/lat/lng
-  // props because of the `nearOnly &&` short-circuit below. Effects must key off these, not
+  // props because of the `nearOnly &&` short-circuit below. The feed is keyed by these, not by
   // the raw props: e.g. nearOnly flipping true→false while lat is still null (geolocation
-  // still resolving) produces the *same* effective args both before and after, so RTK Query
-  // reuses its cached response and issues no new request — a reset effect keyed on the raw
-  // props would still fire, clear allImages, and then never get it refilled since `images`
-  // never changes reference to re-trigger the accumulate effect below.
+  // still resolving) produces the *same* effective args both before and after, so it is the
+  // same feed and nothing is fetched or cleared.
   // A keyword search is global by default — it must NOT silently inherit
   // whatever ambient location DiscoverPage currently has (geolocation result
-  // or the Lisbon fallback). It only becomes location-scoped when the visitor
+  // or the Tirana fallback). It only becomes location-scoped when the visitor
   // explicitly searched a city (locationSource === "search") AND "Near me" is
   // still on — so the existing "Near me" pill remains the one on/off switch
   // for location scoping in every case, keyword or not; a keyword just adds
@@ -495,17 +502,33 @@ export function PortfolioFeed({
   const effectiveLng      = useLocationScope && lng != null ? lng : undefined;
   const effectiveRadiusKm = useLocationScope ? radiusKm : 50;
 
-  const feedArgs: PortfolioFeedArgs = {
+  const feedArgs: PortfolioFeedPagesArgs = {
     lat:      effectiveLat,
     lng:      effectiveLng,
     radiusKm: effectiveRadiusKm,
-    page,
     style:    activeStyle || undefined,
     category: activeCategory || undefined,
     search:   keyword.trim() || undefined,
   };
 
-  const { data: images, isLoading, isFetching, isError } = useGetPortfolioFeedQuery(feedArgs);
+  // Every loaded page of THIS feed (these args), kept by RTK Query in one cache entry. `currentData`, not `data`:
+  // `data` would go on showing the previous filter's tattoos while the new filter loads. A refetch of the same
+  // feed (after a rating) keeps `currentData` and swaps it in place, so the list doesn't blink and the page
+  // doesn't jump.
+  const { currentData, isFetching, isError, hasNextPage, fetchNextPage, refetch } =
+    useGetPortfolioFeedPagesInfiniteQuery(feedArgs);
+
+  // One list from the pages. By ID, first one wins: if a tattoo is uploaded between two page fetches, everything
+  // shifts down one place and the last tattoo of a page comes back as the first of the next.
+  const allImages = useMemo(() => {
+    const seen = new Set<string>();
+    return (currentData?.pages.flat() ?? []).filter((image) => !seen.has(image.imageId) && seen.add(image.imageId));
+  }, [currentData]);
+
+  const lightboxIndex = lightboxImageId === null ? -1 : allImages.findIndex((i) => i.imageId === lightboxImageId);
+  // Gone from the list: forget it, so the lightbox can't open again by itself if the image comes back later.
+  // (Adjusting state while rendering is React's own pattern for this; an effect would paint the stale state first.)
+  if (lightboxImageId !== null && lightboxIndex < 0) setLightboxImageId(null);
 
   // Saved image IDs — only fetch when logged in
   const { data: savedIds = [] } = useGetSavedImageIdsQuery(undefined, { skip: !token });
@@ -514,35 +537,16 @@ export function PortfolioFeed({
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
 
-  // Accumulate pages (infinite scroll append).
-  // This useEffect accumulates API results into local state — it does NOT fetch.
-  // RTK Query does the fetching; this effect only merges pages into the list.
-  useEffect(() => {
-    if (images) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setAllImages((prev) => page === 1 ? images : [...prev, ...images]);
-    }
-  }, [images, page]);
-
-  // Reset when the *effective* query args change — must track what's actually sent to the
-  // backend (see comment above feedArgs), not the raw nearOnly/lat/lng props, or this can
-  // clear allImages without the accumulate effect above ever re-firing to refill it.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPage(1);
-    setAllImages([]);
-  }, [effectiveLat, effectiveLng, effectiveRadiusKm, keyword]);
-
+  // No list to clear when a filter changes: other args are another feed, which starts at page one by itself.
   function handleStyleChange(style: string) {
     setActiveStyle(style);
-    setPage(1);
-    setAllImages([]);
+    onStyleChange?.(style);
   }
+
+  const activeStyleLabel = TATTOO_STYLE_OPTIONS.find((option) => option.value === activeStyle)?.label;
 
   function handleCategoryChange(category: string) {
     setActiveCategory(category);
-    setPage(1);
-    setAllImages([]);
   }
 
   function handleToggleSave(imageId: string, isSaved: boolean) {
@@ -551,7 +555,9 @@ export function PortfolioFeed({
     else void saveImage(imageId);
   }
 
-  if (isLoading && page === 1) return (
+  // Nothing loaded yet for this feed: the first visit, or a filter that was just changed. (Before 7 Dec 2026 a
+  // changed filter showed "nothing found" until its answer arrived.)
+  if (currentData === undefined && isFetching) return (
     <div className="space-y-4">
       <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
       <StyleChips activeStyle={activeStyle} onChange={handleStyleChange} />
@@ -584,8 +590,8 @@ export function PortfolioFeed({
           </div>
           <button
             type="button"
-            onClick={() => { setPage(1); setAllImages([]); }}
-            className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline
+            onClick={() => void refetch()}
+            className="text-sm text-link hover:text-foreground underline
                        underline-offset-4 transition-colors"
           >
             Retry
@@ -595,7 +601,7 @@ export function PortfolioFeed({
     );
   }
 
-  if (allImages.length === 0 && !isLoading) {
+  if (allImages.length === 0) {
     return (
       <div className="space-y-4">
         <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
@@ -614,7 +620,11 @@ export function PortfolioFeed({
             </svg>
           </div>
           <div className="space-y-1.5">
-            <p className="text-base font-semibold">No portfolio work yet</p>
+            {/* With a style chip on, the heading names it (LP3 F2): until portfolios exist, every style link from
+                the home page lands here, and "No portfolio work yet" would hide that a filter is the reason. */}
+            <p className="text-base font-semibold">
+              {activeStyleLabel ? styleEmptyHeading(activeStyleLabel) : "No portfolio work yet"}
+            </p>
             <p className="text-sm text-muted-foreground max-w-xs">
               {hasKeyword
                 ? `No tattoos matching "${keyword.trim()}"${useLocationScope ? ` in ${locationLabel}` : ""} found. Try a different search term${useLocationScope ? " or a wider area" : ""}.`
@@ -629,9 +639,18 @@ export function PortfolioFeed({
                         : "Be among the first artists to show your work here."}
             </p>
           </div>
+          {activeStyleLabel && (
+            <button
+              type="button"
+              onClick={() => handleStyleChange("")}
+              className={buttonVariants({ variant: "outline", wrapLabel: true, className: "min-h-11" })}
+            >
+              {SHOW_ALL_STYLES_LABEL}
+            </button>
+          )}
           <Link
             to="/register"
-            className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline
+            className="text-sm text-link hover:text-foreground underline
                        underline-offset-4 transition-colors"
           >
             Register your studio →
@@ -641,7 +660,6 @@ export function PortfolioFeed({
     );
   }
 
-  const hasMore = (images?.length ?? 0) >= 24;
 
   return (
     <div className="space-y-4">
@@ -650,20 +668,17 @@ export function PortfolioFeed({
 
       <MasonryGrid
         images={allImages}
-        onOpen={(img) => {
-          const idx = allImages.findIndex((i) => i.imageId === img.imageId);
-          setLightboxIndex(idx >= 0 ? idx : null);
-        }}
+        onOpen={(img) => setLightboxImageId(img.imageId)}
         savedIds={savedSet}
         onToggleSave={handleToggleSave}
         token={token}
       />
 
-      {hasMore && (
+      {hasNextPage && (
         <div className="flex justify-center pt-2 pb-6">
           <Button
             variant="outline"
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => void fetchNextPage()}
             disabled={isFetching}
             aria-label={isFetching ? "Loading more images" : "Load more portfolio images"}
             className="min-w-[140px]"
@@ -673,13 +688,13 @@ export function PortfolioFeed({
         </div>
       )}
 
-      {lightboxIndex !== null && lightboxImage !== null && (
+      {lightboxIndex >= 0 && (
         <PortfolioLightbox
           images={allImages}
           currentIndex={lightboxIndex}
           token={token}
-          onClose={() => setLightboxIndex(null)}
-          onNavigate={(idx) => setLightboxIndex(idx)}
+          onClose={() => setLightboxImageId(null)}
+          onNavigate={(idx) => setLightboxImageId(allImages[idx]?.imageId ?? null)}
         />
       )}
     </div>

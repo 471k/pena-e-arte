@@ -134,7 +134,15 @@ export function PokPlansPanel() {
               <tbody>
                 {data.plans.map((p) => (
                   <tr key={`${p.name}-${p.currency}-${p.interval}-${p.state}`} className="border-t border-border/40">
-                    <td className="py-1.5 pr-2">{p.name}</td>
+                    <td className="py-1.5 pr-2">
+                      {p.name}
+                      {/* W1 S5a: the launch-offer plans, so the admin tells the 24 rows apart at a glance. */}
+                      {p.isLaunchOffer && (
+                        <span className="ml-1.5 inline-block rounded-full border border-primary px-1.5 py-0.5 text-[10px] font-medium text-link">
+                          Launch offer
+                        </span>
+                      )}
+                    </td>
                     <td className="py-1.5 pr-2 font-mono whitespace-nowrap">
                       {formatCurrency(p.amount, p.currency)}{p.interval === "Yearly" ? "/yr" : "/mo"}
                     </td>

@@ -8,7 +8,7 @@ import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { paymentsApi } from "@/features/payments/paymentsApi";
 import { remindersApi } from "@/features/reminders/remindersApi";
 import { incrementUnreadIfVisible } from "@/features/notifications/incrementUnreadIfVisible";
-import type { NotificationLogResponse } from "@/features/notifications/notification.types";
+import type { NotificationPushSignal } from "@/features/notifications/notification.types";
 import { isTokenExpired } from "@/shared/utils/jwt";
 
 export function useSignalR(studioId: string | null | undefined) {
@@ -25,6 +25,10 @@ export function useSignalR(studioId: string | null | undefined) {
       return createHubConnection(`${hubBase}${path}`, token!);
     }
 
+    // The server decides what each connection hears from its role (StudioGroups.ResolveAudience):
+    // an owner or artist gets every event with its payload; a client gets the event names only, and
+    // for a notification its id and time. So the handlers below never read a payload beyond that:
+    // they invalidate tags, and each role's own API reads return what that person may see.
     const scheduleConn = buildConnection("/hubs/schedule");
     const designConn   = buildConnection("/hubs/design");
     const notifConn    = buildConnection("/hubs/notification");
@@ -51,7 +55,7 @@ export function useSignalR(studioId: string | null | undefined) {
     designConn.on("DesignReviewed",        () => { dispatch(designsApi.util.invalidateTags(["Design"])); });
     designConn.on("DesignRevisionExpired", () => { dispatch(designsApi.util.invalidateTags(["Design"])); });
 
-    notifConn.on("NotificationReceived", (pushed?: NotificationLogResponse) => {
+    notifConn.on("NotificationReceived", (pushed?: NotificationPushSignal | null) => {
       dispatch(notificationsApi.util.invalidateTags(["NotificationLog"]));
       // A scheduled manual reminder fires this event when its job finishes (sent or failed) —
       // refresh the reminder dialog's history so a row doesn't stay "Scheduled" after it ran.

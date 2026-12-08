@@ -206,6 +206,37 @@ public class PokSubscriptionLifecycleTests
         (await _bed.Db.SubscriptionInvoicePayments.SingleAsync()).MonthlyReferencePrice.Should().Be(22m);
     }
 
+    // W1 S5a R2 (Phi 6 Dec): a yearly charge is measured against the monthly price of the same kind, so an offer yearly
+    // refund uses the offer monthly price and a standard one never picks up the offer's.
+    [Theory]
+    [InlineData(true, 4.40)]
+    [InlineData(false, 22)]
+    public async Task A_yearly_charge_takes_the_monthly_reference_of_its_own_kind(bool offerCharge, double expectedReference)
+    {
+        _bed.SeedBilled(yearly: true);
+        PokSubscriptionPlan offerMonthly = PlanRow(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "EUR", 4.40m, "pokplan-solo-eur-m-offer");
+        PokSubscriptionPlan offerYearly = PlanRow(PokPlanCatalog.SoloPlanId, BillingInterval.Yearly, "EUR", 44m, "pokplan-solo-eur-y-offer");
+        offerMonthly.IsLaunchOffer = true;
+        offerYearly.IsLaunchOffer = true;
+        _bed.Db.PokSubscriptionPlans.AddRange(offerMonthly, offerYearly);
+        if (offerCharge)
+        {
+            Subscription sub = await _bed.Db.Subscriptions.SingleAsync();
+            sub.PokSubscriptionPlanId = offerYearly.Id;
+            sub.BilledUnitAmount = 44m;
+        }
+        await _bed.Db.SaveChangesAsync();
+        _bed.Db.ChangeTracker.Clear();
+        _bed.PokSays(Info("active", cycles: 2));
+        PokSubscriptionEvent stored = _bed.StoreEvent(H.ChargedEvent, "active",
+            ChargedBody("charge-y-kind", offerCharge ? 44m : 220m),
+            pokPlanId: offerCharge ? "pokplan-solo-eur-y-offer" : "pokplan-solo-eur-y");
+
+        await _bed.RunAsync(stored);
+
+        (await _bed.Db.SubscriptionInvoicePayments.SingleAsync()).MonthlyReferencePrice.Should().Be((decimal)expectedReference);
+    }
+
     [Fact]
     public async Task A_simulated_charge_without_an_id_is_keyed_by_the_event()
     {
@@ -229,7 +260,7 @@ public class PokSubscriptionLifecycleTests
         PokSubscriptionEvent stored = _bed.StoreEvent(H.ChargedEvent, "active", ChargedBody(chargeId: null));
         ListLogger<H> logger = new();
 
-        await new H(_bed.Db, _bed.Pok, _bed.Sync(), _bed.Notifications, _bed.Clock, logger)
+        await new H(_bed.Db, _bed.Pok, _bed.Sync(), _bed.Notifications, _bed.Clock, _bed.Upgrades(), logger)
             .Handle(new ProcessPokSubscriptionEventCommand(stored.Id), default);
 
         (await _bed.Db.SubscriptionInvoicePayments.SingleAsync()).PokChargeId.Should().Be("evt:" + stored.EventId);

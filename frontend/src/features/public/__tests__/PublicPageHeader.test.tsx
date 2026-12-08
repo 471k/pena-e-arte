@@ -67,6 +67,11 @@ describe("PublicPageHeader", () => {
       expect(screen.queryByRole("link", { name: /register studio/i })).not.toBeInTheDocument();
     });
 
+    it.each(["Discover", "Sign in", "Sign up", "For studios"])("gives the %s link a 44px minimum height (FU1)", (name) => {
+      renderHeader(null);
+      expect(screen.getByRole("link", { name })).toHaveClass("min-h-11", "inline-flex", "items-center");
+    });
+
     it("styles 'For studios' through tokens, not raw violets", () => {
       renderHeader(null);
       const link = screen.getByRole("link", { name: "For studios" });
@@ -85,6 +90,35 @@ describe("PublicPageHeader", () => {
     it("renders the initials avatar button", () => {
       renderHeader("fake-token");
       expect(screen.getByRole("button", { name: /account menu/i })).toBeInTheDocument();
+    });
+
+    it("styles the avatar button through tokens, not raw violets (LP3)", () => {
+      renderHeader("fake-token");
+      // FU1: the button is the 44px hit area; the 32px circle that carries the colours is the span inside it.
+      const button = screen.getByRole("button", { name: /account menu/i });
+      const avatar = button.querySelector("span")!;
+      expect(avatar.className).toMatch(/bg-primary\/20/);
+      expect(avatar.className).toMatch(/border-primary\/40/);
+      expect(avatar.className).toMatch(/text-link/);
+      expect(`${button.className} ${avatar.className}`).not.toMatch(/violet-/);
+    });
+
+    // FU1 (6 Dec 2026): 44px targets (min-h-11, the app's own standard; WCAG 2.5.5 AAA. 2.5.8 AA asks 24px, which
+    // the old 32px already met). Real pixel sizes are measured in e2e/public-page-breakpoints.spec.ts.
+    it("gives the avatar button a 44px hit area around its 32px circle", () => {
+      renderHeader("fake-token");
+      const button = screen.getByRole("button", { name: /account menu/i });
+      expect(button).toHaveClass("h-11", "w-11");
+      expect(button.querySelector("span")).toHaveClass("h-8", "w-8");
+      expect(button).toHaveAccessibleName("Account menu");
+    });
+
+    it("gives every account menu item a 44px minimum height", async () => {
+      renderHeader("fake-token");
+      screen.getByRole("button", { name: /account menu/i }).click();
+      const items = await screen.findAllByRole("menuitem");
+      expect(items.length).toBeGreaterThanOrEqual(4);
+      for (const item of items) expect(item).toHaveClass("min-h-11");
     });
 
     it("does not render 'Sign in', 'Sign up', 'For studios' or 'Register studio' links", () => {
@@ -137,6 +171,29 @@ describe("PublicPageHeader", () => {
       expect(avatarButton).toHaveAttribute("aria-expanded", "true");
       fireEvent.keyDown(document, { key: "Escape" });
       expect(avatarButton).toHaveAttribute("aria-expanded", "false");
+    });
+  });
+
+  // LP3: at 200% text on a 320px screen the nav ran 233px past the screen. The row and the nav now wrap; the
+  // reflow itself is pinned in e2e/reflow-200-text.spec.ts (jsdom has no layout).
+  describe("wrapping (200% text)", () => {
+    it("lets the header row and the nav wrap", () => {
+      renderHeader(null);
+      const nav = screen.getByRole("navigation", { name: "Site navigation" });
+      expect(nav.className).toMatch(/\bflex-wrap\b/);
+      expect(nav.parentElement?.className).toMatch(/\bflex-wrap\b/);
+    });
+
+    it("keeps every signed-out link's name and destination", () => {
+      renderHeader(null);
+      const nav = screen.getByRole("navigation", { name: "Site navigation" });
+      const links = Array.from(nav.querySelectorAll("a")).map((a) => [a.textContent?.trim(), a.getAttribute("href")]);
+      expect(links).toEqual([
+        ["Discover", "/discover"],
+        ["Sign in", "/login"],
+        ["Sign up", "/client-register"],
+        ["For studios", "/features"],
+      ]);
     });
   });
 

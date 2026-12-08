@@ -140,7 +140,7 @@ public class ExchangeRateEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(Substitute.For<IUserAgentParser>());
 
                     services.AddDbContext<AppDbContext>(options =>
-                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql));
+                        options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
                     services.AddSingleton(TimeProvider.System);
                     services.AddScoped<IExchangeRateProvider, ExchangeRateProvider>();

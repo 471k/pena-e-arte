@@ -43,11 +43,11 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
         Studio studio = await SeedGuestStudio(studioId);
 
         await using AppDbContext handlerDb = fixture.CreateDbContext(Guid.Empty);
-        PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), NullLogger<PlanLimitService>.Instance);
+        PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), new UnlimitedSmsAllowance(), NullLogger<PlanLimitService>.Instance);
         GetPresignedGuestUploadUrlHandler handler = new(handlerDb, r2, planLimits);
 
         Func<Task> act = () => handler.Handle(
-            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area")),
+            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)),
             default);
 
         await act.Should().ThrowAsync<PlanLimitExceededException>();
@@ -63,7 +63,7 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
         IR2Service r2 = Substitute.For<IR2Service>();
         r2.ListByPrefixAsync($"{studioId}/", Arg.Any<CancellationToken>())
           .Returns([new R2ObjectInfo($"{studioId}/small.png", DateTime.UtcNow, 1024)]);
-        r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
           .Returns(("upload-url", "public-url"));
 
         await using AppDbContext reconcileDb = fixture.CreateDbContext(Guid.Empty);
@@ -73,11 +73,11 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
         Studio studio = await SeedGuestStudio(studioId);
 
         await using AppDbContext handlerDb = fixture.CreateDbContext(Guid.Empty);
-        PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), NullLogger<PlanLimitService>.Instance);
+        PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), new UnlimitedSmsAllowance(), NullLogger<PlanLimitService>.Instance);
         GetPresignedGuestUploadUrlHandler handler = new(handlerDb, r2, planLimits);
 
         PresignUploadResponse result = await handler.Handle(
-            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area")),
+            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)),
             default);
 
         result.UploadUrl.Should().Be("upload-url");

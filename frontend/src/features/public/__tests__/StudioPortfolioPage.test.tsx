@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -124,6 +124,22 @@ describe("StudioPortfolioPage", () => {
     mockUseGetPublicStudioQuery.mockReturnValue({ data: STUDIO, isLoading: false, isError: false });
     mockUseGetStudioReviewsQuery.mockReturnValue({ data: { reviews: [], averageRating: null, reviewCount: 0 }, isLoading: false });
     mockNavigate.mockClear();
+  });
+
+  it("asks search engines not to list a studio its owner took off Discover; the page itself still renders", () => {
+    mockUseGetPublicStudioQuery.mockReturnValue({ data: { ...STUDIO, listedOnDiscover: false }, isLoading: false, isError: false });
+    renderPage();
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
+    expect(screen.getByText("Ink Soul")).toBeInTheDocument();
+  });
+
+  it("carries no robots tag for a listed studio, or for a response without the field", () => {
+    renderPage();
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+    cleanup();
+    mockUseGetPublicStudioQuery.mockReturnValue({ data: { ...STUDIO, listedOnDiscover: true }, isLoading: false, isError: false });
+    renderPage();
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
   });
 
   it("renders studio name and city when data loads", () => {

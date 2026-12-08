@@ -20,7 +20,7 @@ public class PokSubscriptionPlanConfiguration : IEntityTypeConfiguration<PokSubs
 
         // Every webhook looks its plan up by POK's id.
         builder.HasIndex(p => p.PokPlanId).IsUnique().HasDatabaseName("ix_pok_subscription_plans_pok_plan_id");
-        builder.HasIndex(p => new { p.PlanId, p.BillingInterval, p.Currency, p.IsFounding, p.IsActive })
+        builder.HasIndex(p => new { p.PlanId, p.BillingInterval, p.Currency, p.IsFounding, p.IsLaunchOffer, p.IsActive })
                .HasDatabaseName("ix_pok_subscription_plans_lookup");
 
         builder.HasOne(p => p.Plan).WithMany().HasForeignKey(p => p.PlanId)

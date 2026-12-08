@@ -26,4 +26,14 @@ public record SubscriptionResponse(
     // W1 S3: true while the plan is billed by card through POK (Active or PastDue on its stored POK plan); the only
     // case where the owner's "Update card" and "Retry payment" apply. A cash studio with a card switch waiting reads
     // PokSubscriptionState "active" but false here.
-    bool PokBilled = false);
+    bool PokBilled = false,
+    // W1 S5a: while PokBilled, what each renewal actually charges (the stored BilledUnitAmount and its currency,
+    // upper case), so a launch-offer subscriber sees the offer price, not the list price. Null otherwise.
+    decimal? PokBilledAmount = null,
+    string? PokBilledCurrency = null,
+    // W1 S4 (S4-8): while PokBilled and past due, when POK tries the card again (UTC); null when unknown.
+    DateTime? PokNextRetryAt = null,
+    // W1 S4b: a refund TattooOS owes the studio by bank transfer after a card plan was cancelled (summed in the currency
+    // of the newest one; upper case). Null when nothing is owed. Billing says so; support contacts the owner.
+    decimal? RefundOwedAmount = null,
+    string? RefundOwedCurrency = null);

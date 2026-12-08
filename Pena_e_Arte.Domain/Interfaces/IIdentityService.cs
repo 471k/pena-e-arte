@@ -1,3 +1,5 @@
+using Pena_e_Arte.Domain.Enums;
+
 namespace Pena_e_Arte.Domain.Interfaces;
 
 public interface IIdentityService
@@ -25,7 +27,8 @@ public interface IIdentityService
 
     /// <summary>Permanently deletes the Identity user (used by the retention hard-purge). No-op if absent.</summary>
     Task DeleteUserAsync(Guid userId, CancellationToken ct);
-    Task<(bool Success, string? Token, string? Error)> LoginAsync(string email, string password);
+    /// <summary>PB3: checks the password and starts a session for this device. Other devices stay signed in.</summary>
+    Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginAsync(string email, string password);
     Task<(bool Success, string? Token, string? Error)> GeneratePasswordResetTokenAsync(string email);
     /// <summary>
     /// <paramref name="TokenInvalid"/> is true when the failure is due to the reset
@@ -34,9 +37,24 @@ public interface IIdentityService
     /// distinguish "expired" from "malformed", so both surface the same flag.
     /// </summary>
     Task<(bool Success, string[] Errors, bool TokenInvalid)> ResetPasswordAsync(string email, string token, string newPassword);
-    Task<string> CreateRefreshTokenAsync(string email);
+    /// <summary>
+    /// PB3: renews one device's session and returns a new token for it (the old one stops working). A token that
+    /// was already replaced ends the session, except in the moments after a renewal (a second tab).
+    /// </summary>
     Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> RefreshTokenAsync(string refreshToken);
     Task<(bool Success, string[] Errors)> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken ct);
+
+    /// <summary>
+    /// PB3: ends one of the user's own sessions. <paramref name="callerSessionId"/> is the session of the device
+    /// asking; it must be live. Ending one's own session (signing out) is allowed.
+    /// </summary>
+    Task<SessionRevokeOutcome> RevokeSessionAsync(Guid userId, Guid? callerSessionId, Guid sessionId, CancellationToken ct);
+
+    /// <summary>PB3: ends every session of the user except the caller's, which must be live. Returns how many ended.</summary>
+    Task<(SessionRevokeOutcome Outcome, int Ended)> RevokeOtherSessionsAsync(Guid userId, Guid? callerSessionId, CancellationToken ct);
+
+    /// <summary>PB3: signing out. Ends the given session of the user if it is live; a no-op otherwise.</summary>
+    Task SignOutAsync(Guid userId, Guid sessionId, CancellationToken ct);
     Task<string> GenerateEmailConfirmationTokenAsync(Guid userId);
     Task<(bool Success, string[] Errors)> ConfirmEmailAsync(Guid userId, string token, CancellationToken ct);
     Task<bool> IsEmailConfirmedAsync(Guid userId, CancellationToken ct);
@@ -76,7 +94,7 @@ public interface IIdentityService
     /// The caller is responsible for having already validated the OAuth ID token.
     /// Returns an error if no account exists with that email.
     /// </summary>
-    Task<(bool Success, string? AccessToken, string? Error)> LoginWithVerifiedEmailAsync(string email);
+    Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginWithVerifiedEmailAsync(string email);
 
     /// <summary>
     /// Creates an Identity user without a password (OAuth-only account).

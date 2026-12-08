@@ -34,6 +34,11 @@ public class PokSubscriptionPlan
 
     public bool IsFounding { get; set; }
 
+    /// <summary>W1 S5a: a launch-offer plan (80% off the standard price, its own frozen POK plan). Checkout sells it only
+    /// while <c>LaunchOffer:EndsAtUtc</c> is in the future; a subscription started on it keeps renewing at its price
+    /// until the step-up (S5b). False on every standard row.</summary>
+    public bool IsLaunchOffer { get; set; }
+
     /// <summary>The POK merchant this plan was created under. Every POK call for subscriptions on
     /// this plan goes to this merchant, so studios can be moved to another merchant (the future
     /// company account) one re-subscription at a time.</summary>

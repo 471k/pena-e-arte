@@ -76,6 +76,8 @@ try
 
     // Refuses to start a misconfigured billing switch (W1 S2): Pok mode needs the merchant and https POK URLs.
     BillingProviderStartupCheck.Ensure(app.Services);
+    // Refuses to start with a malformed LaunchOffer:EndsAtUtc (W1 S5a); absent = no offer.
+    LaunchOfferStartupCheck.Ensure(app.Services);
 
     // Gated behind Migrations:ApplyOnStartup (default true, so local dotnet run / docker
     // compose behavior is unchanged) — with 2+ K8s replicas rolling out simultaneously,
@@ -172,6 +174,12 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 5)); // staggered after retention-purge (4am)
 
+        // PB3: signed-in devices that ended more than 30 days ago.
+        recurringJobs.AddOrUpdate<UserSessionCleanupJob>(
+            "user-session-cleanup",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 5, minute: 30));
+
         // Saved booking drafts live seven days from their last save (S04, Phi's decision).
         recurringJobs.AddOrUpdate<BookingDraftExpiryJob>(
             "booking-draft-expiry",
@@ -255,6 +263,14 @@ try
             "exchange-rate-fetch-1700", j => j.RunAsync(CancellationToken.None), "0 17 * * 1-5", tiraneTime);
         recurringJobs.AddOrUpdate<ExchangeRateFetchJob>(
             "exchange-rate-stale-check", j => j.CheckStaleAsync(CancellationToken.None), "0 9 * * *", tiraneTime);
+
+        // W6 (D27): last month's owner summaries, the 1st at 08:00 Tirane time.
+        recurringJobs.AddOrUpdate<OwnerMonthlyReportJob>(
+            "owner-monthly-report", j => j.RunAsync(CancellationToken.None), "0 8 1 * *", tiraneTime);
+
+        // PB2: the "get ready" email for confirmed appointments about two days ahead, daily at 09:00 Tirane time.
+        recurringJobs.AddOrUpdate<ReadinessReminderJob>(
+            "readiness-reminder", j => j.RunAsync(CancellationToken.None), "0 9 * * *", tiraneTime);
     }
 
     // k8s/base/migration-job.yaml runs this exact image as a one-off Job (restartPolicy:
@@ -352,6 +368,7 @@ try
     app.MapFeedbackEndpoints();
     app.MapReviewEndpoints();
     app.MapHelpEndpoints();
+    app.MapSearchEndpoints();
     app.MapReportEndpoints();
     app.MapConductReportEndpoints();
     app.MapMessagingEndpoints();

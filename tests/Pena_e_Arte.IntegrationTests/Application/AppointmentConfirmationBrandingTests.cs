@@ -27,7 +27,7 @@ public class AppointmentConfirmationBrandingTests
     }
 
     private SendAppointmentConfirmationHandler CreateSut(AppDbContext db) =>
-        new(db, new EmailRenderer(), _notifications, _prefs, _realtime,
+        new(db, new EmailRenderer(), _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendAppointmentConfirmationHandler>.Instance);
 
     [Fact]
@@ -80,7 +80,26 @@ public class AppointmentConfirmationBrandingTests
             Arg.Any<CancellationToken>());
     }
 
-    private async Task<(Guid AppointmentId, Guid StudioId)> SeedData(bool showPlatformBranding)
+    [Fact]
+    public async Task Handle_AppointmentWithNote_ClientConfirmationDoesNotRepeatIt()
+    {
+        // Option B (5 Dec 2026): the client's own confirmation doesn't echo the booking note, which may hold health
+        // details typed in the wrong box. The studio and artist emails still carry it (BookingNoteInEmailsTests).
+        (Guid appointmentId, Guid studioId) = await SeedData(showPlatformBranding: false, notes: "BOOKING-NOTE-9c2e allergic to latex");
+
+        string capturedBody = string.Empty;
+        _notifications
+            .When(n => n.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()))
+            .Do(call => capturedBody = call.ArgAt<string>(2));
+
+        await using AppDbContext db = fixture.CreateDbContext(studioId);
+        await CreateSut(db).Handle(new SendAppointmentConfirmationCommand(appointmentId), default);
+
+        capturedBody.Should().NotBeNullOrEmpty();
+        capturedBody.Should().NotContain("BOOKING-NOTE-9c2e").And.NotContain("Notes:");
+    }
+
+    private async Task<(Guid AppointmentId, Guid StudioId)> SeedData(bool showPlatformBranding, string? notes = null)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
 
@@ -128,6 +147,7 @@ public class AppointmentConfirmationBrandingTests
             Status = AppointmentStatus.Confirmed,
             DepositStatus = DepositStatus.Paid,
             DepositAmount = 50m,
+            Notes = notes,
         };
         tenantCtx.Appointments.Add(appointment);
         await tenantCtx.SaveChangesAsync();

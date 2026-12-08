@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -30,8 +31,12 @@ public class GetAdminCancellationQuoteHandler(IAppDbContext db, TimeProvider clo
         if (!AdminCancellationQuotes.Cancellable.Contains(subscription.Status))
             throw new BusinessRuleViolationException(
                 $"A subscription with status '{subscription.Status}' cannot be cancelled.");
+        // W1 S4a/S4b: a POK card plan: cancelled now on POK; any refund is owed by bank transfer, against the latest charge.
         if ((await PokBilledSubscription.LoadAsync(db, query.StudioId, ct)).BilledOnPok)
-            throw new ConflictException(PokBilledSubscription.AdminCancelOnPokFirst);
+        {
+            SubscriptionInvoicePayment? charge = await CancellationQuotes.LatestPokChargeAsync(db, subscription.Id, ct);
+            return AdminCancellationQuotes.BuildPok(subscription, charge, clock.GetUtcNow().UtcDateTime);
+        }
 
         SubscriptionInvoicePayment? invoice = await CancellationQuotes.LatestInvoiceAsync(db, subscription, ct);
         return AdminCancellationQuotes.Build(subscription, invoice, clock.GetUtcNow().UtcDateTime);

@@ -162,6 +162,40 @@ describe("GuestBookAppointmentForm", () => {
     expect(refLabel.textContent).toContain("*");
   });
 
+  // The per-file size limit (7 Dec 2026), on the guest's own upload route.
+  it("sends each photo's size when it asks for an upload URL", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const inputs = document.querySelectorAll<HTMLInputElement>("input[type=file]");
+    const photo = new File(["img"], "photo.png", { type: "image/png" });
+
+    await user.upload(inputs[0], photo);
+
+    await waitFor(() => expect(mockPresignGuestUpload).toHaveBeenCalledTimes(1));
+    expect(mockPresignGuestUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ contentType: "image/png", category: "area", sizeBytes: photo.size }),
+    );
+  });
+
+  it("refuses a photo over the size limit with the reason, and asks for no upload URL", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const inputs = document.querySelectorAll<HTMLInputElement>("input[type=file]");
+    const huge = new File(["img"], "huge.png", { type: "image/png" });
+    Object.defineProperty(huge, "size", { value: 25 * 1024 * 1024 + 1 });
+
+    await user.upload(inputs[1], huge);
+
+    expect(await screen.findByText("This file is too large. Files can be up to 25 MB.")).toBeInTheDocument();
+    expect(mockPresignGuestUpload).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("says the size limit beside both pickers", () => {
+    renderForm();
+    expect(screen.getAllByText(/JPEG, PNG, or WebP, up to 25 MB each/)).toHaveLength(2);
+  });
+
   it("shows required-field errors when submitted completely empty", async () => {
     const user = userEvent.setup();
     renderForm();

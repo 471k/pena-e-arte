@@ -104,7 +104,7 @@ export function SavedPaymentMethodsPage() {
                 A saved card belongs to a specific studio. Browse studios to get started.
               </p>
             </div>
-            <Button asChild size="sm" className="bg-violet-600 hover:bg-violet-700 text-white">
+            <Button asChild size="sm">
               <Link to="/discover">Browse studios</Link>
             </Button>
           </div>

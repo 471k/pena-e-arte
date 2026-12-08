@@ -4,6 +4,8 @@ import { baseQuery } from "./baseQuery";
 export interface PresignUploadRequest {
   objectKey:   string;
   contentType: string;
+  /** The file's size in bytes. Required: the server refuses a file over the limit and signs this size into the URL. */
+  sizeBytes:   number;
 }
 
 export interface PresignUploadResponse {

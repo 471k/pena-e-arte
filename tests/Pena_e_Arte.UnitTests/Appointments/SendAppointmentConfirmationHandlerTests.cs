@@ -24,13 +24,12 @@ public class SendAppointmentConfirmationHandlerTests
     {
         _emailRenderer
             .RenderAppointmentConfirmation(
-                Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<int>(),
-                Arg.Any<string?>(), Arg.Any<bool>())
+                Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<bool>())
             .Returns("<html>confirmation</html>");
     }
 
     private SendAppointmentConfirmationHandler CreateSut() =>
-        new(_db, _emailRenderer, _notifications, _prefs, _realtime,
+        new(_db, _emailRenderer, _notifications, _prefs, new UnlimitedSmsAllowance(), _realtime,
             NullLogger<SendAppointmentConfirmationHandler>.Instance);
 
     private async Task<(Guid appointmentId, Studio studio)> SeedData(bool showBranding, string? phone = null)
@@ -81,8 +80,7 @@ public class SendAppointmentConfirmationHandlerTests
         await CreateSut().Handle(new SendAppointmentConfirmationCommand(appointmentId), default);
 
         _emailRenderer.Received(1).RenderAppointmentConfirmation(
-            Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<int>(),
-            Arg.Any<string?>(), showBranding: true);
+            Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<int>(), showBranding: true);
     }
 
     [Fact]
@@ -93,8 +91,7 @@ public class SendAppointmentConfirmationHandlerTests
         await CreateSut().Handle(new SendAppointmentConfirmationCommand(appointmentId), default);
 
         _emailRenderer.Received(1).RenderAppointmentConfirmation(
-            Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<int>(),
-            Arg.Any<string?>(), showBranding: false);
+            Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<int>(), showBranding: false);
     }
 
     [Fact]
@@ -197,7 +194,7 @@ public class SendAppointmentConfirmationHandlerTests
 
         DateTime expectedLocal = Pena_e_Arte.Application.Common.TimezoneUtils.ToStudioLocal(utcDate, "America/New_York");
         _emailRenderer.Received(1).RenderAppointmentConfirmation(
-            Arg.Any<string>(), expectedLocal, Arg.Any<int>(), Arg.Any<string?>(), Arg.Any<bool>());
+            Arg.Any<string>(), expectedLocal, Arg.Any<int>(), Arg.Any<bool>());
     }
 
     [Fact]

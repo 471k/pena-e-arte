@@ -18,8 +18,11 @@ namespace Pena_e_Arte.Application.Billing.Commands;
 /// <summary>Owner-initiated cancellation — replaces Stripe-portal cancellation entirely (A4).
 /// Yearly: cancels immediately in Stripe, issues the formula refund against the latest paid
 /// invoice. Monthly (card-billed): schedules cancel-at-period-end, no refund (unchanged
-/// policy). Cash-billed: cancels immediately, no refund path (see §3 flag — a deliberate
-/// simplification; zero real impact today, no paid studios).
+/// policy). Cash/transfer paid plan (W5): cancel at period end too, no refund; at the period end
+/// SubscriptionLifecycleSweepJob moves the studio to the Free plan and records the churn. Free plan
+/// (nothing billed): ends now. POK-billed monthly (W1 S4a): POK cancels at the period end first, then the row follows
+/// through PokSubscriptionSync (no refund, no undo); POK-billed yearly (S4b): ends now on POK
+/// with the formula refund recorded as owed by bank transfer (PokCancellation.RecordOwedRefundAsync).
 ///
 /// Implements IAuditableCommand even though this is a tenant-scoped self-service action, not
 /// an admin action — the audit log doubles as MrrRules' only precise-cancellation-timestamp
@@ -33,7 +36,11 @@ namespace Pena_e_Arte.Application.Billing.Commands;
 public record CancelMySubscriptionCommand(Guid StudioId, CancelMySubscriptionRequest ConfirmedQuote)
     : IRequest<SubscriptionResponse>, IAuditableCommand
 {
-    public string AuditAction => AuditActions.SubscriptionCancelledByOwner;
+    // W1 S4a: a POK monthly cancel only takes effect at the period end, so it is audited as scheduled (the action POK's own
+    // cancel link writes), never as SubscriptionCancelledByOwner, which MrrInputLoader reads as the moment a contract ended.
+    public string AuditAction => ScheduledOnPok
+        ? AuditActions.SubscriptionCancellationScheduledOnPok
+        : AuditActions.SubscriptionCancelledByOwner;
     public string AuditTargetType => AuditTargetTypes.Subscription;
     public Guid AuditTargetId => StudioId;
     public Guid? AuditStudioId => StudioId;
@@ -42,6 +49,9 @@ public record CancelMySubscriptionCommand(Guid StudioId, CancelMySubscriptionReq
     // (request) AFTER next(ct) completes, reading these back off the same command instance.
     public decimal? ComputedRefundAmount { get; set; }
     public int? ComputedMonthsUsed { get; set; }
+
+    /// <summary>Set by the handler when the cancel was a POK period-end cancel (W1 S4a).</summary>
+    public bool ScheduledOnPok { get; set; }
 }
 
 public class CancelMySubscriptionHandler(
@@ -49,11 +59,20 @@ public class CancelMySubscriptionHandler(
     IStripeBillingService billing,
     ICurrentUser currentUser,
     ISender sender,
+    PokCancellation pokCancellation,
+    TimeProvider clock,
+    IFirstMonthRefund firstMonth,
     ILogger<CancelMySubscriptionHandler> logger)
     : IRequestHandler<CancelMySubscriptionCommand, SubscriptionResponse>
 {
     public async Task<SubscriptionResponse> Handle(CancelMySubscriptionCommand command, CancellationToken ct)
     {
+        // W1 S4a: a studio paying by card through POK is cancelled on POK first. Decided before the tracked read below,
+        // because PokSubscriptionSync re-reads the row itself and must not find it tracked.
+        PokBilledSubscription billed = await PokBilledSubscription.LoadAsync(db, command.StudioId, ct);
+        if (billed.BilledOnPok)
+            return await CancelOnPokAsync(command, billed, ct);
+
         Subscription subscription = await db.Subscriptions
             .FirstOrDefaultAsync(s => s.StudioId == command.StudioId, ct)
             ?? throw new NotFoundException(nameof(Subscription), command.StudioId);
@@ -61,10 +80,6 @@ public class CancelMySubscriptionHandler(
         if (subscription.Status is not (SubscriptionStatus.Active or SubscriptionStatus.PastDue))
             throw new BusinessRuleViolationException(
                 $"A subscription with status '{subscription.Status}' cannot be cancelled this way.");
-
-        // W1 S3: this is the Stripe/cash cancel. A studio paying by card through POK can't use it until S4.
-        if ((await PokBilledSubscription.LoadAsync(db, command.StudioId, ct)).BilledOnPok)
-            throw new ConflictException(PokBilledSubscription.CancelInAppComingSoon);
 
         DateTime now = DateTime.UtcNow;
         decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
@@ -117,12 +132,19 @@ public class CancelMySubscriptionHandler(
             await billing.ScheduleCancellationAsync(subscription.StripeSubscriptionId, ct);
             subscription.CancelAtPeriodEnd = true;
         }
+        else if (CancellationQuotes.IsCashBilledPaidPlan(subscription))
+        {
+            // W5 (rulings 2026-12-02 §2): a plan activated by the TattooOS team (cash or transfer) keeps access to
+            // the end of the period that was paid. Nothing to call: there is no provider subscription. Status stays,
+            // the period end stays, no refund (there is no cash refund path), and no churn yet:
+            // SubscriptionLifecycleSweepJob moves the row to Free at the period end and records the churn then.
+            // "Keep my plan" (KeepMySubscriptionHandler) clears the flag, as for Stripe monthly.
+            subscription.CancelAtPeriodEnd = true;
+        }
         else
         {
-            // Cash-billed — see §3 flag: access ends immediately (no Stripe subscription
-            // exists to schedule a period-end cancellation against, and there is no
-            // background job that would later flip a "pending cash cancellation" to
-            // Cancelled). Deliberate simplification, zero real impact today.
+            // No provider and nothing billed (the Free plan): ends now, as before W5. There is no paid period to
+            // keep; with MRR 0 before and after, the recorder below writes no row (a no-op churn).
             subscription.Status = SubscriptionStatus.Cancelled;
             subscription.CurrentPeriodEnd = now;
             // No Stripe subscription exists, so no customer.subscription.deleted webhook will
@@ -135,10 +157,127 @@ public class CancelMySubscriptionHandler(
         command.ComputedMonthsUsed = monthsUsed;
 
         await db.SaveChangesAsync(ct);
+        // The quote's access end: the same date the owner confirmed (the period end, or now for an immediate end and
+        // for a cash plan whose period has already passed, so the email never says "access until" a past date).
         await sender.Send(new SendSubscriptionCancelledNotificationCommand(
-            subscription.Id, refundAmount, monthsUsed, subscription.Status, subscription.CurrentPeriodEnd), ct);
+            subscription.Id, refundAmount, monthsUsed, subscription.Status, current.Response.AccessEndDate,
+            MovesToFreeAfter: subscription.CancelAtPeriodEnd && CancellationQuotes.IsCashBilledPaidPlan(subscription)), ct);
 
         return CreateSubscriptionHandler.Map(subscription);
+    }
+
+    /// <summary>
+    /// W1 S4a, monthly POK card plan (S4-1): cancel at the period end, no refund. The quote is checked first (O07), then
+    /// POK, then the row follows POK's answer through PokSubscriptionSync, which sets CancelAtPeriodEnd and sends the
+    /// "your plan ends on" email once. No churn row yet: POK's canceled event at the period end moves the studio to Free
+    /// and records it (S3). There is no undo (POK has none), so "Keep my plan" refuses afterwards.
+    /// </summary>
+    private async Task<SubscriptionResponse> CancelOnPokAsync(
+        CancelMySubscriptionCommand command, PokBilledSubscription billed, CancellationToken ct)
+    {
+        Subscription row = billed.Subscription;
+        // W1 S4d (dormant): the first paid period comes back in full and the plan ends now, monthly or yearly.
+        if (firstMonth.Enabled && !row.CancelAtPeriodEnd
+            && await CancellationQuotes.FirstMonthChargeAsync(db, row.StudioId, ct) is { } first
+            && first.SubscriptionId == row.Id)
+        {
+            return await CancelFirstMonthOnPokAsync(command, billed, first, ct);
+        }
+
+        if (row.BillingInterval == BillingInterval.Yearly)
+            return await CancelYearlyOnPokAsync(command, billed, ct);
+        if (row.CancelAtPeriodEnd)
+            throw new ConflictException(PokBilledSubscription.AlreadyEnding(row.CurrentPeriodEnd));
+
+        CancellationQuote current = CancellationQuotes.BuildPokMonthly(row.CurrentPeriodEnd);
+        if (!CancellationQuotes.Matches(current.Response, command.ConfirmedQuote))
+        {
+            logger.LogInformation(
+                "Cancellation refused for studio {StudioId}: the confirmed quote no longer matches.", command.StudioId);
+            throw new CancellationQuoteChangedException();
+        }
+
+        await pokCancellation.CancelAsync(billed, atPeriodEnd: true, nameof(CancelMySubscriptionHandler), ct);
+
+        command.ScheduledOnPok = true;
+        command.ComputedRefundAmount = 0m;
+        command.ComputedMonthsUsed = null;
+
+        Subscription after = await db.Subscriptions.AsNoTracking()
+            .FirstAsync(s => s.StudioId == command.StudioId, ct);
+        return CreateSubscriptionHandler.Map(after);
+    }
+
+    /// <summary>
+    /// W1 S4d (D21, dormant behind Billing:FirstMonthRefund:Enabled): cancelling during the first paid period. The quote
+    /// (the first charge in full) is rebuilt and compared before POK is called; POK cancels at once, the sync moves the
+    /// studio to Free, and the refund is recorded as owed by bank transfer with Rule FirstMonth. Once per studio: the
+    /// eligibility check is studio wide, and the refund's unique charge index makes a concurrent second cancel find it
+    /// already recorded. Audited as SubscriptionCancelledByOwner: the contract ends now.
+    /// </summary>
+    private async Task<SubscriptionResponse> CancelFirstMonthOnPokAsync(
+        CancelMySubscriptionCommand command, PokBilledSubscription billed, SubscriptionInvoicePayment first,
+        CancellationToken ct)
+    {
+        Subscription row = billed.Subscription;
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        CancellationQuote current = CancellationQuotes.BuildPokFirstMonth(row.BillingInterval, first, now);
+        if (!CancellationQuotes.Matches(current.Response, command.ConfirmedQuote))
+        {
+            logger.LogInformation(
+                "Cancellation refused for studio {StudioId}: the confirmed quote no longer matches.", command.StudioId);
+            throw new CancellationQuoteChangedException();
+        }
+
+        await pokCancellation.CancelAsync(billed, atPeriodEnd: false, nameof(CancelMySubscriptionHandler), ct);
+        await pokCancellation.RecordOwedRefundAsync(
+            new OwedRefund(row.Id, row.StudioId, first, first.AmountPaid, 0, first.MonthlyReferencePrice ?? 0m,
+                RefundRule.FirstMonth, currentUser.UserId, AdminReason: null),
+            now, ct);
+
+        command.ComputedRefundAmount = first.AmountPaid;
+        command.ComputedMonthsUsed = null;
+
+        Subscription after = await db.Subscriptions.AsNoTracking()
+            .FirstAsync(s => s.StudioId == command.StudioId, ct);
+        return CreateSubscriptionHandler.Map(after);
+    }
+
+    /// <summary>
+    /// W1 S4b (S4-2): a yearly POK card plan ends now. The formula quote is rebuilt and compared before POK is called;
+    /// then POK cancels at once (it refunds nothing), the sync moves the studio to Free, and the formula refund is recorded
+    /// as owed by bank transfer, with an email repeating the amount (Terms §8(f)-(g)). Audited as
+    /// SubscriptionCancelledByOwner: the contract ends now.
+    /// </summary>
+    private async Task<SubscriptionResponse> CancelYearlyOnPokAsync(
+        CancelMySubscriptionCommand command, PokBilledSubscription billed, CancellationToken ct)
+    {
+        Subscription row = billed.Subscription;
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        SubscriptionInvoicePayment? charge = await CancellationQuotes.LatestPokChargeAsync(db, row.Id, ct);
+        CancellationQuote current = CancellationQuotes.BuildPokYearly(charge, now)
+            ?? throw new ConflictException(PokBilledSubscription.RefundCannotBeWorkedOut);
+        if (!CancellationQuotes.Matches(current.Response, command.ConfirmedQuote))
+        {
+            logger.LogInformation(
+                "Cancellation refused for studio {StudioId}: the confirmed quote no longer matches.", command.StudioId);
+            throw new CancellationQuoteChangedException();
+        }
+
+        await pokCancellation.CancelAsync(billed, atPeriodEnd: false, nameof(CancelMySubscriptionHandler), ct);
+
+        YearlyRefundQuote quote = current.Yearly!;
+        await pokCancellation.RecordOwedRefundAsync(
+            new OwedRefund(row.Id, row.StudioId, current.Invoice!, quote.RefundAmount, quote.MonthsUsed,
+                quote.MonthlyReferencePrice, RefundRule.YearlyFormula, currentUser.UserId, AdminReason: null),
+            now, ct);
+
+        command.ComputedRefundAmount = quote.RefundAmount;
+        command.ComputedMonthsUsed = quote.MonthsUsed;
+
+        Subscription after = await db.Subscriptions.AsNoTracking()
+            .FirstAsync(s => s.StudioId == command.StudioId, ct);
+        return CreateSubscriptionHandler.Map(after);
     }
 }
 
@@ -181,6 +320,11 @@ public class KeepMySubscriptionHandler(
 
         if (!subscription.CancelAtPeriodEnd)
             throw new BusinessRuleViolationException("This subscription is not scheduled to cancel.");
+
+        // W1 S4a: POK has no undo for a scheduled cancel, so a POK card plan set to end can't be kept; clearing the flag
+        // here would leave POK ending it anyway. A deliberate divergence from Stripe-era "Keep my plan" (provider limit).
+        if ((await PokBilledSubscription.LoadAsync(db, command.StudioId, ct)).BilledOnPok)
+            throw new ConflictException(PokBilledSubscription.CannotRestartEnding(subscription.CurrentPeriodEnd));
 
         if (subscription.StripeSubscriptionId is not null)
             await billing.UndoScheduledCancellationAsync(subscription.StripeSubscriptionId, ct);

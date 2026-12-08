@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Pena_e_Arte.Application.Billing;
+using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
@@ -23,6 +24,10 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// 2. Then GracePeriod (including a row rule 1 just moved) with GracePeriodEnd at or before now: to Cancelled,
 ///    through GracePeriodEndJob.CancelAtGraceEndAsync, so the churn row is the job's own logic.
 /// 3. Trialing with TrialExpiresAt null: never changed, counted only (what it should mean is not decided).
+/// 4. W5: a cash/transfer paid plan the owner cancelled (Active or PastDue, CancelAtPeriodEnd, no Stripe or POK
+///    subscription, billed above zero) whose CurrentPeriodEnd is at or before now: to the Free plan, with the churn
+///    row recorded then (MRR before, 0 after), in both billing modes. Moving it clears CancelAtPeriodEnd, so a
+///    second run finds nothing.
 /// Every other status is untouched.
 /// W1 S3 (D12, R14): with <c>Billing:Provider = Pok</c>, rule 1 moves the trial to the Free plan instead (no grace
 /// period, so rule 2 doesn't follow, no churn: it never paid), and rule 2 moves a grace row to Free instead of
@@ -54,6 +59,7 @@ public class SubscriptionLifecycleSweepJob(
         bool toFree = billing.Provider == BillingProvider.Pok;
         DateTime now = clock.GetUtcNow().UtcDateTime;
         Guid? freePlanId = toFree && apply ? await FreePlanState.FindPlanIdAsync(db, ct) : null;
+        Guid? cashFreePlanId = null; // rule 4's, found on its first move (it runs in both modes)
 
         int scanned = await db.Subscriptions.CountAsync(ct);
 
@@ -62,17 +68,42 @@ public class SubscriptionLifecycleSweepJob(
         var candidates = await db.Subscriptions
             .Where(s =>
                 (s.Status == SubscriptionStatus.Trialing && (s.TrialExpiresAt == null || s.TrialExpiresAt <= now))
-                || (s.Status == SubscriptionStatus.GracePeriod && s.GracePeriodEnd <= now))
+                || (s.Status == SubscriptionStatus.GracePeriod && s.GracePeriodEnd <= now)
+                // Rule 4, the SQL form of CancellationQuotes.IsCashBilledPaidPlan plus "no POK subscription".
+                || ((s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.PastDue)
+                    && s.CancelAtPeriodEnd && s.StripeSubscriptionId == null && s.PokSubscriptionId == null
+                    && s.BilledUnitAmount > 0m && s.CurrentPeriodEnd <= now))
             .Select(s => new { Subscription = s, StudioIsActive = s.Studio.IsActive })
             .ToListAsync(ct);
         List<SweepRow> rows = candidates.Select(c => new SweepRow(c.Subscription, c.StudioIsActive)).ToList();
 
-        SplitCount trialPast = new(), gracePast = new(), nullTrialEnd = new();
+        SplitCount trialPast = new(), gracePast = new(), nullTrialEnd = new(), cashCancelPast = new();
         int churnRecorded = 0;
 
         foreach (SweepRow row in rows)
         {
             Subscription subscription = row.Subscription;
+
+            if (subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.PastDue)
+            {
+                // Rule 4 (only rule-4 rows are selected with these statuses).
+                cashCancelPast.Add(row.StudioIsActive);
+                if (apply)
+                {
+                    decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription); // before the move: names the plan it left
+                    // Recorded even when MRR reads 0 (a non-EUR snapshot): a paid plan ended, so it counts as churn,
+                    // as for a POK plan billed in ALL (RevenueEventRecorder's recordWhenUnchanged).
+                    RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+                        nameof(SubscriptionLifecycleSweepJob), stripeEventId: null, recordWhenUnchanged: true);
+                    cashFreePlanId ??= await FreePlanState.FindPlanIdAsync(db, ct);
+                    FreePlanState.Apply(subscription, cashFreePlanId.Value, now, pokSubscriptionEnded: false);
+                    churnRecorded++;
+                    logger.LogInformation(
+                        "SubscriptionLifecycleSweepJob {StudioId}: cancelled cash plan reached its period end, moved to Free, churn recorded",
+                        subscription.StudioId);
+                }
+                continue;
+            }
 
             if (subscription.Status == SubscriptionStatus.Trialing && subscription.TrialExpiresAt is null)
             {
@@ -118,17 +149,19 @@ public class SubscriptionLifecycleSweepJob(
 
         if (apply) await db.SaveChangesAsync(ct);
 
-        bool nothingToMove = trialPast.Total == 0 && gracePast.Total == 0;
+        bool nothingToMove = trialPast.Total == 0 && gracePast.Total == 0 && cashCancelPast.Total == 0;
         logger.LogInformation(
             "SubscriptionLifecycleSweepJob ({Mode}) scanned {Scanned} subscription(s): " +
             "{TrialPast} trial(s) past end (active studio {TrialPastActive}, inactive {TrialPastInactive}), " +
             "{GracePast} grace period(s) past end (active studio {GracePastActive}, inactive {GracePastInactive}), " +
-            "{NullTrialEnd} trialing with no trial end, left alone (active studio {NullTrialEndActive}, inactive {NullTrialEndInactive}); " +
+            "{NullTrialEnd} trialing with no trial end, left alone (active studio {NullTrialEndActive}, inactive {NullTrialEndInactive}), " +
+            "{CashCancelPast} cancelled cash plan(s) past period end (active studio {CashCancelPastActive}, inactive {CashCancelPastInactive}); " +
             "{Result}",
             apply ? "apply" : "report-only", scanned,
             trialPast.Total, trialPast.Active, trialPast.Inactive,
             gracePast.Total, gracePast.Active, gracePast.Inactive,
             nullTrialEnd.Total, nullTrialEnd.Active, nullTrialEnd.Inactive,
+            cashCancelPast.Total, cashCancelPast.Active, cashCancelPast.Inactive,
             nothingToMove ? "nothing to change"
                 : apply ? $"moved, {churnRecorded} churn row(s) recorded"
                 : "nothing changed (report-only)");
