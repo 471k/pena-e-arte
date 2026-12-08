@@ -1856,10 +1856,11 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Open the search and type at least 2 characters.</li>
 <li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>When a group has more than 5 matches, its last row says how many there are, for example <span class="step-title">See all 12 clients</span>. Choose it the same way as a result to open the full list with your search already filled in.</li>
 <li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.</div>
-<p><span class="step-title">Upcoming appointments</span> lists your own sessions that haven't ended yet and aren't cancelled, soonest first. Each group shows up to 5 results: type more of the name to narrow it. Archived clients aren't listed.</p>
+<p><span class="step-title">Upcoming appointments</span> lists your own sessions that haven't ended yet and aren't cancelled, soonest first. Each group shows up to 5 results. <span class="step-title">See all</span> is there for clients (it opens the <a href="#artist-clients">Clients page</a>) and for Help articles (it opens Help's own search). Upcoming appointments and Pages have no such row: type more of the name to narrow them. The list that opens is searched for the same text, so it holds the number of matches the row showed; you can change or clear the search there. The text you searched for is not put in the page's address, so reloading the page shows the full list again. Archived clients aren't listed.</p>
 <div class="crosslinks">See also: <a href="#artist-today">Today</a>, <a href="#artist-schedule">Weekly schedule</a></div>
 </section>
 
@@ -1995,12 +1996,12 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-artist">Artist</span> Client list</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓ (can also add clients)</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>Every client at your studio, at <code>/clients</code>, searchable by name or email.</p>
+<p>Every client at your studio, at <code>/clients</code>, searchable by name, email or phone number.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Client list wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
 <text x="16" y="25" font-size="12" font-weight="700">Clients</text><text x="700" y="25" font-size="9" fill-opacity="0.6">24 clients</text>
-<rect x="20" y="60" width="480" height="24" rx="4" fill="currentColor" fill-opacity="0.05"/><text x="30" y="76" font-size="9" fill-opacity="0.5">🔍 Search by name or email…</text>
+<rect x="20" y="60" width="480" height="24" rx="4" fill="currentColor" fill-opacity="0.05"/><text x="30" y="76" font-size="9" fill-opacity="0.5">🔍 Search by name, email or phone…</text>
 <rect x="20" y="94" width="480" height="26" fill="currentColor" fill-opacity="0.05"/>
 <text x="30" y="112" font-size="9">Jane Doe</text><text x="220" y="112" font-size="9" fill-opacity="0.6"><!--email_off-->jane@example.com<!--/email_off--></text><text x="400" y="112" font-size="9" fill-opacity="0.6">+351…</text>
 </svg>
@@ -2008,7 +2009,7 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Client list — table with name, email, phone columns</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Search by typing a name or email (debounced).</li>
+<li>Search by typing a name, an email or a phone number (debounced). A phone number is matched from 3 digits on; spaces and dashes don't matter. The <a href="#artist-quick-search">quick search</a>'s <span class="step-title">See all</span> row opens this list with its search already filled in.</li>
 <li>Click a client's name, or anywhere else on the row, to open their detail page. From the keyboard, <kbd>Tab</kbd> to the name and press <kbd>Enter</kbd>.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#artist-client-detail">Client detail</a>, <a href="#owner-create-client">Owner: add client</a></div>
@@ -2428,10 +2429,11 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Open the search and type at least 2 characters.</li>
 <li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>When a group has more than 5 matches, its last row says how many there are, for example <span class="step-title">See all 12 clients</span>. Choose it the same way as a result to open the full list with your search already filled in.</li>
 <li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.</div>
-<p><span class="step-title">Upcoming appointments</span> lists the whole studio's sessions that haven't ended yet and aren't cancelled, soonest first (an artist sees only their own). Each group shows up to 5 results: type more of the name to narrow it. Archived clients aren't listed.</p>
+<p><span class="step-title">Upcoming appointments</span> lists the whole studio's sessions that haven't ended yet and aren't cancelled, soonest first (an artist sees only their own). Each group shows up to 5 results. <span class="step-title">See all</span> is there for clients (it opens the <a href="#owner-clients">Clients page</a>) and for Help articles (it opens Help's own search). Upcoming appointments and Pages have no such row: type more of the name to narrow them. The list that opens is searched for the same text, so it holds the number of matches the row showed; you can change or clear the search there. The text you searched for is not put in the page's address, so reloading the page shows the full list again. Archived clients aren't listed.</p>
 <div class="crosslinks">See also: <a href="#owner-dashboard">Dashboard</a></div>
 </section>
 
@@ -4286,9 +4288,10 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Open the search and type at least 2 characters.</li>
 <li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>When a group has more than 5 matches, its last row says how many there are, for example <span class="step-title">See all 12 clients</span>. Choose it the same way as a result to open the full list with your search already filled in.</li>
 <li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
 </ol>
-<p>Studios are found by name or address slug, up to 5 at a time; choosing one opens its page. Clients and appointments belong to a studio and aren't searched from the platform.</p>
+<p>Studios are found by name or address slug, up to 5 at a time; choosing one opens its page. When more than 5 studios match, <span class="step-title">See all</span> with the number of matches opens the <a href="#admin-studios">Studios page</a> with the same search filled in, across every status and plan. Help articles have a <span class="step-title">See all</span> row too, which opens Help's own search; Pages have none. The text you searched for is not put in the page's address, so reloading the Studios page shows the full list again. Clients and appointments belong to a studio and aren't searched from the platform.</p>
 <div class="crosslinks">See also: <a href="#admin-dashboard">Platform overview</a></div>
 </section>
 
