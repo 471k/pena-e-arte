@@ -222,6 +222,23 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
             Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task ExecuteAsync_EmailBody_NamesNoTrialLength()
+    {
+        // REF1: a studio that registered with a referral code has a 44-day trial, and an admin can extend any
+        // trial, so the email must not call it a "14-day" trial.
+        Guid studioId = await SeedStudio("owner@length.com");
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Is<string>(body => body.Contains("Your free trial of") && !body.Contains("14-day") && !body.Contains("44-day")),
+            Arg.Any<CancellationToken>());
+    }
+
     // ── Yearly saving paragraph (D7, §7.4) ───────────────────────────────────────
 
     [Fact]

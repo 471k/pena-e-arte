@@ -165,7 +165,7 @@ public class TrialExpiryWarningJob(
         <body style="font-family:sans-serif;color:#222;max-width:600px;margin:auto">
           <h2 style="color:#c0392b">Your free trial ends in 48 hours</h2>
           <p>Hi {studio.Name} team,</p>
-          <p>Your 14-day free trial of <strong>TattooOS</strong> expires on
+          <p>Your free trial of <strong>TattooOS</strong> expires on
              <strong>{trialEnd:dddd, dd MMMM yyyy 'at' HH:mm} UTC</strong>.</p>
           <p>After your trial ends you'll have a 7-day read-only grace period before your account
              is suspended. Subscribe now to keep full access and avoid any interruption.</p>
