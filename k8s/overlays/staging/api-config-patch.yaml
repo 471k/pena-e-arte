@@ -59,6 +59,6 @@ data:
   # Upload size limit (7 Dec 2026): sign the declared file size into every upload URL, so R2 accepts a body of
   # exactly that length (R2Options.BindUploadSize). Staging first: one real upload here proves R2 and the browser
   # agree before production depends on it. With it on, a request that states no size is refused (422, "Please
-  # reload this page"). Production has no value (= off): the 25 MB limit is still validated there when the URL
-  # is asked for, but the URL does not yet hold the caller to the size it declared, and a missing size passes.
+  # reload this page"). Checked here on 8 Dec 2026 (curl and a real browser); production's overlay has the same
+  # line since then.
   CloudflareR2__BindUploadSize: "true"
