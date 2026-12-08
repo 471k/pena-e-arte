@@ -2171,6 +2171,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Extending a trial from At-Risk Studios leaves a green receipt above the list that stays until you dismiss it, even after the studio leaves the list: what changed, the time (UTC), and a link to its entry in the audit log.",
       "Clicking most KPI cards jumps straight to a pre-filtered Studios or Subscriptions list.",
       "MRR is the monthly subscription revenue from studios on an active paid plan. Yearly plans count as a twelfth of the yearly price. Referral discounts don't reduce it.",
+      "MRR counts EUR subscriptions only for now; lek subscriptions aren't included. The MRR card says so too. A platform whose paying studios are all billed in lek shows an MRR of 0, and the same goes for ARPA and the MRR charts.",
       "Past-due studios aren't in MRR — their revenue shows as \"at risk\" on the Past Due card until they pay or cancel. Studios cancelling at period end still count until their period ends.",
       "ARPA is MRR divided by paying studios; Free-plan studios aren't counted.",
       "Each chart point is MRR at the end of that month (now, for the current month). Solid points are recorded from the revenue ledger; hollow points and dashed lines are months from before recording began, estimated from current subscriptions (plan changes aren't reflected in those).",

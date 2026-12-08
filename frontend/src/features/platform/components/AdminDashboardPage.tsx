@@ -24,6 +24,7 @@ import {
 import { MrrChart } from "./MrrChart";
 import { MrrMovementsChart } from "./MrrMovementsChart";
 import { KpiCard, KpiSkeleton } from "./KpiCard";
+import { MRR_EUR_ONLY_NOTE } from "../mrrNote";
 import { ExtendTrialReview } from "./ExtendTrialReview";
 import { TRIAL_EXTENDABLE } from "./subscriptionKnowledge";
 import { ActionReceiptArea } from "./ActionReceipt";
@@ -263,6 +264,7 @@ export function AdminDashboardPage() {
                 value={formatCurrency(stats?.mrr ?? 0)}
                 icon={<TrendingUp className="h-6 w-6" />}
                 subtitle={mrrSubtitle(stats)}
+                note={MRR_EUR_ONLY_NOTE}
                 accent={stats?.mrrGrowthPercent != null && stats.mrrGrowthPercent > 0 ? "success" : "default"}
               />
               <KpiCard
