@@ -7,9 +7,9 @@ namespace Pena_e_Arte.Application.Notifications;
 /// Every text message the app writes itself, in one place, so one guard test
 /// (<c>SmsTemplateSegmentTests</c>) renders each real template and checks that it stays inside one SMS
 /// segment: GSM-7 characters only, at most 160 of them. One character outside GSM-7 (an em dash, an en
-/// dash, a curly quote) turns the whole message into Unicode at 70 characters a segment, and the studio's
-/// SMS allowance pays for two segments instead of one. The owner's own free text (a manual reminder) is
-/// not a template and is not here.
+/// dash, a curly quote) turns the whole message into Unicode at 70 characters a segment, and the SMS
+/// provider bills two or three segments for what looks like one message. The owner's own free text (a
+/// manual reminder) is not a template and is not here.
 /// </summary>
 public static class SmsTemplates
 {

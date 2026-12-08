@@ -8,11 +8,11 @@ using Pena_e_Arte.Domain.Money;
 namespace Pena_e_Arte.UnitTests.Notifications;
 
 /// <summary>
-/// SMS2 (8 Dec 2026): every text message the app writes itself must fit one SMS segment, so a studio's SMS
-/// allowance pays for one segment a message, not two. One segment means GSM-7 characters only and at most
-/// 160 of them. Until this change the 48 h / 24 h reminder carried an em dash and the aftercare text an en
-/// dash: one such character makes the whole message Unicode (70 characters a segment), so both went out as
-/// two segments.
+/// SMS2 (8 Dec 2026): every text message the app writes itself must fit one SMS segment, because the SMS
+/// provider bills each segment. One segment means GSM-7 characters only and at most 160 of them. Until this
+/// change the 48 h / 24 h reminder carried an em dash and the aftercare text an en dash: one such character
+/// makes the whole message Unicode (70 characters a segment), so the reminder went out as two segments and
+/// the aftercare text as three.
 /// <para>Each case renders the real template (<see cref="SmsTemplates"/>) with a 17-character studio name,
 /// a 5-letter client name, the longest date the formats can produce and the amount shapes
 /// <see cref="MoneyText"/> writes. A failure names the template.</para>
