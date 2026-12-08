@@ -1898,7 +1898,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Go to Billing to see your plan, status, and next renewal or trial end date.",
       "Review the \"Plan usage\" card to see how close you are to your plan's limits. \"SMS this month\" shows the texts sent against your plan's allowance; on the Free plan it reads \"0 of 0 — reminders go by email\". During your trial the card is called \"Usage during your trial\": it shows your SMS against the trial's 120 a month, and everything else as unlimited.",
-      "If you're on a paid card-billed plan, click \"Change plan\" or \"Manage billing\". If your card payments go through POK, you see \"Change plan\", \"Update card\" and \"Cancel plan\" instead (below).",
+      "On a paid plan paid by card, Billing shows \"Change plan\", \"Update card\" and \"Cancel plan\" (below). Card payments go through POK, our payment provider.",
       "Paying by card through POK? Click \"Update card\" to change the card on POK's secure page, which opens in a new tab. Save the card there, then come back to the Billing tab: it shows the change without a reload. POK doesn't send you back by itself. If your browser blocks new tabs, POK's page opens in the same tab; come back to Billing afterwards.",
       "If a plan change is scheduled, click \"Keep current plan\" to cancel it before it takes effect (not for a plan paid by card through POK: see below).",
       "Paying by card through POK? Click \"Change plan\" and pick the plan and billing you want: the message shows what you pay now, what you get back and when it starts. Confirm it to continue.",
@@ -1964,7 +1964,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "If you'd rather pay by cash, contact support using the link at the bottom of the page instead — your trial keeps running until it's set up.",
       "Switching from yearly to monthly billing takes effect when your paid year ends. To move to a bigger plan straight away, choose its yearly option.",
-      "When card payments go through POK, \"Continue to secure payment\" takes you to POK's secure payment page and brings you back to TattooOS afterwards. Your plan activates within a minute or two of paying; the page you come back to tells you when it has.",
+      "\"Continue to secure payment\" takes you to POK's secure payment page and brings you back to TattooOS afterwards. The card page shows the business name Ali Kreku: that's us. Your plan activates within a minute or two of paying; the page you come back to tells you when it has.",
       "Prices by card are in your studio's currency, which must be ALL or EUR. If it's something else, the page links you to Studio settings, Money to set it first.",
       "A launch offer runs until 7 January 2027, its last day: 80% off every paid plan. The plan cards show it: the offer price, the standard price struck through, and \"Launch offer: last day 7 January\". The price shown is the price you pay, monthly or yearly. Subscribe on or before the last day and you keep the offer price until we tell you, at least a month ahead, that it's moving to the standard price.",
       "Left the payment page without paying? Choosing the same plan again within 30 minutes reopens the same page. Choosing a different plan replaces it, so only one payment can ever go through.",
@@ -2240,8 +2240,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     warnings: [
       "Suspending a studio immediately hides it from Discover and blocks logins for its owner and all its artists — this takes effect right away, though it can be undone anytime with \"Reactivate Studio\".",
-      "Suspending pauses card billing through Stripe: no renewal is charged while it's suspended, and the period already paid isn't refunded. Reactivating resumes billing at the next renewal date. To end the subscription for good, use Cancel Subscription.",
-      "A studio paying by card through POK is different: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund. After you reactivate the studio it's on the Free plan, and its owner subscribes again.",
+      "An older subscription still billed through Stripe is paused instead: no renewal is charged while it's suspended, and the period already paid isn't refunded. Reactivating resumes billing at the next renewal date. To end the subscription for good, use Cancel Subscription.",
+      "A studio paying by card through POK: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund. After you reactivate the studio it's on the Free plan, and its owner subscribes again.",
     ],
     tips: [
       "After you confirm, a green receipt stays on the page until you dismiss it: the studio, its new state, the time (UTC), and a link to the entry in the audit log. If it fails, the message says why.",
