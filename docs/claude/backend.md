@@ -208,6 +208,11 @@ public class SlotAlreadyBookedException()
 
 ExceptionMiddleware maps exception types to HTTP status codes centrally.
 
+A request shape only an older build of the app still sends (a tab opened before a deploy) is refused with
+`ClientReloadRequiredException`, not a plain `BusinessRuleViolationException`: same 422 and sentence, plus
+`code: "CLIENT_RELOAD_REQUIRED"`, which makes the app show its "TattooOS has been updated" bar. A new field
+on an existing request still starts optional; this is for the later step that makes it required.
+
 ---
 
 ## Cash Payment Pattern

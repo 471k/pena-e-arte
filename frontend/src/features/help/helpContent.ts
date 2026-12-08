@@ -2814,4 +2814,10 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: "Why do I see \"Page not found\"?",
     answer: "The link you followed points to a page that doesn't exist or has moved — often a mistyped or outdated link. Use the button on that page to go to your home page (or, when you're not signed in, the home page or Discover). If a link inside TattooOS sent you there, let us know through the Contact page.",
   },
+  {
+    id: "faq-app-updated-reload",
+    roles: [Client, Artist, Owner, Admin],
+    question: "What does \"TattooOS has been updated\" mean?",
+    answer: "If you see \"TattooOS has been updated. Reload to get the latest version.\" at the top of a page, a newer version of TattooOS went live while your tab was open. Finish or save what you are working on, then press Reload. Reloading is safe once your work is saved, and you stay signed in. Nothing reloads by itself, so a form you are filling in is never lost. Until you reload, your tab keeps running the older version, and now and then something may not work until you do.",
+  },
 ];
