@@ -14,11 +14,27 @@ namespace Pena_e_Arte.Application.Notifications;
 public static class SmsTemplates
 {
     private const string LongDate = "dddd, dd MMMM yyyy 'at' HH:mm";
+    private const string ShortDate = "ddd dd MMM 'at' HH:mm";
 
     /// <param name="timeLabel">"48 hours" or "24 hours".</param>
     /// <param name="localDate">The appointment in the studio's wall-clock time.</param>
     public static string AppointmentReminder(string timeLabel, DateTime localDate) =>
-        $"Reminder: Your tattoo session is in {timeLabel}, {localDate.ToString("ddd dd MMM 'at' HH:mm", CultureInfo.InvariantCulture)}. Reply STOP to opt out.";
+        $"Reminder: Your tattoo session is in {timeLabel}, {localDate.ToString(ShortDate, CultureInfo.InvariantCulture)}. Reply STOP to opt out.";
+
+    /// <summary>What a manual reminder says when its sender wrote no text of their own. The sender's own
+    /// text is theirs and is not a template.</summary>
+    /// <param name="localAppointmentDate">The linked appointment in the studio's wall-clock time, or null
+    /// for a reminder with no appointment.</param>
+    public static string ManualReminderDefaultText(
+        string recipientName, string studioName, DateTime? localAppointmentDate) =>
+        localAppointmentDate is DateTime localDate
+            ? $"Hi {recipientName}, reminder from {studioName}: your appointment is " +
+              localDate.ToString(ShortDate, CultureInfo.InvariantCulture) + "."
+            : $"Hi {recipientName}, this is a reminder from {studioName}.";
+
+    /// <summary>The opt-out notice every manual reminder carries as an SMS, whoever wrote its text. (An
+    /// email sent in place of the SMS carries the message without it.)</summary>
+    public static string WithOptOutNotice(string message) => $"{message} Reply STOP to opt out.";
 
     public static string Aftercare(string clientFirstName, string studioName) =>
         $"Hi {clientFirstName}, thanks for your session at {studioName}! " +
