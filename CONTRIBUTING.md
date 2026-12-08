@@ -35,11 +35,16 @@ The hook uses a local `gitleaks` binary if installed, otherwise the official git
 (Docker is already required here). It **fails closed** — if neither is available it blocks the
 commit rather than skipping the scan.
 
-**A green hook in a git worktree proves nothing when it uses Docker.** In a worktree, `.git` is a
-file pointing at the main clone's git directory by a host path the container can't see, so the
-Docker scan finds no staged changes and passes having scanned 0 bytes (seen 15 Nov 2026). The hook
-now prints a warning in that case. From a worktree, either install a local `gitleaks` binary, which
-reads the worktree correctly, or treat CI's gitleaks step as the only scan. See [`docs/infra/ADR-0002-secrets-management.md`](./docs/infra/ADR-0002-secrets-management.md).
+**In a git worktree the Docker scan reads the staged changes from stdin (since 8 Dec 2026).** In a
+worktree, `.git` is a file pointing at the main clone's git directory by a host path the container
+can't see, so until then the Docker scan found no staged changes and passed having scanned 0 bytes
+(seen 15 Nov 2026). Now git runs on the host and the container is given only the added lines of the
+staged diff (`git diff --cached -U0`, piped to `gitleaks stdin`). The log line `scanned ~N bytes`
+shows how much was read. A finding refuses the commit and is listed as `file:line (rule)`. If Docker
+cannot run, the commit is refused too. Two differences from the scan in the main clone: path-based
+allowlists and `.gitleaksignore` do not apply (stdin has no file names), so a false positive is
+silenced with a `gitleaks:allow` comment on the line. A local `gitleaks` binary, if installed, is
+still used first and reads a worktree correctly. See [`docs/infra/ADR-0002-secrets-management.md`](./docs/infra/ADR-0002-secrets-management.md).
 
 ## Required CI checks (`.github/workflows/ci.yml`)
 
