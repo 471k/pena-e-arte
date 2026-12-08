@@ -21,14 +21,10 @@ public class GetClientsHandler(IAppDbContext db)
         if (!query.IncludeArchived)
             q = q.Where(c => c.ArchivedAt == null);
 
+        // The same rule as the staff quick search (ClientSearch): its "See all N clients" row lands here with the
+        // text it searched for, and must find the same N people. Full name, email, or phone from three digits.
         if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            string search = query.Search.ToLower();
-            q = q.Where(c =>
-                c.FirstName.ToLower().Contains(search) ||
-                c.LastName.ToLower().Contains(search) ||
-                c.Email.ToLower().Contains(search));
-        }
+            q = q.WhereMatches(query.Search);
 
         // Server-side projection, not .Include(c => c.Artist) + in-memory Map() — this list is
         // hit on every ClientListPage load and can run to hundreds/thousands of rows per
