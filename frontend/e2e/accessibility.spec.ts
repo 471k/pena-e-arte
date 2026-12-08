@@ -663,7 +663,7 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       ])));
       await page.goto(path);
       // Discover's h1 is visually hidden once a location is known, so wait for its tabs instead.
-      // Sign-in and client sign-up have no h1 (their card title is not a heading), so wait for their form.
+      // Sign-in and client sign-up have an h1 since 8 Dec 2026 (A11Y2); the form stays in the list as a fallback.
       await expect(page.locator("h1, [role='tablist'], form").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expect(page.locator('[data-theme="public"]')).toHaveCount(1);
@@ -691,4 +691,21 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
     const results = await new AxeBuilder({ page }).withRules(["page-has-heading-one"]).analyze();
     expect(results.violations, violationSummary(results.violations)).toEqual([]);
   });
+
+  // A11Y2 (8 Dec 2026): sign-in and client sign-up had no h1 at all (their card title was an h3). One test per
+  // page, not a loop inside one test: a loop shares one 30 s budget. The h1 is waited for before axe runs.
+  for (const [path, title] of [["/login", "Sign in"], ["/client-register", "Create your account"]] as const) {
+    test(`${path} has exactly one h1, its card title`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+      await mockApiFallback(page);
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+      await page.waitForLoadState("networkidle");
+
+      await expect(page.locator("h1")).toHaveCount(1);
+      await waitForToastsToSettle(page);
+      const results = await new AxeBuilder({ page }).withRules(["page-has-heading-one"]).analyze();
+      expect(results.violations, violationSummary(results.violations)).toEqual([]);
+    });
+  }
 });
