@@ -4044,7 +4044,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-owner">Owner</span> Billing</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/billing</code>: your studio's current plan, subscription status (trial, active, grace period, past due, cancelled), renewal date, and buttons to change plan or manage billing via Stripe's customer portal. When your card payments go through POK, the page offers <span class="step-title">Change plan</span>, <span class="step-title">Update card</span> and <span class="step-title">Cancel plan</span> instead, and <span class="step-title">Retry payment</span> if a payment failed.</p>
+<p>At <code>/billing</code>: your studio's current plan, subscription status (trial, active, grace period, past due, cancelled), renewal date, and what you can do about it. Card payments go through POK, our payment provider: a plan paid by card offers <span class="step-title">Change plan</span>, <span class="step-title">Update card</span> and <span class="step-title">Cancel plan</span>, and <span class="step-title">Retry payment</span> if a payment failed. POK also emails you a link to its own page for your subscription. Cancelling, changing the card and a failed payment are each described below.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Billing wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
@@ -4055,14 +4055,14 @@ ol.steps li { margin: 6px 0; }
 <text x="250" y="126" font-size="9">Trial ends 20 Jul 2026</text>
 <text x="250" y="142" font-size="8" fill-opacity="0.6">9 days remaining</text>
 <rect x="250" y="160" width="90" height="24" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="262" y="176" font-size="8">Change plan</text>
-<rect x="346" y="160" width="110" height="24" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="356" y="176" font-size="8">Manage billing ↗</text>
+<rect x="346" y="160" width="110" height="24" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="356" y="176" font-size="8">Update card ↗</text>
 </svg>
 </figure>
 <figcaption>Billing — status card changes color/copy by subscription state</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
 <li>Review your current plan, price, and renewal or trial-expiry date.</li>
-<li>Click <span class="step-title">Change plan</span> to pick a different plan, or <span class="step-title">Manage billing</span> to open Stripe's hosted billing portal (update card, view invoices).</li>
+<li>On a plan paid by card, click <span class="step-title">Change plan</span> to pick a different plan, <span class="step-title">Update card</span> to change the card, or <span class="step-title">Cancel plan</span> (each is described below).</li>
 <li>If cash-billed, a card offers to switch to self-serve card billing instead.</li>
 <li>Paying by card through POK? Click <span class="step-title">Update card</span> to change the card on POK's secure page, which opens in a new tab. Save the card there, then come back to the Billing tab: it shows the change without a reload (POK doesn't send you back by itself). If a payment is still overdue, retry it from Billing. If your browser blocks new tabs, POK's page opens in the same tab; come back to Billing afterwards.</li>
 <li>Paying by card through POK? The price on your plan card is what you're actually charged: if you subscribed during a launch offer, that's the offer price, not the list price.</li>
@@ -4109,7 +4109,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-owner">Owner</span> Choose / change plan</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/billing/subscribe</code>: pick a plan and billing cycle (monthly/yearly). New subscribers and cash-to-card switchers go through Stripe Checkout; already-card-billed studios change plans instantly with prorated billing. When card payments go through POK, new subscribers pay on POK's secure payment page instead, in their studio's currency (ALL or EUR).</p>
+<p>At <code>/billing/subscribe</code>: pick a plan and billing cycle (monthly/yearly). You pay by card on POK's secure payment page, in your studio's currency (ALL or EUR). The card page shows the business name Ali Kreku: that's us. A studio that already pays by card changes plan from <span class="step-title">Billing</span> instead.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Choose plan wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
@@ -4119,10 +4119,10 @@ ol.steps li { margin: 6px 0; }
 <text x="410" y="79" font-size="8">Yearly (2 months free)</text>
 <rect x="260" y="100" width="240" height="60" rx="6" fill="currentColor" fill-opacity="0.05" stroke="#7c3aed" stroke-width="1.5"/>
 <text x="272" y="122" font-size="9" font-weight="700">Studio Plus</text><text x="272" y="138" font-size="8" fill-opacity="0.6">Billed monthly</text>
-<text x="440" y="122" font-size="10" font-weight="700">€99/mo</text>
+<text x="424" y="122" font-size="10" font-weight="700">ALL 9,000/mo</text>
 <rect x="260" y="168" width="240" height="60" rx="6" fill="currentColor" fill-opacity="0.03"/>
 <text x="272" y="190" font-size="9" font-weight="700">Solo</text>
-<rect x="260" y="240" width="240" height="26" rx="4" fill="#7c3aed"/><text x="290" y="257" font-size="9" fill="#fff">Continue to checkout</text>
+<rect x="260" y="240" width="240" height="26" rx="4" fill="#7c3aed"/><text x="290" y="257" font-size="9" fill="#fff">Continue to secure payment</text>
 </svg>
 </figure>
 <figcaption>Choose plan — Monthly/Yearly toggle above the plan cards</figcaption>
@@ -4130,14 +4130,14 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Toggle <span class="step-title">Monthly</span> / <span class="step-title">Yearly</span> billing cycle.</li>
 <li>Select a plan card.</li>
-<li>Click <span class="step-title">Continue to checkout</span> (new/cash→card) or <span class="step-title">Switch plan</span> (already card-billed) — upgrades apply immediately with prorated charges, downgrades take effect at the next renewal.</li>
+<li>Click <span class="step-title">Continue to secure payment</span> to pay by card on POK's page (see <span class="step-title">Paying through POK</span> below), or the button for the Free plan to activate it.</li>
 <li>Yearly billing gives 2 months free on plans that offer it. Free stays free in either view.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> prefer to pay by cash? Contact support instead — your trial keeps running until the studio confirms payment.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> switching from yearly to monthly billing takes effect when your paid year ends. To move to a bigger plan straight away, choose its yearly option.</div>
 <h3>Paying through POK</h3>
 <ol class="steps">
-<li>Select a plan and click <span class="step-title">Continue to secure payment</span>. You're taken to POK's secure payment page.</li>
+<li>Select a plan and click <span class="step-title">Continue to secure payment</span>. You're taken to POK's secure payment page. It shows the business name Ali Kreku: that's us.</li>
 <li>Pay by card. POK brings you back to TattooOS, which shows <span class="step-title">We're confirming your payment</span> and then <span class="step-title">You're all set</span>. Your plan activates within a minute or two of paying.</li>
 <li>If confirming takes longer, the page says so: refresh the Billing page in a few minutes. If the payment didn't go through, the page says <span class="step-title">Payment wasn't completed</span> and links back to the plans.</li>
 </ol>
@@ -4363,7 +4363,7 @@ ol.steps li { margin: 6px 0; }
 <li>Click <span class="step-title">View</span> to open the full studio detail. Its <span class="step-title">Studios</span> link brings you back to the same filters and page, with that studio highlighted.</li>
 <li>Click <span class="step-title">Extend Trial</span> and enter a day count (1–90). <span class="step-title">What happens</span> gives the new trial end (counted from now if the trial has already ended), when the grace period after it ends, and what it does to access; then click <span class="step-title">Extend trial</span>. Days can't be taken back. The owner's "trial ends in 48 hours" reminder email goes out only for the trial end set at sign-up: once you extend, it is skipped and no new one is sent for the new end, so tell the owner yourself if they need a reminder. Extend Trial isn't offered for an active, past-due or cancelled studio, or for a studio with no subscription: a past-due studio gets access back when its overdue payment is paid, and any of them when you record a cash payment with <span class="step-title">Activate</span> (<span class="step-title">Exclude From Dunning</span> only stops the reminder emails). If the studio's status changed after you opened the page, TattooOS refuses the extension and says so.</li>
 <li>Click <span class="step-title">Activate</span> to manually record a cash subscription — pick a plan and optional note. <span class="step-title">What happens</span> gives the plan's monthly cash price, the date it's paid through (one month from now), and that the studio gets full access straight away; nothing is charged. A green receipt stays on the row until you dismiss it, with the new status and plan, the time (UTC) and a link to the audit log. If activation fails, the form keeps your plan and note and says why; TattooOS re-checks the studio first, and only offers <span class="step-title">Try again</span> if it still needs activating.</li>
-<li>Click <span class="step-title">Suspend</span> / <span class="step-title">Reactivate</span> to lock a studio out (or restore it). Suspending also pauses its card billing through Stripe; reactivating resumes it at the next renewal. A studio paying by card through POK is different: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund, and after reactivation the studio is on the Free plan. If POK isn't answering, the studio is still suspended and the receipt says <span class="step-title">POK will be told again automatically</span>: TattooOS keeps trying for several hours and records the result in the audit log; if it still can't, an error is logged for the team to cancel it in POK Business. Reactivating the studio meanwhile stops the retries.</li>
+<li>Click <span class="step-title">Suspend</span> / <span class="step-title">Reactivate</span> to lock a studio out (or restore it). For a studio paying by card through POK, suspending cancels its card plan on POK straight away, with no refund (POK can't pause a card plan), and after reactivation the studio is on the Free plan. An older subscription still billed through Stripe is paused instead, and reactivating resumes it at the next renewal. If POK isn't answering, the studio is still suspended and the receipt says <span class="step-title">POK will be told again automatically</span>: TattooOS keeps trying for several hours and records the result in the audit log; if it still can't, an error is logged for the team to cancel it in POK Business. Reactivating the studio meanwhile stops the retries.</li>
 <li>Click <span class="step-title">Cancel Subscription</span> to end it now. <span class="step-title">What happens</span> says it ends immediately (not at the end of the period), the studio loses access straight away and keeps its data, whether its Stripe billing stops, and the refund. For a yearly plan paid through Stripe, choose the formula (amount shown), a full refund, or no refund; the last two need a reason. Then click <span class="step-title">Cancel subscription</span>.</li>
 </ol>
 <div class="callout callout-tip"><strong>One review, everywhere:</strong> Extend Trial, Activate and Cancel Subscription open the same review on this list, on the studio's page, on the Subscriptions page and (for Extend trial) on the dashboard: who it's for, what will happen, and what can't be undone. For a cancellation, what you confirm is what happens: if anything changed while the review was open (say a new month of a yearly plan started), nothing is cancelled, the review shows the new consequence, keeps your choices, and you confirm again. A cancellation can't be reversed, and a refund can't be recalled once it's sent to Stripe. A studio paying by card through POK can't be cancelled here yet: the review says so; cancel it in POK's dashboard and it moves to the Free plan.</div>
