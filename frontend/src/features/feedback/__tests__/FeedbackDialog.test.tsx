@@ -183,8 +183,27 @@ describe("FeedbackDialog", () => {
 
   it("renders the attachments dropzone", () => {
     renderDialog();
-    expect(screen.getByText(/add a screenshot or short video/i)).toBeInTheDocument();
+    expect(screen.getByText("Add a screenshot or photo (up to 3)")).toBeInTheDocument();
     expect(getFileInput()).toBeInTheDocument();
+  });
+
+  it("VID1: the picker offers the image types the upload endpoint takes, and no video", () => {
+    renderDialog();
+    expect(getFileInput()).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
+    expect(screen.queryByText(/video/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["clip.mp4", "video/mp4"],
+    ["clip.webm", "video/webm"],
+    ["clip.mov", "video/quicktime"],
+  ])("VID1: refuses %s (dropped onto the picker) with the reason, and adds no file chip", (name, type) => {
+    renderDialog();
+    const input = getFileInput();
+    Object.defineProperty(input, "files", { value: [new File(["bytes"], name, { type })], configurable: true });
+    fireEvent.change(input);
+    expect(screen.getByRole("alert")).toHaveTextContent("Only JPEG, PNG or WebP images are accepted.");
+    expect(screen.queryByText(name)).not.toBeInTheDocument();
   });
 
   it("shows a file chip after picking an attachment", async () => {
@@ -220,7 +239,7 @@ describe("FeedbackDialog", () => {
     const input = getFileInput();
     Object.defineProperty(input, "files", { value: [pdf], configurable: true });
     fireEvent.change(input);
-    expect(screen.getByText(/only jpeg\/png\/webp images or mp4\/webm\/mov videos/i)).toBeInTheDocument();
+    expect(screen.getByText("Only JPEG, PNG or WebP images are accepted.")).toBeInTheDocument();
   });
 
   it("includes the uploaded attachment URL in the submit payload", async () => {

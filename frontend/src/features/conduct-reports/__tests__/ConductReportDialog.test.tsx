@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
@@ -154,6 +154,31 @@ describe("ConductReportDialog", () => {
     // only a generic confirmation, never the reason text or category they just submitted.
     expect(await screen.findByText(/report submitted/i)).toBeInTheDocument();
     expect(screen.queryByText(reasonText)).not.toBeInTheDocument();
+  });
+
+  it("VID1: the evidence picker offers the image types the upload endpoint takes, and no video", async () => {
+    renderDialog();
+    await screen.findByRole("combobox", { name: /which visit does this relate to/i });
+
+    expect(screen.getByText("Add a screenshot or photo (up to 3)")).toBeInTheDocument();
+    expect(document.querySelector("input[type=file]")).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
+    expect(screen.queryByText(/video/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["clip.mp4", "video/mp4"],
+    ["clip.webm", "video/webm"],
+    ["clip.mov", "video/quicktime"],
+  ])("VID1: refuses %s (dropped onto the picker) with the reason, and adds no file chip", async (name, type) => {
+    renderDialog();
+    await screen.findByRole("combobox", { name: /which visit does this relate to/i });
+
+    const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
+    Object.defineProperty(input, "files", { value: [new File(["bytes"], name, { type })], configurable: true });
+    fireEvent.change(input);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Only JPEG, PNG or WebP images are accepted.");
+    expect(screen.queryByText(name)).not.toBeInTheDocument();
   });
 
   it("shows an escalation notice for high-severity categories", async () => {
