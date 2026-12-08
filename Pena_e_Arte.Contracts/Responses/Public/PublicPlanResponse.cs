@@ -41,4 +41,8 @@ public record PublicPlanResponse(
     // W3 (D7, contracts §3): SMS per calendar month; null = unlimited, 0 = none (Free). Last because it has a default.
     int? MaxSmsPerMonth = null,
     // W1 S5a (contracts §2): the launch offer, null unless checkout charges it (always null on Free and in Stripe mode).
-    PublicPlanOfferResponse? Offer = null);
+    PublicPlanOfferResponse? Offer = null,
+    // D29 step 1: true when the pricing page may show "No contract. Cancel in the app any time. Export your clients,
+    // appointments and payments." (config Pricing:ShowCancelExportLine, false unless set). The same on every plan, like
+    // TrialEndsOnFree: a page-level switch carried on the response the page already loads, so no new anonymous endpoint.
+    bool ShowCancelExportLine = false);
