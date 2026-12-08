@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll, beforeEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -84,6 +84,13 @@ function renderAt(entry: string, role: Role | null = Role.Client, tenantId = "s-
 
 const LINK = "/booking-drafts/resume?studio=ink-test#t=tok-123";
 
+// The page removes the kept token in an effect, which React runs after the commit that puts the message on screen.
+// findBy* returns as soon as the message is there, so checking sessionStorage on the next line raced that effect:
+// 5 failures in 300 runs of the "invalid" test (7 Dec 2026), more on a busy machine. Wait for it instead.
+async function tokenIsRemoved() {
+  await waitFor(() => expect(sessionStorage.getItem(RESUME_TOKEN_KEY)).toBeNull());
+}
+
 describe("BookingDraftResumePage (C05)", () => {
   it("loading: shows a placeholder while the request is opened", async () => {
     studioIs("s-1");
@@ -101,7 +108,7 @@ describe("BookingDraftResumePage (C05)", () => {
     expect(await screen.findByTestId("where")).toHaveTextContent("/book?studio=ink-test");
     expect(lastBody).toEqual({ token: "tok-123" });
     expect(screen.getByTestId("where")).not.toHaveTextContent("tok-123");
-    expect(sessionStorage.getItem(RESUME_TOKEN_KEY)).toBeNull();
+    await tokenIsRemoved();
   });
 
   it("expired: has its own message, which is why the token is not time-limited", async () => {
@@ -128,7 +135,7 @@ describe("BookingDraftResumePage (C05)", () => {
     renderAt(LINK);
 
     expect(await screen.findByText("This link can't be used")).toBeInTheDocument();
-    expect(sessionStorage.getItem(RESUME_TOKEN_KEY)).toBeNull();
+    await tokenIsRemoved();
   });
 
   it("signed out: keeps the token for this tab and sends the person to sign in without it in the URL", async () => {
