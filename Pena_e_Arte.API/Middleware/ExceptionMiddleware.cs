@@ -74,6 +74,9 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             CardRefundWindowClosedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_REFUND_WINDOW_CLOSED"),
             CardPaymentNotYetOpenException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_PAYMENT_NOT_YET_OPEN"),
             CardDepositDateLimitException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_DEPOSIT_DATE_LIMIT"),
+            // Before its base type below: an old browser tab's request that can no longer be served. The code is
+            // what the app's "TattooOS has been updated" bar listens for (REL1); status and sentence are unchanged.
+            ClientReloadRequiredException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CLIENT_RELOAD_REQUIRED"),
             BusinessRuleViolationException => (StatusCodes.Status422UnprocessableEntity, ex.Message, null),
             PaymentProviderNotConnectedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAYMENT_PROVIDER_NOT_CONNECTED"),
             ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, ex.Message, null),
