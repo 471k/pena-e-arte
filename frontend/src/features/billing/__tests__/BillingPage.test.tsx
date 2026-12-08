@@ -152,7 +152,7 @@ const USAGE: PlanUsageResponse = {
   planName:              "Starter",
   artists:               { current: 2,   max: 6 },
   appointmentsPerMonth:  { current: 12,  max: 40 },
-  notificationsPerMonth: { current: 30,  max: 150 },
+  smsPerMonth:           { current: 30,  max: 50 },
   storageGb:             { current: 1.2, max: 2 },
   locations:             { current: 1,   max: 1 },
 };
@@ -796,7 +796,8 @@ describe("BillingPage", () => {
 
     expect(screen.getByText("Artists")).toBeInTheDocument();
     expect(screen.getByText("Appointments this month")).toBeInTheDocument();
-    expect(screen.getByText("Notifications this month")).toBeInTheDocument();
+    expect(screen.getByText("SMS this month")).toBeInTheDocument();
+    expect(screen.queryByText("Notifications this month")).not.toBeInTheDocument();
     expect(screen.getByText("Storage")).toBeInTheDocument();
     // Locations isn't enforced yet (D3) — not shown on the owner's usage card.
     expect(screen.queryByText("Locations")).not.toBeInTheDocument();
@@ -832,6 +833,118 @@ describe("BillingPage", () => {
     await screen.findByText(/plan usage/i);
 
     expect(screen.getByText("1.2 / 2 GB")).toBeInTheDocument();
+  });
+
+  // W3: the SMS allowance row.
+  it("shows SMS used against the allowance, with no used-up note while some are left", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () => HttpResponse.json(USAGE)));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.getByText("30 / 50")).toBeInTheDocument();
+    expect(screen.queryByText(/allowance used/i)).not.toBeInTheDocument();
+  });
+
+  it("says messages go by email, and nothing is blocked, when the SMS allowance is used up", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...USAGE, smsPerMonth: { current: 50, max: 50 } })));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.getByText("50 / 50")).toBeInTheDocument();
+    expect(screen.getByText(/allowance used: messages go by email until the 1st of next month\. nothing is blocked\./i))
+      .toBeInTheDocument();
+  });
+
+  it("on a plan with no SMS (Free) says reminders go by email instead of drawing an empty bar", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...USAGE, smsPerMonth: { current: 0, max: 0 } })));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.getByText("0 of 0 — reminders go by email")).toBeInTheDocument();
+  });
+
+  it("leaves the SMS row out when the API sends no SMS figure (an API from before W3)", async () => {
+    const { smsPerMonth: _omit, ...withoutSms } = USAGE;
+    void _omit;
+    server.use(http.get("http://localhost/api/v1/billing/usage", () => HttpResponse.json(withoutSms)));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.getByText("Artists")).toBeInTheDocument();
+    expect(screen.queryByText("SMS this month")).not.toBeInTheDocument();
+  });
+
+  // W4 (R8): over a capped plan's monthly bookings, the usage card says the requests were kept and links to upgrade.
+  it("shows the over-limit booking callout in the usage card when appointments are over the cap", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...USAGE, appointmentsPerMonth: { current: 41, max: 40 } })));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.getByTestId("booking-cap-callout")).toHaveTextContent("41 of 40 booking requests this month");
+  });
+
+  // FU10: a trialing studio (no plan yet) sees the card, with SMS capped at the trial allowance and the rest unlimited.
+  const TRIAL_USAGE: PlanUsageResponse = {
+    planName:              "Trial",
+    artists:               { current: 2,   max: null },
+    appointmentsPerMonth:  { current: 9,   max: null },
+    smsPerMonth:           { current: 31,  max: 120 },
+    storageGb:             { current: 0.4, max: null },
+    locations:             { current: 1,   max: null },
+    isTrial:               true,
+  };
+
+  it("during the trial shows the usage card with the trial SMS allowance and everything else unlimited", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () => HttpResponse.json(TRIAL_USAGE)));
+    renderPage();
+    await screen.findByText("Usage during your trial");
+
+    expect(screen.queryByText("Plan usage")).not.toBeInTheDocument();
+    expect(screen.getByText("During your trial you can send up to 120 SMS a month; everything else is unlimited."))
+      .toBeInTheDocument();
+    expect(screen.getByText("31 / 120")).toBeInTheDocument();
+    expect(screen.getByText("2 · Unlimited")).toBeInTheDocument();
+    expect(screen.queryByTestId("booking-cap-callout")).not.toBeInTheDocument();
+  });
+
+  it("during the trial, a used-up SMS allowance says messages go by email", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...TRIAL_USAGE, smsPerMonth: { current: 120, max: 120 } })));
+    renderPage();
+    await screen.findByText("Usage during your trial");
+
+    expect(screen.getByText("120 / 120")).toBeInTheDocument();
+    expect(screen.getByText(/allowance used: messages go by email/i)).toBeInTheDocument();
+  });
+
+  it("a paid plan's card keeps the \"Plan usage\" heading and no trial note", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...USAGE, isTrial: false })));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.queryByText("Usage during your trial")).not.toBeInTheDocument();
+    expect(screen.queryByText(/during your trial you can send/i)).not.toBeInTheDocument();
+  });
+
+  it("hides the usage card, and the rest of Billing still works, when the usage request fails", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () => new HttpResponse(null, { status: 500 })));
+    renderPage();
+    await screen.findByText("Active");
+
+    expect(screen.queryByText(/plan usage/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Usage during your trial")).not.toBeInTheDocument();
+  });
+
+  it("shows no booking callout at or under the cap", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () => HttpResponse.json(USAGE)));
+    renderPage();
+    await screen.findByText(/plan usage/i);
+
+    expect(screen.queryByTestId("booking-cap-callout")).not.toBeInTheDocument();
   });
 
   // ── Free plan ──────────────────────────────────────────────────────────────────
@@ -1023,5 +1136,68 @@ describe("Cancel plan dialog (E05b-2)", () => {
 
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(posted).toEqual({ billingInterval: "Monthly", refundAmount: 0, monthsUsed: null, amountPaid: null, invoiceId: null });
+  });
+});
+
+// W5: a plan activated by the TattooOS team (cash or transfer) cancels at the end of the paid period, then Free.
+describe("Cash/transfer plan cancels at period end (W5)", () => {
+  const CASH_PERIOD_QUOTE: CancellationQuoteResponse = {
+    ...CASH_QUOTE, accessEndDate: new Date(Date.now() + 20 * 86_400_000).toISOString(),
+  };
+
+  it("the dialog says the plan runs to the paid period's end, then the Free plan, with no refund", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription/cancel/quote", () => HttpResponse.json(CASH_PERIOD_QUOTE)),
+    );
+    renderPage();
+    const dialog = await openCancelDialog();
+
+    expect(await within(dialog).findByText(/keep your plan until/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/moves to the Free plan/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/no refund applies/i)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/lose access today/i)).not.toBeInTheDocument();
+  });
+
+  it("once cancelled, shows the ending card with the Free plan and Keep my plan, and no second Cancel plan", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription", () =>
+        HttpResponse.json({ ...SUB_ACTIVE_CASH, cancelAtPeriodEnd: true })),
+    );
+    renderPage();
+
+    expect(await screen.findByText("Subscription ending")).toBeInTheDocument();
+    expect(screen.getByText(/then your studio moves to the Free plan/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /keep my plan/i })).toBeInTheDocument();
+    expect(screen.getByText(/cancels on/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel plan" })).not.toBeInTheDocument();
+  });
+
+  it("Keep my plan undoes it", async () => {
+    let kept = false;
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription", () =>
+        HttpResponse.json({ ...SUB_ACTIVE_CASH, cancelAtPeriodEnd: !kept })),
+      http.delete("http://localhost/api/v1/billing/subscription/cancel", () => {
+        kept = true;
+        return HttpResponse.json({ ...SUB_ACTIVE_CASH, cancelAtPeriodEnd: false });
+      }),
+    );
+    renderPage();
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: /keep my plan/i }));
+
+    await waitFor(() => expect(kept).toBe(true));
+    expect(await screen.findByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
+  });
+
+  it("a card-billed monthly cancel keeps its own copy, without the Free plan", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription", () =>
+        HttpResponse.json({ ...SUB_ACTIVE_CARD, cancelAtPeriodEnd: true })),
+    );
+    renderPage();
+
+    expect(await screen.findByText(/you keep access until then/i)).toBeInTheDocument();
+    expect(screen.queryByText(/moves to the Free plan/i)).not.toBeInTheDocument();
   });
 });

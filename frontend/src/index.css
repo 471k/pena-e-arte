@@ -285,14 +285,17 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
 
 /* ── Public: brand accents for the public marketing pages (LP1, 2026-12-04) ──
    PublicContentLayout (Home, Features, Pricing, FAQ, Contact, the use-case pages and the
-   policy pages) sets data-theme="public" on its root div. The brand package keeps After Hours
+   policy pages) sets data-theme="public" on its root div; PublicThemeScope does the same for
+   Discover, the studio and artist portfolio pages and the signed-out 404 (FU8, 2026-12-06), and for sign-in, client
+   sign-up, the payment return page and guest booking (2026-12-07). The brand package keeps After Hours
    off public surfaces (decision D3), so these pages get the brand's ACCENTS only: primary,
    ring, link and accent. Background, foreground, card, muted, border and input stay the public
    palette above (white / #09090B; the ivory canvas is a brand decision, F3).
 
    Plain custom-property overrides on an attribute selector, never a nested `@theme`, as for
-   After Hours. The second selector reaches Sonner's toaster, which mounts beside the router
-   (ContactPage's toasts), so the toast's buttons and focus ring match the page.
+   After Hours. The second selector reaches Radix overlays, which portal to <body> outside the
+   layout (the pricing page's dialogs, LP2), and the third Sonner's toaster, which mounts beside
+   the router (ContactPage's toasts), so their buttons and focus rings match the page.
 
    Measured with the WCAG 2.1 relative-luminance formula on the PUBLIC backgrounds (#FFFFFF
    light, #09090B dark), then confirmed by accessibility.spec.ts's axe scans in both schemes:
@@ -301,6 +304,7 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
      ring, link    #6430A8 / #CBB6F3  8.30 on white / 10.92 on #09090B; on accent 6.90 / 7.45
      accent-fg     #19161D / #F5F1E8  on accent 14.86 / 12.05 */
 [data-theme="public"],
+body:has([data-theme="public"]) > :not(#root),
 body:has([data-theme="public"]) [data-sonner-toaster] {
   --color-primary: #751FFF;
   --color-primary-foreground: #FFFFFF;
@@ -309,10 +313,17 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
   --color-link: #6430A8;
   --color-accent: #EEE7FA;
   --color-accent-foreground: #19161D;
+  /* LP3 D9: the home page's hero plate, from the brand package's "Before the ink" composition (.art-plate:
+     #120F15 ground, 1px #514657 rule). The plate keeps its own dark ground in both schemes, so these are not
+     overridden in the dark block below. Decorative image only (alt=""): the rule's 2.6:1 on white is a frame,
+     not a control boundary (WCAG 1.4.11 does not apply to decoration). */
+  --home-plate-bg: #120F15;
+  --home-plate-border: #514657;
 }
 
 @media (prefers-color-scheme: dark) {
   [data-theme="public"],
+  body:has([data-theme="public"]) > :not(#root),
   body:has([data-theme="public"]) [data-sonner-toaster] {
     --color-primary: #863BFF;
     --color-primary-foreground: #FFFFFF;

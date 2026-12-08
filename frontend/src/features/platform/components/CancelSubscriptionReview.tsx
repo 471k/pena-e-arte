@@ -16,11 +16,31 @@ function isQuoteChanged(error: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { code?: unknown }).code === "CANCELLATION_QUOTE_CHANGED";
 }
 
+// W1 S4a: POK didn't answer the cancel; the server changed nothing.
+const POK_NOT_ANSWERING = "POK isn't answering. Nothing was changed. Try again in a few minutes.";
+
+function isServiceUnavailable(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "status" in error && (error as { status: unknown }).status === 503;
+}
+
 function money(amount: number, currency: string | null): string {
   return currency ? formatCurrency(amount, currency.toUpperCase()) : amount.toFixed(2);
 }
 
+/** W1 S4b: a POK card plan's refund is owed by TattooOS and paid by bank transfer (POK refunds nothing). */
+function pokRefundLine(quote: AdminCancellationQuoteResponse, choice: CancelRefundChoice): string {
+  if (!quote.refundApplies) return "No refund: it ends now, and POK refunds nothing automatically.";
+  const paid = money(quote.amountPaid ?? 0, quote.currency);
+  const owed = "owed by bank transfer: it goes under Refunds, To pay, until you mark it paid";
+  if (choice === "AdminNone") return `No refund, by your override, of the ${paid} last charged. It's recorded.`;
+  if (choice === "AdminFull") return `A full refund of ${money(quote.fullRefund, quote.currency)}, by your override, ${owed}.`;
+  if (quote.billingInterval === "Monthly") return "No refund by default: a monthly card plan isn't refunded, and POK refunds nothing automatically.";
+  const months = quote.monthsUsed ?? 0;
+  return `A refund of ${money(quote.formulaRefund, quote.currency)} of the ${paid} paid (${months} month${months === 1 ? "" : "s"} used), ${owed}.`;
+}
+
 function refundLine(quote: AdminCancellationQuoteResponse, choice: CancelRefundChoice): string {
+  if (quote.provider === "Pok") return pokRefundLine(quote, choice);
   if (!quote.refundApplies) return "No refund: only a yearly plan paid through Stripe has one.";
   const paid = money(quote.amountPaid ?? 0, quote.currency);
   if (choice === "AdminNone") return `No refund, by your override, of the ${paid} paid.`;
@@ -69,7 +89,9 @@ export function CancelSubscriptionReview({ studioId, studioName, idSuffix, onDon
     } catch (err) {
       const changed = isQuoteChanged(err);
       setFailure((prev) => ({
-        message: extractErrorMessage(err, "The subscription wasn't cancelled."),
+        message: isServiceUnavailable(err)
+          ? POK_NOT_ANSWERING
+          : extractErrorMessage(err, "The subscription wasn't cancelled."),
         attempt: (prev?.attempt ?? 0) + 1,
         changed,
       }));
@@ -81,7 +103,13 @@ export function CancelSubscriptionReview({ studioId, studioName, idSuffix, onDon
   const happens = quoteQuery.isFetching
     ? [<span key="checking" role="status">Working out what cancelling will do…</span>]
     : quote
-      ? [
+      ? quote.provider === "Pok"
+        ? [
+            `The ${quote.planName ?? "subscription"} (${quote.billingInterval}, now ${quote.status}) is cancelled on POK immediately, not at the end of the period.`,
+            "POK stops charging the card, and the studio moves to the Free plan straight away. Its data is kept.",
+            refundLine(quote, choice),
+          ]
+        : [
           `The ${quote.planName ?? "subscription"} (${quote.billingInterval}, now ${quote.status}) is cancelled immediately, not at the end of the period.`,
           "The studio loses access straight away: its owner and artists can't use TattooOS until it subscribes again. Its data is kept.",
           ...(quote.billedThroughStripe ? ["Billing stops: its Stripe subscription is cancelled too."] : []),
@@ -91,7 +119,11 @@ export function CancelSubscriptionReview({ studioId, studioName, idSuffix, onDon
 
   const permanent = [
     "The cancellation can't be reversed. To come back, the studio subscribes again.",
-    ...(quote && refundFor(quote, choice) > 0 ? ["A refund can't be recalled once it's sent to Stripe."] : []),
+    ...(quote && refundFor(quote, choice) > 0
+      ? [quote.provider === "Pok"
+          ? "The studio is owed the refund once you confirm: TattooOS pays it by bank transfer within 14 days, and support contacts the owner for the account."
+          : "A refund can't be recalled once it's sent to Stripe."]
+      : []),
   ];
 
   const alert = quoteQuery.isError && !quoteQuery.isFetching ? (
@@ -132,7 +164,9 @@ export function CancelSubscriptionReview({ studioId, studioName, idSuffix, onDon
         <fieldset className="space-y-1">
           <legend className="text-xs font-medium text-muted-foreground">Refund</legend>
           {([
-            ["formula",   `Use the formula: ${money(quote.formulaRefund, quote.currency)}`],
+            ["formula",   quote.provider === "Pok" && quote.billingInterval === "Monthly"
+              ? "Default: no refund"
+              : `Use the formula: ${money(quote.formulaRefund, quote.currency)}`],
             ["AdminFull", `Full refund: ${money(quote.fullRefund, quote.currency)}`],
             ["AdminNone", "No refund"],
           ] as const).map(([value, label]) => (

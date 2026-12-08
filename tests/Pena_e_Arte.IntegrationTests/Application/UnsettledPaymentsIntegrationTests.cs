@@ -104,7 +104,7 @@ public class UnsettledPaymentsIntegrationTests(DatabaseFixture fixture)
     {
         CommandCounter counter = new();
         DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(fixture.ConnectionString)
             .AddInterceptors(counter)
             .Options;
         CurrentTenantService tenant = new();

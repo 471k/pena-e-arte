@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Locate, MapPin, Search, Users } from "lucide-react";
+import { Locate, MapPin, Search } from "lucide-react";
 import { Button }         from "@/shared/components/ui/button";
-import { Skeleton }       from "@/shared/components/ui/skeleton";
-import { Card, CardContent } from "@/shared/components/ui/card";
-import { StarRating }     from "@/shared/components/ui/StarRating";
 import { PortfolioFeed }  from "./PortfolioFeed";
+import { StudioCard, StudioSkeleton } from "./StudioCard";
 import { AuthenticatedNav, BrandMark } from "./PublicPageHeader";
-import {
-  useGetNearbyStudiosQuery,
-  type NearbyStudioResponse,
-} from "../publicApi";
+import { useGetNearbyStudiosQuery } from "../publicApi";
+import { DEFAULT_CITY, DEFAULT_LAT, DEFAULT_LNG } from "../defaultLocation";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { useAppSelector } from "@/app/hooks";
 import { SITE_URL } from "@/shared/constants/legalEntity";
@@ -21,11 +17,12 @@ import { ROUTE_META } from "@/shared/seo/siteRoutes";
 const RADII = [10, 25, 50, 100] as const;
 type Radius = (typeof RADII)[number];
 
-const DEFAULT_LAT  = 38.7169;
-const DEFAULT_LNG  = -9.1395;
-const DEFAULT_CITY = "Lisbon, Portugal";
+// The fallback location (Tirana since LP3, D7) lives in ../defaultLocation so the home page reads the same one.
 
 type ActiveTab = "portfolio" | "studios";
+
+/** The search state Discover keeps in its address (LP3 D11), next to the existing `tab`. */
+type DiscoverParam = "q" | "where" | "style" | "tab";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -33,120 +30,6 @@ interface NominatimResult {
   lat:          string;
   lon:          string;
   display_name: string;
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function DistanceLabel({ km }: { km: number }) {
-  if (km < 1) {
-    return (
-      <span>
-        {Math.round(km * 1000)}{" "}
-        <span className="text-[10px] opacity-60">m</span>
-      </span>
-    );
-  }
-  return (
-    <span>
-      {km}{" "}
-      <span className="text-[10px] opacity-60">km</span>
-    </span>
-  );
-}
-
-function StudioMonogram({ name }: { name: string }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
-  return (
-    <div
-      className="h-40 rounded-t-lg flex items-center justify-center
-                 bg-gradient-to-br from-zinc-800 to-zinc-900"
-      aria-hidden="true"
-    >
-      <span className="text-3xl font-bold text-white/20 select-none">{initials}</span>
-    </div>
-  );
-}
-
-// ── StudioCard ────────────────────────────────────────────────────────────────
-
-function StudioCard({ studio }: { studio: NearbyStudioResponse }) {
-  return (
-    <Link
-      to={`/s/${studio.slug}`}
-      className="block rounded-lg focus-visible:outline-hidden
-                 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-    >
-      <Card className="hover:border-border/80 hover:shadow-md hover:shadow-black/20
-                       transition-all cursor-pointer h-full">
-        {studio.coverImageUrl ? (
-          <div className="h-40 bg-muted overflow-hidden rounded-t-lg">
-            <img
-              src={studio.coverImageUrl}
-              alt={`${studio.name} cover`}
-              className="w-full h-full object-cover"
-              loading="lazy"
-            />
-          </div>
-        ) : (
-          <StudioMonogram name={studio.name} />
-        )}
-        <CardContent className="p-4 space-y-2">
-          <p className="font-semibold text-sm leading-tight line-clamp-1">{studio.name}</p>
-
-          <div className="flex items-center gap-1.5">
-            {studio.reviewCount > 0 ? (
-              <>
-                <StarRating value={Math.round(studio.averageRating ?? 0)} />
-                <span className="text-xs text-muted-foreground">({studio.reviewCount})</span>
-              </>
-            ) : (
-              <span className="text-xs text-muted-foreground italic">No reviews yet</span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">{studio.city}</span>
-            <span className="ml-auto font-medium text-foreground/80 whitespace-nowrap">
-              <DistanceLabel km={studio.distanceKm} />
-            </span>
-          </div>
-
-          {studio.artistCount > 0 && (
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>{studio.artistCount} artist{studio.artistCount !== 1 ? "s" : ""}</span>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </Link>
-  );
-}
-
-// ── Studio grid skeleton ───────────────────────────────────────────────────────
-
-function StudioSkeleton() {
-  return (
-    <div className="grid grid-cols-1 gap-4 page-md:grid-cols-2 page-lg:grid-cols-3"
-         aria-label="Loading studios" aria-busy="true">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="rounded-lg overflow-hidden border border-border/40">
-          <Skeleton className="h-40 w-full rounded-none" />
-          <div className="p-4 space-y-2.5">
-            <Skeleton className="h-4 w-36" />
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-3 w-20" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 // ── Meta ──────────────────────────────────────────────────────────────────────
@@ -172,12 +55,34 @@ export function DiscoverPage() {
   const user   = useAppSelector((s) => s.auth.user);
   const role   = useAppSelector((s) => s.auth.role);
 
-  const [lat,           setLat]           = useState<number | null>(hasGeo ? null : DEFAULT_LAT);
-  const [lng,           setLng]           = useState<number | null>(hasGeo ? null : DEFAULT_LNG);
-  const [locationName,  setLocationName]  = useState<string>(hasGeo ? "" : DEFAULT_CITY);
-  const [isGeoLocating, setIsGeoLocating] = useState<boolean>(hasGeo);
+  // The search lives in the URL (LP3 D11): ?q= the "What" keyword, ?where= the "Where" city, ?style= the style
+  // chip, next to ?tab=. The URL seeds the state once on load; every change is written back with replace (no
+  // history entry per keystroke), so a shared link, or Back from a studio page, reproduces the same view.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [initialWhere] = useState<string>(() => (searchParams.get("where") ?? "").trim());
+  const [initialQuery] = useState<string>(() => (searchParams.get("q") ?? "").trim());
+  // A city in the URL takes the place of the automatic location lookup: asking the browser as well would race
+  // the geocode, and whichever answered last would win.
+  const autoGeo = hasGeo && initialWhere === "";
+  const locationPending = autoGeo || initialWhere !== "";
+
+  function writeParams(changes: Partial<Record<DiscoverParam, string>>) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      return next;
+    }, { replace: true });
+  }
+
+  const [lat,           setLat]           = useState<number | null>(locationPending ? null : DEFAULT_LAT);
+  const [lng,           setLng]           = useState<number | null>(locationPending ? null : DEFAULT_LNG);
+  const [locationName,  setLocationName]  = useState<string>(locationPending ? "" : DEFAULT_CITY);
+  const [isGeoLocating, setIsGeoLocating] = useState<boolean>(autoGeo);
   const [radiusKm,      setRadiusKm]      = useState<Radius>(50);
-  const [searchInput,   setSearchInput]   = useState<string>("");
+  const [searchInput,   setSearchInput]   = useState<string>(initialWhere);
   const [searchError,   setSearchError]   = useState<string | null>(null);
   const [isGeocoding,   setIsGeocoding]   = useState(false);
   // Default on: once the user's location resolves, the feed should immediately
@@ -190,14 +95,15 @@ export function DiscoverPage() {
   // respect an explicit city search ("search"). See PortfolioFeed.tsx's
   // useLocationScope for how this is consumed.
   type LocationSource = "geo" | "default" | "search";
-  const [locationSource, setLocationSource] = useState<LocationSource>(hasGeo ? "geo" : "default");
+  const [locationSource, setLocationSource] = useState<LocationSource>(autoGeo ? "geo" : "default");
 
   // Free-text content search ("What"), independent of the existing city
   // search ("Where", searchInput below). Debounced the same setTimeout/cleanup
   // way useAddressGeocode.ts debounces its own input — a timer side-effect,
-  // not data fetching; RTK Query still owns the actual request.
-  const [keywordInput, setKeywordInput] = useState("");
-  const [keyword,      setKeyword]      = useState("");
+  // not data fetching; RTK Query still owns the actual request. A keyword from the URL applies at once (no
+  // 400 ms wait on load).
+  const [keywordInput, setKeywordInput] = useState<string>(initialQuery);
+  const [keyword,      setKeyword]      = useState<string>(initialQuery);
 
   useEffect(() => {
     const id = setTimeout(() => setKeyword(keywordInput.trim()), 400);
@@ -206,15 +112,9 @@ export function DiscoverPage() {
 
   // Tab state lives in the URL so a shared /discover?tab=studios link opens on the
   // right tab instead of always defaulting to portfolio.
-  const [searchParams, setSearchParams] = useSearchParams();
   const activeTab: ActiveTab = searchParams.get("tab") === "studios" ? "studios" : "portfolio";
   function setActiveTab(tab: ActiveTab) {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (tab === "portfolio") next.delete("tab");
-      else next.set("tab", tab);
-      return next;
-    }, { replace: true });
+    writeParams({ tab: tab === "portfolio" ? "" : tab });
   }
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -253,7 +153,7 @@ export function DiscoverPage() {
   // ── Geolocation on mount ──────────────────────────────────────────────────
   // Acceptable useEffect: browser API side-effect, not data fetching.
   useEffect(() => {
-    if (!hasGeo) return;
+    if (!autoGeo) return;
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         setLat(pos.coords.latitude);
@@ -269,13 +169,26 @@ export function DiscoverPage() {
       // though a retry moments later resolved correctly.
       { timeout: 15_000, maximumAge: 60_000 },
     );
-  }, [hasGeo, reverseGeocode]);
+  }, [autoGeo, reverseGeocode]);
+
+  // ── ?where= on load ───────────────────────────────────────────────────────
+  // Runs the same city search a submit runs, once (F3: one Nominatim call per page load, the call a submit
+  // makes; useAddressGeocode calls the same service from an effect too). The ref keeps StrictMode's double
+  // mount from geocoding twice.
+  const geocodedWhereRef = useRef(false);
+  useEffect(() => {
+    if (initialWhere === "" || geocodedWhereRef.current) return;
+    geocodedWhereRef.current = true;
+    void handleLocationSearch(initialWhere, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount, with the URL's value
+  }, []);
 
   // ── Re-trigger geolocation ────────────────────────────────────────────────
   function handleUseMyLocation() {
     if (!hasGeo) return;
     setIsGeoLocating(true);
     setLocationName("");
+    writeParams({ where: "" });
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         setLat(pos.coords.latitude);
@@ -290,8 +203,10 @@ export function DiscoverPage() {
   }
 
   // ── Forward geocode ───────────────────────────────────────────────────────
-  async function handleLocationSearch() {
-    const q = searchInput.trim();
+  // fromUrl: the city came from ?where= on load. Nothing else has set a location then, so a failed lookup
+  // falls back to the default city (as a denied geolocation does) instead of leaving the page without one.
+  async function handleLocationSearch(query: string = searchInput, fromUrl: boolean = false) {
+    const q = query.trim();
     if (!q) return;
     setIsGeocoding(true);
     setSearchError(null);
@@ -303,6 +218,7 @@ export function DiscoverPage() {
       const results = (await res.json()) as NominatimResult[];
       if (results.length === 0) {
         setSearchError("Location not found. Try a different city name.");
+        if (fromUrl) handleGeoFailure();
         return;
       }
       const [first] = results;
@@ -311,9 +227,11 @@ export function DiscoverPage() {
       setLocationName(first.display_name.split(",").slice(0, 2).join(", ").trim());
       setLocationSource("search");
       setSearchInput("");
+      writeParams({ where: q });
       inputRef.current?.blur();
     } catch {
       setSearchError("Could not reach location service. Try again.");
+      if (fromUrl) handleGeoFailure();
     } finally {
       setIsGeocoding(false);
     }
@@ -339,10 +257,12 @@ export function DiscoverPage() {
           (WCAG 2.4.11). A portrait phone has the height, so it stays pinned there. */}
       <header className="sticky short-viewport:relative top-0 z-[100] border-b bg-background/95 backdrop-blur-sm">
         {/* Top row: brand + nav */}
-        <div className="flex items-center justify-between px-4 py-2.5">
+        {/* flex-wrap on the row and the nav (LP3), as in PublicPageHeader: at 200% text the links drop to
+            another line instead of running past a 320px screen. */}
+        <div className="flex flex-wrap items-center justify-between gap-y-1 px-4 py-2.5">
           <BrandMark fullFrom={390} />
 
-          <nav className="flex items-center gap-1" aria-label="Site navigation">
+          <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Site navigation">
             <Link to="/map"
               className="text-xs text-muted-foreground hover:text-foreground
                          transition-colors px-3 py-2 rounded-md hover:bg-muted/40">
@@ -392,7 +312,9 @@ export function DiscoverPage() {
             ~640px, so it takes the full row below page-md (800, slice 6e; it was sm). */}
         <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5 pt-2.5">
           {/* Search cluster — "What" (keyword, Portfolio tab only) + "Where" (city, unchanged) */}
-          <div className="flex flex-1 min-w-full page-md:min-w-0 items-center gap-2 max-w-full page-md:max-w-lg">
+          {/* flex-wrap (LP3): at 200% text on a 320px screen the two inputs and the button need ~328px of 288px;
+              the button drops below them instead of running past the edge. */}
+          <div className="flex flex-wrap flex-1 min-w-full page-md:min-w-0 items-center gap-2 max-w-full page-md:max-w-lg">
             {activeTab === "portfolio" && (
               <div className="relative flex-1 min-w-[110px]">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5
@@ -401,7 +323,10 @@ export function DiscoverPage() {
                   type="search"
                   placeholder="Search styles, artists…"
                   value={keywordInput}
-                  onChange={(e) => setKeywordInput(e.target.value)}
+                  onChange={(e) => {
+                    setKeywordInput(e.target.value);
+                    writeParams({ q: e.target.value.trim() });
+                  }}
                   aria-label="Search tattoo styles or artist names"
                   className="w-full h-9 pl-8 pr-3 rounded-md border bg-background text-xs
                              focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-1
@@ -430,7 +355,7 @@ export function DiscoverPage() {
               onClick={() => void handleLocationSearch()}
               disabled={isGeocoding || !searchInput.trim()}
               aria-label="Search"
-              className="h-9 px-3 bg-violet-600 hover:bg-violet-700 text-white border-0"
+              className="h-9 px-3 bg-primary hover:bg-primary-hover text-primary-foreground border-0"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -440,7 +365,8 @@ export function DiscoverPage() {
           <div
             role="tablist"
             aria-label="Content type"
-            className="flex items-center gap-0 border-b border-border/40"
+            // flex-wrap (LP3): at 200% text the two tabs are wider than a 320px screen; the second drops below.
+            className="flex flex-wrap items-center gap-0 border-b border-border/40"
           >
             {(["portfolio", "studios"] as const).map((tab) => (
               <button
@@ -453,7 +379,7 @@ export function DiscoverPage() {
                 className={`px-4 py-2 text-xs font-medium transition-colors capitalize
                             border-b-2 -mb-px
                             ${activeTab === tab
-                              ? "border-violet-500 text-foreground font-semibold"
+                              ? "border-primary text-foreground font-semibold"
                               : "border-transparent text-muted-foreground hover:text-foreground"
                             }`}
               >
@@ -462,8 +388,8 @@ export function DiscoverPage() {
             ))}
           </div>
 
-          {/* Location state */}
-          <div className="flex items-center gap-1.5 ml-auto">
+          {/* Location state. flex-wrap + min-w-0 (LP3): at 200% text on a 320px screen it ran past the edge. */}
+          <div className="flex flex-wrap min-w-0 items-center gap-1.5 ml-auto">
             {isGeoLocating ? (
               <span className="text-xs text-muted-foreground animate-pulse flex items-center gap-1">
                 <Locate className="h-3 w-3" aria-hidden="true" />
@@ -483,7 +409,7 @@ export function DiscoverPage() {
                     className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border
                                 transition-colors ${
                                   nearOnly
-                                    ? "bg-violet-600/20 border-violet-500/60 text-violet-800 dark:text-violet-300"
+                                    ? "bg-primary/20 border-primary/60 text-link"
                                     : "border-border text-muted-foreground hover:text-foreground"
                                 }`}
                   >
@@ -501,8 +427,7 @@ export function DiscoverPage() {
               <button
                 type="button"
                 onClick={handleUseMyLocation}
-                className="flex items-center gap-1 text-xs text-violet-700 dark:text-violet-400
-                           hover:text-violet-800 dark:hover:text-violet-300 transition-colors"
+                className="flex items-center gap-1 text-xs text-link hover:text-foreground transition-colors"
               >
                 <Locate className="h-3 w-3" aria-hidden="true" />
                 Use my location
@@ -519,6 +444,14 @@ export function DiscoverPage() {
       {/* ── Content area ─────────────────────────────────────────────────── */}
       <main className="flex-1 px-4 py-5 max-w-6xl mx-auto w-full">
 
+        {/* Exactly one h1 in every state. The visible one belongs to the hero below, which only a signed-out
+            visitor with no location yet sees; everyone else got a page with no h1 at all. The design has no
+            visible heading once the feed is showing, so it is visually hidden: a screen reader still lands on
+            it and the page still has a name in the heading outline. */}
+        {(token || locationName) && (
+          <h1 className="sr-only">Discover tattoo artists and studios</h1>
+        )}
+
         {/* Value-prop hero for first-time logged-out visitors (before location is known) */}
         {!token && !locationName && (
           <section aria-labelledby="hero-heading" className="py-10 text-center space-y-3">
@@ -531,20 +464,20 @@ export function DiscoverPage() {
             </p>
             <div className="flex items-center justify-center gap-3 pt-1">
               <Link to="/login"
-                className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline
+                className="text-sm text-link hover:text-foreground underline
                            underline-offset-4 transition-colors">
                 Sign in
               </Link>
               <span aria-hidden="true" className="text-border">·</span>
               <Link to="/client-register"
-                className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline
+                className="text-sm text-link hover:text-foreground underline
                            underline-offset-4 transition-colors">
                 Sign up as a client
               </Link>
               <span aria-hidden="true" className="text-border">·</span>
               <Link to="/register"
                 className="text-sm font-medium px-4 py-1.5 rounded-md
-                           bg-violet-600 hover:bg-violet-700 text-white transition-colors">
+                           bg-primary hover:bg-primary-hover text-primary-foreground transition-colors">
                 Register your studio
               </Link>
             </div>
@@ -569,6 +502,8 @@ export function DiscoverPage() {
                 keyword={keyword}
                 locationSource={locationSource}
                 locationLabel={locationName}
+                initialStyle={searchParams.get("style") ?? undefined}
+                onStyleChange={(style) => writeParams({ style })}
               />
             )}
           </div>
@@ -608,7 +543,7 @@ export function DiscoverPage() {
                       <p className="text-sm text-muted-foreground">Try a larger radius.</p>
                     </div>
                     <Link to="/register"
-                      className="text-sm text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 underline underline-offset-4">
+                      className="text-sm text-link hover:text-foreground underline underline-offset-4">
                       Register your studio →
                     </Link>
                   </div>

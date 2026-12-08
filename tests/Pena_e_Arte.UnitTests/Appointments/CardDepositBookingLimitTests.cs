@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Infrastructure.Services.BookingDrafts;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Designs.Commands;
@@ -178,17 +179,17 @@ public class CardDepositBookingLimitTests
     private Task<AppointmentResponse> Book(DateTime start) =>
         new CreateAppointmentHandler(
                 _db, _tenant, _user, _locker, Substitute.For<IJobScheduler>(), Substitute.For<IRealtimeNotifier>(),
-                Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), _provider, _clock)
+                Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), _provider, _clock, Substitute.For<IBookingCapNotifier>())
             .Handle(new CreateAppointmentCommand(new CreateAppointmentRequest(_artistId, _clientId, start, 60, null, "x")), default);
 
     private RequestCatalogDesignHandler Catalog() => new(
         _db, _tenant, _user, _locker, Substitute.For<IJobScheduler>(), Substitute.For<IRealtimeNotifier>(),
-        Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), _provider, _clock);
+        Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), _provider, _clock, Substitute.For<IBookingCapNotifier>());
 
     private CreateGuestAppointmentHandler Guest() => new(
         _db, _tenant, _identity, _locker, Substitute.For<IJobScheduler>(), Substitute.For<IRealtimeNotifier>(),
         Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), Substitute.For<IEmailRenderer>(),
         Substitute.For<INotificationService>(), Substitute.For<IAppSettings>(),
         new BookingDraftResumeTokens(new EphemeralDataProtectionProvider()), _clock,
-        Substitute.For<ILogger<CreateGuestAppointmentHandler>>(), _provider);
+        Substitute.For<ILogger<CreateGuestAppointmentHandler>>(), _provider, Substitute.For<IBookingCapNotifier>());
 }

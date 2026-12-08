@@ -10,6 +10,7 @@ import { downloadAuthenticatedFile } from "@/shared/utils/downloadAuthenticatedF
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { useGetRevenueSummaryQuery } from "../reportsApi";
 import { RevenueTrendChart } from "./RevenueTrendChart";
+import { MonthlySummaryCard } from "./MonthlySummaryCard";
 
 export function ReportsPage() {
   useDocumentMeta({ title: "Reports — TattooOS", canonical: "/reports" });
@@ -43,6 +44,8 @@ export function ReportsPage() {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-6 space-y-4">
+        <MonthlySummaryCard />
+
         {isLoading && (
           <div className="space-y-4">
             <Skeleton className="h-[220px] w-full rounded-lg" />

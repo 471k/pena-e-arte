@@ -3,6 +3,7 @@ import { FileUp, ImageUp, Loader2 } from "lucide-react";
 import { Label } from "@/shared/components/ui/label";
 import { cn } from "@/shared/utils/cn";
 import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
+import { MAX_UPLOAD_MB } from "@/shared/uploads/uploadLimits";
 
 export const IMAGE_ACCEPTED_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -79,12 +80,12 @@ export function FileUploadField({
         ) : isPdf ? (
           <>
             <FileUp className="h-6 w-6" />
-            <span>Click to select — PDF</span>
+            <span>Click to select — PDF, up to {MAX_UPLOAD_MB} MB</span>
           </>
         ) : (
           <>
             <ImageUp className="h-6 w-6" />
-            <span>Click to select — JPEG, PNG, or WebP</span>
+            <span>Click to select — JPEG, PNG, or WebP, up to {MAX_UPLOAD_MB} MB</span>
           </>
         )}
       </div>

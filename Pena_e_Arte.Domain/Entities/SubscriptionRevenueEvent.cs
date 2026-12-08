@@ -29,6 +29,14 @@ public class SubscriptionRevenueEvent
     /// synthetic key for every other source (see RevenueEventRecorder).</summary>
     public string? StripeEventId { get; set; }
 
+    /// <summary>
+    /// PB8 (6 Dec 2026): what makes this row the same movement as another, whoever wrote it. Built from the
+    /// subscription, the type, the amounts and the ledger row this movement follows (never from Source), and unique in
+    /// the database. Two writers acting on the same state at the same moment produce the same key, so the second insert
+    /// is refused and dropped. Null on rows written before the key existed.
+    /// </summary>
+    public string? IdempotencyKey { get; set; }
+
     /// <summary>Insertion time — tiebreak for same-OccurredAt events, never itself the query axis.</summary>
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
 }

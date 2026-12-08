@@ -40,6 +40,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<ConsentTemplate> ConsentTemplates => Set<ConsentTemplate>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<StudioNotificationPreference> StudioNotificationPreferences => Set<StudioNotificationPreference>();
+    public DbSet<OwnerMonthlyReport> OwnerMonthlyReports => Set<OwnerMonthlyReport>();
     public DbSet<ClientNotificationPreference> ClientNotificationPreferences => Set<ClientNotificationPreference>();
     public DbSet<ManualReminder> ManualReminders => Set<ManualReminder>();
     public DbSet<Studio> Studios => Set<Studio>();
@@ -51,6 +52,8 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<SubscriptionRevenueEvent> SubscriptionRevenueEvents => Set<SubscriptionRevenueEvent>();
     public DbSet<PokSubscriptionPlan> PokSubscriptionPlans => Set<PokSubscriptionPlan>();
     public DbSet<PokSubscriptionEvent> PokSubscriptionEvents => Set<PokSubscriptionEvent>();
+    public DbSet<PokUpgrade> PokUpgrades => Set<PokUpgrade>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();
     public DbSet<StudioJoinInvite> StudioJoinInvites => Set<StudioJoinInvite>();

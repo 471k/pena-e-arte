@@ -276,6 +276,7 @@ ol.steps li { margin: 6px 0; }
         <button class="nav-section-toggle" aria-expanded="true">Discover &amp; Browse</button>
         <ul class="nav-section-list">
           <li><a href="#guest-home" data-nav-link>Home page</a></li>
+          <li><a href="#guest-pricing" data-nav-link>Pricing page</a></li>
           <li><a href="#guest-discover" data-nav-link>Discover feed</a></li>
           <li><a href="#guest-map" data-nav-link>Studio map</a></li>
           <li><a href="#guest-studio-portfolio" data-nav-link>Studio profile page</a></li>
@@ -342,6 +343,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#client-verify-email" data-nav-link>Verify email</a></li>
           <li><a href="#client-change-password" data-nav-link>Change password</a></li>
           <li><a href="#client-change-email" data-nav-link>Change email</a></li>
+          <li><a href="#client-signed-in-devices" data-nav-link>Signed-in devices</a></li>
           <li><a href="#client-messaging" data-nav-link>Messages</a></li>
           <li><a href="#client-my-bookings" data-nav-link>My bookings</a></li>
           <li><a href="#client-referrals" data-nav-link>Refer a friend</a></li>
@@ -354,6 +356,7 @@ ol.steps li { margin: 6px 0; }
         <button class="nav-section-toggle" aria-expanded="true">Schedule</button>
         <ul class="nav-section-list">
           <li><a href="#artist-today" data-nav-link>Today</a></li>
+          <li><a href="#artist-quick-search" data-nav-link>Quick search</a></li>
           <li><a href="#artist-schedule" data-nav-link>Weekly schedule</a></li>
           <li><a href="#artist-availability" data-nav-link>Working hours &amp; time off</a></li>
           <li><a href="#artist-appointment-detail" data-nav-link>Appointment detail</a></li>
@@ -397,6 +400,7 @@ ol.steps li { margin: 6px 0; }
         <button class="nav-section-toggle" aria-expanded="true">Dashboard</button>
         <ul class="nav-section-list">
           <li><a href="#owner-dashboard" data-nav-link>Dashboard</a></li>
+          <li><a href="#owner-quick-search" data-nav-link>Quick search</a></li>
           <li><a href="#owner-setup-checklist" data-nav-link>Setup checklist</a></li>
           <li><a href="#owner-solo-studio" data-nav-link>Solo studio &amp; Free plan</a></li>
         </ul>
@@ -496,6 +500,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#owner-publish-studio" data-nav-link>Publish your studio</a></li>
           <li><a href="#owner-social-verification" data-nav-link>Verify social media accounts</a></li>
           <li><a href="#owner-branding" data-nav-link>Branding</a></li>
+          <li><a href="#owner-discover-listing" data-nav-link>Discover listing</a></li>
           <li><a href="#owner-embed" data-nav-link>Embed code</a></li>
           <li><a href="#owner-referral" data-nav-link>Referral programme</a></li>
           <li><a href="#owner-developer-api" data-nav-link>Developer — API access</a></li>
@@ -521,6 +526,7 @@ ol.steps li { margin: 6px 0; }
         <button class="nav-section-toggle" aria-expanded="true">Platform admin</button>
         <ul class="nav-section-list">
           <li><a href="#admin-dashboard" data-nav-link>Platform overview</a></li>
+          <li><a href="#admin-quick-search" data-nav-link>Quick search</a></li>
           <li><a href="#admin-live-traffic" data-nav-link>Live traffic</a></li>
           <li><a href="#admin-studios" data-nav-link>Studio list</a></li>
           <li><a href="#admin-studio-detail" data-nav-link>Studio detail</a></li>
@@ -587,42 +593,132 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Home page</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✗ (redirected to their home screen)</td></tr><tr><td>Artist</td><td>✗ (redirected to their home screen)</td></tr><tr><td>Owner</td><td>✗ (redirected to their home screen)</td></tr><tr><td>Admin</td><td>✗ (redirected to their home screen)</td></tr></table>
-<p>The home page at <code>/</code>, the first screen for anyone not signed in. Its main button, <strong>Discover studios</strong>, opens the Discover feed. Lower down, the <strong>For studios</strong> panel leads studio owners to Features, Pricing and the FAQ. Signed-in users never see this page: visiting <code>/</code> takes them straight to their own home screen.</p>
+<p>The home page at <code>/</code>, the first screen for anyone not signed in. Its headline reads &ldquo;Find the right studio for your next tattoo&rdquo;, with a search beside an engraved tattoo-cartridge picture: type a style or an artist, a city, or both, and the main button, <strong>Discover studios</strong>, opens the <a href="#guest-discover">Discover feed</a> already searched. Below it: <strong>Browse by style</strong> (one link per style, each opening Discover filtered to that style), <strong>Studios near Tirana</strong> (up to six studio cards and <strong>See all studios</strong>), <strong>Latest work</strong> (twelve recent portfolio photos and <strong>See more work</strong>), <strong>How booking works</strong> in three steps, and the <strong>For studios</strong> panel (&ldquo;Get bookings, deposits, consent forms and design approvals out of your DMs and into one place.&rdquo;) with three things TattooOS does for a studio, <strong>See how it works</strong>, <strong>See pricing</strong>, and links to Features, Pricing and the FAQ. The studios row appears once at least three studios within 100&nbsp;km of Tirana have published a public page, and the latest-work strip once at least twelve photos are published; until then the studios row is replaced by a line for studio owners, &ldquo;Run a tattoo studio? Be one of the first studios on TattooOS&rdquo;, which opens studio sign-up, and the strip is left out. The page never asks your browser for your location. Signed-in users never see this page: visiting <code>/</code> takes them straight to their own home screen.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 400" role="img" aria-label="Home page wireframe">
+<svg viewBox="0 0 760 560" role="img" aria-label="Home page wireframe">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
 <text x="16" y="21" font-size="11" font-weight="700">TattooOS</text>
 <text x="560" y="21" font-size="10" fill-opacity="0.6">Discover · Sign in · Sign up · For studios</text>
-<rect x="120" y="70" width="380" height="22" rx="3" fill="currentColor" fill-opacity="0.12"/>
-<rect x="120" y="102" width="300" height="10" rx="3" fill="currentColor" fill-opacity="0.06"/>
-<rect x="120" y="128" width="130" height="34" rx="3" fill="currentColor" fill-opacity="0.3"/>
-<text x="185" y="149" font-size="10" text-anchor="middle">Discover studios</text>
-<rect x="120" y="196" width="520" height="140" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
-<text x="140" y="222" font-size="11" font-weight="700">For studios</text>
-<rect x="140" y="232" width="320" height="9" rx="3" fill="currentColor" fill-opacity="0.06"/>
-<rect x="140" y="254" width="180" height="28" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
-<text x="230" y="272" font-size="9" text-anchor="middle">See how it works for studios</text>
-<text x="140" y="314" font-size="9" text-decoration="underline">Features</text>
-<text x="196" y="314" font-size="9" text-decoration="underline">Pricing</text>
-<text x="246" y="314" font-size="9" text-decoration="underline">FAQ</text>
-<text x="560" y="150" font-size="10" fill-opacity="0.7">The one main button</text>
-<line x1="555" y1="146" x2="254" y2="146" stroke="currentColor" stroke-opacity="0.4" stroke-dasharray="3,3"/>
+<rect x="40" y="60" width="330" height="20" rx="3" fill="currentColor" fill-opacity="0.12"/>
+<rect x="40" y="88" width="300" height="9" rx="3" fill="currentColor" fill-opacity="0.06"/>
+<text x="40" y="118" font-size="9">Style or artist</text>
+<rect x="40" y="123" width="160" height="24" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<text x="210" y="118" font-size="9">City</text>
+<rect x="210" y="123" width="160" height="24" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<rect x="40" y="157" width="120" height="28" rx="3" fill="currentColor" fill-opacity="0.3"/>
+<text x="100" y="175" font-size="10" text-anchor="middle">Discover studios</text>
+<rect x="420" y="50" width="300" height="160" rx="3" fill="currentColor" fill-opacity="0.18"/>
+<text x="570" y="134" font-size="9" text-anchor="middle" fill-opacity="0.7">Engraved cartridge picture</text>
+<text x="40" y="236" font-size="11" font-weight="700">Browse by style</text>
+<rect x="40" y="244" width="70" height="18" rx="9" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<rect x="116" y="244" width="60" height="18" rx="9" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<rect x="182" y="244" width="76" height="18" rx="9" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<text x="268" y="257" font-size="9" fill-opacity="0.6">… 8 styles</text>
+<text x="40" y="290" font-size="11" font-weight="700">Studios near Tirana</text>
+<rect x="40" y="298" width="210" height="70" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+<rect x="265" y="298" width="210" height="70" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+<rect x="490" y="298" width="210" height="70" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+<text x="40" y="384" font-size="9" text-decoration="underline">See all studios</text>
+<text x="40" y="410" font-size="11" font-weight="700">Latest work</text>
+<rect x="40" y="418" width="50" height="40" rx="2" fill="currentColor" fill-opacity="0.12"/>
+<rect x="96" y="418" width="50" height="40" rx="2" fill="currentColor" fill-opacity="0.12"/>
+<rect x="152" y="418" width="50" height="40" rx="2" fill="currentColor" fill-opacity="0.12"/>
+<rect x="208" y="418" width="50" height="40" rx="2" fill="currentColor" fill-opacity="0.12"/>
+<text x="268" y="442" font-size="9" fill-opacity="0.6">… 12 photos · See more work</text>
+<text x="40" y="484" font-size="11" font-weight="700">How booking works</text>
+<text x="40" y="500" font-size="9" fill-opacity="0.7">1. Find a studio  2. Send a booking request  3. The studio confirms</text>
+<rect x="40" y="512" width="680" height="40" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+<text x="56" y="536" font-size="11" font-weight="700">For studios</text>
+<text x="160" y="536" font-size="9" fill-opacity="0.7">3 bullets · See how it works · See pricing · Features · Pricing · FAQ</text>
+<text x="520" y="190" font-size="10" fill-opacity="0.7">The one main button</text>
+<line x1="515" y1="186" x2="164" y2="172" stroke="currentColor" stroke-opacity="0.4" stroke-dasharray="3,3"/>
 </svg>
 </figure>
-<figcaption>Home page: a headline for clients, one main button, and the For studios panel below it</figcaption>
+<figcaption>Home page: search and one main button, browse by style, studios near Tirana and latest work (once enough have published), how booking works, and the For studios panel</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li><span class="step-title">Discover studios</span> opens the <a href="#guest-discover">Discover feed</a>, where you browse portfolios and studios and book.</li>
-<li>Studio owners: use <span class="step-title">For studios</span> in the site header, or the <span class="step-title">For studios</span> panel lower down, to read Features, Pricing and the FAQ before registering.</li>
+<li><span class="step-title">Search</span>: type a style or an artist (for example &ldquo;fineline&rdquo;) and/or a city, then press <span class="step-title">Discover studios</span>. The <a href="#guest-discover">Discover feed</a> opens with your search filled in; leave both empty to open it unfiltered.</li>
+<li><span class="step-title">Browse by style</span>: pick a style to open Discover showing only that style.</li>
+<li><span class="step-title">Studios near Tirana</span>: open a studio card for its public page, or <span class="step-title">See all studios</span> for Discover's Studios tab. <span class="step-title">Latest work</span>: open a photo for the artist's portfolio, or <span class="step-title">See more work</span> for the full feed. These two rows show only once enough studios and photos are published.</li>
+<li>Studio owners: use <span class="step-title">For studios</span> in the site header, or <span class="step-title">See how it works</span> / <span class="step-title">See pricing</span> in the <span class="step-title">For studios</span> panel lower down, to read Features, Pricing and the FAQ before registering. While few studios are listed, the line &ldquo;Be one of the first studios on TattooOS&rdquo; opens <a href="#guest-register-studio">studio sign-up</a> directly.</li>
 </ol>
-<div class="crosslinks">See also: <a href="#guest-discover">Discover feed</a>, <a href="#guest-register-studio">Register a studio</a></div>
+<div class="crosslinks">See also: <a href="#guest-discover">Discover feed</a>, <a href="#guest-pricing">Pricing page</a>, <a href="#guest-register-studio">Register a studio</a></div>
+</section>
+
+<section id="guest-pricing" data-role="guest">
+<h2><span class="role-badge role-guest">Guest</span> Pricing page</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>The public price list at <code>/pricing</code>, reached from <strong>For studios</strong> in the site header, the home page's For studios panel, and every Features and use-case page. It opens with &ldquo;Start free. Pay when your studio grows.&rdquo; Every plan name, price and limit on it comes from the live plan catalogue, so it always matches what a studio can buy from Billing inside the app.</p>
+<figure class="wireframe">
+<svg viewBox="0 0 760 520" role="img" aria-label="Pricing page wireframe">
+<rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
+<text x="16" y="21" font-size="11" font-weight="700">TattooOS</text>
+<text x="560" y="21" font-size="10" fill-opacity="0.6">Discover · Sign in · Sign up · For studios</text>
+<rect x="40" y="54" width="360" height="20" rx="3" fill="currentColor" fill-opacity="0.12"/>
+<rect x="40" y="88" width="210" height="30" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<rect x="43" y="91" width="80" height="24" rx="3" fill="currentColor" fill-opacity="0.3"/>
+<text x="83" y="107" font-size="9" text-anchor="middle">Monthly</text>
+<text x="180" y="107" font-size="9" text-anchor="middle">Annual · Save up to N%</text>
+<rect x="40" y="132" width="680" height="96" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-width="2"/>
+<text x="56" y="152" font-size="11" font-weight="700">14 days free. No card needed.</text>
+<text x="56" y="166" font-size="9" font-weight="600" fill-opacity="0.8">Get your bookings out of the DMs</text>
+<rect x="56" y="176" width="60" height="14" rx="7" fill="currentColor" fill-opacity="0.08"/>
+<rect x="122" y="176" width="60" height="14" rx="7" fill="currentColor" fill-opacity="0.08"/>
+<rect x="188" y="176" width="60" height="14" rx="7" fill="currentColor" fill-opacity="0.08"/>
+<text x="56" y="212" font-size="9" text-decoration="underline">What's in the trial</text>
+<text x="166" y="212" font-size="9" text-decoration="underline">What happens after the trial</text>
+<line x1="448" y1="144" x2="448" y2="216" stroke="currentColor" stroke-opacity="0.2"/>
+<text x="464" y="164" font-size="9" fill-opacity="0.8">Nothing to pay today. …</text>
+<rect x="464" y="186" width="130" height="26" rx="3" fill="currentColor" fill-opacity="0.3"/>
+<text x="529" y="203" font-size="9" text-anchor="middle">Start your free trial</text>
+<text x="40" y="246" font-size="9" fill-opacity="0.6">Not ready? Stay on Free: 1 artist, N appointments a month</text>
+<g font-size="9">
+<rect x="40" y="262" width="216" height="200" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+<rect x="272" y="262" width="216" height="200" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.6" stroke-width="2"/>
+<rect x="504" y="262" width="216" height="200" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
+<text x="56" y="284" font-weight="700">Plan 1</text>
+<text x="288" y="284" font-weight="700">Plan 2</text>
+<rect x="330" y="275" width="100" height="13" rx="6" fill="currentColor" fill-opacity="0.1"/>
+<text x="380" y="285" text-anchor="middle" font-size="8">Best for most studios</text>
+<text x="520" y="284" font-weight="700">Plan 3</text>
+<text x="56" y="298" font-size="8" fill-opacity="0.6">Who it's for</text>
+<text x="288" y="298" font-size="8" fill-opacity="0.6">Who it's for</text>
+<text x="520" y="298" font-size="8" fill-opacity="0.6">Who it's for</text>
+<text x="56" y="320" font-size="14" font-weight="700">Price / month</text>
+<text x="288" y="320" font-size="14" font-weight="700">Price / month</text>
+<text x="520" y="320" font-size="14" font-weight="700">Price / month</text>
+<text x="56" y="340" fill-opacity="0.6">Artists · reminders · appointments</text>
+<text x="288" y="340" fill-opacity="0.6">Artists · reminders · appointments</text>
+<text x="520" y="340" fill-opacity="0.6">Artists · reminders · appointments</text>
+<rect x="56" y="352" width="184" height="22" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<rect x="288" y="352" width="184" height="22" rx="3" fill="currentColor" fill-opacity="0.3"/>
+<rect x="520" y="352" width="184" height="22" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<text x="56" y="392" fill-opacity="0.7">✓ / ✗ Included in plan</text>
+<text x="288" y="392" fill-opacity="0.7">✓ / ✗ Included in plan</text>
+<text x="520" y="392" fill-opacity="0.7">✓ / ✗ Included in plan</text>
+</g>
+<text x="40" y="490" font-size="9" fill-opacity="0.6">Small print: trial terms · yearly refunds (Studio Terms) · What happens after the trial</text>
+</svg>
+</figure>
+<figcaption>Pricing: the billing switch, the trial card on top, the Free line, then the paid plans side by side (stacked on a phone)</figcaption>
+<h3>Steps</h3>
+<ol class="steps">
+<li><span class="step-title">Monthly / Annual:</span> the switch at the top changes every card. Monthly is selected first. On Annual each plan shows its yearly price as a monthly figure ("/mo, billed yearly") with the yearly total underneath, and the switch shows the best yearly saving, rounded down so it never overstates.</li>
+<li><span class="step-title">The trial card:</span> &ldquo;14 days free. No card needed.&rdquo;, with the line &ldquo;Get your bookings out of the DMs&rdquo; under it: every feature for the whole trial, and no card asked for. <span class="step-title">What's in the trial</span> lists what it unlocks; <span class="step-title">What happens after the trial</span> explains what happens when it ends: the studio becomes read-only for 7 days, and choosing a plan in that time keeps it going (&ldquo;When it ends, your studio becomes read-only for 7 days. Choose a plan in that time to keep going.&rdquo;). Its clients, bookings and files stay put. On the card's right (below it on a phone), a price line says there is nothing to pay today (&ldquo;Nothing to pay today. When the trial ends, choose a plan to keep using everything.&rdquo;), and <span class="step-title">Start your free trial</span> opens <a href="#guest-register-studio">Register a studio</a>. Once TattooOS bills through POK, a lapsed trial moves to the Free plan instead; the page says so automatically (&ldquo;When it ends, you move to the Free plan. Nothing is billed.&rdquo; and &ldquo;Nothing to pay today. When the trial ends, you move to the Free plan until you choose a paid one.&rdquo;).</li>
+<li><span class="step-title">Free:</span> the line under the trial card (&ldquo;Not ready? Stay on Free: …&rdquo;) gives the Free plan's limits, for a studio that never upgrades.</li>
+<li><span class="step-title">The paid plans:</span> each card has a short line under its name saying who it's for (for example &ldquo;For a small team of artists&rdquo;), leads with its artists, reminders a month and appointments, then the same <em>Included in plan</em> rows on every card (no TattooOS branding, email campaigns, API and webhooks, file storage, locations), ticked or crossed. The plan named Studio carries a <em>Best for most studios</em> label. <span class="step-title">Choose …</span> opens registration; the studio then picks and pays for the plan from Billing inside the app.</li>
+<li><span class="step-title">Small print:</span> the trial terms, how a yearly plan cancelled early is refunded (with a link to the Studio Terms), and a second way to open <em>What happens after the trial</em>.</li>
+</ol>
+<div class="callout callout-tip"><strong>Launch offers:</strong> when a launch offer runs, a strip above the plans names the offer's last day and counts down the time left, and each paid plan shows its standard price struck through next to the offer price. The offer price is what a studio pays when it subscribes before the last day, monthly or yearly; the page shows an offer only while subscribing really charges it. Studios that subscribed during the offer hear from TattooOS at least one month before their price changes. Outside an offer, the page shows plain prices.</div>
+<div class="crosslinks">See also: <a href="#guest-home">Home page</a>, <a href="#guest-register-studio">Register a studio</a></div>
 </section>
 
 <section id="guest-discover" data-role="guest">
 <h2><span class="role-badge role-guest">Guest</span> Discover feed</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>The studio and portfolio feed at <code>/discover</code>, where the home page's main button leads. It detects the visitor's location (or falls back to a default city), and shows either a scrollable feed of tattoo photos or a grid of nearby studios, switchable with a tab. Signed-in visitors see their account menu instead of sign-in links.</p>
+<p>The studio and portfolio feed at <code>/discover</code>, where the home page's main button leads. It detects the visitor's location (or, without one, starts from Tirana), and shows either a scrollable feed of tattoo photos or a grid of nearby studios, switchable with a tab. Your searches and style filter are kept in the page address, so you can share the link or come back with Back and see the same results. Signed-in visitors see their account menu instead of sign-in links.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Discover feed wireframe">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
@@ -634,7 +730,7 @@ ol.steps li { margin: 6px 0; }
 <text x="174" y="61" font-size="10" fill-opacity="0.6">📍 Find artists in a city…</text>
 <rect x="330" y="44" width="70" height="26" rx="4" fill="#7c3aed"/><text x="342" y="61" font-size="10" fill="#fff">Portfolio</text>
 <rect x="406" y="44" width="60" height="26" rx="4" fill="currentColor" fill-opacity="0.06"/><text x="416" y="61" font-size="10">Studios</text>
-<text x="620" y="61" font-size="10" fill-opacity="0.6">📍 Near me · Lisbon, PT</text>
+<text x="620" y="61" font-size="10" fill-opacity="0.6">📍 Near me · Tirana, AL</text>
 <g>
 <rect x="16" y="90" width="150" height="120" rx="6" fill="currentColor" fill-opacity="0.05"/>
 <rect x="172" y="90" width="150" height="160" rx="6" fill="currentColor" fill-opacity="0.05"/>
@@ -654,12 +750,12 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Discover — Portfolio tab active, masonry feed of tattoo photos</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li><span class="step-title">Location resolves automatically</span> — the browser is asked for permission; if denied, the feed defaults to Lisbon, Portugal.</li>
+<li><span class="step-title">Location resolves automatically</span> — the browser is asked for permission; if denied or unavailable, the feed starts from Tirana, Albania. A link that already names a city (for example from the home page's search) looks up that city instead and doesn't ask.</li>
 <li><span class="step-title">Search by style or artist</span> in the new keyword box — matches tattoo style tags, artist names, and artist specializations, and searches every studio regardless of your current location.</li>
 <li><span class="step-title">Search a city</span> in the location box to look up a different location instead — combine it with a keyword search and the "Near me" toggle (below) turned on to see only that style or artist in that specific area.</li>
 <li><span class="step-title">Switch tabs</span> between <em>Portfolio</em> (photo feed) and <em>Studios</em> (grid of nearby studios with ratings, distance, and artist count).</li>
 <li><span class="step-title">Filter by category</span> using the Fresh Tattoos / Healed Tattoos / Designs tabs above the style chips — combine with a style filter for a narrower result.</li>
-<li><span class="step-title">Filter by style</span> using the chip row (Blackwork, Realism, Traditional, etc.) — Portfolio tab only.</li>
+<li><span class="step-title">Filter by style</span> using the chip row (Blackwork, Realism, Traditional, etc.) — Portfolio tab only. If no work in that style has been published yet, the feed says so by name and offers <span class="step-title">Show all styles</span>.</li>
 <li><span class="step-title">Toggle "Near me"</span> to widen the search beyond your immediate area.</li>
 <li><span class="step-title">Click a photo</span> to open it full-size with reviews and a "Book with [artist]" button; click a studio card to open its full profile.</li>
 <li><span class="step-title">Bookmark photos</span> (signed-in users only) by hovering a tile and clicking the bookmark icon.</li>
@@ -865,6 +961,7 @@ ol.steps li { margin: 6px 0; }
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗ (redirected to dashboard)</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
 <p>A two-step wizard at <code>/register</code> that creates a brand-new studio and its owner account together. Step 1 collects the studio's identity, location, and business tax ID (NIPT); step 2 creates the owner's login, either by password or by continuing with Google (an Apple option appears alongside it once Apple Sign-In is configured for this deployment).</p>
 <p>Studio owners usually arrive here from <strong>For studios</strong> in the site header (Features → Register your studio), from the Discover page's footer, or from the FAQ.</p>
+<p>Choose a plan on <a href="#guest-pricing">Pricing</a>, then register: every <strong>Choose …</strong> and <strong>Start your free trial</strong> button there opens this page, and the studio picks and pays for its plan from Billing once it is set up.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Register studio wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
@@ -918,7 +1015,7 @@ ol.steps li { margin: 6px 0; }
 <h3>Steps (in field order)</h3>
 <ol class="steps">
 <li>Enter <span class="step-title">Email</span> and <span class="step-title">Password</span>.</li>
-<li>Toggle <span class="step-title">Remember me</span> to stay signed in on this device until you sign out, sign in on another device, or don't open TattooOS for 30 days. Without it, closing the browser tab signs you out.</li>
+<li>Toggle <span class="step-title">Remember me</span> to stay signed in on this device until you sign out or don't open TattooOS for 30 days. Signing in on another device doesn't sign this one out: each device is signed in on its own (see <a href="#client-signed-in-devices">Signed-in devices</a>). Without it, closing the browser tab signs you out.</li>
 <li>Click <span class="step-title">Forgot password?</span> if needed.</li>
 <li>Click <span class="step-title">Sign in</span>, or use the <span class="step-title">Google</span> button instead (an <span class="step-title">Apple</span> button appears alongside it once Apple Sign-In is configured for this deployment).</li>
 <li>Links at the bottom lead to client sign-up or studio registration.</li>
@@ -949,6 +1046,7 @@ ol.steps li { margin: 6px 0; }
 <li>Open the reset link from your email, which takes you to a page pre-filled with your email and reset token — both shown read-only with a pencil icon to edit them if needed.</li>
 <li>Enter and confirm a <span class="step-title">new password</span> (at least 8 characters, with an uppercase letter, a lowercase letter, and a number) — a live checkmark confirms once the two entries match.</li>
 <li>Submit. If the link has expired or is invalid, the page explains this and offers a <span class="step-title">Request a new reset link</span> button back to <code>/forgot-password</code>.</li>
+<li>A new password set this way signs out every device, so sign in again with it.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#guest-login">Sign in</a>, <a href="#client-change-password">Change password</a></div>
 </section>
@@ -1059,8 +1157,8 @@ ol.steps li { margin: 6px 0; }
 <li>Have a <span class="step-title">Promo code</span> from the studio, or someone's <span class="step-title">Referral code</span>? Open <span class="step-title">Promo or referral code (optional)</span> (at the end of Session when signed in, in Contact for guest checkout) and enter it — it's applied to your deposit automatically on submission. A code that's expired, exhausted, or not recognized doesn't block the booking; you'll just see a note that it wasn't applied.</li>
 <li>Describe <span class="step-title">What are you looking to get done?</span> (required), optionally pick a <span class="step-title">Style</span> (leave unset for "artist's choice" / unsure), optionally pick <span class="step-title">How did you hear about us?</span> (with a free-text field if you pick "Somewhere else"), and add any <span class="step-title">Safety notes</span> (medical conditions, allergies, medications, skin concerns).</li>
 <li>Under <span class="step-title">Desired placement</span>, tick the areas where you want the tattoo in the <span class="step-title">Front of body</span> and <span class="step-title">Back of body</span> lists, or click them on the figure; the two stay in step. Left and right mean your own left and right.</li>
-<li>Attach an <span class="step-title">Area photo</span> (a photo of the body area) and <span class="step-title">Reference images</span> (style/inspiration photos) — JPEG, PNG, or WebP, up to 6 each. Guest checkout requires both; already signed in, both stay optional. Each says why the studio wants it, and the photo button works with the mouse, <kbd>Enter</kbd> or <kbd>Space</kbd>. A photo that doesn't upload says <span class="step-title">Upload failed</span> under its thumbnail: <span class="step-title">Retry</span> sends the same photo again, or remove it.</li>
-<li>Add optional <span class="step-title">Notes</span> for anything else that doesn't fit the fields above (signed-in clients only).</li>
+<li>Attach an <span class="step-title">Area photo</span> (a photo of the body area) and <span class="step-title">Reference images</span> (style/inspiration photos) — JPEG, PNG, or WebP, up to 6 each, files up to 25 MB. Guest checkout requires both; already signed in, both stay optional. Each says why the studio wants it, and the photo button works with the mouse, <kbd>Enter</kbd> or <kbd>Space</kbd>. A photo that doesn't upload says <span class="step-title">Upload failed</span> under its thumbnail: <span class="step-title">Retry</span> sends the same photo again, or remove it. You can also add reference images later, from the appointment's own page, until the appointment starts.</li>
+<li>Add optional <span class="step-title">Notes</span> for anything else that doesn't fit the fields above (signed-in clients only). Notes are emailed to the studio and your artist, so health details (conditions, allergies, medications) belong in <span class="step-title">Anything else I should know?</span> instead; the hint under the box says so. Your own confirmation and reminder emails don't repeat your notes.</li>
 <li><strong>Guest checkout only, in 3. Contact</strong> — if you're not signed in, fill in your <span class="step-title">First name</span>, <span class="step-title">Last name</span>, <span class="step-title">Email</span>, and <span class="step-title">Phone</span> (the country code next to the field starts on the studio's own country; change it if your number is from elsewhere — typing a country's first letters jumps to it), and optionally toggle <span class="step-title">Sign up for news and updates</span>. An account is created for you as part of submitting the booking — see the callout below.</li>
 <li>Check <span class="step-title">Review your request</span>. It repeats the studio and its time zone, the artist, the service and session length (for example "2 hours, set by “Large colour session”", or just "1 hour 30 min" when no service sets it), the date and time in studio time, your idea, placement and photos, any code you entered, and your contact details on guest checkout. Each part has a <span class="step-title">Change</span> button that takes you to that section with everything kept, and <span class="step-title">Back to review</span> brings you straight back. It also states the two things a request is not yet: <strong>it's a request, not a confirmed appointment</strong>, until the studio confirms it; and <strong>the deposit is an estimate</strong>. The studio's active deposit rule always applies (there's nothing to choose); a service with its own deposit replaces the rule; a percentage deposit is worked out from the artist's hourly rate, once you choose an artist or, if the studio chooses, when it assigns one. The exact amount is worked out when your request is saved, after any code or credit, and sending the request charges nothing.</li>
 <li>Click <span class="step-title">Request Appointment</span> (disabled while any image is still uploading). If anything needs fixing, a box at the top lists every problem at once, including the description and photos; click one to jump to that field. Everything you entered stays filled in.</li>
@@ -1092,6 +1190,7 @@ ol.steps li { margin: 6px 0; }
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✓ (own bookings)</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
 <p>The client's home screen at <code>/my-appointments</code>, where you land when you sign in, and the first item in the menu. It lists every booking at your active studio, upcoming first, then past, each with its date and time (studio time), artist and length, status, any deposit to pay, and <span class="step-title">Reschedule</span>, <span class="step-title">Cancel appointment</span> and <span class="step-title">View appointment details</span>. <span class="step-title">Book an appointment</span> is one click away. With no bookings yet, the page says so and offers booking as its main button. Your <span class="step-title">Refer a friend</span> card is here too.</p>
+<div class="callout callout-tip"><strong>After booking:</strong> to add reference images to a booking you've already made, open <span class="step-title">View appointment details</span> and use <span class="step-title">Add reference images</span> under <span class="step-title">Your design</span>. About two days before a confirmed appointment that still has something for you to do (a form, a reference image, a deposit to pay by card), your studio may email you a reminder with a link to each thing, once per appointment.</div>
 <div class="crosslinks">See also: <a href="#client-appointment-page">Your appointment page</a>, <a href="#client-book">Book an appointment</a>, <a href="#client-my-studios">My Studios</a></div>
 </section>
 
@@ -1103,15 +1202,16 @@ ol.steps li { margin: 6px 0; }
 <h3>What's on the page, top to bottom</h3>
 <ol class="steps">
 <li><span class="step-title">Summary</span>: the date, start and end time, length, your artist, and two separate statuses: the booking (Requested, Confirmed, Cancelled, Completed or No Show) and your deposit. The date and times are the studio's local time, wherever you are; for a moment while the page loads they show "…" rather than a time in your own zone. Once the booking is confirmed, <span class="step-title">Add to calendar</span> downloads it as a calendar file (.ics); it isn't offered for a request, or once a booking is cancelled or done, so your calendar never shows one that isn't confirmed.</li>
-<li><span class="step-title">Next step</span>: if there's something to do before your appointment, the next one is a single button, for example <span class="step-title">Pay your deposit</span>, <span class="step-title">Fill in the intake form</span> or <span class="step-title">Sign the consent form</span>. The form pages open with this appointment already selected. With nothing left to do, there's no button.</li>
+<li><span class="step-title">Next step</span>: if there's something to do before your appointment, the next one is a single button, for example <span class="step-title">Pay your deposit</span>, <span class="step-title">Fill in the intake form</span>, <span class="step-title">Sign the consent form</span> or <span class="step-title">Add a reference image</span>. The form pages open with this appointment already selected; <span class="step-title">Add a reference image</span> takes you down this page to <span class="step-title">Add reference images</span>. With nothing left to do, there's no button.</li>
 <li><span class="step-title">Before your appointment</span>: anything else still to do. What you've already done is folded under <span class="step-title">Done</span>; open it to check.</li>
-<li><span class="step-title">Your design</span>: your description, style, placement and photos. A long description shows a <span class="step-title">Show more</span> button to read all of it.</li>
+<li><span class="step-title">Your design</span>: your description, style, placement and photos. A long description shows a <span class="step-title">Show more</span> button to read all of it. While the booking is a request or confirmed and hasn't started, <span class="step-title">Add reference images</span> is here too: choose JPEG, PNG or WebP images (files up to 25 MB); each uploads straight away and shows as a thumbnail, with an X to remove one picked by mistake and <span class="step-title">Retry</span> on one that says <span class="step-title">Upload failed</span>. Nothing is added until you click <span class="step-title">Add to appointment</span>; then the page says how many were added, they appear under <span class="step-title">Reference images</span>, and the studio is told.</li>
 <li><span class="step-title">Your visit</span>: the studio's address, once your booking is confirmed. While it's a request, the address isn't shown yet.</li>
 <li><span class="step-title">Contact the studio</span>: type a message and click <span class="step-title">Send</span>. It goes to your artist, or to the studio owner if no artist who can receive messages is on the booking, and it's linked to this appointment. <span class="step-title">Open the conversation</span> then takes you to Messages.</li>
 <li><span class="step-title">Need to change or cancel?</span>: open it for Reschedule and Cancel appointment, which work exactly as in My Bookings.</li>
 </ol>
 <div class="callout callout-tip"><strong>The checklist:</strong> your studio chooses, per service, what to ask for: deposit paid, intake form, consent form, reference image. If it asks for nothing, there's no checklist. It never stops the booking: the studio can still confirm it, and anything outstanding can be done with them at the studio. My Bookings shows how many things are left ("2 things to do before your appointment").</div>
-<div class="callout callout-tip"><strong>Good to know:</strong> a cash deposit stays on the list until the studio confirms it received the money. A reference image can only be added while booking; if the checklist asks for one and you didn't add it, contact the studio. If the studio hasn't entered its full address, the page says so. If messaging isn't available for your studio, its phone number and Instagram are shown instead. After a completed session, the page shows your studio's aftercare instructions, with a line saying what actually went out: sent to your email (and a short text message, if your studio uses them), or that the email couldn't be sent, in which case the instructions are here instead. "Sent" means the studio's message was handed over for sending; the page can't tell whether it reached your inbox.</div>
+<div class="callout callout-tip"><strong>The reminder email:</strong> about two days before a confirmed appointment, if something on the checklist is still open and you can do it here, your studio may email you a reminder that lists each thing with its link. You get it once per appointment. A cash deposit you'll pay at the studio doesn't trigger it. The links ask you to sign in; if you booked without an account, create one with the same email address and your appointment will be there.</div>
+<div class="callout callout-tip"><strong>Good to know:</strong> a cash deposit stays on the list until the studio confirms it received the money. An appointment holds up to 6 reference images, counting the ones added when booking; at 6 the page says so and offers no more, and a cancelled, completed or past appointment can't take new ones. If the studio hasn't entered its full address, the page says so. If messaging isn't available for your studio, its phone number and Instagram are shown instead. After a completed session, the page shows your studio's aftercare instructions, with a line saying what actually went out: sent to your email (and a short text message, if your studio uses them), or that the email couldn't be sent, in which case the instructions are here instead. "Sent" means the studio's message was handed over for sending; the page can't tell whether it reached your inbox.</div>
 <div class="crosslinks">See also: <a href="#client-book">Book an appointment</a>, <a href="#client-deposit">Pay a deposit</a>, <a href="#client-intake-submit">Submit intake form</a>, <a href="#client-consent-sign">Sign consent form</a></div>
 </section>
 
@@ -1600,7 +1700,8 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Confirm new password</span>.</li>
 <li>Submit — you're taken back to the previous page on success.</li>
 </ol>
-<div class="crosslinks">See also: <a href="#guest-forgot-password">Forgot password</a>, <a href="#client-change-email">Change email</a></div>
+<div class="callout callout-tip"><strong>Tip:</strong> changing your password signs out every other device. The one you change it on stays signed in.</div>
+<div class="crosslinks">See also: <a href="#guest-forgot-password">Forgot password</a>, <a href="#client-change-email">Change email</a>, <a href="#client-signed-in-devices">Signed-in devices</a></div>
 </section>
 
 <section id="client-change-email" data-role="client">
@@ -1627,6 +1728,43 @@ ol.steps li { margin: 6px 0; }
 <li>Open the confirmation email at the new address and click the link to complete the change.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#client-change-password">Change password</a></div>
+</section>
+
+<section id="client-signed-in-devices" data-role="client">
+<h2><span class="role-badge role-client">Client</span> Signed-in devices</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>At <code>/account/devices</code>, shared by every signed-in role and opened from the user menu. It lists every browser and device signed in to your account. Each device is signed in on its own, so signing in somewhere else doesn't sign this one out; this page is where you sign a device out on purpose.</p>
+<figure class="wireframe">
+<svg viewBox="0 0 760 480" role="img" aria-label="Signed-in devices wireframe">
+<rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
+<text x="16" y="25" font-size="11" font-weight="700">Signed-in devices</text>
+<rect x="200" y="70" width="360" height="190" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="216" y="96" font-size="10" font-weight="700">Where you're signed in</text>
+<text x="216" y="124" font-size="9">Chrome on Windows</text><rect x="312" y="114" width="58" height="14" rx="7" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="320" y="124" font-size="8" fill-opacity="0.6">This device</text>
+<text x="216" y="138" font-size="8" fill-opacity="0.6">Active now · Signed in 3 Dec 2026</text>
+<line x1="216" y1="150" x2="544" y2="150" stroke="currentColor" stroke-opacity="0.12"/>
+<text x="216" y="170" font-size="9">Safari on iOS</text>
+<text x="216" y="184" font-size="8" fill-opacity="0.6">Last active 3h ago · Signed in 4 Dec 2026</text>
+<rect x="484" y="162" width="60" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="496" y="177" font-size="9">Sign out</text>
+<line x1="216" y1="198" x2="544" y2="198" stroke="currentColor" stroke-opacity="0.12"/>
+<text x="216" y="218" font-size="9">Chrome on Android</text>
+<text x="216" y="232" font-size="8" fill-opacity="0.6">Last active 2d ago · Signed in 26 Nov 2026</text>
+<rect x="484" y="210" width="60" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="496" y="225" font-size="9">Sign out</text>
+<rect x="200" y="276" width="190" height="26" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="212" y="293" font-size="9">Sign out of all other devices</text>
+</svg>
+</figure>
+<figcaption>Signed-in devices — this device first, then the others by most recent activity</figcaption>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the user menu (your name, top right) and choose <span class="step-title">Signed-in devices</span>.</li>
+<li>Each row shows the browser and system, when it was last active and the day it signed in. The one you're using is marked <span class="step-title">This device</span>.</li>
+<li>Click <span class="step-title">Sign out</span> on a row to sign that device out.</li>
+<li>Click <span class="step-title">Sign out of all other devices</span> and confirm to keep only this one.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> a device you sign out can keep working for up to 15 minutes, then it has to sign in again. If you see a device you don't recognise, sign it out and change your password.</div>
+<p>The list shows the device and its last activity. It doesn't show an address or a place.</p>
+<div class="crosslinks">See also: <a href="#client-change-password">Change password</a>, <a href="#guest-login">Sign in</a></div>
 </section>
 
 <section id="client-report" data-role="client">
@@ -1709,6 +1847,22 @@ ol.steps li { margin: 6px 0; }
 <div class="crosslinks">See also: <a href="#client-book">Book an appointment</a></div>
 </section>
 
+<section id="artist-quick-search" data-role="artist">
+<h2><span class="role-badge role-artist">Artist</span> Quick search</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (the studio's clients, own appointments)</td></tr><tr><td>Owner</td><td>✓ (the studio's clients and appointments)</td></tr><tr><td>Admin</td><td>✓ (studios)</td></tr></table>
+<p>One search box for the whole app. Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) from anywhere, or choose <span class="step-title">Search</span> at the top of the menu (on a phone, open the menu first). It finds clients, upcoming appointments, pages and Help articles.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the search and type at least 2 characters.</li>
+<li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.</div>
+<p><span class="step-title">Upcoming appointments</span> lists your own sessions that haven't ended yet and aren't cancelled, soonest first. Each group shows up to 5 results: type more of the name to narrow it. Archived clients aren't listed.</p>
+<div class="crosslinks">See also: <a href="#artist-today">Today</a>, <a href="#artist-schedule">Weekly schedule</a></div>
+</section>
+
 <section id="artist-today" data-role="artist">
 <h2><span class="role-badge role-artist">Artist</span> Today</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
@@ -1721,8 +1875,8 @@ ol.steps li { margin: 6px 0; }
 <li>If something is outstanding, write to the client in the <span class="step-title">Message … about this session</span> box and click <span class="step-title">Send</span>. The message lands in your conversation with them and is labelled with this appointment.</li>
 <li>Click <span class="step-title">Open appointment</span> for the full record (notes, safety notes, forms), or <span class="step-title">Open schedule</span> for the week view.</li>
 </ol>
-<div class="callout callout-tip"><strong>Preparation is never a gate.</strong> It is worked out from the studio's real records (a signed consent form, a submitted intake form, a reference image added at booking, the deposit payment), so nothing has to be ticked off by hand, and you can always go ahead with the session, for example by completing a form with the client at the studio. A service that asks for nothing shows no preparation count at all.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> reference images can only be added when the client books, so ask the client about a missing one directly. A client without a TattooOS account can't be messaged here.</div>
+<div class="callout callout-tip"><strong>Preparation is never a gate.</strong> It is worked out from the studio's real records (a signed consent form, a submitted intake form, a reference image added when booking or afterwards, the deposit payment), so nothing has to be ticked off by hand, and you can always go ahead with the session, for example by completing a form with the client at the studio. A service that asks for nothing shows no preparation count at all.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> a client can add reference images after booking, from their own appointment page, until the session starts; you get a bell notification when they do. A client without a TattooOS account can't be messaged here.</div>
 <p>When you have no sessions today the page says so and links to your schedule.</p>
 <div class="crosslinks">See also: <a href="#artist-schedule">Weekly schedule</a>, <a href="#artist-appointment-detail">Appointment detail</a>, <a href="#artist-messaging">Artist: messages</a></div>
 </section>
@@ -1823,10 +1977,10 @@ ol.steps li { margin: 6px 0; }
 <h3>Steps</h3>
 <ol class="steps">
 <li>Review client, time, duration, status, and deposit.</li>
-<li>If the client attached reference images when booking, click any thumbnail to open the full-size photo in a new tab.</li>
+<li>If the client attached reference images, click any thumbnail to open the full-size photo in a new tab. A client can add them when booking or afterwards (up to 6 in all); when they add some after booking you get a bell notification, "New reference image from your client", that names the appointment by its date and time. If no artist is assigned yet, the studio owner gets it.</li>
 <li>Download the <span class="step-title">.ics calendar file</span> if you want it in your own calendar app.</li>
 <li>Depending on status: <span class="step-title">Confirm</span> (from Requested), <span class="step-title">Mark as complete</span> (from Confirmed), <span class="step-title">Charge deposit</span> (owner only, if pending), <span class="step-title">Mark no-show</span> (a confirmation first shows what it will do to the deposit, with the amount, and it can't be undone), or <span class="step-title">Cancel</span>. A Requested booking shows <span class="step-title">Decline request</span> instead of Cancel: the client is told you can't take the request. Either way the client gets an email naming your studio, your phone number and a "Book another time" link (replies reach your studio email), plus a text message if they gave a phone number, and any deposit is refunded in full.</li>
-<li>Click <span class="step-title">Send Reminder</span> to text the client now or schedule it for later (the <span class="step-title">Send at</span> time is studio time, with the studio's time zone named on the field) — separate from the studio's automatic 48h/24h reminders. The dialog's history shows each reminder's status; a <span class="step-title">Failed</span> one says why (the client opted out of SMS, the studio reached its monthly notification limit, or the SMS provider couldn't deliver it), and the list updates on its own when a scheduled reminder goes out.</li>
+<li>Click <span class="step-title">Send Reminder</span> to text the client now or schedule it for later (the <span class="step-title">Send at</span> time is studio time, with the studio's time zone named on the field) — separate from the studio's automatic 48h/24h reminders. The dialog's history shows each reminder's status; a <span class="step-title">Failed</span> one says why (the client opted out of SMS, the month's SMS allowance was used up and there's no email address to send it to instead, or the SMS provider couldn't deliver it). Once the plan's SMS for the month are used, a reminder to a client goes by email instead, its subject ending "(SMS allowance used)", and the list updates on its own when a scheduled reminder goes out.</li>
 <li>Click <span class="step-title">Message [client name]</span> to start or continue a real-time chat thread with the client, if they have a linked login.</li>
 <li>Click <span class="step-title">Reschedule</span> to move it. The dialog first checks whether the appointment can still be moved (a completed, cancelled or no-show appointment can't) and says so before you pick a time. <span class="step-title">Open times</span> lists the artist's free times for the chosen duration; choose one or type a time. The availability check ignores the appointment's own current time, so moving it by an hour works even if the times overlap. The new time has to be within the studio's and the artist's hours and not on a closure or day off, for staff too. The client is not told automatically, so let them know. The new date and time are studio time, with the studio's time zone named on the field; a skipped time can't be picked and a repeated one uses the first.</li>
 </ol>
@@ -2151,7 +2305,7 @@ ol.steps li { margin: 6px 0; }
 <h3>Steps</h3>
 <ol class="steps">
 <li>Click <span class="step-title">Edit</span> to update name, email, specializations, hourly rate, and public profile slug.</li>
-<li><span class="step-title">Portfolio</span> tab — add or remove photos shown on your public artist page. Click "Add image" and choose Fresh Tattoo, Healed Tattoo, or Design to upload and tag a photo's category in one step, or use the category dropdown on any existing image to relabel it. Each image also has its own style dropdown (Traditional, Realism, Blackwork, etc.) — tag it so the photo appears when a client filters the public Discover page by that style.</li>
+<li><span class="step-title">Portfolio</span> tab — add or remove photos shown on your public artist page. Click "Add image" and choose Fresh Tattoo, Healed Tattoo, or Design to upload and tag a photo's category in one step (files up to 25 MB), or use the category dropdown on any existing image to relabel it. Each image also has its own style dropdown (Traditional, Realism, Blackwork, etc.) — tag it so the photo appears when a client filters the public Discover page by that style.</li>
 <li><span class="step-title">Availability</span> tab — set your weekly working hours and add time off (also reachable from the schedule's <span class="step-title">Availability</span> button; see <a href="#artist-availability">Working hours &amp; time off</a>). Adding or removing time off first lists the booked sessions inside those dates and never moves or cancels them.</li>
 <li><span class="step-title">Bookings</span> tab — your upcoming and past appointments.</li>
 <li><span class="step-title">Designs</span> tab — designs you've created.</li>
@@ -2159,6 +2313,7 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> your hourly rate is used to calculate percentage-based deposit rules at booking time.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> Discover's category tabs and style filters both match an image's own tags, not the "Specializations" text on your profile — an uncategorized or untagged image stays in your portfolio but won't show up under either filter.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> if your studio's owner has switched <a href="#owner-discover-listing">List my studio on Discover</a> off, your work is left out of Discover and search engines, and your own public page shows you a note saying so. Your link still works: anyone you send it to can see your work and book you.</div>
 <div class="crosslinks">See also: <a href="#guest-artist-portfolio">Guest: artist profile page</a>, <a href="#owner-artist-detail">Owner: artist detail</a>, <a href="#owner-social-verification">Verify social media accounts</a></div>
 </section>
 
@@ -2264,6 +2419,22 @@ ol.steps li { margin: 6px 0; }
 <div class="crosslinks">See also: <a href="#owner-artist-pay-model">Owner: how artists get paid</a>, <a href="#owner-reports">Owner: revenue reports</a>, <a href="#owner-become-artist">Owner: enable your own artist profile</a></div>
 </section>
 
+<section id="owner-quick-search" data-role="owner">
+<h2><span class="role-badge role-owner">Owner</span> Quick search</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (the studio's clients, own appointments)</td></tr><tr><td>Owner</td><td>✓ (the studio's clients and appointments)</td></tr><tr><td>Admin</td><td>✓ (studios)</td></tr></table>
+<p>One search box for the whole app. Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) from anywhere, or choose <span class="step-title">Search</span> at the top of the menu (on a phone, open the menu first). It finds clients, upcoming appointments, pages and Help articles.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the search and type at least 2 characters.</li>
+<li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.</div>
+<p><span class="step-title">Upcoming appointments</span> lists the whole studio's sessions that haven't ended yet and aren't cancelled, soonest first (an artist sees only their own). Each group shows up to 5 results: type more of the name to narrow it. Archived clients aren't listed.</p>
+<div class="crosslinks">See also: <a href="#owner-dashboard">Dashboard</a></div>
+</section>
+
 <section id="owner-dashboard" data-role="owner">
 <h2><span class="role-badge role-owner">Owner</span> Dashboard</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
@@ -2319,6 +2490,7 @@ ol.steps li { margin: 6px 0; }
 <li>Each group shows its three soonest items. <span class="step-title">Show more</span> reveals a few more; if there are more still, the group says how many and links to the schedule or Payments.</li>
 <li>When nothing needs you, the panel says "Nothing needs you right now". That's the good state.</li>
 </ul>
+<div class="callout callout-tip"><strong>Over the Free plan's bookings:</strong> once more than 20 booking requests come in during a month, an amber note at the top shows the count with an <span class="step-title">Upgrade</span> link. Every request came through: clients can still book.</div>
 <div class="crosslinks">See also: <a href="#owner-setup-checklist">Setup checklist</a>, <a href="#owner-billing">Billing</a></div>
 <div class="callout callout-tip"><strong>Today is the studio's today:</strong> <span class="step-title">Today</span> and <span class="step-title">This Week</span> are your studio's days in its time zone, and today's times are studio time. If the time zone or today's appointments can't be loaded, the counts show "—" and the list offers <span class="step-title">Try again</span>, never a zero that isn't real.</div>
 </section>
@@ -2366,8 +2538,8 @@ ol.steps li { margin: 6px 0; }
 <rect x="230" y="120" width="300" height="160" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
 <text x="246" y="146" font-size="11" font-weight="700">Free plan</text>
 <text x="246" y="168" font-size="9" fill-opacity="0.7">1 artist seat</text>
-<text x="246" y="186" font-size="9" fill-opacity="0.7">15 appointments / month</text>
-<text x="246" y="204" font-size="9" fill-opacity="0.7">50 notifications / month</text>
+<text x="246" y="186" font-size="9" fill-opacity="0.7">20 booking requests / month, then asked to upgrade</text>
+<text x="246" y="204" font-size="9" fill-opacity="0.7">No SMS: messages go by email</text>
 <text x="246" y="222" font-size="9" fill-opacity="0.7">1 GB storage</text>
 <text x="246" y="248" font-size="8" fill-opacity="0.55">Active immediately — no trial, no card</text>
 </svg>
@@ -2731,7 +2903,7 @@ ol.steps li { margin: 6px 0; }
 <li>Uncheck <span class="step-title">Active</span> instead of deleting to hide a service from the booking picker without losing its history.</li>
 </ol>
 <div class="callout callout-tip"><strong>No services yet?</strong> Booking works exactly as before — clients pick a free-text duration and your deposit rules apply as usual.</div>
-<div class="callout callout-tip"><strong>Client checklist:</strong> each service can ask clients to pay the deposit, submit an intake form, sign the consent form, or add a reference image before their appointment. Turn items on under <span class="step-title">Client checklist</span> when creating or editing the service; clients booking it then see what's left to do on their appointment page. Every item starts off. It's a reminder, never a block: you can still confirm and complete an appointment with items missing. Items tick themselves off from what the client has actually done; a cash deposit counts once you confirm you received it.</div>
+<div class="callout callout-tip"><strong>Client checklist:</strong> each service can ask clients to pay the deposit, submit an intake form, sign the consent form, or add a reference image before their appointment. Turn items on under <span class="step-title">Client checklist</span> when creating or editing the service; clients booking it then see what's left to do on their appointment page. Every item starts off. It's a reminder, never a block: you can still confirm and complete an appointment with items missing. Items tick themselves off from what the client has actually done; a cash deposit counts once you confirm you received it. A client can add a reference image while booking or afterwards, from their appointment page.</div>
 <div class="crosslinks">See also: <a href="#owner-service-create">Create service</a>, <a href="#owner-deposit-rules">Deposit rule list</a>, <a href="#client-book">Client: book an appointment</a></div>
 </section>
 
@@ -3196,9 +3368,10 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Depending on status: <span class="step-title">Confirm cash received</span> (cash, pending state) or <span class="step-title">Refund</span> (paid, card only). An older card deposit still on hold shows <span class="step-title">Capture deposit</span>, except on a cancelled appointment, where the hold is released automatically (a deposit your policy kept can still be captured).</li>
 <li>Under the amount, a line says what happened to the money — for example "1,234 received", "1,000 kept · 234 refunded" or "Nothing was charged".</li>
-<li>When money was actually charged or collected, <span class="step-title">Download receipt</span> generates a PDF invoice. A payment where nothing was charged has no receipt.</li>
+<li>When money was actually charged or collected, <span class="step-title">Download receipt</span> generates a PDF receipt. A payment where nothing was charged has no receipt.</li>
 <li>Use the <span class="step-title">Session Splits</span> editor below to divide the payment across artists/roles for payout tracking.</li>
 </ol>
+<div class="callout callout-tip"><strong>Tip:</strong> receipts confirm a payment; they aren't tax invoices. Your studio issues its own fiscal invoices.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> if an older deposit's hold ends before you charged it, the payment shows Failed and can't be charged any more. TattooOS emails you and adds a notification, unless the appointment was cancelled anyway (you can turn this off in <a href="#owner-notifications-prefs">Notification preferences</a>). To keep the deposit, open the payment and click <span class="step-title">New payment</span> to send the client a new card payment link or to record that they'll pay in cash.</div>
 <div class="callout callout-warn"><strong>Warning:</strong> refunds are irreversible once processed by the payment provider.</div>
 <div class="crosslinks">See also: <a href="#owner-payments">Payment list</a>, <a href="#ref-deposit-statuses">Deposit / payment statuses</a></div>
@@ -3281,7 +3454,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Saved client cards:</strong> clients' saved cards at your studio are removed when you disconnect, because they can't be charged without your keys. The confirmation says how many.</div>
 <div class="callout callout-warn"><strong>Warning:</strong> use your POK production credentials, not the staging/sandbox pair — sandbox keys will not process real payments.</div>
 <div class="callout callout-warn"><strong>Warning:</strong> POK only opens merchant accounts for businesses registered in Albania. If your studio isn't registered there, you won't be able to get POK credentials — use Cash for deposits instead.</div>
-<div class="callout callout-warn"><strong>Refunds come out of your Balance:</strong> the card also reminds you that refunds are paid out of your POK Balance. An automatic withdrawal in POK that empties the Balance can leave it negative when a refund lands afterwards — see <a href="#owner-card-money-flow">Where card deposit money goes</a>.</div>
+<div class="callout callout-warn"><strong>Refunds come out of your Balance:</strong> the card also reminds you that refunds are paid out of your POK Balance. An automatic withdrawal in POK that empties the Balance can leave it negative when a refund lands afterwards — see <a href="#owner-card-money-flow">Where card deposit money goes</a>. <strong>Keep automatic withdrawal turned off in POK Business for now</strong> and withdraw by hand, so a refund never meets an empty Balance. This advice stands until POK confirms how refunds work with automatic withdrawal.</div>
 <div class="callout callout-tip"><strong>Fees:</strong> TattooOS never takes a commission or fee from a client's deposit. POK charges you its own card fee — see <a href="#owner-card-money-flow">Where card deposit money goes</a>.</div>
 <div class="crosslinks">See also: <a href="#owner-card-money-flow">Where card deposit money goes</a>, <a href="#owner-studio-profile">Studio profile</a>, <a href="#owner-payments">Payment list</a>, <a href="#owner-create-payment">Create payment</a></div>
 </section>
@@ -3328,7 +3501,7 @@ ol.steps li { margin: 6px 0; }
 <li><strong>Check any payment</strong> in POK Business → <span class="step-title">Transactions</span>: click it to see <span class="step-title">Paid Amount</span> (what the client paid), <span class="step-title">Bank commission</span> (POK's fee) and <span class="step-title">Total received</span> (what reached your Balance).</li>
 <li><strong>Get paid out.</strong> Your Balance is your money and can be paid out. In POK Business, add your bank account once under <span class="step-title">Accounts → Bank Accounts</span>, then open <span class="step-title">Withdraw money</span> (or <span class="step-title">Transfer to bank</span> on the Dashboard), enter the amount, pick the account and click <span class="step-title">Transfer</span>. POK decides when transfers arrive and whether it charges for them.</li>
 </ol>
-<div class="callout callout-warn"><strong>Refunds come out of your Balance:</strong> refunds are paid out of your POK Balance. An automatic withdrawal that empties the Balance can leave it negative when a refund lands afterwards.</div>
+<div class="callout callout-warn"><strong>Refunds come out of your Balance:</strong> refunds are paid out of your POK Balance. An automatic withdrawal that empties the Balance can leave it negative when a refund lands afterwards. <strong>Keep automatic withdrawal turned off in POK Business for now</strong> and withdraw by hand, so a refund never meets an empty Balance. This advice stands until POK confirms how refunds work with automatic withdrawal.</div>
 <h3>What it costs — example</h3>
 <p>Measured on POK's test system, where the card fee was <strong>2.5% of the amount charged plus a fixed 20 ALL (0.20 EUR) per charge</strong>. Your real rate is set by your contract with POK; every transaction's <span class="step-title">Bank commission</span> shows what you paid. Example deposit: 1,234 ALL.</p>
 <table class="access-table">
@@ -3456,7 +3629,7 @@ ol.steps li { margin: 6px 0; }
 <tr><td>Business details</td><td>Studio URL, the studio details form (name, phone, NIPT, street address, country, map location, timezone), <a href="#owner-social-verification">Social Media</a></td></tr>
 <tr><td>Hours and closures</td><td>Studio hours, Booking start times (how far apart the open times clients are offered are: every session length by default, or every 15 or 30 minutes or hour), Studio closures</td></tr>
 <tr><td>Payments and artist pay</td><td><a href="#owner-studio-currency">Currency</a>, Card deposits — POK, <a href="#owner-artist-pay-model">How artists get paid</a></td></tr>
-<tr><td>Online booking</td><td><a href="#owner-embed">Booking widget</a>, <a href="#owner-branding">Platform branding</a> (the "Powered by TattooOS" badge on the widget), Marketing QR code</td></tr>
+<tr><td>Online booking</td><td><a href="#owner-embed">Booking widget</a>, <a href="#owner-branding">Platform branding</a> (the "Powered by TattooOS" badge on the widget), Marketing QR code, <a href="#owner-discover-listing">Discover listing</a></td></tr>
 <tr><td>Notifications</td><td><a href="#owner-notifications-prefs">Notification preferences</a></td></tr>
 <tr><td>Integrations</td><td>Developer — API access, Developer — Webhooks</td></tr>
 <tr><td>Referral programme</td><td><a href="#owner-referral">Referral programme</a></td></tr>
@@ -3504,7 +3677,7 @@ ol.steps li { margin: 6px 0; }
 <li>If you haven't added your <span class="step-title">Business tax ID (NIPT)</span> yet, a banner prompts you to add it — its <span class="step-title">Add now</span> opens Business details and puts you in the field. Format is one letter, 8 digits, one letter (e.g. L01234567A). Once saved, the field becomes read-only; contact support to change it. It's never shown to clients.</li>
 <li><span class="step-title">Hours and closures</span>: <span class="step-title">Studio hours</span> (weekly opening hours — clients can only book within these, regardless of any individual artist's own working hours; a default Mon–Fri, 9am–6pm schedule is applied automatically at registration; studio hours, artists' hours, closures and time off all follow your studio's timezone, all year round) and <span class="step-title">Studio closures</span> (dates the whole studio is shut).</li>
 <li><span class="step-title">Payments and artist pay</span>: the <span class="step-title">Currency</span> card (see <a href="#owner-studio-currency">Your studio's currency</a>), <span class="step-title">Card deposits — POK</span> (paste your studio's own POK <span class="step-title">Key ID</span>, <span class="step-title">Key Secret</span>, and <span class="step-title">Merchant ID</span> from your POK dashboard's API Keys section, then <span class="step-title">Connect</span> — every studio brings its own POK account, there is no shared platform account, and card deposits stay unavailable to clients until this is connected; card or cash, TattooOS never takes a commission or fee from a client's deposit), and <a href="#owner-artist-pay-model">How artists get paid</a>.</li>
-<li><span class="step-title">Online booking</span>: <a href="#owner-embed">Booking widget</a>, <a href="#owner-branding">Platform branding</a>, and the Marketing QR code (its link uses your public address on <code>tattooos.co</code>). <span class="step-title">Notifications</span>: <a href="#owner-notifications-prefs">Notification preferences</a>. <span class="step-title">Integrations</span>: API access and webhooks. Then <a href="#owner-referral">Referral programme</a> and "Recent studio activity".</li>
+<li><span class="step-title">Online booking</span>: <a href="#owner-embed">Booking widget</a>, <a href="#owner-branding">Platform branding</a>, the Marketing QR code (its link uses your public address on <code>tattooos.co</code>), and the <a href="#owner-discover-listing">Discover listing</a> switch. <span class="step-title">Notifications</span>: <a href="#owner-notifications-prefs">Notification preferences</a>. <span class="step-title">Integrations</span>: API access and webhooks. Then <a href="#owner-referral">Referral programme</a> and "Recent studio activity".</li>
 </ol>
 <div class="callout callout-warn"><strong>Warning:</strong> the studio URL slug can only be changed once — choose carefully. Changing currency doesn't convert your prices — the numbers stay the same and are read in the new currency; review your services, deposit rules, packages and gift-card amounts after changing. Use your POK <em>production</em> credentials, not the staging/sandbox pair — sandbox keys will not process real payments, and your Key Secret is never shown again after you connect. POK only opens merchant accounts for businesses registered in Albania — if your studio isn't registered there, you won't be able to get POK credentials to connect, and should use Cash for deposits instead.</div>
 <div class="crosslinks">See also: <a href="#guest-studio-portfolio">Guest: studio profile page</a>, <a href="#admin-audit-log">Admin: audit log</a>, <a href="#owner-studio-currency">Your studio's currency</a>, <a href="#owner-social-verification">Verify social media accounts</a>, <a href="#owner-payments">Payment list</a></div>
@@ -3599,7 +3772,8 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Save changes</span> — publishing happens automatically the moment a real city and location are saved. There's no separate "Publish" button.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> your own artist page stays public and bookable the whole time, even before your studio is published — clients who already have your link can always book you.</div>
-<div class="crosslinks">See also: <a href="#owner-solo-studio">Solo studio &amp; Free plan</a>, <a href="#owner-studio-profile">Studio profile</a></div>
+<div class="callout callout-tip"><strong>Tip:</strong> staying out of Discover on purpose is a different switch, and it is yours to turn on and off: see <a href="#owner-discover-listing">Discover listing</a>.</div>
+<div class="crosslinks">See also: <a href="#owner-solo-studio">Solo studio &amp; Free plan</a>, <a href="#owner-studio-profile">Studio profile</a>, <a href="#owner-discover-listing">Discover listing</a></div>
 </section>
 
 <section id="owner-social-verification" data-role="owner">
@@ -3667,6 +3841,35 @@ ol.steps li { margin: 6px 0; }
 <li>Toggle the switch off to remove the credit from client emails, consent forms, receipts, the signed-in booking page and your website's booking widget at once (requires an eligible plan).</li>
 </ol>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Choose / change plan</a>, <a href="#owner-embed">Embed code</a></div>
+</section>
+
+<section id="owner-discover-listing" data-role="owner">
+<h2><span class="role-badge role-owner">Owner</span> Discover listing</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>view only</td></tr></table>
+<p>A single switch, on the Studio Settings page under <span class="step-title">Online booking</span>, that decides whether people who are browsing can find your studio. It is on for every studio unless its owner turns it off, and every plan has it.</p>
+<p><strong>On</strong> (listed): your studio shows in Discover's Studios tab and on the Studio Map, your artists' work shows in Discover's portfolio feed, and your studio and artist pages are in the list TattooOS gives search engines.</p>
+<p><strong>Off</strong> (direct link only): your studio and its artists are left out of all of those, and your studio and artist pages ask search engines not to list them. Nothing else changes: your studio page (<code>/s/&lt;slug&gt;</code>), each artist's page (<code>/artist/&lt;slug&gt;</code>), the booking widget on your website, your QR code and every link you have shared keep working, so a client you send there can still see your work and book.</p>
+<figure class="wireframe">
+<svg viewBox="0 0 760 480" role="img" aria-label="Discover listing settings wireframe">
+<rect x="210" y="170" width="340" height="120" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="230" y="195" font-size="11" font-weight="700">Discover listing</text>
+<text x="230" y="217" font-size="9" font-weight="600">List my studio on Discover</text>
+<text x="230" y="233" font-size="8" fill-opacity="0.6">On: shown on Discover, the Studio Map and in search engines.</text>
+<text x="230" y="246" font-size="8" fill-opacity="0.6">Off: left out of all three. Your links keep working.</text>
+<rect x="490" y="207" width="36" height="18" rx="9" fill="#22c55e" fill-opacity="0.7"/><circle cx="516" cy="216" r="7" fill="#fff"/>
+</svg>
+</figure>
+<figcaption>Discover listing — one switch, the last card under Online booking</figcaption>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open <span class="step-title">Studio Settings</span>, then <span class="step-title">Online booking</span>. The <span class="step-title">Discover listing</span> card is the last one.</li>
+<li>Switch <span class="step-title">List my studio on Discover</span> off or on. It saves straight away, and the change is recorded in Recent activity.</li>
+</ol>
+<div class="callout callout-tip"><strong>Tip:</strong> a search engine that already knows one of your pages can take a few weeks to drop it. TattooOS asks; the search engine decides when.</div>
+<div class="callout callout-tip"><strong>Tip (artists):</strong> while your studio is off Discover, your own public page shows you a short note saying so. Visitors don't see it, and your link still works.</div>
+<div class="callout callout-warn"><strong>Note:</strong> this is not the same as an unpublished solo studio, which is hidden only until it has a real city and map location (see <a href="#owner-publish-studio">Publish your studio</a>). A studio that is listed but not yet published is told so on this card.</div>
+<div class="crosslinks">See also: <a href="#owner-publish-studio">Publish your studio</a>, <a href="#owner-embed">Embed code</a>, <a href="#guest-discover">Discover feed</a></div>
 </section>
 
 <section id="owner-embed" data-role="owner">
@@ -3813,6 +4016,8 @@ ol.steps li { margin: 6px 0; }
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗ (clients set per-studio prefs instead, see <a href="#client-my-studios">My Studios</a>)</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
 <p>A table on the Studio Settings page, under <span class="step-title">Notifications</span>: for each event type (appointment created, deposit captured, form submitted, etc.), toggle whether Email and/or SMS notifications are sent. A dash means that event isn't sent by that channel.</p>
 <p><strong>Card deposit hold ended (to you)</strong> is the one event that goes to you rather than the client: an email and a bell notification when POK ends a deposit's hold before you charged it, so you can ask for the deposit again (see <a href="#owner-payments">Payments</a>). It is sent by email only. Card deposits taken since 22 Oct 2026 are charged when the client pays, so it only concerns older deposits still on hold.</p>
+<p><strong>Monthly summary email (to you)</strong> also goes to you, on the 1st of each month, by email only: last month's deposits kept, bookings made while you were closed, and reminders sent (see <a href="#owner-monthly-summary">Your monthly summary</a>). Turning it off leaves the summary in Reports.</p>
+<p><strong>Remind clients to get ready (48 h before)</strong> is on unless you turn it off. Every morning (09:00 Tirana time) TattooOS emails the clients of confirmed appointments about two days ahead that still have something they can do in the app: a form to fill in or sign, a reference image to add, a deposit to pay by card. The email lists only those things, each with its link, and a client gets it once per appointment. It is an email, never a text, so it doesn't use your plan's SMS, and it isn't one of the "reminders sent" in your monthly summary. A client who is ready, or whose only open item is a cash deposit to pay at the studio, gets nothing.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Notification preferences wireframe">
 <rect x="180" y="120" width="400" height="240" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
@@ -3839,7 +4044,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-owner">Owner</span> Billing</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/billing</code>: your studio's current plan, subscription status (trial, active, grace period, past due, cancelled), renewal date, and buttons to change plan or manage billing via Stripe's customer portal. When your card payments go through POK, the page offers <span class="step-title">Update card</span> instead, and <span class="step-title">Retry payment</span> if a payment failed.</p>
+<p>At <code>/billing</code>: your studio's current plan, subscription status (trial, active, grace period, past due, cancelled), renewal date, and buttons to change plan or manage billing via Stripe's customer portal. When your card payments go through POK, the page offers <span class="step-title">Change plan</span>, <span class="step-title">Update card</span> and <span class="step-title">Cancel plan</span> instead, and <span class="step-title">Retry payment</span> if a payment failed.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Billing wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
@@ -3860,9 +4065,10 @@ ol.steps li { margin: 6px 0; }
 <li>Click <span class="step-title">Change plan</span> to pick a different plan, or <span class="step-title">Manage billing</span> to open Stripe's hosted billing portal (update card, view invoices).</li>
 <li>If cash-billed, a card offers to switch to self-serve card billing instead.</li>
 <li>Paying by card through POK? Click <span class="step-title">Update card</span> to change the card on POK's secure page, which opens in a new tab. Save the card there, then come back to the Billing tab: it shows the change without a reload (POK doesn't send you back by itself). If a payment is still overdue, retry it from Billing. If your browser blocks new tabs, POK's page opens in the same tab; come back to Billing afterwards.</li>
-<li>If a downgrade is scheduled, a card lets you cancel that pending change and keep your current plan.</li>
+<li>Paying by card through POK? The price on your plan card is what you're actually charged: if you subscribed during a launch offer, that's the offer price, not the list price.</li>
+<li>If a downgrade is scheduled, a card lets you cancel that pending change and keep your current plan (not for a plan paid by card through POK: see below).</li>
 <li>If a <span class="step-title">Card payment not confirmed yet</span> card shows, a payment on POK's secure page was started but your plan isn't active yet. If you paid, it activates within a minute or two: refresh the page. If you didn't finish paying, click <span class="step-title">Back to plans</span> and choose the same plan: it reopens the same payment page for 30 minutes.</li>
-<li>To cancel your plan, click <span class="step-title">Cancel plan</span>. Wait a moment while TattooOS works out what cancelling means for you, then read it: a monthly card plan keeps access until the end of the period you've paid for, a plan paid in cash ends today, and a yearly plan shows the amount you'd get back, if any. Click <span class="step-title">Cancel plan</span> in the message to confirm, or <span class="step-title">Keep my plan</span> to back out.</li>
+<li>To cancel your plan, click <span class="step-title">Cancel plan</span>. Wait a moment while TattooOS works out what cancelling means for you, then read it: a monthly card plan keeps access until the end of the period you've paid for, a plan paid in cash or by transfer keeps it too and then moves to the Free plan, and a yearly plan shows the amount you'd get back, if any. Click <span class="step-title">Cancel plan</span> in the message to confirm, or <span class="step-title">Keep my plan</span> (<span class="step-title">Don't cancel</span> for a plan paid by card through POK) to back out.</li>
 </ol>
 <figure class="wireframe">
 <svg viewBox="0 0 760 220" role="img" aria-label="Cancel plan message wireframe">
@@ -3877,15 +4083,25 @@ ol.steps li { margin: 6px 0; }
 </svg>
 </figure>
 <figcaption>Cancel plan — the button is available only once the amount is worked out; if it changed while the message was open, nothing is cancelled and the new amount is shown</figcaption>
+<div class="callout callout-tip"><strong>Plan paid in cash or by transfer:</strong> If your plan was activated by the TattooOS team (paid in cash or by transfer), cancelling keeps your plan until the end of the period you paid for, then your studio moves to the Free plan. Until then, Billing shows <span class="step-title">Subscription ending</span> with the date, and <span class="step-title">Keep my plan</span> undoes the cancellation. No refund applies.</div>
 <div class="callout callout-tip"><strong>What you confirm is what happens:</strong> <span class="step-title">Cancel plan</span> in the message becomes available only once TattooOS has worked out what cancelling means for you. If it can't (for example you're offline), the message says so and offers <span class="step-title">Try again</span>, and your plan stays as it is. If the amount changes while the message is open (for example a new month of a yearly plan starts), nothing is cancelled: the message shows the new amount and you confirm again if you still want to.</div>
 <div class="callout callout-warn"><strong>Payment failed?</strong> A banner appears at the top of every page showing how many days your payment has been overdue, and reminder emails go out on day 1, 3, and 7 after the failure. Click "Update billing details" in either place to fix it — the banner and emails stop automatically once a payment succeeds. Where a page can't save in the meantime (for example Studio Settings or adding an artist), its Save button stays on screen and says why when you hover over it or Tab to it.</div>
+<h3>Changing a card plan through POK</h3>
+<ol class="steps">
+<li>On Billing, click <span class="step-title">Change plan</span> (next to <span class="step-title">Update card</span>) and pick the plan and billing you want. The message shows what you pay now, what you get back and when it starts.</li>
+<li>A higher plan, or yearly instead of monthly, starts as soon as you pay its full price on POK's secure page; your current plan stops then. TattooOS refunds the part of your current plan you haven't used, by bank transfer within 14 days: for a monthly plan, what you paid times the unused days divided by the days in the period, rounded down; for a yearly plan, what you paid less a month's price for each month started. Nothing changes if you leave POK's page without paying. Click <span class="step-title">Pay … on POK</span> to go to POK's page.</li>
+<li>A lower plan, or monthly instead of yearly, starts when your current period ends, with no refund, and Billing shows <span class="step-title">Scheduled plan change</span>. It <strong>can't be undone</strong>: POK can't take back a scheduled change. That day your studio moves to the Free plan until you confirm the new plan with your card: Billing shows <span class="step-title">Your … plan is ready</span> with <span class="step-title">Confirm with your card</span>. We email you a week before, the day before and on the day. Click <span class="step-title">Schedule the change</span> to confirm.</li>
+<li>What you confirm is what happens: if the price or the refund changed while the message was open, nothing changes and the message shows the new figures. If POK isn't answering, nothing changes either; try again in a few minutes.</li>
+</ol>
 <h3>If a card payment through POK fails</h3>
 <ol class="steps">
-<li>Your studio keeps working while POK tries the card again over the next days. An amber banner at the top of every page says so, and Billing shows <span class="step-title">Payment Failed</span>.</li>
+<li>Your studio keeps working while POK tries the card again over the next days. An amber banner at the top of every page says so, and Billing shows <span class="step-title">Payment Failed</span>. When POK has told us the date of its next try, the banner, Billing and the reminder emails give it (in your studio's time zone).</li>
 <li>Click <span class="step-title">Update card</span> if the card changed or expired, then <span class="step-title">Retry payment</span> to charge it straight away. Retrying uses one of POK's scheduled retries, so the page asks you first. If the bank declines, the page says so; update the card and try again. When the retry goes through, the warning at the top of the app goes away too.</li>
 <li>When a payment succeeds, the plan is active again and the banner goes. If every try fails, your studio moves to the Free plan and you get an email saying why; your data stays, and you can subscribe again at any time.</li>
 </ol>
-<div class="callout callout-tip"><strong>Cancelling a card plan through POK:</strong> use the cancel link in POK's subscription email (cancelling in the app is coming soon). Your plan keeps running to the end of the period you've paid for: Billing says <span class="step-title">Your plan ends on (date); then your studio moves to the Free plan</span>, and you get an email confirming it.</div>
+<div class="callout callout-tip"><strong>Cancelling a monthly card plan through POK:</strong> click <span class="step-title">Cancel plan</span> on Billing. The message gives the date your plan ends: you keep everything until then, then your studio moves to the Free plan. No refund applies. It also says <span class="step-title">This can't be undone</span>: POK can't restart a cancelled card plan, so after that date choose a plan again on Billing. Click <span class="step-title">Cancel plan</span> to confirm or <span class="step-title">Don't cancel</span> to back out. Billing then says <span class="step-title">Your plan ends on (date); then your studio moves to the Free plan</span>, and you get an email confirming it. If POK isn't answering, the message says so and nothing changes: try again in a few minutes. The cancel link in POK's subscription email does the same.</div>
+<div class="callout callout-tip"><strong>Yearly card plan through POK:</strong> <span class="step-title">Cancel plan</span> ends it today and your studio moves to the Free plan. The message shows what you get back: what you paid, less a month's price for each month started, never less than zero. That refund is owed to you and paid <strong>by bank transfer, to an account in your studio's own name, within 14 days</strong>; our support team contacts you for the account (don't send bank details by email unprompted). You get an email with the amount, and Billing shows "Refund of … owed" until it's paid. This can't be undone; you can choose a plan again at any time. If the refund can't be worked out, the message says so and nothing changes: write to support and we'll cancel it for you.</div>
+<div class="callout callout-tip"><strong>Plan usage:</strong> the card shows <span class="step-title">SMS this month</span> against your plan's allowance (on the Free plan, "0 of 0 — reminders go by email"). During your trial the card is called <span class="step-title">Usage during your trial</span>: SMS against the trial's 120 a month, everything else unlimited. Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the 14-day trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked. Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the card shows how many requests came in this month with an <span class="step-title">Upgrade</span> link, and you get one email about it that month.</div>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Choose / change plan</a>, <a href="#ref-subscription-plans">Subscription plans</a>, <a href="#owner-developer-api">Developer — API access</a>, <a href="#owner-developer-webhooks">Developer — Webhooks</a></div>
 </section>
 
@@ -3926,12 +4142,13 @@ ol.steps li { margin: 6px 0; }
 <li>If confirming takes longer, the page says so: refresh the Billing page in a few minutes. If the payment didn't go through, the page says <span class="step-title">Payment wasn't completed</span> and links back to the plans.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> prices by card are in your studio's currency, which must be ALL or EUR. If it's something else, the page links you to Studio settings, Money to set it first.</div>
+<div class="callout callout-tip"><strong>Launch offers:</strong> when a launch offer runs, each plan card shows the offer price with the standard price struck through, and <span class="step-title">Launch offer: last day</span> with the date. The price shown is the price you pay, monthly or yearly. Subscribe before the last day and you keep the offer price until TattooOS tells you, at least a month ahead, that it's moving to the standard price.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> left the payment page without paying? Choosing the same plan again within 30 minutes reopens the same page. Choosing a different plan replaces it, so only one payment can ever go through. Paying cash for a period that hasn't ended? You can switch to card from the day it ends.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> if the page you come back to after paying says <span class="step-title">We couldn't find that payment</span>, the link belongs to another studio's account or an old checkout. Open <span class="step-title">Billing</span> to see your own plan.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> opened an old payment link again, for a plan you already pay by card? The page says <span class="step-title">Your plan is already set up</span>: open <span class="step-title">Billing</span> to see where your plan stands.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> POK emails you a link to manage your card subscription. Cancelling there ends your plan at the end of the period you've paid for; then your studio moves to the Free plan.</div>
 <div class="callout callout-tip"><strong>Trial end:</strong> when card payments go through POK and your trial ends without a paid plan, your studio moves to the Free plan straight away (there's no read-only grace period). You can choose a paid plan at any time.</div>
-<div class="callout callout-warning"><strong>Note:</strong> if your studio already pays by card through POK, changing plan online isn't available yet: contact us and we'll change it for you.</div>
+<div class="callout callout-tip"><strong>Already paying by card through POK?</strong> Change plan from Billing (<span class="step-title">Change plan</span> next to <span class="step-title">Update card</span>): a higher plan starts once you pay it, a lower one at the end of your current period. See <a href="#owner-billing">Billing</a>.</div>
 <div class="crosslinks">See also: <a href="#owner-billing">Billing</a>, <a href="#ref-subscription-plans">Subscription plans</a></div>
 </section>
 
@@ -3986,6 +4203,14 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-tip"><strong>What the file says about itself:</strong> the CSV opens with a short block: the period as your studio's dates and as exact UTC times, your studio's time zone, the statuses and search used, a note on currencies, and when it was exported. Then a blank line, then one row per payment. Every date and time in the file is in your studio's time zone.</div>
 <div class="callout callout-tip"><strong>Periods are studio days:</strong> "1 to 30 November" runs from midnight at the start of 1 November to midnight at the end of 30 November in your studio's time zone, including across a clock change. Each row's amounts are in that payment's own currency and are never converted or added together; "Retained Amount" is the amount minus any refund.</div>
+<h3 id="owner-monthly-summary">Your monthly summary</h3>
+<p>On the 1st of each month, at 8:00 Albania time, TattooOS records three numbers for the month before and emails them to you: <strong>deposits kept</strong>, <strong>bookings made while you were closed</strong>, and <strong>reminders sent</strong>. They're also in the <span class="step-title">Monthly summary</span> card at the top of Reports, one row per month for the last 12 months. You get the email only if your studio had at least one appointment that month; the summary is in Reports either way. No client names are in it.</p>
+<ul>
+<li><strong>Deposits kept:</strong> appointments in the month whose deposit you kept because the client didn't show up or cancelled late, and how much you kept. Counted by the appointment's date. Payments in another currency are left out and counted separately.</li>
+<li><strong>Booked while closed:</strong> bookings a client made themselves (signed in or as a guest) at a time your studio was closed, by your opening hours, in your studio's time zone. Closed days count. Bookings your team made don't. With no opening hours set, this stays at 0.</li>
+<li><strong>Reminders sent:</strong> appointment reminders and the reminders you scheduled that went out successfully, by text and by email, including emails sent instead of a text when your plan's texts for the month were used up.</li>
+</ul>
+<div class="callout callout-tip"><strong>Recorded numbers only:</strong> no estimates. Once a month is recorded it doesn't change, so the email and the app always agree. To stop the email, turn off <span class="step-title">Monthly summary email (to you)</span> in Studio Settings, Notifications; the summary in Reports stays.</div>
 <div class="crosslinks">See also: <a href="#owner-billing">Billing</a>, <a href="#owner-payments">Track deposits and payments</a></div>
 </section>
 
@@ -4052,6 +4277,21 @@ ol.steps li { margin: 6px 0; }
 <div class="crosslinks">See also: <a href="#artist-appointment-detail">Artist: appointment detail</a></div>
 </section>
 
+<section id="admin-quick-search" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Quick search</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (the studio's clients, own appointments)</td></tr><tr><td>Owner</td><td>✓ (the studio's clients and appointments)</td></tr><tr><td>Admin</td><td>✓ (studios)</td></tr></table>
+<p>One search box for the whole app. Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) from anywhere, or choose <span class="step-title">Search</span> at the top of the menu (on a phone, open the menu first). It finds studios, pages and Help articles.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open the search and type at least 2 characters.</li>
+<li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
+</ol>
+<p>Studios are found by name or address slug, up to 5 at a time; choosing one opens its page. Clients and appointments belong to a studio and aren't searched from the platform.</p>
+<div class="crosslinks">See also: <a href="#admin-dashboard">Platform overview</a></div>
+</section>
+
 <section id="admin-dashboard" data-role="admin">
 <h2><span class="role-badge role-admin">Admin</span> Platform overview</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
@@ -4076,11 +4316,11 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Platform overview — KPI cards, MRR chart, and at-risk studio list</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Review the three KPI rows: <span class="step-title">totals</span> (studios, active subs, MRR, ARPA), <span class="step-title">pipeline</span> (trialing, grace period, past due, cancelled), and <span class="step-title">health</span> (trial conversion, new this month, suspended). The pipeline counts what the platform actually lets in: a studio with no subscription record is blocked on every request, so it isn't counted as trialing whatever its trial date says. It still counts in the studio total.</li>
+<li>Review the three KPI rows: <span class="step-title">totals</span> (studios, active subs, MRR, ARPA), <span class="step-title">pipeline</span> (trialing, grace period, past due, cancelled), and <span class="step-title">health</span> (trial conversion, new this month, suspended). The pipeline counts what the platform actually lets in: a studio with no subscription record is blocked on every request, so it isn't counted as trialing whatever its trial date says. It still counts in the studio total. <strong>MRR counts EUR subscriptions only for now; lek subscriptions aren't included.</strong> The MRR card says so too, and the same goes for ARPA and the MRR charts.</li>
 <li>Click any KPI card to jump to the filtered studio/subscription list behind it.</li>
 <li>Use the <span class="step-title">3m / 6m / 12m</span> toggle on the MRR chart, and hover a point for the exact figure.</li>
 <li>In <span class="step-title">At-Risk Studios</span>, click <span class="step-title">Extend trial</span> to grant more days inline (it shows what extending will do before you confirm). A past-due studio has no Extend trial, because a new trial date wouldn't give it access back; use the arrow to open it and record a cash payment with <span class="step-title">Activate</span>, or wait for the owner to pay. The arrow jumps to that studio in the full list.</li>
-<li>Check <span class="step-title">Failed refunds</span>: every yearly-cancellation refund that failed, across all studios, newest first, with the studio, amount, when it failed, why, the Stripe invoice, and what to do next. If the refund request itself didn't go through, check the invoice in Stripe before refunding again, since a refund may have been made anyway. If Stripe reported the refund failed, the money went back to the platform's Stripe balance: refund it again from the invoice, or pay the studio back another way. An entry stays in the list afterwards (there's no retry or "resolved" button yet). If the list can't be loaded it says so, never "No failed refunds".</li>
+<li>Check <span class="step-title">Refunds</span>. Its heading says how many are to pay and how old the oldest is. <span class="step-title">To pay</span> lists refunds TattooOS owes by bank transfer after a card plan through POK was cancelled (POK refunds nothing itself), oldest first, with the studio, amount, and the date it's due (14 days after the cancellation, per the Terms; past it, it says "overdue"). Pay it to an account in the studio's own name, then click <span class="step-title">Mark as paid</span>, enter the transfer's reference (never an account number: TattooOS stores no bank details and refuses anything that looks like an IBAN), and confirm; it moves to <span class="step-title">Paid</span> (the last 90 days, with the date and reference) and is recorded in the audit log. <span class="step-title">Failed</span> lists every Stripe refund that failed, newest first, with the studio, amount, when it failed, why, the Stripe invoice, and what to do next. If the refund request itself didn't go through, check the invoice in Stripe before refunding again, since a refund may have been made anyway. If Stripe reported the refund failed, the money went back to the platform's Stripe balance: refund it again from the invoice, or pay the studio back another way. A failed entry stays in the list afterwards (there's no retry or "resolved" button yet). If a list can't be loaded it says so, never "No refunds".</li>
 </ol>
 <p><strong>Definitions:</strong></p>
 <ul>
@@ -4123,7 +4363,7 @@ ol.steps li { margin: 6px 0; }
 <li>Click <span class="step-title">View</span> to open the full studio detail. Its <span class="step-title">Studios</span> link brings you back to the same filters and page, with that studio highlighted.</li>
 <li>Click <span class="step-title">Extend Trial</span> and enter a day count (1–90). <span class="step-title">What happens</span> gives the new trial end (counted from now if the trial has already ended), when the grace period after it ends, and what it does to access; then click <span class="step-title">Extend trial</span>. Days can't be taken back. The owner's "trial ends in 48 hours" reminder email goes out only for the trial end set at sign-up: once you extend, it is skipped and no new one is sent for the new end, so tell the owner yourself if they need a reminder. Extend Trial isn't offered for an active, past-due or cancelled studio, or for a studio with no subscription: a past-due studio gets access back when its overdue payment is paid, and any of them when you record a cash payment with <span class="step-title">Activate</span> (<span class="step-title">Exclude From Dunning</span> only stops the reminder emails). If the studio's status changed after you opened the page, TattooOS refuses the extension and says so.</li>
 <li>Click <span class="step-title">Activate</span> to manually record a cash subscription — pick a plan and optional note. <span class="step-title">What happens</span> gives the plan's monthly cash price, the date it's paid through (one month from now), and that the studio gets full access straight away; nothing is charged. A green receipt stays on the row until you dismiss it, with the new status and plan, the time (UTC) and a link to the audit log. If activation fails, the form keeps your plan and note and says why; TattooOS re-checks the studio first, and only offers <span class="step-title">Try again</span> if it still needs activating.</li>
-<li>Click <span class="step-title">Suspend</span> / <span class="step-title">Reactivate</span> to lock a studio out (or restore it). Suspending also pauses its card billing; reactivating resumes it at the next renewal.</li>
+<li>Click <span class="step-title">Suspend</span> / <span class="step-title">Reactivate</span> to lock a studio out (or restore it). Suspending also pauses its card billing through Stripe; reactivating resumes it at the next renewal. A studio paying by card through POK is different: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund, and after reactivation the studio is on the Free plan. If POK isn't answering, the studio is still suspended and the receipt says <span class="step-title">POK will be told again automatically</span>: TattooOS keeps trying for several hours and records the result in the audit log; if it still can't, an error is logged for the team to cancel it in POK Business. Reactivating the studio meanwhile stops the retries.</li>
 <li>Click <span class="step-title">Cancel Subscription</span> to end it now. <span class="step-title">What happens</span> says it ends immediately (not at the end of the period), the studio loses access straight away and keeps its data, whether its Stripe billing stops, and the refund. For a yearly plan paid through Stripe, choose the formula (amount shown), a full refund, or no refund; the last two need a reason. Then click <span class="step-title">Cancel subscription</span>.</li>
 </ol>
 <div class="callout callout-tip"><strong>One review, everywhere:</strong> Extend Trial, Activate and Cancel Subscription open the same review on this list, on the studio's page, on the Subscriptions page and (for Extend trial) on the dashboard: who it's for, what will happen, and what can't be undone. For a cancellation, what you confirm is what happens: if anything changed while the review was open (say a new month of a yearly plan started), nothing is cancelled, the review shows the new consequence, keeps your choices, and you confirm again. A cancellation can't be reversed, and a refund can't be recalled once it's sent to Stripe. A studio paying by card through POK can't be cancelled here yet: the review says so; cancel it in POK's dashboard and it moves to the Free plan.</div>
@@ -4156,7 +4396,7 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Studio detail — Info card, Actions card, and a Referral codes card</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Review studio info: slug, city, registration date, branding setting, plan, and subscription status.</li>
+<li>Review studio info: slug, city, registration date, branding setting, Discover listing (Listed, or Off (direct link only) when the owner turned <a href="#owner-discover-listing">List my studio on Discover</a> off), plan, and subscription status.</li>
 <li>Click <span class="step-title">View public portfolio</span> to see what clients see.</li>
 <li>Under <span class="step-title">Recent refunds</span>, a failed refund shows why it failed, when, the Stripe invoice it was for, and what to do next, as text (not a hover tooltip). Amounts are in the refund's own currency.</li>
 <li>Use the <span class="step-title">Actions</span> card for the same extend/activate/suspend/cancel controls, and the same review before each, as the list view. The subscription actions appear only once the subscription status has loaded. If it couldn't be loaded, the page says <strong>Subscription unknown</strong> (never "No subscription") with a Retry button.</li>
@@ -4230,7 +4470,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-admin">Admin</span> Plan management</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗ (sees plans read-only when subscribing)</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/platform/plans</code>: define the subscription plans studios can choose from — pricing per billing interval (monthly and/or yearly), months free on yearly (used to suggest a yearly price), usage limits (Artists, Appointments/mo, Notifications/mo, Storage), API access, and the linked Stripe Price IDs.</p>
+<p>At <code>/platform/plans</code>: define the subscription plans studios can choose from — pricing per billing interval (monthly and/or yearly), months free on yearly (used to suggest a yearly price), usage limits (Artists, Appointments/mo, SMS per month, Storage), API access, and the linked Stripe Price IDs.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Plan management wireframe">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
@@ -4263,6 +4503,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-warning"><strong>Note:</strong> there's no archive button on purpose: archiving a POK plan nobody has subscribed to deletes it.</div>
 <div class="callout callout-warning"><strong>Note:</strong> Free, Solo, Studio and Studio Plus are reset from code on every deploy. To change one, create a new plan instead of editing it. Retired plans (like Pro) show a Retired badge and can't be bought.</div>
 <div class="callout callout-warning"><strong>Note:</strong> a price that studios are subscribed to can't be changed or deleted until every subscriber on it has been billing-amount-snapshotted (this happens automatically as each one's subscription is created, checked out, or updated). Once snapshotted, the price can be changed — existing subscribers keep their own billed price (grandfathered), and only new sign-ups see the new amount. A linked Stripe price must match the amount and billing interval exactly.</div>
+<div class="callout callout-tip"><strong>SMS per month</strong> replaces the old notifications limit and can be 0 (no texts; messages go by email). It never blocks anything: a studio that uses its allowance has its messages sent by email instead. <strong>Appointments/mo</strong> never refuses a client's booking request; it stops only appointments the studio's staff create, and the owner is asked to upgrade.</div>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Owner: choose / change plan</a>, <a href="#ref-subscription-plans">Subscription plans</a></div>
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
 </section>
@@ -4297,7 +4538,7 @@ ol.steps li { margin: 6px 0; }
 <li>A <span class="step-title">Past Due</span> row also shows its days-overdue count and an <span class="step-title">Exclude From Dunning</span> button — click it to stop that studio's automated day-1/3/7 reminder emails (e.g. while you handle their case manually by hand). Click <span class="step-title">Re-enable Reminders</span> to turn them back on.</li>
 <li>At the bottom of the page, the <span class="step-title">Data maintenance</span> card runs two one-time backfills for subscriptions that existed before those features: <span class="step-title">Step 1 — Billed-amount snapshot</span> records what each subscription is actually billed, and <span class="step-title">Step 2 — Revenue ledger</span> seeds the recorded revenue history behind the dashboard's MRR charts. Run them in that order. Each asks you to confirm, then shows what it did. Step 1 also lists every cash-billed studio it assumed a price for, by studio name and slug with the assumed monthly price, each linking to that studio's page so you can review it. Both are safe to run again — only data that is still missing is filled in.</li>
 </ol>
-<div class="callout callout-warning"><strong>Studios paying by card through POK:</strong> there's no <span class="step-title">Cancel Subscription</span> button for them yet, because POK would keep charging. Cancel the subscription in POK Business first, then press <span class="step-title">Re-sync with POK</span> on that studio: it moves to the Free plan (it also does so on its own when POK's cancellation arrives). Such a studio keeps working while a payment is past due, because POK retries the card; if every retry fails, it moves to the Free plan. TattooOS also checks POK every hour for anything it missed.</div>
+<div class="callout callout-warning"><strong>Studios paying by card through POK:</strong> <span class="step-title">Cancel Subscription</span> on a card plan cancels it on POK straight away: the review says POK stops charging the card and the studio moves to the Free plan now. POK refunds nothing itself, so a refund (the formula on a yearly plan; on a monthly plan none by default, or a full refund you choose with a reason) is owed by TattooOS by bank transfer within 14 days: it goes under <span class="step-title">Refunds</span>, <span class="step-title">To pay</span>, on the dashboard, and the owner gets an email with the amount. If a yearly plan's refund can't be worked out, the review says so and nothing can be confirmed. If POK isn't answering, the review says nothing was changed; try again in a few minutes. Such a studio keeps working while a payment is past due, because POK retries the card; if every retry fails, it moves to the Free plan. TattooOS also checks POK every hour for anything it missed.</div>
 <p><strong>Good to know:</strong> Step 1 lists any cash-billed studios it assumed pay their plan's monthly price — check those are right. Step 2 only seeds subscriptions that are active now, so a month before a since-cancelled subscription can read lower than the old estimate.</p>
 <div class="crosslinks">See also: <a href="#admin-studios">Studio list</a>, <a href="#admin-dashboard">Platform overview</a></div>
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
@@ -4488,7 +4729,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Dates and times:</strong> times are in UTC. The From and To dates are whole UTC days, both included, so To = 14 Nov covers all of 14 Nov.</div>
 <div class="callout callout-tip"><strong>Shareable:</strong> the filters and the page are in the page's address, so reloading, going back, or sending the link to another admin opens the same view. Only ids, dates and the named choices go in the address, never a name.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> entries never store names, emails, or free text — only IDs, roles, and structural values. The studio's name and a staff actor's name are looked up when you view the log, so they show the current name: someone renamed since appears under their new name. A client is never named here, only "Client" and an id. The name is the first name on the person's account, so "No name on file" means the account has none.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> running a <span class="step-title">Data maintenance</span> backfill on the Subscriptions page is recorded here too, as a platform-wide entry (target "Platform") named <code>Platform.BilledAmountsBackfilled</code> or <code>Platform.RevenueLedgerBackfilled</code>.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> running a <span class="step-title">Data maintenance</span> backfill on the Subscriptions page is recorded here too, as a platform-wide entry (target "Platform") named <code>Platform.BilledAmountsBackfilled</code> or <code>Platform.RevenueLedgerBackfilled</code>. Re-running the owners' monthly summaries for a month is recorded the same way, as <code>Platform.OwnerMonthlyReportsRerun</code>, with the month and how many summaries were created or overwritten.</div>
 <div class="crosslinks">See also: <a href="#owner-studio-profile">Owner: studio profile (Recent studio activity)</a>, <a href="#admin-impersonation">Impersonate a studio</a></div>
 <div class="callout callout-tip"><strong>From a receipt:</strong> the green receipts on the admin pages link here, filtered to that action (and to the studio, when there is one).</div>
 </section>
@@ -4549,6 +4790,8 @@ ol.steps li { margin: 6px 0; }
 <h2>Reference — Subscription plans</h2>
 <p>Plans are fully configured by the platform team (see <a href="#admin-plans">Plan management</a>) rather than hardcoded — each has a name, monthly and yearly price, a yearly discount percentage, and whether it allows removing TattooOS branding from the booking widget. A studio's subscription always starts in a free trial before any plan is chosen.</p>
 <p>The core plans are Free, Solo, Studio and Studio Plus (see <a href="/pricing">Pricing</a> for what each includes).</p>
+<p><strong>SMS allowance.</strong> Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the 14-day trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked. Texts are counted per calendar month (UTC) when the provider accepts them; a failed text doesn't count, and a long text still counts once.</p>
+<p><strong>Booking limit.</strong> Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the owner sees the month's count with an Upgrade link on the dashboard and the Billing page, and gets one email about it that month.</p>
 <table class="access-table">
 <tr><th>Subscription state</th><th>Meaning</th></tr>
 <tr><td>Trialing</td><td>Free trial period, full access, no plan chosen yet.</td></tr>

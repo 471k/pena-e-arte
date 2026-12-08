@@ -41,7 +41,8 @@ public class GetPresignedUploadUrlHandler(IR2Service r2, ICurrentTenant tenant)
             : $"{tenant.StudioId}/{folderPrefix}/{fileName}";
 
         (string uploadUrl, string publicUrl) =
-            await r2.GeneratePresignedUploadUrlAsync(scopedKey, query.Request.ContentType, ct);
+            await r2.GeneratePresignedUploadUrlAsync(
+                scopedKey, query.Request.ContentType, query.Request.SizeBytes, ct);
         return new PresignUploadResponse(uploadUrl, publicUrl);
     }
 

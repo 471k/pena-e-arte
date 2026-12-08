@@ -21,6 +21,11 @@ public class NotificationLogConfiguration : TenantEntityConfiguration<Notificati
         builder.Property(n => n.Subject).HasMaxLength(500);
         builder.Property(n => n.Body).HasColumnType("text").IsRequired();
 
+        // W6: what the row was sent for, where something counts it (the monthly summary's reminders).
+        builder.Property(n => n.Kind).HasMaxLength(32);
+        builder.HasIndex(n => new { n.StudioId, n.Kind, n.SentAt })
+               .HasDatabaseName("ix_notification_logs_studio_kind_sent_at");
+
         // E04b (A08): look up an appointment's own messages (aftercare) without scanning the log.
         builder.HasIndex(n => n.AppointmentId)
                .HasDatabaseName("ix_notification_logs_appointment_id");

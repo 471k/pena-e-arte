@@ -61,3 +61,16 @@ export interface ArtistEarningsResponse {
   commissionRate:             number | null;
   flatFeePerSession:          number | null;
 }
+
+/** W6: one stored monthly summary (GET reports/monthly-summaries). `month` is "yyyy-MM" in the studio's time zone. */
+export interface OwnerMonthlySummary {
+  month: string;
+  depositsKeptCount: number;
+  depositsKeptAmount: number;
+  currency: string;
+  depositsOtherCurrencyCount: number;
+  afterHoursBookingsCount: number;
+  remindersSentSms: number;
+  remindersSentEmail: number;
+  generatedAt: string;
+}

@@ -64,7 +64,6 @@ public class EmailRenderer : IEmailRenderer
         string clientFirstName,
         DateTime date,
         int durationMinutes,
-        string? notes,
         bool showBranding)
     {
         Dictionary<string, string> vars = new()
@@ -72,8 +71,6 @@ public class EmailRenderer : IEmailRenderer
             ["client_first_name"] = clientFirstName,
             ["appointment_date"] = date.ToString("dddd, dd MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture),
             ["duration_minutes"] = durationMinutes.ToString(),
-            ["notes"] = notes ?? string.Empty,
-            ["show_notes"] = (notes is not null).ToString().ToLowerInvariant(),
             ["show_branding"] = showBranding.ToString().ToLowerInvariant(),
         };
 

@@ -6,6 +6,7 @@ import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-lea
 import { Loader2, LocateFixed, MapPin } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "@/shared/utils/cn";
+import { DEFAULT_LAT, DEFAULT_LNG } from "@/features/public/defaultLocation";
 
 // ── custom pin ───────────────────────────────────────────────────────────────
 
@@ -19,7 +20,9 @@ const PIN_ICON = L.divIcon({
   iconAnchor: [12, 36],
 });
 
-const DEFAULT_CENTER: [number, number] = [38.7169, -9.1395];
+// Where the map opens before a pin exists and before (or without) the visitor's own location: the same
+// default the public pages use (Tirana), from one place.
+const DEFAULT_CENTER: [number, number] = [DEFAULT_LAT, DEFAULT_LNG];
 const DEFAULT_ZOOM = 5;
 
 // ── geocoding helpers ────────────────────────────────────────────────────────

@@ -206,6 +206,18 @@ describe("AdminStudioDetailPage", () => {
     expect(await screen.findByText("Porto")).toBeInTheDocument();
   });
 
+  it("says whether the studio is listed on Discover (support: 'why am I not on Discover?')", async () => {
+    renderPage();
+    const label = await screen.findByText("Discover listing");
+    expect(label.parentElement).toHaveTextContent("Listed");
+    cleanup();
+
+    server.use(http.get("http://localhost/api/v1/studios/s1", () => HttpResponse.json({ ...STUDIO, listedOnDiscover: false })));
+    renderPage();
+    const offLabel = await screen.findByText("Discover listing");
+    expect(offLabel.parentElement).toHaveTextContent("Off (direct link only)");
+  });
+
   it("opened from a shared link, Back goes to the studio list focused on this studio", async () => {
     renderPage();
     await screen.findAllByText("Ink Soul");
@@ -716,6 +728,18 @@ describe("D04: receipts and the server's reason", () => {
     expect(within(receipt).getByRole("link", { name: /view in the audit log/i }))
       .toHaveAttribute("href", "/platform/audit-log?studioId=s1&action=Studio.Suspended");
     expect(within(receipt).getByRole("button", { name: "Dismiss this receipt" })).toBeInTheDocument();
+  });
+
+  it("suspending a POK card studio while POK is down says POK will be told again automatically (W1 S4a)", async () => {
+    server.use(http.patch("http://localhost/api/v1/studios/s1/suspend", () => HttpResponse.json({ pokCancelPending: true })));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findAllByText("Ink Soul");
+    await user.click(screen.getByRole("button", { name: /suspend studio/i }));
+    expect(screen.getByText(/its card plan is cancelled now, with no refund/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^confirm$/i }));
+    expect(await screen.findByText(/ink soul is suspended\. pok couldn't be told to cancel its card plan just now: pok will be told again automatically\./i))
+      .toBeInTheDocument();
   });
 
   it("a failed suspend shows the server's reason, not a generic line", async () => {

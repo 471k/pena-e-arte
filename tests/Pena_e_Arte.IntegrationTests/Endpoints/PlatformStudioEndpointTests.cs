@@ -426,7 +426,7 @@ public class PlatformStudioEndpointTests(DatabaseFixture fixture)
 
                     services.AddDbContext<AppDbContext>(options =>
                     {
-                        options.UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql);
+                        options.UseTestMySql(fixture.ConnectionString);
                         if (counter is not null) options.AddInterceptors(counter);
                     });
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());

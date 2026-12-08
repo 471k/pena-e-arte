@@ -39,6 +39,7 @@ public interface IAppDbContext
     DbSet<ConsentTemplate> ConsentTemplates { get; }
     DbSet<NotificationLog> NotificationLogs { get; }
     DbSet<StudioNotificationPreference> StudioNotificationPreferences { get; }
+    DbSet<OwnerMonthlyReport> OwnerMonthlyReports { get; }
     DbSet<ClientNotificationPreference> ClientNotificationPreferences { get; }
     DbSet<ManualReminder> ManualReminders { get; }
     DbSet<Conversation> Conversations { get; }
@@ -65,6 +66,8 @@ public interface IAppDbContext
     DbSet<SubscriptionRevenueEvent> SubscriptionRevenueEvents { get; }
     DbSet<PokSubscriptionPlan> PokSubscriptionPlans { get; }
     DbSet<PokSubscriptionEvent> PokSubscriptionEvents { get; }
+    DbSet<PokUpgrade> PokUpgrades { get; }
+    DbSet<UserSession> UserSessions { get; }
     DbSet<ReferralCode> ReferralCodes { get; }
     DbSet<ReferralRedemption> ReferralRedemptions { get; }
 

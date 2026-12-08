@@ -28,6 +28,8 @@ public static class StudioEndpoints
         group.MapGet("/me", GetMyStudio).RequireAuthorization("ClientAndAbove");
         group.MapPut("/me", UpdateMyStudio).RequireAuthorization("OwnerOnly");
         group.MapPut("/me/currency", UpdateMyStudioCurrency).RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
+        // Owner: listed on Discover, the Studio Map and the sitemap, or reachable by direct link only
+        group.MapPut("/me/discover-listing", UpdateMyStudioDiscoverListing).RequireAuthorization("OwnerOnly");
         group.MapGet("/me/audit-log", GetMyStudioAuditLog).RequireAuthorization("OwnerOnly");
         // Owner: booking settings — how far apart the slot list's start times are (C03 follow-up)
         group.MapGet("/me/booking-settings", GetMyBookingSettings).RequireAuthorization("OwnerOnly");
@@ -124,6 +126,17 @@ public static class StudioEndpoints
         return Results.Ok(result);
     }
 
+    private static async Task<IResult> UpdateMyStudioDiscoverListing(
+        UpdateStudioDiscoverListingRequest request,
+        ICurrentTenant tenant,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        StudioResponse result = await mediator.Send(
+            new UpdateStudioDiscoverListingCommand(tenant.StudioId, request.ListedOnDiscover), ct);
+        return Results.Ok(result);
+    }
+
     private static async Task<IResult> UpdateSlug(
         Guid id,
         UpdateStudioSlugRequest request,
@@ -159,8 +172,8 @@ public static class StudioEndpoints
         ISender mediator,
         CancellationToken ct)
     {
-        await mediator.Send(new SuspendStudioCommand(id), ct);
-        return Results.NoContent();
+        SuspendStudioResponse result = await mediator.Send(new SuspendStudioCommand(id), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> UnsuspendStudio(

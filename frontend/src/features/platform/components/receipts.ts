@@ -28,6 +28,14 @@ export function auditLogHref(action: string, studioId?: string | null): string {
 
 
 /** A receipt stamped now: call it right after the server confirmed the action. */
+/** W1 S4a: what the admin is told after a suspension. A POK card plan is cancelled at once; if POK couldn't be told,
+ * the server keeps telling it (a background job), and the receipt says so. */
+export function suspendedSummary(studioName: string, pokCancelPending: boolean): string {
+  return pokCancelPending
+    ? `${studioName} is suspended. POK couldn't be told to cancel its card plan just now: POK will be told again automatically.`
+    : `${studioName} is suspended.`;
+}
+
 export function makeReceipt(summary: string, action: string, studioId?: string | null): ActionReceipt {
   return { summary, action, studioId: studioId ?? null, at: new Date().toISOString() };
 }
@@ -85,6 +93,7 @@ export const AUDIT_ACTIONS = {
   industryReportTriggered:  "Platform.IndustryReportTriggered",
   pokPlansProvisioned:      "Platform.PokPlansProvisioned",
   pokSubscriptionResynced:  "Subscription.PokResynced",
+  refundMarkedPaid:         "Subscription.RefundMarkedPaid",
   pokCancellationScheduled: "Subscription.CancellationScheduledOnPok",
   supportSessionStarted:    "ImpersonationSession.Started",
   supportSessionEnded:      "ImpersonationSession.Ended",

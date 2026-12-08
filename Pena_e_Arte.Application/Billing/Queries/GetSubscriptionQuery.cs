@@ -29,12 +29,32 @@ public class GetSubscriptionHandler(IAppDbContext db, ICurrentTenant tenant, IBi
         Domain.Entities.PokSubscriptionPlan? plan = subscription.PokSubscriptionPlanId is { } planRowId
             ? await db.PokSubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == planRowId, ct)
             : null;
+        bool pokBilled = PokSubscriptionStates.BilledBy(subscription, plan) == nameof(BillingProvider.Pok);
+
+        // W1 S4b: refunds owed by bank transfer (after the studio left its card plan, so read whatever it is on now).
+        List<OwedRow> owed = await db.SubscriptionRefunds.AsNoTracking()
+            .Where(r => r.StudioId == tenant.StudioId && r.Method == RefundMethod.BankTransfer
+                && r.Status == RefundStatus.Pending && r.Amount > 0m)
+            .OrderByDescending(r => r.CreatedAt)
+            .Select(r => new OwedRow(r.Amount, r.Currency))
+            .ToListAsync(ct);
+        string? owedCurrency = owed.Count > 0 ? owed[0].Currency : null;
+
         return response with
         {
             BillingProvider = nameof(BillingProvider.Pok),
             PokCurrency = PokCurrencies.ForStudio(subscription.Studio?.Currency),
             PokSubscriptionState = PokSubscriptionStates.Describe(subscription, plan, clock.GetUtcNow().UtcDateTime),
-            PokBilled = PokSubscriptionStates.BilledBy(subscription, plan) == nameof(BillingProvider.Pok)
+            PokBilled = pokBilled,
+            // W1 S5a: the amount actually billed (an offer subscriber's 400, not the 2,000 list price).
+            PokBilledAmount = pokBilled ? subscription.BilledUnitAmount : null,
+            PokBilledCurrency = pokBilled ? subscription.BilledCurrency?.ToUpperInvariant() : null,
+            // W1 S4 (S4-8): "POK tries your card again on {date}".
+            PokNextRetryAt = pokBilled && subscription.Status == SubscriptionStatus.PastDue ? subscription.PokNextRetryAt : null,
+            RefundOwedAmount = owedCurrency is null ? null : owed.Where(o => o.Currency == owedCurrency).Sum(o => o.Amount),
+            RefundOwedCurrency = owedCurrency?.ToUpperInvariant(),
         };
     }
+
+    private sealed record OwedRow(decimal Amount, string Currency);
 }

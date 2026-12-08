@@ -72,6 +72,7 @@ import {
   useResendArtistInviteMutation,
 } from "../artistsApi";
 import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
+import { FILE_TOO_LARGE_MESSAGE, isTooLarge } from "@/shared/uploads/uploadLimits";
 import { useGetDesignsQuery, useMarkDesignAsCatalogItemMutation } from "@/features/designs/designsApi";
 import type { DesignResponse } from "@/features/designs/design.types";
 import { useGetAppointmentsQuery } from "@/features/appointments/appointmentsApi";
@@ -378,6 +379,10 @@ export function ArtistDetailPage() {
       const file = input.files?.[0];
       input.remove();
       if (!file) return;
+      if (isTooLarge(file)) {
+        toast.error(FILE_TOO_LARGE_MESSAGE);
+        return;
+      }
       const objectKey = `portfolio/${id}/${Date.now()}-${file.name.replace(/\s+/g, "_")}`;
       const publicUrl = await upload(file, objectKey);
       if (!publicUrl) {

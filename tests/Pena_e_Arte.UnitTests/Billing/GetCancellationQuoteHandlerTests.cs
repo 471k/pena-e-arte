@@ -18,7 +18,7 @@ public class GetCancellationQuoteHandlerTests
 
     public GetCancellationQuoteHandlerTests() => _tenant.StudioId.Returns(_studioId);
 
-    private GetCancellationQuoteHandler CreateSut() => new(_db, _tenant);
+    private GetCancellationQuoteHandler CreateSut() => new(_db, _tenant, Substitute.For<IPokSubscriptionClient>(), TimeProvider.System, FirstMonthRefundTestData.Off);
 
     [Fact]
     public async Task Handle_Monthly_ReturnsZeroRefundQuote()
@@ -36,17 +36,45 @@ public class GetCancellationQuoteHandlerTests
     }
 
     [Fact]
-    public async Task Handle_CashBilled_ReturnsZeroRefundQuote()
+    public async Task Handle_NoStripeNothingBilled_ReturnsZeroRefundQuote_EndingToday()
     {
         await SeedSubscription(BillingInterval.Yearly, stripeId: null);
 
         CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
 
-        // Cash-billed is always Monthly in this system (§3 flag) — reported as such.
+        // No Stripe subscription is always reported Monthly in this system (§3 flag).
         result.BillingInterval.Should().Be("Monthly");
         result.RefundAmount.Should().Be(0m);
-        // E05b-2: the cancel ends a cash-billed plan immediately, so the quote says today, not the
-        // period end it used to promise.
+        // Not a paid cash plan (nothing billed): the cancel ends it now, so the quote says today.
+        result.AccessEndDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public async Task Handle_CashBilledPaidPlan_ReturnsZeroRefundQuote_EndingAtThePeriodEnd()
+    {
+        Guid subId = await SeedSubscription(BillingInterval.Monthly, stripeId: null);
+        await SetBilled(subId, 59m);
+
+        CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
+
+        result.BillingInterval.Should().Be("Monthly");
+        result.RefundAmount.Should().Be(0m);
+        // W5: a cash/transfer plan keeps access to the end of the period that was paid.
+        result.AccessEndDate.Should().BeCloseTo(DateTime.UtcNow.AddDays(10), TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public async Task Handle_CashBilledPaidPlan_PeriodAlreadyOver_EndsToday_NotInThePast()
+    {
+        Guid subId = await SeedSubscription(BillingInterval.Monthly, stripeId: null);
+        await SetBilled(subId, 59m);
+        Subscription sub = _db.Subscriptions.Single(s => s.Id == subId);
+        sub.CurrentPeriodEnd = DateTime.UtcNow.AddDays(-3);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
+
         result.AccessEndDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
     }
 
@@ -101,6 +129,16 @@ public class GetCancellationQuoteHandlerTests
         Func<Task> act = () => CreateSut().Handle(new GetCancellationQuoteQuery(), default);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    private async Task SetBilled(Guid subscriptionId, decimal amount)
+    {
+        Subscription sub = _db.Subscriptions.Single(s => s.Id == subscriptionId);
+        sub.BilledUnitAmount = amount;
+        sub.BilledQuantity = 1;
+        sub.BilledCurrency = "eur";
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
     }
 
     private async Task<Guid> SeedSubscription(BillingInterval interval, string? stripeId)

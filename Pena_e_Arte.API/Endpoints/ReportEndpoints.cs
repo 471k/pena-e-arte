@@ -14,6 +14,14 @@ public static class ReportEndpoints
         group.MapGet("/revenue-summary", GetRevenueSummary).RequireAuthorization("OwnerOnly");
         group.MapGet("/revenue/export.csv", ExportRevenueCsv).RequireAuthorization("OwnerOnly");
         group.MapGet("/my-earnings", GetMyEarnings).RequireAuthorization("ArtistAndAbove");
+        group.MapGet("/monthly-summaries", GetMonthlySummaries).RequireAuthorization("OwnerOnly");
+    }
+
+    // W6: the stored monthly summaries, newest first (the last 12).
+    private static async Task<IResult> GetMonthlySummaries(ISender mediator, CancellationToken ct)
+    {
+        IReadOnlyList<OwnerMonthlySummaryResponse> result = await mediator.Send(new GetMonthlySummariesQuery(), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> GetRevenueSummary(

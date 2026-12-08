@@ -45,6 +45,7 @@ public class UpdatePlanHandler(
         plan.MaxNotificationsPerMonth = req.MaxNotificationsPerMonth;
         plan.MaxStorageGb = req.MaxStorageGb;
         plan.MaxLocations = req.MaxLocations;
+        plan.MaxSmsPerMonth = req.MaxSmsPerMonth;
         plan.AllowApiAccess = req.AllowApiAccess;
         plan.PrioritySupport = req.PrioritySupport;
         plan.AllowMarketingCampaigns = req.AllowMarketingCampaigns;
@@ -181,5 +182,8 @@ public class UpdatePlanValidator : AbstractValidator<UpdatePlanCommand>
             .When(x => x.Request.MaxStorageGb is not null);
         RuleFor(x => x.Request.MaxLocations).GreaterThan(0)
             .When(x => x.Request.MaxLocations is not null);
+        // 0 is valid: Free sends no SMS (W3).
+        RuleFor(x => x.Request.MaxSmsPerMonth).GreaterThanOrEqualTo(0)
+            .When(x => x.Request.MaxSmsPerMonth is not null);
     }
 }

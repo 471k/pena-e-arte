@@ -108,7 +108,7 @@ public class ClientAppointmentReadinessIntegrationTests(DatabaseFixture fixture)
         CurrentTenantService tenant = new();
         tenant.SetTenant(s.StudioId);
         DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(fixture.ConnectionString, DatabaseServerVersion.MySql)
+            .UseTestMySql(fixture.ConnectionString)
             .AddInterceptors(counter)
             .Options;
         await using AppDbContext db = new(options, tenant);

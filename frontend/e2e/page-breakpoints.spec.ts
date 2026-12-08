@@ -71,6 +71,30 @@ test("AdminStudioDetail: Actions stack under the details below 1100, and sit bes
   }
 });
 
+// The MRR card carries a standing note (EUR subscriptions only). It is the longest line of text on the smallest
+// card, so it is checked where it has the least room: it must show whole, inside its card, with no sideways scroll.
+test("Admin dashboard: the MRR card's EUR-only note shows whole at phone and desktop widths", async ({ page }) => {
+  const NOTE = "MRR counts EUR subscriptions only for now; lek subscriptions aren't included.";
+  for (const width of [320, 390, 1280]) {
+    if (width === 320) {
+      await as(page, ADMIN_TOKEN, width);
+      // The dashboard's own lists: the catch-all's bare `[]` has no `items`, which the refunds card reads.
+      await page.route(/\/api\/v1\/platform\/refunds(\?.*)?$/, (r) => r.fulfill(json({ items: [], totalCount: 0 })));
+      await page.route("**/api/v1/platform/mrr-history*", (r) => r.fulfill(json([])));
+    } else {
+      await page.setViewportSize({ width, height: 900 });
+    }
+    await page.goto("/platform");
+    const note = page.getByText(NOTE);
+    await expect(note, `note at ${width}`).toBeVisible();
+    const n = (await note.boundingBox())!;
+    expect(n.x, `left edge at ${width}`).toBeGreaterThanOrEqual(0);
+    expect(n.x + n.width, `right edge at ${width}`).toBeLessThanOrEqual(width);
+    expect(await note.evaluate((el) => el.scrollWidth - el.clientWidth), `clipped at ${width}`).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  }
+});
+
 test("Messages: one pane at a time below 800, list and thread side by side from 800", async ({ page }) => {
   for (const [width, split] of [[799, false], [800, true]] as const) {
     if (width === 799) await as(page, OWNER_TOKEN, width); else await page.setViewportSize({ width, height: 900 });

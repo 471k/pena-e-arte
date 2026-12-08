@@ -47,10 +47,68 @@ public static class PokBillingEmails
     public static string CancellationScheduledBody(string studioName, string planName, DateTime endsOn) => Wrap(
         $"Your {Encode(planName)} plan ends on {FormatDate(endsOn)}",
         studioName,
-        $"Your subscription was cancelled and won't renew. You keep the {Encode(planName)} plan until " +
-        $"{FormatDate(endsOn)}. After that your studio moves to the Free plan: your data stays, and you can subscribe " +
-        "again at any time.",
+        $"Your subscription was cancelled and won't renew. Your plan ends on {FormatDate(endsOn)}. You keep " +
+        $"everything on the {Encode(planName)} plan until then. After that your studio moves to the Free plan: your " +
+        "data stays, and you can choose a plan again on Billing from that date.",
         BillingUrl, "Open Billing");
+
+    /// <summary>W1 S4b (Terms §8(f)-(g)): the refund TattooOS owes after a card plan was cancelled, repeated in this email.
+    /// No bank details are asked for here or stored in the app: support contacts the owner (§0.3 item 1).</summary>
+    public static string RefundOwedSubject(string amount) => $"Your refund of {amount}";
+
+    /// <param name="forUpgrade">W1 S4c: owed for the unused part of the previous plan after an upgrade.</param>
+    public static string RefundOwedBody(string studioName, string amount, bool forUpgrade = false) => Wrap(
+        $"Refund of {Encode(amount)} owed",
+        studioName,
+        (forUpgrade
+            ? $"You moved to a higher plan, and we owe you a refund of {Encode(amount)} for the unused part of your " +
+              "previous plan. We pay it by bank transfer, to an account in your studio's own name, within 14 days of the " +
+              "change. "
+            : $"Your card plan was cancelled, and we owe you a refund of {Encode(amount)}. We pay it by bank transfer, to " +
+              "an account in your studio's own name, within 14 days of the cancellation. ") +
+        "Our support team will contact you for the account to send it to. Please don't send bank details by email " +
+        "before we contact you.",
+        BillingUrl, "Open Billing");
+
+    /// <summary>W1 S4c (S4-4): "Studio (monthly)", the plan a scheduled change moves to.</summary>
+    public static string PlanLabel(string planName, BillingInterval interval) =>
+        $"{planName} ({(interval == BillingInterval.Yearly ? "yearly" : "monthly")})";
+
+    /// <summary>W1 S4c: a downgrade (or yearly → monthly) was scheduled for the period end.</summary>
+    public static string PlanChangeScheduledSubject(string newPlan, DateTime endsOn) =>
+        $"Your plan changes to {newPlan} on {FormatDate(endsOn)}";
+
+    public static string PlanChangeScheduledBody(string studioName, string currentPlan, string newPlan, DateTime endsOn) => Wrap(
+        $"Your plan changes to {Encode(newPlan)} on {FormatDate(endsOn)}",
+        studioName,
+        $"Your {Encode(currentPlan)} plan won't renew: it ends on {FormatDate(endsOn)}, and you keep everything on it " +
+        $"until then. POK can't move a card plan to another price, so on that date your studio moves to the Free plan " +
+        $"and Billing asks you to confirm {Encode(newPlan)} with your card. Your data stays. This can't be undone " +
+        "before that date.",
+        BillingUrl, "Open Billing");
+
+    /// <summary>W1 S4c: reminders before a scheduled change; the date keeps each subject unique, so one is sent per change.</summary>
+    public static string PlanChangeReminderSubject(string newPlan, DateTime endsOn, bool tomorrow) =>
+        tomorrow
+            ? $"Tomorrow, {FormatDate(endsOn)}: confirm your {newPlan} plan"
+            : $"In a week, {FormatDate(endsOn)}: your plan changes to {newPlan}";
+
+    public static string PlanChangeReminderBody(string studioName, string currentPlan, string newPlan, DateTime endsOn) => Wrap(
+        $"Your plan changes to {Encode(newPlan)} on {FormatDate(endsOn)}",
+        studioName,
+        $"Your {Encode(currentPlan)} plan ends on {FormatDate(endsOn)}. Then your studio moves to the Free plan until " +
+        $"you confirm {Encode(newPlan)} with your card on Billing: it takes a minute, and your data stays.",
+        BillingUrl, "Open Billing");
+
+    /// <summary>W1 S4c: the scheduled change's day: the current plan has ended, and the new one waits for a card.</summary>
+    public static string PlanReadySubject(string newPlan) => $"Your {newPlan} plan is ready: confirm with your card";
+
+    public static string PlanReadyBody(string studioName, string newPlan) => Wrap(
+        $"Your {Encode(newPlan)} plan is ready",
+        studioName,
+        $"Your previous plan has ended, so your studio is on the Free plan for now. Confirm {Encode(newPlan)} with your " +
+        "card on Billing to start it. Your data stays.",
+        BillingUrl, "Confirm with your card");
 
     public static string NowOnFreeBody(string studioName, PokFreeDropReason reason) => Wrap(
         "Your studio is now on the Free plan",
@@ -70,12 +128,16 @@ public static class PokBillingEmails
         SubscribeUrl, "Subscribe again");
 
     /// <summary>PastDueReminderJob's body for a POK-billed studio: access stays on while POK retries (D16).</summary>
-    public static string PastDueReminderBody(string studioName, int daysPastDue) => Wrap(
+    /// <param name="nextRetryOn">W1 S4 (S4-8): POK's next try, already a date in the studio's time zone
+    /// (<see cref="FormatDateIn"/>); null when POK hasn't said.</param>
+    public static string PastDueReminderBody(string studioName, int daysPastDue, string? nextRetryOn = null) => Wrap(
         $"Your subscription payment is {daysPastDue} day{(daysPastDue == 1 ? "" : "s")} overdue",
         studioName,
         "We couldn't take your latest TattooOS subscription payment. Your studio keeps working while POK tries the " +
-        "card again over the next week. Update your card or retry the payment on the Billing page. If every try " +
-        "fails, your studio moves to the Free plan.",
+        (nextRetryOn is null
+            ? "card again over the next week. "
+            : $"card again: the next try is on {Encode(nextRetryOn)}. ") +
+        "Update your card or retry the payment on the Billing page. If every try fails, your studio moves to the Free plan.",
         BillingUrl, "Update card");
 
     /// <summary>Sends one email to the studio owner and adds its <see cref="NotificationLog"/> row; the caller saves.
@@ -116,6 +178,15 @@ public static class PokBillingEmails
     }
 
     internal static string FormatDate(DateTime date) => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>A UTC instant as a date in the studio's time zone ("12 December 2026"); UTC when the zone is unknown.</summary>
+    public static string FormatDateIn(DateTime utc, string? timeZoneId)
+    {
+        DateTime local = DateTime.SpecifyKind(utc, DateTimeKind.Utc);
+        if (!string.IsNullOrWhiteSpace(timeZoneId) && TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out TimeZoneInfo? zone))
+            local = TimeZoneInfo.ConvertTimeFromUtc(local, zone);
+        return FormatDate(local);
+    }
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
 

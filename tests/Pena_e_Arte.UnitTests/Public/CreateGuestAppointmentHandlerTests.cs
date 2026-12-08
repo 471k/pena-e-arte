@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Public.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses.Public;
@@ -32,7 +33,7 @@ public class CreateGuestAppointmentHandlerTests
 
     private CreateGuestAppointmentHandler CreateSut() => new(
         _db, _tenant, _identity, _slotLocker, _jobs, _realtime, _sender, _planLimits,
-        _emailRenderer, _notifications, _appSettings, _resumeTokens, _time, _logger, Substitute.For<IPaymentProvider>());
+        _emailRenderer, _notifications, _appSettings, _resumeTokens, _time, _logger, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
 
     public CreateGuestAppointmentHandlerTests()
     {

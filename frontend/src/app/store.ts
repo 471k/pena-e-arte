@@ -27,6 +27,7 @@ import { platformApi } from "@/features/platform/platformApi";
 import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { reviewsApi } from "@/features/reviews/reviewsApi";
 import { helpApi } from "@/features/help/helpApi";
+import { searchApi } from "@/features/search/searchApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { reportsApi } from "@/features/reports/reportsApi";
 import { socialApi } from "@/features/social/socialApi";
@@ -68,6 +69,7 @@ const appReducer = combineReducers({
   [feedbackApi.reducerPath]:       feedbackApi.reducer,
   [reviewsApi.reducerPath]:        reviewsApi.reducer,
   [helpApi.reducerPath]:           helpApi.reducer,
+  [searchApi.reducerPath]:         searchApi.reducer,
   [onboardingApi.reducerPath]:     onboardingApi.reducer,
   [reportsApi.reducerPath]:        reportsApi.reducer,
   [socialApi.reducerPath]:         socialApi.reducer,
@@ -152,6 +154,7 @@ export const store = configureStore({
       feedbackApi.middleware,
       reviewsApi.middleware,
       helpApi.middleware,
+      searchApi.middleware,
       onboardingApi.middleware,
       reportsApi.middleware,
       socialApi.middleware,

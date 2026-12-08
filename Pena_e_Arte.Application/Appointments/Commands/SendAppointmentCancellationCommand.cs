@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Notifications.Queries;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -25,6 +26,7 @@ public class SendAppointmentCancellationHandler(
     IAppDbContext db,
     INotificationService notifications,
     INotificationPreferenceService prefs,
+    ISmsAllowance smsAllowance,
     IRealtimeNotifier realtime,
     IAppSettings appSettings,
     ILogger<SendAppointmentCancellationHandler> logger)
@@ -100,7 +102,10 @@ public class SendAppointmentCancellationHandler(
         // SMS like the other booking messages (received, confirmed): the settings page always
         // offered an "Appointment cancelled" SMS switch, but nothing was sent (28 Oct 2026). Any
         // refund goes out separately as the "refund processed" SMS, so this one stays short.
-        if (smsEnabled && appointment.Client.Phone is not null)
+        if (smsEnabled && appointment.Client.Phone is not null
+            && await smsAllowance.CheckOrFallBackAsync(new SmsFallback(
+                appointment.StudioId, "AppointmentCancelled", AlreadyEmailed: emailEnabled, appointment.Client.Email, subject, body,
+                appointment.ClientId, NotificationRecipientType.Client, appointment.Id), ct))
         {
             string smsBody = appointment.CancellationReason switch
             {
@@ -137,6 +142,7 @@ public class SendAppointmentCancellationHandler(
                 IsSuccess = smsSent,
             });
             await db.SaveChangesAsync(ct);
+            await smsAllowance.InvalidateSmsUsageAsync(appointment.StudioId, ct);
         }
 
         if (log is not null)

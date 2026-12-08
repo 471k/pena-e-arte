@@ -4,6 +4,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
@@ -24,7 +25,9 @@ public class PlanLimitServiceTests
     public PlanLimitServiceTests() => _tenant.StudioId.Returns(_studioId);
 
     private PlanLimitService CreateSut() =>
-        new(_db, _tenant, _cache, NullLogger<PlanLimitService>.Instance);
+        new(_db, _tenant, _cache,
+            new SmsAllowance(_db, Substitute.For<INotificationService>(), _cache, TimeProvider.System, NullLogger<SmsAllowance>.Instance),
+            NullLogger<PlanLimitService>.Instance);
 
     private async Task<Guid> SeedPlanAndSubscription(Plan plan)
     {
@@ -270,9 +273,28 @@ public class PlanLimitServiceTests
             Name = "Starter",
             MaxArtists = 6,
             MaxAppointmentsPerMonth = 40,
-            MaxNotificationsPerMonth = 150,
+            MaxSmsPerMonth = 50,
             MaxStorageGb = 2,
             MaxLocations = 1,
+        });
+
+        // W3: the SMS dimension counts successful SMS only.
+        foreach (bool ok in new[] { true, true, false })
+            _db.NotificationLogs.Add(new NotificationLog
+            {
+                StudioId = _studioId,
+                RecipientType = NotificationRecipientType.Client,
+                Channel = NotificationChannel.Sms,
+                Body = "x",
+                IsSuccess = ok,
+            });
+        _db.NotificationLogs.Add(new NotificationLog
+        {
+            StudioId = _studioId,
+            RecipientType = NotificationRecipientType.Client,
+            Channel = NotificationChannel.Email,
+            Body = "x",
+            IsSuccess = true,
         });
 
         _db.Artists.Add(new Artist { StudioId = _studioId, FirstName = "A", LastName = "B", Email = "a@x.com" });
@@ -299,10 +321,56 @@ public class PlanLimitServiceTests
         result.Artists.Max.Should().Be(6);
         result.AppointmentsPerMonth.Current.Should().Be(1);
         result.AppointmentsPerMonth.Max.Should().Be(40);
-        result.NotificationsPerMonth.Current.Should().Be(0);
-        result.NotificationsPerMonth.Max.Should().Be(150);
+        result.SmsPerMonth.Current.Should().Be(2);
+        result.SmsPerMonth.Max.Should().Be(50);
         result.Locations.Current.Should().Be(1);
         result.Locations.Max.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetUsageSnapshotAsync_TrialWithNoPlanYet_CapsOnlySms_AtTheTrialAllowance_FU10()
+    {
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = _studioId,
+            Status = SubscriptionStatus.Trialing,
+            TrialExpiresAt = DateTime.UtcNow.AddDays(14),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(14),
+            GracePeriodEnd = DateTime.UtcNow.AddDays(21),
+        });
+        foreach (bool ok in new[] { true, true, true, false })
+            _db.NotificationLogs.Add(new NotificationLog
+            {
+                StudioId = _studioId,
+                RecipientType = NotificationRecipientType.Client,
+                Channel = NotificationChannel.Sms,
+                Body = "x",
+                IsSuccess = ok,
+            });
+        _db.Artists.Add(new Artist { StudioId = _studioId, FirstName = "A", LastName = "B", Email = "a@x.com" });
+        await _db.SaveChangesAsync();
+
+        PlanUsageSnapshot? result = await CreateSut().GetUsageSnapshotAsync(default);
+
+        result.Should().NotBeNull();
+        result!.IsTrial.Should().BeTrue();
+        result.PlanName.Should().Be(PlanLimitService.TrialPlanName);
+        result.SmsPerMonth.Should().Be(new PlanUsageDimension(3, TrialPolicy.SmsDuringTrial));
+        result.Artists.Should().Be(new PlanUsageDimension(1, null));
+        result.AppointmentsPerMonth.Max.Should().BeNull();
+        result.StorageGb.Max.Should().BeNull();
+        result.Locations.Max.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetUsageSnapshotAsync_WithAPlan_IsNotTrial_FU10()
+    {
+        await SeedPlanAndSubscription(new Plan { Name = "Solo", MaxSmsPerMonth = 50 });
+
+        PlanUsageSnapshot? result = await CreateSut().GetUsageSnapshotAsync(default);
+
+        result!.IsTrial.Should().BeFalse();
+        result.SmsPerMonth.Max.Should().Be(50);
     }
 
     [Fact]
@@ -315,7 +383,7 @@ public class PlanLimitServiceTests
         result.Should().NotBeNull();
         result!.Artists.Max.Should().BeNull();
         result.AppointmentsPerMonth.Max.Should().BeNull();
-        result.NotificationsPerMonth.Max.Should().BeNull();
+        result.SmsPerMonth.Max.Should().BeNull();
         result.StorageGb.Max.Should().BeNull();
         result.Locations.Max.Should().BeNull();
     }

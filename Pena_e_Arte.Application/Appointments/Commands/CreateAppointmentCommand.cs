@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Waitlists.Commands;
@@ -15,11 +16,9 @@ using Pena_e_Arte.Domain.ValueObjects;
 
 namespace Pena_e_Arte.Application.Appointments.Commands;
 
-public record CreateAppointmentCommand(CreateAppointmentRequest Request)
-    : IRequest<AppointmentResponse>, IQuotaCheckedCommand
-{
-    public QuotaType QuotaType => QuotaType.AppointmentsPerMonth;
-}
+// W4: not IQuotaCheckedCommand any more. The pipeline check can't tell a client from staff, and a client's booking is
+// never refused for the cap (R6); the handler checks staff itself (R7).
+public record CreateAppointmentCommand(CreateAppointmentRequest Request) : IRequest<AppointmentResponse>;
 
 public class CreateAppointmentHandler(
     IAppDbContext db,
@@ -31,7 +30,8 @@ public class CreateAppointmentHandler(
     ISender sender,
     IPlanLimitService planLimits,
     IPaymentProvider paymentProvider,
-    TimeProvider time)
+    TimeProvider time,
+    IBookingCapNotifier capNotifier)
     : IRequestHandler<CreateAppointmentCommand, AppointmentResponse>
 {
     public async Task<AppointmentResponse> Handle(CreateAppointmentCommand command, CancellationToken ct)
@@ -50,6 +50,9 @@ public class CreateAppointmentHandler(
         else
         {
             clientId = req.ClientId;
+            // R7: staff (owner, artist, admin) creating an appointment stay refused at the plan's monthly cap, with
+            // the same message as before W4, before anything is written.
+            await planLimits.EnsureWithinLimitAsync(QuotaType.AppointmentsPerMonth, ct);
         }
 
         // A client booking for themselves is held to the 50-day card-deposit limit; staff booking for a client are
@@ -61,6 +64,10 @@ public class CreateAppointmentHandler(
         // C09: a booking started from a waitlist claim closes that offer. Never fails the booking.
         if (!string.IsNullOrWhiteSpace(req.WaitlistClaimToken))
             await sender.Send(new CompleteWaitlistClaimCommand(tenant.StudioId, clientId, req.WaitlistClaimToken), ct);
+
+        // R8: a client's request over the cap was kept; tell the owner (once a month). Never throws.
+        if (currentUser.Role == "client")
+            await capNotifier.NotifyIfOverCapAsync(tenant.StudioId, ct);
 
         return response;
     }
@@ -322,6 +329,7 @@ public class CreateAppointmentHandler(
                 DurationMinutes = durationMinutes,
                 Status = AppointmentStatus.Pending,
                 DepositStatus = depositStatus,
+                BookedByClient = selfBooking, // W6: client or guest, not staff (the monthly summary's after-hours count)
                 DepositAmount = depositAmount,
                 Notes = req.Notes
             };

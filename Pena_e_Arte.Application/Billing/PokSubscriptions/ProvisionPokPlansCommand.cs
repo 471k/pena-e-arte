@@ -113,8 +113,8 @@ public class ProvisionPokPlansHandler(
             .Where(p => !PokPlanCatalog.All.Any(d => Matches(p, d)))
             .OrderBy(p => p.CreatedAt)
             .Select(p => new PokProvisionItemResponse(
-                PokPlanCatalog.RetiredName(p.PlanId, p.BillingInterval, p.IsFounding, p.TotalCycles), p.Currency,
-                p.BillingInterval.ToString(), p.IsFounding, RetiredKeptOutcome, PokIds.Prefix(p.PokPlanId), null))
+                PokPlanCatalog.RetiredName(p.PlanId, p.BillingInterval, p.IsFounding, p.TotalCycles, p.IsLaunchOffer), p.Currency,
+                p.BillingInterval.ToString(), p.IsFounding, RetiredKeptOutcome, PokIds.Prefix(p.PokPlanId), null, p.IsLaunchOffer))
             .ToList();
         items.AddRange(retired);
 
@@ -184,6 +184,7 @@ public class ProvisionPokPlansHandler(
             Amount = definition.Amount,
             TotalCycles = definition.TotalCycles,
             IsFounding = definition.IsFounding,
+            IsLaunchOffer = definition.IsLaunchOffer,
             PokMerchantId = merchant,
             PokPlanId = created.PokPlanId,
             WebhookSecretPath = secretPath,
@@ -225,14 +226,18 @@ public class ProvisionPokPlansHandler(
         return problems.Count == 0 ? null : string.Join("; ", problems);
     }
 
+    // IsLaunchOffer is compared (W1 S5a): the offer definitions share every other field with a standard row, so without
+    // it a merchant's 12 standard rows would "match" them and the offer plans would never be created. Amount is not
+    // compared: a POK plan's price is frozen, so a row is matched by its shape, not by what it charges.
     internal static bool Matches(PokSubscriptionPlan row, PokPlanDefinition definition) =>
         row.PlanId == definition.PlanId
         && row.BillingInterval == definition.Interval
         && row.IsFounding == definition.IsFounding
+        && row.IsLaunchOffer == definition.IsLaunchOffer
         && string.Equals(row.Currency, definition.Currency, StringComparison.OrdinalIgnoreCase);
 
     private static PokProvisionItemResponse Item(PokPlanDefinition d, string outcome, string? pokPrefix, string? error) =>
-        new(d.Name, d.Currency, d.Interval.ToString(), d.IsFounding, outcome, pokPrefix, error);
+        new(d.Name, d.Currency, d.Interval.ToString(), d.IsFounding, outcome, pokPrefix, error, d.IsLaunchOffer);
 
     private static void RequireHttps(string url, string which)
     {

@@ -32,8 +32,8 @@ public class CreatePokSubscriptionCheckoutHandlerTests
             .Returns(PokSub("poksub-new-0001", "pending", confirmUrl: ConfirmUrl));
     }
 
-    private CreatePokSubscriptionCheckoutHandler Sut(BillingProvider provider = BillingProvider.Pok) => new(
-        _db, _tenant, _pok, PokTestSettings.Pok(Merchant, provider), new FixedTimeProvider(Now),
+    private CreatePokSubscriptionCheckoutHandler Sut(BillingProvider provider = BillingProvider.Pok, ILaunchOffer? offer = null) => new(
+        _db, _tenant, _pok, PokTestSettings.Pok(Merchant, provider), offer ?? LaunchOfferTestData.Off, new FixedTimeProvider(Now),
         NullLogger<CreatePokSubscriptionCheckoutHandler>.Instance);
 
     private static CreatePokSubscriptionCheckoutCommand Solo(string interval = "Monthly") =>

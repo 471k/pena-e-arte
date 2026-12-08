@@ -147,6 +147,22 @@ describe("PokPlansPanel", () => {
     expect(screen.getByRole("button", { name: /provision missing plans/i })).toBeDisabled();
   });
 
+  it("badges the launch-offer plans so the admin tells them from their standard twins (W1 S5a)", async () => {
+    server.use(http.get("http://localhost/api/v1/platform/pok/plans", () => HttpResponse.json({
+      ...OVERVIEW,
+      plans: [
+        plan("TattooOS Solo (monthly)", "Provisioned"),
+        { ...plan("TattooOS Solo (monthly, launch offer)", "Missing"), amount: 400, isLaunchOffer: true },
+      ],
+    })));
+    renderPanel();
+
+    const offerRow = (await screen.findByText("TattooOS Solo (monthly, launch offer)")).closest("tr")!;
+    expect(within(offerRow).getByText("Launch offer")).toBeInTheDocument();
+    const standardRow = screen.getByText("TattooOS Solo (monthly)").closest("tr")!;
+    expect(within(standardRow).queryByText("Launch offer")).not.toBeInTheDocument();
+  });
+
   it("says when no POK business is set up", async () => {
     server.use(http.get("http://localhost/api/v1/platform/pok/plans", () =>
       HttpResponse.json({ billingProvider: "Stripe", merchantPrefix: null, isConfigured: false, plans: [] })));

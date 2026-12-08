@@ -277,7 +277,7 @@ public static class DataSeeder
         Guid Id, string Name, int YearlyDiscountPercent, bool AllowBrandingRemoval,
         bool AllowApiAccess, bool PrioritySupport, bool AllowMarketingCampaigns,
         int? MaxArtists, int? MaxAppointmentsPerMonth, int? MaxNotificationsPerMonth,
-        int? MaxStorageGb, int? MaxLocations, TierPrice[] Prices);
+        int? MaxStorageGb, int? MaxLocations, TierPrice[] Prices, int? MaxSmsPerMonth);
 
     // ─── Core tiers (always reconciled) ─────────────────────────────────────────
     //
@@ -314,22 +314,23 @@ public static class DataSeeder
     {
         CoreTier[] tiers =
         [
-            // Free: 1 artist, 20 appointments a month (D8/W4), 1 GB. Notifications stay as they are (W3 replaces them).
+            // W3 (D7): SMS allowance 0 / 50 / 120 / 250 a month, then email; the retired notifications cap is null.
+            // Free: 1 artist, 20 appointments a month (D8/W4: never refuses a client), 1 GB, no SMS.
             new CoreTier(FreePlanId, "Free", 0, false, false, false, false,
-                1, 20, 50, 1, null,
-                [new TierPrice(BillingInterval.Monthly, 0m)]),
+                1, 20, null, 1, null,
+                [new TierPrice(BillingInterval.Monthly, 0m)], MaxSmsPerMonth: 0),
             // Solo: one artist, unlimited appointments, branding removal included (D3).
             new CoreTier(SoloPlanId, "Solo", 17, true, false, false, false,
-                1, null, 150, 10, null,
-                [new TierPrice(BillingInterval.Monthly, 22m), new TierPrice(BillingInterval.Yearly, 220m)]),
+                1, null, null, 10, null,
+                [new TierPrice(BillingInterval.Monthly, 22m), new TierPrice(BillingInterval.Yearly, 220m)], MaxSmsPerMonth: 50),
             // Studio: up to 5 artists; marketing campaigns from here up (P1 #10).
             new CoreTier(StudioPlanId, "Studio", 17, true, false, false, true,
-                5, null, 600, 50, null,
-                [new TierPrice(BillingInterval.Monthly, 49m), new TierPrice(BillingInterval.Yearly, 490m)]),
+                5, null, null, 50, null,
+                [new TierPrice(BillingInterval.Monthly, 49m), new TierPrice(BillingInterval.Yearly, 490m)], MaxSmsPerMonth: 120),
             // Studio Plus: unlimited artists, API and webhooks.
             new CoreTier(StudioPlusPlanId, "Studio Plus", 17, true, true, false, true,
-                null, null, 2500, 100, null,
-                [new TierPrice(BillingInterval.Monthly, 99m), new TierPrice(BillingInterval.Yearly, 990m)]),
+                null, null, null, 100, null,
+                [new TierPrice(BillingInterval.Monthly, 99m), new TierPrice(BillingInterval.Yearly, 990m)], MaxSmsPerMonth: 250),
         ];
 
         foreach (CoreTier tier in tiers)
@@ -352,6 +353,7 @@ public static class DataSeeder
             plan.MaxNotificationsPerMonth = tier.MaxNotificationsPerMonth;
             plan.MaxStorageGb = tier.MaxStorageGb;
             plan.MaxLocations = tier.MaxLocations;
+            plan.MaxSmsPerMonth = tier.MaxSmsPerMonth;
 
             foreach (TierPrice tp in tier.Prices)
             {

@@ -344,6 +344,34 @@ describe("ReminderDialog", () => {
     expect(screen.getByText("Client has opted out of SMS")).toBeInTheDocument();
   });
 
+  it("explains a reminder stopped by the used-up SMS allowance (K6)", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/reminders", () =>
+        HttpResponse.json([{ ...FAILED_OPT_OUT, failureReason: "PlanLimit" }])),
+    );
+    renderDialog({ appointmentId: "appt-001" });
+
+    expect(await screen.findByText("Failed")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't send: this month's SMS allowance is used up, and there's no email address to send it to instead.")).toBeInTheDocument();
+  });
+
+  it("shows the same neutral K6 label on a failed quick reminder to a typed-in contact", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/reminders", () =>
+        HttpResponse.json([{
+          ...FAILED_OPT_OUT, id: "q-k6", failureReason: "PlanLimit",
+          recipientName: "Wendy", recipientPhone: "+351912345678", appointmentId: null, clientId: null,
+        }]),
+      ),
+    );
+    renderDialog();
+
+    expect(await screen.findByText(/recent quick reminders/i)).toBeInTheDocument();
+    expect(await screen.findByText("Failed")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't send: this month's SMS allowance is used up, and there's no email address to send it to instead.")).toBeInTheDocument();
+    expect(screen.queryByText(/this client/i)).not.toBeInTheDocument();
+  });
+
   it("shows no reason text for Sent rows", async () => {
     server.use(
       http.get("http://localhost/api/v1/reminders", () => HttpResponse.json([SENT])),

@@ -15,7 +15,7 @@ import { SidebarToggle } from "@/shared/components/SidebarToggle";
 import { useNavShell } from "@/shared/hooks/useNavShell";
 import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { logout } from "@/features/auth/authSlice";
+import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { useChatHub } from "@/features/messaging";
 import { useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
@@ -100,7 +100,7 @@ export function ClientLayout() {
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
 
   function handleLogout() {
-    dispatch(logout());
+    dispatch(signOut());
     navigate("/login", { replace: true });
   }
 

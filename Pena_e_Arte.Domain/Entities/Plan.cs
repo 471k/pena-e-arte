@@ -21,9 +21,16 @@ public class Plan
     /// </summary>
     public int? MaxArtists { get; set; }
     public int? MaxAppointmentsPerMonth { get; set; }
+    /// <summary>Retired in W3: not enforced; kept for history and admin API compatibility. The core tiers set it
+    /// to null; SMS are metered by <see cref="MaxSmsPerMonth"/> instead.</summary>
     public int? MaxNotificationsPerMonth { get; set; }
     public int? MaxStorageGb { get; set; }
     public int? MaxLocations { get; set; }
+
+    /// <summary>SMS a studio may send per calendar month; null = unlimited. When used up, messages go by email
+    /// instead; never blocks an action (W3, D7). Counted on successful SMS NotificationLog rows since the UTC month
+    /// start (ISmsAllowance).</summary>
+    public int? MaxSmsPerMonth { get; set; }
     public bool AllowApiAccess { get; set; } = false;
     public bool PrioritySupport { get; set; } = false;
 

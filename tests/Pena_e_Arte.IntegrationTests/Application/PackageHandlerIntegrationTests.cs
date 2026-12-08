@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Packages.Commands;
 using Pena_e_Arte.Contracts.Requests;
@@ -88,7 +89,7 @@ public class PackageHandlerIntegrationTests(DatabaseFixture fixture)
         clientUser.UserId.Returns(userId);
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        CreateAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System);
+        CreateAppointmentHandler handler = new(db, TenantFor(tenantId), clientUser, _locker, _jobs, _realtime, _sender, _planLimits, Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
 
         AppointmentResponse result = await handler.Handle(new CreateAppointmentCommand(
             new CreateAppointmentRequest(artistId, clientId, DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null,

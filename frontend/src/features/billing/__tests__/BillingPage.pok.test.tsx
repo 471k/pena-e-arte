@@ -105,8 +105,9 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     expect(await screen.findByRole("button", { name: /update card/i })).toBeEnabled();
     expect(screen.getByText(/paid by card/i)).toBeInTheDocument();
     expect(screen.getByText(/renews on/i)).toBeInTheDocument();
-    expect(screen.getByText(/use the link in POK's subscription email/i)).toBeInTheDocument();
-    for (const name of [/manage billing/i, /change plan/i, /cancel plan/i, /retry payment/i, /switch to card billing/i, /upgrade|subscribe|reactivate/i]) {
+    expect(screen.getByRole("button", { name: /cancel plan/i })).toBeEnabled(); // W1 S4a: cancelled in the app now
+    expect(screen.getByRole("button", { name: /change plan/i })).toBeEnabled(); // W1 S4c: changed in the app now
+    for (const name of [/manage billing/i, /retry payment/i, /switch to card billing/i, /upgrade|subscribe|reactivate/i]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     expect(screen.queryByText(/cash-billed subscription/i)).not.toBeInTheDocument();
@@ -173,6 +174,22 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     expect(tab.close).toHaveBeenCalled();
     expect(window.location.href).toBe("");
     expect(readPokCardUpdateFlag()).toBe(false);
+  });
+
+  it("shows what the studio is billed (a launch-offer price), not the plan's list price (W1 S5a)", async () => {
+    subscription = { ...POK_ACTIVE, pokBilledAmount: 400, pokBilledCurrency: "ALL" };
+    renderPage();
+
+    await screen.findByRole("button", { name: /update card/i });
+    expect(screen.getByText(/ALL\s?400|400\s?ALL|Lek\s?400/)).toBeInTheDocument();
+    expect(screen.queryByText(/2,000|2\.000|2 000/)).not.toBeInTheDocument();
+  });
+
+  it("falls back to the list price when no billed amount comes back", async () => {
+    renderPage();
+
+    await screen.findByRole("button", { name: /update card/i });
+    expect(screen.getByText(/2,000|2\.000|2 000/)).toBeInTheDocument();
   });
 
   it("past due: says the studio keeps working, offers Update card and Retry payment, and no Reactivate", async () => {
@@ -242,7 +259,149 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     subscription = { ...POK_ACTIVE, cancelAtPeriodEnd: true, pokSubscriptionState: "cancelling" };
     renderPage();
 
-    expect(await screen.findByTestId("pok-cancelling")).toHaveTextContent(/your plan ends on 3 Jan 2027; then your studio moves to the Free plan/i);
+    // Billing dates are platform instants shown in the READER's zone (S01 audit, BillingPage = viewer): 11:00Z on
+    // 3 Jan is already 4 Jan in Pacific/Kiritimati (UTC+14, Clock sweep), so the expectation follows the zone too.
+    const periodEnd = new Date(POK_ACTIVE.currentPeriodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    expect(await screen.findByTestId("pok-cancelling")).toHaveTextContent(`Your plan ends on ${periodEnd}; then your studio moves to the Free plan`);
+    expect(screen.queryByRole("button", { name: /keep my plan/i })).not.toBeInTheDocument();
+  });
+
+  // ── W1 S4a: cancel in the app, next-retry date ─────────────────────────────
+
+  const QUOTE = { billingInterval: "Monthly", refundAmount: 0, monthsUsed: null, accessEndDate: "2027-01-03T11:00:00Z",
+    amountPaid: null, monthlyReferencePrice: null, invoiceId: null };
+
+  it("Cancel plan says when the plan ends and that it can't be undone, then cancels at the period end", async () => {
+    let posted: unknown = null;
+    server.use(
+      http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(QUOTE)),
+      http.post(`${API}/billing/subscription/cancel`, async ({ request }) => {
+        posted = await request.json();
+        return HttpResponse.json({ ...POK_ACTIVE, cancelAtPeriodEnd: true });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
+
+    const end = new Date(QUOTE.accessEndDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(`Your plan ends on ${end}. You keep everything until then.`);
+    expect(screen.getByTestId("pok-cancel-no-undo")).toHaveTextContent(`This can't be undone. You can subscribe again after ${end}.`);
+    expect(screen.getByRole("button", { name: /don't cancel/i })).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)!); // the dialog's confirm
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(`Your plan ends on ${end}. You keep everything until then.`));
+    expect(posted).toMatchObject({ billingInterval: "Monthly", refundAmount: 0 });
+  });
+
+  it("W1 S4d (dormant): a first-month quote says the plan ends today and the whole first month comes back", async () => {
+    const firstMonthQuote = { ...QUOTE, refundAmount: 2000, amountPaid: 2000, invoiceId: "c-1", rule: "FirstMonth" };
+    let posted: unknown = null;
+    server.use(
+      http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(firstMonthQuote)),
+      http.post(`${API}/billing/subscription/cancel`, async ({ request }) => {
+        posted = await request.json();
+        return HttpResponse.json({ ...POK_ACTIVE, status: "Active", planId: "plan-free", pokBilled: false });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/Your plan ends today and your studio moves to the Free plan\. As this is your first paid month, you get all of it back\./);
+    expect(dialog).toHaveTextContent(/Refund of .*2,?000.* owed/);
+    expect(screen.getByTestId("pok-cancel-no-undo")).toHaveTextContent("This can't be undone. You can choose a plan again at any time.");
+
+    await user.click(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)!);
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Your plan has ended\. Refund of/)));
+    expect(posted).toMatchObject({ billingInterval: "Monthly", refundAmount: 2000, invoiceId: "c-1" });
+  });
+
+  it("POK not answering: the cancel says nothing was changed", async () => {
+    server.use(
+      http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(QUOTE)),
+      http.post(`${API}/billing/subscription/cancel`, () => HttpResponse.json({ status: 503, message: "x" }, { status: 503 })),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
+    await screen.findByTestId("pok-cancel-no-undo");
+    await user.click(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)!);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("POK isn't answering. Nothing was changed. Try again in a few minutes."));
+  });
+
+  it("a yearly card plan (S4b): Cancel plan ends it today with the refund owed by bank transfer, in the plan's currency", async () => {
+    subscription = { ...POK_ACTIVE, billingInterval: "Yearly", pokBilledAmount: 22000, pokBilledCurrency: "ALL" };
+    const yearlyQuote = { ...QUOTE, billingInterval: "Yearly", refundAmount: 15400, monthsUsed: 3, amountPaid: 22000,
+      monthlyReferencePrice: 2200, invoiceId: "c-1" };
+    let posted: unknown = null;
+    server.use(
+      http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(yearlyQuote)),
+      http.post(`${API}/billing/subscription/cancel`, async ({ request }) => {
+        posted = await request.json();
+        return HttpResponse.json({ ...POK_ACTIVE, status: "Cancelled" });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Your plan ends today and your studio moves to the Free plan.");
+    expect(dialog).toHaveTextContent(/Refund of .*15,400.* owed\. We pay it by bank transfer, to an account in your studio's own name, within 14 days/);
+    expect(dialog).toHaveTextContent(/3 months used of .*22,000.* paid/);
+    expect(screen.getByTestId("pok-cancel-no-undo")).toHaveTextContent("You can choose a plan again at any time.");
+
+    await user.click(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)!);
+
+    await waitFor(() => expect(posted).toMatchObject({ billingInterval: "Yearly", refundAmount: 15400, invoiceId: "c-1" }));
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Your plan has ended\. Refund of .*15,400.* owed/));
+  });
+
+  it("a yearly refund that can't be worked out: the server's reason is shown and nothing can be confirmed", async () => {
+    subscription = { ...POK_ACTIVE, billingInterval: "Yearly" };
+    server.use(http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(
+      { status: 409, message: "We couldn't work out the refund for this yearly plan, so nothing was changed. Write to support and we'll cancel it for you." },
+      { status: 409 })));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
+
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/Write to support and we'll cancel it for you/);
+    expect(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)).toBeDisabled();
+  });
+
+  it("a refund owed after cancelling is on Billing until it's paid", async () => {
+    subscription = { ...POK_ACTIVE, refundOwedAmount: 154, refundOwedCurrency: "EUR" };
+    renderPage();
+
+    expect(await screen.findByTestId("refund-owed")).toHaveTextContent(
+      /Refund of .*154.* owed\. We pay it by bank transfer, to an account in your studio's own name, within 14 days; our support team will contact you/);
+  });
+
+  it("past due with a next try known: says when POK tries the card again, in the studio's zone", async () => {
+    subscription = { ...POK_PAST_DUE, pokNextRetryAt: "2026-12-12T10:00:00Z" };
+    renderPage();
+
+    expect(await screen.findByTestId("pok-next-retry")).toHaveTextContent("12 Dec 2026");
+    expect(screen.getByTestId("pok-past-due")).toHaveTextContent(/POK tries your card again on 12 Dec 2026/);
+  });
+
+  it("a plan already set to end offers no Cancel plan and no Keep my plan", async () => {
+    subscription = { ...POK_ACTIVE, cancelAtPeriodEnd: true, pokSubscriptionState: "cancelling" };
+    renderPage();
+
+    expect(await screen.findByTestId("pok-cancelling")).toHaveTextContent(/can't be restarted before it ends/i);
+    expect(screen.queryByRole("button", { name: /cancel plan/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /keep my plan/i })).not.toBeInTheDocument();
   });
 

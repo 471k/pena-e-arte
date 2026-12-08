@@ -6,6 +6,7 @@ import { Button } from "@/shared/components/ui/button";
 import { BookingWidget } from "@/features/booking/components/BookingWidget";
 import { GuestBookAppointmentForm } from "@/features/booking/components/GuestBookAppointmentForm";
 import { PublicPageHeader } from "@/features/public/components/PublicPageHeader";
+import { PublicThemeScope } from "@/features/public/components/PublicThemeScope";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { useAppSelector } from "@/app/hooks";
 import { useResendVerificationEmailMutation } from "@/features/auth/authApi";
@@ -22,7 +23,10 @@ function GuestBookPage({ slug }: { slug: string }) {
   // C09: a guest arriving from a waitlist claim page carries the offer in router state.
   const waitlistClaim = readWaitlistClaimHandoff(useLocation().state);
 
+  // A guest has no role layout, so no theme scope: the public one gives the form the brand accents the studio
+  // page it came from has, and the same violet a signed-in client sees on this form inside the app.
   return (
+    <PublicThemeScope>
     <div className="min-h-screen bg-background flex flex-col">
       <PublicPageHeader />
       <div className="flex-1 flex items-start justify-center px-4 py-12">
@@ -42,6 +46,7 @@ function GuestBookPage({ slug }: { slug: string }) {
         </div>
       </div>
     </div>
+    </PublicThemeScope>
   );
 }
 
@@ -51,6 +56,7 @@ function NoStudioBookPage() {
   useDocumentMeta({ title: "Book — TattooOS", canonical: "/book" });
 
   return (
+    <PublicThemeScope>
     <div className="min-h-screen bg-background flex flex-col">
       <PublicPageHeader />
       <div className="flex-1 flex items-center justify-center px-4 py-12">
@@ -58,12 +64,13 @@ function NoStudioBookPage() {
           <p className="text-sm text-muted-foreground">
             You haven&apos;t chosen a studio yet. Browse studios to book your first appointment.
           </p>
-          <Button asChild className="bg-violet-600 hover:bg-violet-700 text-white">
+          <Button asChild>
             <Link to="/discover">Browse studios</Link>
           </Button>
         </div>
       </div>
     </div>
+    </PublicThemeScope>
   );
 }
 

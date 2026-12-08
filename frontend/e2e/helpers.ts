@@ -89,6 +89,44 @@ export async function mockApiFallback(page: Page) {
   });
 }
 
+/** The public studio fixture (`GET /public/studios/tinta-alma`): one studio with one artist, the shape
+ *  StudioPortfolioPage and EmbedPage read. Under mockApiFallback alone that request gets `[]`, so both pages
+ *  rendered React Router's error page instead of the real page (LP3). */
+export const PUBLIC_STUDIO_FIXTURE = {
+  studioId: STUDIO_ID,
+  name: "Tinta & Alma Tattoo Collective",
+  slug: "tinta-alma",
+  city: "Tirana",
+  latitude: 41.3275,
+  longitude: 19.8187,
+  description: "Five artists, one studio.",
+  coverImageUrl: null,
+  phoneNumber: null,
+  averageRating: 4.8,
+  reviewCount: 12,
+  galleryImages: [],
+  artists: [{
+    artistId: ARTIST_ID, name: "Rafaela Costa", slug: "rafaela-costa", bio: "Fine line and botanicals.",
+    profileImageUrl: null, specializations: ["Fine line"], averageRating: 4.9, reviewCount: 8,
+  }],
+  showBookingCta: true,
+  socialLinks: [],
+  hours: [],
+  timezone: "Europe/Tirane",
+  showPlatformBranding: true,
+  addressLine1: null,
+  addressLine2: null,
+  postalCode: null,
+  currency: "EUR",
+  countryCode: "AL",
+} as const;
+
+/** Serves PUBLIC_STUDIO_FIXTURE. Call after mockApiFallback, so this route wins. */
+export async function mockPublicStudio(page: Page) {
+  await page.route("**/api/v1/public/studios/tinta-alma", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PUBLIC_STUDIO_FIXTURE) }));
+}
+
 export async function loginAs(page: Page, token: string, email: string, landingUrlPattern: RegExp) {
   const { expect } = await import("@playwright/test");
   await mockAuthLogin(page, token);
@@ -113,4 +151,22 @@ export async function mockStudioZone(page: Page, timeZone = "Europe/Tirane") {
       body: JSON.stringify({ id: STUDIO_ID, timezone: timeZone, currency: "EUR", countryCode: "AL" }),
     });
   });
+}
+
+// LP3 (2026-12-06): the home page's two data rows. Six studios near Tirana (the row shows from 3) with long names, and
+// twelve published photos (the strip shows from 12), served from the page's own plate image so nothing leaves the host.
+export const HOME_STUDIOS = Array.from({ length: 6 }, (_, i) => ({
+  studioId: `home-studio-${i}`, name: `Black Lotus Tattoo Collective ${i}`, slug: `black-lotus-${i}`,
+  city: "Tirana", coverImageUrl: null, distanceKm: 1.5 + i, artistCount: 3, averageRating: 4.6, reviewCount: 12,
+}));
+export const HOME_PHOTOS = Array.from({ length: 12 }, (_, i) => ({
+  imageId: `home-photo-${i}`, imageUrl: "/images/home/engraved-plate-480.webp", style: "blackwork", category: null,
+  artistName: `Artist ${i}`, artistSlug: `artist-${i}`, studioName: `Studio ${i}`, studioSlug: `studio-${i}`,
+  averageRating: null, reviewCount: 0, imageAverageRating: null, imageReviewCount: 0, distanceKm: null, viewCount: 0,
+}));
+export async function mockHomeRows(page: Page, studios: number = 6) {
+  await page.route("**/api/v1/public/studios/nearby*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(HOME_STUDIOS.slice(0, studios)) }));
+  await page.route("**/api/v1/public/portfolio/feed*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(HOME_PHOTOS) }));
 }

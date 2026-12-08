@@ -55,9 +55,7 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
 
         decimal mrr = MrrRules.MrrAt(inputs, now, now);
         decimal lastMonthMrr = MrrRules.MrrAt(inputs, MrrRules.EndOfMonth(lastMonth), now);
-        double? mrrGrowthPercent = lastMonthMrr == 0
-            ? null
-            : Math.Round((double)((mrr - lastMonthMrr) / lastMonthMrr) * 100, 1);
+        double? mrrGrowthPercent = (double?)DisplayNumbers.PercentChange(mrr, lastMonthMrr);
 
         decimal atRiskMrr = MrrRules.AtRiskMrr(inputs);
         decimal scheduledChurnMrr = MrrRules.ScheduledChurnMrr(inputs);
@@ -65,8 +63,10 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
         int payingStudios = MrrRules.PayingStudios(inputs);
 
         int conversionDenominator = activeSubscriptions + trialStudios + gracePeriodStudios;
+        // PB7: the exact share, not rounded here. The dashboard turns it into a percentage and rounds that once;
+        // rounding to four places first and to one place there could move the shown figure by 0.1.
         double trialConversionRate = conversionDenominator > 0
-            ? Math.Round((double)activeSubscriptions / conversionDenominator, 4)
+            ? (double)activeSubscriptions / conversionDenominator
             : 0;
 
         int newStudiosThisMonth = studios.Count(s => s.CreatedAt >= monthStart);
@@ -87,10 +87,18 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
             .SumAsync(p => p.DiscountAmount, ct);
 
         // A7 — "Refunds this month". Only Succeeded rows count as an actual cash outflow;
-        // Pending/Failed haven't (yet, or ever) actually left the account.
+        // Pending/Failed haven't (yet, or ever) actually left the account. For a bank transfer (W1 S4b) Pending means
+        // owed, so it stays out too. EUR only, like MRR (MrrRules): an ALL refund added to euros would be meaningless.
         decimal refundsThisMonth = await db.SubscriptionRefunds
-            .Where(r => r.Status == RefundStatus.Succeeded && r.CreatedAt >= monthStart)
+            .Where(r => r.Status == RefundStatus.Succeeded && r.CreatedAt >= monthStart && r.Currency == "eur")
             .SumAsync(r => r.Amount, ct);
+
+        // W1 S4b: owed, counted separately (never as paid).
+        IQueryable<Domain.Entities.SubscriptionRefund> owedRefunds = db.SubscriptionRefunds
+            .Where(r => r.Method == RefundMethod.BankTransfer && r.Status == RefundStatus.Pending && r.Amount > 0m);
+        int refundsOwedCount = await owedRefunds.CountAsync(ct);
+        DateTime? oldestOwedAt = refundsOwedCount > 0 ? await owedRefunds.MinAsync(r => (DateTime?)r.CreatedAt, ct) : null;
+        int? refundsOwedOldestDays = oldestOwedAt is { } oldest ? Math.Max(0, (int)(now - oldest).TotalDays) : null;
 
         return new PlatformStatsResponse(
             totalStudios,
@@ -109,6 +117,8 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
             scheduledChurnMrr,
             pausedMrr,
             discountsThisMonth,
-            refundsThisMonth);
+            refundsThisMonth,
+            refundsOwedCount,
+            refundsOwedOldestDays);
     }
 }

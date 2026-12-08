@@ -25,6 +25,10 @@ const NOTIFICATION_TYPES: { value: NotificationType; label: string; channels?: N
   { value: "MessageReceived",       label: "New message received" },
   // C-15: to the owner only, by email, when POK ends a card hold before the deposit was charged.
   { value: "DepositHoldLost",       label: "Card deposit hold ended (to you)", channels: ["Email"] },
+  // W6: the monthly summary email to the owner; the summary in Reports is always there.
+  { value: "MonthlySummary",        label: "Monthly summary email (to you)", channels: ["Email"] },
+  // PB2: the "get ready" email to clients about two days before a confirmed appointment with something left to do.
+  { value: "ReadinessReminder",     label: "Remind clients to get ready (48 h before)", channels: ["Email"] },
 ];
 
 function channelsOf(type: NotificationType): NotificationChannel[] {

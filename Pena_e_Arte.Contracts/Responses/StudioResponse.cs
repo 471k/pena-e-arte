@@ -30,4 +30,9 @@ public record StudioResponse(
     bool CurrencyLocked = false,
     // W1 S3: true when a past-due subscription keeps full access (billed by card through POK, which retries), the
     // same rule as TenantMiddleware's pass-through. The owner sees a warning banner instead of a suspension.
-    bool PastDueKeepsAccess = false);
+    bool PastDueKeepsAccess = false,
+    // W1 S4 (S4-8): while PastDueKeepsAccess, when POK tries the card again (UTC); null when unknown. The owner's banner.
+    DateTime? PokNextRetryAt = null,
+    // The owner's choice (Studio Settings): offered on Discover, the Studio Map and the sitemap, or reachable by
+    // direct link only.
+    bool ListedOnDiscover = true);

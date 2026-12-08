@@ -10,6 +10,7 @@ public static class AuditActions
     public const string StudioUnsuspended = "Studio.Unsuspended";
     public const string StudioTrialExtended = "Studio.TrialExtended";
     public const string StudioCurrencyChanged = "Studio.CurrencyChanged";
+    public const string StudioDiscoverListingChanged = "Studio.DiscoverListingChanged";
     public const string SubscriptionCancelledByAdmin = "Subscription.CancelledByAdmin";
     public const string SubscriptionCancelledByOwner = "Subscription.CancelledByOwner";
     public const string SubscriptionActivatedManually = "Subscription.ActivatedManually";
@@ -25,12 +26,29 @@ public static class AuditActions
     /// /platform/subscriptions/{studioId}/pok-sync). Metadata: the outcome only.</summary>
     public const string SubscriptionPokResynced = "Subscription.PokResynced";
 
+    /// <summary>W1 S4a: POK was told to cancel a suspended studio's card subscription by the retry job, after the
+    /// suspension itself couldn't reach POK. Written by the job (actor Guid.Empty, role "system-job"); metadata: the sync
+    /// outcome only.</summary>
+    public const string SubscriptionCancelledOnPokAfterSuspension = "Subscription.CancelledOnPokAfterSuspension";
+
+    /// <summary>W1 S4b: an admin marked a refund owed by bank transfer as paid. Metadata: amount and currency only (no
+    /// reference, no bank details).</summary>
+    public const string SubscriptionRefundMarkedPaid = "Subscription.RefundMarkedPaid";
+
+    /// <summary>W1 S4c: the owner started an upgrade of a POK card plan (the new plan's checkout; nothing changes until
+    /// it's paid).</summary>
+    public const string SubscriptionUpgradeStartedOnPok = "Subscription.UpgradeStartedOnPok";
+
+    /// <summary>W1 S4c: the owner scheduled a downgrade (or yearly → monthly) of a POK card plan for the period end.</summary>
+    public const string SubscriptionDowngradeScheduledOnPok = "Subscription.DowngradeScheduledOnPok";
+
     /// <summary>Platform-wide bulk writes triggered by an admin (target: TargetType Platform, empty
     /// TargetId). Metadata carries counts only. Deliberately NOT under "Subscription." with
     /// TargetType Subscription — MrrInputLoader reads cancellation/suspension timestamps out of this
     /// table by action + target type, and a backfill must never be mistaken for one.</summary>
     public const string SubscriptionBilledAmountsBackfilled = "Platform.BilledAmountsBackfilled";
     public const string RevenueLedgerBackfilled = "Platform.RevenueLedgerBackfilled";
+    public const string OwnerMonthlyReportsRerun = "Platform.OwnerMonthlyReportsRerun";
     public const string PlanCreated = "Plan.Created";
     public const string PlanUpdated = "Plan.Updated";
     /// <summary>Metadata carries the deleted plan's name, since the row is gone afterwards.</summary>

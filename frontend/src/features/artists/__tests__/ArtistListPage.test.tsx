@@ -435,7 +435,7 @@ describe("ArtistListPage", () => {
       planName: "Starter",
       artists: { current: 2, max: 6 },
       appointmentsPerMonth:  { current: 0, max: null },
-      notificationsPerMonth: { current: 0, max: null },
+      smsPerMonth:           { current: 0, max: null },
       storageGb:              { current: 0, max: null },
       locations:               { current: 1, max: null },
     };

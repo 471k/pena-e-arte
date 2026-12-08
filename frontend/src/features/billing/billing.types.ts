@@ -29,6 +29,15 @@ export interface SubscriptionResponse {
   // POK right now (the only case where "Update card" and "Retry payment" apply).
   pastDueSince:           string | null;
   pokBilled:              boolean;
+  // W1 S5a: while pokBilled, what each renewal actually charges (an offer subscriber's offer price, not the list
+  // price), and its currency. Null otherwise; optional so older responses still type-check.
+  pokBilledAmount?:       number | null;
+  pokBilledCurrency?:     PokCurrency | null;
+  /** W1 S4 (S4-8): while POK-billed and past due, when POK tries the card again (UTC ISO); null when unknown. */
+  pokNextRetryAt?:        string | null;
+  /** W1 S4b: a refund owed by bank transfer after a card plan was cancelled (upper-case currency); null when none. */
+  refundOwedAmount?:      number | null;
+  refundOwedCurrency?:    string | null;
 }
 
 // W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on
@@ -48,7 +57,10 @@ export interface PlanResponse {
   subscriberCount:          number;
   maxArtists:               number | null;
   maxAppointmentsPerMonth:  number | null;
+  /** Retired in W3: not enforced (core tiers send null). */
   maxNotificationsPerMonth: number | null;
+  /** W3 (D7): SMS per calendar month; null = unlimited, 0 = none (Free). */
+  maxSmsPerMonth?:          number | null;
   maxStorageGb:             number | null;
   maxLocations:             number | null;
   allowApiAccess:           boolean;
@@ -81,6 +93,15 @@ export interface OwnerPlanResponse extends Omit<PlanResponse, "subscriberCount" 
   prices: OwnerPlanPriceResponse[];
   // W1 S2: POK prices in the studio's own currency (founding never listed); null in Stripe mode.
   pokPrices?: OwnerPokPriceResponse[] | null;
+  // W1 S5a: the launch offer in the studio's currency, null unless checkout charges it right now.
+  pokOffer?:  OwnerPokOfferResponse | null;
+}
+
+// W1 S5a: `prices` are the offer plans' own amounts (what checkout charges); `endsAtUtc` is ISO 8601 UTC.
+export interface OwnerPokOfferResponse {
+  percentOff: number;
+  endsAtUtc:  string;
+  prices:     OwnerPokPriceResponse[];
 }
 
 export interface OwnerPokPriceResponse {
@@ -93,6 +114,46 @@ export interface OwnerPokPriceResponse {
 
 export interface PokCheckoutResponse {
   confirmUrl: string;
+}
+
+// W1 S4c: changing a card plan paid through POK. An upgrade is paid in full on a new POK checkout (the refund for the
+// unused part of the current plan is owed by bank transfer); a downgrade, or yearly → monthly, waits for the period end.
+export type PokPlanChangeKind = "Upgrade" | "Downgrade";
+
+export interface PokPlanChangeQuoteResponse {
+  kind:            PokPlanChangeKind;
+  planId:          string;
+  planName:        string;
+  billingInterval: "Monthly" | "Yearly";
+  newPrice:        number;
+  currency:        PokCurrency;
+  isLaunchOffer:   boolean;
+  // ISO 8601 UTC: now for an upgrade, the current period end for a downgrade.
+  effectiveAt:     string;
+  refundAmount:    number;
+  refundRule:      "UpgradeUnusedDays" | "YearlyFormula" | null;
+  refundChargeId:  string | null;
+  unusedDays:      number | null;
+  daysInPeriod:    number | null;
+  monthsUsed:      number | null;
+}
+
+// Echoes the quote the owner confirmed; the server refuses (409) if it no longer matches.
+export interface ChangePokPlanRequest {
+  planId:          string;
+  billingInterval: "Monthly" | "Yearly";
+  kind:            PokPlanChangeKind;
+  newPrice:        number;
+  refundAmount:    number;
+  refundChargeId:  string | null;
+  effectiveAt:     string;
+}
+
+export interface PokPlanChangeResponse {
+  kind:         PokPlanChangeKind;
+  // Upgrade: POK's own page to pay the new plan. Null for a downgrade.
+  confirmUrl:   string | null;
+  subscription: SubscriptionResponse | null;
 }
 
 // W1 S3: the owner's card change (POK's own page) and payment retry.
@@ -123,6 +184,8 @@ export interface PokPlanStatusResponse {
   currency:        PokCurrency;
   amount:          number;
   isFounding:      boolean;
+  // W1 S5a: a launch-offer plan (badged in the admin panel).
+  isLaunchOffer?:  boolean;
   totalCycles:     number | null;
   // "Retired" (W2): a live row no longer in the catalogue (the founding plans made before W2), kept for history.
   state:           "Provisioned" | "Missing" | "Retired";
@@ -141,6 +204,7 @@ export interface PokProvisionItemResponse {
   currency:        PokCurrency;
   interval:        "Monthly" | "Yearly";
   isFounding:      boolean;
+  isLaunchOffer?:  boolean;
   outcome:         "created" | "already_there" | "failed" | "not_attempted" | "retired_kept";
   pokPlanIdPrefix: string | null;
   error:           string | null;
@@ -170,9 +234,15 @@ export interface PlanUsageResponse {
   planName:              string;
   artists:               PlanUsageDimension;
   appointmentsPerMonth:  PlanUsageDimension;
-  notificationsPerMonth: PlanUsageDimension;
   storageGb:             PlanUsageDimension;
   locations:             PlanUsageDimension;
+  /** W3: SMS sent this calendar month against the plan's allowance (max null = unlimited, 0 = none).
+   *  Optional only so a page served by an API from before W3 still renders. The API's retired
+   *  notificationsPerMonth field is ignored. */
+  smsPerMonth?:          PlanUsageDimension;
+  /** FU10: true while the studio has no plan yet (its trial). SMS is capped at the trial allowance
+   *  (smsPerMonth.max); every other dimension is unlimited. Optional for an API from before FU10. */
+  isTrial?:              boolean;
 }
 
 export interface BillingPortalResponse {
@@ -191,6 +261,8 @@ export interface CancellationQuoteResponse {
   monthlyReferencePrice: number | null;
   // The invoice a yearly refund was computed from; sent back on confirm (E05b-2).
   invoiceId:             string | null;
+  // W1 S4d: "FirstMonth" when the first paid period comes back in full and the plan ends now (dormant until switched on).
+  rule?:                 "FirstMonth" | null;
 }
 
 // Camelcase mirror of Pena_e_Arte.Contracts.Requests.CancelMySubscriptionRequest: the quote the owner is

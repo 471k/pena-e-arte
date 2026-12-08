@@ -27,14 +27,15 @@ public class PokActivationPathsTests
     private readonly FixedTimeProvider _clock = new(Now);
 
     private FinalizePokCheckoutHandler Finalize() => new(
-        _db, _tenant, _pok, PokTestSettings.Pok(Merchant), _clock, NullLogger<FinalizePokCheckoutHandler>.Instance);
+        _db, _tenant, _pok, PokTestSettings.Pok(Merchant), _clock, TestPokUpgradeCompletion.Create(_db, _pok, _clock),
+        NullLogger<FinalizePokCheckoutHandler>.Instance);
 
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
 
     private ProcessPokSubscriptionEventHandler Process() => new(
         _db, _pok,
         new PokSubscriptionSync(_db, Substitute.For<ISubscriptionAccessService>(), _notifications, _clock, NullLogger<PokSubscriptionSync>.Instance),
-        _notifications, _clock, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+        _notifications, _clock, TestPokUpgradeCompletion.Create(_db, _pok, _clock), NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
 
     /// <summary>A trial studio with a stored (not yet activated) POK checkout for Solo monthly ALL.</summary>
     private (Studio Studio, PokSubscriptionPlan Plan) SeedCheckout(string currency = "ALL", Action<Subscription>? shape = null)
@@ -206,7 +207,7 @@ public class PokActivationPathsTests
     {
         SeedCheckout();
         FinalizePokCheckoutHandler stripe = new(_db, _tenant, _pok, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), _clock,
-            NullLogger<FinalizePokCheckoutHandler>.Instance);
+            TestPokUpgradeCompletion.Create(_db, _pok, _clock), NullLogger<FinalizePokCheckoutHandler>.Instance);
 
         Func<Task> act = () => stripe.Handle(new FinalizePokCheckoutCommand(PokId), default);
 
@@ -341,7 +342,8 @@ public class PokActivationPathsTests
         (Studio studio, _) = SeedCheckout("EUR");
         _db.Plans.Add(new Plan { Id = PokPlanCatalog.SoloPlanId, Name = "Solo", YearlyDiscountPercent = 0, Prices = { new PlanPrice { Interval = BillingInterval.Monthly, Price = 20m } } });
         await _db.SaveChangesAsync();
-        GetOwnerPlansHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant), NullLogger<GetOwnerPlansHandler>.Instance);
+        GetOwnerPlansHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant), LaunchOfferTestData.Off, _clock,
+            NullLogger<GetOwnerPlansHandler>.Instance);
 
         List<OwnerPlanResponse> plans = await sut.Handle(new GetOwnerPlansQuery(), default);
 
@@ -350,13 +352,43 @@ public class PokActivationPathsTests
             .Which.Should().Be(new OwnerPokPriceResponse("Monthly", 22m, "EUR"));
     }
 
+    // W1 S5a: the owner's read follows the public rule, in the studio's currency: offer only while open and only where an
+    // offer row exists; PokPrices stay the standard rows.
+    [Fact]
+    public async Task While_the_offer_is_open_the_plans_read_carries_the_offer_in_the_studios_currency()
+    {
+        SeedCheckout("EUR");
+        _db.Plans.Add(new Plan { Id = PokPlanCatalog.SoloPlanId, Name = "Solo", YearlyDiscountPercent = 0, Prices = { new PlanPrice { Interval = BillingInterval.Monthly, Price = 20m } } });
+        PokSubscriptionPlan eurOffer = PlanRow(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "EUR", 4.40m, "pokplan-eur-offer");
+        PokSubscriptionPlan allOffer = PlanRow(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "ALL", 400m, "pokplan-all-offer");
+        eurOffer.IsLaunchOffer = true;
+        allOffer.IsLaunchOffer = true;
+        _db.PokSubscriptionPlans.AddRange(eurOffer, allOffer);
+        await _db.SaveChangesAsync();
+        DateTime end = UtcNow.AddDays(3);
+
+        OwnerPlanResponse open = (await new GetOwnerPlansHandler(_db, _tenant, PokTestSettings.Pok(Merchant), LaunchOfferTestData.EndingAt(end),
+            _clock, NullLogger<GetOwnerPlansHandler>.Instance).Handle(new GetOwnerPlansQuery(), default)).Single();
+        OwnerPlanResponse off = (await new GetOwnerPlansHandler(_db, _tenant, PokTestSettings.Pok(Merchant), LaunchOfferTestData.Off,
+            _clock, NullLogger<GetOwnerPlansHandler>.Instance).Handle(new GetOwnerPlansQuery(), default)).Single();
+
+        open.PokPrices.Should().ContainSingle().Which.Should().Be(new OwnerPokPriceResponse("Monthly", 22m, "EUR"));
+        open.PokOffer.Should().NotBeNull();
+        open.PokOffer!.EndsAtUtc.Should().Be(end);
+        open.PokOffer.PercentOff.Should().Be(80);
+        open.PokOffer.Prices.Should().ContainSingle().Which.Should().Be(new OwnerPokPriceResponse("Monthly", 4.40m, "EUR"));
+        off.PokOffer.Should().BeNull();
+        off.PokPrices.Should().ContainSingle().Which.Amount.Should().Be(22m);
+    }
+
     [Fact]
     public async Task In_Stripe_mode_the_plans_read_has_no_POK_prices()
     {
         SeedCheckout();
         _db.Plans.Add(new Plan { Id = PokPlanCatalog.SoloPlanId, Name = "Solo", YearlyDiscountPercent = 0, Prices = { new PlanPrice { Interval = BillingInterval.Monthly, Price = 20m } } });
         await _db.SaveChangesAsync();
-        GetOwnerPlansHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), NullLogger<GetOwnerPlansHandler>.Instance);
+        GetOwnerPlansHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), LaunchOfferTestData.Off,
+            _clock, NullLogger<GetOwnerPlansHandler>.Instance);
 
         List<OwnerPlanResponse> plans = await sut.Handle(new GetOwnerPlansQuery(), default);
 

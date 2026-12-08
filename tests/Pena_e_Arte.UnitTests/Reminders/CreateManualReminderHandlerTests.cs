@@ -79,6 +79,14 @@ public class CreateManualReminderHandlerTests
     }
 
     [Fact]
+    public void ManualReminders_AreNoLongerPlanQuotaChecked_R5()
+    {
+        // W3: the retired notifications cap is not enforced anywhere; the SMS allowance decides at send time.
+        typeof(IQuotaCheckedCommand)
+            .IsAssignableFrom(typeof(CreateManualReminderCommand)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Handle_AppointmentLinked_ResolvesRecipientFromClient_ReturnsScheduledReminder()
     {
         Guid artistId = SeedArtistAsCurrentUser();

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
@@ -32,8 +33,36 @@ internal sealed class PokLifecycleTestBed
 
     public PokSubscriptionSync Sync() => new(Db, Access, Notifications, Clock, NullLogger<PokSubscriptionSync>.Instance);
 
+    /// <summary>W1 S4a: the POK-first cancel over this bed's POK substitute and sync.</summary>
+    public PokCancellation Cancellation() => new(Db, Pok, Sync(), Notifications, NullLogger<PokCancellation>.Instance);
+
+    /// <summary>W1 S4b: a succeeded POK charge on the subscription (the refund's invoice), saved.</summary>
+    public SubscriptionInvoicePayment SeedCharge(decimal amount, DateTime? periodStart, decimal? monthlyReference, string id = "chg-0001")
+    {
+        Subscription subscription = Db.Subscriptions.AsNoTracking().Single(s => s.StudioId == Studio.Id);
+        SubscriptionInvoicePayment charge = new()
+        {
+            SubscriptionId = subscription.Id,
+            StudioId = Studio.Id,
+            PokChargeId = id,
+            AmountPaid = amount,
+            Currency = "eur",
+            PaidAt = periodStart ?? UtcNow.AddDays(-1),
+            PeriodStart = periodStart,
+            MonthlyReferencePrice = monthlyReference,
+        };
+        Db.SubscriptionInvoicePayments.Add(charge);
+        Db.SaveChanges();
+        Db.ChangeTracker.Clear();
+        return charge;
+    }
+
     public ProcessPokSubscriptionEventHandler Process() => new(
-        Db, Pok, Sync(), Notifications, Clock, NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+        Db, Pok, Sync(), Notifications, Clock, Upgrades(), NullLogger<ProcessPokSubscriptionEventHandler>.Instance);
+
+    /// <summary>W1 S4c: the upgrade completion on this bed (its POK, clock, jobs, access and notifications).</summary>
+    public PokUpgradeCompletion Upgrades() => new(
+        Db, Pok, Cancellation(), Access, Jobs, Clock, NullLogger<PokUpgradeCompletion>.Instance);
 
     /// <summary>The studio, paying Solo monthly EUR 22 through POK, Active until 10 days from now (shape to change it).</summary>
     public Subscription SeedBilled(Action<Subscription>? shape = null, bool yearly = false)

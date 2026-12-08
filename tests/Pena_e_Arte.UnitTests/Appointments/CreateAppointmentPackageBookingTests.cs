@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MediatR;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -39,7 +40,7 @@ public class CreateAppointmentPackageBookingTests
 
     private CreateAppointmentHandler CreateSut() =>
         new(_db, _tenant, _user, _locker, _jobs, _realtime, _sender, _planLimits,
-            Substitute.For<IPaymentProvider>(), TimeProvider.System);
+            Substitute.For<IPaymentProvider>(), TimeProvider.System, Substitute.For<IBookingCapNotifier>());
 
     [Fact]
     public async Task Handle_PackageCoveredBooking_DecrementsSessionsRemainingByOne()

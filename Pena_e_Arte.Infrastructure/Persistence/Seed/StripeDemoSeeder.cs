@@ -34,8 +34,10 @@ public static class StripeDemoSeeder
         string? key = config["Stripe:SecretKey"];
         if (string.IsNullOrWhiteSpace(key) || !key.StartsWith("sk_test_"))
         {
-            logger.LogInformation(
-                "Stripe test key not configured — demo studio stays cash-billed (no Stripe provisioning).");
+            // Debug, and no mention of a demo studio: this runs on every start, production included, where there
+            // is no test key and no demo studio. At Information the old wording ("demo studio stays cash-billed")
+            // read as if production had one (clean-up list row 5, 7 Dec 2026).
+            logger.LogDebug("No Stripe test key configured: Stripe test-mode provisioning skipped.");
             return;
         }
 

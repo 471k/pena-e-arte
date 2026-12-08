@@ -5,6 +5,7 @@ import type { SettingsGroupsController } from "../useSettingsGroups";
 import { SettingsGroup } from "./SettingsGroup";
 import { CurrencySettingsCard } from "./CurrencySettingsCard";
 import { BrandingSettingsCard } from "./BrandingSettingsCard";
+import { DiscoverListingCard } from "./DiscoverListingCard";
 import { DeveloperSettingsCard } from "./DeveloperSettingsCard";
 import { WebhookSettingsCard } from "./WebhookSettingsCard";
 import { PokSettingsCard } from "./PokSettingsCard";
@@ -64,6 +65,7 @@ export function StudioSettingsSections({ profile, groups }: StudioSettingsSectio
         <EmbedCodeCard />
         <BrandingSettingsCard />
         <QrCodeSection />
+        <DiscoverListingCard />
       </>
     ),
     notifications: <NotificationPreferencesCard />,

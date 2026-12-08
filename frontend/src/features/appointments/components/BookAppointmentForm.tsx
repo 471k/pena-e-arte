@@ -19,6 +19,7 @@ import {
 import { useAppSelector }  from "@/app/hooks";
 import { useCurrentUser }  from "@/shared/hooks/useCurrentUser";
 import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
+import { UPLOAD_SIZE_HINT } from "@/shared/uploads/uploadLimits";
 import { useCategorizedImageUpload, ACCEPTED_IMAGE_TYPES } from "@/shared/hooks/useCategorizedImageUpload";
 import { useDebouncedSlotCheckArgs } from "@/shared/hooks/useDebouncedSlotCheckArgs";
 import { cn }              from "@/shared/utils/cn";
@@ -81,6 +82,7 @@ import { CategorizedImagesField } from "./CategorizedImagesField";
 import { DesiredPlacementField }                  from "./DesiredPlacementField";
 import { AppointmentAttachmentCategory } from "../appointment.types";
 import type { AppointmentResponse } from "../appointment.types";
+import { MAX_IMAGES_PER_CATEGORY } from "../appointmentImages";
 import type { ArtistResponse }      from "@/features/artists/artistsApi";
 import type { DepositRuleResponse } from "@/features/deposit-rules/depositRule.types";
 
@@ -88,8 +90,7 @@ import type { DepositRuleResponse } from "@/features/deposit-rules/depositRule.t
 
 const VALID_DURATIONS = [30, 45, 60, 90, 120, 180, 240, 300, 360, 480] as const;
 
-// Mirrors CreateAppointmentValidator.cs's MaxImageUrls.
-const MAX_REFERENCE_IMAGES = 6;
+const MAX_REFERENCE_IMAGES = MAX_IMAGES_PER_CATEGORY;
 
 const DURATION_OPTIONS: { value: number; label: string }[] = [
   { value: 30,  label: "30 min — Touch-up" },
@@ -167,7 +168,7 @@ function ArtistAvatar({ artist }: { artist: ArtistResponse }) {
   return (
     <InitialsGlyph
       initials={initials}
-      className="h-6 w-6 rounded-full bg-violet-600/20 text-violet-800 dark:text-violet-300
+      className="h-6 w-6 rounded-full bg-primary/20 text-link
                  text-[9px] font-semibold flex items-center justify-center shrink-0"
     />
   );
@@ -790,7 +791,7 @@ export function BookAppointmentForm() {
         <p className="text-sm text-muted-foreground">
           You haven&apos;t joined a studio yet. Browse studios to book your first appointment.
         </p>
-        <Button asChild className="bg-violet-600 hover:bg-violet-700 text-white">
+        <Button asChild>
           <Link to="/discover">Browse studios</Link>
         </Button>
       </div>
@@ -1265,9 +1266,16 @@ export function BookAppointmentForm() {
           id="notes"
           rows={2}
           placeholder="Anything else for the studio?"
+          aria-describedby="notes-hint"
           {...register("notes")}
           className="resize-none"
         />
+        {/* A note goes into the studio's and the artist's emails, so health details belong in the intake's
+            "Anything else I should know?" above (never saved in a draft, never emailed). */}
+        <p id="notes-hint" className="text-xs text-muted-foreground">
+          Health details (conditions, allergies, medications) go in “Anything else I should know?” above. Notes are
+          emailed to the studio and your artist.
+        </p>
       </div>
 
       {/* Area photo + reference images */}
@@ -1275,7 +1283,7 @@ export function BookAppointmentForm() {
         category={AppointmentAttachmentCategory.AreaPhoto}
         label="Area photo"
         purpose="So your artist can see the skin, the size and the placement before your session."
-        helperText={`Click to add a photo of the area — JPEG, PNG, or WebP (up to ${MAX_REFERENCE_IMAGES})`}
+        helperText={`Click to add a photo of the area — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_REFERENCE_IMAGES})`}
         required={false}
         max={MAX_REFERENCE_IMAGES}
         images={areaPhotos.images}
@@ -1289,7 +1297,7 @@ export function BookAppointmentForm() {
         category={AppointmentAttachmentCategory.Reference}
         label="Reference images"
         purpose="The style or idea you have in mind, so your artist can plan the design."
-        helperText={`Click to add photos — JPEG, PNG, or WebP (up to ${MAX_REFERENCE_IMAGES})`}
+        helperText={`Click to add photos — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_REFERENCE_IMAGES})`}
         required={false}
         max={MAX_REFERENCE_IMAGES}
         images={referenceImages.images}
@@ -1323,8 +1331,7 @@ export function BookAppointmentForm() {
       >
       <Button
         type="submit"
-        className="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium
-                   disabled:bg-violet-600/50"
+        className="w-full font-medium"
         disabled={isLoading || slotStatus?.available === false || anyImageUploading}
       >
         {isLoading ? (

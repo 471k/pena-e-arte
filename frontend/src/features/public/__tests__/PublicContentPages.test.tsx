@@ -1,12 +1,15 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import type { ReactElement } from "react";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import { contactApi } from "@/features/public/contactApi";
+import { publicApi } from "@/features/public/publicApi";
 import {
   HomePage,
   PrivacyPolicyPage,
@@ -17,10 +20,19 @@ import {
 } from "@/features/public";
 import { FINAL_LEGAL_COPY, HAS_FINAL_LEGAL_COPY } from "@/features/public/legal/legalFlags";
 
+// LP3 (6 Dec 2026): Home reads the public API (studios near Tirana, latest work); both answer empty here, which
+// is Home's no-rows shape. The other pages make no request.
+const server = setupServer(
+  http.get("http://localhost/api/v1/public/studios/nearby", () => HttpResponse.json([])),
+  http.get("http://localhost/api/v1/public/portfolio/feed", () => HttpResponse.json([])),
+);
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
+
 function renderPublic(ui: ReactElement) {
   const store = configureStore({
-    reducer: { auth: authReducer, [contactApi.reducerPath]: contactApi.reducer },
-    middleware: (getDefault) => getDefault().concat(contactApi.middleware),
+    reducer: { auth: authReducer, [contactApi.reducerPath]: contactApi.reducer, [publicApi.reducerPath]: publicApi.reducer },
+    middleware: (getDefault) => getDefault().concat(contactApi.middleware, publicApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: null, token: null, tenantId: null, role: null, pendingReferralCode: null, impersonation: null } as any,

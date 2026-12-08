@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Pena_e_Arte.Application.Billing.Queries;
+using Pena_e_Arte.UnitTests.Billing.PokSubscriptions;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -19,13 +20,28 @@ public class GetOwnerPlansHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
     private GetOwnerPlansHandler CreateSut() => new(
-        _db, Substitute.For<ICurrentTenant>(), Substitute.For<IBillingProviderSettings>(), NullLogger<GetOwnerPlansHandler>.Instance);
+        _db, Substitute.For<ICurrentTenant>(), Substitute.For<IBillingProviderSettings>(), LaunchOfferTestData.Off,
+        new FixedTimeProvider(PokCheckoutTestData.Now), NullLogger<GetOwnerPlansHandler>.Instance);
 
     [Fact]
     public void TheOwnerShape_HasNoSubscriberCount_AndItsPricesHaveNoStripeId()
     {
         typeof(OwnerPlanResponse).GetProperties().Select(p => p.Name).Should().NotContain("SubscriberCount");
         typeof(OwnerPlanPriceResponse).GetProperties().Select(p => p.Name).Should().NotContain("StripePriceId");
+    }
+
+    [Fact]
+    public async Task TheSmsAllowance_IsListed()
+    {
+        Plan plan = new() { Id = Guid.NewGuid(), Name = "Studio", YearlyDiscountPercent = 0, MaxSmsPerMonth = 120 };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<OwnerPlanResponse> result = await CreateSut().Handle(new GetOwnerPlansQuery(), default);
+
+        result.Single().MaxSmsPerMonth.Should().Be(120);
     }
 
     [Fact]

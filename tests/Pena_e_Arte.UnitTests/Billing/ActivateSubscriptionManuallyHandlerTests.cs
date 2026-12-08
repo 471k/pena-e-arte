@@ -63,6 +63,37 @@ public class ActivateSubscriptionManuallyHandlerTests
     }
 
     [Fact]
+    public async Task Handle_CashRowCancelledAtPeriodEnd_ReactivationClearsTheCancel_AndAnyPendingChange()
+    {
+        // W5: the owner cancelled (kept to the period end), then paid again and the admin re-activated.
+        Guid planId = await SeedPlan(monthlyPrice: 59m);
+        await SeedStudio(new Subscription
+        {
+            PlanId = planId,
+            Status = SubscriptionStatus.Active,
+            BillingInterval = BillingInterval.Monthly,
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
+            GracePeriodEnd = DateTime.UtcNow.AddDays(-13),
+            CancelAtPeriodEnd = true,
+            PendingPlanId = Guid.NewGuid(),
+            PendingBillingInterval = BillingInterval.Monthly,
+            BilledUnitAmount = 59m,
+            BilledQuantity = 1,
+            BilledCurrency = "eur",
+        });
+
+        SubscriptionResponse result = await CreateSut()
+            .Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null), default);
+
+        result.CancelAtPeriodEnd.Should().BeFalse();
+        Subscription stored = _db.Subscriptions.Single(s => s.StudioId == _studioId);
+        stored.CancelAtPeriodEnd.Should().BeFalse();
+        stored.PendingPlanId.Should().BeNull();
+        stored.PendingBillingInterval.Should().BeNull();
+        stored.CurrentPeriodEnd.Should().BeCloseTo(DateTime.UtcNow.AddMonths(1), TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
     public async Task Handle_ExistingSubscription_RefreshesSnapshotFromMonthlyPrice()
     {
         Guid oldPlanId = await SeedPlan(monthlyPrice: 29m);

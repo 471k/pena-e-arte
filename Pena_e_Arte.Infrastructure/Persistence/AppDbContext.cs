@@ -49,6 +49,7 @@ public class AppDbContext(
     public DbSet<ConsentTemplate> ConsentTemplates => Set<ConsentTemplate>();
     public DbSet<NotificationLog> NotificationLogs => Set<NotificationLog>();
     public DbSet<StudioNotificationPreference> StudioNotificationPreferences => Set<StudioNotificationPreference>();
+    public DbSet<OwnerMonthlyReport> OwnerMonthlyReports => Set<OwnerMonthlyReport>();
     public DbSet<ClientNotificationPreference> ClientNotificationPreferences => Set<ClientNotificationPreference>();
     public DbSet<ManualReminder> ManualReminders => Set<ManualReminder>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
@@ -75,6 +76,8 @@ public class AppDbContext(
     public DbSet<SubscriptionRevenueEvent> SubscriptionRevenueEvents => Set<SubscriptionRevenueEvent>();
     public DbSet<PokSubscriptionPlan> PokSubscriptionPlans => Set<PokSubscriptionPlan>();
     public DbSet<PokSubscriptionEvent> PokSubscriptionEvents => Set<PokSubscriptionEvent>();
+    public DbSet<PokUpgrade> PokUpgrades => Set<PokUpgrade>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();
 
@@ -225,6 +228,42 @@ public class AppDbContext(
         configurationBuilder.Properties<DateTime?>().HaveConversion<UtcNullableDateTimeConverter>();
     }
 
+    // PB8: every save goes through the revenue ledger's write-once rule (see RevenueLedgerIdempotency). It lives here,
+    // not in an interceptor, because an interceptor cannot save again after a refused row and is missing from every
+    // context built by hand. It costs nothing unless the unit of work holds a new ledger row.
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        await RevenueLedgerIdempotency.PrepareAsync(this, cancellationToken);
+
+        while (true)
+        {
+            try
+            {
+                return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            }
+            catch (DbUpdateException refused) when (RevenueLedgerIdempotency.DropRefusedRow(this, refused))
+            {
+                // One row fewer each time round, so this ends.
+            }
+        }
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        RevenueLedgerIdempotency.Prepare(this);
+
+        while (true)
+        {
+            try
+            {
+                return base.SaveChanges(acceptAllChangesOnSuccess);
+            }
+            catch (DbUpdateException refused) when (RevenueLedgerIdempotency.DropRefusedRow(this, refused))
+            {
+            }
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -261,6 +300,7 @@ public class AppDbContext(
         builder.Entity<BookingIntake>().HasQueryFilter(i => i.StudioId == tenant.StudioId && i.DeletedAt == null);
         builder.Entity<ConsentForm>().HasQueryFilter(c => c.StudioId == tenant.StudioId && c.DeletedAt == null);
         builder.Entity<NotificationLog>().HasQueryFilter(n => n.StudioId == tenant.StudioId && n.DeletedAt == null);
+        builder.Entity<OwnerMonthlyReport>().HasQueryFilter(r => r.StudioId == tenant.StudioId && r.DeletedAt == null);
         builder.Entity<ManualReminder>().HasQueryFilter(m => m.StudioId == tenant.StudioId && m.DeletedAt == null);
         builder.Entity<HelpSearchLog>().HasQueryFilter(h => h.StudioId == tenant.StudioId && h.DeletedAt == null);
         builder.Entity<StudioNotificationPreference>().HasQueryFilter(p => p.StudioId == tenant.StudioId && p.DeletedAt == null);

@@ -1,0 +1,72 @@
+import type { PublicPlanResponse } from "../../publicApi";
+import { formatCurrency } from "@/shared/utils/formatCurrency";
+import { breakableAtCurrency } from "./priceText";
+import { monthlyEquivalent, offerPriceFor, priceFor, type BillingPeriod } from "./pricingPlans";
+import { MONTHLY_ONLY, PER_MONTH, PER_MONTH_BILLED_YEARLY, PRICE_NOW, PRICE_WAS, yearlyTotal } from "../../pricingCopy";
+
+interface PlanPriceProps {
+  plan: PublicPlanResponse;
+  period: BillingPeriod;
+  /** The page's clock (ms), shared with the strip and the badge. */
+  now: number;
+}
+
+// A paid plan's price for the selected period. Monthly: the monthly price. Annual: the yearly price as a monthly
+// figure ("/mo, billed yearly") with the yearly total always on the line below. A plan with no yearly price
+// shows its monthly price on Annual too, and says so.
+//
+// Launch offer (LP2 §4): only when the API sent an offer that has not ended and that has the interval shown. Then
+// the standard amount is struck (<s>, with visually hidden "was" / "now" so it is not read out without context)
+// and the shown amount is offer.prices' own, never derived from percentOff. Otherwise plain prices.
+export function PlanPrice({ plan, period, now }: PlanPriceProps) {
+  const monthly = priceFor(plan, "Monthly");
+  const yearly = priceFor(plan, "Yearly");
+  const money = (amount: number): string => formatCurrency(amount, plan.currency);
+
+  if (period === "Yearly" && yearly) {
+    const offerYearly = offerPriceFor(plan, "Yearly", now);
+    const charged = offerYearly ?? yearly.price;
+    return (
+      <div className="mt-3">
+        <p className="text-3xl font-semibold tracking-tight max-[359px]:text-2xl">
+          {offerYearly !== null && <span className="sr-only">{PRICE_NOW} </span>}
+          {breakableAtCurrency(money(monthlyEquivalent(charged)))}
+          <span className="text-sm font-normal text-muted-foreground"> {PER_MONTH_BILLED_YEARLY}</span>
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {offerYearly !== null && (
+            <>
+              <s>
+                <span className="sr-only">{PRICE_WAS} </span>
+                {yearlyTotal(money(yearly.price))}
+              </s>{" "}
+              <span className="sr-only">{PRICE_NOW} </span>
+            </>
+          )}
+          {yearlyTotal(money(charged))}
+        </p>
+      </div>
+    );
+  }
+
+  if (!monthly) return null;
+  const offerMonthly = period === "Monthly" ? offerPriceFor(plan, "Monthly", now) : null;
+  return (
+    <div className="mt-3">
+      {offerMonthly !== null && (
+        <p className="text-sm text-muted-foreground">
+          <s>
+            <span className="sr-only">{PRICE_WAS} </span>
+            {money(monthly.price)}
+          </s>
+        </p>
+      )}
+      <p className="text-3xl font-semibold tracking-tight max-[359px]:text-2xl">
+        {offerMonthly !== null && <span className="sr-only">{PRICE_NOW} </span>}
+        {breakableAtCurrency(money(offerMonthly ?? monthly.price))}
+        <span className="text-sm font-normal text-muted-foreground"> {PER_MONTH}</span>
+      </p>
+      {period === "Yearly" && <p className="mt-1 text-sm text-muted-foreground">{MONTHLY_ONLY}</p>}
+    </div>
+  );
+}

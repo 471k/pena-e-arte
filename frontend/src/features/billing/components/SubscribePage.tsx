@@ -18,6 +18,8 @@ import { priceFor, purchasablePriceFor, type OwnerPlanResponse, type OwnerPlanPr
 import { yearlySavingLabel, yearlySavingPercentFloor } from "../utils/yearlySavingLabel";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { clearPokCardUpdateFlag } from "../pokCardUpdate";
+import { cardOffer, offerLastDayShort, type CardOffer } from "../utils/launchOffer";
+import { launchOfferLine, WAS_PRICE_LABEL } from "../billingCopy";
 
 // W1 S2: in Pok mode a paid card shows the POK price in the studio's own currency (ALL or EUR), shaped like a plan
 // price so PlanCard renders it unchanged. Free keeps its own (zero) price: it's activated without a checkout.
@@ -53,6 +55,7 @@ function PlanCard({
   deferredUntilLabel,
   currency,
   monthlyReference,
+  offer = null,
 }: {
   plan:                OwnerPlanResponse;
   price:               OwnerPlanPriceResponse | undefined;
@@ -65,6 +68,8 @@ function PlanCard({
   currency?:           string;
   /** The monthly price the yearly saving is measured against, in the same currency as the price. */
   monthlyReference?:   number | null;
+  /** W1 S5a: the launch offer on this card (price already carries its amount); the standard price is struck through. */
+  offer?:              CardOffer | null;
 }) {
   const unavailable = price === undefined;
   const isYearly    = price?.interval === "Yearly";
@@ -108,7 +113,17 @@ function PlanCard({
           {unavailable ? null : price.price === 0 ? (
             <p className="font-semibold text-success-text dark:text-green-400">Free</p>
           ) : (
-            <p className="font-semibold">{formatCurrency(price.price, shownCurrency)}<span className="text-xs font-normal text-muted-foreground">/{isYearly ? "yr" : "mo"}</span></p>
+            <>
+              {offer && (
+                <p className="text-xs text-muted-foreground">
+                  <s><span className="sr-only">{WAS_PRICE_LABEL} </span>{formatCurrency(offer.standardAmount, shownCurrency)}</s>
+                </p>
+              )}
+              <p className="font-semibold">{formatCurrency(price.price, shownCurrency)}<span className="text-xs font-normal text-muted-foreground">/{isYearly ? "yr" : "mo"}</span></p>
+            </>
+          )}
+          {!unavailable && offer && (
+            <p className="text-xs font-medium">{launchOfferLine(offerLastDayShort(offer.endsAtUtc))}</p>
           )}
           {!unavailable && isYearly && price.price > 0 && (
             <p className="text-xs text-success-text dark:text-green-400">
@@ -179,10 +194,20 @@ export function SubscribePage() {
   // highest floored percent; no purchasable Yearly price anywhere hides the badge.
   // In Pok mode a paid plan's prices are its POK prices (studio currency); Stripe-billed studios keep theirs.
   const usePokPrices = isPok && !isCardBilled;
-  const cardPrice = (p: OwnerPlanResponse, cycle: "Monthly" | "Yearly"): OwnerPlanPriceResponse | undefined =>
-    usePokPrices && !isFreePlan(p) ? pokCardPrice(p, cycle) : purchasableCardPrice(p, cycle);
+  // W1 S5a: while the launch offer runs, a POK card shows the offer amount (the row checkout then sells), the standard
+  // price struck through. The time is read once per visit: an offer that ends while the page is open is still refused
+  // by checkout's own clock, which then sells the standard plan.
+  const [nowMs] = useState<number>(() => Date.now());
+  const offerFor = (p: OwnerPlanResponse, cycle: "Monthly" | "Yearly"): CardOffer | null =>
+    usePokPrices && !isFreePlan(p) ? cardOffer(p, cycle, nowMs) : null;
+  const cardPrice = (p: OwnerPlanResponse, cycle: "Monthly" | "Yearly"): OwnerPlanPriceResponse | undefined => {
+    const base = usePokPrices && !isFreePlan(p) ? pokCardPrice(p, cycle) : purchasableCardPrice(p, cycle);
+    const offer = offerFor(p, cycle);
+    return base && offer ? { ...base, price: offer.amount } : base;
+  };
+  // The yearly saving compares like with like: the offer's yearly against the offer's monthly.
   const monthlyReferenceFor = (p: OwnerPlanResponse): number | null =>
-    usePokPrices && !isFreePlan(p) ? pokCardPrice(p, "Monthly")?.price ?? null : priceFor(p, "Monthly")?.price ?? null;
+    usePokPrices && !isFreePlan(p) ? cardPrice(p, "Monthly")?.price ?? null : priceFor(p, "Monthly")?.price ?? null;
 
   const yearlyLabels = plans
     .map((p) => {
@@ -444,6 +469,7 @@ export function SubscribePage() {
                 deferredUntilLabel={deferredUntilLabel}
                 currency={usePokPrices && !isFreePlan(plan) && pokCurrency ? pokCurrency : undefined}
                 monthlyReference={monthlyReferenceFor(plan)}
+                offer={offerFor(plan, billingCycle)}
               />
             ))}
           </div>
