@@ -132,4 +132,27 @@ public class GetRevenueRetentionHandlerTests
 
         result.PeriodStart.Should().Be(MonthStart(1));
     }
+
+    [Fact]
+    public async Task Handle_LekSubscriptionsZeroAmountRows_ChangeNeitherRate()
+    {
+        // B9: retention stays euro-only. A lek subscription's ledger rows carry 0 before and 0 after, so its churn
+        // must not read as lost euro revenue, nor may it join the cohort the rates are measured against.
+        Guid contracts = Guid.NewGuid();
+        Add(contracts, RevenueEventType.New, MonthStart(3), 0m, 100m);
+        Add(contracts, RevenueEventType.Contraction, MonthStart(1), 100m, 80m);
+        await _db.SaveChangesAsync();
+        RevenueRetentionResponse before = await CreateSut().Handle(new GetRevenueRetentionQuery(), default);
+
+        Guid lekSubscription = Guid.NewGuid();
+        Add(lekSubscription, RevenueEventType.Expansion, MonthStart(3).AddDays(1), 0m, 0m);
+        Add(lekSubscription, RevenueEventType.Churn, MonthStart(1).AddDays(1), 0m, 0m);
+        await _db.SaveChangesAsync();
+        RevenueRetentionResponse after = await CreateSut().Handle(new GetRevenueRetentionQuery(), default);
+
+        before.StartMrr.Should().Be(100m);
+        before.GrossRevenueRetention.Should().Be(0.8);
+        before.NetRevenueRetention.Should().Be(0.8);
+        after.Should().Be(before);
+    }
 }

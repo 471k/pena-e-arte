@@ -1,8 +1,10 @@
 using FluentAssertions;
+using NSubstitute;
 using Pena_e_Arte.Application.Platform.Queries;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.UnitTests.ConsentForms;
 using Pena_e_Arte.UnitTests.Helpers;
 
@@ -13,7 +15,10 @@ public class GetPlatformStatsHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly CapturingLogger<GetPlatformStatsHandler> _logger = new();
 
-    private GetPlatformStatsHandler CreateSut() => new(_db, _logger);
+    // No rate stored unless a test says otherwise (B9): the substitute answers null.
+    private readonly IExchangeRateProvider _rates = Substitute.For<IExchangeRateProvider>();
+
+    private GetPlatformStatsHandler CreateSut() => new(_db, _rates, _logger);
 
     [Fact]
     public async Task Handle_NoData_ReturnsZeroStats()
@@ -555,6 +560,232 @@ public class GetPlatformStatsHandlerTests
         PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
 
         result.RefundsThisMonth.Should().Be(200m);
+    }
+
+    // ── B9 (8 Dec 2026): MRR in lek ──────────────────────────────────────
+
+    private static DateTime MonthStart(int monthsAgo)
+    {
+        DateTime now = DateTime.UtcNow;
+        return new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-monthsAgo);
+    }
+
+    private void StoreRate(decimal lekPerEuro, DateOnly rateDate, bool isStale = false) =>
+        _rates.GetLatestAsync("EUR", "ALL", Arg.Any<CancellationToken>())
+            .Returns(new ExchangeRateSnapshot(lekPerEuro, rateDate, "BoA-Fix", isStale));
+
+    /// <summary>A paid subscription billed <paramref name="billed"/> in <paramref name="currency"/>, billing since
+    /// <paramref name="since"/> (the studio's trial ended long before).</summary>
+    private async Task<Subscription> SeedBilledAsync(
+        string currency, BillingInterval interval, decimal billed, DateTime since,
+        SubscriptionStatus status = SubscriptionStatus.Active, bool studioIsActive = true, bool cancelAtPeriodEnd = false)
+    {
+        Studio studio = SeedStudio(isActive: studioIsActive, trialExpiresAt: MonthStart(12));
+        Plan plan = new() { Name = $"Plan-{Guid.NewGuid():N}"[..12] };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 29m });
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Yearly, Price = 290m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        Subscription subscription = new()
+        {
+            StudioId = studio.Id,
+            PlanId = plan.Id,
+            BillingInterval = interval,
+            Status = status,
+            CancelAtPeriodEnd = cancelAtPeriodEnd,
+            BilledUnitAmount = billed,
+            BilledQuantity = 1,
+            BilledCurrency = currency,
+            CreatedAt = since,
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(20),
+        };
+        _db.Subscriptions.Add(subscription);
+        await _db.SaveChangesAsync();
+        return subscription;
+    }
+
+    [Fact]
+    public async Task Handle_LekMonthlyAndYearly_AreReportedInLek_AndTheEuroFiguresAreUnchanged()
+    {
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 29m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+        PlatformStatsResponse euroOnly = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        await SeedBilledAsync("all", BillingInterval.Monthly, 2_000m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Yearly, 30_000m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.Lek.Should().NotBeNull();
+        result.Lek!.Mrr.Should().Be(2_000m + 2_500m, "a yearly lek plan counts a twelfth of 30,000");
+        result.Lek.PayingStudios.Should().Be(2);
+        result.Lek.MrrGrowthPercent.Should().Be(0.0, "both were billing at the end of last month too");
+
+        // The euro subscription reads exactly as it did before any lek subscription existed.
+        result.Mrr.Should().Be(29m).And.Be(euroOnly.Mrr);
+        result.PayingStudios.Should().Be(1).And.Be(euroOnly.PayingStudios);
+        result.MrrGrowthPercent.Should().Be(euroOnly.MrrGrowthPercent);
+        result.AtRiskMrr.Should().Be(0m);
+        result.ScheduledChurnMrr.Should().Be(0m);
+        result.PausedMrr.Should().Be(0m);
+        result.UncountedCurrencySubscriptions.Should().Be(0);
+
+        euroOnly.Lek.Should().Be(new LekRevenueResponse(0m, null, 0, 0m, 0m, 0m));
+    }
+
+    [Fact]
+    public async Task Handle_LekAtRisk_ScheduledChurn_AndPaused_FollowTheEuroRules_InLek()
+    {
+        await SeedBilledAsync("all", BillingInterval.Monthly, 2_000m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Monthly, 3_500m, MonthStart(3), cancelAtPeriodEnd: true);
+        await SeedBilledAsync("all", BillingInterval.Monthly, 5_000m, MonthStart(3), status: SubscriptionStatus.PastDue);
+        await SeedBilledAsync("all", BillingInterval.Monthly, 9_000m, MonthStart(3), studioIsActive: false);
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        // A plan set to cancel at period end still counts until it ends; past due and suspended do not.
+        result.Lek!.Mrr.Should().Be(5_500m);
+        result.Lek.ScheduledChurnMrr.Should().Be(3_500m);
+        result.Lek.AtRiskMrr.Should().Be(5_000m);
+        result.Lek.PausedMrr.Should().Be(9_000m);
+        result.Lek.PayingStudios.Should().Be(2);
+        // And none of it leaked into a euro figure.
+        result.Mrr.Should().Be(0m);
+        result.ScheduledChurnMrr.Should().Be(0m);
+        result.AtRiskMrr.Should().Be(0m);
+        result.PausedMrr.Should().Be(0m);
+        result.PayingStudios.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_LaunchOfferSubscriber_CountsTheBilledAmount_NotAListPrice()
+    {
+        // The plan's list prices are 29 / 290 (euros); POK bills this subscriber the offer price in lek.
+        await SeedBilledAsync("all", BillingInterval.Monthly, 1_450m, MonthStart(1));
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.Lek!.Mrr.Should().Be(1_450m);
+        result.Mrr.Should().Be(0m);
+    }
+
+    [Fact]
+    public async Task Handle_FreePlanRows_CountNothingInEitherCurrency()
+    {
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 0m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Monthly, 0m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.Mrr.Should().Be(0m);
+        result.PayingStudios.Should().Be(0);
+        result.Lek!.Mrr.Should().Be(0m);
+        result.Lek.PayingStudios.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_EuroTotal_ConvertsLekAtTheStoredRate_AndCarriesTheRateAndItsDate()
+    {
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 29m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Monthly, 2_000m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Yearly, 30_000m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+        StoreRate(96.5m, new DateOnly(2026, 12, 7));
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        // 4,500 lek / 96.5 = 46.632..., rounded once to 46.63; plus the 29 euros.
+        result.EuroTotal.Should().Be(new EuroTotalRevenueResponse(
+            Mrr: 75.63m,
+            MrrGrowthPercent: 0.0,
+            PayingStudios: 3,
+            Rate: 96.5m,
+            RateDate: "2026-12-07",
+            RateSource: "BoA-Fix",
+            RateIsStale: false));
+        // The parts stay what they were: the total is a third figure, not a rewrite of either.
+        result.Mrr.Should().Be(29m);
+        result.Lek!.Mrr.Should().Be(4_500m);
+    }
+
+    [Fact]
+    public async Task Handle_NoStoredRate_GivesNoEuroTotal_AndStillReportsBothCurrencies()
+    {
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 29m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Monthly, 2_000m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.EuroTotal.Should().BeNull("no rate is stored, and a total is never worked out with 0 or a guess");
+        result.Mrr.Should().Be(29m);
+        result.Lek!.Mrr.Should().Be(2_000m);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-96.5)]
+    public async Task Handle_RateThatCannotDivide_GivesNoEuroTotal(double storedRate)
+    {
+        await SeedBilledAsync("all", BillingInterval.Monthly, 2_000m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+        StoreRate((decimal)storedRate, new DateOnly(2026, 12, 7));
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.EuroTotal.Should().BeNull();
+        result.Lek!.Mrr.Should().Be(2_000m);
+    }
+
+    [Fact]
+    public async Task Handle_StaleRate_StillConverts_AndSaysTheRateIsStale()
+    {
+        await SeedBilledAsync("all", BillingInterval.Monthly, 2_000m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+        StoreRate(100m, new DateOnly(2026, 11, 20), isStale: true);
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.EuroTotal!.Mrr.Should().Be(20m);
+        result.EuroTotal.RateIsStale.Should().BeTrue();
+        result.EuroTotal.RateDate.Should().Be("2026-11-20");
+    }
+
+    [Fact]
+    public async Task Handle_EuroTotalGrowth_ComparesBothMonthsAtTheSameRate()
+    {
+        // Last month: 50 euros. Now: the same 50 euros plus 5,000 lek that started this month.
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 50m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Monthly, 5_000m, MonthStart(0));
+        _db.ChangeTracker.Clear();
+        StoreRate(100m, new DateOnly(2026, 12, 7));
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.EuroTotal!.Mrr.Should().Be(100m);
+        result.EuroTotal.MrrGrowthPercent.Should().Be(100.0, "50 euros became 100 at one rate");
+        result.MrrGrowthPercent.Should().Be(0.0, "the euro subscriptions alone did not change");
+        result.Lek!.MrrGrowthPercent.Should().BeNull("there was no lek MRR last month");
+    }
+
+    [Fact]
+    public async Task Handle_SubscriptionInAnotherCurrency_IsInNoFigure_AndIsCountedAsUncounted()
+    {
+        await SeedBilledAsync("usd", BillingInterval.Monthly, 40m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Monthly, 2_000m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+        StoreRate(100m, new DateOnly(2026, 12, 7));
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.UncountedCurrencySubscriptions.Should().Be(1, "the dollar one; lek is counted now");
+        result.Mrr.Should().Be(0m);
+        result.Lek!.Mrr.Should().Be(2_000m);
+        result.EuroTotal!.Mrr.Should().Be(20m);
     }
 
     private Studio SeedStudio(bool isActive, DateTime? trialExpiresAt = null)
