@@ -143,9 +143,46 @@ jobs:
             VITE_PUBLIC_URL=https://staging.tattooos.co
             APP_COMMIT_SHA=${{ env.SHA }}
 
+  # Deploy only main's newest commit (8 Dec 2026). A CD run deploys the commit of the CI run that started it
+  # (workflow_run.head_sha), and nothing used to compare that commit with main. A CI run on an OLDER commit that
+  # finishes late (a re-run, or a run stuck in GitHub's queue: run 47899924998 after the incident of 7 Dec 2026)
+  # would therefore have put an older build, and older configuration, back into production. This job reads main's
+  # current tip right before the deploy (after the image build, so the check is as late as it can be) and the two
+  # deploy jobs below run only when the tip is this run's commit. When it is not, the run still ends green with a
+  # notice: the newer commit's own CI run deploys it. If the tip cannot be read, the job fails and nothing deploys.
+  # Not covered, by design of GitHub: re-running an old *CD* run uses that run's own copy of this file.
+  newest-commit-check:
+    name: Is this main's newest commit?
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      newest: ${{ steps.check.outputs.newest }}
+    steps:
+      - name: Compare this run's commit with main's tip
+        id: check
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TIP=$(git ls-remote "$REPO_URL" refs/heads/main | cut -f1)
+          if [ -z "$TIP" ]; then
+            echo "::error::Could not read main's newest commit, so nothing is deployed. Re-run this job."
+            exit 1
+          fi
+          if [ "$TIP" = "$RUN_SHA" ]; then
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+            echo "Deploying $RUN_SHA: it is main's newest commit."
+          else
+            echo "newest=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Not deploying $RUN_SHA: main's newest commit is $TIP, and that commit's own CI run deploys it."
+          fi
+
   deploy:
     name: Deploy to K3s
-    needs: build-and-push
+    needs: [build-and-push, newest-commit-check]
+    if: needs.newest-commit-check.outputs.newest == 'true'
     # Self-hosted, on the K3s node itself — see docs/infra/self-hosted-runner-setup.md.
     # Every prior run on ubuntu-latest failed identically at the first kubectl call
     # (`dial tcp 49.13.66.15:6443: i/o timeout`): the Hetzner firewall restricts 6443/tcp to the
@@ -362,16 +399,20 @@ jobs:
 
   deploy-staging:
     name: Deploy to K3s (staging)
-    needs: [deploy, build-and-push-frontend-staging]
+    needs: [deploy, build-and-push-frontend-staging, newest-commit-check]
     # `needs: [deploy, ...]` alone would skip this job on manual dispatch, since `deploy`
     # never runs outside the workflow_run path (its result is "skipped", not "success") — so
     # this explicitly allows deploy/skipped through, but never deploy/failure. On the normal
     # push-to-main flow this still means staging only lands after production's migration Job
     # and rollout succeed (§2.5) — a real production deploy failure blocks staging too.
+    # The last condition (8 Dec 2026): on the automatic path, staging follows the same "main's newest commit only"
+    # rule as production. Without it, an old commit that production refuses would still be "deploy: skipped" here and
+    # roll staging back. A manual dispatch is not a workflow_run, has no check result and always passes.
     if: |
       always() &&
       needs.build-and-push-frontend-staging.result == 'success' &&
-      (needs.deploy.result == 'success' || needs.deploy.result == 'skipped')
+      (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') &&
+      (github.event_name == 'workflow_dispatch' || needs.newest-commit-check.outputs.newest == 'true')
     # Separate concurrency group from cd-production — a staging-only manual redeploy must
     # never queue behind, or get cancelled by, a production deploy, and a staging deploy
     # failure/hang must never block a subsequent production deploy from running.
