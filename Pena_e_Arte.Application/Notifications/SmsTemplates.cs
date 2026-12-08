@@ -52,12 +52,14 @@ public static class SmsTemplates
     /// confirmed.</param>
     /// <param name="amountFormatted"><c>MoneyText.FormatWithReference</c>: "100.00 EUR", or
     /// "100.00 EUR (9,074 ALL)" for an Albanian EUR studio.</param>
+    /// <remarks>"your request", not "your appointment request": with the lek in brackets and a long date
+    /// the longer wording took 167 places, two segments.</remarks>
     public static string DepositCaptured(
         bool awaitingConfirmation, string clientFirstName, string amountFormatted, DateTime localDate)
     {
         string appointmentDate = localDate.ToString(LongDate, CultureInfo.InvariantCulture);
         return awaitingConfirmation
-            ? $"Hi {clientFirstName}, your deposit of {amountFormatted} for your appointment request " +
+            ? $"Hi {clientFirstName}, your deposit of {amountFormatted} for your request " +
               $"on {appointmentDate} has been received. The studio will confirm soon."
             : $"Hi {clientFirstName}, your deposit of {amountFormatted} " +
               $"for your appointment on {appointmentDate} has been received. See you soon!";
