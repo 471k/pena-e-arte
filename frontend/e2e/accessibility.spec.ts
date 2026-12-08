@@ -562,17 +562,21 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 
-  // FU8 (6 Dec 2026): /s/<slug> now carries the public accent scope too (PublicThemeScope), like the marketing pages;
-  // /login and the embed (it renders inside other sites) stay unscoped. The page palette is the unscoped one on all.
+  // FU8 (6 Dec 2026): /s/<slug> now carries the public accent scope too (PublicThemeScope), like the marketing pages.
+  // 7 Dec 2026: so do /login, /client-register, /payment-result and the guest booking page, whose raw violet classes
+  // became tokens (outside a scope the tokens are near-black, so their brand buttons would have turned black).
+  // The embed (it renders inside other sites) stays unscoped. The page palette is the unscoped one on all.
   test("public pages outside the four layouts keep the unscoped palette", async ({ page, context }) => {
     await mockApiFallback(page);
     // LP3: the studio pages get a real studio, so the checks below run on the real page, not on React Router's
     // error page (which the fallback's `[]` produced).
     await mockPublicStudio(page);
     const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
-    const accentScoped = ["/", "/features", "/pricing", "/faq", "/contact", "/s/tinta-alma"];
+    // /client-register, /payment-result and guest booking are checked in "Public pages inside PublicThemeScope" below:
+    // three more pages here ran this test past its 30 s (seen 7 Dec, light scheme).
+    const accentScoped = ["/login", "/", "/features", "/pricing", "/faq", "/contact", "/s/tinta-alma"];
     const studioPages = ["/s/tinta-alma", "/embed/tinta-alma"];
-    for (const path of ["/login", ...accentScoped, ...studioPages]) {
+    for (const path of [...accentScoped, ...studioPages]) {
       // LP3: /embed/tinta-alma gets a fresh page (a new page in the same context keeps the colour scheme). The loop's
       // flake: on that navigation the Vite dev server sometimes leaves the app unmounted. Seen 2 in 8 runs on
       // 5 Dec, with or without a fresh page: one navigation, dozens of route-module requests ERR_ABORTED, the load
@@ -639,7 +643,13 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
   };
   const body = (value: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
 
-  for (const path of ["/discover", "/s/tinta-alma", "/artist/rafaela-costa", "/no-such-page"]) {
+  // 7 Dec 2026: sign-in, client sign-up, the payment return page and guest booking joined the scope when their raw
+  // violet classes became tokens (outside a scope the tokens are near-black: their brand buttons would have turned black).
+  const SCOPED_PAGES = [
+    "/discover", "/s/tinta-alma", "/artist/rafaela-costa", "/no-such-page",
+    "/login", "/client-register", "/payment-result", "/book?studio=tinta-alma",
+  ];
+  for (const path of SCOPED_PAGES) {
     test(`${path} is inside the public accent scope and has no contrast violations`, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
       await mockApiFallback(page);
@@ -648,9 +658,13 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       await page.route("**/api/v1/public/studios/tinta-alma/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
       await page.route("**/api/v1/public/artists/rafaela-costa", (route) => route.fulfill(body(ARTIST_FIXTURE)));
       await page.route("**/api/v1/public/artists/rafaela-costa/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
+      await page.route("**/api/v1/public/studios/*/booking/artists", (route) => route.fulfill(body([
+        { id: ARTIST_FIXTURE.artistId, firstName: "Rafaela", lastName: "Costa", specializations: ["fineline"], hourlyRate: 80, avatarUrl: null },
+      ])));
       await page.goto(path);
-      // Discover shows its h1 only to a signed-out visitor with no location yet, so wait for its tabs instead.
-      await expect(page.locator("h1, [role='tablist']").first()).toBeVisible();
+      // Discover's h1 is visually hidden once a location is known, so wait for its tabs instead.
+      // Sign-in and client sign-up have no h1 (their card title is not a heading), so wait for their form.
+      await expect(page.locator("h1, [role='tablist'], form").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expect(page.locator('[data-theme="public"]')).toHaveCount(1);
       await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(0);
@@ -659,4 +673,22 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       expect(results.violations, violationSummary(results.violations)).toEqual([]);
     });
   }
+
+  // Discover had no h1 once a location was known (every visitor after the first second, and every signed-in
+  // one). axe's "page-has-heading-one" is a best-practice rule outside the WCAG tags the other scans use, so it
+  // is asked for by name here, with the count asserted directly as well.
+  test("/discover has exactly one h1 once the location is known", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockApiFallback(page);
+    await mockHomeRows(page, 3);
+    await page.goto("/discover");
+    await expect(page.locator("[role='tablist']").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Discover tattoo artists and studios");
+    await waitForToastsToSettle(page);
+    const results = await new AxeBuilder({ page }).withRules(["page-has-heading-one"]).analyze();
+    expect(results.violations, violationSummary(results.violations)).toEqual([]);
+  });
 });

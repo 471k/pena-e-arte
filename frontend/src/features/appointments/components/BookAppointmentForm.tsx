@@ -19,6 +19,7 @@ import {
 import { useAppSelector }  from "@/app/hooks";
 import { useCurrentUser }  from "@/shared/hooks/useCurrentUser";
 import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
+import { UPLOAD_SIZE_HINT } from "@/shared/uploads/uploadLimits";
 import { useCategorizedImageUpload, ACCEPTED_IMAGE_TYPES } from "@/shared/hooks/useCategorizedImageUpload";
 import { useDebouncedSlotCheckArgs } from "@/shared/hooks/useDebouncedSlotCheckArgs";
 import { cn }              from "@/shared/utils/cn";
@@ -167,7 +168,7 @@ function ArtistAvatar({ artist }: { artist: ArtistResponse }) {
   return (
     <InitialsGlyph
       initials={initials}
-      className="h-6 w-6 rounded-full bg-violet-600/20 text-violet-800 dark:text-violet-300
+      className="h-6 w-6 rounded-full bg-primary/20 text-link
                  text-[9px] font-semibold flex items-center justify-center shrink-0"
     />
   );
@@ -790,7 +791,7 @@ export function BookAppointmentForm() {
         <p className="text-sm text-muted-foreground">
           You haven&apos;t joined a studio yet. Browse studios to book your first appointment.
         </p>
-        <Button asChild className="bg-violet-600 hover:bg-violet-700 text-white">
+        <Button asChild>
           <Link to="/discover">Browse studios</Link>
         </Button>
       </div>
@@ -1282,7 +1283,7 @@ export function BookAppointmentForm() {
         category={AppointmentAttachmentCategory.AreaPhoto}
         label="Area photo"
         purpose="So your artist can see the skin, the size and the placement before your session."
-        helperText={`Click to add a photo of the area — JPEG, PNG, or WebP (up to ${MAX_REFERENCE_IMAGES})`}
+        helperText={`Click to add a photo of the area — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_REFERENCE_IMAGES})`}
         required={false}
         max={MAX_REFERENCE_IMAGES}
         images={areaPhotos.images}
@@ -1296,7 +1297,7 @@ export function BookAppointmentForm() {
         category={AppointmentAttachmentCategory.Reference}
         label="Reference images"
         purpose="The style or idea you have in mind, so your artist can plan the design."
-        helperText={`Click to add photos — JPEG, PNG, or WebP (up to ${MAX_REFERENCE_IMAGES})`}
+        helperText={`Click to add photos — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_REFERENCE_IMAGES})`}
         required={false}
         max={MAX_REFERENCE_IMAGES}
         images={referenceImages.images}
@@ -1330,8 +1331,7 @@ export function BookAppointmentForm() {
       >
       <Button
         type="submit"
-        className="w-full bg-violet-600 hover:bg-violet-700 text-white font-medium
-                   disabled:bg-violet-600/50"
+        className="w-full font-medium"
         disabled={isLoading || slotStatus?.available === false || anyImageUploading}
       >
         {isLoading ? (

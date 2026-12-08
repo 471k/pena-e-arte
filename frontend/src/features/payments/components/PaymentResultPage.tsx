@@ -246,12 +246,12 @@ export function PaymentResultPage() {
           // that says whether someone was charged, rather than measured once (Desktop's 6c review, 22 Nov).
           <div className="flex flex-col flex-wrap page-sm:flex-row gap-2 justify-center pt-2">
             {view.signIn && (
-              <Button asChild className="bg-violet-600 hover:bg-violet-700 text-white">
+              <Button asChild>
                 <Link to={loginPathFor(location)}>Sign in</Link>
               </Button>
             )}
             {retry && (
-              <Button asChild className="bg-violet-600 hover:bg-violet-700 text-white">
+              <Button asChild>
                 <Link to={retry.to}>{retry.label}</Link>
               </Button>
             )}

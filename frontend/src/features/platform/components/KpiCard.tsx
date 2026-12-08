@@ -17,11 +17,13 @@ interface KpiCardProps {
   value:    string | number;
   icon:     React.ReactNode;
   subtitle?: string;
+  /** A standing caveat about the figure, on its own line under the subtitle. */
+  note?:    string;
   href?:    string;
   accent?:  KpiAccent;
 }
 
-export function KpiCard({ label, value, icon, subtitle, href, accent = "default" }: KpiCardProps) {
+export function KpiCard({ label, value, icon, subtitle, note, href, accent = "default" }: KpiCardProps) {
   const inner = (
     <Card className={href ? "hover:bg-muted/50 transition-colors" : ""}>
       <CardContent className="p-4 flex items-center justify-between gap-4">
@@ -30,6 +32,9 @@ export function KpiCard({ label, value, icon, subtitle, href, accent = "default"
           <p className="text-2xl font-semibold tracking-tight">{value}</p>
           {subtitle && (
             <p className="text-[10px] text-muted-foreground mt-0.5">{subtitle}</p>
+          )}
+          {note && (
+            <p className="text-[10px] text-muted-foreground mt-1">{note}</p>
           )}
         </div>
         <div className={ACCENT_ICON_COLOR[accent]}>{icon}</div>

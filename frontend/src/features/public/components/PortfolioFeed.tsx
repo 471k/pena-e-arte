@@ -14,9 +14,9 @@ import {
 import { useAppSelector } from "@/app/hooks";
 import { TATTOO_STYLE_OPTIONS } from "@/shared/constants/tattooStyles";
 import {
-  useGetPortfolioFeedQuery,
+  useGetPortfolioFeedPagesInfiniteQuery,
   type PortfolioImageResponse,
-  type PortfolioFeedArgs,
+  type PortfolioFeedPagesArgs,
 } from "../publicApi";
 import {
   useGetSavedImageIdsQuery,
@@ -472,7 +472,6 @@ function MasonryGrid({ images, onOpen, savedIds, onToggleSave, token }: MasonryG
 export function PortfolioFeed({
   lat, lng, radiusKm, nearOnly, keyword, locationSource, locationLabel, initialStyle, onStyleChange,
 }: PortfolioFeedProps) {
-  const [page,          setPage]         = useState(1);
   const [activeStyle,   setActiveStyle]  = useState<string>(() => (isKnownStyle(initialStyle) ? initialStyle : ""));
   const [activeCategory, setActiveCategory] = useState("");
   // The open image is remembered by its ID, never by its position (PB7). A position is only right while the list
@@ -480,23 +479,15 @@ export function PortfolioFeed({
   // same number pointing at a different tattoo. By ID the lightbox follows its image wherever it moves, and closes
   // when the image is no longer in the list.
   const [lightboxImageId, setLightboxImageId] = useState<string | null>(null);
-  const [allImages,     setAllImages]    = useState<PortfolioImageResponse[]>([]);
 
   const token  = useAppSelector((s) => s.auth.token);
   const userId = useAppSelector((s) => s.auth.user?.id);
 
-  const lightboxIndex = lightboxImageId === null ? -1 : allImages.findIndex((i) => i.imageId === lightboxImageId);
-  // Gone from the list: forget it, so the lightbox can't open again by itself if the image comes back later.
-  // (Adjusting state while rendering is React's own pattern for this; an effect would paint the stale state first.)
-  if (lightboxImageId !== null && lightboxIndex < 0) setLightboxImageId(null);
-
   // Effective values actually sent to the backend — distinct from the raw nearOnly/lat/lng
-  // props because of the `nearOnly &&` short-circuit below. Effects must key off these, not
+  // props because of the `nearOnly &&` short-circuit below. The feed is keyed by these, not by
   // the raw props: e.g. nearOnly flipping true→false while lat is still null (geolocation
-  // still resolving) produces the *same* effective args both before and after, so RTK Query
-  // reuses its cached response and issues no new request — a reset effect keyed on the raw
-  // props would still fire, clear allImages, and then never get it refilled since `images`
-  // never changes reference to re-trigger the accumulate effect below.
+  // still resolving) produces the *same* effective args both before and after, so it is the
+  // same feed and nothing is fetched or cleared.
   // A keyword search is global by default — it must NOT silently inherit
   // whatever ambient location DiscoverPage currently has (geolocation result
   // or the Tirana fallback). It only becomes location-scoped when the visitor
@@ -511,17 +502,33 @@ export function PortfolioFeed({
   const effectiveLng      = useLocationScope && lng != null ? lng : undefined;
   const effectiveRadiusKm = useLocationScope ? radiusKm : 50;
 
-  const feedArgs: PortfolioFeedArgs = {
+  const feedArgs: PortfolioFeedPagesArgs = {
     lat:      effectiveLat,
     lng:      effectiveLng,
     radiusKm: effectiveRadiusKm,
-    page,
     style:    activeStyle || undefined,
     category: activeCategory || undefined,
     search:   keyword.trim() || undefined,
   };
 
-  const { data: images, isLoading, isFetching, isError } = useGetPortfolioFeedQuery(feedArgs);
+  // Every loaded page of THIS feed (these args), kept by RTK Query in one cache entry. `currentData`, not `data`:
+  // `data` would go on showing the previous filter's tattoos while the new filter loads. A refetch of the same
+  // feed (after a rating) keeps `currentData` and swaps it in place, so the list doesn't blink and the page
+  // doesn't jump.
+  const { currentData, isFetching, isError, hasNextPage, fetchNextPage, refetch } =
+    useGetPortfolioFeedPagesInfiniteQuery(feedArgs);
+
+  // One list from the pages. By ID, first one wins: if a tattoo is uploaded between two page fetches, everything
+  // shifts down one place and the last tattoo of a page comes back as the first of the next.
+  const allImages = useMemo(() => {
+    const seen = new Set<string>();
+    return (currentData?.pages.flat() ?? []).filter((image) => !seen.has(image.imageId) && seen.add(image.imageId));
+  }, [currentData]);
+
+  const lightboxIndex = lightboxImageId === null ? -1 : allImages.findIndex((i) => i.imageId === lightboxImageId);
+  // Gone from the list: forget it, so the lightbox can't open again by itself if the image comes back later.
+  // (Adjusting state while rendering is React's own pattern for this; an effect would paint the stale state first.)
+  if (lightboxImageId !== null && lightboxIndex < 0) setLightboxImageId(null);
 
   // Saved image IDs — only fetch when logged in
   const { data: savedIds = [] } = useGetSavedImageIdsQuery(undefined, { skip: !token });
@@ -530,31 +537,9 @@ export function PortfolioFeed({
 
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
 
-  // Accumulate pages (infinite scroll append).
-  // This useEffect accumulates API results into local state — it does NOT fetch.
-  // RTK Query does the fetching; this effect only merges pages into the list.
-  useEffect(() => {
-    if (images) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setAllImages((prev) => page === 1 ? images : [...prev, ...images]);
-    }
-  }, [images, page]);
-
-  // Reset when the *effective* query args change — must track what's actually sent to the
-  // backend (see comment above feedArgs), not the raw nearOnly/lat/lng props, or this can
-  // clear allImages without the accumulate effect above ever re-firing to refill it.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPage(1);
-    setAllImages([]);
-    setLightboxImageId(null);
-  }, [effectiveLat, effectiveLng, effectiveRadiusKm, keyword]);
-
+  // No list to clear when a filter changes: other args are another feed, which starts at page one by itself.
   function handleStyleChange(style: string) {
     setActiveStyle(style);
-    setPage(1);
-    setAllImages([]);
-    setLightboxImageId(null);
     onStyleChange?.(style);
   }
 
@@ -562,9 +547,6 @@ export function PortfolioFeed({
 
   function handleCategoryChange(category: string) {
     setActiveCategory(category);
-    setPage(1);
-    setAllImages([]);
-    setLightboxImageId(null);
   }
 
   function handleToggleSave(imageId: string, isSaved: boolean) {
@@ -573,7 +555,9 @@ export function PortfolioFeed({
     else void saveImage(imageId);
   }
 
-  if (isLoading && page === 1) return (
+  // Nothing loaded yet for this feed: the first visit, or a filter that was just changed. (Before 7 Dec 2026 a
+  // changed filter showed "nothing found" until its answer arrived.)
+  if (currentData === undefined && isFetching) return (
     <div className="space-y-4">
       <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
       <StyleChips activeStyle={activeStyle} onChange={handleStyleChange} />
@@ -606,7 +590,7 @@ export function PortfolioFeed({
           </div>
           <button
             type="button"
-            onClick={() => { setPage(1); setAllImages([]); }}
+            onClick={() => void refetch()}
             className="text-sm text-link hover:text-foreground underline
                        underline-offset-4 transition-colors"
           >
@@ -617,7 +601,7 @@ export function PortfolioFeed({
     );
   }
 
-  if (allImages.length === 0 && !isLoading) {
+  if (allImages.length === 0) {
     return (
       <div className="space-y-4">
         <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
@@ -676,7 +660,6 @@ export function PortfolioFeed({
     );
   }
 
-  const hasMore = (images?.length ?? 0) >= 24;
 
   return (
     <div className="space-y-4">
@@ -691,11 +674,11 @@ export function PortfolioFeed({
         token={token}
       />
 
-      {hasMore && (
+      {hasNextPage && (
         <div className="flex justify-center pt-2 pb-6">
           <Button
             variant="outline"
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => void fetchNextPage()}
             disabled={isFetching}
             aria-label={isFetching ? "Loading more images" : "Load more portfolio images"}
             className="min-w-[140px]"

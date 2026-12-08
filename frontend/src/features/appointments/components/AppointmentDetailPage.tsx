@@ -234,7 +234,7 @@ export function AppointmentDetailPage() {
                       value={
                         <Link
                           to={`/clients/${appt.clientId}`}
-                          className="text-violet-700 dark:text-violet-400 hover:underline"
+                          className="text-link hover:underline"
                         >
                           {appt.clientName}
                         </Link>
