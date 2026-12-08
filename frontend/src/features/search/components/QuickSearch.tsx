@@ -371,7 +371,6 @@ function Option({ id, item, seeAll = false, active, onPoint, onChoose }: OptionP
       id={id}
       role="option"
       aria-selected={active}
-      data-see-all={seeAll ? "" : undefined}
       // The pointer highlights; it must not take focus from the box (mousedown would).
       onMouseDown={(e) => e.preventDefault()}
       onMouseMove={onPoint}

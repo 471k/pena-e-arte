@@ -130,8 +130,13 @@ export function HelpMenu({
     }
     // The quick search's "See all N help articles" row: Help opens on its own search for the same text.
     function onOpenSearch(e: Event) {
+      const text = (e as CustomEvent<string>).detail;
+      // That text was typed into the staff search, where most of what is typed is a client's name, an email or
+      // a phone number. It is searched here but never sent to the Help search log: only what a person types
+      // into Help itself is recorded there.
+      loggedQueriesRef.current.add(text.trim().toLowerCase());
       setSelectedArticleId(null);
-      setQuery((e as CustomEvent<string>).detail);
+      setQuery(text);
       setOpen(true);
     }
     window.addEventListener("keydown", handler);

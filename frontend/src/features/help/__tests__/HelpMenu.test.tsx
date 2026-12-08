@@ -89,6 +89,30 @@ describe("HelpMenu", () => {
     expect(screen.queryByRole("tab", { name: "Guides" })).not.toBeInTheDocument();
   });
 
+  it("a text handed over by the quick search is searched but never sent to the Help search log", async () => {
+    // The staff search is where client names are typed. What is typed into Help itself is still logged.
+    const user = userEvent.setup();
+    const captured: unknown[] = [];
+    server.use(
+      http.post("http://localhost/api/v1/help/search-log", async ({ request }) => {
+        captured.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderMenu("owner" as Role);
+
+    act(() => openHelpSearch("Ana Kola"));
+    expect(await screen.findByDisplayValue("Ana Kola")).toBeInTheDocument();
+    // Longer than the log's 800 ms debounce.
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(captured).toEqual([]);
+
+    await user.clear(screen.getByLabelText(/search help/i));
+    await user.type(screen.getByLabelText(/search help/i), "deposit");
+    await waitFor(() => expect(captured).toHaveLength(1), { timeout: 3000 });
+    expect(captured[0]).toMatchObject({ query: "deposit" });
+  }, 10000);
+
   it("a search asked for while an article is open replaces the article", async () => {
     renderMenu("owner" as Role);
     act(() => openHelpArticle("staff-quick-search"));
