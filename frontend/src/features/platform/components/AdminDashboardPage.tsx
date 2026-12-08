@@ -24,7 +24,7 @@ import {
 import { MrrChart } from "./MrrChart";
 import { MrrMovementsChart } from "./MrrMovementsChart";
 import { KpiCard, KpiSkeleton } from "./KpiCard";
-import { MRR_EUR_ONLY_NOTE } from "../mrrNote";
+import { LEDGER_EURO_ONLY_NOTE, revenueCards } from "../mrrDisplay";
 import { ExtendTrialReview } from "./ExtendTrialReview";
 import { TRIAL_EXTENDABLE } from "./subscriptionKnowledge";
 import { ActionReceiptArea } from "./ActionReceipt";
@@ -168,15 +168,6 @@ function AtRiskRow({ sub, hasDuplicate }: AtRiskRowProps) {
   );
 }
 
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("en-GB", {
-    style:                 "currency",
-    currency:              "EUR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(amount);
-}
-
 /** "August 2026" for the month a retention rate covers; falls back to a generic label until loaded. */
 function retentionPeriodLabel(periodStart: string | undefined): string {
   if (!periodStart) return "last full month";
@@ -191,29 +182,6 @@ function formatPercent(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`;
 }
 
-function mrrSubtitle(
-  stats: {
-    mrrGrowthPercent: number | null;
-    scheduledChurnMrr: number;
-    discountsThisMonth: number;
-    refundsThisMonth: number;
-  } | undefined,
-): string | undefined {
-  if (!stats) return undefined;
-  const growth =
-    stats.mrrGrowthPercent === null
-      ? "No MRR last month"
-      : `${stats.mrrGrowthPercent >= 0 ? "+" : ""}${stats.mrrGrowthPercent.toFixed(1)}% vs last month`;
-  let subtitle = growth;
-  if (stats.scheduledChurnMrr > 0)
-    subtitle += ` · ${formatCurrency(stats.scheduledChurnMrr)} cancelling at period end`;
-  if (stats.discountsThisMonth > 0)
-    subtitle += ` · ${formatCurrency(stats.discountsThisMonth)} discounted this month`;
-  if (stats.refundsThisMonth > 0)
-    subtitle += ` · ${formatCurrency(stats.refundsThisMonth)} refunded this month`;
-  return subtitle;
-}
-
 export function AdminDashboardPage() {
   useDocumentMeta({ title: "Platform Overview — Platform Admin", canonical: "/platform" });
 
@@ -226,6 +194,9 @@ export function AdminDashboardPage() {
 
   const atRisk      = subscriptions?.filter((s) => AT_RISK_STATUSES.has(s.status)) ?? [];
   const atRiskNames = atRisk.map((s) => s.studioName);
+
+  // B9: what the revenue cards say now that plans are billed in euros and in lek (mrrDisplay.ts has the rules).
+  const revenue = revenueCards(stats);
 
   const newThisMonthCaveat =
     stats && stats.totalStudios > 0 && stats.newStudiosThisMonth === stats.totalStudios
@@ -261,21 +232,20 @@ export function AdminDashboardPage() {
               />
               <KpiCard
                 label="MRR"
-                value={formatCurrency(stats?.mrr ?? 0)}
+                value={revenue.mrr.value}
+                secondaryValue={revenue.mrr.secondaryValue}
                 icon={<TrendingUp className="h-6 w-6" />}
-                subtitle={mrrSubtitle(stats)}
-                note={MRR_EUR_ONLY_NOTE}
-                accent={stats?.mrrGrowthPercent != null && stats.mrrGrowthPercent > 0 ? "success" : "default"}
+                subtitle={revenue.mrr.subtitle}
+                note={revenue.mrr.note}
+                accent={revenue.mrrGrowthPercent != null && revenue.mrrGrowthPercent > 0 ? "success" : "default"}
               />
               <KpiCard
                 label="ARPA"
-                value={
-                  stats && stats.payingStudios > 0
-                    ? formatCurrency(stats.mrr / stats.payingStudios)
-                    : "—"
-                }
+                value={revenue.arpa.value}
+                secondaryValue={revenue.arpa.secondaryValue}
                 icon={<Users className="h-6 w-6" />}
-                subtitle="MRR ÷ paying studios"
+                subtitle={revenue.arpa.subtitle}
+                note={revenue.arpa.note}
                 accent="info"
               />
             </div>
@@ -302,11 +272,7 @@ export function AdminDashboardPage() {
                 label="Past Due"
                 value={stats?.pastDueStudios ?? 0}
                 icon={<AlertTriangle className="h-6 w-6" />}
-                subtitle={
-                  stats && stats.atRiskMrr > 0
-                    ? `${formatCurrency(stats.atRiskMrr)} MRR at risk`
-                    : "current"
-                }
+                subtitle={revenue.atRiskSubtitle ?? "current"}
                 href="/platform/subscriptions?status=PastDue"
                 accent="danger"
               />
@@ -339,11 +305,7 @@ export function AdminDashboardPage() {
                 label="Suspended"
                 value={stats?.suspendedStudios ?? 0}
                 icon={<Ban className="h-6 w-6" />}
-                subtitle={
-                  stats && stats.pausedMrr > 0
-                    ? `${formatCurrency(stats.pausedMrr)} MRR paused`
-                    : "deactivated by admin"
-                }
+                subtitle={revenue.pausedSubtitle ?? "deactivated by admin"}
                 href="/platform/studios"
                 accent={stats?.suspendedStudios ? "danger" : "default"}
               />
@@ -360,12 +322,14 @@ export function AdminDashboardPage() {
                     value={retention?.grossRevenueRetention == null ? "—" : formatPercent(retention.grossRevenueRetention)}
                     icon={<ShieldCheck className="h-6 w-6" />}
                     subtitle={`${retentionPeriodLabel(retention?.periodStart)} · excludes expansion`}
+                    note={LEDGER_EURO_ONLY_NOTE}
                   />
                   <KpiCard
                     label="Net Revenue Retention"
                     value={retention?.netRevenueRetention == null ? "—" : formatPercent(retention.netRevenueRetention)}
                     icon={<Percent className="h-6 w-6" />}
                     subtitle={`${retentionPeriodLabel(retention?.periodStart)} · incl. expansion`}
+                    note={LEDGER_EURO_ONLY_NOTE}
                     accent={retention?.netRevenueRetention != null && retention.netRevenueRetention >= 1 ? "success" : "default"}
                   />
                 </>
