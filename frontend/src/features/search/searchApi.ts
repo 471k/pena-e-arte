@@ -20,6 +20,11 @@ export interface QuickSearchAppointment {
 export interface QuickSearchResponse {
   clients: QuickSearchClient[];
   appointments: QuickSearchAppointment[];
+  /**
+   * How many clients match in all; `clients` holds the first five. Optional: during a deploy an API from before
+   * the count existed may still answer, and then there is no "See all" row.
+   */
+  clientTotal?: number;
 }
 
 /** PB4: GET /api/v1/search?q=, the studio's clients and upcoming appointments for the staff quick search. */

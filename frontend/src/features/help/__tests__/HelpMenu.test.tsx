@@ -12,7 +12,7 @@ import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { helpApi } from "../helpApi";
 import { onboardingApi } from "../onboardingApi";
 import { HelpMenu } from "../components/HelpMenu";
-import { openHelpArticle } from "../openHelpArticle";
+import { openHelpArticle, openHelpSearch } from "../openHelpArticle";
 import { act } from "@testing-library/react";
 import type { Role } from "@/shared/types/roles";
 
@@ -75,6 +75,29 @@ describe("HelpMenu", () => {
 
     expect(await screen.findByRole("tab", { name: "Guides" })).toBeInTheDocument();
     expect(screen.queryByText("Find a client, appointment or page with quick search")).not.toBeInTheDocument();
+  });
+
+  it("opens on a search when something outside asks (the quick search's See all help articles row)", async () => {
+    renderMenu("owner" as Role);
+    expect(screen.queryByRole("heading", { name: /help/i })).not.toBeInTheDocument();
+
+    act(() => openHelpSearch("quick search"));
+
+    // The text is in Help's own search box, and its results are listed: the article is one of them.
+    expect(await screen.findByDisplayValue("quick search")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Find a client, appointment or page with quick search/ })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Guides" })).not.toBeInTheDocument();
+  });
+
+  it("a search asked for while an article is open replaces the article", async () => {
+    renderMenu("owner" as Role);
+    act(() => openHelpArticle("staff-quick-search"));
+    await screen.findByRole("heading", { name: "Find a client, appointment or page with quick search" });
+
+    act(() => openHelpSearch("dashboard"));
+
+    expect(await screen.findByDisplayValue("dashboard")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Find a client, appointment or page with quick search" })).not.toBeInTheDocument();
   });
 
   it("opens the sheet when the help button is clicked", async () => {

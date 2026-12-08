@@ -108,3 +108,71 @@ test("owner at 390px: Search is the first row of the navigation drawer, and the 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Open navigation menu" })).toBeFocused();
 });
+
+test("owner, keyboard only: more than five clients match, so the group ends with See all; Enter opens the client list on that search", async ({ page }) => {
+  await signInAsOwner(page);
+  // Twelve clients called Kola, of whom the search shows five. Registered after signInAsOwner's own search route,
+  // so this one answers (Playwright runs the most recently registered matching route first).
+  const kolas = ["Ana", "Besa", "Dea", "Era", "Lea", "Mira", "Nora", "Olta", "Rea", "Sara", "Teuta", "Vera"].map((firstName, i) => ({
+    id: `c0c0c0c0-0000-0000-0000-${String(i).padStart(12, "0")}`,
+    studioId: "s-1", firstName, lastName: "Kola", email: `${firstName.toLowerCase()}@example.com`, phone: null,
+    createdAt: "2026-01-10T09:00:00Z", userId: null, artistId: null, artistName: null, erasureRequestedAt: null, archivedAt: null,
+  }));
+  await page.route("**/api/v1/search*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        clients: kolas.slice(0, 5).map((c) => ({ id: c.id, name: `${c.firstName} Kola`, phoneLast4: null, maskedEmail: `${c.firstName[0].toLowerCase()}•••@example.com` })),
+        appointments: [],
+        clientTotal: kolas.length,
+      }),
+    });
+  });
+  const listSearches: Array<string | null> = [];
+  // The list itself, with or without a query string (never /clients/<id>).
+  await page.route(/\/api\/v1\/clients(\?.*)?$/, async (route) => {
+    const search = new URL(route.request().url()).searchParams.get("search");
+    listSearches.push(search);
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(search === "kola" ? kolas : []) });
+  });
+  await expect(page.getByRole("complementary", { name: "Sidebar" }).getByRole("button", { name: /^Search/ })).toBeVisible();
+
+  await page.keyboard.press("Control+k");
+  const box = page.getByRole("combobox");
+  await expect(box).toBeFocused();
+  await page.keyboard.type("kola");
+
+  // The row is the group's sixth option, named with the real total, and as tall as a result.
+  const clients = page.getByRole("group", { name: "Clients" });
+  const seeAll = page.getByRole("option", { name: "See all 12 clients" });
+  await expect(clients.getByRole("option")).toHaveCount(6);
+  await expect(clients.getByRole("option").last()).toHaveText("See all 12 clients");
+  expect((await seeAll.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole("status")).toHaveText(/Showing 5 of 12 clients\./);
+
+  // With the row on screen the open search still passes axe (its text colour, its role inside the group).
+  const results = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(WCAG_TAGS).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+
+  // Five presses from the first result land on it; focus never leaves the box.
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
+  await expect(seeAll).toHaveAttribute("aria-selected", "true");
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAttribute("aria-activedescendant", (await seeAll.getAttribute("id"))!);
+
+  // From here on, every request for the client list is the list page's own.
+  listSearches.length = 0;
+  await page.keyboard.press("Enter");
+
+  // The client list, already searched for the same text and showing the twelve the row promised. The text is a
+  // person's name: it is in the page's search box and in no part of the address.
+  await expect(page).toHaveURL(/\/clients$/);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(page.getByLabel("Search clients by name, email or phone")).toHaveValue("kola");
+  await expect(page.getByText("12 clients", { exact: true })).toBeVisible();
+  expect(page.url()).not.toContain("kola");
+  // The list never loaded unfiltered first: every request it made carried the text.
+  expect(listSearches.length).toBeGreaterThan(0);
+  expect(listSearches.every((s) => s === "kola")).toBe(true);
+});

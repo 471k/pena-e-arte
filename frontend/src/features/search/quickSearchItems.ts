@@ -51,6 +51,14 @@ export function matchPages(pages: QuickSearchPage[], query: string): QuickSearch
 
 export type QuickSearchGroupId = "clients" | "appointments" | "studios" | "pages" | "help";
 
+export type QuickSearchAction =
+  | { type: "navigate"; to: string }
+  | { type: "help"; articleId: string }
+  /** "See all": the list page at `to`, with the searched text in its own search box. */
+  | { type: "list"; to: string }
+  /** "See all": the Help sheet, searching for the same text. */
+  | { type: "help-search" };
+
 export interface QuickSearchItem {
   /** Unique across groups; also the option's DOM id suffix. */
   key: string;
@@ -58,13 +66,49 @@ export interface QuickSearchItem {
   secondary?: string;
   /** An appointment's start (UTC instant), shown in the studio's zone before the secondary text. */
   when?: string;
-  action: { type: "navigate"; to: string } | { type: "help"; articleId: string };
+  action: QuickSearchAction;
+}
+
+/** The last row of a group that has more matches than it shows: "See all 12 clients". */
+export interface QuickSearchSeeAll extends QuickSearchItem {
+  /** Every match, of which the group shows the first few. */
+  total: number;
+  /** What is counted, in the plural: "clients". */
+  noun: string;
 }
 
 export interface QuickSearchGroup {
   id: QuickSearchGroupId;
   label: string;
   items: QuickSearchItem[];
+  seeAll?: QuickSearchSeeAll | null;
+}
+
+/** The groups that have a full list to open, and what each one counts. Appointments and pages have none. */
+const SEE_ALL_NOUNS: Partial<Record<QuickSearchGroupId, string>> = {
+  clients: "clients",
+  studios: "studios",
+  help: "help articles",
+};
+
+/**
+ * The "See all N" row for a group, or null when the group already shows everything: N is every match, so the
+ * row exists only above {@link QUICK_SEARCH_MAX_PER_GROUP}. An unknown total (an API from before the count
+ * existed) gives no row rather than a guessed number.
+ */
+export function seeAllRow(
+  groupId: QuickSearchGroupId,
+  total: number | undefined,
+  action: QuickSearchAction,
+): QuickSearchSeeAll | null {
+  const noun = SEE_ALL_NOUNS[groupId];
+  if (!noun || total === undefined || total <= QUICK_SEARCH_MAX_PER_GROUP) return null;
+  return { key: `see-all-${groupId}`, primary: `See all ${total} ${noun}`, action, total, noun };
+}
+
+/** A group's rows in keyboard order: its results, then its "See all" row when it has one. */
+export function rowsOf(group: QuickSearchGroup): QuickSearchItem[] {
+  return group.seeAll ? [...group.items, group.seeAll] : group.items;
 }
 
 /** "Ctrl K" or, on Apple devices, "⌘K". */
