@@ -8,7 +8,7 @@ namespace Pena_e_Arte.Infrastructure.Services;
 
 /// <summary>
 /// <see cref="ICampaignEmailAllowance"/> (CMP1). No cache: a studio sends a few campaigns a month, and the count is
-/// one read on ix_campaigns_studio_id_status. No IgnoreQueryFilters(): Campaigns are read through the global tenant
+/// one read on ix_campaigns_studio_id_status. No query-filter bypass: Campaigns are read through the global tenant
 /// filter, so the caller's tenant must be the studio asked about (checked below; with no tenant the filter would
 /// match nothing and the count would silently be zero). Subscriptions and Plans carry no tenant filter.
 /// </summary>
