@@ -39,6 +39,7 @@ public class CreatePlanHandler(IAppDbContext db, IStripeBillingService stripe)
             MaxStorageGb = req.MaxStorageGb,
             MaxLocations = req.MaxLocations,
             MaxSmsPerMonth = req.MaxSmsPerMonth,
+            MaxCampaignEmailsPerMonth = req.MaxCampaignEmailsPerMonth,
             AllowApiAccess = req.AllowApiAccess,
             PrioritySupport = req.PrioritySupport,
             AllowMarketingCampaigns = req.AllowMarketingCampaigns,
@@ -114,7 +115,8 @@ public class CreatePlanHandler(IAppDbContext db, IStripeBillingService stripe)
         plan.AllowMarketingCampaigns,
         plan.Prices.Select(pp => new PlanPriceResponse(
             pp.Id, pp.Interval.ToString(), pp.Price, pp.StripePriceId, pp.IsActive)).ToList(),
-        null, null, MrrRules.PlatformCurrency.ToUpperInvariant(), plan.MaxSmsPerMonth);
+        null, null, MrrRules.PlatformCurrency.ToUpperInvariant(), plan.MaxSmsPerMonth,
+        plan.MaxCampaignEmailsPerMonth);
 }
 
 public class CreatePlanValidator : AbstractValidator<CreatePlanCommand>
@@ -157,5 +159,8 @@ public class CreatePlanValidator : AbstractValidator<CreatePlanCommand>
         // 0 is valid: Free sends no SMS (W3).
         RuleFor(x => x.Request.MaxSmsPerMonth).GreaterThanOrEqualTo(0)
             .When(x => x.Request.MaxSmsPerMonth is not null);
+        // 0 is valid: a plan without campaigns sends none (CMP1).
+        RuleFor(x => x.Request.MaxCampaignEmailsPerMonth).GreaterThanOrEqualTo(0)
+            .When(x => x.Request.MaxCampaignEmailsPerMonth is not null);
     }
 }

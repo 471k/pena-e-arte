@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using Pena_e_Arte.Application.Campaigns;
 using Pena_e_Arte.Application.Campaigns.Commands;
 using Pena_e_Arte.Application.Campaigns.Queries;
 using Pena_e_Arte.Application.Public.Commands;
@@ -9,6 +10,7 @@ using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
@@ -45,10 +47,7 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
         IMarketingOptOutSigner signer = Substitute.For<IMarketingOptOutSigner>();
         signer.Sign(Arg.Any<Guid>()).Returns("signed-token");
 
-        // The job's own condition: no tenant set (the jobs audit found this test ran with one).
-        await using AppDbContext jobDb = fixture.CreateDbContext(Guid.Empty);
-        SendCampaignJob job = new(jobDb, notifications, signer, NullLogger<SendCampaignJob>.Instance);
-        await job.RunAsync(draft.Id);
+        await RunJob(draft.Id, notifications, signer);
 
         await notifications.Received(2).SendEmailAsync(
             Arg.Is<string>(to => to == optedIn1.Email || to == optedIn2.Email),
@@ -87,9 +86,7 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
 
         INotificationService notifications = Substitute.For<INotificationService>();
         IMarketingOptOutSigner jobSigner = Substitute.For<IMarketingOptOutSigner>();
-        await using AppDbContext jobDb = fixture.CreateDbContext(studioId);
-        SendCampaignJob job = new(jobDb, notifications, jobSigner, NullLogger<SendCampaignJob>.Instance);
-        await job.RunAsync(draft.Id);
+        await RunJob(draft.Id, notifications, jobSigner);
 
         await notifications.DidNotReceive().SendEmailAsync(
             client.Email, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -117,9 +114,7 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
         }
 
         INotificationService notifications = Substitute.For<INotificationService>();
-        await using AppDbContext jobDb = fixture.CreateDbContext(Guid.Empty);
-        await new SendCampaignJob(jobDb, notifications, Substitute.For<IMarketingOptOutSigner>(),
-            NullLogger<SendCampaignJob>.Instance).RunAsync(draft.Id);
+        await RunJob(draft.Id, notifications, Substitute.For<IMarketingOptOutSigner>());
 
         await notifications.DidNotReceive().SendEmailAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -128,7 +123,246 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
             .Should().NotBe(CampaignStatus.Sent);
     }
 
+    // ── CMP1: the plan's monthly campaign-email allowance (real MySQL, real tenant filters) ──
+
+    [Fact]
+    public async Task OverTheMonthlyAllowance_AtQueueTime_IsRefusedWhole_NothingSent_CampaignStaysADraft()
+    {
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true, maxCampaignEmails: 3);
+        await SeedSentCampaign(studioId, delivered: 2, sentAt: Now.UtcDateTime.AddDays(-2));
+        await SeedClient(studioId, marketingOptIn: true);
+        await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Too big", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        IJobScheduler jobs = Substitute.For<IJobScheduler>();
+
+        Func<Task> act = () => RunSendCampaign(studioId, draft.Id, jobs);
+
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>())
+            .WithMessage("This campaign would send 2 emails; your plan has 1 left this month.");
+        jobs.DidNotReceiveWithAnyArgs().EnqueueCampaignSend(default);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        Campaign stored = await verify.Campaigns.FirstAsync(c => c.Id == draft.Id);
+        stored.Status.Should().Be(CampaignStatus.Draft);
+        stored.DeliveredCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ExactlyAtTheMonthlyAllowance_IsQueuedAndSentInFull()
+    {
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true, maxCampaignEmails: 3);
+        await SeedSentCampaign(studioId, delivered: 1, sentAt: Now.UtcDateTime.AddDays(-2));
+        await SeedClient(studioId, marketingOptIn: true);
+        await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Fits", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await RunSendCampaign(studioId, draft.Id, Substitute.For<IJobScheduler>());
+        INotificationService notifications = Substitute.For<INotificationService>();
+
+        await RunJob(draft.Id, notifications, SignerStub());
+
+        await notifications.Received(2).SendEmailAsync(
+            Arg.Any<string>(), "Fits", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        Campaign stored = await verify.Campaigns.FirstAsync(c => c.Id == draft.Id);
+        stored.Status.Should().Be(CampaignStatus.Sent);
+        stored.DeliveredCount.Should().Be(2);
+        stored.FailureReason.Should().BeNull();
+        (await RunUsage(studioId)).Should().Be(new CampaignEmailUsageResponse(3, 3, 0));
+    }
+
+    // Time passes between the send click and the job. Here the plan's allowance drops in between (a downgrade):
+    // the job must refuse the whole campaign before the first email, and leave the reason on it.
+    [Fact]
+    public async Task Job_AllowanceTooSmallByTheTimeItRuns_SendsNothing_CampaignFailedWithTheOwnersMessage()
+    {
+        Guid studioId = await SeedStudio();
+        Guid planId = await SeedActiveSubscription(studioId, allowMarketingCampaigns: true, maxCampaignEmails: 10);
+        await SeedClient(studioId, marketingOptIn: true);
+        await SeedClient(studioId, marketingOptIn: true);
+        await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Queued", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await RunSendCampaign(studioId, draft.Id, Substitute.For<IJobScheduler>());
+        await using (AppDbContext change = fixture.CreateDbContext(Guid.Empty))
+        {
+            Plan plan = await change.Plans.FirstAsync(p => p.Id == planId);
+            plan.MaxCampaignEmailsPerMonth = 2;
+            await change.SaveChangesAsync();
+        }
+        INotificationService notifications = Substitute.For<INotificationService>();
+
+        await RunJob(draft.Id, notifications, SignerStub());
+
+        await notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        Campaign stored = await verify.Campaigns.FirstAsync(c => c.Id == draft.Id);
+        stored.Status.Should().Be(CampaignStatus.Failed);
+        stored.DeliveredCount.Should().Be(0);
+        stored.RecipientCount.Should().Be(3);
+        stored.FailureReason.Should().Be("This campaign would send 3 emails; your plan has 2 left this month.");
+        // The owner's list carries the reason, and a refused campaign uses none of the allowance.
+        (await RunGetCampaigns(studioId)).Single(c => c.Id == draft.Id).FailureReason
+            .Should().Be("This campaign would send 3 emails; your plan has 2 left this month.");
+        (await RunUsage(studioId)).Should().Be(new CampaignEmailUsageResponse(2, 0, 2));
+    }
+
+    // The job runs with no tenant. Its count must be its own studio's, never zero (the filter with no tenant)
+    // and never every studio's (no filter at all).
+    [Fact]
+    public async Task Job_UnderJobConditions_CountsOnlyItsOwnStudiosCampaigns()
+    {
+        Guid busyStudioId = await SeedStudio();
+        await SeedActiveSubscription(busyStudioId, allowMarketingCampaigns: true, maxCampaignEmails: 3);
+        await SeedSentCampaign(busyStudioId, delivered: 3, sentAt: Now.UtcDateTime.AddDays(-1));
+
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true, maxCampaignEmails: 3);
+        await SeedSentCampaign(studioId, delivered: 2, sentAt: Now.UtcDateTime.AddDays(-1));
+        await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse fits = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Last one", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await RunSendCampaign(studioId, fits.Id, Substitute.For<IJobScheduler>());
+        INotificationService notifications = Substitute.For<INotificationService>();
+
+        // 2 used + 1 = exactly 3: sent. Had the other studio's 3 been counted, it would be refused.
+        await RunJob(fits.Id, notifications, SignerStub());
+
+        await notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), "Last one", Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+        // Now the studio's own 3 are used. A second campaign queued by hand (as if it passed the check earlier)
+        // is refused by the job: had the count been zero under job conditions, it would have gone out.
+        Guid lateId;
+        await using (AppDbContext seed = fixture.CreateDbContext(studioId))
+        {
+            Campaign late = new()
+            {
+                StudioId = studioId,
+                Subject = "Late",
+                BodyHtml = "<p>Hello</p>",
+                Audience = CampaignAudience.AllClients,
+                Status = CampaignStatus.Sending,
+                RecipientCount = 1,
+                UpdatedAt = Now.UtcDateTime,
+            };
+            seed.Campaigns.Add(late);
+            await seed.SaveChangesAsync();
+            lateId = late.Id;
+        }
+        INotificationService lateNotifications = Substitute.For<INotificationService>();
+
+        await RunJob(lateId, lateNotifications, SignerStub());
+
+        await lateNotifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        Campaign stored = await verify.Campaigns.FirstAsync(c => c.Id == lateId);
+        stored.Status.Should().Be(CampaignStatus.Failed);
+        stored.FailureReason.Should().Be("This campaign would send 1 email; your plan has 0 left this month.");
+    }
+
+    [Fact]
+    public async Task Usage_CountsFromTheUtcMonthStart_AndOnlyTheCallersStudio()
+    {
+        Guid otherStudioId = await SeedStudio();
+        await SeedActiveSubscription(otherStudioId, allowMarketingCampaigns: true, maxCampaignEmails: 1000);
+        await SeedSentCampaign(otherStudioId, delivered: 500, sentAt: Now.UtcDateTime.AddDays(-1));
+
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true, maxCampaignEmails: 1000);
+        DateTime monthStart = new(Now.Year, Now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        await SeedSentCampaign(studioId, delivered: 300, sentAt: monthStart.AddSeconds(-1)); // last month
+        await SeedSentCampaign(studioId, delivered: 40, sentAt: monthStart);                 // first instant of this one
+        await SeedSentCampaign(studioId, delivered: 60, sentAt: Now.UtcDateTime.AddHours(-1));
+
+        (await RunUsage(studioId)).Should().Be(new CampaignEmailUsageResponse(1000, 100, 900));
+
+        // The month turns: the count starts again.
+        TestClock nextMonth = new(new DateTimeOffset(monthStart.AddMonths(1), TimeSpan.Zero));
+        (await RunUsage(studioId, nextMonth)).Should().Be(new CampaignEmailUsageResponse(1000, 0, 1000));
+    }
+
+    [Fact]
+    public async Task PlanWithNoMonthlyAllowance_IsUnlimited_FromQueueToJob()
+    {
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true, maxCampaignEmails: null);
+        await SeedSentCampaign(studioId, delivered: 50_000, sentAt: Now.UtcDateTime.AddDays(-1));
+        await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "No limit", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await RunSendCampaign(studioId, draft.Id, Substitute.For<IJobScheduler>());
+        INotificationService notifications = Substitute.For<INotificationService>();
+
+        await RunJob(draft.Id, notifications, SignerStub());
+
+        await notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), "No limit", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        (await RunUsage(studioId)).Should().Be(new CampaignEmailUsageResponse(null, 50_001, null));
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────────
+
+    // A fixed mid-month instant, so no test here depends on the day it runs.
+    private static readonly DateTimeOffset Now = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
+    private static readonly TestClock Clock = new(Now);
+
+    private static IMarketingOptOutSigner SignerStub()
+    {
+        IMarketingOptOutSigner signer = Substitute.For<IMarketingOptOutSigner>();
+        signer.Sign(Arg.Any<Guid>()).Returns("signed-token");
+        return signer;
+    }
+
+    /// <summary>Runs SendCampaignJob as Hangfire does: no tenant set, and the job, its allowance and its DbContext
+    /// share one ICurrentTenant (one DI scope). Afterwards the tenant must be clear again.</summary>
+    private async Task RunJob(Guid campaignId, INotificationService notifications, IMarketingOptOutSigner signer)
+    {
+        CurrentTenantService jobTenant = new();
+        await using AppDbContext jobDb = fixture.CreateDbContext(jobTenant);
+        SendCampaignJob job = new(
+            jobDb, notifications, signer, new CampaignEmailAllowance(jobDb, jobTenant, Clock), jobTenant, Clock,
+            NullLogger<SendCampaignJob>.Instance);
+
+        await job.RunAsync(campaignId);
+
+        jobTenant.IsSet.Should().BeFalse("the job clears the tenant it set for the allowance read");
+    }
+
+    private async Task<CampaignEmailUsageResponse> RunUsage(Guid studioId, TimeProvider? clock = null)
+    {
+        CurrentTenantService tenant = new();
+        tenant.SetTenant(studioId);
+        await using AppDbContext db = fixture.CreateDbContext(tenant);
+        GetCampaignEmailUsageHandler handler = new(new CampaignEmailAllowance(db, tenant, clock ?? Clock), tenant);
+        return await handler.Handle(new GetCampaignEmailUsageQuery(), default);
+    }
+
+    private async Task<IReadOnlyList<CampaignResponse>> RunGetCampaigns(Guid studioId)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(studioId);
+        return await new GetCampaignsHandler(db).Handle(new GetCampaignsQuery(), default);
+    }
+
+    private async Task SeedSentCampaign(Guid studioId, int delivered, DateTime sentAt)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(studioId);
+        db.Campaigns.Add(new Campaign
+        {
+            StudioId = studioId,
+            Subject = "Earlier",
+            BodyHtml = "<p>Earlier</p>",
+            Audience = CampaignAudience.AllClients,
+            Status = CampaignStatus.Sent,
+            RecipientCount = delivered,
+            DeliveredCount = delivered,
+            SentAt = sentAt,
+            UpdatedAt = sentAt,
+        });
+        await db.SaveChangesAsync();
+    }
 
     private async Task<Guid> SeedStudio()
     {
@@ -147,14 +381,21 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
         return studio.Id;
     }
 
-    private async Task SeedActiveSubscription(Guid studioId, bool allowMarketingCampaigns)
+    private async Task<Guid> SeedActiveSubscription(
+        Guid studioId, bool allowMarketingCampaigns, int? maxCampaignEmails = null)
     {
         await using AppDbContext db = fixture.CreateDbContext(studioId);
-        Plan plan = new() { Name = "Pro Campaign Test", AllowMarketingCampaigns = allowMarketingCampaigns };
+        Plan plan = new()
+        {
+            Name = "Pro Campaign Test",
+            AllowMarketingCampaigns = allowMarketingCampaigns,
+            MaxCampaignEmailsPerMonth = maxCampaignEmails,
+        };
         plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
         db.Plans.Add(plan);
         db.Subscriptions.Add(new Subscription { StudioId = studioId, PlanId = plan.Id });
         await db.SaveChangesAsync();
+        return plan.Id;
     }
 
     private async Task<Client> SeedClient(Guid studioId, bool marketingOptIn)
@@ -182,8 +423,10 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
 
     private async Task<CampaignResponse> RunSendCampaign(Guid studioId, Guid campaignId, IJobScheduler jobs)
     {
-        await using AppDbContext db = fixture.CreateDbContext(studioId);
-        SendCampaignHandler handler = new(db, TenantFor(studioId), jobs);
+        CurrentTenantService tenant = new();
+        tenant.SetTenant(studioId);
+        await using AppDbContext db = fixture.CreateDbContext(tenant);
+        SendCampaignHandler handler = new(db, tenant, jobs, new CampaignEmailAllowance(db, tenant, Clock), Clock);
         return await handler.Handle(new SendCampaignCommand(campaignId), default);
     }
 

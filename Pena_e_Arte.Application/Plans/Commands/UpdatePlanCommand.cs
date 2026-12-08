@@ -46,6 +46,7 @@ public class UpdatePlanHandler(
         plan.MaxStorageGb = req.MaxStorageGb;
         plan.MaxLocations = req.MaxLocations;
         plan.MaxSmsPerMonth = req.MaxSmsPerMonth;
+        plan.MaxCampaignEmailsPerMonth = req.MaxCampaignEmailsPerMonth;
         plan.AllowApiAccess = req.AllowApiAccess;
         plan.PrioritySupport = req.PrioritySupport;
         plan.AllowMarketingCampaigns = req.AllowMarketingCampaigns;
@@ -185,5 +186,8 @@ public class UpdatePlanValidator : AbstractValidator<UpdatePlanCommand>
         // 0 is valid: Free sends no SMS (W3).
         RuleFor(x => x.Request.MaxSmsPerMonth).GreaterThanOrEqualTo(0)
             .When(x => x.Request.MaxSmsPerMonth is not null);
+        // 0 is valid: a plan without campaigns sends none (CMP1).
+        RuleFor(x => x.Request.MaxCampaignEmailsPerMonth).GreaterThanOrEqualTo(0)
+            .When(x => x.Request.MaxCampaignEmailsPerMonth is not null);
     }
 }
