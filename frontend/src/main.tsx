@@ -8,6 +8,7 @@ import { CookieConsentBanner } from "./shared/components/CookieConsentBanner";
 import { StagingBanner } from "./shared/components/StagingBanner";
 import { TrafficBeacon } from "./shared/hooks/useTrafficBeacon";
 import { PinnedChromeScrollPadding } from "./shared/hooks/usePinnedChromeScrollPadding";
+import { AppUpdateBar } from "./features/app-version/components/AppUpdateBar";
 import { store } from "./app/store";
 import { router } from "./app/router";
 import "./index.css";
@@ -19,6 +20,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
       <Provider store={store}>
+        {/* First in the page: "TattooOS has been updated" with a Reload button, on every layout and public
+            page, when a newer version is live. It never reloads by itself (features/app-version). */}
+        <AppUpdateBar />
         <StagingBanner />
         <RouterProvider router={router} />
         <Toaster />
