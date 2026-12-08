@@ -3,6 +3,7 @@ import { formatCurrency, formatWithReference, lekReferenceApplies } from "@/shar
 import { MoneyStudioContext } from "@/shared/components/moneyStudioContext";
 import {
   frozenReference,
+  isUsableRate,
   referenceAtLatestRate,
   useEurAllRate,
   type FrozenReference,
@@ -41,10 +42,11 @@ export function Money({ amount, currency, studio, frozen, className }: MoneyProp
 }
 
 function MoneyAtLatestRate({ amount, currency, className }: { amount: number; currency: string; className?: string }) {
-  // While the rate loads, or if it fails (404 before the first fetch, network), the euro amount
-  // shows alone — never a bare number and no error for the client.
+  // While the rate loads, if it fails (404 before the first fetch, network), or if the answer is not a
+  // usable rate (malformed, zero, not a number), the euro amount shows alone — never a bare number, never
+  // "ALL NaN", and no error for the client.
   const { data: rate } = useEurAllRate();
-  const reference = rate ? referenceAtLatestRate(amount, rate) : null;
+  const reference = isUsableRate(rate) ? referenceAtLatestRate(amount, rate) : null;
   return <MoneyText text={formatWithReference(amount, currency, reference)} className={className} />;
 }
 

@@ -25,5 +25,7 @@ public class GetPresignedUploadUrlValidator : AbstractValidator<GetPresignedUplo
             .NotEmpty()
             .Must(ct => AllowedContentTypes.Contains(ct))
             .WithMessage("ContentType must be one of: image/jpeg, image/png, image/webp, application/pdf.");
+
+        RuleFor(x => x.Request.SizeBytes).MustBeAnAllowedFileSize();
     }
 }

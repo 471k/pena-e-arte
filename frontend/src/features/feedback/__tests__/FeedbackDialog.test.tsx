@@ -203,6 +203,17 @@ describe("FeedbackDialog", () => {
     expect(screen.queryByText("screenshot.png")).not.toBeInTheDocument();
   });
 
+  it("refuses an attachment over the size limit, with the reason, and adds no file chip", () => {
+    renderDialog();
+    const huge = makePng("huge.png");
+    Object.defineProperty(huge, "size", { value: 25 * 1024 * 1024 + 1 });
+    const input = getFileInput();
+    Object.defineProperty(input, "files", { value: [huge], configurable: true });
+    fireEvent.change(input);
+    expect(screen.getByText("This file is too large. Files can be up to 25 MB.")).toBeInTheDocument();
+    expect(screen.queryByText("huge.png")).not.toBeInTheDocument();
+  });
+
   it("shows an error for an unsupported file type", () => {
     renderDialog();
     const pdf = new File(["pdf"], "notes.pdf", { type: "application/pdf" });

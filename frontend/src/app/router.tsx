@@ -170,13 +170,16 @@ function AppLayout() {
 }
 
 export const routes = [
-  { path: "/login",           element: <LoginPage /> },
+  // Sign-in, client sign-up and the payment return page are public pages outside every themed layout. They
+  // carry the brand accents through the same scope as the other public pages (FU8), so their buttons and links
+  // are the brand violet through tokens, not raw violet classes (7 Dec 2026).
+  { path: "/login",           element: <PublicThemeScope><LoginPage /></PublicThemeScope> },
   { path: "/forgot-password", element: <ForgotPasswordPage /> },
   { path: "/reset-password",  element: <ResetPasswordPage /> },
   { path: "/verify-email",    element: <VerifyEmailPage /> },
   { path: "/confirm-change-email", element: <ConfirmChangeEmailPage /> },
   { path: "/register",         element: <RegisterStudioPage /> },
-  { path: "/client-register", element: <ClientRegisterPage /> },
+  { path: "/client-register", element: <PublicThemeScope><ClientRegisterPage /></PublicThemeScope> },
   { path: "/map",             element: <StudioMapPage /> },
   // FU8: brand accents (data-theme="public") for the public pages outside PublicContentLayout.
   { path: "/discover",        element: <PublicThemeScope><DiscoverPage /></PublicThemeScope> },
@@ -204,7 +207,7 @@ export const routes = [
   // Status page Meta links to after its Instagram Data Deletion callback (App Review requirement).
   { path: "/data-deletion/instagram", element: <InstagramDataDeletionPage /> },
   // Where POK's hosted payment page returns the payer (G-12) — public: the payer may not be signed in.
-  { path: "/payment-result", element: <PaymentResultPage /> },
+  { path: "/payment-result", element: <PublicThemeScope><PaymentResultPage /></PublicThemeScope> },
 
   {
     path: "/",

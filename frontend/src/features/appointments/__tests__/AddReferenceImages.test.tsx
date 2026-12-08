@@ -90,8 +90,8 @@ describe("AddReferenceImages", () => {
     await pick(png("idea.png"));
 
     expect(await screen.findByText("1 image ready. Nothing is added until you press the button.")).toBeInTheDocument();
-    // Only the content type goes to the server: no file name, no folder, no key.
-    expect(presignBodies).toEqual([{ contentType: "image/png" }]);
+    // Only the content type and the size go to the server: no file name, no folder, no key.
+    expect(presignBodies).toEqual([{ contentType: "image/png", sizeBytes: 1 }]);
     expect(uploads).toBe(1);
     expect(attachBodies).toEqual([]);
 
@@ -102,6 +102,24 @@ describe("AddReferenceImages", () => {
     // The previews are gone: what was added now comes from the appointment itself.
     expect(screen.queryByRole("button", { name: "Remove image" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add to appointment" })).toBeNull();
+  });
+
+  it("an image over the size limit is refused with the reason and nothing is sent for it", async () => {
+    renderBlock();
+    const huge = png("huge.png");
+    Object.defineProperty(huge, "size", { value: 25 * 1024 * 1024 + 1 });
+
+    await pick(huge);
+
+    expect(await screen.findByText("This file is too large. Files can be up to 25 MB.")).toBeInTheDocument();
+    expect(presignBodies).toEqual([]);
+    expect(uploads).toBe(0);
+    expect(screen.queryByRole("button", { name: "Add to appointment" })).toBeNull();
+  });
+
+  it("says the size limit beside the picker", () => {
+    renderBlock();
+    expect(screen.getByText(/JPEG, PNG, or WebP, up to 25 MB each/)).toBeInTheDocument();
   });
 
   it("an image removed before confirming is never attached", async () => {
