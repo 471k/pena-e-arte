@@ -1811,7 +1811,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "owner-referral",
     roles: [Owner],
     title: "Get your referral code",
-    keywords: ["invite a studio", "referral link", "free month"],
+    keywords: ["invite a studio", "referral link", "free month", "44 days", "longer trial", "trial with a referral code"],
     summary: "Get a unique referral link and code to share with other tattoo studios — when a new studio signs up and subscribes, both of you get a free month.",
     steps: [
       "Go to Studio Settings and open \"Referral programme\".",
@@ -1819,6 +1819,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click the copy icon to copy your referral link and share it.",
       "Track studios that used your code and rewards earned in the stats shown below.",
     ],
+    tips: [
+      "A studio that signs up with your referral code gets 44 days free instead of 14. Its trial starts when it registers and ends the same way as any other trial.",
+      "The code has to be active when the studio registers. A code that is deactivated or past its expiry date is refused with a message.",
+    ],
+    relatedArticleIds: ["owner-billing"],
   },
   {
     id: "owner-developer-api",
@@ -1911,7 +1916,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Changing a card plan through POK: A higher plan, or yearly instead of monthly, starts as soon as you pay its full price on POK's secure page; your current plan stops then. TattooOS refunds the part of your current plan you haven't used, by bank transfer within 14 days: for a monthly plan, what you paid times the unused days divided by the days in the period, rounded down; for a yearly plan, what you paid less a month's price for each month started. Nothing changes if you leave POK's page without paying.",
       "A lower plan, or monthly instead of yearly, starts when your current period ends, with no refund, and Billing shows \"Scheduled plan change\". It can't be undone: POK can't take back a scheduled change. That day your studio moves to the Free plan until you confirm the new plan with your card: Billing shows \"Your … plan is ready\" with \"Confirm with your card\". We email you a week before, the day before and on the day.",
       "What you confirm in \"Change plan\" is what happens: if the price or the refund changed while the message was open, nothing changes and the message shows the new figures. If POK isn't answering, nothing changes either; try again in a few minutes.",
-      "Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the 14-day trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked.",
+      "Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked.",
       "Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the Plan usage card and your dashboard show how many requests came in this month with an Upgrade link, and you get one email about it that month.",
       "\"Card payment not confirmed yet\" means a card payment on POK's secure page was started but your plan isn't active yet. If you paid, it activates within a minute or two: refresh the page. If you didn't finish paying, click \"Back to plans\" and choose the same plan: it reopens the same payment page for 30 minutes.",
     ],
@@ -2456,7 +2461,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Generating, deactivating, reactivating or deleting a code leaves a green receipt at the top of the list until you dismiss it (a deleted code's receipt outlives its row), with a link to the entry in the audit log. If it fails, the message says why.",
-      "Each studio can only have one active code at a time — generating a new one automatically deactivates its old one."],
+      "Each studio can only have one active code at a time — generating a new one automatically deactivates its old one.",
+      "A studio that signs up with a referral code gets 44 days free instead of 14, so its trial end on the Studios and Subscriptions pages is 30 days later than usual. Only a code that is active and not expired when the studio registers counts."],
     warnings: ["Deleting a code with zero redemptions cannot be undone. A code that has already been redeemed can't be deleted at all, only deactivated."],
   },
   {
@@ -2652,7 +2658,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-trial-length",
     roles: [Owner],
     question: "How long is the free trial, and what happens when it ends?",
-    answer: "New studios get a 14-day full-featured trial with no credit card required. After the trial ends, you get a 7-day read-only grace period, and if you still haven't subscribed after that, your subscription is cancelled and access stops until you subscribe. That isn't a suspension: only a platform admin suspends a studio, and they do it by hand.",
+    answer: "New studios get a 14-day full-featured trial with no credit card required. A studio that signs up with a referral code gets 44 days free instead of 14. After the trial ends, you get a 7-day read-only grace period, and if you still haven't subscribed after that, your subscription is cancelled and access stops until you subscribe. That isn't a suspension: only a platform admin suspends a studio, and they do it by hand.",
     relatedArticleIds: ["owner-billing", "owner-subscribe"],
   },
   {
