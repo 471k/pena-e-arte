@@ -14,6 +14,11 @@ namespace Pena_e_Arte.Infrastructure.Hubs;
 /// ICurrentUser/ICurrentTenant are never populated for hub invocations; claims are read directly
 /// from Context.User.
 /// </para>
+/// <para>
+/// Group membership belongs to the connection. After a dropped connection the client reconnects
+/// with a new connection id and is in no group, so it calls <see cref="JoinStudio"/> again
+/// (frontend: useSignalR). The group is decided again from the claims each time.
+/// </para>
 /// </summary>
 public abstract class StudioGroupHub(ILogger logger) : Hub
 {
@@ -24,8 +29,12 @@ public abstract class StudioGroupHub(ILogger logger) : Hub
         StudioAudience audience = StudioGroups.ResolveAudience(Context.User, requestedStudioId);
         switch (audience)
         {
-            case StudioAudience.Staff:
-                await Groups.AddToGroupAsync(Context.ConnectionId, StudioGroups.Staff(requestedStudioId));
+            case StudioAudience.Owner:
+                await Groups.AddToGroupAsync(Context.ConnectionId, StudioGroups.Owners(requestedStudioId));
+                break;
+
+            case StudioAudience.Artist:
+                await Groups.AddToGroupAsync(Context.ConnectionId, StudioGroups.Artists(requestedStudioId));
                 break;
 
             case StudioAudience.Client:
@@ -48,8 +57,9 @@ public abstract class StudioGroupHub(ILogger logger) : Hub
     {
         if (!Guid.TryParse(studioId, out Guid requestedStudioId)) return;
 
-        // Leaving is always safe, and a connection is only ever in one of the two.
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, StudioGroups.Staff(requestedStudioId));
+        // Leaving is always safe, and a connection is only ever in one of the three.
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, StudioGroups.Owners(requestedStudioId));
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, StudioGroups.Artists(requestedStudioId));
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, StudioGroups.ClientSignals(requestedStudioId));
     }
 }
