@@ -9133,6 +9133,32 @@ From marketing's handoff (`claude-shared\landing-page\engineering-handoff-public
 - **Follow-up, not this change:** at 320px and 200% text the paid plan cards are wider than the screen before this change (the price,
   e.g. "ALL 2,000" in `text-3xl`, can't break); the new e2e check pins only that the trial card and the taglines wrap.
 
+### D29 step 1: the cancel-and-export line on `/pricing` — 2026-12-08
+
+Spec: `docs/specs/d29-pricing-cancel-export-line-2026-12-06.md`. Step 1 only.
+
+- **The line:** under the plan cards, above the small print: "No contract. Cancel in the app any time. Export your clients,
+  appointments and payments." It names the three exports that exist (the clients CSV, the appointments CSV, and the payments CSV
+  from Payments and Reports), not "your data", because a one-step full export (step 2) is not built. The wording is a
+  `TODO(marketing)` placeholder in `pricingCopy.ts`; "No contract" beside the yearly refund terms is Legal's open question (spec,
+  question 1).
+- **The switch:** `Pricing:ShowCancelExportLine` (`IPricingPageSettings`, registered by `AddPricingPage`). False in
+  `appsettings.json`; `"true"` in both overlays, because cancelling a POK card plan from the Billing page was verified on POK staging
+  on 8 Dec 2026. It reaches the page as `PublicPlanResponse.ShowCancelExportLine` (last property, additive, the same on every plan,
+  like `TrialEndsOnFree`): a field on the response the page already loads, so there is no new anonymous endpoint. Absent or false
+  means no line (`showCancelExportLineFrom`), so an older API or an older cached page shows nothing wrong.
+- **Caching:** nothing in the repo caches `GET /public/plans` (no output or response cache in the API, no proxy cache in
+  `nginx.conf.template`, and the service worker never intercepts `/api/`), so the line follows the setting from the next pod start.
+  Cloudflare's own rules were not read for this change.
+- **The link:** the last sentence opens the standalone manual at `#owner-data-export` in a new tab. The manual, not in-app Help,
+  because the pricing page is read signed out. It is the app's first link to the manual; the manual has no way back to the site,
+  hence the new tab (the manual's own integration note, option A). The section and the in-app article "Take your data with you" say
+  what each export holds and what can't be downloaded yet (the spec's list, re-read against the three handlers).
+- **Not built (step 2):** "Download everything", `StudioDataExport`, the Studio Settings card and the cancel dialog's link. Each
+  waits on an open question in the spec (messages in the export, how long after cancelling, health data, the exact contents).
+- **Benchmark gap, flagged (rule 6):** whether the comparison products offer a one-step full export was not checked, and TattooOS
+  has none. The line claims neither parity nor a lead.
+
 ---
 
 ## Specs waiting on a decision (written 2026-12-07, not built)
@@ -9148,6 +9174,6 @@ obligations and the open questions. Remove a row when its item ships, and add it
 | PB6. POK fee and net per payment; several refunds per payment | `docs/specs/pb6-pok-fee-net-and-multiple-refunds-2026-12-06.md` | Finance's C-12; POK's answer on the fee per charge |
 | TD1. Database: restore drill, standby, staging split, trusted sources, billing alert | `docs/specs/td1-db-standby-and-staging-split-2026-12-06.md` | Finance (recurring spend); DigitalOcean access for the drill and the alert. Holds the runbooks |
 | TD3. EF Core 10 | `docs/specs/td3-ef-core-10-2026-12-06.md` | A package decision: no Pomelo build for EF Core 10; the route is a fork |
-| D29. "No contract, cancel in the app, export your data" on `/pricing` | `docs/specs/d29-pricing-cancel-export-line-2026-12-06.md` | W1 step 4 (production on POK). Lists what the exports do not cover today (E23) |
+| D29 **step 2**: "Download everything" (step 1, the line on `/pricing`, shipped 8 Dec 2026) | `docs/specs/d29-pricing-cancel-export-line-2026-12-06.md` | The spec's open questions 2, 3 and 5 (messages, how long after cancelling, health data) and Marketing and Legal on the line's wording. Lists what the exports do not cover today (E23) |
 | S4-auto, S5b step-up, MRR in lek | `docs/specs/s4-auto-plan-switch-2026-12-06.md` | POK: can a card saved by a subscription checkout be charged; Finance: MRR in lek |
 | TD11. Vault: sealed and "ready"; an alert outside the application | `docs/specs/td11-vault-probe-2026-12-06.md` | Phi: an operations decision; any StatefulSet change seals Vault |
