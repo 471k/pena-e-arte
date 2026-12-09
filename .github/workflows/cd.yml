@@ -72,15 +72,14 @@ jobs:
           # (pk_test_placeholder / placeholder / http://localhost:8081) — those are correct
           # for that job's build-only validation but would silently ship a broken Stripe
           # checkout, broken Google/Apple sign-in, and a wrong self-referential public URL
-          # baked into the client bundle if reused here. VITE_STRIPE_PUBLISHABLE_KEY,
-          # VITE_GOOGLE_CLIENT_ID, and VITE_APPLE_CLIENT_ID are client-exposed (visible in the
+          # baked into the client bundle if reused here. VITE_GOOGLE_CLIENT_ID and
+          # VITE_APPLE_CLIENT_ID are client-exposed (visible in the
           # shipped JS via view-source) — kept as repo secrets anyway for consistency with
           # this deployment's uniform secret-sourcing pattern, a minor judgment call.
           # APP_COMMIT_SHA (REL1): the commit this image is built from, baked into the bundle and
           # written to /version.json, so an open tab can tell a newer version is live and offer a
           # reload. Same value as the image tag above. Without it that check is switched off.
           build-args: |
-            VITE_STRIPE_PUBLISHABLE_KEY=${{ secrets.STRIPE_PUBLISHABLE_KEY }}
             VITE_CONTACT_EMAIL=support@tattooos.co
             VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
             VITE_APPLE_CLIENT_ID=${{ secrets.VITE_APPLE_CLIENT_ID }}
@@ -127,16 +126,14 @@ jobs:
           cache-from: type=gha,scope=frontend-staging
           cache-to: type=gha,mode=max,scope=frontend-staging
           # Staging's OWN build-args — the real bug this exists to prevent: reusing
-          # production's frontend image on staging would silently bake in production's live
-          # Stripe publishable key / OAuth client IDs / public URL (Vite resolves these at
-          # BUILD time, unlike the API, which reads config at runtime — see
-          # docs/infra/staging-environment.md). VITE_STRIPE_PUBLISHABLE_KEY here is staging's
-          # own TEST-mode key (STAGING_STRIPE_PUBLISHABLE_KEY), not production's live key.
+          # production's frontend image on staging would silently bake in production's
+          # OAuth client IDs / public URL (Vite resolves these at BUILD time, unlike the API,
+          # which reads config at runtime — see docs/infra/staging-environment.md).
+          # The Stripe publishable key build arg is gone (W9-SEC, 9 Dec 2026: nothing read it).
           # VITE_GOOGLE_CLIENT_ID/VITE_APPLE_CLIENT_ID reuse the same OAuth clients production
           # uses (staging.tattooos.co added as an extra authorized origin/redirect on those
           # existing clients — BLOCKING-MANUAL, see docs/infra/staging-environment.md).
           build-args: |
-            VITE_STRIPE_PUBLISHABLE_KEY=${{ secrets.STAGING_STRIPE_PUBLISHABLE_KEY }}
             VITE_CONTACT_EMAIL=support@tattooos.co
             VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
             VITE_APPLE_CLIENT_ID=${{ secrets.VITE_APPLE_CLIENT_ID }}
@@ -223,9 +220,6 @@ jobs:
             -n tattooos \
             --from-literal=ConnectionStrings__Default="${{ secrets.PROD_DB_CONNECTION_STRING }}" \
             --from-literal=Jwt__SecretKey="${{ secrets.JWT_SECRET_KEY }}" \
-            --from-literal=Stripe__SecretKey="${{ secrets.STRIPE_SECRET_KEY }}" \
-            --from-literal=Stripe__PublishableKey="${{ secrets.STRIPE_PUBLISHABLE_KEY }}" \
-            --from-literal=Stripe__WebhookSecretBilling="${{ secrets.STRIPE_WEBHOOK_SECRET_BILLING }}" \
             --from-literal=Stripe__WebhookSecretConnect="${{ secrets.STRIPE_WEBHOOK_SECRET_CONNECT }}" \
             --from-literal=CloudflareR2__AccountId="${{ secrets.R2_ACCOUNT_ID }}" \
             --from-literal=CloudflareR2__AccessKeyId="${{ secrets.R2_ACCESS_KEY_ID }}" \
@@ -451,9 +445,6 @@ jobs:
             -n tattooos-staging \
             --from-literal=ConnectionStrings__Default="${{ secrets.STAGING_DB_CONNECTION_STRING }}" \
             --from-literal=Jwt__SecretKey="${{ secrets.JWT_SECRET_KEY }}" \
-            --from-literal=Stripe__SecretKey="${{ secrets.STAGING_STRIPE_SECRET_KEY }}" \
-            --from-literal=Stripe__PublishableKey="${{ secrets.STAGING_STRIPE_PUBLISHABLE_KEY }}" \
-            --from-literal=Stripe__WebhookSecretBilling="${{ secrets.STAGING_STRIPE_WEBHOOK_SECRET_BILLING }}" \
             --from-literal=CloudflareR2__AccountId="${{ secrets.STAGING_R2_ACCOUNT_ID }}" \
             --from-literal=CloudflareR2__AccessKeyId="${{ secrets.STAGING_R2_ACCESS_KEY_ID }}" \
             --from-literal=CloudflareR2__SecretAccessKey="${{ secrets.STAGING_R2_SECRET_ACCESS_KEY }}" \

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using Pena_e_Arte.Application.Auth.Sessions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -22,7 +23,8 @@ public class IdentityService(
     IAppDbContext db,
     IRequestSessionContext requestSession,
     TimeProvider time,
-    ILogger<IdentityService> logger) : IIdentityService
+    ILogger<IdentityService> logger,
+    IJobScheduler jobs) : IIdentityService
 {
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(
         string email, string password, string role, Guid? studioId, string? firstName = null)
@@ -59,7 +61,7 @@ public class IdentityService(
         if (!valid) return (false, null, null, "Invalid credentials.");
 
         // PB3: a sign-in starts a session for this device and leaves the user's other devices signed in.
-        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user);
+        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true);
         return (true, accessToken, refreshToken, null);
     }
 
@@ -143,8 +145,10 @@ public class IdentityService(
 
     private int RefreshTokenExpiryDays => configuration.GetValue<int?>("Jwt:RefreshTokenExpiryDays") ?? 30;
 
+    /// <param name="signIn">True only for a real sign-in (password, Google/Apple). A renewal of the old single token
+    /// and a studio switch also start a session, but nobody signed in: they never send the new sign-in email (SIG1).</param>
     private async Task<(string AccessToken, string RefreshToken)> StartSessionAndIssueTokensAsync(
-        IdentityUser user, Guid? activeStudioId = null)
+        IdentityUser user, Guid? activeStudioId = null, bool signIn = false)
     {
         DateTime now = time.GetUtcNow().UtcDateTime;
         string randomPart = RefreshTokens.NewRandomPart();
@@ -161,12 +165,35 @@ public class IdentityService(
         db.UserSessions.Add(session);
         await db.SaveChangesAsync();
 
-        return (await AccessTokenAsync(user, session.Id, activeStudioId), RefreshTokens.Format(session.Id, randomPart));
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        if (signIn && NewSignInEmail.RoleGetsEmail(roles))
+            QueueNewSignInEmail(session);
+
+        return (await AccessTokenAsync(user, session.Id, activeStudioId, roles), RefreshTokens.Format(session.Id, randomPart));
     }
 
-    private async Task<string> AccessTokenAsync(IdentityUser user, Guid sessionId, Guid? activeStudioId = null)
+    /// <summary>
+    /// SIG1: queues the new sign-in email for an owner or platform admin. Queued after the session row is saved, so the
+    /// job can read it; whether the device is new is the job's decision. Never fails the sign-in: a queueing failure
+    /// is logged with ids only and the sign-in goes on.
+    /// </summary>
+    private void QueueNewSignInEmail(UserSession session)
     {
-        IList<string> roles = await userManager.GetRolesAsync(user);
+        try
+        {
+            jobs.EnqueueNewSignInEmail(session.Id);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning("New sign-in email for session {SessionId} of user {UserId} could not be queued ({ErrorType})",
+                session.Id, session.UserId, ex.GetType().Name);
+        }
+    }
+
+    private async Task<string> AccessTokenAsync(
+        IdentityUser user, Guid sessionId, Guid? activeStudioId = null, IList<string>? knownRoles = null)
+    {
+        IList<string> roles = knownRoles ?? await userManager.GetRolesAsync(user);
         IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
         Guid? activeTenantId = activeStudioId ?? await ReadActiveTenantIdAsync(user);
         return GenerateJwt(user, roles, userClaims, activeTenantId, sessionId: sessionId);
@@ -457,7 +484,7 @@ public class IdentityService(
         if (await userManager.IsLockedOutAsync(user))
             return (false, null, null, "No account found with this email. Please register first.");
 
-        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user);
+        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true);
         return (true, accessToken, refreshToken, null);
     }
 
