@@ -18,6 +18,7 @@ public class CampaignConfiguration : TenantEntityConfiguration<Campaign>
         builder.Property(c => c.BodyHtml).HasColumnType("mediumtext").IsRequired();
         builder.Property(c => c.Audience).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(c => c.FailureReason).HasMaxLength(500);
 
         builder.Property(c => c.CustomClientIds)
                .HasColumnName("custom_client_ids")

@@ -111,10 +111,7 @@ public class SendAppointmentConfirmationHandler(
                 studio.Id, "AppointmentConfirmed", AlreadyEmailed: emailEnabled, appointment.Client.Email, subject, body,
                 appointment.ClientId, NotificationRecipientType.Client, appointment.Id), ct))
         {
-            string smsBody =
-                $"Hi {appointment.Client.FirstName}, your tattoo appointment at " +
-                $"{studio.Name} on {localDate:dd MMM yyyy 'at' HH:mm} is confirmed. " +
-                $"See you soon!";
+            string smsBody = SmsTemplates.AppointmentConfirmed(appointment.Client.FirstName, studio.Name, localDate);
 
             bool smsSent = true;
             try

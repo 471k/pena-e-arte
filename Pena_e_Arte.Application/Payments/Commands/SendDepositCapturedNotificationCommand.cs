@@ -61,8 +61,8 @@ public class SendDepositCapturedNotificationHandler(
             ? MoneyText.BankOfAlbaniaRateLine(rate, rateDate)
             : null;
         // Appointment.Date is UTC; the client reads the studio's wall-clock time.
-        string appointmentDate = TimezoneUtils.ToStudioLocalForRules(payment.Appointment.Date, studio.Timezone)
-            .ToString("dddd, dd MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture);
+        DateTime localDate = TimezoneUtils.ToStudioLocalForRules(payment.Appointment.Date, studio.Timezone);
+        string appointmentDate = localDate.ToString("dddd, dd MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture);
 
         bool emailEnabled = await prefs.IsEnabledAsync(
             studio.Id, NotificationType.DepositCaptured, NotificationChannel.Email, ct);
@@ -125,11 +125,8 @@ public class SendDepositCapturedNotificationHandler(
                 studio.Id, "DepositCaptured", AlreadyEmailed: emailEnabled, payment.Client.Email, emailSubject, emailBody,
                 payment.ClientId, NotificationRecipientType.Client, payment.AppointmentId), ct))
         {
-            string smsBody = awaitingConfirmation
-                ? $"Hi {payment.Client.FirstName}, your deposit of {amountFormatted} for your appointment request " +
-                  $"on {appointmentDate} has been received. The studio will confirm soon."
-                : $"Hi {payment.Client.FirstName}, your deposit of {amountFormatted} " +
-                  $"for your appointment on {appointmentDate} has been received. See you soon!";
+            string smsBody = SmsTemplates.DepositCaptured(
+                awaitingConfirmation, payment.Client.FirstName, amountFormatted, localDate);
 
             bool smsSuccess = true;
             try

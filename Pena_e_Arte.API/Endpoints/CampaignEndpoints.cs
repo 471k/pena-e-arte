@@ -13,6 +13,7 @@ public static class CampaignEndpoints
         RouteGroupBuilder group = app.MapGroup("/api/v1/campaigns");
 
         group.MapGet("", GetCampaigns).RequireAuthorization("OwnerOnly");
+        group.MapGet("usage", GetCampaignEmailUsage).RequireAuthorization("OwnerOnly");
         group.MapPost("", CreateCampaign).RequireAuthorization("OwnerOnly");
         group.MapPost("{id:guid}/send", SendCampaign).RequireAuthorization("OwnerOnly");
     }
@@ -20,6 +21,12 @@ public static class CampaignEndpoints
     private static async Task<IResult> GetCampaigns(ISender mediator, CancellationToken ct)
     {
         IReadOnlyList<CampaignResponse> result = await mediator.Send(new GetCampaignsQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetCampaignEmailUsage(ISender mediator, CancellationToken ct)
+    {
+        CampaignEmailUsageResponse result = await mediator.Send(new GetCampaignEmailUsageQuery(), ct);
         return Results.Ok(result);
     }
 

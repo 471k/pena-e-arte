@@ -1,4 +1,3 @@
-using System.Globalization;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -52,8 +51,6 @@ public class SendAppointmentCreatedNotificationHandler(
         // Studio-local time for every human-readable rendering below — appointment.Date
         // itself stays UTC throughout; only these display strings convert.
         DateTime localDate = TimezoneUtils.ToStudioLocal(appointment.Date, studio.Timezone);
-        string appointmentDate = localDate.ToString(
-            "dddd, dd MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture);
 
         bool emailEnabled = await prefs.IsEnabledAsync(
             studio.Id, NotificationType.AppointmentCreated, NotificationChannel.Email, ct);
@@ -169,9 +166,7 @@ public class SendAppointmentCreatedNotificationHandler(
                 studio.Id, "AppointmentCreated", AlreadyEmailed: emailEnabled, appointment.Client.Email, clientSubject, clientEmailBody,
                 appointment.ClientId, NotificationRecipientType.Client, appointment.Id), ct))
         {
-            string smsBody =
-                $"Hi {appointment.Client.FirstName}, your booking request at {studio.Name} " +
-                $"on {appointmentDate} has been received and is pending confirmation.";
+            string smsBody = SmsTemplates.AppointmentCreated(appointment.Client.FirstName, studio.Name, localDate);
 
             bool smsSent = true;
             try
