@@ -38,6 +38,20 @@ public class WebhookDeliveryJob(
             return;
         }
 
+        // E9 gap 6 (9 Dec 2026): webhooks are part of API access. On a plan without it (Free, or no plan) nothing is
+        // sent; the endpoint and its secret are kept and deliveries resume on a plan that includes API access. Same
+        // rule as saving an endpoint (UpsertWebhookEndpointHandler). Subscriptions carry no tenant filter.
+        bool planAllowsApiAccess = await db.Subscriptions
+            .AsNoTracking()
+            .Where(s => s.StudioId == studioId)
+            .Select(s => s.Plan != null && s.Plan.AllowApiAccess)
+            .FirstOrDefaultAsync(ct);
+        if (!planAllowsApiAccess)
+        {
+            Outcome(studioId, eventType, "skipped, plan has no API access");
+            return;
+        }
+
         object? data = eventType == "ping"
             ? new { message = "This is a test event from your webhook configuration." }
             : await BuildPayloadAsync(studioId, eventType, resourceId, ct);

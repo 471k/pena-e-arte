@@ -64,6 +64,7 @@ public class AppDbContext(
     public DbSet<ClientReferralRedemption> ClientReferralRedemptions => Set<ClientReferralRedemption>();
     public DbSet<ClientReferralReward> ClientReferralRewards => Set<ClientReferralReward>();
     public DbSet<Campaign> Campaigns => Set<Campaign>();
+    public DbSet<CampaignRecipient> CampaignRecipients => Set<CampaignRecipient>();
     public DbSet<ImpersonationSession> ImpersonationSessions => Set<ImpersonationSession>();
 
     // --- Admin-level (no tenant filter) ---
@@ -321,6 +322,7 @@ public class AppDbContext(
         builder.Entity<ClientReferralRedemption>().HasQueryFilter(r => r.StudioId == tenant.StudioId && r.DeletedAt == null);
         builder.Entity<ClientReferralReward>().HasQueryFilter(r => r.StudioId == tenant.StudioId && r.DeletedAt == null);
         builder.Entity<Campaign>().HasQueryFilter(c => c.StudioId == tenant.StudioId && c.DeletedAt == null);
+        builder.Entity<CampaignRecipient>().HasQueryFilter(r => r.StudioId == tenant.StudioId && r.DeletedAt == null);
         // StudioId is the TARGET studio being impersonated, not the platform — see
         // ImpersonationSession's doc comment. Filtered like every other TenantEntity so
         // GetMyStudioAuditLog-style owner reads work unmodified; the admin's own commands

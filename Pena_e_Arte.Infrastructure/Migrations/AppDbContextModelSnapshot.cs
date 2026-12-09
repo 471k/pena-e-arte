@@ -929,6 +929,46 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("campaigns", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.CampaignRecipient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_campaign_recipients");
+
+                    b.HasIndex("StudioId")
+                        .HasDatabaseName("ix_campaign_recipients_studio_id");
+
+                    b.HasIndex("CampaignId", "ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_campaign_recipients_campaign_id_client_id");
+
+                    b.ToTable("campaign_recipients", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ChatMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5175,6 +5215,16 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasConstraintName("fk_booth_rent_schedules_artists");
 
                     b.Navigation("Artist");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.CampaignRecipient", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.Campaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_recipients_campaigns");
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ChatMessage", b =>

@@ -31,7 +31,7 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
-import { useGetSubscriptionQuery } from "@/features/billing/billingApi";
+import { useGetPlanUsageQuery, useGetSubscriptionQuery } from "@/features/billing/billingApi";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { MoneyStudioContext } from "@/shared/components/moneyStudioContext";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
@@ -142,6 +142,8 @@ export function OwnerLayout() {
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
   // Primes RTK Query caches so subscription + suspension state is known before child forms render.
   useGetSubscriptionQuery();
+  // E9 gap 1: the storage-limit line of PlanLimitBanner. The same cached query the owner home and billing page read.
+  const { data: planUsage } = useGetPlanUsageQuery();
   const { data: studio, isLoading: studioLoading } = useGetMyStudioQuery();
   const moneyStudio = studio ? { countryCode: studio.countryCode, currency: studio.currency } : null;
   // Fires unconditionally for every owner (most won't have a profile yet — a normal 404 each
@@ -271,7 +273,7 @@ export function OwnerLayout() {
       <SkipToContent />
       <SuspensionBanner studio={studio} />
       <ReadOnlyBanner />
-      <PlanLimitBanner />
+      <PlanLimitBanner storageOverCap={planUsage?.storageOverCap === true} />
       <SoloStudioPublishBanner studio={studio} />
       {/* The header's padding and gaps are px, not rem: at 200% text on a 320px phone the rem spacing doubled and
           pushed the account menu 68px off-screen (28px at 360px). Text and controls still scale; WCAG 1.4.4

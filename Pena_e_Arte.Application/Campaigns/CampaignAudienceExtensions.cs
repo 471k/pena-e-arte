@@ -12,11 +12,13 @@ namespace Pena_e_Arte.Application.Campaigns;
 /// all, same class of exception as GuestPendingUploadCleanupJob/TrafficRollupJob).
 /// Client.MarketingOptIn == true is a hard filter applied to every audience mode, including
 /// Custom — a custom list is a starting set to narrow, never a way to bypass consent.
+/// <para>CMP2: the caller passes <paramref name="nowUtc"/> from its TimeProvider; this never reads the clock
+/// itself, so "no recent visit" is measured from the same instant the caller works in.</para>
 /// </summary>
 public static class CampaignAudienceExtensions
 {
     public static async Task<List<Client>> ResolveCampaignAudienceAsync(
-        this IAppDbContext db, Campaign campaign, CancellationToken ct)
+        this IAppDbContext db, Campaign campaign, DateTime nowUtc, CancellationToken ct)
     {
         IQueryable<Client> query = db.Clients.IgnoreQueryFilters()
             .Where(c => c.StudioId == campaign.StudioId && c.DeletedAt == null && c.MarketingOptIn);
@@ -28,7 +30,7 @@ public static class CampaignAudienceExtensions
 
             case CampaignAudience.ClientsWithNoRecentVisit:
                 int days = campaign.NoRecentVisitDays ?? 90;
-                DateTime cutoff = DateTime.UtcNow.AddDays(-days);
+                DateTime cutoff = nowUtc.AddDays(-days);
                 query = query.Where(c => !db.Appointments.IgnoreQueryFilters().Any(a =>
                     a.StudioId == campaign.StudioId &&
                     a.DeletedAt == null &&

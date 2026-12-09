@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Auth.Sessions;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
@@ -24,6 +25,9 @@ public class SwitchStudioHandler(
     public async Task<SwitchStudioResponse> Handle(SwitchStudioCommand command, CancellationToken ct)
     {
         Guid targetStudioId = command.Request.StudioId;
+
+        // SESS1: a signed-out device gets no new tokens, and no new membership either.
+        await identity.EnsureCallerSessionLiveAsync(currentUser.UserId, ct);
 
         // Studio is not itself tenant-scoped (it IS the tenant) — no filter to bypass.
         Studio? studio = await db.Studios.FirstOrDefaultAsync(s => s.Id == targetStudioId, ct);
