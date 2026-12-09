@@ -150,7 +150,7 @@ export function ClientRegisterPage() {
 
           <Card className="dark:bg-zinc-900/80 dark:border-zinc-800 shadow-lg dark:shadow-black/60">
             <CardHeader>
-              <CardTitle>Create your account</CardTitle>
+              <CardTitle as="h1">Create your account</CardTitle>
               <CardDescription>Free client account — book, track, and manage your appointments.</CardDescription>
             </CardHeader>
             <CardContent>
