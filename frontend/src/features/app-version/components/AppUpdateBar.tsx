@@ -26,11 +26,14 @@ export const UPDATE_MESSAGE = "TattooOS has been updated. Reload to get the late
  *
  * The sentence is a polite live region that is mounted from the start and filled when the update is found, so
  * a screen reader hears it once. The button is outside the region so its label is not read as part of it.
+ * In a bundle with no commit id (local dev, e2e, docker compose) there is no check, so the empty region is not
+ * mounted either: it would only add a second `role="status"` to every page; there the region comes with the bar.
  * No dismiss button: the bar is one line, and it goes with the reload.
  */
 export function AppUpdateBar() {
+  const checking = buildCommit() !== "";
   useGetLiveVersionQuery(undefined, {
-    skip: buildCommit() === "",
+    skip: !checking,
     pollingInterval: VERSION_POLL_MS,
     skipPollingIfUnfocused: true,
     refetchOnFocus: true,
@@ -47,9 +50,11 @@ export function AppUpdateBar() {
           : undefined
       }
     >
-      <LiveAnnouncement className={updateAvailable ? "min-w-0" : undefined}>
-        {updateAvailable ? UPDATE_MESSAGE : null}
-      </LiveAnnouncement>
+      {(checking || updateAvailable) && (
+        <LiveAnnouncement className={updateAvailable ? "min-w-0" : undefined}>
+          {updateAvailable ? UPDATE_MESSAGE : null}
+        </LiveAnnouncement>
+      )}
       {updateAvailable && (
         <Button type="button" size="sm" onClick={() => window.location.reload()}>
           Reload

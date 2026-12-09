@@ -140,6 +140,8 @@ test("signed out, 320px: the same bar on a public page, above the page and reada
   await page.goto("/login");
   // No bar until an answer asks for it: the dev server has no version to compare.
   await expect(page.locator("[data-app-update-bar='idle']")).toHaveCount(1);
+  // And no empty status region of its own, so page-wide getByRole("status") in other specs stays unambiguous.
+  await expect(page.locator("[data-app-update-bar] [role='status']")).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
   await expect(page.getByText(MESSAGE)).toHaveCount(0);
 

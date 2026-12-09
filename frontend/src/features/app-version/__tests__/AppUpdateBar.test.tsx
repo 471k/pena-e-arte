@@ -100,7 +100,8 @@ function setVisibility(state: "visible" | "hidden") {
 function expectNoBar() {
   expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Reload" })).not.toBeInTheDocument();
-  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  // With a commit baked in the empty status region is there; without one there is none (see the no-commit test).
+  for (const status of screen.queryAllByRole("status")) expect(status).toBeEmptyDOMElement();
 }
 
 // Fake only the clock the poll runs on. Promises, microtasks and the network mock stay real.
@@ -168,6 +169,8 @@ describe("AppUpdateBar — the version check", () => {
     expect(versionRequests).toHaveLength(0);
     expect(checkStatus(store)).toBe("uninitialized");
     expectNoBar();
+    // Not even the empty status region: a page in such a build has no extra role="status" (e2e page-wide queries).
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("shows nothing when the answer is the app shell instead of a version file (200, HTML)", async () => {
@@ -426,6 +429,8 @@ describe("AppUpdateBar — an API answer that asks for a reload", () => {
 
     expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+    // The sentence is still in a polite status region, which here comes with the bar.
+    expect(screen.getByRole("status")).toHaveTextContent(MESSAGE);
     // The caller still gets the API's own answer, to show its sentence beside the upload.
     expect(result?.error).toMatchObject({
       status: 422, data: { message: "Please reload this page, then choose the file again." },
