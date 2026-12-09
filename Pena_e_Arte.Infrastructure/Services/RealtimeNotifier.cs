@@ -21,9 +21,11 @@ public class RealtimeNotifier(
 
     /// <summary>
     /// The events whose full payload the studio's artists receive: the ones the artist screens
-    /// listen for today (frontend useSignalR: schedule, payment and design events). Every other
-    /// event reaches the artists' group as its name only, so a new event tells artists nothing
-    /// about anyone until it is added here on purpose. "NotificationReceived" must never be added:
+    /// listened for on 8 December 2026 (frontend useSignalR: schedule, payment and design events).
+    /// Every other event reaches the artists' group as its name only, so a new event tells artists
+    /// nothing about anyone until it is added here on purpose. The handlers added later
+    /// (AppointmentUpdated, AppointmentArtistAssigned, PaymentIntentCreated, RT3) only refetch, so
+    /// the name is enough and they are not here. "NotificationReceived" must never be added:
     /// a notification row is addressed to one person (see <see cref="NotificationSignal"/>).
     /// </summary>
     private static readonly HashSet<string> ArtistPayloadEvents =
