@@ -21,7 +21,9 @@ namespace Pena_e_Arte.Application.Designs.Commands;
 /// today (Design has no AppointmentId at all) — see the P1 backlog Group 4 Decisions Log entry.
 /// Authenticated-client path only; guest catalog booking is an explicitly flagged open gap
 /// (see that same Decisions Log entry) pending confirmation it's actually in scope.</summary>
-/// <remarks>W4 (R6): never refused for the plan's monthly appointment cap; over it, the owner is told (R8).</remarks>
+/// <remarks>W4 (R6): a client's request is never refused for the plan's monthly appointment cap; over it, the owner
+/// is told (R8). Staff booking a flash design for a client are held to the cap like any staff booking (R7; E9 gap 4,
+/// 9 Dec 2026: this route used to skip it).</remarks>
 public record RequestCatalogDesignCommand(Guid CatalogDesignId, CreateAppointmentRequest BookingRequest)
     : IRequest<AppointmentResponse>;
 
@@ -61,6 +63,9 @@ public class RequestCatalogDesignHandler(
         else
         {
             clientId = command.BookingRequest.ClientId;
+            // R7 (E9 gap 4): staff stay refused at the plan's monthly cap, with the same check and message as
+            // CreateAppointmentHandler, before anything is written.
+            await planLimits.EnsureWithinLimitAsync(QuotaType.AppointmentsPerMonth, ct);
         }
 
         // Seeds an independent design-approval thread for the artist, exactly as if they'd

@@ -116,6 +116,9 @@ public class AppDbContext(
     // --- Onboarding tour completion (no tenant filter — per-user, cross-tenant) ---
     public DbSet<UserOnboardingState> UserOnboardingStates => Set<UserOnboardingState>();
 
+    // --- Notifications last opened (RT3; no tenant filter — per-user, read by the caller's own UserId) ---
+    public DbSet<NotificationSeenMarker> NotificationSeenMarkers => Set<NotificationSeenMarker>();
+
     // --- Structured audit log (no tenant filter — StudioId nullable, platform-wide actions allowed) ---
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
     public DbSet<StudioCredentialRef> StudioCredentialRefs => Set<StudioCredentialRef>();
@@ -429,6 +432,15 @@ public class AppDbContext(
 
             // No HasQueryFilter — state belongs to the user, not a studio.
             entity.HasIndex(u => new { u.UserId, u.Role }).IsUnique();
+        });
+
+        builder.Entity<NotificationSeenMarker>(entity =>
+        {
+            entity.HasKey(m => m.Id);
+
+            // No HasQueryFilter — the marker belongs to the user (same shape as UserOnboardingState). One per
+            // (user, studio); an admin's platform-wide list uses Guid.Empty as the studio.
+            entity.HasIndex(m => new { m.UserId, m.StudioId }).IsUnique();
         });
 
         builder.Entity<AuditLogEntry>(entity =>

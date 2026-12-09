@@ -56,7 +56,7 @@ public class PlanLimitService(
 
         long current = await GetCurrentUsageAsync(studioId, quotaType, ct);
         long limit = quotaType == QuotaType.StorageBytes
-            ? (long)max.Value * 1024L * 1024L * 1024L
+            ? StorageLimitBytes(max.Value)
             : max.Value;
 
         if (current >= limit)
@@ -107,7 +107,10 @@ public class PlanLimitService(
             new PlanUsageDimension(appointments, plan.MaxAppointmentsPerMonth),
             new PlanUsageDimension(sms, plan.MaxSmsPerMonth),
             new PlanUsageDimension(storageGb, plan.MaxStorageGb),
-            new PlanUsageDimension(locations, plan.MaxLocations));
+            new PlanUsageDimension(locations, plan.MaxLocations),
+            // E9 gap 1: the same whole-byte comparison as EnsureWithinLimitAsync, so the owner's banner shows exactly
+            // when staff uploads are refused.
+            StorageOverCap: plan.MaxStorageGb is int maxGb && storageBytes >= StorageLimitBytes(maxGb));
     }
 
     // Write-through invalidation: called by quota-checked command handlers immediately after
@@ -144,6 +147,8 @@ public class PlanLimitService(
 
         return subscription?.Plan;
     }
+
+    private static long StorageLimitBytes(int maxGb) => (long)maxGb * 1024L * 1024L * 1024L;
 
     private static string CacheKey(Guid studioId, QuotaType quotaType) => $"{CacheKeyPrefix}{studioId}:{quotaType}";
 

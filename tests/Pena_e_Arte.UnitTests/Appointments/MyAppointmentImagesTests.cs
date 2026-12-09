@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Pena_e_Arte.Application.Appointments.ClientImages;
@@ -32,6 +33,7 @@ public class MyAppointmentImagesTests
     private readonly IR2Service _r2 = Substitute.For<IR2Service>();
     private readonly IPlanLimitService _planLimits = Substitute.For<IPlanLimitService>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
+    private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
     private readonly ListLogger<AddMyAppointmentImagesHandler> _logger = new();
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _studioId = Guid.NewGuid();
@@ -58,7 +60,8 @@ public class MyAppointmentImagesTests
     }
 
     private Task<PresignUploadResponse> Presign(Guid id, string contentType = "image/jpeg") =>
-        new GetMyAppointmentImageUploadUrlHandler(_db, _currentUser, _r2, _planLimits, new FixedTimeProvider(Now))
+        new GetMyAppointmentImageUploadUrlHandler(_db, _currentUser, _r2, _planLimits, new FixedTimeProvider(Now), _jobs,
+                NullLogger<GetMyAppointmentImageUploadUrlHandler>.Instance)
             .Handle(new GetMyAppointmentImageUploadUrlQuery(id, new PresignMyAppointmentImageRequest(contentType, 1024)), default);
 
     private Task<IReadOnlyList<AppointmentAttachmentResponse>> Attach(Guid id, params string[] urls) =>
@@ -191,6 +194,30 @@ public class MyAppointmentImagesTests
         Func<Task> act = () => Presign(theirs);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    // E9 gap 1 (9 Dec 2026): a client is never refused for the studio's storage limit; the owner is told instead.
+    [Fact]
+    public async Task OverTheStorageLimit_TheClientStillGetsTheUploadUrl_AndTheOwnerNoticeIsEnqueued()
+    {
+        _planLimits.EnsureWithinLimitAsync(_studioId, QuotaType.StorageBytes, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new PlanLimitExceededException("This studio's plan allows up to 1 GB of storage. Upgrade the plan to continue."));
+        Guid id = await SeedAppointment(await SeedClient(_userId), Now.UtcDateTime.AddDays(5));
+
+        PresignUploadResponse result = await Presign(id);
+
+        result.PublicUrl.Should().StartWith($"{Cdn}{MyAppointmentImageRules.KeyPrefix(_studioId, id)}");
+        _jobs.Received(1).EnqueueStorageCapNotice(_studioId);
+    }
+
+    [Fact]
+    public async Task UnderTheStorageLimit_NoOwnerNoticeIsEnqueued()
+    {
+        Guid id = await SeedAppointment(await SeedClient(_userId), Now.UtcDateTime.AddDays(5));
+
+        await Presign(id);
+
+        _jobs.DidNotReceiveWithAnyArgs().EnqueueStorageCapNotice(default);
     }
 
     // ── Attaching ────────────────────────────────────────────────────────────────────────────────────────────────────

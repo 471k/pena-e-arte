@@ -21,10 +21,10 @@ public class StudioGroupHubTests
 
     private sealed record Sut(StudioGroupHub Hub, IGroupManager Groups, Func<IReadOnlyList<string>> InformationLogs);
 
-    private static Sut Build(string hub, Guid? tenantId, string[] roles, Guid? userId = null)
+    private static Sut Build(string hub, Guid? tenantId, string[] roles, Guid? userId = null, string connectionId = "conn-1")
     {
         IGroupManager groups = Substitute.For<IGroupManager>();
-        HubCallerContext context = FakeHubCallerContext.Build("conn-1", tenantId, roles, userId);
+        HubCallerContext context = FakeHubCallerContext.Build(connectionId, tenantId, roles, userId);
 
         switch (hub)
         {
@@ -127,6 +127,28 @@ public class StudioGroupHubTests
 
         await sut.Groups.Received(2).AddToGroupAsync("conn-1", $"studio-artists:{studioId}", Arg.Any<CancellationToken>());
         await sut.Groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), $"studio:{studioId}", Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// RT3, a rolling deploy: the artist's pod stops, the tab reconnects to a NEW hub instance on another
+    /// pod with a new connection id, and calls JoinStudio again (useSignalR's onreconnected). The new pod
+    /// knows nothing about the old connection; the join alone puts the new connection in the artists' group.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Hubs))]
+    public async Task AnArtistReconnectingToAnotherPod_JoinsTheArtistsGroupWithTheNewConnection(string hub)
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        Sut oldPod = Build(hub, studioId, ["artist"], userId, connectionId: "conn-old-pod");
+        await oldPod.Hub.JoinStudio(studioId.ToString());
+
+        Sut newPod = Build(hub, studioId, ["artist"], userId, connectionId: "conn-new-pod");
+        await newPod.Hub.JoinStudio(studioId.ToString());
+
+        await newPod.Groups.Received(1).AddToGroupAsync("conn-new-pod", $"studio-artists:{studioId}", Arg.Any<CancellationToken>());
+        await newPod.Groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), $"studio:{studioId}", Arg.Any<CancellationToken>());
+        newPod.InformationLogs().Should().BeEmpty();
     }
 
     [Theory]
