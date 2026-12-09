@@ -31,6 +31,7 @@ using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
@@ -61,6 +62,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
     // W1 S5a: LaunchOffer:EndsAtUtc as the host sees it; null (the deployed default) means no offer.
     private string? _launchOfferEndsAtUtc;
     private bool _firstMonthRefundEnabled; // W1 S4d: off unless a test switches it on
+    private bool _savedCardPlanChangeEnabled; // S4-auto: off (the deployed default) unless a test switches it on
 
     [Fact]
     public async Task An_owner_cannot_provision_POK_plans()
@@ -713,6 +715,249 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         (await ctx.PokUpgrades.AnyAsync(u => u.StudioId == studioA)).Should().BeFalse();
     }
 
+    // ---- S4-auto: an upgrade on the saved card (dormant) ----------------------------------------------------------------
+
+    private const string PokChangeUrl = "/api/v1/billing/subscription/pok-change";
+
+    private static string PokChangeQuoteUrl =>
+        $"/api/v1/billing/subscription/pok-change/quote?planId={PokPlanCatalog.StudioPlanId}&billingInterval=Monthly";
+
+    private static async Task<(PokPlanChangeQuoteResponse Quote, ChangePokPlanRequest Confirm)> QuoteUpgradeAsync(HttpClient client, string owner)
+    {
+        HttpResponseMessage quoted = await Send(client, HttpMethod.Get, PokChangeQuoteUrl, owner);
+        quoted.StatusCode.Should().Be(HttpStatusCode.OK);
+        PokPlanChangeQuoteResponse quote = (await quoted.Content.ReadFromJsonAsync<PokPlanChangeQuoteResponse>())!;
+        return (quote, new ChangePokPlanRequest(quote.PlanId, quote.BillingInterval, quote.Kind, quote.NewPrice, quote.RefundAmount,
+            quote.RefundChargeId, quote.EffectiveAt, SavedCardCharge: true));
+    }
+
+    [Fact]
+    public async Task Saved_card_switch_off_the_quote_does_not_offer_it_and_a_request_asking_for_it_gets_POKs_page()
+    {
+        Guid studioId = await SeedUpgradableStudioAsync("poksub-sc-off-old");
+        _pok.CreateSubscriptionAsync(_merchant, Arg.Any<string>(), studioId.ToString(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-sc-off-new", "pending", "https://pok.example.test/confirm/sc-off", cycles: 0));
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string owner = BuildToken(studioId, "owner");
+
+        (PokPlanChangeQuoteResponse quote, ChangePokPlanRequest confirm) = await QuoteUpgradeAsync(client, owner);
+        quote.SavedCardCharge.Should().BeFalse();
+        HttpResponseMessage changed = await Send(client, HttpMethod.Post, PokChangeUrl, owner, confirm);
+
+        changed.StatusCode.Should().Be(HttpStatusCode.OK);
+        PokPlanChangeResponse response = (await changed.Content.ReadFromJsonAsync<PokPlanChangeResponse>())!;
+        response.ConfirmUrl.Should().Be("https://pok.example.test/confirm/sc-off");
+        response.SavedCard.Should().BeNull();
+        await _pok.DidNotReceiveWithAnyArgs().ConfirmWithSavedCardAsync(default!, default!, default!, default!, default);
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId)).PokSubscriptionId.Should().Be("poksub-sc-off-old");
+        (await ctx.SubscriptionRefunds.AnyAsync(r => r.StudioId == studioId)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Saved_card_switch_on_two_confirms_at_once_charge_the_card_once_and_owe_one_refund()
+    {
+        _savedCardPlanChangeEnabled = true;
+        Guid studioId = await SeedUpgradableStudioAsync("poksub-sc-two-old");
+        const string newId = "poksub-sc-two-new";
+        int charged = 0;
+        _pok.CreateSubscriptionAsync(_merchant, Arg.Any<string>(), studioId.ToString(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(PokSub(newId, "pending", "https://pok.example.test/confirm/sc-two", cycles: 0));
+        // POK's own state: pending until the card is charged, active after.
+        _pok.GetSubscriptionAsync(_merchant, newId, Arg.Any<CancellationToken>())
+            .Returns(_ => Volatile.Read(ref charged) > 0
+                ? PokSub(newId, "active", null, cycles: 1)
+                : PokSub(newId, "pending", "https://pok.example.test/confirm/sc-two", cycles: 0));
+        _pok.ConfirmWithSavedCardAsync(_merchant, newId, "poksub-sc-two-old", studioId.ToString(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await Task.Delay(300); // POK takes a moment; the other request arrives meanwhile
+                Interlocked.Increment(ref charged);
+                return new PokSavedCardResult(PokSavedCardOutcome.Charged, PokSub(newId, "active", null, cycles: 1));
+            });
+        _pok.CancelSubscriptionAsync(_merchant, "poksub-sc-two-old", false, Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-sc-two-old", "canceled", null, cycles: 1));
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string owner = BuildToken(studioId, "owner");
+        (PokPlanChangeQuoteResponse quote, ChangePokPlanRequest confirm) = await QuoteUpgradeAsync(client, owner);
+        quote.SavedCardCharge.Should().BeTrue();
+
+        HttpResponseMessage[] both = await Task.WhenAll(
+            Send(client, HttpMethod.Post, PokChangeUrl, owner, confirm),
+            Send(client, HttpMethod.Post, PokChangeUrl, owner, confirm));
+
+        string[] bodies = [await both[0].Content.ReadAsStringAsync(), await both[1].Content.ReadAsStringAsync()];
+        string all = string.Join(" || ", bodies);
+        bodies.Count(b => b.Contains("\"savedCard\":\"charged\"")).Should().Be(1, all);
+        both.Should().NotContain(r => r.StatusCode == HttpStatusCode.InternalServerError, all);
+        await _pok.ReceivedWithAnyArgs(1).ConfirmWithSavedCardAsync(default!, default!, default!, default!, default);
+        await _pok.ReceivedWithAnyArgs(1).CreateSubscriptionAsync(default!, default!, default!, default, default);
+        await _pok.Received(1).CancelSubscriptionAsync(_merchant, "poksub-sc-two-old", false, Arg.Any<CancellationToken>());
+        await _pok.DidNotReceive().CancelSubscriptionAsync(Arg.Any<string>(), newId, Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.PokSubscriptionId.Should().Be(newId);
+        sub.PlanId.Should().Be(PokPlanCatalog.StudioPlanId);
+        sub.BilledUnitAmount.Should().Be(49m);
+        List<SubscriptionRefund> refunds = await ctx.SubscriptionRefunds.Where(r => r.StudioId == studioId).ToListAsync();
+        refunds.Should().ContainSingle();
+        refunds[0].Rule.Should().Be(RefundRule.UpgradeUnusedDays);
+        refunds[0].Amount.Should().Be(quote.RefundAmount);
+        PokUpgrade upgrade = await ctx.PokUpgrades.SingleAsync(u => u.StudioId == studioId);
+        upgrade.Status.Should().Be(PokUpgradeStatus.Completed);
+        (await ctx.SubscriptionRevenueEvents.CountAsync(e => e.SubscriptionId == sub.Id && e.Type == RevenueEventType.Expansion)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Saved_card_switch_on_the_webhook_job_racing_the_answer_completes_the_upgrade_once()
+    {
+        _savedCardPlanChangeEnabled = true;
+        Guid studioId = await SeedUpgradableStudioAsync("poksub-sc-race-old");
+        const string newId = "poksub-sc-race-new";
+        Guid eventId = await StoreEventAsync(newId, ProcessPokSubscriptionEventHandler.ChargedEvent);
+        _pok.CreateSubscriptionAsync(_merchant, Arg.Any<string>(), studioId.ToString(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(PokSub(newId, "pending", "https://pok.example.test/confirm/sc-race", cycles: 0));
+        _pok.GetSubscriptionAsync(_merchant, newId, Arg.Any<CancellationToken>()).Returns(PokSub(newId, "active", null, cycles: 1));
+        _pok.CancelSubscriptionAsync(_merchant, "poksub-sc-race-old", false, Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-sc-race-old", "canceled", null, cycles: 1));
+        await using AppDbContext jobDb = Context(new CurrentTenantService(), new NoInterception());
+        ProcessPokSubscriptionEventHandler job = EventHandler(jobDb);
+        Task? webhook = null;
+        _pok.ConfirmWithSavedCardAsync(_merchant, newId, "poksub-sc-race-old", studioId.ToString(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                // POK's event is being processed while its HTTP answer is on the way: the job waits at the studio's row
+                // lock (held by the request during the charge), then both try to complete the same upgrade.
+                webhook = Task.Run(() => job.Handle(new ProcessPokSubscriptionEventCommand(eventId), default));
+                await Task.Delay(300);
+                return new PokSavedCardResult(PokSavedCardOutcome.Charged, PokSub(newId, "active", null, cycles: 1));
+            });
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string owner = BuildToken(studioId, "owner");
+        (PokPlanChangeQuoteResponse quote, ChangePokPlanRequest confirm) = await QuoteUpgradeAsync(client, owner);
+
+        HttpResponseMessage changed = await Send(client, HttpMethod.Post, PokChangeUrl, owner, confirm);
+        webhook.Should().NotBeNull();
+        await webhook!;
+
+        string body = await changed.Content.ReadAsStringAsync();
+        changed.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        body.Should().Contain("\"savedCard\":\"charged\"").And.Contain("\"confirmUrl\":null");
+        await _pok.ReceivedWithAnyArgs(1).ConfirmWithSavedCardAsync(default!, default!, default!, default!, default);
+        await _pok.Received(1).CancelSubscriptionAsync(_merchant, "poksub-sc-race-old", false, Arg.Any<CancellationToken>());
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.PokSubscriptionId.Should().Be(newId);
+        (await ctx.SubscriptionRefunds.CountAsync(r => r.StudioId == studioId)).Should().Be(1);
+        (await ctx.SubscriptionRevenueEvents.CountAsync(e => e.SubscriptionId == sub.Id && e.Type == RevenueEventType.Expansion)).Should().Be(1);
+        (await ctx.PokUpgrades.SingleAsync(u => u.StudioId == studioId)).Status.Should().Be(PokUpgradeStatus.Completed);
+        (await ctx.PokSubscriptionEvents.SingleAsync(e => e.Id == eventId)).ProcessedAt.Should().NotBeNull();
+        quote.SavedCardCharge.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Saved_card_switch_on_the_card_source_is_always_the_callers_own_subscription_and_an_artist_cannot_start_it()
+    {
+        _savedCardPlanChangeEnabled = true;
+        Guid studioA = await SeedUpgradableStudioAsync("poksub-sc-iso-a");
+        Guid studioB = await SeedUpgradableStudioAsync("poksub-sc-iso-b");
+        _pok.CreateSubscriptionAsync(_merchant, Arg.Any<string>(), studioB.ToString(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-sc-iso-new", "pending", "https://pok.example.test/confirm/sc-iso", cycles: 0));
+        _pok.ConfirmWithSavedCardAsync(default!, default!, default!, default!, default)
+            .ReturnsForAnyArgs(new PokSavedCardResult(PokSavedCardOutcome.Declined, null, 400, 99553422));
+        _pok.GetSubscriptionAsync(_merchant, "poksub-sc-iso-new", Arg.Any<CancellationToken>())
+            .Returns(PokSub("poksub-sc-iso-new", "pending", "https://pok.example.test/confirm/sc-iso", cycles: 0));
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        (_, ChangePokPlanRequest confirmB) = await QuoteUpgradeAsync(client, BuildToken(studioB, "owner"));
+
+        (await Send(client, HttpMethod.Post, PokChangeUrl, BuildToken(studioB, "artist"), confirmB))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        HttpResponseMessage changed = await Send(client, HttpMethod.Post, PokChangeUrl, BuildToken(studioB, "owner"), confirmB);
+
+        string body = await changed.Content.ReadAsStringAsync();
+        changed.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        body.Should().Contain("\"savedCard\":\"failed\"").And.Contain("https://pok.example.test/confirm/sc-iso");
+        // Studio B's request reads studio B's row: A's subscription and A's id never reach the charge call.
+        await _pok.Received(1).ConfirmWithSavedCardAsync(_merchant, "poksub-sc-iso-new", "poksub-sc-iso-b", studioB.ToString(), Arg.Any<CancellationToken>());
+        await _pok.DidNotReceive().ConfirmWithSavedCardAsync(
+            Arg.Any<string>(), Arg.Any<string>(), "poksub-sc-iso-a", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _pok.DidNotReceive().ConfirmWithSavedCardAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), studioA.ToString(), Arg.Any<CancellationToken>());
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        (await ctx.PokUpgrades.AnyAsync(u => u.StudioId == studioA)).Should().BeFalse();
+        (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioA)).PokSubscriptionId.Should().Be("poksub-sc-iso-a");
+        (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioB)).PokSubscriptionId.Should().Be("poksub-sc-iso-b", "a declined card changes nothing");
+    }
+
+    private const string StopAutomaticChargeUrl = "/api/v1/billing/subscription/pok-change/automatic-charge/stop";
+
+    /// <summary>S4-auto: a saved-card charge scheduled for the studio's period end (as a confirmed downgrade stores it).</summary>
+    private async Task<Guid> SeedScheduledChargeAsync(Guid studioId, string sourcePokSubscriptionId)
+    {
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        PokSubscriptionPlan row = await ctx.PokSubscriptionPlans.FirstAsync(p => p.PokMerchantId == _merchant);
+        PokPeriodEndCharge charge = new()
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studioId,
+            Kind = PokPeriodEndChargeKind.Downgrade,
+            PokMerchantId = _merchant,
+            SourcePokSubscriptionId = sourcePokSubscriptionId,
+            PokSubscriptionPlanId = row.Id,
+            Amount = row.Amount,
+            Currency = row.Currency,
+            DueAt = sub.CurrentPeriodEnd,
+            CreatedAt = DateTime.UtcNow,
+        };
+        ctx.PokPeriodEndCharges.Add(charge);
+        await ctx.SaveChangesAsync();
+        return charge.Id;
+    }
+
+    [Fact]
+    public async Task Automatic_charge_stop_is_owner_only_reads_only_the_callers_studio_and_is_audited()
+    {
+        _savedCardPlanChangeEnabled = true;
+        Guid studioA = await SeedUpgradableStudioAsync("poksub-stop-a");
+        Guid studioB = await SeedUpgradableStudioAsync("poksub-stop-b");
+        Guid chargeA = await SeedScheduledChargeAsync(studioA, "poksub-stop-a");
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage shown = await Send(client, HttpMethod.Get, "/api/v1/billing/subscription", BuildToken(studioA, "owner"));
+        string shownBody = await shown.Content.ReadAsStringAsync();
+        shown.StatusCode.Should().Be(HttpStatusCode.OK, shownBody);
+        shownBody.Should().Contain("\"pokScheduledChargeKind\":\"downgrade\"").And.Contain("\"pokScheduledChargeStoppable\":true");
+
+        (await Send(client, HttpMethod.Post, StopAutomaticChargeUrl, BuildToken(studioA, "artist")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        // Studio B's owner has nothing to stop, and never reaches A's charge.
+        (await Send(client, HttpMethod.Post, StopAutomaticChargeUrl, BuildToken(studioB, "owner")))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+        await using (AppDbContext check = fixture.CreateDbContext(Guid.Empty))
+            (await check.PokPeriodEndCharges.SingleAsync(c => c.Id == chargeA)).Status.Should().Be(PokPeriodEndChargeStatus.Scheduled);
+
+        HttpResponseMessage stopped = await Send(client, HttpMethod.Post, StopAutomaticChargeUrl, BuildToken(studioA, "owner"));
+        stopped.StatusCode.Should().Be(HttpStatusCode.NoContent, await stopped.Content.ReadAsStringAsync());
+        (await Send(client, HttpMethod.Post, StopAutomaticChargeUrl, BuildToken(studioA, "owner")))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict, "nothing is left to stop");
+
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        PokPeriodEndCharge charge = await ctx.PokPeriodEndCharges.SingleAsync(c => c.Id == chargeA);
+        charge.Status.Should().Be(PokPeriodEndChargeStatus.Stopped);
+        charge.StoppedByUserId.Should().NotBeNull();
+        (await ctx.AuditLogEntries.CountAsync(a => a.StudioId == studioA && a.Action == AuditActions.SubscriptionPokAutomaticChargeStopped))
+            .Should().Be(1);
+        await _pok.DidNotReceiveWithAnyArgs().ConfirmWithSavedCardAsync(default!, default!, default!, default!, default);
+    }
+
+    private sealed class NoInterception : DbCommandInterceptor;
+
     // ---- seed --------------------------------------------------------------------------------------------------------
 
     /// <summary>The three core plan rows the POK catalogue points at (FK target), once per database.</summary>
@@ -857,6 +1102,9 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
                     services.AddScoped<PokSubscriptionSync>();
                     services.AddScoped<PokCancellation>();
                     services.AddScoped<PokUpgradeCompletion>();
+                    services.AddSingleton<ISavedCardPlanChange>(new SavedCardPlanChange(
+                        Options.Create(new PokSubscriptionOptions { SavedCardPlanChangeEnabled = _savedCardPlanChangeEnabled })));
+                    services.AddScoped<PokSavedCardUpgrade>();
                     services.AddSingleton(Substitute.For<IStripeBillingService>());
 
                     services.AddDbContext<AppDbContext>(options =>

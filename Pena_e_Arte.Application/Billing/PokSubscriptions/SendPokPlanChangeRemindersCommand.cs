@@ -6,6 +6,7 @@ using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Money;
 
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
@@ -28,7 +29,8 @@ public class SendPokPlanChangeRemindersHandler(
     IAppDbContext db,
     INotificationService notifications,
     TimeProvider clock,
-    ILogger<SendPokPlanChangeRemindersHandler> logger)
+    ILogger<SendPokPlanChangeRemindersHandler> logger,
+    ISavedCardPlanChange? savedCard = null)
     : IRequestHandler<SendPokPlanChangeRemindersCommand, int>
 {
     public async Task<int> Handle(SendPokPlanChangeRemindersCommand command, CancellationToken ct)
@@ -54,13 +56,23 @@ public class SendPokPlanChangeRemindersHandler(
             string newPlan = PokBillingEmails.PlanLabel(
                 PokPlanCatalog.TierName(subscription.PendingPlanId!.Value) ?? "new",
                 subscription.PendingBillingInterval ?? BillingInterval.Monthly);
-            string subject = PokBillingEmails.PlanChangeReminderSubject(newPlan, subscription.CurrentPeriodEnd, tomorrow);
+            // S4-auto: while a saved-card charge is scheduled (and the switch is on), the reminder says so, with the amount.
+            PokPeriodEndCharge? charge = savedCard?.Enabled == true
+                ? await db.PokPeriodEndCharges.AsNoTracking().FirstOrDefaultAsync(
+                    c => c.SubscriptionId == subscription.Id && c.Status == PokPeriodEndChargeStatus.Scheduled, ct)
+                : null;
+            string? amount = charge is null ? null : MoneyText.Format(charge.Amount, charge.Currency);
+            string subject = amount is null
+                ? PokBillingEmails.PlanChangeReminderSubject(newPlan, subscription.CurrentPeriodEnd, tomorrow)
+                : PokBillingEmails.ScheduledChargeReminderSubject(newPlan, subscription.CurrentPeriodEnd, tomorrow);
             if (await db.NotificationLogs.AnyAsync(n => n.StudioId == subscription.StudioId && n.Subject == subject, ct))
                 continue;
 
             await PokBillingEmails.SendAsync(db, notifications, subscription.Studio, subject,
-                PokBillingEmails.PlanChangeReminderBody(subscription.Studio.Name, subscription.Plan?.Name ?? "current",
-                    newPlan, subscription.CurrentPeriodEnd),
+                amount is null
+                    ? PokBillingEmails.PlanChangeReminderBody(subscription.Studio.Name, subscription.Plan?.Name ?? "current",
+                        newPlan, subscription.CurrentPeriodEnd)
+                    : PokBillingEmails.ScheduledChargeReminderBody(subscription.Studio.Name, newPlan, subscription.CurrentPeriodEnd, amount),
                 now, logger, tomorrow ? "plan-change-reminder-1d" : "plan-change-reminder-7d", ct);
             await db.SaveChangesAsync(ct);
             sent++;

@@ -194,6 +194,8 @@ public static class InfrastructureServiceExtensions
         services.Configure<SubscriptionLifecycleSweepOptions>(configuration.GetSection(SubscriptionLifecycleSweepOptions.Section));
         services.AddTransient<SubscriptionLifecycleSweepJob>();
         services.AddTransient<PokSubscriptionReconciliationJob>();
+        services.AddTransient<PokPeriodEndChargeJob>();
+        services.AddTransient<LaunchOfferStepUpJob>();
 
         // Secrets backend (Vault by default — see docs/infra/ADR-0002-secrets-management.md).
         // Real VaultClient construction is deferred to first use via LazyVaultClient — its
@@ -244,6 +246,13 @@ public static class InfrastructureServiceExtensions
         services.AddLaunchOffer(configuration);
         // W1 S4d: the first-month refund, off unless Billing:FirstMonthRefund:Enabled (after Terms L12, Phi's go).
         services.AddFirstMonthRefund(configuration);
+        // S4-auto: an upgrade on the saved card, off unless PokSubscriptions:SavedCardPlanChangeEnabled (Phi's go).
+        services.AddSingleton<Application.Billing.PokSubscriptions.ISavedCardPlanChange, SavedCardPlanChange>();
+        services.AddScoped<Application.Billing.PokSubscriptions.PokSavedCardUpgrade>();
+        // S4-auto: the saved-card charge at the period end (same switch). S5b: the step-up after the launch offer, off
+        // unless LaunchOffer:StepUpEnabled.
+        services.AddScoped<Application.Billing.PokSubscriptions.PokPeriodEndCharger>();
+        services.AddSingleton<Application.Billing.PokSubscriptions.ILaunchOfferStepUpSwitch, LaunchOfferStepUpSwitch>();
         // D29 step 1: switches for the public pricing page, all off unless the Pricing section sets them.
         services.AddPricingPage(configuration);
         services.AddScoped<IStripeBillingService, StripeBillingService>();

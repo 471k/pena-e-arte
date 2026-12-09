@@ -55,7 +55,13 @@ public sealed record PokSyncSource(
     string Name, string? EventId = null, DateTime? FailedAt = null, PokScheduledChange? ScheduledChange = null);
 
 /// <summary>W1 S4c (S4-4): the plan a POK card plan moves to at its period end (a downgrade, or yearly → monthly).</summary>
-public sealed record PokScheduledChange(Guid PlanId, BillingInterval Interval);
+/// <param name="Charge">S4-auto / S5b: what the owner is told about the new plan's price when it differs from a plain
+/// downgrade (a saved-card charge at the period end, or the step-up to the standard price); null = as before.</param>
+public sealed record PokScheduledChange(Guid PlanId, BillingInterval Interval, PokChargeNotice? Charge = null);
+
+/// <summary>S4-auto / S5b: the price of the plan that follows the period end, and whether the saved card is charged
+/// for it then (<paramref name="Automatic"/>) or the owner confirms it with a card.</summary>
+public sealed record PokChargeNotice(PokPeriodEndChargeKind Kind, decimal Amount, string Currency, bool Automatic);
 
 public sealed record PokSyncResult(PokSyncOutcome Outcome, Guid StudioId, Guid? SubscriptionId)
 {
@@ -80,7 +86,8 @@ public class PokSubscriptionSync(
     ISubscriptionAccessService subscriptionAccess,
     INotificationService notifications,
     TimeProvider clock,
-    ILogger<PokSubscriptionSync> logger)
+    ILogger<PokSubscriptionSync> logger,
+    ISavedCardPlanChange? savedCard = null)
 {
     public const string Active = "active";
     public const string PastDueStatus = "past_due";
@@ -222,8 +229,38 @@ public class PokSubscriptionSync(
                         subscription.PendingBillingInterval = keptChange.Interval;
                     }
 
+                    // S4-auto: a saved-card charge scheduled for this period end. No such row exists while the switch
+                    // has always been off. A subscription that ended unpaid, or well before its period end (an admin's
+                    // cancel, a suspension), is never followed by a charge: the row is closed here. Otherwise, while
+                    // the switch is on, the job charges within minutes and sends the email that fits the outcome, so
+                    // "confirm with your card" is not sent first.
+                    bool chargeFollows = false;
+                    PokPeriodEndCharge? scheduledCharge = await db.PokPeriodEndCharges.FirstOrDefaultAsync(
+                        c => c.StudioId == studioId && c.Status == PokPeriodEndChargeStatus.Scheduled && c.ChargeAttemptedAt == null, ct);
+                    if (scheduledCharge is not null)
+                    {
+                        if (keptChange is null || pok.Status != Canceled
+                            || now < scheduledCharge.DueAt.AddHours(-PokPeriodEndCharger.EarlyEndToleranceHours))
+                        {
+                            scheduledCharge.Status = PokPeriodEndChargeStatus.Superseded;
+                            scheduledCharge.Outcome = pok.Status == Canceled ? "EndedBeforePeriodEnd" : "Ended_" + pok.Status;
+                            scheduledCharge.ClosedAt = now;
+                        }
+                        else if (savedCard?.Enabled == true)
+                        {
+                            chargeFollows = true;
+                        }
+                        else
+                        {
+                            // Switched off since it was scheduled: no charge days later; the owner confirms the plan.
+                            scheduledCharge.Status = PokPeriodEndChargeStatus.Superseded;
+                            scheduledCharge.Outcome = "SwitchedOff";
+                            scheduledCharge.ClosedAt = now;
+                        }
+                    }
+
                     email = keptChange is not null && pok.Status == Canceled
-                        ? PendingEmail.PlanReady(keptChange)
+                        ? (chargeFollows ? null : PendingEmail.PlanReady(keptChange))
                         : PendingEmail.NowOnFree(pok.Status switch
                         {
                             Unpaid => PokFreeDropReason.PaymentsFailed,
@@ -316,6 +353,13 @@ public class PokSubscriptionSync(
                     PokBillingEmails.CancellationScheduledSubject(planName, email.EndsOn!.Value),
                     PokBillingEmails.CancellationScheduledBody(studio.Name, planName, email.EndsOn!.Value),
                     now, logger, "cancellation-scheduled", ct);
+                break;
+            case PendingEmailKind.ChangeScheduled when email.Change?.Charge is { } charge:
+                // S4-auto / S5b: the amount and the date, before anything is charged.
+                await PokBillingEmails.SendAsync(db, notifications, studio,
+                    PokBillingEmails.ScheduledChargeSubject(newPlan, email.EndsOn!.Value, charge),
+                    PokBillingEmails.ScheduledChargeBody(studio.Name, planName, newPlan, email.EndsOn!.Value, charge),
+                    now, logger, "plan-change-scheduled", ct);
                 break;
             case PendingEmailKind.ChangeScheduled:
                 await PokBillingEmails.SendAsync(db, notifications, studio,
