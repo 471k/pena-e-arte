@@ -8,15 +8,19 @@ subscriptions billed in lek).
 **Status, S4-auto (9 December 2026):** POK answered yes on staging (8 December 2026: `confirm-with-card` with body
 `{ cardId }` charges a card saved by a subscription checkout). Built, dormant: the client call and the **upgrade** on
 the saved card, behind `PokSubscriptions:SavedCardPlanChangeEnabled` (false in every environment). It is switched on
-only after the POK staging test of the branch and Phi's go. **Not built:** the period-end job (downgrade and pending
-plan on the saved card). It needs a migration first (the accepted quote and the card's source subscription must be
-stored for the job), and no migration was allowed in that change. Until then a downgrade ends as today: Free, then
-"Confirm with your card". Not shown: "the card ending 4242" (the masked card number is never read into the app).
+only after the POK staging test of the branch and Phi's go. The period-end job (a downgrade on the saved card) was
+added afterwards in the same change, behind the same switch: table `pok_period_end_charges` (migration
+`AddPokPeriodEndChargesAndLaunchOfferStepUps`), job `pok-period-end-charges` every 15 minutes, and the owner's stop
+(`POST /api/v1/billing/subscription/pok-change/automatic-charge/stop`). Differences from the shape below: the studio is
+on Free for up to one job run between the old subscription's end and the charge (POK can't start the new one first),
+and a failed charge falls back to Free with "Confirm with your card" at once, with an email (no deadline before Free).
+Not shown: "the card ending 4242" (the masked card number is never read into the app).
 
-**Status, S5b (9 December 2026):** not built. It needs the `LaunchOfferStepUp` table below (a migration) and the
-period-end charge above. No `LaunchOffer:StepUpEnabled` switch exists yet, so nothing happens at
-`LaunchOffer:EndsAtUtc`: offer subscribers keep the offer price until this is built. The notice text is still Legal's
-(L14).
+**Status, S5b (9 December 2026):** built, dormant, behind `LaunchOffer:StepUpEnabled` (false in `appsettings.json`
+and in no overlay). Table `launch_offer_step_ups` (same migration), hourly job `launch-offer-step-up`. The minimum
+notice is one calendar month in Europe/Tirane (`LaunchOfferStepUpRules.EarliestMove`), not 30 days. The move uses the
+saved card when that switch is on, otherwise the fallback ("Confirm with your card" at the standard price). The
+notice text is a placeholder marked `TODO(legal L14)`. Not built: the admin step-up list.
 
 ## What
 
