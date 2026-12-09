@@ -136,6 +136,9 @@ export interface PokPlanChangeQuoteResponse {
   unusedDays:      number | null;
   daysInPeriod:    number | null;
   monthsUsed:      number | null;
+  // S4-auto: true when confirming this upgrade charges newPrice to the card saved for the current plan, at once and
+  // with no POK page. Absent or false (the server's switch is off): POK's checkout page, as before.
+  savedCardCharge?: boolean;
 }
 
 // Echoes the quote the owner confirmed; the server refuses (409) if it no longer matches.
@@ -147,13 +150,18 @@ export interface ChangePokPlanRequest {
   refundAmount:    number;
   refundChargeId:  string | null;
   effectiveAt:     string;
+  // S4-auto: sent as true only when the owner confirmed the quote's saved-card wording. Never names a card.
+  savedCardCharge?: boolean;
 }
 
 export interface PokPlanChangeResponse {
   kind:         PokPlanChangeKind;
-  // Upgrade: POK's own page to pay the new plan. Null for a downgrade.
+  // Upgrade: POK's own page to pay the new plan. Null for a downgrade, and when the saved card paid.
   confirmUrl:   string | null;
   subscription: SubscriptionResponse | null;
+  // S4-auto: absent or null unless the saved card was asked for. "charged": paid, the plan has changed, no page.
+  // "failed": the card was not charged and nothing changed; confirmUrl is POK's page for the same change.
+  savedCard?:   "charged" | "failed" | null;
 }
 
 // W1 S3: the owner's card change (POK's own page) and payment retry.

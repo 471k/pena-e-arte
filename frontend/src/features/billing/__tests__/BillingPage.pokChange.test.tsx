@@ -209,6 +209,130 @@ describe("BillingPage: change a POK card plan (W1 S4c)", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/POK isn't answering. Nothing was changed/)));
   });
 
+  // S4-auto. The server says the mode in the quote (savedCardCharge); without it every test above is today's dialog.
+  describe("on the saved card (the quote says savedCardCharge)", () => {
+    const SAVED_CARD_QUOTE: PokPlanChangeQuoteResponse = { ...UPGRADE_QUOTE, savedCardCharge: true };
+
+    function answerChange(body: Record<string, unknown>, status = 200) {
+      server.use(http.post(`${API}/billing/subscription/pok-change`, async ({ request }) => {
+        changeBody = (await request.json()) as ChangePokPlanRequest;
+        return HttpResponse.json(body, { status });
+      }));
+    }
+
+    it("says the saved card is charged now, with the amount, and names the button after the charge", async () => {
+      quote = SAVED_CARD_QUOTE;
+      const { dialog } = await openChangeAndPick(/Studio/);
+
+      const summary = await within(dialog).findByTestId("pok-change-summary");
+      expect(summary).toHaveTextContent(/Studio \(monthly\) starts now/);
+      expect(summary).toHaveTextContent(/we charge .*4,?500.* to the card saved for your current plan/);
+      expect(summary).toHaveTextContent(/No payment page opens/);
+      expect(summary).toHaveTextContent(/10 unused days of your current 30-day period by bank transfer within 14 days/);
+      expect(within(dialog).getByRole("button", { name: /Charge .*4,?500.* to your saved card/ })).toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: /on POK/ })).not.toBeInTheDocument();
+    });
+
+    it("a charged card changes the plan with no redirect, says so, and re-reads the subscription", async () => {
+      quote = SAVED_CARD_QUOTE;
+      answerChange({ kind: "Upgrade", confirmUrl: null, subscription: { ...POK_ACTIVE, planId: "plan-studio" }, savedCard: "charged" });
+      const { user, dialog } = await openChangeAndPick(/Studio/);
+      await within(dialog).findByTestId("pok-change-summary");
+      subscription = { ...POK_ACTIVE, planId: "plan-studio" };
+
+      await user.click(within(dialog).getByRole("button", { name: /to your saved card/ }));
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(
+        expect.stringMatching(/Your plan is now Studio\. We charged .*4,?500.* to your saved card\./)));
+      expect(window.location.href).toBe("");
+      expect(changeBody).toEqual({
+        planId: "plan-studio", billingInterval: "Monthly", kind: "Upgrade", newPrice: 4500, refundAmount: 666,
+        refundChargeId: "chg-row-1", effectiveAt: "2026-12-06T12:00:00Z", savedCardCharge: true,
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      // The page now shows the new plan: the subscription was read again.
+      await user.click(await screen.findByRole("button", { name: "Change plan" }));
+      const reopened = await screen.findByRole("dialog");
+      expect(within(reopened).getByText(/You're on Studio \(monthly\)/)).toBeInTheDocument();
+    });
+
+    it("a card that was not charged opens no page: it says nothing changed and offers POK's page as a button", async () => {
+      quote = SAVED_CARD_QUOTE;
+      answerChange({ kind: "Upgrade", confirmUrl: "https://pok.example.test/confirm/fallback", subscription: null, savedCard: "failed" });
+      const { user, dialog } = await openChangeAndPick(/Studio/);
+      await within(dialog).findByTestId("pok-change-summary");
+
+      await user.click(within(dialog).getByRole("button", { name: /to your saved card/ }));
+
+      const alert = await within(dialog).findByTestId("pok-change-saved-card-failed");
+      expect(alert).toHaveTextContent(/Your saved card was not charged and your plan has not changed/);
+      expect(window.location.href).toBe("");
+      expect(within(dialog).queryByRole("button", { name: /to your saved card/ })).not.toBeInTheDocument();
+      expect(toast.success).not.toHaveBeenCalled();
+
+      await user.click(within(dialog).getByRole("button", { name: /Pay .*4,?500.* on POK/ }));
+      expect(window.location.href).toBe("https://pok.example.test/confirm/fallback");
+    });
+
+    it("picking another plan after a failed card clears the offer of POK's page", async () => {
+      quote = SAVED_CARD_QUOTE;
+      answerChange({ kind: "Upgrade", confirmUrl: "https://pok.example.test/confirm/fallback", subscription: null, savedCard: "failed" });
+      const { user, dialog } = await openChangeAndPick(/Studio/);
+      await within(dialog).findByTestId("pok-change-summary");
+      await user.click(within(dialog).getByRole("button", { name: /to your saved card/ }));
+      await within(dialog).findByTestId("pok-change-saved-card-failed");
+
+      await user.click(within(dialog).getByRole("radio", { name: "Yearly" }));
+
+      expect(within(dialog).queryByTestId("pok-change-saved-card-failed")).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: /on POK/ })).not.toBeInTheDocument();
+    });
+
+    it("a 503 after the charge was asked for never claims that nothing changed", async () => {
+      quote = SAVED_CARD_QUOTE;
+      answerChange({ message: "We couldn't confirm the payment with POK. Check the Billing page in a few minutes before you try again." }, 503);
+      const { user, dialog } = await openChangeAndPick(/Studio/);
+      await within(dialog).findByTestId("pok-change-summary");
+
+      await user.click(within(dialog).getByRole("button", { name: /to your saved card/ }));
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/couldn't confirm the payment with POK/)));
+      expect(toast.error).not.toHaveBeenCalledWith(expect.stringMatching(/Nothing was changed/));
+      expect(window.location.href).toBe("");
+    });
+
+    it("a downgrade quote is scheduled as before and never asks for the saved card", async () => {
+      subscription = { ...POK_ACTIVE, planId: "plan-studio" };
+      quote = {
+        ...UPGRADE_QUOTE, kind: "Downgrade", planId: "plan-solo", planName: "Solo", newPrice: 2000, savedCardCharge: false,
+        effectiveAt: "2027-01-03T11:00:00Z", refundAmount: 0, refundRule: null, refundChargeId: null, unusedDays: null, daysInPeriod: null,
+      };
+      const { user, dialog } = await openChangeAndPick(/Solo/);
+      await within(dialog).findByTestId("pok-change-summary");
+
+      await user.click(within(dialog).getByRole("button", { name: "Schedule the change" }));
+
+      await waitFor(() => expect(changeBody?.kind).toBe("Downgrade"));
+      expect(changeBody).not.toHaveProperty("savedCardCharge");
+    });
+  });
+
+  it("with savedCardCharge false in the quote the dialog and the request are the ones from before", async () => {
+    quote = { ...UPGRADE_QUOTE, savedCardCharge: false };
+    const { user, dialog } = await openChangeAndPick(/Studio/);
+
+    const summary = await within(dialog).findByTestId("pok-change-summary");
+    expect(summary).toHaveTextContent(/Studio \(monthly\) starts as soon as you pay/);
+    expect(within(dialog).queryByRole("button", { name: /to your saved card/ })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /Pay .*4,?500.* on POK/ }));
+
+    await waitFor(() => expect(window.location.href).toBe("https://pok.example.test/confirm/up"));
+    expect(changeBody).toEqual({
+      planId: "plan-studio", billingInterval: "Monthly", kind: "Upgrade", newPrice: 4500, refundAmount: 666,
+      refundChargeId: "chg-row-1", effectiveAt: "2026-12-06T12:00:00Z",
+    });
+  });
+
   it("a scheduled change shows its own card with no Keep current plan, and no Change plan or ending card", async () => {
     subscription = { ...POK_ACTIVE, planId: "plan-studio", cancelAtPeriodEnd: true, pendingPlanId: "plan-solo", pendingBillingInterval: "Monthly" };
     renderPage();
