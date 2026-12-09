@@ -56,7 +56,11 @@ test("owner, keyboard only: Ctrl K opens the search, the arrows move the highlig
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(new RegExp(`/clients/${CLIENT_ID}$`));
-  await expect(page.getByRole("combobox")).toHaveCount(0);
+  // The search is gone: asked of the search itself, not of "any combobox". The client page an owner lands on has
+  // a combobox of its own (the "Assigned artist" select), so "no combobox on the page" was true only while that
+  // page was still loading, and failed whenever the page settled before the check (1 run in 20, 8 Dec 2026).
+  await expect(page.getByRole("dialog", { name: "Search" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: /^Search / })).toHaveCount(0);
 });
 
 test("owner: the open search has no accessibility violations, and Esc gives focus back to the Search row", async ({ page }) => {

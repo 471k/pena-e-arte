@@ -2611,12 +2611,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
     id: "artist-owner-send-feedback",
     roles: [Artist, Owner],
     title: "Send feedback",
-    keywords: ["feedback", "bug report", "feature request", "report a bug", "attachment", "screenshot", "video"],
-    summary: "Report a bug, request a feature, or share general feedback with the team, with an optional screenshot or short video attached.",
+    keywords: ["feedback", "bug report", "feature request", "report a bug", "attachment", "screenshot", "photo"],
+    summary: "Report a bug, request a feature, or share general feedback with the team, with an optional screenshot or photo attached.",
     steps: [
       "Click the feedback icon to open \"Send Feedback\". If the top bar is narrow (a phone with a large text size), it's under \"More\" (three dots) as \"Send feedback\".",
       "Choose a Type (Bug Report, Feature Request, or General), add a Title and Description.",
-      "Optionally attach up to 3 screenshots or short video clips under \"Attachments\" — click the box to pick files.",
+      "Optionally attach up to 3 screenshots or photos (JPEG, PNG or WebP) under \"Attachments\" — click the box to pick files.",
       "Click \"Send Feedback\".",
     ],
     tips: ["Attachments upload as soon as you pick them — wait for each one to finish before submitting."],
@@ -2630,7 +2630,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Go to the studio's page (/s/{slug}) or the artist's page (/artist/{slug}) and scroll below Reviews to \"Report this artist\" / \"Report this studio\".",
       "Pick a category and the appointment your report relates to. Each appointment is listed by its date on the studio's calendar, so it matches the studio's records even if you're in another time zone.",
-      "Describe what happened in your own words (minimum 20 characters), and optionally attach up to 3 screenshots or short video clips as evidence.",
+      "Describe what happened in your own words (minimum 20 characters), and optionally attach up to 3 screenshots or photos (JPEG, PNG or WebP) as evidence.",
       "Click \"Submit Report\".",
     ],
     tips: [

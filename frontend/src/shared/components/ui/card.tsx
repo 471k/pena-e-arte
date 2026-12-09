@@ -21,11 +21,13 @@ export const CardHeader = React.forwardRef<
 ));
 CardHeader.displayName = "CardHeader";
 
+// `as` picks the heading level; the look is the same at every level. A page whose card title is its only
+// title passes "h1" (sign-in, client sign-up), so the page has a first-level heading.
 export const CardTitle = React.forwardRef<
   HTMLParagraphElement,
-  React.HTMLAttributes<HTMLHeadingElement>
->(({ className, ...props }, ref) => (
-  <h3
+  React.HTMLAttributes<HTMLHeadingElement> & { as?: "h1" | "h2" | "h3" }
+>(({ className, as: Heading = "h3", ...props }, ref) => (
+  <Heading
     ref={ref}
     className={cn("font-semibold leading-none tracking-tight", className)}
     {...props}
