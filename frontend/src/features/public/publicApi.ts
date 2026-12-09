@@ -397,6 +397,10 @@ export interface PublicPlanResponse {
   /** LP2 (5 Dec): true when a lapsed trial moves to the Free plan (billing on POK), false on Stripe (read-only grace
    *  period, then a plan is needed). Optional: absent reads as false (today's Stripe facts), via trialEndsOnFreeFrom. */
   trialEndsOnFree?:          boolean;
+  /** D29 step 1: true when the pricing page may show the "No contract. Cancel in the app any time. Export your
+   *  clients, appointments and payments." line (server setting Pricing:ShowCancelExportLine). The same on every plan.
+   *  Optional: absent reads as false (no line), via showCancelExportLineFrom. */
+  showCancelExportLine?:     boolean;
 }
 
 export const publicApi = createApi({

@@ -539,6 +539,54 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     }
   });
 
+  // D29 step 1 (8 Dec 2026): the cancel-and-export line under the plans, shown only while the API says so. Contrast in
+  // both schemes, the link's name as a browser computes it, and the manual section the link opens.
+  test("/pricing with the cancel-and-export line (fixture) has no violations, and its link's target exists", async ({ page }) => {
+    await mockApiFallback(page);
+    const plan = (name: string, monthly: number, show: boolean) => ({
+      name, currency: "ALL", prices: monthly === 0 ? [{ interval: "Monthly", price: 0 }] : [{ interval: "Monthly", price: monthly }, { interval: "Yearly", price: monthly * 10 }],
+      yearlyMonthsFree: monthly === 0 ? null : 2, allowBrandingRemoval: monthly > 2000, allowMarketingCampaigns: monthly > 2000, allowApiAccess: monthly > 4500,
+      maxArtists: 1, maxAppointmentsPerMonth: monthly === 0 ? 20 : null, maxNotificationsPerMonth: 150, maxStorageGb: 5, maxLocations: null,
+      trialEndsOnFree: true, showCancelExportLine: show,
+    });
+    let show = false;
+    await page.route("**/api/v1/public/plans", (route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([plan("Free", 0, show), plan("Solo", 2000, show), plan("Studio", 4500, show), plan("Studio Plus", 9000, show)]),
+    }));
+
+    // Setting off: no line.
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 2, name: "Studio Plus" })).toBeVisible();
+    await expect(page.getByTestId("pricing-cancel-export-line")).toHaveCount(0);
+
+    // Setting on.
+    show = true;
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 2, name: "Studio Plus" })).toBeVisible();
+    const line = page.getByTestId("pricing-cancel-export-line");
+    await expect(line).toBeVisible();
+    await expect(line).toContainText("No contract. Cancel in the app any time. Export your clients, appointments and payments");
+    const link = line.getByRole("link", { name: "Export your clients, appointments and payments (opens in a new tab)", exact: true });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("target", "_blank");
+    await page.waitForLoadState("networkidle");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+
+    // The link's target: the served manual, with the section the hash names.
+    const href = await link.getAttribute("href");
+    expect(href).toBe("/user-manual/index.html#owner-data-export");
+    const manual = await page.request.get(href!.split("#")[0]);
+    expect(manual.ok()).toBe(true);
+    expect(await manual.text()).toContain(`<section id="${href!.split("#")[1]}"`);
+    // Following it opens the manual at that section, in a new tab.
+    const [opened] = await Promise.all([page.context().waitForEvent("page"), link.click()]);
+    await opened.waitForLoadState("domcontentloaded");
+    expect(new URL(opened.url()).pathname + new URL(opened.url()).hash).toBe(href);
+    await expect(opened.locator("#owner-data-export h2")).toContainText("Take your data with you");
+    await opened.close();
+  });
+
   // LP2 phase 3: the dormant launch offer, switched on by a fixture (the real API sends no offer). The struck price,
   // the "-N%" badge and the strip must pass contrast in both schemes before any offer is ever turned on.
   test("/pricing with a live launch offer (fixture) has no violations", async ({ page }) => {

@@ -44,4 +44,8 @@ public record PublicPlanResponse(
     PublicPlanOfferResponse? Offer = null,
     // CMP1: campaign emails per calendar month; null = unlimited, 0 = none. Exposed next to MaxSmsPerMonth; the
     // pricing page does not show it yet.
-    int? MaxCampaignEmailsPerMonth = null);
+    int? MaxCampaignEmailsPerMonth = null,
+    // D29 step 1: true when the pricing page may show "No contract. Cancel in the app any time. Export your clients,
+    // appointments and payments." (config Pricing:ShowCancelExportLine, false unless set). The same on every plan, like
+    // TrialEndsOnFree: a page-level switch carried on the response the page already loads, so no new anonymous endpoint.
+    bool ShowCancelExportLine = false);

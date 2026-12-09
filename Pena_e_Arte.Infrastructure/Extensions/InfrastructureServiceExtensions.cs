@@ -253,6 +253,8 @@ public static class InfrastructureServiceExtensions
         // unless LaunchOffer:StepUpEnabled.
         services.AddScoped<Application.Billing.PokSubscriptions.PokPeriodEndCharger>();
         services.AddSingleton<Application.Billing.PokSubscriptions.ILaunchOfferStepUpSwitch, LaunchOfferStepUpSwitch>();
+        // D29 step 1: switches for the public pricing page, all off unless the Pricing section sets them.
+        services.AddPricingPage(configuration);
         services.AddScoped<IStripeBillingService, StripeBillingService>();
         services.AddScoped<IStripeDiscountService, StripeDiscountService>();
         services.AddScoped<IReferralRewardService, ReferralRewardService>();

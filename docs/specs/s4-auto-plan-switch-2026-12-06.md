@@ -83,6 +83,8 @@ notice text is a placeholder marked `TODO(legal L14)`. Not built: the admin step
 
 ### MRR in lek
 
+**Status (8 December 2026): built (B9), by the run prompt's decision and until Finance rules: per-currency figures plus a euro total at the stored Bank of Albania rate on the MRR card and ARPA; the trend per currency; movements and retention still euro-only (the ledger has no currency column). See the Decisions Log row "MRR in lek".**
+
 Two shapes, Finance picks:
 
 - **Second figure:** MRR shown per currency ("€ 1,240 + 86,000 L"), nothing converted. The smallest change and

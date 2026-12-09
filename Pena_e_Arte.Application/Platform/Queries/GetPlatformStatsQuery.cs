@@ -1,3 +1,4 @@
+using System.Globalization;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -5,13 +6,16 @@ using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Money;
 using Pena_e_Arte.Contracts.Responses;
 
 namespace Pena_e_Arte.Application.Platform.Queries;
 
 public record GetPlatformStatsQuery : IRequest<PlatformStatsResponse>;
 
-public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsHandler> logger)
+public class GetPlatformStatsHandler(
+    IAppDbContext db, IExchangeRateProvider rates, ILogger<GetPlatformStatsHandler> logger)
     : IRequestHandler<GetPlatformStatsQuery, PlatformStatsResponse>
 {
     public async Task<PlatformStatsResponse> Handle(GetPlatformStatsQuery query, CancellationToken ct)
@@ -62,6 +66,38 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
         decimal pausedMrr = MrrRules.PausedMrr(inputs);
         int payingStudios = MrrRules.PayingStudios(inputs);
 
+        // B9: subscriptions billed in lek, by the same rules, in lek. Never added to the euro figures above.
+        decimal lekMrr = MrrRules.MrrAt(inputs, now, now, MrrCurrency.Lek);
+        decimal lekLastMonthMrr = MrrRules.MrrAt(inputs, MrrRules.EndOfMonth(lastMonth), now, MrrCurrency.Lek);
+        int lekPayingStudios = MrrRules.PayingStudios(inputs, MrrCurrency.Lek);
+        LekRevenueResponse lek = new(
+            lekMrr,
+            (double?)DisplayNumbers.PercentChange(lekMrr, lekLastMonthMrr),
+            lekPayingStudios,
+            MrrRules.AtRiskMrr(inputs, MrrCurrency.Lek),
+            MrrRules.ScheduledChurnMrr(inputs, MrrCurrency.Lek),
+            MrrRules.PausedMrr(inputs, MrrCurrency.Lek));
+
+        // The euro total: lek converted at the newest stored Bank of Albania rate, the one clients of Albanian EUR
+        // studios already see lek amounts at. No usable rate, no total (never 0, never a made-up rate). Both months
+        // of the growth figure use this one rate, so it shows subscriptions changing and not the rate moving.
+        ExchangeRateSnapshot? rate = await rates.GetLatestAsync(
+            ReferenceAmount.BaseCurrency, ReferenceAmount.ReferenceCurrency, ct);
+        EuroTotalRevenueResponse? euroTotal = null;
+        if (rate is not null && MrrEuroTotal.IsUsable(rate))
+        {
+            decimal totalMrr = MrrEuroTotal.Of(mrr, lekMrr, rate.Rate);
+            decimal totalLastMonthMrr = MrrEuroTotal.Of(lastMonthMrr, lekLastMonthMrr, rate.Rate);
+            euroTotal = new EuroTotalRevenueResponse(
+                totalMrr,
+                (double?)DisplayNumbers.PercentChange(totalMrr, totalLastMonthMrr),
+                payingStudios + lekPayingStudios,
+                rate.Rate,
+                rate.RateDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                rate.Source,
+                rate.IsStale);
+        }
+
         int conversionDenominator = activeSubscriptions + trialStudios + gracePeriodStudios;
         // PB7: the exact share, not rounded here. The dashboard turns it into a percentage and rounds that once;
         // rounding to four places first and to one place there could move the shown figure by 0.1.
@@ -72,13 +108,13 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
         int newStudiosThisMonth = studios.Count(s => s.CreatedAt >= monthStart);
 
         int fallbackCount = inputs.Count(i => i.Subscription.BilledUnitAmount is null && i.Subscription.PlanId is not null);
-        int currencyExcludedCount = inputs.Count(i =>
-            i.Subscription.BilledCurrency is string c && c != MrrRules.PlatformCurrency);
+        // Lek is counted since B9, so "excluded" now means a currency that is neither EUR nor ALL.
+        int currencyExcludedCount = inputs.Count(i => MrrRules.IsBilledInUncountedCurrency(i.Subscription));
         if (fallbackCount > 0 || currencyExcludedCount > 0)
         {
             logger.LogInformation(
                 "MRR computed with {FallbackCount} subscription(s) on the pre-snapshot PlanPrice fallback " +
-                "and {CurrencyExcludedCount} excluded for non-platform currency",
+                "and {CurrencyExcludedCount} excluded for a currency that is neither EUR nor ALL",
                 fallbackCount, currencyExcludedCount);
         }
 
@@ -88,7 +124,8 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
 
         // A7 — "Refunds this month". Only Succeeded rows count as an actual cash outflow;
         // Pending/Failed haven't (yet, or ever) actually left the account. For a bank transfer (W1 S4b) Pending means
-        // owed, so it stays out too. EUR only, like MRR (MrrRules): an ALL refund added to euros would be meaningless.
+        // owed, so it stays out too. EUR only: an ALL refund added to euros would be meaningless (B9 left this figure as
+        // it was; lek refunds are listed, in lek, on the dashboard's Refunds card).
         decimal refundsThisMonth = await db.SubscriptionRefunds
             .Where(r => r.Status == RefundStatus.Succeeded && r.CreatedAt >= monthStart && r.Currency == "eur")
             .SumAsync(r => r.Amount, ct);
@@ -119,6 +156,9 @@ public class GetPlatformStatsHandler(IAppDbContext db, ILogger<GetPlatformStatsH
             discountsThisMonth,
             refundsThisMonth,
             refundsOwedCount,
-            refundsOwedOldestDays);
+            refundsOwedOldestDays,
+            lek,
+            euroTotal,
+            currencyExcludedCount);
     }
 }

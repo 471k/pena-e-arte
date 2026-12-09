@@ -100,7 +100,7 @@ public class UpdateStudioSlugIntegrationTests(DatabaseFixture fixture)
     private async Task<StudioResponse> RunRegisterHandler(RegisterStudioRequest req)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        RegisterStudioHandler handler = new(db, _jobs, _sender, Microsoft.Extensions.Logging.Abstractions.NullLogger<RegisterStudioHandler>.Instance);
+        RegisterStudioHandler handler = new(db, _jobs, _sender, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<RegisterStudioHandler>.Instance);
         return await handler.Handle(new RegisterStudioCommand(req), default);
     }
 

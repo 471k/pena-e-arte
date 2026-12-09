@@ -14,6 +14,9 @@ public record GetMrrMovementsQuery(int Months = 12) : IRequest<List<MrrMovements
 /// ledger. Unlike the MRR trend there is no estimated-mode fallback — a month that predates the
 /// ledger has no events, so it reads as all zeros (indistinguishable from a genuinely quiet
 /// month, which is acceptable: the platform pre-dates the ledger by design).
+/// <para>Euro only (B9, 8 Dec 2026): the ledger has no currency column and every writer records the euro monthly
+/// equivalent, which is 0 for a subscription billed in lek. Lek movements are therefore not in these totals, and the
+/// chart says so. Counting them needs a currency on each ledger row (a migration and a change to every writer).</para>
 /// </summary>
 public class GetMrrMovementsHandler(IAppDbContext db)
     : IRequestHandler<GetMrrMovementsQuery, List<MrrMovementsDataPointResponse>>
