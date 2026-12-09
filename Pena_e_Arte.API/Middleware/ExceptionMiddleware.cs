@@ -68,6 +68,10 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             ManualReminderQuotaExceededException => (StatusCodes.Status429TooManyRequests, ex.Message, "MANUAL_REMINDER_QUOTA_EXCEEDED"),
             PasswordResetTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "RESET_TOKEN_INVALID"),
             ChangeEmailTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CHANGE_EMAIL_TOKEN_INVALID"),
+            // OPT2: the signed preference / one-click unsubscribe link. Tampered: 400; correctly signed but past its
+            // 90 days when saving: 410, so the page can show "This link has expired".
+            PreferenceLinkInvalidException => (StatusCodes.Status400BadRequest, ex.Message, "PREFERENCE_LINK_INVALID"),
+            PreferenceLinkExpiredException => (StatusCodes.Status410Gone, ex.Message, "PREFERENCE_LINK_EXPIRED"),
             // POK's 55-day refund window and the 50-day card-deposit rule (CardRefundWindow). Each has its own code so
             // the page can say what to do; two carry the instant they refer to (added to the body below).
             CardRefundWindowClosedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_REFUND_WINDOW_CLOSED"),

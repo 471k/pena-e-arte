@@ -10,6 +10,7 @@ public class ClientReminderEmailsTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly Guid _userId = Guid.NewGuid();
+    private readonly Guid _clientId = Guid.NewGuid();
     private readonly Guid _studioId = Guid.NewGuid();
 
     private async Task SeedAsync(Guid userId, Guid studioId, NotificationType type, NotificationChannel channel, bool enabled)
@@ -30,16 +31,49 @@ public class ClientReminderEmailsTests
     [InlineData(NotificationType.ManualReminder)]
     public async Task IsOnAsync_NoPreferenceRow_IsOn(NotificationType type)
     {
-        (await ClientReminderEmails.IsOnAsync(_db, _userId, _studioId, type, default)).Should().BeTrue();
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, type, default)).Should().BeTrue();
     }
 
     [Fact]
-    public async Task IsOnAsync_ClientWithNoAccount_IsOn_EvenIfSomeRowSaysOff()
+    public async Task IsOnAsync_ClientWithNoAccount_SomeoneElsesRowSaysOff_IsOn()
     {
         await SeedAsync(_userId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, enabled: false);
 
-        (await ClientReminderEmails.IsOnAsync(_db, null, _studioId, NotificationType.AppointmentReminder, default))
+        (await ClientReminderEmails.IsOnAsync(_db, null, _clientId, _studioId, NotificationType.AppointmentReminder, default))
             .Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task IsOnAsync_ClientWithNoAccount_TurnedOffThroughTheLink_IsOff()
+    {
+        // OPT2: a client with no account keeps their rows under the Client row's id.
+        await SeedAsync(_clientId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, enabled: false);
+
+        (await ClientReminderEmails.IsOnAsync(_db, null, _clientId, _studioId, NotificationType.AppointmentReminder, default))
+            .Should().BeFalse();
+        (await ClientReminderEmails.IsOnAsync(_db, null, _clientId, _studioId, NotificationType.ManualReminder, default))
+            .Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task IsOnAsync_ClientWhoGotAnAccountLater_KeepsWhatTheLinkStored_UntilTheAccountSaysOtherwise()
+    {
+        await SeedAsync(_clientId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, enabled: false);
+
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.AppointmentReminder, default))
+            .Should().BeFalse("the row the link stored under the client id still counts");
+
+        await SeedAsync(_userId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, enabled: true);
+
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.AppointmentReminder, default))
+            .Should().BeTrue("the account's own row wins");
+    }
+
+    [Fact]
+    public void PreferenceOwnerId_IsTheUserIdWhenThereIsOne_ElseTheClientId()
+    {
+        ClientReminderEmails.PreferenceOwnerId(_userId, _clientId).Should().Be(_userId);
+        ClientReminderEmails.PreferenceOwnerId(null, _clientId).Should().Be(_clientId);
     }
 
     [Fact]
@@ -47,7 +81,7 @@ public class ClientReminderEmailsTests
     {
         await SeedAsync(_userId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, enabled: false);
 
-        (await ClientReminderEmails.IsOnAsync(_db, _userId, _studioId, NotificationType.AppointmentReminder, default))
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.AppointmentReminder, default))
             .Should().BeFalse();
     }
 
@@ -56,7 +90,7 @@ public class ClientReminderEmailsTests
     {
         await SeedAsync(_userId, _studioId, NotificationType.ManualReminder, NotificationChannel.Email, enabled: true);
 
-        (await ClientReminderEmails.IsOnAsync(_db, _userId, _studioId, NotificationType.ManualReminder, default))
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.ManualReminder, default))
             .Should().BeTrue();
     }
 
@@ -67,9 +101,9 @@ public class ClientReminderEmailsTests
         Guid otherUser = Guid.NewGuid();
         await SeedAsync(otherUser, _studioId, NotificationType.ManualReminder, NotificationChannel.Email, enabled: false);
 
-        (await ClientReminderEmails.IsOnAsync(_db, _userId, _studioId, NotificationType.ManualReminder, default))
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.ManualReminder, default))
             .Should().BeTrue();
-        (await ClientReminderEmails.IsOnAsync(_db, otherUser, _studioId, NotificationType.AppointmentReminder, default))
+        (await ClientReminderEmails.IsOnAsync(_db, otherUser, Guid.NewGuid(), _studioId, NotificationType.AppointmentReminder, default))
             .Should().BeTrue();
     }
 
@@ -78,7 +112,7 @@ public class ClientReminderEmailsTests
     {
         await SeedAsync(_userId, Guid.NewGuid(), NotificationType.AppointmentReminder, NotificationChannel.Email, enabled: false);
 
-        (await ClientReminderEmails.IsOnAsync(_db, _userId, _studioId, NotificationType.AppointmentReminder, default))
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.AppointmentReminder, default))
             .Should().BeTrue();
     }
 
@@ -87,7 +121,7 @@ public class ClientReminderEmailsTests
     {
         await SeedAsync(Guid.NewGuid(), _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, enabled: false);
 
-        (await ClientReminderEmails.IsOnAsync(_db, _userId, _studioId, NotificationType.AppointmentReminder, default))
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.AppointmentReminder, default))
             .Should().BeTrue();
     }
 
@@ -96,35 +130,34 @@ public class ClientReminderEmailsTests
     {
         await SeedAsync(_userId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Sms, enabled: false);
 
-        (await ClientReminderEmails.IsOnAsync(_db, _userId, _studioId, NotificationType.AppointmentReminder, default))
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.AppointmentReminder, default))
             .Should().BeTrue();
     }
 
     [Theory]
     [InlineData("https://tattooos.co")]
     [InlineData("https://tattooos.co/")]
-    public void PreferencesUrl_IsMyStudiosWithTheStudioSheetOpen(string baseUrl)
+    public void PageUrl_IsTheEmailPreferencesPage_WithTheTokenInTheFragment(string baseUrl)
     {
-        Guid studioId = Guid.Parse("4f1c2d3e-0000-4000-8000-000000000001");
+        ClientPreferenceLinks.PageUrl(baseUrl, "abc_-.def")
+            .Should().Be("https://tattooos.co/email-preferences#t=abc_-.def");
+    }
 
-        ClientReminderEmails.PreferencesUrl(baseUrl, studioId)
-            .Should().Be("https://tattooos.co/my-studios?notifications=4f1c2d3e-0000-4000-8000-000000000001");
+    [Theory]
+    [InlineData("https://tattooos.co")]
+    [InlineData("https://tattooos.co/")]
+    public void OneClickUnsubscribeUrl_IsThePublicApiRoute(string baseUrl)
+    {
+        ClientPreferenceLinks.OneClickUnsubscribeUrl(baseUrl, "abc_-.def")
+            .Should().Be("https://tattooos.co/api/v1/public/unsubscribe/abc_-.def");
     }
 
     [Fact]
-    public void FooterHtml_ClientWithAccount_LinksToTheSettings_OnTheConfiguredHost()
+    public void FooterHtml_LinksToThePreferencePage()
     {
-        Guid studioId = Guid.NewGuid();
+        string footer = ClientReminderEmails.FooterHtml("https://staging.example.test/email-preferences#t=tok");
 
-        string footer = ClientReminderEmails.FooterHtml("https://staging.example.test", studioId, hasAccount: true);
-
-        footer.Should().Contain($"href=\"https://staging.example.test/my-studios?notifications={studioId}\"");
-        footer.Should().Contain("Change your notification settings");
-    }
-
-    [Fact]
-    public void FooterHtml_ClientWithNoAccount_IsEmpty()
-    {
-        ClientReminderEmails.FooterHtml("https://tattooos.co", Guid.NewGuid(), hasAccount: false).Should().BeEmpty();
+        footer.Should().Contain("href=\"https://staging.example.test/email-preferences#t=tok\"");
+        footer.Should().Contain("Change your email preferences");
     }
 }

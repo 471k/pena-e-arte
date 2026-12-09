@@ -19,6 +19,7 @@ public class AppointmentReminderJob(
     IRealtimeNotifier realtime,
     ISmsAllowance smsAllowance,
     IAppSettings appSettings,
+    IClientPreferenceLinkTokens preferenceLinks,
     ILogger<AppointmentReminderJob> logger)
 {
     public async Task SendReminderAsync(Guid appointmentId, string type, CancellationToken ct = default)
@@ -51,14 +52,17 @@ public class AppointmentReminderJob(
 
         string timeLabel = type == "48h" ? "48 hours" : "24 hours";
         string subject = $"Appointment Reminder — {localDate.ToString("ddd, dd MMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}";
-        string emailBody = BuildEmailBody(appointment, localDate, timeLabel, appSettings.BaseUrl);
+        // OPT2: the footer links to this client's email preferences at this studio, signed, account or not.
+        string preferencesUrl = ClientPreferenceLinks.PageUrl(
+            appSettings.BaseUrl, preferenceLinks.Issue(appointment.ClientId, appointment.StudioId));
+        string emailBody = BuildEmailBody(appointment, localDate, timeLabel, preferencesUrl);
 
         List<NotificationLog> logs = [];
 
         // OPT1: the client may have turned this studio's automatic reminder emails off. The SMS below is not a
         // preference and follows exactly the same rules either way.
         bool emailOn = await ClientReminderEmails.IsOnAsync(
-            db, appointment.Client.UserId, appointment.StudioId, NotificationType.AppointmentReminder, ct);
+            db, appointment.Client.UserId, appointment.ClientId, appointment.StudioId, NotificationType.AppointmentReminder, ct);
         if (emailOn)
         {
             bool emailSuccess = await TrySendEmailAsync(appointment, subject, emailBody, ct);
@@ -153,7 +157,7 @@ public class AppointmentReminderJob(
             Kind = NotificationKinds.Reminder,
         };
 
-    private static string BuildEmailBody(Appointment appointment, DateTime localDate, string timeLabel, string baseUrl) =>
+    private static string BuildEmailBody(Appointment appointment, DateTime localDate, string timeLabel, string preferencesUrl) =>
         $"""
         <!DOCTYPE html>
         <html>
@@ -165,7 +169,7 @@ public class AppointmentReminderJob(
           <p>Duration: {appointment.DurationMinutes} minutes</p>
           <p>If you need to reschedule, please contact us as soon as possible.</p>
           <hr/>
-          {ClientReminderEmails.FooterHtml(baseUrl, appointment.StudioId, appointment.Client.UserId is not null)}
+          {ClientReminderEmails.FooterHtml(preferencesUrl)}
           <p style="font-size:0.85em;color:#666">TattooOS — Your Tattoo Studio</p>
         </body>
         </html>

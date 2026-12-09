@@ -286,6 +286,8 @@ public static class InfrastructureServiceExtensions
 
         services.Configure<MarketingOptOutOptions>(configuration.GetSection(MarketingOptOutOptions.Section));
         services.AddSingleton<IMarketingOptOutSigner, MarketingOptOutSigner>();
+        // OPT2: the signed preference link and the one-click unsubscribe URL. Key derived from Jwt:SecretKey (HKDF).
+        services.AddSingleton<IClientPreferenceLinkTokens, ClientPreferenceLinkTokens>();
         // Over the shared Data Protection key ring (AddSharedDataProtection); no key of its own.
         services.AddSingleton<IWaitlistClaimTokens, WaitlistClaimTokens>();
         // C05: the same pattern and the same shared ring, under its own purpose.

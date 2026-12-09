@@ -22,6 +22,16 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
     private readonly IAppSettings _appSettings = AppSettingsAt("https://app.example.test");
+    private readonly IClientPreferenceLinkTokens _preferenceLinks = PreferenceLinks();
+
+    // OPT2: a stand-in token that names the client and studio it was issued for.
+    private static IClientPreferenceLinkTokens PreferenceLinks()
+    {
+        IClientPreferenceLinkTokens tokens = Substitute.For<IClientPreferenceLinkTokens>();
+        tokens.Issue(Arg.Any<Guid>(), Arg.Any<Guid>())
+            .Returns(call => $"pref-{call.ArgAt<Guid>(0):N}-{call.ArgAt<Guid>(1):N}");
+        return tokens;
+    }
 
     private static IAppSettings AppSettingsAt(string baseUrl)
     {
@@ -31,10 +41,10 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     }
 
     private AppointmentReminderJob CreateSut(AppDbContext db) =>
-        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), _appSettings, NullLogger<AppointmentReminderJob>.Instance);
+        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), _appSettings, _preferenceLinks, NullLogger<AppointmentReminderJob>.Instance);
 
     private AppointmentReminderJob CreateSutWithRealAllowance(AppDbContext db) =>
-        new(_notifications, db, _realtime, RealAllowance(db), _appSettings, NullLogger<AppointmentReminderJob>.Instance);
+        new(_notifications, db, _realtime, RealAllowance(db), _appSettings, _preferenceLinks, NullLogger<AppointmentReminderJob>.Instance);
 
     // W3: the studio's plan (SMS allowance) and the SMS it has already sent this month.
     private async Task SeedSmsPlan(Guid studioId, int? maxSms, int smsSentThisMonth, bool addStudio)
@@ -417,32 +427,56 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task SendReminderAsync_ClientWithAccountAndNoPreferenceRow_EmailGoes_WithTheSettingsLinkOnTheConfiguredHost()
+    public async Task SendReminderAsync_ClientWithAccountAndNoPreferenceRow_EmailGoes_WithThePreferenceLinkOnTheConfiguredHost()
     {
         Guid userId = Guid.NewGuid();
         (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: false, userId: userId);
+        Guid clientId = await ClientOf(appointmentId);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         await CreateSut(db).SendReminderAsync(appointmentId, "48h");
 
         await _notifications.Received(1).SendEmailAsync(
             Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Is<string>(b => b.Contains($"href=\"https://app.example.test/my-studios?notifications={studioId}\"")),
+            Arg.Is<string>(b => b.Contains($"href=\"https://app.example.test/email-preferences#t=pref-{clientId:N}-{studioId:N}\"")),
             Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task SendReminderAsync_ClientWithNoAccount_EmailGoes_WithoutTheSettingsLink()
+    public async Task SendReminderAsync_ClientWithNoAccount_EmailGoes_WithThePreferenceLinkToo()
     {
-        (Guid appointmentId, _) = await SeedAppointmentWithClient(withPhone: false);
+        // OPT2: a client with no account has no settings page to sign in to, so the signed link is their way in.
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: false);
+        Guid clientId = await ClientOf(appointmentId);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         await CreateSut(db).SendReminderAsync(appointmentId, "48h");
 
         await _notifications.Received(1).SendEmailAsync(
             Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Is<string>(b => !b.Contains("my-studios") && !b.Contains("notification settings")),
+            Arg.Is<string>(b => b.Contains($"href=\"https://app.example.test/email-preferences#t=pref-{clientId:N}-{studioId:N}\"")
+                                && b.Contains("Change your email preferences")),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_ClientWithNoAccount_TurnedTheEmailOffThroughTheLink_EmailIsNotSent()
+    {
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: false);
+        Guid clientId = await ClientOf(appointmentId);
+        await SeedPreference(clientId, studioId, NotificationType.AppointmentReminder, enabled: false);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "48h");
+
+        await ReceivedEmails(0);
+    }
+
+    private async Task<Guid> ClientOf(Guid appointmentId)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        return await db.Appointments.IgnoreQueryFilters()
+            .Where(a => a.Id == appointmentId).Select(a => a.ClientId).SingleAsync();
     }
 
     [Fact]
