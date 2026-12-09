@@ -264,6 +264,55 @@ describe("PlanEditPage", () => {
     expect(sent).not.toHaveProperty("maxNotificationsPerMonth");
   });
 
+  // CMP1: the campaign-email allowance sits next to the SMS allowance; it loads, edits and is sent back.
+  it("round-trips the campaign-email allowance: loads the plan's value and sends the edited one", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.get("http://localhost/api/v1/platform/plans", () =>
+        HttpResponse.json([{ ...PLANS[0], maxCampaignEmailsPerMonth: 1000 }])),
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    const campaignEmails = await screen.findByLabelText("Campaign emails per month");
+    await waitFor(() => expect(campaignEmails).toHaveValue(1000));
+
+    await user.clear(campaignEmails);
+    await user.type(campaignEmails, "3000");
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).maxCampaignEmailsPerMonth).toBe(3000);
+  });
+
+  it("accepts 0 campaign emails, and sends null (unlimited) for a plan that has no value", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    // PLANS[0] carries no maxCampaignEmailsPerMonth (an API from before CMP1): the field starts as Unlimited.
+    const campaignEmails = await screen.findByLabelText("Campaign emails per month");
+    expect(campaignEmails).toBeDisabled();
+    const name = screen.getByLabelText(/^name$/i);
+    await user.clear(name);
+    await user.type(name, "Starter 2");
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).maxCampaignEmailsPerMonth).toBeNull();
+  });
+
   it("shows a 404-style state for an unknown planId", async () => {
     renderEditPage("/platform/plans/does-not-exist/edit");
 

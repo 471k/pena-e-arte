@@ -20,11 +20,21 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// has no client-side throttle of its own (one EmailSendAsync call per SendEmailAsync, no
 /// batching wrapper) — the small per-recipient delay below is this job's own pacing, not a
 /// pre-existing primitive being reused.
+///
+/// CMP1: before the first email, the plan's monthly campaign-email allowance is checked again
+/// (ICampaignEmailAllowance; SendCampaignHandler checked it when the owner clicked Send, but time passes
+/// before this runs: the month can end, the plan can change, the audience can grow). A campaign that no
+/// longer fits is not sent at all: Status Failed with FailureReason set to the owner's message. The check
+/// reads Campaigns through the tenant filter, so the campaign's studio is set as the tenant for that one
+/// read and cleared straight after (as WaitlistNotificationExpiryJob does).
 /// </summary>
 public class SendCampaignJob(
     IAppDbContext db,
     INotificationService notifications,
     IMarketingOptOutSigner unsubscribeSigner,
+    ICampaignEmailAllowance allowance,
+    ICurrentTenant tenant,
+    TimeProvider clock,
     ILogger<SendCampaignJob> logger)
 {
     private static readonly TimeSpan ThrottleDelay = TimeSpan.FromMilliseconds(200);
@@ -44,12 +54,37 @@ public class SendCampaignJob(
             return;
         }
 
+        int delivered = 0;
         try
         {
             List<Client> audience = await db.ResolveCampaignAudienceAsync(campaign, ct);
             campaign.RecipientCount = audience.Count;
 
-            int delivered = 0;
+            CampaignEmailUsage usage;
+            tenant.SetTenant(campaign.StudioId);
+            try
+            {
+                usage = await allowance.GetUsageAsync(campaign.StudioId, campaign.Id, ct);
+            }
+            finally
+            {
+                tenant.ClearTenant();
+            }
+
+            if (!usage.Allows(audience.Count))
+            {
+                int remaining = usage.Remaining ?? 0;
+                campaign.Status = CampaignStatus.Failed;
+                campaign.DeliveredCount = 0;
+                campaign.FailureReason = CampaignEmailUsage.RefusalMessage(audience.Count, remaining);
+                campaign.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+                await db.SaveChangesAsync(ct);
+                logger.LogWarning(
+                    "SendCampaignJob {CampaignId}: refused, nothing sent. {Recipients} emails, {Remaining} left this month for studio {StudioId}",
+                    campaignId, audience.Count, remaining, campaign.StudioId);
+                return;
+            }
+
             foreach (Client client in audience)
             {
                 try
@@ -76,11 +111,15 @@ public class SendCampaignJob(
 
             campaign.DeliveredCount = delivered;
             campaign.Status = CampaignStatus.Sent;
-            campaign.SentAt = DateTime.UtcNow;
+            campaign.SentAt = clock.GetUtcNow().UtcDateTime;
+            campaign.UpdatedAt = campaign.SentAt.Value;
         }
         catch (Exception ex)
         {
             campaign.Status = CampaignStatus.Failed;
+            // CMP1: what did go out before the failure still counts against the month's allowance.
+            campaign.DeliveredCount = delivered;
+            campaign.UpdatedAt = clock.GetUtcNow().UtcDateTime;
             logger.LogError(ex, "SendCampaignJob: campaign {@CampaignId} send run failed", campaignId);
         }
 
