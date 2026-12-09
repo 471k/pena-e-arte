@@ -11,6 +11,7 @@ using Microsoft.IdentityModel.Tokens;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.Services;
 
@@ -325,6 +326,19 @@ public class IdentityService(
         return (SessionRevokeOutcome.Done, ended);
     }
 
+    public async Task<bool> IsCallerSessionEndedAsync(Guid userId, CancellationToken ct)
+    {
+        // A token with no session claim (from before sessions, or an impersonation token) keeps working until it
+        // expires, as it did before SESS1; only a named session that is no longer live is refused.
+        if (requestSession.SessionId is not Guid sessionId) return false;
+        if (await IsLiveSessionOfAsync(userId, sessionId, ct)) return false;
+
+        // Ids only.
+        logger.LogInformation(
+            "New tokens refused: session {SessionId} of user {UserId} has ended", sessionId, userId);
+        return true;
+    }
+
     public async Task SignOutAsync(Guid userId, Guid sessionId, CancellationToken ct)
     {
         DateTime now = time.GetUtcNow().UtcDateTime;
@@ -515,10 +529,14 @@ public class IdentityService(
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return (false, null, null, "User not found.");
 
+        // SESS1: a device that signed out still holds a valid access token for a few minutes. It gets nothing here:
+        // refused before anything is written (before, it was handed a brand-new session).
+        if (await IsCallerSessionEndedAsync(userId, ct)) throw new SessionEndedException();
+
         await userManager.SetAuthenticationTokenAsync(user, "App", "ActiveTenantId", activeStudioId.ToString());
 
         // PB3: the device that switched keeps its session and gets a renewed token for it. A request whose access
-        // token names no live session of this user (issued before sessions existed) starts one.
+        // token names no session (issued before sessions existed) starts one.
         if (requestSession.SessionId is Guid sessionId)
         {
             DateTime now = time.GetUtcNow().UtcDateTime;
@@ -527,6 +545,10 @@ public class IdentityService(
             string? newRandomPart = session is not null && session.IsLive(now) ? await RotateAsync(session, now, ct) : null;
             if (newRandomPart is not null)
                 return (true, await AccessTokenAsync(user, sessionId, activeStudioId), RefreshTokens.Format(sessionId, newRandomPart), null);
+
+            // The renewal lost: either another tab renewed the same session at that instant (it is still live, and
+            // this device gets a session of its own, as before), or the session ended in between (refused).
+            if (await IsCallerSessionEndedAsync(userId, ct)) throw new SessionEndedException();
         }
 
         (string accessToken, string newRefreshToken) = await StartSessionAndIssueTokensAsync(user, activeStudioId);

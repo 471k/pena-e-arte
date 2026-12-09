@@ -61,7 +61,7 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
 
         string body = await response.Content.ReadAsStringAsync();
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, $"the device signed out; body: {body}");
-        body.Should().NotContain("accessToken").And.NotContain("refreshToken");
+        body.Should().Contain("Your session expired. Please sign in again.").And.NotContain("accessToken").And.NotContain("refreshToken");
         List<UserSession> sessions = await SessionsAsync(c.UserId);
         sessions.Should().ContainSingle("no new session is written for a signed-out device")
             .Which.RevokedAt.Should().NotBeNull();
@@ -102,7 +102,7 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
 
         string body = await response.Content.ReadAsStringAsync();
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, $"the device signed out; body: {body}");
-        body.Should().NotContain("accessToken").And.NotContain("refreshToken");
+        body.Should().Contain("Your session expired. Please sign in again.").And.NotContain("accessToken").And.NotContain("refreshToken");
         List<UserSession> sessions = await SessionsAsync(o.UserId);
         sessions.Should().ContainSingle("no new session is written for a signed-out device")
             .Which.RevokedAt.Should().NotBeNull();
