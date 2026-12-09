@@ -154,6 +154,26 @@ public class SwitchStudioHandlerTests
     }
 
     [Fact]
+    public async Task Handle_CallerSessionEnded_Throws401_AndCreatesNoMembership()
+    {
+        // SESS1: a device that signed out still holds a valid access token for a few minutes.
+        Guid targetStudioId = Guid.NewGuid();
+        _db.Studios.Add(new Studio { Id = targetStudioId });
+        await _db.SaveChangesAsync();
+        IdentityIssuesTokens();
+        _identity.IsCallerSessionEndedAsync(_currentUser.UserId, Arg.Any<CancellationToken>()).Returns(true);
+
+        Func<Task> act = () => CreateSut().Handle(
+            new SwitchStudioCommand(new SwitchStudioRequest(targetStudioId)), default);
+
+        await act.Should().ThrowAsync<SessionEndedException>()
+            .WithMessage(SessionEndedException.SessionEndedMessage);
+        _db.Clients.Should().BeEmpty();
+        await _identity.DidNotReceiveWithAnyArgs().EnsureTenantClaimAsync(default, default, default);
+        await _identity.DidNotReceiveWithAnyArgs().IssueTokensForTenantAsync(default, default, default);
+    }
+
+    [Fact]
     public async Task Handle_IdentityIssuanceFails_ThrowsBusinessRuleViolationException()
     {
         Guid studioId = Guid.NewGuid();
