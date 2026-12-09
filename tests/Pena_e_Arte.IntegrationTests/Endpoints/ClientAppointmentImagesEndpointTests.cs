@@ -17,6 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Pena_e_Arte.API.Endpoints;
 using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.API.Middleware;
@@ -27,6 +28,7 @@ using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
@@ -189,6 +191,30 @@ public class ClientAppointmentImagesEndpointTests(DatabaseFixture fixture)
             .StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    // E9 gap 1 (9 Dec 2026): over the studio's storage limit the client still gets the upload URL (and the owner notice
+    // is enqueued), while the 25 MB per-file limit still refuses.
+    [Fact]
+    public async Task OverTheStorageLimit_TheClientStillGetsTheUrl_ButTheSizeLimitStillRefuses()
+    {
+        Seeded s = await SeedAsync();
+        IPlanLimitService full = Substitute.For<IPlanLimitService>();
+        full.EnsureWithinLimitAsync(Arg.Any<Guid>(), QuotaType.StorageBytes, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new PlanLimitExceededException("This studio's plan allows up to 1 GB of storage. Upgrade the plan to continue."));
+        using IHost host = await BuildHost(full);
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string token = BuildToken(s.TenantId, "client", s.ClientUserId);
+        const long limit = Pena_e_Arte.Application.Files.UploadLimits.MaxFileBytes;
+
+        (await Post(client, token, PresignUrl(s.AppointmentId), new PresignMyAppointmentImageRequest("image/jpeg", 1024)))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        host.Services.GetRequiredService<IJobScheduler>().Received(1).EnqueueStorageCapNotice(s.TenantId);
+
+        HttpResponseMessage tooLarge = await Post(
+            client, token, PresignUrl(s.AppointmentId), new PresignMyAppointmentImageRequest("image/jpeg", limit + 1));
+        tooLarge.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await tooLarge.Content.ReadAsStringAsync()).Should().Contain("This file is too large. Files can be up to 25 MB.");
+    }
+
     [Fact]
     public async Task BadInput_Is422_APdf_AnEmptyList_AnImageFromAnotherFolder()
     {
@@ -263,13 +289,13 @@ public class ClientAppointmentImagesEndpointTests(DatabaseFixture fixture)
         return new Seeded(tenantId, appointment.Id, clientUserId, secondClientUserId, artist.Id, artistUserId);
     }
 
-    private async Task<IHost> BuildHost()
+    private async Task<IHost> BuildHost(IPlanLimitService? planLimitsOverride = null)
     {
         ISubscriptionAccessService subscriptions = Substitute.For<ISubscriptionAccessService>();
         subscriptions.IsStudioActiveAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         subscriptions.GetSnapshotAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(new SubscriptionSnapshot(SubscriptionStatus.Active, null, DateTime.MinValue));
-        IPlanLimitService planLimits = Substitute.For<IPlanLimitService>();
+        IPlanLimitService planLimits = planLimitsOverride ?? Substitute.For<IPlanLimitService>();
         ISlotLocker slotLocker = Substitute.For<ISlotLocker>();
         slotLocker.TryAcquireLockAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(true);

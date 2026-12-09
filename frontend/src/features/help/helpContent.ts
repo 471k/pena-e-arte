@@ -840,6 +840,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A design already tied to a client with an approved revision can't be converted — create a fresh design for the catalog instead.",
       "When a client books a flash design, it's cloned into its own design thread for them — your original catalog item is untouched and can be booked again by other clients.",
       "Flash items appear in a \"Flash\" section on your public artist page, with a \"Book this design\" button that pre-fills the booking form.",
+      "On the Free plan, a flash design you book for a client counts toward the studio's 20 appointments a month, like any appointment your team adds. Over that, the booking is refused until the studio upgrades. Clients booking a flash design themselves are never refused.",
     ],
   },
   {
@@ -1139,8 +1140,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "\"Solo\" is just a label on your studio (Studio.IsSolo) — it doesn't restrict anything you can do, it only reflects that you started without a formal studio.",
       "The label goes away automatically the moment you upgrade off the Free plan — see \"Grow beyond one artist\".",
+      "Over the 1 GB storage limit, clients can still book with photos. You and your artists can't upload new files until you free space or upgrade. A banner at the top of the app says so, and you get at most one email a day about it.",
+      "Over 20 appointments in a month, clients can still book. Appointments your team adds stop at 20, and that includes a flash design your team books for a client.",
+      "API keys and webhooks pause on the Free plan: calls with your key are refused and no webhook events are sent. Nothing is deleted. They work again as soon as you move to a plan that includes API access.",
     ],
-    relatedArticleIds: ["owner-publish-studio", "owner-solo-upgrade", "owner-become-artist"],
+    relatedArticleIds: ["owner-publish-studio", "owner-solo-upgrade", "owner-become-artist", "owner-billing"],
   },
   {
     id: "owner-publish-studio",
@@ -1850,6 +1854,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "This is read-only: a connected tool can read your appointments, clients, and revenue, but it can never create, change, or cancel anything in TattooOS.",
       "Only available on the Studio Plus plan — if you don't see this section, upgrade to unlock it.",
+      "If your studio moves to a plan without API access (the Free plan, for example), your key is kept but paused: each call gets the answer 402 with the code PLAN_NO_API_ACCESS. It works again, with the same key, as soon as you move to a plan that includes API access.",
       "If you lose the key, there's no way to retrieve it — generate a new one, which immediately replaces (and disables) the old one.",
     ],
     relatedArticleIds: ["owner-billing", "owner-developer-webhooks"],
@@ -1872,6 +1877,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "If an endpoint keeps failing, it's automatically disabled after repeated failures to stop wasting retries — re-saving the URL reactivates it.",
       "Only one webhook URL per studio; saving a new one replaces the old one (and issues a new signing secret).",
       "Same plan requirement as the API key above — only available on the Studio Plus plan.",
+      "On a plan without API access (the Free plan, for example), no webhook events are sent. Your URL and signing secret are kept, and events are sent again as soon as you move to a plan that includes API access. Events from the paused days are not sent later.",
     ],
     relatedArticleIds: ["owner-developer-api", "owner-billing"],
   },
@@ -1929,7 +1935,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "What you confirm in \"Change plan\" is what happens: if the price or the refund changed while the message was open, nothing changes and the message shows the new figures. If POK isn't answering, nothing changes either; try again in a few minutes.",
       "Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked.",
       "The plans with marketing campaigns include a number of campaign emails a month. Studio: 1,000 campaign emails a month; Studio Plus: 3,000. A campaign larger than what is left this month is not sent at all. The count starts again on the 1st of each month, UTC. You see it on the Campaigns page, above the send history, not on the Plan usage card.",
-      "Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the Plan usage card and your dashboard show how many requests came in this month with an Upgrade link, and you get one email about it that month.",
+      "Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20, flash designs your team books for a client included. Over the limit, the Plan usage card and your dashboard show how many requests came in this month with an Upgrade link, and you get one email about it that month.",
+      "Over your plan's storage limit, clients can still book with photos, but you and your artists can't upload new files until you free space or upgrade. A banner at the top of the app says so while you're over, and you get at most one email a day about it, only on a day a client's photo went through.",
+      "On a plan without API access (the Free plan, for example), API keys and webhooks pause. Nothing is deleted: they work again as soon as you move to a plan that includes them.",
+      "Paying by card through POK and a payment failed? Everything keeps working, every button included, while POK tries the card again. Only if every try fails does your studio move to the Free plan.",
       "\"Card payment not confirmed yet\" means a card payment on POK's secure page was started but your plan isn't active yet. If you paid, it activates within a minute or two: refresh the page. If you didn't finish paying, click \"Back to plans\" and choose the same plan: it reopens the same payment page for 30 minutes.",
     ],
     relatedArticleIds: ["owner-subscribe", "owner-past-due", "owner-data-export", "owner-developer-api", "owner-developer-webhooks"],
@@ -1975,7 +1984,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Paying by card through POK? Your studio keeps working while POK tries the card again over the next days, and the banner (amber) says so, with the date of the next try when POK has told us. The reminder emails give that date too. Open Billing from it to update the card or retry the payment now. If every try fails, your studio moves to the Free plan and you get an email saying why; your data stays, and you can subscribe again at any time.",
-      "Where a page can't save while the subscription needs attention (for example Studio Settings or adding an artist), its Save button stays on screen and says why when you hover over it or move to it with the Tab key.",
+      "Paying by card through POK? Every page and button keeps working during POK's retries, until your studio moves to the Free plan.",
+      "On a plan paid in cash or by transfer, where a page can't save while the payment is overdue (for example Studio Settings or adding an artist), its Save button stays on screen and says why when you hover over it or move to it with the Tab key.",
       "If reminder emails keep arriving after you've already fixed billing, contact support — there may be a delay in the payment reflecting on our side.",
     ],
     relatedArticleIds: ["owner-billing"],

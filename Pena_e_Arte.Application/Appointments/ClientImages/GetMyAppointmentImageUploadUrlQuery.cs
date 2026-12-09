@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
@@ -21,7 +22,13 @@ public record GetMyAppointmentImageUploadUrlQuery(Guid AppointmentId, PresignMyA
     : IRequest<PresignUploadResponse>;
 
 public class GetMyAppointmentImageUploadUrlHandler(
-    IAppDbContext db, ICurrentUser currentUser, IR2Service r2, IPlanLimitService planLimits, TimeProvider time)
+    IAppDbContext db,
+    ICurrentUser currentUser,
+    IR2Service r2,
+    IPlanLimitService planLimits,
+    TimeProvider time,
+    IJobScheduler jobs,
+    ILogger<GetMyAppointmentImageUploadUrlHandler> logger)
     : IRequestHandler<GetMyAppointmentImageUploadUrlQuery, PresignUploadResponse>
 {
     public async Task<PresignUploadResponse> Handle(GetMyAppointmentImageUploadUrlQuery query, CancellationToken ct)
@@ -33,8 +40,9 @@ public class GetMyAppointmentImageUploadUrlHandler(
             throw new BusinessRuleViolationException(
                 $"This appointment already has {MyAppointmentImageRules.MaxReferenceImages} reference images, which is the most it can have.");
 
-        // The studio's storage allowance, checked against the appointment's studio (not an ambient tenant).
-        await planLimits.EnsureWithinLimitAsync(appointment.StudioId, QuotaType.StorageBytes, ct);
+        // The studio's storage allowance, checked against the appointment's studio (not an ambient tenant). E9 gap 1:
+        // a client is never refused for it; over it the URL is still issued and the owner is told.
+        await ClientUploadStorageCap.CheckAsync(planLimits, jobs, logger, appointment.StudioId, ct);
 
         string extension = MyAppointmentImageRules.ExtensionsByContentType[query.Request.ContentType];
         string objectKey =

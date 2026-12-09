@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MediatR;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Designs.Commands;
 using Pena_e_Arte.Contracts.Requests;
@@ -97,5 +98,61 @@ public class RequestCatalogDesignHandlerTests
             new RequestCatalogDesignCommand(Guid.NewGuid(), booking), default);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    // E9 gap 4 (9 Dec 2026): staff booking a flash design count toward the monthly cap like any staff booking.
+    [Fact]
+    public async Task Handle_StaffOverMonthlyAppointmentCap_ThrowsPlanLimitAndWritesNothing()
+    {
+        Guid catalogDesignId = SeedCatalogDesignWithSchedule(out Guid artistId);
+        Client client = new() { StudioId = _studioId, FirstName = "C", LastName = "D", Email = "c@d.com" };
+        _db.Clients.Add(client);
+        _db.SaveChanges();
+        _planLimits.EnsureWithinLimitAsync(QuotaType.AppointmentsPerMonth, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new PlanLimitExceededException(
+                "This studio's plan allows up to 20 appointments per month. Upgrade the plan to continue."));
+        CreateAppointmentRequest booking = new(artistId, client.Id, DateTime.UtcNow.Date.AddDays(2).AddHours(9), 60, null, "x");
+
+        Func<Task> act = () => CreateSut(FakeCurrentUser.Owner()).Handle(
+            new RequestCatalogDesignCommand(catalogDesignId, booking), default);
+
+        await act.Should().ThrowAsync<PlanLimitExceededException>()
+            .WithMessage("This studio's plan allows up to 20 appointments per month. Upgrade the plan to continue.");
+        _db.Appointments.Should().BeEmpty();
+        _db.Designs.Should().ContainSingle(d => d.Id == catalogDesignId);
+    }
+
+    [Fact]
+    public async Task Handle_StaffUnderCap_ChecksMonthlyAppointmentCap()
+    {
+        Guid catalogDesignId = SeedCatalogDesignWithSchedule(out Guid artistId);
+        Client client = new() { StudioId = _studioId, FirstName = "C", LastName = "D", Email = "c@d.com" };
+        _db.Clients.Add(client);
+        _db.SaveChanges();
+        CreateAppointmentRequest booking = new(artistId, client.Id, DateTime.UtcNow.Date.AddDays(2).AddHours(9), 60, null, "x");
+
+        AppointmentResponse result = await CreateSut(FakeCurrentUser.Owner()).Handle(
+            new RequestCatalogDesignCommand(catalogDesignId, booking), default);
+
+        result.ClientId.Should().Be(client.Id);
+        await _planLimits.Received(1).EnsureWithinLimitAsync(QuotaType.AppointmentsPerMonth, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ClientRole_NeverChecksMonthlyAppointmentCap()
+    {
+        Guid catalogDesignId = SeedCatalogDesignWithSchedule(out Guid artistId);
+        FakeCurrentUser clientUser = FakeCurrentUser.Client();
+        Client myClient = new() { StudioId = _studioId, UserId = clientUser.UserId, FirstName = "Real", LastName = "Client", Email = "real@client.com" };
+        _db.Clients.Add(myClient);
+        _db.SaveChanges();
+        _planLimits.EnsureWithinLimitAsync(QuotaType.AppointmentsPerMonth, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new PlanLimitExceededException("must not be called"));
+        CreateAppointmentRequest booking = new(artistId, Guid.Empty, DateTime.UtcNow.Date.AddDays(2).AddHours(9), 60, null, "x");
+
+        AppointmentResponse result = await CreateSut(clientUser).Handle(
+            new RequestCatalogDesignCommand(catalogDesignId, booking), default);
+
+        result.ClientId.Should().Be(myClient.Id);
     }
 }

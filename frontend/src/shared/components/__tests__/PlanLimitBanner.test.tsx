@@ -71,3 +71,47 @@ describe("PlanLimitBanner", () => {
     expect(screen.queryByText(/plan limit reached/i)).not.toBeInTheDocument();
   });
 });
+
+// E9 gap 1 (9 Dec 2026): the owner's standing storage-limit line.
+describe("PlanLimitBanner: over the storage limit", () => {
+  function renderStorage(storageOverCap: boolean, role: "owner" | "artist" | "client" = "owner", message: string | null = null) {
+    render(
+      <Provider store={makeStore(message, role)}>
+        <MemoryRouter>
+          <PlanLimitBanner storageOverCap={storageOverCap} />
+        </MemoryRouter>
+      </Provider>,
+    );
+  }
+
+  it("shows the owner that clients can still book with photos and staff can't upload", () => {
+    renderStorage(true);
+    const line = screen.getByTestId("storage-over-cap-banner");
+    expect(line).toHaveTextContent(
+      "You're over your storage limit. Clients can still book with photos, but you can't upload new files until you free space or upgrade.",
+    );
+    expect(screen.getByRole("link", { name: /manage subscription/i }).getAttribute("href")).toContain("/billing");
+  });
+
+  it("is hidden when the studio is under its storage limit", () => {
+    renderStorage(false);
+    expect(screen.queryByTestId("storage-over-cap-banner")).not.toBeInTheDocument();
+  });
+
+  it("is never shown to an artist or a client", () => {
+    renderStorage(true, "artist");
+    expect(screen.queryByTestId("storage-over-cap-banner")).not.toBeInTheDocument();
+  });
+
+  it("shows beside a refusal message, and each line dismisses on its own", async () => {
+    const user = userEvent.setup();
+    renderStorage(true, "owner", DEFAULT_MESSAGE);
+    expect(screen.getByText(/allows up to 6 artists/i)).toBeInTheDocument();
+    expect(screen.getByTestId("storage-over-cap-banner")).toBeInTheDocument();
+
+    const dismissButtons = screen.getAllByRole("button", { name: /dismiss/i });
+    await user.click(dismissButtons[1]);
+    expect(screen.queryByTestId("storage-over-cap-banner")).not.toBeInTheDocument();
+    expect(screen.getByText(/allows up to 6 artists/i)).toBeInTheDocument();
+  });
+});
