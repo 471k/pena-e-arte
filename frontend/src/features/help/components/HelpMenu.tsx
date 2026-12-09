@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { useAppSelector } from "@/app/hooks";
 import { HELP_ARTICLES, FAQ_ITEMS } from "../helpContent";
 import { searchHelp } from "../helpSearch";
-import { OPEN_HELP_ARTICLE_EVENT } from "../openHelpArticle";
+import { OPEN_HELP_ARTICLE_EVENT, OPEN_HELP_SEARCH_EVENT } from "../openHelpArticle";
 import { useLogHelpSearchMutation } from "../helpApi";
 import { useOnboardingTour } from "../useOnboardingTour";
 import { HelpSearchInput } from "./HelpSearchInput";
@@ -128,11 +128,24 @@ export function HelpMenu({
       setSelectedArticleId((e as CustomEvent<string>).detail);
       setOpen(true);
     }
+    // The quick search's "See all N help articles" row: Help opens on its own search for the same text.
+    function onOpenSearch(e: Event) {
+      const text = (e as CustomEvent<string>).detail;
+      // That text was typed into the staff search, where most of what is typed is a client's name, an email or
+      // a phone number. It is searched here but never sent to the Help search log: only what a person types
+      // into Help itself is recorded there.
+      loggedQueriesRef.current.add(text.trim().toLowerCase());
+      setSelectedArticleId(null);
+      setQuery(text);
+      setOpen(true);
+    }
     window.addEventListener("keydown", handler);
     window.addEventListener(OPEN_HELP_ARTICLE_EVENT, onOpenArticle);
+    window.addEventListener(OPEN_HELP_SEARCH_EVENT, onOpenSearch);
     return () => {
       window.removeEventListener("keydown", handler);
       window.removeEventListener(OPEN_HELP_ARTICLE_EVENT, onOpenArticle);
+      window.removeEventListener(OPEN_HELP_SEARCH_EVENT, onOpenSearch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setOpen only switches between two stable setters
   }, []);
