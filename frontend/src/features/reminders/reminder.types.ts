@@ -11,7 +11,8 @@ export interface CreateManualReminderRequest {
 export type ManualReminderStatus = "Scheduled" | "Sent" | "Failed" | "Cancelled";
 
 /** Why a reminder is Failed — a category only, never provider text. Null/absent for other statuses. */
-export type ManualReminderFailureReason = "SmsOptOut" | "PlanLimit" | "UnknownOutcome" | "ProviderError";
+export type ManualReminderFailureReason =
+  "SmsOptOut" | "PlanLimit" | "UnknownOutcome" | "ProviderError" | "ClientEmailOptOut";
 
 export interface ManualReminderResponse {
   id:            string;
@@ -34,6 +35,8 @@ export const FAILURE_REASON_LABELS: Record<ManualReminderFailureReason, string> 
   PlanLimit:      "Couldn't send: this month's SMS allowance is used up, and there's no email address to send it to instead.",
   UnknownOutcome: "Delivery couldn't be confirmed — not re-sent to avoid texting twice",
   ProviderError:  "The SMS provider couldn't deliver it",
+  // OPT1: the SMS couldn't go, and the email that would have gone instead is one the client turned off.
+  ClientEmailOptOut: "Not sent: the client turned off reminder emails",
 };
 
 export interface GetManualRemindersParams {

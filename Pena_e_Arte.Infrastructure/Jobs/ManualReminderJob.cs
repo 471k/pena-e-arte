@@ -17,6 +17,7 @@ public class ManualReminderJob(
     AppDbContext db,
     IRealtimeNotifier realtime,
     ISmsAllowance smsAllowance,
+    IAppSettings appSettings,
     ILogger<ManualReminderJob> logger)
 {
     public async Task SendAsync(Guid manualReminderId, CancellationToken ct = default)
@@ -99,9 +100,30 @@ public class ManualReminderJob(
         // there's a client email; with none, nothing is sent and the reminder shows "SMS allowance used" (PlanLimit).
         if (!await smsAllowance.CanSendAsync(reminder.StudioId, ct))
         {
+            // OPT1: the email in place of the SMS is a manual reminder email, which the client may have turned off
+            // for this studio. Then nothing is sent and the reminder says so ("Not sent: the client turned off
+            // reminder emails"), rather than Sent. With no email address there was no email to skip: as before.
+            if (reminder.Client is not null
+                && !string.IsNullOrWhiteSpace(reminder.Client.Email)
+                && !await ClientReminderEmails.IsOnAsync(
+                    db, reminder.Client.UserId, reminder.StudioId, NotificationType.ManualReminder, ct))
+            {
+                reminder.Status = ManualReminderStatus.Failed;
+                reminder.FailureReason = ManualReminderFailureReason.ClientEmailOptOut;
+                reminder.SentAt = reminder.SendAttemptedAt;
+                reminder.UpdatedAt = reminder.SendAttemptedAt.Value;
+                await db.SaveChangesAsync(ct);
+                logger.LogInformation(
+                    "ManualReminderJob {ManualReminderId}: SMS allowance used and the client turned manual reminder emails off for studio {StudioId}, nothing sent",
+                    manualReminderId, reminder.StudioId);
+                return;
+            }
+
+            bool hasAccount = reminder.Client?.UserId is not null;
             SmsFallbackResult fallback = await smsAllowance.FallBackAsync(new SmsFallback(
                 reminder.StudioId, "ManualReminder", AlreadyEmailed: false, reminder.Client?.Email,
-                $"Reminder from {studioName}", $"<p>{WebUtility.HtmlEncode(message)}</p>",
+                $"Reminder from {studioName}",
+                $"<p>{WebUtility.HtmlEncode(message)}</p>{ClientReminderEmails.FooterHtml(appSettings.BaseUrl, reminder.StudioId, hasAccount)}",
                 reminder.ClientId,
                 reminder.ClientId is not null ? NotificationRecipientType.Client : NotificationRecipientType.ExternalContact,
                 reminder.AppointmentId), ct);
