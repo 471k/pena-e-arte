@@ -107,15 +107,8 @@ public class SendAppointmentCancellationHandler(
                 appointment.StudioId, "AppointmentCancelled", AlreadyEmailed: emailEnabled, appointment.Client.Email, subject, body,
                 appointment.ClientId, NotificationRecipientType.Client, appointment.Id), ct))
         {
-            string smsBody = appointment.CancellationReason switch
-            {
-                CancellationReason.StudioDeclined =>
-                    $"Hi {appointment.Client.FirstName}, sorry, {studioName} can't take your booking request for {dateText}.",
-                CancellationReason.ClientCancelled =>
-                    $"Hi {appointment.Client.FirstName}, your cancellation is confirmed: your appointment at {studioName} on {dateText} has been cancelled.",
-                _ =>
-                    $"Hi {appointment.Client.FirstName}, your appointment at {studioName} on {dateText} has been cancelled.",
-            };
+            string smsBody = SmsTemplates.AppointmentCancelled(
+                appointment.CancellationReason, appointment.Client.FirstName, studioName, localDate);
 
             bool smsSent = true;
             try

@@ -232,7 +232,7 @@ public class SendDepositCapturedNotificationHandlerTests
             client.Email, "Deposit received — the studio will confirm your appointment", Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _notifications.Received(1).SendSmsAsync(
             "+355691234567",
-            Arg.Is<string>(s => s.Contains("appointment request") && s.Contains("The studio will confirm soon.")),
+            Arg.Is<string>(s => s.Contains("for your request on") && s.Contains("The studio will confirm soon.")),
             Arg.Any<CancellationToken>());
     }
 
