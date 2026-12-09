@@ -535,6 +535,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-notifications" data-nav-link>New studio registration alerts</a></li>
           <li><a href="#admin-plans" data-nav-link>Plan management</a></li>
           <li><a href="#admin-subscriptions" data-nav-link>Subscription oversight</a></li>
+          <li><a href="#admin-launch-offer-step-ups" data-nav-link>Offer step-ups</a></li>
           <li><a href="#admin-referrals" data-nav-link>Platform referral codes</a></li>
           <li><a href="#admin-reports" data-nav-link>Industry reports</a></li>
           <li><a href="#admin-feedback" data-nav-link>Feedback inbox</a></li>
@@ -4607,6 +4608,15 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Good to know:</strong> Step 1 lists any cash-billed studios it assumed pay their plan's monthly price — check those are right. Step 2 only seeds subscriptions that are active now, so a month before a since-cancelled subscription can read lower than the old estimate.</p>
 <div class="crosslinks">See also: <a href="#admin-studios">Studio list</a>, <a href="#admin-dashboard">Platform overview</a></div>
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
+</section>
+
+<section id="admin-launch-offer-step-ups" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Offer step-ups</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>At <code>/platform/launch-offer-step-ups</code> (Billing → Offer step-ups): a read-only list of studios on a launch offer price that move to the standard price after the offer ends. Each row shows the studio, its plan and standard price, when the notice was sent, the earliest move and the state. Filter by state; the filter and the page are kept in the page's address. If no studio is on it, the page says "No studio is on the launch offer step-up yet."</p>
+<p><strong>Good to know:</strong> no move happens before the first renewal at least one month after the notice, and dates are in Europe/Tirane. The page has no actions: the hourly job sends the notices and schedules the moves, and it stays off until the step-up is switched on. If the saved card isn't charged at the move, the studio keeps its plan while the card is tried again on days 1, 3 and 7, then moves to the Free plan.</p>
+<div class="crosslinks">See also: <a href="#admin-subscriptions">Subscription oversight</a></div>
 </section>
 
 <section id="admin-referrals" data-role="admin">

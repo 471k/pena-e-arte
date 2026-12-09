@@ -2423,6 +2423,25 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
   },
   {
+    id: "admin-launch-offer-step-ups",
+    roles: [Admin],
+    title: "See the launch offer step-ups",
+    route: "/platform/launch-offer-step-ups",
+    keywords: ["launch offer", "step-up", "standard price", "offer ended", "price change notice"],
+    summary: "A read-only list of studios on a launch offer price that move to the standard price after the offer ends.",
+    steps: [
+      "Open Billing → Offer step-ups in the admin menu.",
+      "Each row shows the studio, its plan and standard price, when the notice was sent, the earliest move and the state.",
+      "Filter by state: notice not sent yet, notice sent, move scheduled, moved, not paid (on Free), or not moved. The filter and the page are kept in the page's address.",
+      "Click a studio's name to open its page.",
+    ],
+    tips: [
+      "No move happens before the first renewal at least one month after the notice. Dates are in Europe/Tirane, the offer's time zone.",
+      "This page has no actions. The hourly job sends the notices and schedules the moves; it stays off until the step-up is switched on.",
+      "If the saved card isn't charged at the move, the studio keeps its plan while the card is tried again on days 1, 3 and 7. After that it moves to the Free plan and the row reads \"Not paid, on Free\".",
+    ],
+  },
+  {
     id: "admin-extend-trial",
     roles: [Admin],
     title: "Extend a studio's trial",

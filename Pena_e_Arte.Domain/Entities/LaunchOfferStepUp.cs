@@ -39,6 +39,11 @@ public class LaunchOfferStepUp
     /// <summary>The period end the move is scheduled for; null until it is scheduled.</summary>
     public DateTime? DueAt { get; set; }
 
+    /// <summary>#596 (e): committed just before POK is asked to end the offer subscription at its period end. If the
+    /// database fails after POK accepted, POK's later "cancellation scheduled" event finds this and stores the same plan
+    /// as pending (with the step-up's email), instead of reading it as the owner's own cancellation.</summary>
+    public DateTime? EndRequestedAt { get; set; }
+
     /// <summary>A short code for the logs and the admin (never a POK message or an address).</summary>
     public string? Outcome { get; set; }
 

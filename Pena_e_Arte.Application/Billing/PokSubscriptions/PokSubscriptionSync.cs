@@ -45,6 +45,10 @@ public enum PokSyncOutcome
 
     /// <summary>A state the mapping doesn't cover (logged as a warning): nothing changed.</summary>
     Unhandled,
+
+    /// <summary>#596 (a): the subscription ended at its period end and a saved-card charge follows, so the studio keeps
+    /// its plan until the charge's outcome is known (the POK fields are cleared, nothing else changes).</summary>
+    PlanKept,
 }
 
 /// <summary>Who is applying POK's state. <paramref name="EventId"/> (event-driven calls only) keys the revenue rows
@@ -66,7 +70,7 @@ public sealed record PokChargeNotice(PokPeriodEndChargeKind Kind, decimal Amount
 public sealed record PokSyncResult(PokSyncOutcome Outcome, Guid StudioId, Guid? SubscriptionId)
 {
     public bool StatusChanged => Outcome is PokSyncOutcome.Activated or PokSyncOutcome.PastDue
-        or PokSyncOutcome.Recovered or PokSyncOutcome.DroppedToFree;
+        or PokSyncOutcome.Recovered or PokSyncOutcome.DroppedToFree or PokSyncOutcome.PlanKept;
 }
 
 /// <summary>
@@ -145,6 +149,15 @@ public class PokSubscriptionSync(
             bool activated = IsActivatedOn(subscription, plan, pok);
             PokSyncOutcome outcome;
 
+            // #596 (e): POK's period-end flag arrives (by event or a later read) for an end the launch-offer step-up
+            // asked for, but the save after POK's answer failed. It is the step-up's change, not the owner's
+            // cancellation: the same plan is stored as pending and the email is the step-up's.
+            if (pok.CancelAtPeriodEnd && !subscription.CancelAtPeriodEnd && source.ScheduledChange is null
+                && await StepUpEndRequestedAsync(subscription, pok, ct) is { } stepUpChange)
+            {
+                source = source with { ScheduledChange = stepUpChange };
+            }
+
             switch (pok.Status)
             {
                 case Active when !activated:
@@ -211,23 +224,15 @@ public class PokSubscriptionSync(
                     if (pok.Status == Expired)
                         logger.LogWarning("POK subscription {PokSubscriptionPrefix} of studio {StudioId} expired: fixed-length plans are S5's; treated as cancelled",
                             pokPrefix, studioId);
-                    Guid freePlanId = await FreePlanState.FindPlanIdAsync(db, ct);
-                    decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
                     // W1 S4c: a scheduled change keeps its plan through the drop, so Billing can offer "confirm with
                     // your card" (FreePlanState clears it for every other path).
                     PokScheduledChange? keptChange = subscription is { CancelAtPeriodEnd: true, PendingPlanId: { } pendingPlan }
                         ? new PokScheduledChange(pendingPlan, subscription.PendingBillingInterval ?? BillingInterval.Monthly)
                         : null;
-                    // Recorded before the move, so the churn row names the plan the studio left. Always written: an
-                    // ALL plan has MRR 0 before and after (EUR-only MrrRules until S5) and the churn must still count.
-                    RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
-                        source.Name, LedgerKey(source), now, recordWhenUnchanged: true);
-                    FreePlanState.Apply(subscription, freePlanId, now, pokSubscriptionEnded: true);
-                    if (keptChange is not null)
-                    {
-                        subscription.PendingPlanId = keptChange.PlanId;
-                        subscription.PendingBillingInterval = keptChange.Interval;
-                    }
+                    // #596 (e): the step-up's own end, never recorded here because the database failed right after
+                    // POK accepted it: the same plan follows, as the step-up meant.
+                    if (keptChange is null && pok.Status == Canceled)
+                        keptChange = await StepUpEndRequestedAsync(subscription, pok, ct);
 
                     // S4-auto: a saved-card charge scheduled for this period end. No such row exists while the switch
                     // has always been off. A subscription that ended unpaid, or well before its period end (an admin's
@@ -257,6 +262,38 @@ public class PokSubscriptionSync(
                             scheduledCharge.Outcome = "SwitchedOff";
                             scheduledCharge.ClosedAt = now;
                         }
+                    }
+
+                    if (chargeFollows)
+                    {
+                        // #596 (a): no Free window before the charge. The studio keeps its plan (and access) until the
+                        // charge's outcome is known; the job ends this hold within 24 hours of the period end, by the
+                        // new plan, by the retries of (b), or by Free. Only the ended subscription's POK fields go.
+                        subscription.Status = SubscriptionStatus.Active;
+                        subscription.CancelAtPeriodEnd = false;
+                        subscription.PastDueSince = null;
+                        subscription.PokNextRetryAt = null;
+                        subscription.PokSubscriptionId = null;
+                        subscription.PokSubscriptionPlanId = null;
+                        subscription.PokMerchantId = null;
+                        subscription.PendingPlanId = keptChange!.PlanId;
+                        subscription.PendingBillingInterval = keptChange.Interval;
+                        scheduledCharge!.PlanKeptAt = now;
+                        outcome = PokSyncOutcome.PlanKept;
+                        break;
+                    }
+
+                    Guid freePlanId = await FreePlanState.FindPlanIdAsync(db, ct);
+                    decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
+                    // Recorded before the move, so the churn row names the plan the studio left. Always written: an
+                    // ALL plan has MRR 0 before and after (EUR-only MrrRules until S5) and the churn must still count.
+                    RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+                        source.Name, LedgerKey(source), now, recordWhenUnchanged: true);
+                    FreePlanState.Apply(subscription, freePlanId, now, pokSubscriptionEnded: true);
+                    if (keptChange is not null)
+                    {
+                        subscription.PendingPlanId = keptChange.PlanId;
+                        subscription.PendingBillingInterval = keptChange.Interval;
                     }
 
                     email = keptChange is not null && pok.Status == Canceled
@@ -299,6 +336,73 @@ public class PokSubscriptionSync(
         logger.LogInformation("POK sync for studio {StudioId}, subscription {SubscriptionId}, POK subscription {PokSubscriptionPrefix} ({PokStatus}) via {Source}: {Outcome}",
             studioId, result.SubscriptionId, pokPrefix, pok.Status, source.Name, result.Outcome);
         return result;
+    }
+
+    /// <summary>
+    /// #596 (a)/(b): ends a plan kept for a period-end charge. The studio moves to Free now (churn recorded then), the
+    /// new plan stays pending so Billing offers "Confirm with your card", and the stored POK subscription (the unpaid
+    /// checkout, if any) is kept, so paying it still activates the studio. Nothing changes, and false is returned, when
+    /// the studio already pays on its stored POK plan row, is already on Free, or is not active. No email: the caller
+    /// sends the one that fits. Runs under the studio's subscription lock (joins the caller's).
+    /// </summary>
+    public async Task<bool> ReleaseHeldPlanAsync(Guid studioId, string sourceName, CancellationToken ct)
+    {
+        await using (IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, ct))
+        {
+            Subscription? subscription = await db.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
+            PokSubscriptionPlan? stored = subscription?.PokSubscriptionPlanId is { } planRowId
+                ? await db.PokSubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == planRowId, ct)
+                : null;
+            if (subscription is not { Status: SubscriptionStatus.Active or SubscriptionStatus.PastDue, BilledUnitAmount: > 0m }
+                || PokSubscriptionStates.BilledBy(subscription, stored) == nameof(BillingProvider.Pok))
+                return false;
+
+            DateTime now = clock.GetUtcNow().UtcDateTime;
+            Guid freePlanId = await FreePlanState.FindPlanIdAsync(db, ct);
+            decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
+            Guid? pendingPlan = subscription.PendingPlanId;
+            BillingInterval? pendingInterval = subscription.PendingBillingInterval;
+            RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+                sourceName, null, now, recordWhenUnchanged: true);
+            FreePlanState.Apply(subscription, freePlanId, now, pokSubscriptionEnded: false);
+            subscription.PendingPlanId = pendingPlan;
+            subscription.PendingBillingInterval = pendingInterval;
+            await db.SaveChangesAsync(ct);
+            await claim.CommitAsync(ct);
+        }
+
+        await subscriptionAccess.InvalidateCacheAsync(studioId, ct);
+        logger.LogInformation("POK period-end charge: the plan kept for studio {StudioId} ended, the studio is on Free with its new plan pending ({Source})",
+            studioId, sourceName);
+        return true;
+    }
+
+    /// <summary>
+    /// #596 (e): the change a launch-offer step-up meant when it asked POK to end this offer subscription (its
+    /// <see cref="LaunchOfferStepUp.EndRequestedAt"/> is set and it is still waiting), or null. The same plan follows, at
+    /// the standard price the notice named; charged to the saved card when that route applies.
+    /// </summary>
+    private async Task<PokScheduledChange?> StepUpEndRequestedAsync(Subscription subscription, PokSubscriptionInfo pok, CancellationToken ct)
+    {
+        LaunchOfferStepUp? stepUp = await db.LaunchOfferStepUps.AsNoTracking().FirstOrDefaultAsync(s =>
+            s.SubscriptionId == subscription.Id && s.State == LaunchOfferStepUpState.Notified
+            && s.EndRequestedAt != null && s.PokSubscriptionId == pok.Id, ct);
+        if (stepUp is null)
+            return null;
+
+        PokSubscriptionPlan? offer = await db.PokSubscriptionPlans.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == stepUp.OfferPokSubscriptionPlanId, ct);
+        if (offer is null)
+            return null;
+        PokSubscriptionPlan? standard = await db.PokSubscriptionPlans.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == stepUp.StandardPokSubscriptionPlanId, ct);
+        bool automatic = standard is not null
+            && PokPeriodEndCharger.Applies(savedCard?.Enabled == true, subscription.PokMerchantId, standard);
+
+        logger.LogWarning("POK sync for studio {StudioId}, subscription {SubscriptionId}: the end of {PokSubscriptionPrefix} was asked for by the launch-offer step-up and not recorded then; the same plan follows",
+            subscription.StudioId, subscription.Id, PokIds.Prefix(pok.Id));
+        return new PokScheduledChange(offer.PlanId, offer.BillingInterval,
+            new PokChargeNotice(PokPeriodEndChargeKind.StepUp, stepUp.StandardAmount, stepUp.Currency, automatic));
     }
 
     /// <summary>

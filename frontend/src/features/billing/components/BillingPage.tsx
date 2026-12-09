@@ -393,8 +393,9 @@ function PokScheduledChangeCard({ sub, planName }: { sub: SubscriptionResponse; 
                   price of {charge} to your saved card, and {name} continues.</>
               : <>Your plan changes to {name} on {day}. You keep your current plan until then. That day we charge {charge}{" "}
                   to your saved card, and {name} starts.</>}
-            {" "}If you stop the automatic charge, or the card can't be charged, your studio moves to the Free plan until
-            you confirm the plan with your card. A scheduled change can't be undone.
+            {" "}If you stop the automatic charge, your studio moves to the Free plan until you confirm the plan with your
+            card. If the card can't be charged, you keep your current plan while we try again for up to a week. A
+            scheduled change can't be undone.
           </p>
         ) : stepUp ? (
           <p className="text-sm text-muted-foreground">
@@ -619,6 +620,8 @@ export function BillingPage() {
       ? { amount: sub.pokBilledAmount, currency: sub.pokBilledCurrency }
       : currentPlan?.pokPrices?.find((p) => p.interval === sub.billingInterval);
   const isFreePlan    = (currentPrice?.price ?? -1) === 0;
+  // #596: past the period end, the plan is kept while the saved card is charged or tried again (server switch on only).
+  const chargeHold    = !isPokBilled && sub.pendingPlanId ? (sub.pokChargeHold ?? null) : null;
   // Free-plan studios are Active + cash-billed by the existing model, but still need a
   // way to move to a paid plan — canSubscribe therefore also covers "Active on Free".
   // A POK past-due studio keeps its plan while POK retries: it fixes the card, it doesn't buy again.
@@ -911,6 +914,40 @@ export function BillingPage() {
           </Card>
         )}
 
+        {/* #596 (a)/(b): the period has ended; the studio keeps its plan while the saved card is charged, or tried
+            again on days 1, 3 and 7. The owner can confirm the new plan with a card meanwhile. */}
+        {chargeHold !== null && (
+          <Card className="border-primary/30" data-testid="pok-charge-hold">
+            <CardContent className="p-5 space-y-3">
+              <p className="text-sm font-medium flex items-center gap-2">
+                <CalendarClock className="h-4 w-4" />
+                {chargeHold === "charging"
+                  ? `We are charging your saved card for ${pendingPlanName(sub, plans ?? []) ?? "your new plan"}`
+                  : `Confirm your ${pendingPlanName(sub, plans ?? []) ?? "new"} plan with your card`}
+              </p>
+              {chargeHold === "charging" ? (
+                <p className="text-sm text-muted-foreground">
+                  You keep your current plan meanwhile. This takes a few minutes. Reload the page to see the result.
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground" data-testid="pok-charge-retrying">
+                    The saved card was not charged. You keep your current plan
+                    {sub.pokPlanKeptUntil ? <> until <span className="font-medium text-foreground">{formatDate(sub.pokPlanKeptUntil)}</span></> : null}.
+                    {sub.pokChargeNextTryAt ? <> We try your card again on {formatDate(sub.pokChargeNextTryAt)}.</> : null}
+                    {" "}If it isn't paid by then, your studio moves to the Free plan.
+                  </p>
+                  <Button size="sm" className="w-full gap-1.5" disabled={confirmingPending}
+                          onClick={() => void handleConfirmPendingPlan(sub.pendingPlanId!, sub.pendingBillingInterval ?? "Monthly")}>
+                    {confirmingPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
+                    Confirm with your card
+                  </Button>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         {/* W1 S4c: the scheduled change came due: Free now, the new plan waits for the owner's card. */}
         {sub.pendingPlanId && !isPokBilled && sub.billingProvider === "Pok" && isFreePlan && sub.status === "Active" && (
           <Card className="border-primary/30" data-testid="pok-plan-ready">
@@ -941,7 +978,8 @@ export function BillingPage() {
         )}
 
         {/* Scheduled plan change (downgrade at period end) */}
-        {sub.pendingPlanId && !isPokBilled && !(sub.billingProvider === "Pok" && isFreePlan && sub.status === "Active") && (
+        {sub.pendingPlanId && !isPokBilled && chargeHold === null
+          && !(sub.billingProvider === "Pok" && isFreePlan && sub.status === "Active") && (
           <Card>
             <CardContent className="p-5 space-y-3">
               <p className="text-sm font-medium flex items-center gap-2">
@@ -971,7 +1009,7 @@ export function BillingPage() {
         )}
 
         {/* Cash-billed: keep cash (admin-handled) or self-serve switch to card billing */}
-        {sub.status === "Active" && isCashBilled && !isFreePlan && (
+        {sub.status === "Active" && isCashBilled && !isFreePlan && chargeHold === null && (
           <Card>
             <CardContent className="p-5 space-y-3 text-sm">
               <p className="font-medium flex items-center gap-2">
