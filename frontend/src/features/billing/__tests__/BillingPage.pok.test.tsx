@@ -286,7 +286,9 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
 
     const end = new Date(QUOTE.accessEndDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent(`Your plan ends on ${end}. You keep everything until then.`);
+    // The quote is fetched when the dialog opens, so its text arrives after the dialog does: wait for it.
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toHaveTextContent(`Your plan ends on ${end}. You keep everything until then.`));
     expect(screen.getByTestId("pok-cancel-no-undo")).toHaveTextContent(`This can't be undone. You can subscribe again after ${end}.`);
     expect(screen.getByRole("button", { name: /don't cancel/i })).toBeInTheDocument();
 
@@ -312,7 +314,7 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent(/Your plan ends today and your studio moves to the Free plan\. As this is your first paid month, you get all of it back\./);
+    await waitFor(() => expect(dialog).toHaveTextContent(/Your plan ends today and your studio moves to the Free plan\. As this is your first paid month, you get all of it back\./));
     expect(dialog).toHaveTextContent(/Refund of .*2,?000.* owed/);
     expect(screen.getByTestId("pok-cancel-no-undo")).toHaveTextContent("This can't be undone. You can choose a plan again at any time.");
 
@@ -355,7 +357,7 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("Your plan ends today and your studio moves to the Free plan.");
+    await waitFor(() => expect(dialog).toHaveTextContent("Your plan ends today and your studio moves to the Free plan."));
     expect(dialog).toHaveTextContent(/Refund of .*15,400.* owed\. We pay it by bank transfer, to an account in your studio's own name, within 14 days/);
     expect(dialog).toHaveTextContent(/3 months used of .*22,000.* paid/);
     expect(screen.getByTestId("pok-cancel-no-undo")).toHaveTextContent("You can choose a plan again at any time.");
@@ -376,7 +378,8 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
 
     await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
 
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/Write to support and we'll cancel it for you/);
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toHaveTextContent(/Write to support and we'll cancel it for you/));
     expect(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)).toBeDisabled();
   });
 
