@@ -12,20 +12,12 @@ import {
 } from "@/features/auth/authApi";
 import type { ClientNotificationPreferenceItem } from "@/features/auth/authApi";
 
-type NotificationChannel = "Email" | "Sms";
-
-const CLIENT_NOTIFICATION_TYPES: { value: string; label: string }[] = [
-  { value: "AppointmentCreated",   label: "Appointment confirmed" },
-  { value: "AppointmentConfirmed", label: "Appointment reminder" },
-  { value: "AppointmentCancelled", label: "Appointment cancelled" },
-  { value: "DepositCaptured",      label: "Deposit captured" },
-  { value: "PaymentRefunded",      label: "Payment refunded" },
-];
-
-const CHANNELS: NotificationChannel[] = ["Email", "Sms"];
-const CHANNEL_LABELS: Record<NotificationChannel, string> = { Email: "Email", Sms: "SMS" };
-
-/** OPT1: the two reminder emails a client can turn off, by email only. Reminder texts are not a preference. */
+/**
+ * OPT1: the two reminder emails a client can turn off, by email only. Reminder texts are not a preference.
+ * OPT2 (9 Dec 2026): these are the sheet's only switches. The five older ones (created, confirmed, cancelled,
+ * deposit, refund) changed nothing, because those emails are transactional and always go; they left the sheet.
+ * Their stored rows are kept, and the API still accepts them from an older open tab and ignores them.
+ */
 const REMINDER_EMAIL_TYPES: { value: string; label: string; description: string }[] = [
   {
     value:       "AppointmentReminder",
@@ -82,27 +74,18 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
   const local = edit?.local ?? {};
   const dirty = edit?.dirty ?? false;
 
-  function toggle(type: string, channel: NotificationChannel) {
-    const key = prefKey(type, channel);
+  function toggle(type: string) {
+    const key = prefKey(type, "Email");
     // Unsaved preferences show as on (`?? true` below), so flip from that, not from undefined.
     setEdit((prev) => prev && { local: { ...prev.local, [key]: !(prev.local[key] ?? true) }, dirty: true });
   }
 
   async function handleSave() {
-    const preferences: ClientNotificationPreferenceItem[] = [
-      ...CLIENT_NOTIFICATION_TYPES.flatMap(({ value: type }) =>
-        CHANNELS.map((channel) => ({
-          type,
-          channel,
-          isEnabled: local[prefKey(type, channel)] ?? true,
-        }))
-      ),
-      ...REMINDER_EMAIL_TYPES.map(({ value: type }) => ({
-        type,
-        channel: "Email" as const,
-        isEnabled: local[prefKey(type, "Email")] ?? true,
-      })),
-    ];
+    const preferences: ClientNotificationPreferenceItem[] = REMINDER_EMAIL_TYPES.map(({ value: type }) => ({
+      type,
+      channel: "Email" as const,
+      isEnabled: local[prefKey(type, "Email")] ?? true,
+    }));
     try {
       await update({ studioId, preferences }).unwrap();
       setEdit((prev) => prev && { ...prev, dirty: false });
@@ -123,7 +106,7 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
         <SheetHeader>
           <SheetTitle>Notifications — {studioName}</SheetTitle>
           <SheetDescription>
-            Control which notifications this studio sends you.
+            Choose which reminder emails this studio sends you.
           </SheetDescription>
         </SheetHeader>
 
@@ -143,39 +126,6 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
             </p>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-md border overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b bg-muted/40">
-                      <th className="text-left px-3 py-2 font-medium text-muted-foreground w-full">
-                        Notification
-                      </th>
-                      {CHANNELS.map((ch) => (
-                        <th key={ch} className="px-3 py-2 font-medium text-muted-foreground text-center whitespace-nowrap">
-                          {CHANNEL_LABELS[ch]}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {CLIENT_NOTIFICATION_TYPES.map(({ value: type, label }, i) => (
-                      <tr key={type} className={i % 2 === 0 ? undefined : "bg-muted/20"}>
-                        <td className="px-3 py-2.5 text-foreground">{label}</td>
-                        {CHANNELS.map((channel) => (
-                          <td key={channel} className="px-3 py-2.5 text-center">
-                            <ToggleSwitch
-                              checked={local[prefKey(type, channel)] ?? true}
-                              onChange={() => toggle(type, channel)}
-                              aria-label={`${label} via ${CHANNEL_LABELS[channel]}`}
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
               <section aria-labelledby="reminder-emails-heading" className="rounded-md border divide-y">
                 <h3 id="reminder-emails-heading" className="px-3 py-2 text-sm font-medium text-muted-foreground bg-muted/40">
                   Reminder emails
@@ -190,7 +140,7 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
                       </div>
                       <ToggleSwitch
                         checked={local[prefKey(type, "Email")] ?? true}
-                        onChange={() => toggle(type, "Email")}
+                        onChange={() => toggle(type)}
                         aria-label={label}
                         aria-describedby={descriptionId}
                       />
@@ -198,6 +148,10 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
                   );
                 })}
               </section>
+
+              <p className="text-xs text-muted-foreground">
+                Booking confirmations, changes, cancellations and receipts always come by email.
+              </p>
             </div>
           )}
         </div>
