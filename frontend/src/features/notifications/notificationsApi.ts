@@ -5,13 +5,38 @@ import type {
   NotificationPreferenceItem,
   NotificationPreferencesResponse,
   NotificationsFilter,
+  UnreadNotificationCountResponse,
 } from "./notification.types";
 
 export const notificationsApi = createApi({
   reducerPath: "notificationsApi",
   baseQuery,
-  tagTypes: ["NotificationLog", "NotificationPreferences"],
+  tagTypes: ["NotificationLog", "NotificationPreferences", "NotificationUnreadCount"],
   endpoints: (builder) => ({
+    // RT3: the bell's badge. The server counts the caller's own rows created since they last opened their
+    // notifications; a realtime push (and the catch-up after a reconnect) invalidates this tag.
+    getUnreadNotificationCount: builder.query<UnreadNotificationCountResponse, void>({
+      query: () => "notifications/unread-count",
+      providesTags: ["NotificationUnreadCount"],
+    }),
+    // Opening the bell's panel or the full list: everything up to now counts as seen. The badge clears at once
+    // (optimistic) and then reads the server again.
+    markNotificationsSeen: builder.mutation<void, void>({
+      query: () => ({ url: "notifications/seen", method: "POST" }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          notificationsApi.util.updateQueryData("getUnreadNotificationCount", undefined, (draft) => {
+            draft.count = 0;
+          }),
+        );
+        try {
+          await queryFulfilled;
+        } catch {
+          patch.undo();
+        }
+      },
+      invalidatesTags: ["NotificationUnreadCount"],
+    }),
     getNotifications: builder.query<NotificationLogResponse[], NotificationsFilter>({
       query: ({ recipientId, channel, from, to } = {}) => {
         const params = new URLSearchParams();
@@ -40,6 +65,8 @@ export const notificationsApi = createApi({
 });
 
 export const {
+  useGetUnreadNotificationCountQuery,
+  useMarkNotificationsSeenMutation,
   useGetNotificationsQuery,
   useGetNotificationPreferencesQuery,
   useUpdateNotificationPreferencesMutation,

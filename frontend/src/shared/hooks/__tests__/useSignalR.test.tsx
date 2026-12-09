@@ -8,6 +8,7 @@ import authReducer from "@/features/auth/authSlice";
 import { Role } from "@/shared/types/roles";
 import notificationsReducer from "@/features/notifications/notificationsSlice";
 import { appointmentsApi } from "@/features/appointments/appointmentsApi";
+import { clientsApi } from "@/features/clients/clientsApi";
 import { designsApi } from "@/features/designs/designsApi";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { paymentsApi } from "@/features/payments/paymentsApi";
@@ -18,11 +19,20 @@ import { useSignalR } from "../useSignalR";
 // vi.mock is hoisted above imports by Vitest's static analysis, so variables
 // defined with vi.hoisted() are guaranteed to exist when the factory runs.
 
+interface MockHub {
+  reconnected?:  (connectionId?: string) => void;
+  reconnecting?: (error?: Error) => void;
+  closed?:       (error?: Error) => void;
+  invokes:       unknown[][];
+  starts:        number;
+}
+
 const { mockOn, mockStart, mockInvoke, mockStop, eventHandlers, hubs } = vi.hoisted(() => {
   const eventHandlers: Record<string, () => void> = {};
   // One entry per hub path ("/hubs/schedule", ...), replaced each time the hook builds a new
-  // connection: the callback the hook gave onreconnected, and every invoke made on that connection.
-  const hubs: Record<string, { reconnected?: (connectionId?: string) => void; invokes: unknown[][] }> = {};
+  // connection: the lifecycle callbacks the hook registered, every invoke made on that connection,
+  // and how many times it was started.
+  const hubs: Record<string, MockHub> = {};
   return {
     eventHandlers,
     hubs,
@@ -46,12 +56,17 @@ vi.mock("@microsoft/signalr", () => {
     this.withAutomaticReconnect = vi.fn().mockReturnValue(this);
     this.configureLogging      = vi.fn().mockReturnValue(this);
     this.build                 = vi.fn(() => {
-      const hub: { reconnected?: (connectionId?: string) => void; invokes: unknown[][] } = { invokes: [] };
+      const hub: MockHub = { invokes: [], starts: 0 };
       hubs[path] = hub;
       return {
-        on:            mockOn,
-        onreconnected: (callback: (connectionId?: string) => void) => { hub.reconnected = callback; },
-        start:         mockStart,
+        on:             mockOn,
+        onreconnected:  (callback: (connectionId?: string) => void) => { hub.reconnected = callback; },
+        onreconnecting: (callback: (error?: Error) => void) => { hub.reconnecting = callback; },
+        onclose:        (callback: (error?: Error) => void) => { hub.closed = callback; },
+        start:          () => {
+          hub.starts += 1;
+          return mockStart() as Promise<void>;
+        },
         invoke:        (...args: unknown[]) => {
           hub.invokes.push(args);
           return mockInvoke(...args) as Promise<unknown>;
@@ -122,6 +137,18 @@ function dispatchedTypes(spy: ReturnType<typeof vi.spyOn>): string[] {
   return spy.mock.calls.map(([a]: [unknown]) => (a as { type: string }).type);
 }
 
+/** Every tag the hook invalidated on one RTK Query slice, flattened. */
+function invalidatedTags(spy: ReturnType<typeof vi.spyOn>, actionType: string): unknown[] {
+  return spy.mock.calls
+    .map(([a]: [unknown]) => a as { type: string; payload?: unknown[] })
+    .filter((a: { type: string }) => a.type === actionType)
+    .flatMap((a: { payload?: unknown[] }) => a.payload ?? []);
+}
+
+function invalidatedNotificationTags(spy: ReturnType<typeof vi.spyOn>): unknown[] {
+  return invalidatedTags(spy, notificationsApi.util.invalidateTags.type);
+}
+
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("useSignalR", () => {
@@ -134,7 +161,8 @@ describe("useSignalR", () => {
     mockInvoke.mockReset();
     mockInvoke.mockResolvedValue(undefined);
     mockOn.mockClear();
-    mockStart.mockClear();
+    mockStart.mockReset();
+    mockStart.mockResolvedValue(undefined);
     mockInvoke.mockClear();
     mockStop.mockClear();
 
@@ -300,15 +328,14 @@ describe("useSignalR", () => {
     expect(types).not.toContain(designsApi.util.invalidateTags.type);
   });
 
-  it("a reconnect does not add to the unread notification count", async () => {
+  it("after the notification hub re-joins, the bell's unread count is asked for again", async () => {
     renderSignalR(store, "studio-0001");
     await act(async () => { /* flush connection start */ });
+    dispatchSpy.mockClear();
 
-    await act(async () => {
-      for (const path of HUB_PATHS) forceReconnect(path);
-    });
+    await act(async () => { forceReconnect("/hubs/notification"); });
 
-    expect(store.getState().notifications.unreadCount).toBe(0);
+    expect(invalidatedNotificationTags(dispatchSpy)).toContain("NotificationUnreadCount");
   });
 
   it("refetches only after the re-join has finished, so nothing sent in between is missed", async () => {
@@ -397,6 +424,8 @@ describe("useSignalR", () => {
     "AppointmentCompleted",
     "AppointmentNoShow",
     "AppointmentCancelled",
+    "AppointmentUpdated",
+    "AppointmentArtistAssigned",
   ])("%s dispatches appointmentsApi tag invalidation", async (event) => {
     renderSignalR(store, "studio-0001");
     await act(async () => { /* flush */ });
@@ -416,6 +445,8 @@ describe("useSignalR", () => {
     "AppointmentCompleted",
     "AppointmentNoShow",
     "AppointmentCancelled",
+    "AppointmentUpdated",
+    "AppointmentArtistAssigned",
   ])("%s does NOT dispatch designsApi tag invalidation", async (event) => {
     renderSignalR(store, "studio-0001");
     await act(async () => { /* flush */ });
@@ -470,37 +501,26 @@ describe("useSignalR", () => {
     expect(types).not.toContain(designsApi.util.invalidateTags.type);
   });
 
-  it("NotificationReceived increments the unread notification count", async () => {
+  it("NotificationReceived makes the bell ask the server for its unread count, instead of counting pushes", async () => {
     renderSignalR(store, "studio-0001");
     await act(async () => { /* flush */ });
-
-    expect(store.getState().notifications.unreadCount).toBe(0);
+    dispatchSpy.mockClear();
 
     act(() => { eventHandlers["NotificationReceived"](); });
 
-    expect(store.getState().notifications.unreadCount).toBe(1);
+    expect(invalidatedNotificationTags(dispatchSpy)).toContain("NotificationUnreadCount");
+    // Nothing is fetched to check the pushed row any more (that was the push counter): only invalidations.
+    expect(dispatchedTypes(dispatchSpy).every((t) => t.endsWith("invalidateTags"))).toBe(true);
   });
 
-  it("NotificationReceived increments the unread count once per event", async () => {
+  it("AppointmentCreated does NOT touch the bell's unread count", async () => {
     renderSignalR(store, "studio-0001");
     await act(async () => { /* flush */ });
-
-    act(() => {
-      eventHandlers["NotificationReceived"]();
-      eventHandlers["NotificationReceived"]();
-      eventHandlers["NotificationReceived"]();
-    });
-
-    expect(store.getState().notifications.unreadCount).toBe(3);
-  });
-
-  it("AppointmentCreated does NOT increment the unread notification count", async () => {
-    renderSignalR(store, "studio-0001");
-    await act(async () => { /* flush */ });
+    dispatchSpy.mockClear();
 
     act(() => { eventHandlers["AppointmentCreated"](); });
 
-    expect(store.getState().notifications.unreadCount).toBe(0);
+    expect(invalidatedNotificationTags(dispatchSpy)).not.toContain("NotificationUnreadCount");
   });
 
   // ── Correct invalidation payload ─────────────────────────────────────────────
@@ -533,5 +553,217 @@ describe("useSignalR", () => {
 
     expect(apptInvalidations).toHaveLength(1);
     expect(apptInvalidations[0].payload).toEqual(["Appointment"]);
+  });
+
+  // ── RT3: designs, deposits, the dead event names ─────────────────────────────
+
+  it("DesignReviewed (sent for an approval and for a change request) refreshes the Designs screens", async () => {
+    renderSignalR(store, "studio-0001");
+    await act(async () => { /* flush */ });
+    dispatchSpy.mockClear();
+
+    act(() => { eventHandlers["DesignReviewed"](); });
+
+    expect(invalidatedTags(dispatchSpy, designsApi.util.invalidateTags.type)).toEqual(["Design"]);
+  });
+
+  it("listens for no retired design event name (the server sends DesignReviewed only)", async () => {
+    renderSignalR(store, "studio-0001");
+    await act(async () => { /* flush */ });
+
+    expect(Object.keys(eventHandlers)).not.toContain("DesignApproved");
+    expect(Object.keys(eventHandlers)).not.toContain("DesignChangeRequested");
+  });
+
+  it("a new booking (AppointmentCreated) refreshes the appointment lists and the client lists (a guest booking creates the client)", async () => {
+    renderSignalR(store, "studio-0001");
+    await act(async () => { /* flush */ });
+    dispatchSpy.mockClear();
+
+    act(() => { eventHandlers["AppointmentCreated"](); });
+
+    expect(invalidatedTags(dispatchSpy, appointmentsApi.util.invalidateTags.type)).toEqual(["Appointment"]);
+    expect(invalidatedTags(dispatchSpy, clientsApi.util.invalidateTags.type)).toEqual(["Client"]);
+  });
+
+  it.each(["AppointmentUpdated", "AppointmentArtistAssigned", "AppointmentCancelled"])(
+    "%s leaves the client lists alone",
+    async (event) => {
+      renderSignalR(store, "studio-0001");
+      await act(async () => { /* flush */ });
+      dispatchSpy.mockClear();
+
+      act(() => { eventHandlers[event](); });
+
+      expect(dispatchedTypes(dispatchSpy)).not.toContain(clientsApi.util.invalidateTags.type);
+    },
+  );
+
+  it("PaymentIntentCreated (a booking's card deposit) refreshes the payment lists", async () => {
+    renderSignalR(store, "studio-0001");
+    await act(async () => { /* flush */ });
+    dispatchSpy.mockClear();
+
+    act(() => { eventHandlers["PaymentIntentCreated"](); });
+
+    expect(invalidatedTags(dispatchSpy, paymentsApi.util.invalidateTags.type)).toEqual(["Payment"]);
+  });
+
+  it.each(["AppointmentUpdated", "AppointmentArtistAssigned", "PaymentIntentCreated", "AppointmentCreated"])(
+    "%s works with no payload (artists and clients get the name only)",
+    async (event) => {
+      renderSignalR(store, "studio-0001");
+      await act(async () => { /* flush */ });
+
+      expect(() => { act(() => { eventHandlers[event](); }); }).not.toThrow();
+    },
+  );
+
+  // ── RT3: keeping the connection, and re-joining after a rolling deploy ──────
+  // A rolling deploy stops the API pod a tab is connected to. SignalR reports "reconnecting", opens a
+  // NEW connection on another pod (in no group), then reports "reconnected": the hook must join again.
+
+  describe("with fake timers", () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("a rolling deploy: the connection drops, reconnects, and the tab re-joins its studio on every hub", async () => {
+      renderSignalR(store, "studio-0001");
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      await act(async () => {
+        for (const path of HUB_PATHS) hubs[path].reconnecting?.(new Error("pod stopped"));
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      await act(async () => {
+        for (const path of HUB_PATHS) forceReconnect(path);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      for (const path of HUB_PATHS) {
+        expect(hubs[path].invokes).toEqual([
+          ["JoinStudio", "studio-0001"],
+          ["JoinStudio", "studio-0001"],
+        ]);
+      }
+    });
+
+    it("a first start that fails (the API was restarting) is tried again until it works, then joins", async () => {
+      mockStart.mockRejectedValueOnce(new Error("503")).mockRejectedValueOnce(new Error("503"));
+      renderSignalR(store, "studio-0001");
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      // Two of the three first starts failed; those hubs have not joined yet.
+      const joinedAtOnce: number = HUB_PATHS.filter((p) => hubs[p].invokes.length === 1).length;
+      expect(joinedAtOnce).toBe(1);
+
+      // The retry waits about 2 seconds (with up to 20% spread).
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_500); });
+
+      for (const path of HUB_PATHS) {
+        expect(hubs[path].invokes).toEqual([["JoinStudio", "studio-0001"]]);
+      }
+    });
+
+    it("a connection that closes for good is started again, re-joins and refetches what it missed", async () => {
+      renderSignalR(store, "studio-0001");
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      dispatchSpy.mockClear();
+
+      await act(async () => {
+        hubs["/hubs/schedule"].closed?.(new Error("server closed the connection"));
+        await vi.advanceTimersByTimeAsync(2_500);
+      });
+
+      expect(hubs["/hubs/schedule"].starts).toBe(2);
+      expect(hubs["/hubs/schedule"].invokes).toEqual([
+        ["JoinStudio", "studio-0001"],
+        ["JoinStudio", "studio-0001"],
+      ]);
+      expect(dispatchedTypes(dispatchSpy)).toContain(appointmentsApi.util.invalidateTags.type);
+    });
+
+    it("stops retrying once the layout unmounts", async () => {
+      mockStart.mockRejectedValue(new Error("503"));
+      const { unmount } = renderSignalR(store, "studio-0001");
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      unmount();
+      const startsAtUnmount: number = mockStart.mock.calls.length;
+      await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+
+      expect(mockStart.mock.calls.length).toBe(startsAtUnmount);
+      mockStart.mockReset();
+      mockStart.mockResolvedValue(undefined);
+    });
+
+    // ── The quiet "Reconnecting…" notice ───────────────────────────────────────
+
+    it("reports reconnecting only after 10 seconds without the connection, and clears on reconnect", async () => {
+      const { result } = renderSignalR(store, "studio-0001");
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(result.current.reconnecting).toBe(false);
+
+      await act(async () => {
+        hubs["/hubs/schedule"].reconnecting?.(new Error("network"));
+        await vi.advanceTimersByTimeAsync(9_900);
+      });
+      expect(result.current.reconnecting).toBe(false);
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(result.current.reconnecting).toBe(true);
+
+      await act(async () => {
+        forceReconnect("/hubs/schedule");
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.reconnecting).toBe(false);
+    });
+
+    it("a short drop (under 10 seconds) never reports reconnecting", async () => {
+      const { result } = renderSignalR(store, "studio-0001");
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      await act(async () => {
+        hubs["/hubs/design"].reconnecting?.(new Error("pod stopped"));
+        await vi.advanceTimersByTimeAsync(3_000);
+        forceReconnect("/hubs/design");
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+
+      expect(result.current.reconnecting).toBe(false);
+    });
+
+    it("stays reconnecting while any hub is still down", async () => {
+      const { result } = renderSignalR(store, "studio-0001");
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      await act(async () => {
+        hubs["/hubs/schedule"].reconnecting?.(new Error("network"));
+        hubs["/hubs/notification"].reconnecting?.(new Error("network"));
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      await act(async () => {
+        forceReconnect("/hubs/schedule");
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.reconnecting).toBe(true);
+
+      await act(async () => {
+        forceReconnect("/hubs/notification");
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.reconnecting).toBe(false);
+    });
+
+    it("a first start that keeps failing also reports reconnecting after 10 seconds", async () => {
+      mockStart.mockRejectedValue(new Error("503"));
+      const { result } = renderSignalR(store, "studio-0001");
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+
+      expect(result.current.reconnecting).toBe(true);
+      mockStart.mockReset();
+      mockStart.mockResolvedValue(undefined);
+    });
   });
 });

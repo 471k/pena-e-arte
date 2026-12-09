@@ -3,9 +3,8 @@ import { Bell, CheckCircle2, XCircle } from "lucide-react";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
-import { useAppDispatch } from "@/app/hooks";
-import { clearUnread } from "../notificationsSlice";
-import { useGetNotificationsQuery } from "../notificationsApi";
+import { useAppSelector } from "@/app/hooks";
+import { useGetNotificationsQuery, useMarkNotificationsSeenMutation } from "../notificationsApi";
 import { ChannelBadge } from "./ChannelBadge";
 import { formatDate, stripHtml } from "../notification.utils";
 import { NotificationDetailModal } from "./NotificationDetailModal";
@@ -75,16 +74,18 @@ function NotificationRow({
 export function NotificationLogListPage() {
   useDocumentMeta({ title: "Notifications — TattooOS", canonical: "/notifications" });
 
-  const dispatch = useAppDispatch();
+  const impersonating = useAppSelector((s) => Boolean(s.auth.impersonation));
+  const [markSeen] = useMarkNotificationsSeenMutation();
   const [channel, setChannel]       = useState<"Email" | "Sms" | "InApp" | "">("");
   const [from, setFrom]             = useState("");
   const [to, setTo]                 = useState("");
   const [selectedLog, setSelectedLog] = useState<NotificationLogResponse | null>(null);
 
-  // Viewing the log marks all previously-received notifications as read.
+  // Viewing the log marks everything received so far as seen (RT3: the server's marker, so the
+  // bell's badge clears in every tab). Not while support staff impersonate the studio.
   useEffect(() => {
-    dispatch(clearUnread());
-  }, [dispatch]);
+    if (!impersonating) void markSeen();
+  }, [impersonating, markSeen]);
 
   const filter: NotificationsFilter = {
     channel: channel || undefined,

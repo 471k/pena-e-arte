@@ -2854,6 +2854,12 @@ export const FAQ_ITEMS: FaqItem[] = [
     relatedArticleIds: ["owner-notifications"],
   },
   {
+    id: "faq-reconnecting",
+    roles: [Client, Artist, Owner],
+    question: "What does \"Reconnecting…\" mean?",
+    answer: "If you see 'Reconnecting…', the app lost its live connection and is getting it back. Your work is saved; the page refreshes on its own when it reconnects.",
+  },
+  {
     id: "faq-forgot-password",
     roles: [Client, Artist, Owner, Admin],
     question: "I forgot my password — what do I do?",

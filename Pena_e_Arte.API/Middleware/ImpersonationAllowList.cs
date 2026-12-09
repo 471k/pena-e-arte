@@ -40,6 +40,8 @@ public static class ImpersonationAllowList
         // same kind of stale-reference fix as the IssuerStudioDetailPage.tsx rename.
         Anchored("/api/v1/reminders/?"),
         Anchored("/api/v1/notifications/?"),
+        // RT3: the bell's badge on every page. A count of the same list the row above already allows.
+        Anchored("/api/v1/notifications/unread-count"),
     ];
 
     private static Regex Anchored(string pattern) => new($"^{pattern}$", RegexOptions.IgnoreCase);
