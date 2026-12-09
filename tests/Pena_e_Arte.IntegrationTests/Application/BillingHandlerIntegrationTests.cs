@@ -102,7 +102,6 @@ public class BillingHandlerIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
         Subscription sub = await verify.Subscriptions.SingleAsync(s => s.StudioId == studioId);
         sub.CurrentPeriodEnd.Should().BeAfter(DateTime.UtcNow.AddYears(49));
-        sub.StripeSubscriptionId.Should().BeNull();
     }
 
     // ── GetSubscription ──────────────────────────────────────────────────────────

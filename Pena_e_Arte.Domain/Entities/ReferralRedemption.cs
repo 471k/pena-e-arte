@@ -13,7 +13,4 @@ public class ReferralRedemption
 
     /// <summary>True once the referring studio had received their reward coupon (Stripe).</summary>
     public bool ReferrerRewardApplied { get; set; }
-
-    /// <summary>Stripe coupon ID issued to the referrer, for audit/support use.</summary>
-    public string? ReferrerRewardCouponId { get; set; }
 }

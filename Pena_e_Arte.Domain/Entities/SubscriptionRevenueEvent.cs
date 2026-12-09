@@ -27,6 +27,7 @@ public class SubscriptionRevenueEvent
 
     /// <summary>Idempotency key: the real Stripe event id for webhook sources, a deterministic
     /// synthetic key for every other source (see RevenueEventRecorder).</summary>
+    // Name kept from Stripe; it is the revenue ledger's duplicate check.
     public string? StripeEventId { get; set; }
 
     /// <summary>

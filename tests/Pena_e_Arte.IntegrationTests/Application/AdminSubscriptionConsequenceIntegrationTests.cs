@@ -12,20 +12,20 @@ namespace Pena_e_Arte.IntegrationTests.Application;
 /// Slice 8 phase 3 on real MySQL: the admin cancellation quote (D03) and the platform-wide failed-refund list (D07).
 /// Both read tables with no tenant filter (Subscription, SubscriptionInvoicePayment, SubscriptionRefund, Studio), from a
 /// context with no tenant at all, which is how the AdminOnly endpoints run. The shared database holds other tests' rows,
-/// so assertions pick this test's own rows out by their invoice references rather than counting.
+/// so assertions pick this test's own rows out by their studio rather than counting.
 /// </summary>
 [Collection("Database")]
 public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixture)
 {
     [Fact]
-    public async Task CancellationQuote_YearlyRowWithAStoredStripeInvoice_Translates_AndRefundsNothing()
+    public async Task CancellationQuote_YearlyRowWithAStoredCharge_Translates_AndRefundsNothing()
     {
-        // W9 (9 Dec 2026): Stripe billing was removed. A row that still carries a Stripe subscription id and a paid
-        // invoice is read as a plan not billed by card, so the query still has to translate and find the row, but there
+        // W9 (9 Dec 2026): Stripe billing was removed. A row not billed through POK that has a paid charge
+        // is read as a plan not billed by card, so the query still has to translate and find the row, but there
         // is nothing to refund against (before W9: the yearly formula, 553 of 790).
         string tag = Tag();
-        (Guid studioId, Guid subscriptionId) = await SeedSubscription(tag, BillingInterval.Yearly, $"sub_{tag}");
-        await SeedInvoice(studioId, subscriptionId, $"in_{tag}", amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3);
+        (Guid studioId, Guid subscriptionId) = await SeedSubscription(tag, BillingInterval.Yearly);
+        await SeedInvoice(studioId, subscriptionId, $"charge-{tag}", amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         AdminCancellationQuoteResponse quote = await new GetAdminCancellationQuoteHandler(db, TimeProvider.System)
@@ -44,32 +44,34 @@ public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixtur
     public async Task FailedRefunds_ListsFailedRowsWithTheirStudio_NewestFirst_AndNotOtherStatuses()
     {
         string tag = Tag();
-        (Guid studioId, Guid subscriptionId) = await SeedSubscription(tag, BillingInterval.Yearly, $"sub_{tag}");
+        (Guid studioId, Guid subscriptionId) = await SeedSubscription(tag, BillingInterval.Yearly);
         DateTime older = DateTime.UtcNow.AddMinutes(-20);
         DateTime newer = DateTime.UtcNow.AddMinutes(-10);
-        await SeedRefund(studioId, subscriptionId, $"in_{tag}_a", RefundStatus.Failed, older, "card_expired");
-        await SeedRefund(studioId, subscriptionId, $"in_{tag}_b", RefundStatus.Failed, newer, null);
-        await SeedRefund(studioId, subscriptionId, $"in_{tag}_c", RefundStatus.Succeeded, newer, null);
+        await SeedRefund(studioId, subscriptionId, RefundStatus.Failed, older, "card_expired");
+        await SeedRefund(studioId, subscriptionId, RefundStatus.Failed, newer, "insufficient_funds");
+        await SeedRefund(studioId, subscriptionId, RefundStatus.Succeeded, newer, null);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         FailedSubscriptionRefundsResponse result = await new GetFailedSubscriptionRefundsHandler(db)
             .Handle(new GetFailedSubscriptionRefundsQuery(), default);
 
         List<FailedSubscriptionRefundResponse> mine = result.Items.Where(i => i.StudioId == studioId).ToList();
-        mine.Select(i => i.InvoiceReference).Should().Equal($"in_{tag}_b", $"in_{tag}_a");
+        mine.Select(i => i.FailureReason).Should().Equal("insufficient_funds", "card_expired");
         mine.Should().AllSatisfy(i =>
         {
             i.StudioName.Should().Be($"Refund Studio {tag}");
             i.Currency.Should().Be("eur");
             i.Rule.Should().Be("YearlyFormula");
+            // W9-COL: always "" and false (the Stripe columns are out of the model); kept for older bundles.
+            i.InvoiceReference.Should().BeEmpty();
+            i.ReachedStripe.Should().BeFalse();
         });
-        mine[1].FailureReason.Should().Be("card_expired");
         result.TotalCount.Should().BeGreaterThanOrEqualTo(2);
     }
 
     private static string Tag() => Guid.NewGuid().ToString("N")[..10];
 
-    private async Task<(Guid StudioId, Guid SubscriptionId)> SeedSubscription(string tag, BillingInterval interval, string stripeId)
+    private async Task<(Guid StudioId, Guid SubscriptionId)> SeedSubscription(string tag, BillingInterval interval)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         Studio studio = new()
@@ -88,7 +90,6 @@ public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixtur
             Status = SubscriptionStatus.Active,
             BillingInterval = interval,
             CurrentPeriodEnd = DateTime.UtcNow.AddMonths(9),
-            StripeSubscriptionId = stripeId,
         };
         db.Subscriptions.Add(subscription);
         await db.SaveChangesAsync();
@@ -96,7 +97,7 @@ public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixtur
     }
 
     private async Task<Guid> SeedInvoice(
-        Guid studioId, Guid subscriptionId, string invoiceRef, decimal amountPaid, decimal monthlyRef, int monthsAgo)
+        Guid studioId, Guid subscriptionId, string chargeId, decimal amountPaid, decimal monthlyRef, int monthsAgo)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         // Month-end-proof seed, as in CancelSubscriptionHandlerTests: both neighbouring anniversaries stay 12+ days away.
@@ -104,13 +105,12 @@ public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixtur
         {
             SubscriptionId = subscriptionId,
             StudioId = studioId,
-            StripeInvoiceId = invoiceRef,
+            PokChargeId = chargeId,
             AmountPaid = amountPaid,
             Currency = "eur",
             PaidAt = DateTime.UtcNow.AddMonths(-(monthsAgo - 1)).AddDays(-15),
             PeriodStart = DateTime.UtcNow.AddMonths(-(monthsAgo - 1)).AddDays(-15),
             MonthlyReferencePrice = monthlyRef,
-            StripePaymentIntentId = $"pi_{invoiceRef}",
         };
         db.SubscriptionInvoicePayments.Add(invoice);
         await db.SaveChangesAsync();
@@ -118,7 +118,7 @@ public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixtur
     }
 
     private async Task SeedRefund(
-        Guid studioId, Guid subscriptionId, string invoiceRef, RefundStatus status, DateTime updatedAt, string? reason)
+        Guid studioId, Guid subscriptionId, RefundStatus status, DateTime updatedAt, string? reason)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         db.SubscriptionRefunds.Add(new SubscriptionRefund
@@ -126,7 +126,6 @@ public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixtur
             SubscriptionId = subscriptionId,
             StudioId = studioId,
             SubscriptionInvoicePaymentId = Guid.NewGuid(), // unique per row; there is no FK to the invoice table
-            StripeInvoiceId = invoiceRef,
             Amount = 100m,
             Currency = "eur",
             AmountPaid = 790m,
