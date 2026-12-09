@@ -4271,6 +4271,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> every campaign email includes an automatic unsubscribe link — a client who clicks it stops receiving campaigns immediately, and future sends exclude them.</div>
 <div class="callout callout-warning"><strong>Monthly limit:</strong> your plan includes a number of campaign emails a month. Studio: 1,000 campaign emails a month; Studio Plus: 3,000. If a campaign is larger than what is left this month, it is not sent at all. No client gets it, and it is never half-sent. The page says <span class="step-title">This campaign would send N emails; your plan has M left this month.</span> The campaign stays a draft: you can send it next month, or upgrade your plan and send it then. The count starts again on the 1st of each month, UTC. It counts the campaign emails that were sent, plus a campaign that is sending right now.</div>
 <div class="callout callout-tip"><strong>Checked twice:</strong> a campaign is checked again just before it starts sending. If your plan no longer has enough left by then (for example your plan changed), the campaign shows <span class="step-title">Failed</span> with the same message under it, and nothing was sent. To send it later, save it again as a new draft.</div>
+<div class="callout callout-tip"><strong>Stopped halfway:</strong> if sending stops halfway, sending again only reaches the clients who didn't get it.</div>
 <div class="callout callout-warning"><strong>Note:</strong> marketing campaigns aren't included on the Free or Solo plans — upgrade to Studio or above to send them.</div>
 <div class="crosslinks">See also: <a href="#owner-billing">Billing</a></div>
 </section>
@@ -4539,7 +4540,7 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Plan management — plan cards in a grid, each with inline edit/delete</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Click <span class="step-title">New plan</span> and fill in name, months free on yearly, monthly and/or yearly price, usage limits, and feature flags.</li>
+<li>Click <span class="step-title">New plan</span> and fill in name, months free on yearly, monthly and/or yearly price, usage limits, and feature flags (Allow branding removal, API access &amp; webhooks, Marketing campaigns).</li>
 <li>Click <span class="step-title">✎</span> on any plan to edit it in place.</li>
 <li>Click <span class="step-title">🗑</span> to delete a plan — deleting a plan with active subscribers is blocked from new signups but doesn't affect existing ones.</li>
 </ol>
@@ -4556,6 +4557,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-warning"><strong>Note:</strong> a price that studios are subscribed to can't be changed or deleted until every subscriber on it has been billing-amount-snapshotted (this happens automatically as each one's subscription is created, checked out, or updated). Once snapshotted, the price can be changed — existing subscribers keep their own billed price (grandfathered), and only new sign-ups see the new amount.</div>
 <div class="callout callout-tip"><strong>SMS per month</strong> replaces the old notifications limit and can be 0 (no texts; messages go by email). It never blocks anything: a studio that uses its allowance has its messages sent by email instead. <strong>Appointments/mo</strong> never refuses a client's booking request; it stops only appointments the studio's staff create, and the owner is asked to upgrade.</div>
 <div class="callout callout-tip"><strong>Campaign emails per month</strong> can be 0 (none) or Unlimited. Unlike SMS it does refuse: a campaign larger than what the studio has left this month (UTC) is not sent at all, and the owner sees how many it would send and how many are left. It only applies to a plan that includes marketing campaigns.</div>
+<div class="callout callout-tip"><strong>Marketing campaigns</strong> lets studios on this plan send campaigns. The switch shows the plan's current setting and is saved with the rest of the form.</div>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Owner: choose / change plan</a>, <a href="#ref-subscription-plans">Subscription plans</a></div>
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
 </section>

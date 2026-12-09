@@ -111,12 +111,12 @@ public class Studio  // NOT a TenantEntity — admin-owned
 
 ---
 
-## Stripe Columns Out of the Model (W9-COL, 2026-12-09)
+## Stripe Columns Dropped (W9-COL, 2026-12-09)
 
-Stripe billing went in W9. The nine Stripe columns it left behind leave in two steps, so no pod ever runs against a
-schema it does not expect:
+Stripe billing went in W9. The nine Stripe columns it left behind are gone, in two steps, so no pod ever ran against a
+schema it did not expect. None of these exists any more, in the model or the database:
 
-| Table.column | Was |
+| Dropped column | Was |
 |---|---|
 | `studios.StripeCustomerId` | `Studio.StripeCustomerId` |
 | `subscriptions.StripeSubscriptionId` (+ index `ix_subscriptions_stripe_id`) | `Subscription.StripeSubscriptionId` |
@@ -133,9 +133,17 @@ schema it does not expect:
   `subscription_refunds.StripeInvoiceId` nullable: it was `NOT NULL` with no default, and an INSERT that omits it is
   refused in strict mode. The other eight were already nullable. `StripeColumnsOutOfModelMigrationTests` runs the new
   model against that schema.
-- **Step 3b:** a separate migration drops the two indexes and the nine columns, after 3a is deployed and verified.
+- **Step 3b (`DropStripeColumns`):** drops the two indexes and the nine columns. Merged only after 3a was deployed and
+  verified, so no running pod mapped them. Its `Down` re-creates the nine columns nullable and empty, with their old
+  types and both indexes (the invoice one still unique).
 - **Kept:** `subscription_revenue_events.StripeEventId` (the revenue ledger's duplicate check; a rename would break pods
   mid-rollout) and `Payment.ProviderReference`.
+
+### Decisions Log
+
+| Decision | Detail |
+|---|---|
+| Drop the nine Stripe columns (2026-12-09, PR #606) | Phi's go of 9 Dec (form answer 4). Counted read-only first: production had 1 studio and 1 subscription, and all nine columns were empty (0 non-empty values on test and on real studios; `RecurringDiscountPercent` null everywhere). Recovery: `DropStripeColumns`' `Down` restores the columns empty; the values come back only from DigitalOcean's backups, which is why the counts were read before the drop. |
 
 ---
 
