@@ -24,9 +24,18 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// CMP1: before the first email, the plan's monthly campaign-email allowance is checked again
 /// (ICampaignEmailAllowance; SendCampaignHandler checked it when the owner clicked Send, but time passes
 /// before this runs: the month can end, the plan can change, the audience can grow). A campaign that no
-/// longer fits is not sent at all: Status Failed with FailureReason set to the owner's message. The check
-/// reads Campaigns through the tenant filter, so the campaign's studio is set as the tenant for that one
-/// read and cleared straight after (as WaitlistNotificationExpiryJob does).
+/// longer fits is not sent at all: Status Failed with FailureReason set to the owner's message.
+///
+/// CMP2: every successful send writes a CampaignRecipient row straight away (its own save), and a run skips
+/// every client that already has one. A re-run after a stop (crash, deploy, Hangfire retry) therefore only
+/// reaches the clients who didn't get it; a client whose send failed has no row and is tried again. The
+/// counters come from the rows, so they never double: RecipientCount = clients already sent plus clients still
+/// to send, DeliveredCount = rows. The allowance check is about the campaign's whole footprint (already sent plus
+/// still to send), because the allowance leaves this campaign out of "used".
+///
+/// Tenant: the allowance and the CampaignRecipient reads go through the global tenant filter, so the
+/// campaign's studio is set as the tenant once it is loaded and cleared when the run ends (as
+/// WaitlistNotificationExpiryJob does).
 /// </summary>
 public class SendCampaignJob(
     IAppDbContext db,
@@ -54,39 +63,59 @@ public class SendCampaignJob(
             return;
         }
 
-        int delivered = 0;
+        tenant.SetTenant(campaign.StudioId);
         try
         {
-            List<Client> audience = await db.ResolveCampaignAudienceAsync(campaign, ct);
-            campaign.RecipientCount = audience.Count;
+            await SendAsync(campaign, ct);
+        }
+        finally
+        {
+            tenant.ClearTenant();
+        }
+    }
 
-            CampaignEmailUsage usage;
-            tenant.SetTenant(campaign.StudioId);
-            try
-            {
-                usage = await allowance.GetUsageAsync(campaign.StudioId, campaign.Id, ct);
-            }
-            finally
-            {
-                tenant.ClearTenant();
-            }
+    private async Task SendAsync(Campaign campaign, CancellationToken ct)
+    {
+        Guid campaignId = campaign.Id;
+        HashSet<Guid> alreadySent = [];
+        int deliveredThisRun = 0;
+        try
+        {
+            // CMP2: clients an earlier run of this campaign already reached (tenant filter: the studio is set).
+            List<Guid> recordedClientIds = await db.CampaignRecipients
+                .Where(r => r.CampaignId == campaignId)
+                .Select(r => r.ClientId)
+                .ToListAsync(ct);
+            alreadySent = recordedClientIds.ToHashSet();
 
-            if (!usage.Allows(audience.Count))
+            List<Client> audience = await db.ResolveCampaignAudienceAsync(campaign, clock.GetUtcNow().UtcDateTime, ct);
+            List<Client> toSend = audience.Where(c => !alreadySent.Contains(c.Id)).ToList();
+            campaign.RecipientCount = alreadySent.Count + toSend.Count;
+
+            CampaignEmailUsage usage = await allowance.GetUsageAsync(campaign.StudioId, campaign.Id, ct);
+            if (!usage.Allows(campaign.RecipientCount))
             {
                 int remaining = usage.Remaining ?? 0;
                 campaign.Status = CampaignStatus.Failed;
-                campaign.DeliveredCount = 0;
-                campaign.FailureReason = CampaignEmailUsage.RefusalMessage(audience.Count, remaining);
+                // What an earlier run already sent still went out and still counts.
+                campaign.DeliveredCount = alreadySent.Count;
+                campaign.FailureReason = CampaignEmailUsage.RefusalMessage(campaign.RecipientCount, remaining);
                 campaign.UpdatedAt = clock.GetUtcNow().UtcDateTime;
                 await db.SaveChangesAsync(ct);
                 logger.LogWarning(
                     "SendCampaignJob {CampaignId}: refused, nothing sent. {Recipients} emails, {Remaining} left this month for studio {StudioId}",
-                    campaignId, audience.Count, remaining, campaign.StudioId);
+                    campaignId, campaign.RecipientCount, remaining, campaign.StudioId);
                 return;
             }
 
-            foreach (Client client in audience)
+            if (alreadySent.Count > 0)
+                logger.LogInformation(
+                    "SendCampaignJob {CampaignId}: re-run, skipping {AlreadySent} client(s) already sent, {ToSend} to send",
+                    campaignId, alreadySent.Count, toSend.Count);
+
+            foreach (Client client in toSend)
             {
+                bool sent = false;
                 try
                 {
                     string unsubscribeToken = unsubscribeSigner.Sign(client.Id);
@@ -96,20 +125,24 @@ public class SendCampaignJob(
                         $"""<a href="{unsubscribeUrl}">Unsubscribe from marketing emails</a></p>""";
 
                     await notifications.SendEmailAsync(client.Email, campaign.Subject, body, ct);
-                    delivered++;
+                    sent = true;
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
-                    // One recipient's failure must not block the rest of the send.
+                    // One recipient's failure must not block the rest of the send. No row is written, so the next
+                    // run tries this client again. A stop (cancellation) is not swallowed: it ends the run.
                     logger.LogWarning(ex,
                         "SendCampaignJob: failed to send campaign {@CampaignId} to client {@ClientId}",
                         campaignId, client.Id);
                 }
 
+                if (sent && await RecordSentAsync(campaign, client.Id))
+                    deliveredThisRun++;
+
                 await Task.Delay(ThrottleDelay, ct);
             }
 
-            campaign.DeliveredCount = delivered;
+            campaign.DeliveredCount = alreadySent.Count + deliveredThisRun;
             campaign.Status = CampaignStatus.Sent;
             campaign.SentAt = clock.GetUtcNow().UtcDateTime;
             campaign.UpdatedAt = campaign.SentAt.Value;
@@ -118,7 +151,7 @@ public class SendCampaignJob(
         {
             campaign.Status = CampaignStatus.Failed;
             // CMP1: what did go out before the failure still counts against the month's allowance.
-            campaign.DeliveredCount = delivered;
+            campaign.DeliveredCount = alreadySent.Count + deliveredThisRun;
             campaign.UpdatedAt = clock.GetUtcNow().UtcDateTime;
             logger.LogError(ex, "SendCampaignJob: campaign {@CampaignId} send run failed", campaignId);
         }
@@ -127,5 +160,37 @@ public class SendCampaignJob(
         logger.LogInformation(
             "SendCampaignJob {CampaignId}: {Status}, {Delivered} of {Recipients} delivered",
             campaignId, campaign.Status, campaign.DeliveredCount, campaign.RecipientCount);
+    }
+
+    /// <summary>CMP2: records one sent client, in its own save, straight after the send. Saved without the run's
+    /// cancellation token: an email that went out must be recorded even while the run is being stopped, or the
+    /// next run would send it again. False when the row could not be written (for example a second run of the
+    /// same campaign recorded this client first: the unique index refuses the duplicate).</summary>
+    private async Task<bool> RecordSentAsync(Campaign campaign, Guid clientId)
+    {
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        CampaignRecipient record = new()
+        {
+            StudioId = campaign.StudioId,
+            CampaignId = campaign.Id,
+            ClientId = clientId,
+            SentAt = now,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        db.CampaignRecipients.Add(record);
+        try
+        {
+            await db.SaveChangesAsync(CancellationToken.None);
+            return true;
+        }
+        catch (DbUpdateException ex)
+        {
+            db.CampaignRecipients.Entry(record).State = EntityState.Detached;
+            logger.LogWarning(ex,
+                "SendCampaignJob: campaign {CampaignId} sent to client {ClientId} but the send record was not written",
+                campaign.Id, clientId);
+            return false;
+        }
     }
 }

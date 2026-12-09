@@ -54,6 +54,7 @@ public interface IAppDbContext
     DbSet<ClientReferralRedemption> ClientReferralRedemptions { get; }
     DbSet<ClientReferralReward> ClientReferralRewards { get; }
     DbSet<Campaign> Campaigns { get; }
+    DbSet<CampaignRecipient> CampaignRecipients { get; }
     DbSet<ImpersonationSession> ImpersonationSessions { get; }
 
     // Admin-level
