@@ -888,6 +888,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<int>("DeliveredCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
                     b.Property<int?>("NoRecentVisitDays")
                         .HasColumnType("int");
 
@@ -2791,6 +2795,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<int?>("MaxArtists")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MaxCampaignEmailsPerMonth")
                         .HasColumnType("int");
 
                     b.Property<int?>("MaxLocations")

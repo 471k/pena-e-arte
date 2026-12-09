@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
@@ -60,5 +61,70 @@ describe("MrrChart y-axis", () => {
     expect(await screen.findByText("€0")).toBeInTheDocument();
     expect(screen.getByText("€200")).toBeInTheDocument();
     expect(screen.getByText("€400")).toBeInTheDocument();
+  });
+});
+
+// B9 (8 Dec 2026): plans are billed in euros or in lek. The chart shows one currency at a time.
+describe("MrrChart currencies", () => {
+  const MIXED: MrrDataPoint[] = [
+    { month: "2026-10", mrr: 100, isEstimated: false, mrrLek: 0 },
+    { month: "2026-11", mrr: 200, isEstimated: false, mrrLek: 2000 },
+    { month: "2026-12", mrr: 400, isEstimated: false, mrrLek: 4000 },
+  ];
+
+  it("offers no currency switch when no month has lek, with or without the lek field", async () => {
+    serveHistory([
+      { month: "2026-11", mrr: 200, isEstimated: false },
+      { month: "2026-12", mrr: 400, isEstimated: false, mrrLek: 0 },
+    ]);
+    renderChart();
+
+    expect(await screen.findByRole("img", { name: "MRR trend" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Currency shown in the MRR trend" })).toBeNull();
+    expect(screen.getByText("All figures recorded.")).toBeInTheDocument();
+  });
+
+  it("opens on euros when there is euro revenue, and the switch says which currency is shown", async () => {
+    serveHistory(MIXED);
+    renderChart();
+
+    const group = await screen.findByRole("group", { name: "Currency shown in the MRR trend" });
+    expect(within(group).getByRole("button", { name: "Euro" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: "Lek" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("img", { name: "MRR trend" })).toBeInTheDocument();
+    expect(screen.getByText("€400")).toBeInTheDocument();
+    expect(screen.getByText("EUR")).toBeInTheDocument(); // the axis label
+    // The euro scale holds the euro series only: 4,000 lek did not stretch it.
+    expect(screen.queryByText("€4.0k")).toBeNull();
+    expect(screen.getByText(/Euros and lek are charted apart\. The MRR card's euro total is not charted\./)).toBeInTheDocument();
+  });
+
+  it("switching to lek redraws the chart in lek, every point an estimate, with no euro label left", async () => {
+    serveHistory(MIXED);
+    renderChart();
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Lek" }));
+
+    const chart = screen.getByRole("img", { name: "MRR trend in lek" });
+    expect(screen.getByRole("button", { name: "Lek" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(chart).getByText("ALL")).toBeInTheDocument(); // the axis label
+    expect(within(chart).getByText("4.0k")).toBeInTheDocument();
+    expect(within(chart).getByText("2.0k")).toBeInTheDocument();
+    expect(within(chart).queryByText(/€/)).toBeNull();
+    // The ledger records euros only, so all three lek points are hollow, recorded euro months or not.
+    expect(chart.querySelectorAll('circle[data-estimated="true"]')).toHaveLength(3);
+    expect(screen.getByText(/^Lek figures are estimated from current subscriptions\. Plan changes aren't reflected\./)).toBeInTheDocument();
+  });
+
+  it("opens on lek when lek is all there is, instead of an empty euro chart", async () => {
+    serveHistory([
+      { month: "2026-11", mrr: 0, isEstimated: true, mrrLek: 0 },
+      { month: "2026-12", mrr: 0, isEstimated: true, mrrLek: 4500 },
+    ]);
+    renderChart();
+
+    expect(await screen.findByRole("img", { name: "MRR trend in lek" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Lek" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("4.5k")).toBeInTheDocument();
   });
 });

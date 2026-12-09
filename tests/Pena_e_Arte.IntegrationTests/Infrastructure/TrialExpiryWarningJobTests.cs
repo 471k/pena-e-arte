@@ -20,8 +20,44 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
 
     private readonly ListLogger<TrialExpiryWarningJob> _logger = new();
 
-    private TrialExpiryWarningJob CreateSut(AppDbContext db, TimeProvider? clock = null) =>
-        new(_notifications, db, _realtime, clock ?? TimeProvider.System, _logger);
+    private TrialExpiryWarningJob CreateSut(
+        AppDbContext db, TimeProvider? clock = null, IBillingProviderSettings? billing = null) =>
+        new(_notifications, db, _realtime, clock ?? TimeProvider.System, billing ?? BillingModes.Stripe(), _logger);
+
+    // ── What the email says happens at the end follows the billing switch (8 Dec, W1 step 4) ──────────
+
+    [Fact]
+    public async Task ExecuteAsync_PokMode_SaysTheStudioMovesToFree_NotReadOnlyGrace()
+    {
+        DateTime trialEnd = DateTime.UtcNow.AddHours(47);
+        Guid studioId = await SeedStudio("owner@pokmode.com", trialEnd: trialEnd, studioTrialEnd: trialEnd);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db, billing: BillingModes.Pok()).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            "owner@pokmode.com", "Your TattooOS trial expires in 48 hours",
+            Arg.Is<string>(body =>
+                body.Contains("your studio moves to the Free plan. Nothing is billed and your data stays.")
+                && !body.Contains("grace period") && !body.Contains("read-only") && !body.Contains("suspended")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_StripeMode_KeepsTheReadOnlyGraceSentence()
+    {
+        DateTime trialEnd = DateTime.UtcNow.AddHours(47);
+        Guid studioId = await SeedStudio("owner@stripemode.com", trialEnd: trialEnd, studioTrialEnd: trialEnd);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db, billing: BillingModes.Stripe()).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            "owner@stripemode.com", "Your TattooOS trial expires in 48 hours",
+            Arg.Is<string>(body =>
+                body.Contains("7-day read-only grace period") && !body.Contains("moves to the Free plan")),
+            Arg.Any<CancellationToken>());
+    }
 
     // ── Stored date and status win over the schedule (28 Nov) ────────────────────
 
@@ -219,6 +255,23 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
             Arg.Any<string>(),
             Arg.Any<string>(),
             Arg.Is<string>(body => body.Contains("Tinta Viva")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_EmailBody_NamesNoTrialLength()
+    {
+        // REF1: a studio that registered with a referral code has a 44-day trial, and an admin can extend any
+        // trial, so the email must not call it a "14-day" trial.
+        Guid studioId = await SeedStudio("owner@length.com");
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Is<string>(body => body.Contains("Your free trial of") && !body.Contains("14-day") && !body.Contains("44-day")),
             Arg.Any<CancellationToken>());
     }
 

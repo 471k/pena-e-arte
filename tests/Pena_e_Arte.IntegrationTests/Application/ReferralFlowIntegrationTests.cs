@@ -92,6 +92,7 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
             fixture.CreateDbContext(Guid.Empty),
             Substitute.For<IJobScheduler>(),
             Substitute.For<ISender>(),
+            TimeProvider.System,
             NullLogger<RegisterStudioHandler>.Instance);
 
         string newSlug = ("ref-" + Guid.NewGuid().ToString("N"))[..20];
@@ -172,6 +173,7 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
             fixture.CreateDbContext(Guid.Empty),
             Substitute.For<IJobScheduler>(),
             Substitute.For<ISender>(),
+            TimeProvider.System,
             NullLogger<RegisterStudioHandler>.Instance);
 
         string newSlug = ("bad-" + Guid.NewGuid().ToString("N"))[..20];
@@ -191,6 +193,50 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
 
         await act.Should().ThrowAsync<Pena_e_Arte.Domain.Exceptions.BusinessRuleViolationException>()
             .WithMessage("*invalid*");
+    }
+
+    // REF1 (D13): a valid referral code gives 30 more trial days, and the grace period starts after them.
+    [Theory]
+    [InlineData(true, 44)]
+    [InlineData(false, 14)]
+    public async Task Register_StoresTheTrialAndGraceDates_WithAndWithoutAReferralCode(bool withCode, int trialDays)
+    {
+        DateTime now = new(2026, 12, 8, 10, 30, 0, DateTimeKind.Utc);
+        string? code = withCode ? await GenerateCode(await SeedReferringStudio()) : null;
+
+        RegisterStudioHandler handler = new(
+            fixture.CreateDbContext(Guid.Empty),
+            Substitute.For<IJobScheduler>(),
+            Substitute.For<ISender>(),
+            new TestClock(now),
+            NullLogger<RegisterStudioHandler>.Instance);
+
+        string newSlug = ("trial-" + Guid.NewGuid().ToString("N"))[..20];
+        StudioResponse newStudio = await handler.Handle(
+            new RegisterStudioCommand(new RegisterStudioRequest(
+                Name: "Trial Length Studio",
+                Slug: newSlug,
+                City: "Tirana",
+                Latitude: 41.3,
+                Longitude: 19.8,
+                OwnerEmail: $"{newSlug}@test.com",
+                Nipt: UniqueTestNipt(),
+                AddressLine1: "123 Test Street",
+                CountryCode: "AL",
+                ReferralCode: code)),
+            default);
+
+        await using AppDbContext verifyDb = fixture.CreateDbContext(Guid.Empty);
+        Studio stored = await verifyDb.Studios.SingleAsync(s => s.Id == newStudio.Id);
+        Subscription subscription = await verifyDb.Subscriptions.SingleAsync(s => s.StudioId == newStudio.Id);
+
+        DateTime trialEnd = now.AddDays(trialDays);
+        stored.TrialExpiresAt.Should().Be(trialEnd);
+        stored.PendingReferralCodeId.HasValue.Should().Be(withCode);
+        subscription.Status.Should().Be(SubscriptionStatus.Trialing);
+        subscription.TrialExpiresAt.Should().Be(trialEnd);
+        subscription.CurrentPeriodEnd.Should().Be(trialEnd);
+        subscription.GracePeriodEnd.Should().Be(trialEnd.AddDays(7));
     }
 
     [Fact]
@@ -372,6 +418,7 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
             fixture.CreateDbContext(Guid.Empty),
             Substitute.For<IJobScheduler>(),
             Substitute.For<ISender>(),
+            TimeProvider.System,
             NullLogger<RegisterStudioHandler>.Instance);
 
         string slug = ("rwd-" + Guid.NewGuid().ToString("N"))[..20];

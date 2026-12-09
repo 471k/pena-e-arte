@@ -219,6 +219,58 @@ for (const withOffer of [false, true]) {
   });
 }
 
+// D29 step 1 (8 Dec 2026): the cancel-and-export line on /pricing wraps at 320px, at normal and 200% text: none of its
+// text lines runs past the screen, its box stays inside main's column, and at normal text the page doesn't scroll
+// sideways. (At 200% the plan cards are already wider than the screen: the LP2 follow-up named above.)
+for (const zoomed of [false, true]) {
+  test(`/pricing at 320px${zoomed ? " and 200% text" : ""}: the cancel-and-export line wraps inside the screen`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await page.setViewportSize({ width: 320, height: 800 });
+    if (zoomed) {
+      await page.addInitScript(() => {
+        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+      });
+    }
+    await mockApiFallback(page);
+    await page.route("**/api/v1/public/plans", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PRICING_PLANS.map((p) => ({ ...p, showCancelExportLine: true }))) }));
+    await page.goto("/pricing");
+    const line = page.getByTestId("pricing-cancel-export-line");
+    await expect(line).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const el = document.querySelector<HTMLElement>("[data-testid='pricing-cancel-export-line']")!;
+      const past: string[] = [];
+      if (el.getBoundingClientRect().right > vw + 0.5) past.push("the line's box");
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.parentElement?.classList.contains("sr-only")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const r of Array.from(range.getClientRects())) {
+          if (r.right > vw + 0.5 || r.left < -0.5) past.push(`text "${(n.textContent ?? "").trim().slice(0, 30)}"`);
+        }
+      }
+      // It can get as narrow as main's content column (its longest word fits), so it never widens the page.
+      const main = document.querySelector("main")!;
+      const ms = getComputedStyle(main);
+      const column = main.clientWidth - parseFloat(ms.paddingLeft) - parseFloat(ms.paddingRight);
+      const before = el.style.width;
+      el.style.width = "min-content";
+      const narrowest = el.getBoundingClientRect().width;
+      el.style.width = before;
+      if (narrowest > column + 0.5) past.push(`the line can't get narrower than ${Math.round(narrowest)} > ${Math.round(column)}`);
+      return past;
+    }), { message: "the cancel-and-export line runs past the screen" }).toEqual([]);
+    // More than one line of text at this width: it wrapped, it did not shrink or clip.
+    expect(await line.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBeGreaterThan(1.5);
+    if (!zoomed) {
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        { message: "the page scrolls sideways" }).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
 // LP3 (2026-12-06): the fuller home page at 320px and 200% text, with 3 studios (the row's threshold) and 12 photos.
 // Nothing in <main> runs past the screen, and the search form, a studio card and the style row can each get as narrow
 // as main's content column (min-content, not "fits today": #526's card overflow, FU11, passed the second and not the

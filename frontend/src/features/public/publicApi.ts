@@ -387,6 +387,8 @@ export interface PublicPlanResponse {
   maxLocations:              number | null;
   /** W3 adds it. Until then it is absent and the pricing page labels maxNotificationsPerMonth "reminders". */
   maxSmsPerMonth?:           number | null;
+  /** CMP1: campaign emails per calendar month; null = unlimited, 0 = none. Not shown on the pricing page yet. */
+  maxCampaignEmailsPerMonth?: number | null;
   /** Shown only while it has not ended (LP2 §4). Null unless the launch offer is configured and open (W1 S5a). */
   offer?:                    PublicPlanOfferResponse | null;
   /** W2: the trial length in days (14 on paid plans, null on Free). Optional so older responses still type-check;
@@ -395,6 +397,10 @@ export interface PublicPlanResponse {
   /** LP2 (5 Dec): true when a lapsed trial moves to the Free plan (billing on POK), false on Stripe (read-only grace
    *  period, then a plan is needed). Optional: absent reads as false (today's Stripe facts), via trialEndsOnFreeFrom. */
   trialEndsOnFree?:          boolean;
+  /** D29 step 1: true when the pricing page may show the "No contract. Cancel in the app any time. Export your
+   *  clients, appointments and payments." line (server setting Pricing:ShowCancelExportLine). The same on every plan.
+   *  Optional: absent reads as false (no line), via showCancelExportLineFrom. */
+  showCancelExportLine?:     boolean;
 }
 
 export const publicApi = createApi({

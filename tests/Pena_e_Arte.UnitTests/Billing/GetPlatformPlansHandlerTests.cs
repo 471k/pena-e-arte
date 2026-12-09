@@ -53,6 +53,20 @@ public class GetPlatformPlansHandlerTests
     }
 
     [Fact]
+    public async Task Handle_WithPlan_ReturnsItsCampaignEmailAllowance()
+    {
+        Plan plan = new() { Id = Guid.NewGuid(), Name = "Studio Plus", YearlyDiscountPercent = 0, MaxCampaignEmailsPerMonth = 3000 };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 99m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<PlanResponse> result = await CreateSut().Handle(new GetPlatformPlansQuery(), default);
+
+        result.Single().MaxCampaignEmailsPerMonth.Should().Be(3000);
+    }
+
+    [Fact]
     public async Task Handle_WithPlan_ReturnsZeroSubscribers_WhenNoneExist()
     {
         Plan plan = new() { Id = Guid.NewGuid(), Name = "Starter", YearlyDiscountPercent = 17 };

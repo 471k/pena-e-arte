@@ -19,6 +19,7 @@ using NSubstitute;
 using Pena_e_Arte.API.Endpoints;
 using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.API.Middleware;
+using Pena_e_Arte.Application.Clients.Queries;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
@@ -219,6 +220,114 @@ public class QuickSearchEndpointTests(DatabaseFixture fixture)
         result.Appointments.Select(a => a.Date).Should().BeInAscendingOrder();
     }
 
+    // "See all N clients": the total behind the five rows.
+
+    [Fact]
+    public async Task ClientTotal_CountsEveryMatch_NotOnlyTheFiveReturned_AndLeavesArchivedOut()
+    {
+        Seeded s = await SeedAsync(extraClients: 7);
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+
+        QuickSearchResponse result = await Search(http, BuildToken(s.StudioId, "owner", Guid.NewGuid()), s.Marker);
+
+        // Ana, Besa and the seven extras. "Gone" is archived: not listed, so not counted.
+        result.Clients.Should().HaveCount(5);
+        result.ClientTotal.Should().Be(9);
+    }
+
+    [Fact]
+    public async Task ClientTotal_IsTheNumberReturned_WhenFiveOrFewerMatch()
+    {
+        Seeded s = await SeedAsync();
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+        string token = BuildToken(s.StudioId, "owner", Guid.NewGuid());
+
+        (await Search(http, token, s.Marker)).ClientTotal.Should().Be(2);
+        (await Search(http, token, Guid.NewGuid().ToString("N"))).ClientTotal.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ClientTotal_ExactlyFiveMatches_IsFive()
+    {
+        Seeded s = await SeedAsync(extraClients: 3);
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+
+        QuickSearchResponse result = await Search(http, BuildToken(s.StudioId, "owner", Guid.NewGuid()), s.Marker);
+
+        result.Clients.Should().HaveCount(5);
+        result.ClientTotal.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task ClientTotal_NeverCountsAnotherStudiosClients()
+    {
+        // Two studios whose clients share one last name: each studio's total is its own, never the sum.
+        string sharedMarker = "q" + Guid.NewGuid().ToString("N")[..12];
+        Seeded mine = await SeedAsync(extraClients: 7, marker: sharedMarker);
+        Seeded theirs = await SeedAsync(extraClients: 4, marker: sharedMarker);
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+
+        QuickSearchResponse forMine = await Search(http, BuildToken(mine.StudioId, "owner", Guid.NewGuid()), sharedMarker);
+        QuickSearchResponse forTheirs = await Search(http, BuildToken(theirs.StudioId, "owner", Guid.NewGuid()), sharedMarker);
+
+        forMine.ClientTotal.Should().Be(9);
+        forTheirs.ClientTotal.Should().Be(6);
+    }
+
+    [Fact]
+    public async Task ClientTotal_ForAnArtist_IsTheWholeStudios_AsOnTheirClientList()
+    {
+        Seeded s = await SeedAsync(extraClients: 7);
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+
+        QuickSearchResponse result = await Search(http, BuildToken(s.StudioId, "artist", s.ArtistUserId), s.Marker);
+
+        result.ClientTotal.Should().Be(9);
+    }
+
+    [Fact]
+    public async Task ClientTotal_PlatformAdminOutsideAStudio_IsZero()
+    {
+        Seeded s = await SeedAsync(extraClients: 7);
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+
+        QuickSearchResponse result = await Search(http, BuildToken(null, "admin", Guid.NewGuid()), s.Marker);
+
+        result.ClientTotal.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ClientTotal_IsWhatTheClientListFinds_ForTheSameText()
+    {
+        // "See all N clients" opens the client list with the text that was searched: the list must hold N rows,
+        // for a last name, a full name, an email and a phone number alike.
+        Seeded s = await SeedAsync(extraClients: 7);
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+        string token = BuildToken(s.StudioId, "owner", Guid.NewGuid());
+
+        string[] texts =
+        [
+            s.Marker, $"ana {s.Marker}", $"extra3 {s.Marker}", $"ANA.PRIVATE@{s.Marker}",
+            s.PhoneDigits, $"{s.PhoneDigits[..3]} {s.PhoneDigits[3..]}",
+        ];
+        foreach (string text in texts)
+        {
+            QuickSearchResponse found = await Search(http, token, text);
+            await using AppDbContext ctx = fixture.CreateDbContext(s.StudioId);
+            List<ClientResponse> listed = await new GetClientsHandler(ctx).Handle(new GetClientsQuery(text), default);
+
+            found.ClientTotal.Should().BeGreaterThan(0, "the text is one that matches someone");
+            listed.Should().HaveCount(found.ClientTotal, "the client list is where \"See all\" lands");
+        }
+    }
+
     [Fact]
     public async Task NoMatch_ReturnsEmptyGroups()
     {
@@ -241,13 +350,14 @@ public class QuickSearchEndpointTests(DatabaseFixture fixture)
 
     /// <summary>
     /// One studio with two artists. Every client's last name is a marker unique to this call, so a search for it
-    /// can only match this seed, whatever else the shared test database holds.
+    /// can only match this seed, whatever else the shared test database holds. Pass a marker to give two studios
+    /// clients of the same name.
     /// </summary>
-    private async Task<Seeded> SeedAsync(int extraClients = 0)
+    private async Task<Seeded> SeedAsync(int extraClients = 0, string? marker = null)
     {
         Guid studioId = Guid.NewGuid();
         Guid artistUserId = Guid.NewGuid();
-        string marker = "q" + Guid.NewGuid().ToString("N")[..12];
+        marker ??= "q" + Guid.NewGuid().ToString("N")[..12];
         // Nine digits unique to this seed (hex letters mapped to digits), so the phone search can't match another's.
         string phoneDigits = new(Guid.NewGuid().ToString("N")[..9].Select(c => char.IsAsciiDigit(c) ? c : (char)('0' + (c - 'a'))).ToArray());
 
