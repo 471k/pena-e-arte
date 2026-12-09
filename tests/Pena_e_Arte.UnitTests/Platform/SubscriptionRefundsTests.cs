@@ -200,7 +200,8 @@ public class SubscriptionRefundsTests
         Refund(sub, 1800m, RefundMethod.BankTransfer, RefundStatus.Succeeded, utcNow.AddMinutes(-5), currency: "all", paidAt: utcNow);
         _db.ChangeTracker.Clear();
 
-        PlatformStatsResponse stats = await new GetPlatformStatsHandler(_db, new CapturingLogger<GetPlatformStatsHandler>())
+        PlatformStatsResponse stats = await new GetPlatformStatsHandler(
+                _db, Substitute.For<IExchangeRateProvider>(), new CapturingLogger<GetPlatformStatsHandler>())
             .Handle(new GetPlatformStatsQuery(), default);
 
         stats.RefundsOwedCount.Should().Be(2);

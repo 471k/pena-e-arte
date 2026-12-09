@@ -28,6 +28,7 @@ import {
   useStartPokCardUpdateMutation,
   useRetryPokPaymentMutation,
   useCreatePokCheckoutMutation,
+  useStopPokAutomaticChargeMutation,
   billingApi,
 } from "../billingApi";
 import { markPokCardUpdateStarted, clearPokCardUpdateFlag } from "../pokCardUpdate";
@@ -360,6 +361,73 @@ function statusConfig(status: SubscriptionResponse["status"]): StatusConfig {
     case "PastDue":     return { label: "Payment Failed", color: "text-red-700 dark:text-red-400", icon: <AlertTriangle className="h-3.5 w-3.5" /> };
     case "Cancelled":   return { label: "Cancelled",      color: "text-muted-foreground",  icon: <RefreshCw className="h-3.5 w-3.5" /> };
   }
+}
+
+/**
+ * W1 S4c: a POK change scheduled for the period end. No "Keep current plan": POK can't undo it.
+ * S4-auto: when the server scheduled a saved-card charge for that day, the card says so, with the amount, and the
+ * owner can stop the charge (then the day works as without it: Free, then "Confirm with your card").
+ * S5b: the step-up keeps the same plan at the standard price.
+ */
+function PokScheduledChangeCard({ sub, planName }: { sub: SubscriptionResponse; planName: string }) {
+  const [stopCharge, { isLoading: stopping }] = useStopPokAutomaticChargeMutation();
+  const day = formatDate(sub.currentPeriodEnd);
+  const charge = sub.pokScheduledChargeKind && sub.pokScheduledChargeAmount != null && sub.pokScheduledChargeCurrency
+    ? formatCurrency(sub.pokScheduledChargeAmount, sub.pokScheduledChargeCurrency)
+    : null;
+  const stepUpPrice = sub.launchOfferStepUpAmount != null && sub.launchOfferStepUpCurrency
+    ? formatCurrency(sub.launchOfferStepUpAmount, sub.launchOfferStepUpCurrency)
+    : null;
+  const stepUp = sub.pokScheduledChargeKind === "step_up" || (stepUpPrice !== null && sub.pendingPlanId === sub.planId);
+  const name = <span className="font-medium text-foreground">{planName}</span>;
+
+  async function handleStop() {
+    try {
+      await stopCharge().unwrap();
+      toast.success("The automatic charge is stopped. On that day you confirm the plan with your card.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "We couldn't stop the automatic charge. Please try again."));
+    }
+  }
+
+  return (
+    <Card data-testid="pok-change-scheduled">
+      <CardContent className="p-5 space-y-2">
+        <p className="text-sm font-medium flex items-center gap-2">
+          <CalendarClock className="h-4 w-4" />
+          {stepUp ? "Your plan moves to the standard price" : "Scheduled plan change"}
+        </p>
+        {charge !== null ? (
+          <p className="text-sm text-muted-foreground" data-testid="pok-scheduled-charge">
+            {stepUp
+              ? <>The launch offer has ended. Your plan at the offer price ends on {day}. That day we charge the standard
+                  price of {charge} to your saved card, and {name} continues.</>
+              : <>Your plan changes to {name} on {day}. You keep your current plan until then. That day we charge {charge}{" "}
+                  to your saved card, and {name} starts.</>}
+            {" "}If you stop the automatic charge, or the card can't be charged, your studio moves to the Free plan until
+            you confirm the plan with your card. A scheduled change can't be undone.
+          </p>
+        ) : stepUp ? (
+          <p className="text-sm text-muted-foreground">
+            The launch offer has ended. Your plan at the offer price ends on {day}. That day your studio moves to the Free
+            plan until you confirm {name} at the standard price of {stepUpPrice} with your card. Your data stays.
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Your plan changes to {name} on {day}. You keep your current plan until then. That day your studio moves to the
+            Free plan until you confirm the new plan with your card; we email you a week before, the day before and on the
+            day. A scheduled change can't be undone.
+          </p>
+        )}
+        {charge !== null && sub.pokScheduledChargeStoppable && (
+          <Button size="sm" variant="outline" className="gap-1.5" disabled={stopping} onClick={() => void handleStop()}>
+            {stopping && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Stop the automatic charge
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 function pendingPlanName(sub: SubscriptionResponse, plans: OwnerPlanResponse[]): string | null {
@@ -906,20 +974,25 @@ export function BillingPage() {
         {/* Plan usage — current vs. cap across all five dimensions */}
         {usage && <PlanUsagePanel usage={usage} />}
 
-        {/* W1 S4c: a POK change scheduled for the period end. No "Keep current plan": POK can't undo it. */}
+        {/* W1 S4c: a POK change scheduled for the period end (S4-auto: with the saved-card charge, if any). */}
         {sub.pendingPlanId && isPokBilled && (
-          <Card data-testid="pok-change-scheduled">
+          <PokScheduledChangeCard sub={sub} planName={pendingPlanName(sub, plans ?? []) ?? "another plan"} />
+        )}
+
+        {/* S5b: the notice was sent; the move waits for the first renewal at least a month later. */}
+        {!sub.pendingPlanId && isPokBilled && sub.launchOfferStepUpAmount != null && sub.launchOfferStepUpCurrency
+          && sub.launchOfferStepUpFrom && (
+          <Card data-testid="launch-offer-step-up">
             <CardContent className="p-5 space-y-2">
               <p className="text-sm font-medium flex items-center gap-2">
                 <CalendarClock className="h-4 w-4" />
-                Scheduled plan change
+                The launch offer has ended
               </p>
               <p className="text-sm text-muted-foreground">
-                Your plan changes to{" "}
-                <span className="font-medium text-foreground">{pendingPlanName(sub, plans ?? []) ?? "another plan"}</span>{" "}
-                on {formatDate(sub.currentPeriodEnd)}. You keep your current plan until then. That day your studio moves
-                to the Free plan until you confirm the new plan with your card; we email you a week before, the day
-                before and on the day. A scheduled change can't be undone.
+                Your plan stays at the offer price for now. From your first renewal on or after{" "}
+                {formatDate(sub.launchOfferStepUpFrom)}, it costs the standard price of{" "}
+                {formatCurrency(sub.launchOfferStepUpAmount, sub.launchOfferStepUpCurrency)}. To stop before then, cancel
+                your plan; you keep it until the end of the period you paid for.
               </p>
             </CardContent>
           </Card>
@@ -933,14 +1006,23 @@ export function BillingPage() {
                 <CalendarClock className="h-4 w-4" />
                 Your {pendingPlanName(sub, plans ?? []) ?? "new"} plan is ready
               </p>
-              <p className="text-sm text-muted-foreground">
-                Your studio is on the Free plan until you confirm it with your card on POK's secure page.
-              </p>
-              <Button size="sm" className="w-full gap-1.5" disabled={confirmingPending}
-                      onClick={() => void handleConfirmPendingPlan(sub.pendingPlanId!, sub.pendingBillingInterval ?? "Monthly")}>
-                {confirmingPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
-                Confirm with your card
-              </Button>
+              {sub.pokScheduledChargeKind ? (
+                // S4-auto: the saved card is being charged for it (the job runs every few minutes after the period end).
+                <p className="text-sm text-muted-foreground" data-testid="pok-period-end-charging">
+                  We are charging your saved card for it now. This takes a few minutes. Reload the page to see the result.
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    Your studio is on the Free plan until you confirm it with your card on POK's secure page.
+                  </p>
+                  <Button size="sm" className="w-full gap-1.5" disabled={confirmingPending}
+                          onClick={() => void handleConfirmPendingPlan(sub.pendingPlanId!, sub.pendingBillingInterval ?? "Monthly")}>
+                    {confirmingPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
+                    Confirm with your card
+                  </Button>
+                </>
+              )}
             </CardContent>
           </Card>
         )}

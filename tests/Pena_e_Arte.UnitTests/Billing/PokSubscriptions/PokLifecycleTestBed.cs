@@ -64,6 +64,18 @@ internal sealed class PokLifecycleTestBed
     public PokUpgradeCompletion Upgrades() => new(
         Db, Pok, Cancellation(), Access, Jobs, Clock, NullLogger<PokUpgradeCompletion>.Instance);
 
+    /// <summary>S4-auto: the switch <c>PokSubscriptions:SavedCardPlanChangeEnabled</c>, as given.</summary>
+    public ISavedCardPlanChange SavedCard(bool enabled)
+    {
+        ISavedCardPlanChange savedCard = Substitute.For<ISavedCardPlanChange>();
+        savedCard.Enabled.Returns(enabled);
+        return savedCard;
+    }
+
+    /// <summary>S4-auto: the saved-card upgrade on this bed (its POK, clock, notifications and upgrade completion).</summary>
+    public PokSavedCardUpgrade SavedCardUpgrade(IBillingProviderSettings settings, ILaunchOffer launchOffer) => new(
+        Db, Pok, settings, launchOffer, Upgrades(), Notifications, Clock, NullLogger<PokSavedCardUpgrade>.Instance);
+
     /// <summary>The studio, paying Solo monthly EUR 22 through POK, Active until 10 days from now (shape to change it).</summary>
     public Subscription SeedBilled(Action<Subscription>? shape = null, bool yearly = false)
     {

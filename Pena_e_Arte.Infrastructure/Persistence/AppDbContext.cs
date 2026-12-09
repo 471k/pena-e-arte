@@ -77,6 +77,8 @@ public class AppDbContext(
     public DbSet<PokSubscriptionPlan> PokSubscriptionPlans => Set<PokSubscriptionPlan>();
     public DbSet<PokSubscriptionEvent> PokSubscriptionEvents => Set<PokSubscriptionEvent>();
     public DbSet<PokUpgrade> PokUpgrades => Set<PokUpgrade>();
+    public DbSet<PokPeriodEndCharge> PokPeriodEndCharges => Set<PokPeriodEndCharge>();
+    public DbSet<LaunchOfferStepUp> LaunchOfferStepUps => Set<LaunchOfferStepUp>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();

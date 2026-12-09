@@ -19,6 +19,40 @@ export interface PlatformStatsResponse {
   /** W1 S4b: refunds owed by bank transfer, not yet marked paid, and the oldest one's age in days (null when none). */
   refundsOwedCount?:      number;
   refundsOwedOldestDays?: number | null;
+  /**
+   * B9 (8 Dec 2026), MRR in lek. Every money figure above is a EURO figure (subscriptions billed in EUR). The three
+   * fields below are optional because a page loaded during a deploy can still be answered by the older API.
+   */
+  lek?:       LekRevenue | null;
+  /** Null when no usable Bank of Albania rate is stored: then nothing is converted. */
+  euroTotal?: EuroTotalRevenue | null;
+  /** Subscriptions billed in a currency that is neither EUR nor ALL: in no figure. */
+  uncountedCurrencySubscriptions?: number;
+}
+
+/** Revenue of subscriptions billed in lek (ALL), in lek, never converted. Same rules as the euro figures. */
+export interface LekRevenue {
+  mrr:               number;
+  mrrGrowthPercent:  number | null;
+  payingStudios:     number;
+  atRiskMrr:         number;
+  scheduledChurnMrr: number;
+  pausedMrr:         number;
+}
+
+/** Euro MRR plus lek MRR converted at one stored rate. The rate and its date always travel with the figure. */
+export interface EuroTotalRevenue {
+  mrr:              number;
+  /** Both months converted at this same rate. */
+  mrrGrowthPercent: number | null;
+  payingStudios:    number;
+  /** Lek per one euro. */
+  rate:             number;
+  /** "yyyy-MM-dd", the date the Bank of Albania states for the rate. */
+  rateDate:         string;
+  rateSource:       string;
+  /** True when the rate is more than 7 days old. */
+  rateIsStale:      boolean;
 }
 
 export type SubscriptionStatus =
@@ -128,6 +162,9 @@ export interface MrrDataPoint {
   mrr:         number;
   /** True when the month predates the revenue ledger and was reconstructed from current state. */
   isEstimated: boolean;
+  /** B9: lek MRR, in lek. Always reconstructed from current state (the ledger records euros only). Optional:
+   * the older API does not send it. */
+  mrrLek?:     number;
 }
 
 export interface MrrMovementsDataPoint {

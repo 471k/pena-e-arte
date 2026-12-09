@@ -38,6 +38,20 @@ export interface SubscriptionResponse {
   /** W1 S4b: a refund owed by bank transfer after a card plan was cancelled (upper-case currency); null when none. */
   refundOwedAmount?:      number | null;
   refundOwedCurrency?:    string | null;
+  /**
+   * S4-auto: a new plan paid with the saved card at the period end ("downgrade", or the S5b "step_up"), its amount
+   * (upper-case currency) and when (UTC ISO). Null when none is scheduled or the server's switch is off.
+   */
+  pokScheduledChargeKind?:      "downgrade" | "step_up" | null;
+  pokScheduledChargeAmount?:    number | null;
+  pokScheduledChargeCurrency?:  string | null;
+  pokScheduledChargeAt?:        string | null;
+  /** S4-auto: the owner can still stop that charge. */
+  pokScheduledChargeStoppable?: boolean;
+  /** S5b: after the launch offer, the standard price this studio moves to and the earliest renewal it applies to. */
+  launchOfferStepUpAmount?:     number | null;
+  launchOfferStepUpCurrency?:   string | null;
+  launchOfferStepUpFrom?:       string | null;
 }
 
 // W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on
@@ -61,6 +75,8 @@ export interface PlanResponse {
   maxNotificationsPerMonth: number | null;
   /** W3 (D7): SMS per calendar month; null = unlimited, 0 = none (Free). */
   maxSmsPerMonth?:          number | null;
+  /** CMP1: campaign emails per calendar month (UTC); null = unlimited, 0 = none. */
+  maxCampaignEmailsPerMonth?: number | null;
   maxStorageGb:             number | null;
   maxLocations:             number | null;
   allowApiAccess:           boolean;
@@ -136,6 +152,9 @@ export interface PokPlanChangeQuoteResponse {
   unusedDays:      number | null;
   daysInPeriod:    number | null;
   monthsUsed:      number | null;
+  // S4-auto: true when confirming this upgrade charges newPrice to the card saved for the current plan, at once and
+  // with no POK page. Absent or false (the server's switch is off): POK's checkout page, as before.
+  savedCardCharge?: boolean;
 }
 
 // Echoes the quote the owner confirmed; the server refuses (409) if it no longer matches.
@@ -147,13 +166,18 @@ export interface ChangePokPlanRequest {
   refundAmount:    number;
   refundChargeId:  string | null;
   effectiveAt:     string;
+  // S4-auto: sent as true only when the owner confirmed the quote's saved-card wording. Never names a card.
+  savedCardCharge?: boolean;
 }
 
 export interface PokPlanChangeResponse {
   kind:         PokPlanChangeKind;
-  // Upgrade: POK's own page to pay the new plan. Null for a downgrade.
+  // Upgrade: POK's own page to pay the new plan. Null for a downgrade, and when the saved card paid.
   confirmUrl:   string | null;
   subscription: SubscriptionResponse | null;
+  // S4-auto: absent or null unless the saved card was asked for. "charged": paid, the plan has changed, no page.
+  // "failed": the card was not charged and nothing changed; confirmUrl is POK's page for the same change.
+  savedCard?:   "charged" | "failed" | null;
 }
 
 // W1 S3: the owner's card change (POK's own page) and payment retry.

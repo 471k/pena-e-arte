@@ -513,6 +513,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#owner-notifications-log" data-nav-link>Notification log</a></li>
           <li><a href="#owner-notifications-prefs" data-nav-link>Notification preferences</a></li>
           <li><a href="#owner-billing" data-nav-link>Billing</a></li>
+          <li><a href="#owner-data-export" data-nav-link>Take your data with you</a></li>
           <li><a href="#owner-subscribe" data-nav-link>Choose / change plan</a></li>
           <li><a href="#owner-solo-upgrade" data-nav-link>Grow beyond one artist</a></li>
           <li><a href="#owner-reports" data-nav-link>Revenue reports</a></li>
@@ -698,6 +699,7 @@ ol.steps li { margin: 6px 0; }
 <text x="288" y="392" fill-opacity="0.7">✓ / ✗ Included in plan</text>
 <text x="520" y="392" fill-opacity="0.7">✓ / ✗ Included in plan</text>
 </g>
+<text x="40" y="476" font-size="9" fill-opacity="0.8">No contract. Cancel in the app any time. Export … (only where switched on)</text>
 <text x="40" y="490" font-size="9" fill-opacity="0.6">Small print: trial terms · yearly refunds (Studio Terms) · What happens after the trial</text>
 </svg>
 </figure>
@@ -708,10 +710,11 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">The trial card:</span> &ldquo;14 days free. No card needed.&rdquo;, with the line &ldquo;Get your bookings out of the DMs&rdquo; under it: every feature for the whole trial, and no card asked for. <span class="step-title">What's in the trial</span> lists what it unlocks; <span class="step-title">What happens after the trial</span> explains what happens when it ends: the studio becomes read-only for 7 days, and choosing a plan in that time keeps it going (&ldquo;When it ends, your studio becomes read-only for 7 days. Choose a plan in that time to keep going.&rdquo;). Its clients, bookings and files stay put. On the card's right (below it on a phone), a price line says there is nothing to pay today (&ldquo;Nothing to pay today. When the trial ends, choose a plan to keep using everything.&rdquo;), and <span class="step-title">Start your free trial</span> opens <a href="#guest-register-studio">Register a studio</a>. Once TattooOS bills through POK, a lapsed trial moves to the Free plan instead; the page says so automatically (&ldquo;When it ends, you move to the Free plan. Nothing is billed.&rdquo; and &ldquo;Nothing to pay today. When the trial ends, you move to the Free plan until you choose a paid one.&rdquo;).</li>
 <li><span class="step-title">Free:</span> the line under the trial card (&ldquo;Not ready? Stay on Free: …&rdquo;) gives the Free plan's limits, for a studio that never upgrades.</li>
 <li><span class="step-title">The paid plans:</span> each card has a short line under its name saying who it's for (for example &ldquo;For a small team of artists&rdquo;), leads with its artists, reminders a month and appointments, then the same <em>Included in plan</em> rows on every card (no TattooOS branding, email campaigns, API and webhooks, file storage, locations), ticked or crossed. The plan named Studio carries a <em>Best for most studios</em> label. <span class="step-title">Choose …</span> opens registration; the studio then picks and pays for the plan from Billing inside the app.</li>
+<li><span class="step-title">Cancelling and your data:</span> where TattooOS has switched it on, a line under the plans reads &ldquo;No contract. Cancel in the app any time. Export your clients, appointments and payments.&rdquo; The last sentence is a link: it opens <a href="#owner-data-export">Take your data with you</a> in this manual, in a new tab, which says what the three exports hold and what can't be downloaded yet. Owners cancel from <a href="#owner-billing">Billing</a>.</li>
 <li><span class="step-title">Small print:</span> the trial terms, how a yearly plan cancelled early is refunded (with a link to the Studio Terms), and a second way to open <em>What happens after the trial</em>.</li>
 </ol>
-<div class="callout callout-tip"><strong>Launch offers:</strong> when a launch offer runs, a strip above the plans names the offer's last day and counts down the time left, and each paid plan shows its standard price struck through next to the offer price. The offer price is what a studio pays when it subscribes before the last day, monthly or yearly; the page shows an offer only while subscribing really charges it. Studios that subscribed during the offer hear from TattooOS at least one month before their price changes. Outside an offer, the page shows plain prices.</div>
-<div class="crosslinks">See also: <a href="#guest-home">Home page</a>, <a href="#guest-register-studio">Register a studio</a></div>
+<div class="callout callout-tip"><strong>Launch offer:</strong> a launch offer runs until 7 January 2027, its last day: 80% off every paid plan. A strip above the plans names the last day and counts down the time left, and each paid plan shows its standard price struck through next to the offer price. The offer price is what a studio pays when it subscribes on or before the last day, monthly or yearly; the page shows an offer only while subscribing really charges it. Studios that subscribed during the offer hear from TattooOS at least one month before their price changes. Outside an offer, the page shows plain prices.</div>
+<div class="crosslinks">See also: <a href="#guest-home">Home page</a>, <a href="#guest-register-studio">Register a studio</a>, <a href="#owner-data-export">Take your data with you</a></div>
 </section>
 
 <section id="guest-discover" data-role="guest">
@@ -986,7 +989,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Step 2 — Owner account:</span> enter the owner's email, then either set a password + confirm, or click the Google button to continue with OAuth instead (this replaces the password fields; an Apple option appears alongside Google once Apple Sign-In is configured for this deployment).</li>
 <li>Submit to create the studio, create the owner account, sign in, and land on the Dashboard.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> a referral code in the URL (<code>?ref=CODE</code>) is applied automatically and can unlock a free month once you subscribe.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> a referral code in the URL (<code>?ref=CODE</code>) is applied automatically and can unlock a free month once you subscribe. A studio that signs up with a referral code gets 44 days free instead of 14. The code has to be active: one that is deactivated or past its expiry date is refused with a message.</div>
 <div class="crosslinks">See also: <a href="#owner-dashboard">Owner dashboard</a>, <a href="#owner-referral">Referral programme</a></div>
 </section>
 
@@ -1856,10 +1859,11 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Open the search and type at least 2 characters.</li>
 <li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>When a group has more than 5 matches, its last row says how many there are, for example <span class="step-title">See all 12 clients</span>. Choose it the same way as a result to open the full list with your search already filled in.</li>
 <li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.</div>
-<p><span class="step-title">Upcoming appointments</span> lists your own sessions that haven't ended yet and aren't cancelled, soonest first. Each group shows up to 5 results: type more of the name to narrow it. Archived clients aren't listed.</p>
+<p><span class="step-title">Upcoming appointments</span> lists your own sessions that haven't ended yet and aren't cancelled, soonest first. Each group shows up to 5 results. <span class="step-title">See all</span> is there for clients (it opens the <a href="#artist-clients">Clients page</a>) and for Help articles (it opens Help's own search). Upcoming appointments and Pages have no such row: type more of the name to narrow them. The list that opens is searched for the same text, so it holds the number of matches the row showed; you can change or clear the search there. The text you searched for is not put in the page's address, so reloading the page shows the full list again. Archived clients aren't listed.</p>
 <div class="crosslinks">See also: <a href="#artist-today">Today</a>, <a href="#artist-schedule">Weekly schedule</a></div>
 </section>
 
@@ -1995,12 +1999,12 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-artist">Artist</span> Client list</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓ (can also add clients)</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>Every client at your studio, at <code>/clients</code>, searchable by name or email.</p>
+<p>Every client at your studio, at <code>/clients</code>, searchable by name, email or phone number.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Client list wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
 <text x="16" y="25" font-size="12" font-weight="700">Clients</text><text x="700" y="25" font-size="9" fill-opacity="0.6">24 clients</text>
-<rect x="20" y="60" width="480" height="24" rx="4" fill="currentColor" fill-opacity="0.05"/><text x="30" y="76" font-size="9" fill-opacity="0.5">🔍 Search by name or email…</text>
+<rect x="20" y="60" width="480" height="24" rx="4" fill="currentColor" fill-opacity="0.05"/><text x="30" y="76" font-size="9" fill-opacity="0.5">🔍 Search by name, email or phone…</text>
 <rect x="20" y="94" width="480" height="26" fill="currentColor" fill-opacity="0.05"/>
 <text x="30" y="112" font-size="9">Jane Doe</text><text x="220" y="112" font-size="9" fill-opacity="0.6"><!--email_off-->jane@example.com<!--/email_off--></text><text x="400" y="112" font-size="9" fill-opacity="0.6">+351…</text>
 </svg>
@@ -2008,7 +2012,7 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Client list — table with name, email, phone columns</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Search by typing a name or email (debounced).</li>
+<li>Search by typing a name, an email or a phone number (debounced). A phone number is matched from 3 digits on; spaces and dashes don't matter. The <a href="#artist-quick-search">quick search</a>'s <span class="step-title">See all</span> row opens this list with its search already filled in.</li>
 <li>Click a client's name, or anywhere else on the row, to open their detail page. From the keyboard, <kbd>Tab</kbd> to the name and press <kbd>Enter</kbd>.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#artist-client-detail">Client detail</a>, <a href="#owner-create-client">Owner: add client</a></div>
@@ -2428,10 +2432,11 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Open the search and type at least 2 characters.</li>
 <li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>When a group has more than 5 matches, its last row says how many there are, for example <span class="step-title">See all 12 clients</span>. Choose it the same way as a result to open the full list with your search already filled in.</li>
 <li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> clients are found by name, email or phone number. The results show only the end of the phone number and a shortened email; open the client to see the rest.</div>
-<p><span class="step-title">Upcoming appointments</span> lists the whole studio's sessions that haven't ended yet and aren't cancelled, soonest first (an artist sees only their own). Each group shows up to 5 results: type more of the name to narrow it. Archived clients aren't listed.</p>
+<p><span class="step-title">Upcoming appointments</span> lists the whole studio's sessions that haven't ended yet and aren't cancelled, soonest first (an artist sees only their own). Each group shows up to 5 results. <span class="step-title">See all</span> is there for clients (it opens the <a href="#owner-clients">Clients page</a>) and for Help articles (it opens Help's own search). Upcoming appointments and Pages have no such row: type more of the name to narrow them. The list that opens is searched for the same text, so it holds the number of matches the row showed; you can change or clear the search there. The text you searched for is not put in the page's address, so reloading the page shows the full list again. Archived clients aren't listed.</p>
 <div class="crosslinks">See also: <a href="#owner-dashboard">Dashboard</a></div>
 </section>
 
@@ -3922,6 +3927,7 @@ ol.steps li { margin: 6px 0; }
 <li>Copy the shareable link and send it to studios you want to refer.</li>
 <li>Click <span class="step-title">New code</span> to regenerate (this deactivates the previous code).</li>
 </ol>
+<div class="callout callout-tip"><strong>Longer trial:</strong> a studio that signs up with your referral code gets 44 days free instead of 14. Its trial starts when it registers and ends the same way as any other trial. The code has to be active when the studio registers: a deactivated or expired code is refused with a message.</div>
 <div class="crosslinks">See also: <a href="#guest-register-studio">Guest: register a studio</a>, <a href="#admin-referrals">Admin: platform referral codes</a></div>
 </section>
 
@@ -4044,7 +4050,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-owner">Owner</span> Billing</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/billing</code>: your studio's current plan, subscription status (trial, active, grace period, past due, cancelled), renewal date, and buttons to change plan or manage billing via Stripe's customer portal. When your card payments go through POK, the page offers <span class="step-title">Change plan</span>, <span class="step-title">Update card</span> and <span class="step-title">Cancel plan</span> instead, and <span class="step-title">Retry payment</span> if a payment failed.</p>
+<p>At <code>/billing</code>: your studio's current plan, subscription status (trial, active, grace period, past due, cancelled), renewal date, and what you can do about it. Card payments go through POK, our payment provider: a plan paid by card offers <span class="step-title">Change plan</span>, <span class="step-title">Update card</span> and <span class="step-title">Cancel plan</span>, and <span class="step-title">Retry payment</span> if a payment failed. POK also emails you a link to its own page for your subscription. Cancelling, changing the card and a failed payment are each described below.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Billing wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
@@ -4055,14 +4061,14 @@ ol.steps li { margin: 6px 0; }
 <text x="250" y="126" font-size="9">Trial ends 20 Jul 2026</text>
 <text x="250" y="142" font-size="8" fill-opacity="0.6">9 days remaining</text>
 <rect x="250" y="160" width="90" height="24" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="262" y="176" font-size="8">Change plan</text>
-<rect x="346" y="160" width="110" height="24" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="356" y="176" font-size="8">Manage billing ↗</text>
+<rect x="346" y="160" width="110" height="24" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="356" y="176" font-size="8">Update card ↗</text>
 </svg>
 </figure>
 <figcaption>Billing — status card changes color/copy by subscription state</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
 <li>Review your current plan, price, and renewal or trial-expiry date.</li>
-<li>Click <span class="step-title">Change plan</span> to pick a different plan, or <span class="step-title">Manage billing</span> to open Stripe's hosted billing portal (update card, view invoices).</li>
+<li>On a plan paid by card, click <span class="step-title">Change plan</span> to pick a different plan, <span class="step-title">Update card</span> to change the card, or <span class="step-title">Cancel plan</span> (each is described below).</li>
 <li>If cash-billed, a card offers to switch to self-serve card billing instead.</li>
 <li>Paying by card through POK? Click <span class="step-title">Update card</span> to change the card on POK's secure page, which opens in a new tab. Save the card there, then come back to the Billing tab: it shows the change without a reload (POK doesn't send you back by itself). If a payment is still overdue, retry it from Billing. If your browser blocks new tabs, POK's page opens in the same tab; come back to Billing afterwards.</li>
 <li>Paying by card through POK? The price on your plan card is what you're actually charged: if you subscribed during a launch offer, that's the offer price, not the list price.</li>
@@ -4101,15 +4107,37 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-tip"><strong>Cancelling a monthly card plan through POK:</strong> click <span class="step-title">Cancel plan</span> on Billing. The message gives the date your plan ends: you keep everything until then, then your studio moves to the Free plan. No refund applies. It also says <span class="step-title">This can't be undone</span>: POK can't restart a cancelled card plan, so after that date choose a plan again on Billing. Click <span class="step-title">Cancel plan</span> to confirm or <span class="step-title">Don't cancel</span> to back out. Billing then says <span class="step-title">Your plan ends on (date); then your studio moves to the Free plan</span>, and you get an email confirming it. If POK isn't answering, the message says so and nothing changes: try again in a few minutes. The cancel link in POK's subscription email does the same.</div>
 <div class="callout callout-tip"><strong>Yearly card plan through POK:</strong> <span class="step-title">Cancel plan</span> ends it today and your studio moves to the Free plan. The message shows what you get back: what you paid, less a month's price for each month started, never less than zero. That refund is owed to you and paid <strong>by bank transfer, to an account in your studio's own name, within 14 days</strong>; our support team contacts you for the account (don't send bank details by email unprompted). You get an email with the amount, and Billing shows "Refund of … owed" until it's paid. This can't be undone; you can choose a plan again at any time. If the refund can't be worked out, the message says so and nothing changes: write to support and we'll cancel it for you.</div>
-<div class="callout callout-tip"><strong>Plan usage:</strong> the card shows <span class="step-title">SMS this month</span> against your plan's allowance (on the Free plan, "0 of 0 — reminders go by email"). During your trial the card is called <span class="step-title">Usage during your trial</span>: SMS against the trial's 120 a month, everything else unlimited. Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the 14-day trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked. Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the card shows how many requests came in this month with an <span class="step-title">Upgrade</span> link, and you get one email about it that month.</div>
-<div class="crosslinks">See also: <a href="#owner-subscribe">Choose / change plan</a>, <a href="#ref-subscription-plans">Subscription plans</a>, <a href="#owner-developer-api">Developer — API access</a>, <a href="#owner-developer-webhooks">Developer — Webhooks</a></div>
+<div class="callout callout-tip"><strong>Plan usage:</strong> the card shows <span class="step-title">SMS this month</span> against your plan's allowance (on the Free plan, "0 of 0 — reminders go by email"). During your trial the card is called <span class="step-title">Usage during your trial</span>: SMS against the trial's 120 a month, everything else unlimited. Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked. Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the card shows how many requests came in this month with an <span class="step-title">Upgrade</span> link, and you get one email about it that month.</div>
+<div class="callout callout-tip"><strong>Campaign emails:</strong> the plans with marketing campaigns include a number of campaign emails a month. Studio: 1,000 campaign emails a month; Studio Plus: 3,000. A campaign larger than what is left this month is not sent at all. The count starts again on the 1st of each month, UTC. You see it on the <a href="#owner-campaigns">Campaigns</a> page, above the send history, not on the Plan usage card.</div>
+<div class="callout callout-tip"><strong>Before you cancel:</strong> you can download your clients, appointments and payments as CSV files. <a href="#owner-data-export">Take your data with you</a> says where each export is and what it leaves out.</div>
+<div class="crosslinks">See also: <a href="#owner-subscribe">Choose / change plan</a>, <a href="#owner-data-export">Take your data with you</a>, <a href="#ref-subscription-plans">Subscription plans</a>, <a href="#owner-developer-api">Developer — API access</a>, <a href="#owner-developer-webhooks">Developer — Webhooks</a></div>
+</section>
+
+<section id="owner-data-export" data-role="owner">
+<h2><span class="role-badge role-owner">Owner</span> Take your data with you</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>Download your studio's clients, appointments and payments as CSV files, which open in any spreadsheet. There are three exports today. This page says where each one is, what is in it, and what you can't download yet.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li><span class="step-title">Clients:</span> go to <a href="#owner-clients">Clients</a> (<code>/clients</code>) and click <span class="step-title">Export CSV</span>. The file lists every client, archived ones included: first name, last name, email, phone, assigned artist, the date they were added, and whether they agreed to marketing.</li>
+<li><span class="step-title">Appointments:</span> go to <a href="#owner-schedule">Schedule</a> (<code>/schedule</code>) and click <span class="step-title">Export CSV</span>. The file lists every appointment of every artist, whichever week is on screen: start, end, length in minutes, artist, client, status, deposit status, deposit amount, currency, and the cancellation reason if there is one.</li>
+<li><span class="step-title">Payments:</span> go to <a href="#owner-payments">Payments</a> (<code>/payments</code>), set the dates, search or status if you want only part, and click <span class="step-title">Export CSV</span>. Or go to <a href="#owner-reports">Reports</a> (<code>/reports</code>) and click <span class="step-title">Export CSV</span> for all of them. The file has one row per paid or refunded payment: when it was paid, client, artist, appointment date, amount, retained amount (the amount less refunds), currency, status, method and provider.</li>
+<li>Each file downloads to your device. Dates and times in the files are in your studio's time zone.</li>
+</ol>
+<div class="callout callout-tip"><strong>Who can export:</strong> only the studio owner has these buttons. Artists don't.</div>
+<div class="callout callout-tip"><strong>Payments file:</strong> it holds only paid and refunded payments. Payments that are pending or failed are not in it.</div>
+<div class="callout callout-tip"><strong>Cancelling your plan?</strong> Download the three files first.</div>
+<div class="callout callout-tip"><strong>Not the same as a client's export:</strong> a client's own <span class="step-title">Export my data</span> gives that client their own records, not your studio's.</div>
+<div class="callout callout-warn"><strong>What you can't download yet:</strong> (1) Not in the clients file: the client profile (date of birth, medical notes, allergies, body map), and which clients are archived. (2) Not in the appointments file: the service and the notes. Not in the payments file: the session split. (3) Signed consent forms and intake answers can be opened one at a time; there is no download of all of them. (4) There is no download yet for designs, reference images and portfolio images, tattoo records, reviews, messages, gift cards and packages, or your services and prices.</div>
+<div class="crosslinks">See also: <a href="#owner-billing">Billing</a>, <a href="#owner-clients">Clients</a>, <a href="#owner-schedule">Schedule</a>, <a href="#owner-payments">Payments</a>, <a href="#owner-reports">Reports</a></div>
 </section>
 
 <section id="owner-subscribe" data-role="owner">
 <h2><span class="role-badge role-owner">Owner</span> Choose / change plan</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/billing/subscribe</code>: pick a plan and billing cycle (monthly/yearly). New subscribers and cash-to-card switchers go through Stripe Checkout; already-card-billed studios change plans instantly with prorated billing. When card payments go through POK, new subscribers pay on POK's secure payment page instead, in their studio's currency (ALL or EUR).</p>
+<p>At <code>/billing/subscribe</code>: pick a plan and billing cycle (monthly/yearly). You pay by card on POK's secure payment page, in your studio's currency (ALL or EUR). The card page shows the business name Ali Kreku: that's us. A studio that already pays by card changes plan from <span class="step-title">Billing</span> instead.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Choose plan wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
@@ -4119,10 +4147,10 @@ ol.steps li { margin: 6px 0; }
 <text x="410" y="79" font-size="8">Yearly (2 months free)</text>
 <rect x="260" y="100" width="240" height="60" rx="6" fill="currentColor" fill-opacity="0.05" stroke="#7c3aed" stroke-width="1.5"/>
 <text x="272" y="122" font-size="9" font-weight="700">Studio Plus</text><text x="272" y="138" font-size="8" fill-opacity="0.6">Billed monthly</text>
-<text x="440" y="122" font-size="10" font-weight="700">€99/mo</text>
+<text x="424" y="122" font-size="10" font-weight="700">ALL 9,000/mo</text>
 <rect x="260" y="168" width="240" height="60" rx="6" fill="currentColor" fill-opacity="0.03"/>
 <text x="272" y="190" font-size="9" font-weight="700">Solo</text>
-<rect x="260" y="240" width="240" height="26" rx="4" fill="#7c3aed"/><text x="290" y="257" font-size="9" fill="#fff">Continue to checkout</text>
+<rect x="260" y="240" width="240" height="26" rx="4" fill="#7c3aed"/><text x="290" y="257" font-size="9" fill="#fff">Continue to secure payment</text>
 </svg>
 </figure>
 <figcaption>Choose plan — Monthly/Yearly toggle above the plan cards</figcaption>
@@ -4130,19 +4158,19 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Toggle <span class="step-title">Monthly</span> / <span class="step-title">Yearly</span> billing cycle.</li>
 <li>Select a plan card.</li>
-<li>Click <span class="step-title">Continue to checkout</span> (new/cash→card) or <span class="step-title">Switch plan</span> (already card-billed) — upgrades apply immediately with prorated charges, downgrades take effect at the next renewal.</li>
+<li>Click <span class="step-title">Continue to secure payment</span> to pay by card on POK's page (see <span class="step-title">Paying through POK</span> below), or the button for the Free plan to activate it.</li>
 <li>Yearly billing gives 2 months free on plans that offer it. Free stays free in either view.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> prefer to pay by cash? Contact support instead — your trial keeps running until the studio confirms payment.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> switching from yearly to monthly billing takes effect when your paid year ends. To move to a bigger plan straight away, choose its yearly option.</div>
 <h3>Paying through POK</h3>
 <ol class="steps">
-<li>Select a plan and click <span class="step-title">Continue to secure payment</span>. You're taken to POK's secure payment page.</li>
+<li>Select a plan and click <span class="step-title">Continue to secure payment</span>. You're taken to POK's secure payment page. It shows the business name Ali Kreku: that's us.</li>
 <li>Pay by card. POK brings you back to TattooOS, which shows <span class="step-title">We're confirming your payment</span> and then <span class="step-title">You're all set</span>. Your plan activates within a minute or two of paying.</li>
 <li>If confirming takes longer, the page says so: refresh the Billing page in a few minutes. If the payment didn't go through, the page says <span class="step-title">Payment wasn't completed</span> and links back to the plans.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> prices by card are in your studio's currency, which must be ALL or EUR. If it's something else, the page links you to Studio settings, Money to set it first.</div>
-<div class="callout callout-tip"><strong>Launch offers:</strong> when a launch offer runs, each plan card shows the offer price with the standard price struck through, and <span class="step-title">Launch offer: last day</span> with the date. The price shown is the price you pay, monthly or yearly. Subscribe before the last day and you keep the offer price until TattooOS tells you, at least a month ahead, that it's moving to the standard price.</div>
+<div class="callout callout-tip"><strong>Launch offer:</strong> a launch offer runs until 7 January 2027, its last day: 80% off every paid plan. Each plan card shows the offer price with the standard price struck through, and <span class="step-title">Launch offer: last day 7 January</span>. The price shown is the price you pay, monthly or yearly. Subscribe on or before the last day and you keep the offer price until TattooOS tells you, at least a month ahead, that it's moving to the standard price.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> left the payment page without paying? Choosing the same plan again within 30 minutes reopens the same page. Choosing a different plan replaces it, so only one payment can ever go through. Paying cash for a period that hasn't ended? You can switch to card from the day it ends.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> if the page you come back to after paying says <span class="step-title">We couldn't find that payment</span>, the link belongs to another studio's account or an old checkout. Open <span class="step-title">Billing</span> to see your own plan.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> opened an old payment link again, for a plan you already pay by card? The page says <span class="step-title">Your plan is already set up</span>: open <span class="step-title">Billing</span> to see where your plan stands.</div>
@@ -4225,8 +4253,11 @@ ol.steps li { margin: 6px 0; }
 <li>Choose an audience: <span class="step-title">All clients</span> (every opted-in client) or <span class="step-title">No recent visit</span> (opted-in clients with no completed appointment in a set number of days).</li>
 <li>Click <span class="step-title">Save draft</span> to save without sending.</li>
 <li>Click <span class="step-title">Send</span> next to a draft when ready — it sends in the background; the send history table shows delivered/total counts as it progresses.</li>
+<li>Above the send history, read <span class="step-title">N of M campaign emails used this month</span> to see how many your plan has left before you send.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> every campaign email includes an automatic unsubscribe link — a client who clicks it stops receiving campaigns immediately, and future sends exclude them.</div>
+<div class="callout callout-warning"><strong>Monthly limit:</strong> your plan includes a number of campaign emails a month. Studio: 1,000 campaign emails a month; Studio Plus: 3,000. If a campaign is larger than what is left this month, it is not sent at all. No client gets it, and it is never half-sent. The page says <span class="step-title">This campaign would send N emails; your plan has M left this month.</span> The campaign stays a draft: you can send it next month, or upgrade your plan and send it then. The count starts again on the 1st of each month, UTC. It counts the campaign emails that were sent, plus a campaign that is sending right now.</div>
+<div class="callout callout-tip"><strong>Checked twice:</strong> a campaign is checked again just before it starts sending. If your plan no longer has enough left by then (for example your plan changed), the campaign shows <span class="step-title">Failed</span> with the same message under it, and nothing was sent. To send it later, save it again as a new draft.</div>
 <div class="callout callout-warning"><strong>Note:</strong> marketing campaigns aren't included on the Free or Solo plans — upgrade to Studio or above to send them.</div>
 <div class="crosslinks">See also: <a href="#owner-billing">Billing</a></div>
 </section>
@@ -4286,9 +4317,10 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Open the search and type at least 2 characters.</li>
 <li>Move through the results with the up and down arrow keys and press <kbd>Enter</kbd>, or click or tap a result.</li>
+<li>When a group has more than 5 matches, its last row says how many there are, for example <span class="step-title">See all 12 clients</span>. Choose it the same way as a result to open the full list with your search already filled in.</li>
 <li>Press <kbd>Esc</kbd> to close it without opening anything.</li>
 </ol>
-<p>Studios are found by name or address slug, up to 5 at a time; choosing one opens its page. Clients and appointments belong to a studio and aren't searched from the platform.</p>
+<p>Studios are found by name or address slug, up to 5 at a time; choosing one opens its page. When more than 5 studios match, <span class="step-title">See all</span> with the number of matches opens the <a href="#admin-studios">Studios page</a> with the same search filled in, across every status and plan. Help articles have a <span class="step-title">See all</span> row too, which opens Help's own search; Pages have none. The text you searched for is not put in the page's address, so reloading the Studios page shows the full list again. Clients and appointments belong to a studio and aren't searched from the platform.</p>
 <div class="crosslinks">See also: <a href="#admin-dashboard">Platform overview</a></div>
 </section>
 
@@ -4316,21 +4348,27 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Platform overview — KPI cards, MRR chart, and at-risk studio list</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Review the three KPI rows: <span class="step-title">totals</span> (studios, active subs, MRR, ARPA), <span class="step-title">pipeline</span> (trialing, grace period, past due, cancelled), and <span class="step-title">health</span> (trial conversion, new this month, suspended). The pipeline counts what the platform actually lets in: a studio with no subscription record is blocked on every request, so it isn't counted as trialing whatever its trial date says. It still counts in the studio total. <strong>MRR counts EUR subscriptions only for now; lek subscriptions aren't included.</strong> The MRR card says so too, and the same goes for ARPA and the MRR charts.</li>
+<li>Review the three KPI rows: <span class="step-title">totals</span> (studios, active subs, MRR, ARPA), <span class="step-title">pipeline</span> (trialing, grace period, past due, cancelled), and <span class="step-title">health</span> (trial conversion, new this month, suspended). The pipeline counts what the platform actually lets in: a studio with no subscription record is blocked on every request, so it isn't counted as trialing whatever its trial date says. It still counts in the studio total. <strong>MRR counts plans billed in euros and plans billed in lek.</strong> The note under the MRR figure says what the figure holds: see the definitions below.</li>
 <li>Click any KPI card to jump to the filtered studio/subscription list behind it.</li>
-<li>Use the <span class="step-title">3m / 6m / 12m</span> toggle on the MRR chart, and hover a point for the exact figure.</li>
+<li>Use the <span class="step-title">3m / 6m / 12m</span> toggle on the MRR chart, and hover a point for the exact figure. When any month has lek, use the <span class="step-title">Euro / Lek</span> switch beside it to pick the currency the chart shows.</li>
 <li>In <span class="step-title">At-Risk Studios</span>, click <span class="step-title">Extend trial</span> to grant more days inline (it shows what extending will do before you confirm). A past-due studio has no Extend trial, because a new trial date wouldn't give it access back; use the arrow to open it and record a cash payment with <span class="step-title">Activate</span>, or wait for the owner to pay. The arrow jumps to that studio in the full list.</li>
 <li>Check <span class="step-title">Refunds</span>. Its heading says how many are to pay and how old the oldest is. <span class="step-title">To pay</span> lists refunds TattooOS owes by bank transfer after a card plan through POK was cancelled (POK refunds nothing itself), oldest first, with the studio, amount, and the date it's due (14 days after the cancellation, per the Terms; past it, it says "overdue"). Pay it to an account in the studio's own name, then click <span class="step-title">Mark as paid</span>, enter the transfer's reference (never an account number: TattooOS stores no bank details and refuses anything that looks like an IBAN), and confirm; it moves to <span class="step-title">Paid</span> (the last 90 days, with the date and reference) and is recorded in the audit log. <span class="step-title">Failed</span> lists every Stripe refund that failed, newest first, with the studio, amount, when it failed, why, the Stripe invoice, and what to do next. If the refund request itself didn't go through, check the invoice in Stripe before refunding again, since a refund may have been made anyway. If Stripe reported the refund failed, the money went back to the platform's Stripe balance: refund it again from the invoice, or pay the studio back another way. A failed entry stays in the list afterwards (there's no retry or "resolved" button yet). If a list can't be loaded it says so, never "No refunds".</li>
 </ol>
 <p><strong>Definitions:</strong></p>
 <ul>
 <li>MRR is the monthly subscription revenue from studios on an active paid plan. Yearly plans count as a twelfth of the yearly price. Referral discounts don't reduce it.</li>
+<li>MRR counts plans billed in euros and plans billed in lek. A lek amount is never added to a euro amount as if it were euros. A plan counts at the amount it is actually billed, so a launch-offer subscriber counts at the offer price.</li>
+<li>When some plans are billed in lek, the MRR card shows a euro total: euro MRR plus lek MRR converted at the newest Bank of Albania rate the platform has stored. The note under the figure shows both parts (for example "€392 in euros + ALL 4,500 in lek"), the rate and the rate's date. If the rate is more than 7 days old, the note says so. The total is worked out each time the page loads, so it moves a little when the rate moves.</li>
+<li>If no Bank of Albania rate is stored, there is no euro total. The MRR card then shows the euro figure with the lek figure under it (for example "+ ALL 4,500") and says that nothing was converted. ARPA then shows one figure per currency.</li>
+<li>The growth figure on the MRR card compares this month with the end of last month at the same rate. It shows plans changing, not the exchange rate moving.</li>
 <li>Past-due studios aren't in MRR — their revenue shows as "at risk" on the Past Due card until they pay or cancel. Studios cancelling at period end still count until their period ends.</li>
-<li>ARPA is MRR divided by paying studios; Free-plan studios aren't counted.</li>
+<li>MRR at risk, MRR paused and "cancelling at period end" show each currency as it is (for example "€79 + ALL 5,000"). They are not converted.</li>
+<li>ARPA is MRR divided by paying studios; Free-plan studios aren't counted. With lek plans it uses the euro total and counts euro and lek studios together.</li>
 <li>Each chart point is MRR at the end of that month (now, for the current month). Solid points are recorded from the revenue ledger; hollow points and dashed lines are months from before recording began, estimated from current subscriptions (plan changes aren't reflected in those).</li>
-<li>The MRR movements chart below it shows, per month, new, expansion and reactivation revenue stacked upward and contraction and churn stacked downward, with a line for the net change. Only recorded months have movement data — earlier months show as empty.</li>
-<li>Gross and Net Revenue Retention measure the last full calendar month (the tile names it, e.g. "August 2026"), never the month in progress — a rate over a half-finished month would read near 100% early on and drift down. They compare that month's contraction and churn (gross), plus expansion (net), against the MRR that existed at the start of it. New and reactivated studios aren't counted. They show "—" until a full month of recorded revenue exists.</li>
-<li>"Discounts this month" sums referral discounts and credits actually applied to paid invoices — it doesn't reduce MRR (MRR is contracted revenue).</li>
+<li>When any month has lek, a "Euro / Lek" switch appears on the MRR trend. The chart shows one currency at a time and converts nothing. Lek points are always estimates from current subscriptions, because the recorded history holds euro amounts only. The MRR card's euro total is not charted.</li>
+<li>The MRR movements chart below it shows, per month, new, expansion and reactivation revenue stacked upward and contraction and churn stacked downward, with a line for the net change. Only recorded months have movement data — earlier months show as empty. It counts euro subscriptions only. Lek subscriptions are not counted there yet, and the chart says so.</li>
+<li>Gross and Net Revenue Retention measure the last full calendar month (the tile names it, e.g. "August 2026"), never the month in progress — a rate over a half-finished month would read near 100% early on and drift down. They compare that month's contraction and churn (gross), plus expansion (net), against the MRR that existed at the start of it. New and reactivated studios aren't counted. They show "—" until a full month of recorded revenue exists. They count euro subscriptions only, and each tile says so.</li>
+<li>"Discounts this month" sums referral discounts and credits actually applied to paid invoices — it doesn't reduce MRR (MRR is contracted revenue). "Discounted this month" and "refunded this month" on the MRR card are euro amounts. Refunds in lek are listed in the Refunds card.</li>
 </ul>
 <div class="crosslinks">See also: <a href="#admin-studios">Studio list</a>, <a href="#admin-subscriptions">Subscription oversight</a></div>
 <div class="callout callout-tip"><strong>Receipts:</strong> extending a trial from At-Risk Studios leaves a green receipt above the list that stays until you dismiss it, even once the studio has left the list, with a link to its entry in the audit log.</div>
@@ -4363,7 +4401,7 @@ ol.steps li { margin: 6px 0; }
 <li>Click <span class="step-title">View</span> to open the full studio detail. Its <span class="step-title">Studios</span> link brings you back to the same filters and page, with that studio highlighted.</li>
 <li>Click <span class="step-title">Extend Trial</span> and enter a day count (1–90). <span class="step-title">What happens</span> gives the new trial end (counted from now if the trial has already ended), when the grace period after it ends, and what it does to access; then click <span class="step-title">Extend trial</span>. Days can't be taken back. The owner's "trial ends in 48 hours" reminder email goes out only for the trial end set at sign-up: once you extend, it is skipped and no new one is sent for the new end, so tell the owner yourself if they need a reminder. Extend Trial isn't offered for an active, past-due or cancelled studio, or for a studio with no subscription: a past-due studio gets access back when its overdue payment is paid, and any of them when you record a cash payment with <span class="step-title">Activate</span> (<span class="step-title">Exclude From Dunning</span> only stops the reminder emails). If the studio's status changed after you opened the page, TattooOS refuses the extension and says so.</li>
 <li>Click <span class="step-title">Activate</span> to manually record a cash subscription — pick a plan and optional note. <span class="step-title">What happens</span> gives the plan's monthly cash price, the date it's paid through (one month from now), and that the studio gets full access straight away; nothing is charged. A green receipt stays on the row until you dismiss it, with the new status and plan, the time (UTC) and a link to the audit log. If activation fails, the form keeps your plan and note and says why; TattooOS re-checks the studio first, and only offers <span class="step-title">Try again</span> if it still needs activating.</li>
-<li>Click <span class="step-title">Suspend</span> / <span class="step-title">Reactivate</span> to lock a studio out (or restore it). Suspending also pauses its card billing through Stripe; reactivating resumes it at the next renewal. A studio paying by card through POK is different: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund, and after reactivation the studio is on the Free plan. If POK isn't answering, the studio is still suspended and the receipt says <span class="step-title">POK will be told again automatically</span>: TattooOS keeps trying for several hours and records the result in the audit log; if it still can't, an error is logged for the team to cancel it in POK Business. Reactivating the studio meanwhile stops the retries.</li>
+<li>Click <span class="step-title">Suspend</span> / <span class="step-title">Reactivate</span> to lock a studio out (or restore it). For a studio paying by card through POK, suspending cancels its card plan on POK straight away, with no refund (POK can't pause a card plan), and after reactivation the studio is on the Free plan. An older subscription still billed through Stripe is paused instead, and reactivating resumes it at the next renewal. If POK isn't answering, the studio is still suspended and the receipt says <span class="step-title">POK will be told again automatically</span>: TattooOS keeps trying for several hours and records the result in the audit log; if it still can't, an error is logged for the team to cancel it in POK Business. Reactivating the studio meanwhile stops the retries.</li>
 <li>Click <span class="step-title">Cancel Subscription</span> to end it now. <span class="step-title">What happens</span> says it ends immediately (not at the end of the period), the studio loses access straight away and keeps its data, whether its Stripe billing stops, and the refund. For a yearly plan paid through Stripe, choose the formula (amount shown), a full refund, or no refund; the last two need a reason. Then click <span class="step-title">Cancel subscription</span>.</li>
 </ol>
 <div class="callout callout-tip"><strong>One review, everywhere:</strong> Extend Trial, Activate and Cancel Subscription open the same review on this list, on the studio's page, on the Subscriptions page and (for Extend trial) on the dashboard: who it's for, what will happen, and what can't be undone. For a cancellation, what you confirm is what happens: if anything changed while the review was open (say a new month of a yearly plan started), nothing is cancelled, the review shows the new consequence, keeps your choices, and you confirm again. A cancellation can't be reversed, and a refund can't be recalled once it's sent to Stripe. A studio paying by card through POK can't be cancelled here yet: the review says so; cancel it in POK's dashboard and it moves to the Free plan.</div>
@@ -4504,6 +4542,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-warning"><strong>Note:</strong> Free, Solo, Studio and Studio Plus are reset from code on every deploy. To change one, create a new plan instead of editing it. Retired plans (like Pro) show a Retired badge and can't be bought.</div>
 <div class="callout callout-warning"><strong>Note:</strong> a price that studios are subscribed to can't be changed or deleted until every subscriber on it has been billing-amount-snapshotted (this happens automatically as each one's subscription is created, checked out, or updated). Once snapshotted, the price can be changed — existing subscribers keep their own billed price (grandfathered), and only new sign-ups see the new amount. A linked Stripe price must match the amount and billing interval exactly.</div>
 <div class="callout callout-tip"><strong>SMS per month</strong> replaces the old notifications limit and can be 0 (no texts; messages go by email). It never blocks anything: a studio that uses its allowance has its messages sent by email instead. <strong>Appointments/mo</strong> never refuses a client's booking request; it stops only appointments the studio's staff create, and the owner is asked to upgrade.</div>
+<div class="callout callout-tip"><strong>Campaign emails per month</strong> can be 0 (none) or Unlimited. Unlike SMS it does refuse: a campaign larger than what the studio has left this month (UTC) is not sent at all, and the owner sees how many it would send and how many are left. It only applies to a plan that includes marketing campaigns.</div>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Owner: choose / change plan</a>, <a href="#ref-subscription-plans">Subscription plans</a></div>
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
 </section>
@@ -4569,6 +4608,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Delete</span> a code permanently — only allowed if it has zero redemptions.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#owner-referral">Owner: referral programme</a></div>
+<div class="callout callout-tip"><strong>Longer trial:</strong> a studio that signs up with a referral code gets 44 days free instead of 14, so its trial end on the Studios and Subscriptions pages is 30 days later than usual. Only a code that is active and not expired when the studio registers counts.</div>
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
 </section>
 
@@ -4790,7 +4830,8 @@ ol.steps li { margin: 6px 0; }
 <h2>Reference — Subscription plans</h2>
 <p>Plans are fully configured by the platform team (see <a href="#admin-plans">Plan management</a>) rather than hardcoded — each has a name, monthly and yearly price, a yearly discount percentage, and whether it allows removing TattooOS branding from the booking widget. A studio's subscription always starts in a free trial before any plan is chosen.</p>
 <p>The core plans are Free, Solo, Studio and Studio Plus (see <a href="/pricing">Pricing</a> for what each includes).</p>
-<p><strong>SMS allowance.</strong> Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the 14-day trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked. Texts are counted per calendar month (UTC) when the provider accepts them; a failed text doesn't count, and a long text still counts once.</p>
+<p><strong>SMS allowance.</strong> Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked. Texts are counted per calendar month (UTC) when the provider accepts them; a failed text doesn't count, and a long text still counts once.</p>
+<p><strong>Campaign emails.</strong> The plans with marketing campaigns include a number of campaign emails a month. Studio: 1,000 campaign emails a month; Studio Plus: 3,000. Free and Solo have no campaigns. A campaign larger than what is left this month is not sent at all, never half-sent. Emails are counted per calendar month (UTC) and the count starts again on the 1st; an email that failed to send doesn't count.</p>
 <p><strong>Booking limit.</strong> Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the owner sees the month's count with an Upgrade link on the dashboard and the Billing page, and gets one email about it that month.</p>
 <table class="access-table">
 <tr><th>Subscription state</th><th>Meaning</th></tr>
@@ -4830,10 +4871,11 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">How do I get a client account without a studio?</span> Sign up directly at <a href="#guest-register-client">client sign up</a> without following a studio's link — you'll pick a studio afterward via Discover.</li>
 <li><span class="step-title">What's the difference between an intake form and a consent form?</span> Intake forms capture medical/health history; consent forms are a legal digital signature acknowledging the tattoo procedure's risks, generated as a PDF.</li>
 <li><span class="step-title">Can artists see each other's clients?</span> Yes, within the same studio — client, design, and schedule data is shared studio-wide among artists and owners.</li>
+<li><span class="step-title">Can I leave and keep my data?</span> (Studio owners.) Yes, for your clients, appointments and payments: download each as a CSV file with <span class="step-title">Export CSV</span> on Clients, Schedule, and Payments or Reports. Download them before you cancel your plan. Some records can't be downloaded in one go yet: client profiles, signed consent forms and intake answers, images, and messages. See <a href="#owner-data-export">Take your data with you</a>.</li>
 <li><span class="step-title">What happens when a studio's trial ends without subscribing?</span> It enters a 7-day Grace Period (read-only). When that ends, the subscription is cancelled and the studio loses access until it subscribes. That is not a suspension, which only a platform admin does, by hand. See <a href="#ref-subscription-plans">Subscription plans</a>.</li>
 <li><span class="step-title">Why does a banner say changes can't be saved right now?</span> (Artists and clients.) The studio's subscription needs attention, so the app won't save new bookings or edits for now. Only the studio owner can fix it; owners see the studio's own message with a <span class="step-title">Manage subscription</span> link to <a href="#owner-billing">Billing</a>, while artists and clients get a short explanation and no link, since Billing is for owners. Clients who need to book or change an appointment meanwhile should contact the studio directly.</li>
 <li><span class="step-title">Who can suspend a studio?</span> Only the platform team (Admin role) — see <a href="#admin-studios">Studio list</a>. This is separate from billing status.</li>
-<li><span class="step-title">How do referral codes work?</span> A studio shares a link; a new studio that registers with that code gets a free month once it subscribes. See <a href="#owner-referral">Referral programme</a>.</li>
+<li><span class="step-title">How do referral codes work?</span> A studio shares a link; a new studio that registers with that code gets a free month once it subscribes. A studio that signs up with a referral code gets 44 days free instead of 14. See <a href="#owner-referral">Referral programme</a>.</li>
 <li><span class="step-title">Can I pay my deposit in cash instead of by card?</span> Yes — the deposit flow always offers both options.</li>
 <li><span class="step-title">Why do I see "Page not found"?</span> The link points to a page that doesn't exist or has moved — often a mistyped or outdated link. Use the button on that page to go to your home page (or, when you're not signed in, the home page or Discover). If a link inside TattooOS sent you there, let us know through the Contact page.</li>
 <li><span class="step-title">What does "TattooOS has been updated" mean?</span> If you see "TattooOS has been updated. Reload to get the latest version." at the top of a page, a newer version of TattooOS went live while your tab was open. Finish or save what you are working on, then press <span class="step-title">Reload</span>. Reloading is safe once your work is saved, and you stay signed in. Nothing reloads by itself, so a form you are filling in is never lost. Until you reload, your tab keeps running the older version, and now and then something may not work until you do. The bar shows on every page, signed in or not.</li>

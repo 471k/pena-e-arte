@@ -1,9 +1,11 @@
 using FluentAssertions;
+using NSubstitute;
 using Pena_e_Arte.Application.Platform.Queries;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.UnitTests.ConsentForms;
 using Pena_e_Arte.UnitTests.Helpers;
 
@@ -193,7 +195,8 @@ public class GetMrrHistoryHandlerTests
         _db.ChangeTracker.Clear();
 
         List<MrrDataPointResponse> historyResult = await CreateSut().Handle(new GetMrrHistoryQuery(1), default);
-        GetPlatformStatsHandler statsHandler = new(_db, new CapturingLogger<GetPlatformStatsHandler>());
+        GetPlatformStatsHandler statsHandler = new(
+            _db, Substitute.For<IExchangeRateProvider>(), new CapturingLogger<GetPlatformStatsHandler>());
         PlatformStatsResponse statsResult = await statsHandler.Handle(new GetPlatformStatsQuery(), default);
 
         historyResult.Single().Mrr.Should().Be(statsResult.Mrr);
@@ -341,5 +344,127 @@ public class GetMrrHistoryHandlerTests
 
         result.Select(p => p.Mrr).Should().Equal(59m, 59m, 0m, 0m);
         result.Should().OnlyContain(p => !p.IsEstimated);
+    }
+
+    // ── B9 (8 Dec 2026): MRR in lek ──────────────────────────────────────
+
+    private Subscription AddLekSubscription(Studio studio, Plan plan, BillingInterval interval, decimal billed, DateTime createdAt)
+    {
+        Subscription sub = new()
+        {
+            StudioId = studio.Id,
+            PlanId = plan.Id,
+            BillingInterval = interval,
+            Status = SubscriptionStatus.Active,
+            BilledUnitAmount = billed,
+            BilledQuantity = 1,
+            BilledCurrency = "all",
+            CreatedAt = createdAt,
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(20),
+        };
+        _db.Subscriptions.Add(sub);
+        return sub;
+    }
+
+    [Fact]
+    public async Task Handle_LekSubscriptions_AreReportedInMrrLek_AndNeverInTheEuroFigure()
+    {
+        Plan plan = new() { Name = "Studio" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 29m });
+        _db.Plans.Add(plan);
+        Studio monthly = SeedStudio(trialExpiresAt: MonthStart(4));
+        Studio yearly = SeedStudio(trialExpiresAt: MonthStart(4));
+        Studio euro = SeedStudio(trialExpiresAt: MonthStart(4));
+        await _db.SaveChangesAsync();
+
+        AddLekSubscription(monthly, plan, BillingInterval.Monthly, 2_000m, MonthStart(1).AddDays(3)); // started last month
+        AddLekSubscription(yearly, plan, BillingInterval.Yearly, 24_000m, MonthStart(0));              // started this month
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = euro.Id,
+            PlanId = plan.Id,
+            BillingInterval = BillingInterval.Monthly,
+            Status = SubscriptionStatus.Active,
+            BilledUnitAmount = 29m,
+            BilledQuantity = 1,
+            BilledCurrency = "eur",
+            CreatedAt = MonthStart(3),
+            CurrentPeriodEnd = DateTime.UtcNow.AddDays(20),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<MrrDataPointResponse> result = await CreateSut().Handle(new GetMrrHistoryQuery(3), default);
+
+        // Lek, in lek: nothing two months ago, the monthly one from last month, both now (24,000 / 12 = 2,000).
+        result.Select(p => p.MrrLek).Should().Equal(0m, 2_000m, 4_000m);
+        // The euro figure is the euro subscription alone, in every month: 2,000 lek never became 2,000 euros.
+        result.Select(p => p.Mrr).Should().Equal(29m, 29m, 29m);
+    }
+
+    [Fact]
+    public async Task Handle_RecordedEuroHistory_ReadsExactlyAsBefore_WithALekSubscriptionBesideIt()
+    {
+        // The ledger rows below have the shape every row in production has: euro amounts, no currency. A lek
+        // subscription, and the zero-amount rows its churn leaves in the ledger, must not move a single euro figure.
+        Studio euroStudio = SeedStudio(trialExpiresAt: MonthStart(6));
+        Studio lekStudio = SeedStudio(trialExpiresAt: MonthStart(6));
+        Plan plan = new() { Name = "Studio" };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 59m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+
+        Guid euroSubscriptionId = Guid.NewGuid();
+        _db.SubscriptionRevenueEvents.AddRange(
+            new SubscriptionRevenueEvent
+            {
+                SubscriptionId = euroSubscriptionId,
+                StudioId = euroStudio.Id,
+                OccurredAt = MonthStart(3).AddDays(2),
+                Type = RevenueEventType.New,
+                MrrBefore = 0m,
+                MrrAfter = 59m,
+                Source = "seed",
+                StripeEventId = "eur-new",
+            },
+            new SubscriptionRevenueEvent
+            {
+                SubscriptionId = euroSubscriptionId,
+                StudioId = euroStudio.Id,
+                OccurredAt = MonthStart(2).AddDays(9),
+                Type = RevenueEventType.Expansion,
+                MrrBefore = 59m,
+                MrrAfter = 79m,
+                Source = "seed",
+                StripeEventId = "eur-expansion",
+            });
+        await _db.SaveChangesAsync();
+
+        List<MrrDataPointResponse> before = await CreateSut().Handle(new GetMrrHistoryQuery(4), default);
+
+        Subscription lek = AddLekSubscription(lekStudio, plan, BillingInterval.Monthly, 2_000m, MonthStart(2));
+        await _db.SaveChangesAsync();
+        // What the writers record for a lek subscription today: a row with 0 before and 0 after.
+        _db.SubscriptionRevenueEvents.Add(new SubscriptionRevenueEvent
+        {
+            SubscriptionId = lek.Id,
+            StudioId = lekStudio.Id,
+            OccurredAt = MonthStart(1).AddDays(1),
+            Type = RevenueEventType.Expansion,
+            MrrBefore = 0m,
+            MrrAfter = 0m,
+            Source = "seed",
+            StripeEventId = "lek-zero-row",
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<MrrDataPointResponse> after = await CreateSut().Handle(new GetMrrHistoryQuery(4), default);
+
+        before.Select(p => p.Mrr).Should().Equal(59m, 79m, 79m, 79m);
+        after.Select(p => p.Mrr).Should().Equal(before.Select(p => p.Mrr));
+        after.Select(p => p.IsEstimated).Should().Equal(before.Select(p => p.IsEstimated));
+        after.Select(p => p.MrrLek).Should().Equal(0m, 2_000m, 2_000m, 2_000m);
+        before.Should().OnlyContain(p => p.MrrLek == 0m);
     }
 }

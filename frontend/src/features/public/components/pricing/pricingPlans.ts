@@ -44,6 +44,15 @@ export function trialEndsOnFreeFrom(plans: ReadonlyArray<PublicPlanResponse>): b
   return plans.some((p) => p.trialEndsOnFree === true);
 }
 
+/**
+ * Whether the page shows the cancel-and-export line (D29 step 1): true only if a plan says
+ * `showCancelExportLine: true`. Absent or false reads as false, the safe default: the line makes promises, so it
+ * never shows unless the server says the environment keeps them (setting Pricing:ShowCancelExportLine).
+ */
+export function showCancelExportLineFrom(plans: ReadonlyArray<PublicPlanResponse>): boolean {
+  return plans.some((p) => p.showCancelExportLine === true);
+}
+
 /** The Free plan: every price is 0 (and it has at least one). */
 export function isFreePlan(plan: PublicPlanResponse): boolean {
   return plan.prices.length > 0 && plan.prices.every((p) => p.price === 0);

@@ -87,6 +87,44 @@ public class GetClientsHandlerTests
         result.Should().HaveCount(2);
     }
 
+    // The list matches as the staff quick search does (ClientSearch): its "See all N clients" row lands here.
+
+    [Fact]
+    public async Task Handle_SearchIsAFullName_ReturnsThatClient()
+    {
+        await SeedClients(
+            ("Ana", "Costa", "ana@example.com"),
+            ("Ana", "Neves", "ana.n@example.com"));
+
+        List<ClientResponse> result = await CreateSut().Handle(new GetClientsQuery(" ana costa "), default);
+
+        result.Should().ContainSingle(c => c.LastName == "Costa");
+    }
+
+    [Fact]
+    public async Task Handle_SearchIsPhoneDigits_ReturnsTheClientWithThatNumber_SpacesAndDashesIgnored()
+    {
+        _db.Clients.Add(new Client { StudioId = _studioId, FirstName = "Ana", LastName = "Costa", Email = "ana@example.com", Phone = "+355 69-123 4567" });
+        _db.Clients.Add(new Client { StudioId = _studioId, FirstName = "Rui", LastName = "Neves", Email = "rui@example.com", Phone = "+355 68 999 0000" });
+        _db.Clients.Add(new Client { StudioId = _studioId, FirstName = "No", LastName = "Phone", Email = "none@example.com" });
+        await _db.SaveChangesAsync();
+
+        List<ClientResponse> result = await CreateSut().Handle(new GetClientsQuery("691 234"), default);
+
+        result.Should().ContainSingle(c => c.FirstName == "Ana");
+    }
+
+    [Fact]
+    public async Task Handle_SearchHasFewerThanThreeDigits_DoesNotMatchByPhone()
+    {
+        _db.Clients.Add(new Client { StudioId = _studioId, FirstName = "Ana", LastName = "Costa", Email = "ana@example.com", Phone = "+355 69 123 4567" });
+        await _db.SaveChangesAsync();
+
+        List<ClientResponse> result = await CreateSut().Handle(new GetClientsQuery("69"), default);
+
+        result.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Handle_NoMatches_ReturnsEmptyList()
     {
