@@ -76,12 +76,16 @@ jobs:
           # VITE_GOOGLE_CLIENT_ID, and VITE_APPLE_CLIENT_ID are client-exposed (visible in the
           # shipped JS via view-source) — kept as repo secrets anyway for consistency with
           # this deployment's uniform secret-sourcing pattern, a minor judgment call.
+          # APP_COMMIT_SHA (REL1): the commit this image is built from, baked into the bundle and
+          # written to /version.json, so an open tab can tell a newer version is live and offer a
+          # reload. Same value as the image tag above. Without it that check is switched off.
           build-args: |
             VITE_STRIPE_PUBLISHABLE_KEY=${{ secrets.STRIPE_PUBLISHABLE_KEY }}
             VITE_CONTACT_EMAIL=support@tattooos.co
             VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
             VITE_APPLE_CLIENT_ID=${{ secrets.VITE_APPLE_CLIENT_ID }}
             VITE_PUBLIC_URL=https://app.tattooos.co
+            APP_COMMIT_SHA=${{ github.event.workflow_run.head_sha }}
 
   build-and-push-frontend-staging:
     name: Build and push staging-tagged frontend image
@@ -137,6 +141,7 @@ jobs:
             VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
             VITE_APPLE_CLIENT_ID=${{ secrets.VITE_APPLE_CLIENT_ID }}
             VITE_PUBLIC_URL=https://staging.tattooos.co
+            APP_COMMIT_SHA=${{ env.SHA }}
 
   # Deploy only main's newest commit (8 Dec 2026). A CD run deploys the commit of the CI run that started it
   # (workflow_run.head_sha), and nothing used to compare that commit with main. A CI run on an OLDER commit that

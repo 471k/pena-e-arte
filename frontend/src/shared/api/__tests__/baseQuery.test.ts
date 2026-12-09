@@ -5,6 +5,7 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
+import appVersionReducer from "@/features/app-version/appVersionSlice";
 import { baseQuery } from "../baseQuery";
 
 const server = setupServer(
@@ -24,6 +25,15 @@ const server = setupServer(
   http.get("http://localhost/api/v1/other-403", () =>
     HttpResponse.json({ message: "Some other forbidden error." }, { status: 403 }),
   ),
+  http.get("http://localhost/api/v1/reload-required", () =>
+    HttpResponse.json(
+      { status: 422, code: "CLIENT_RELOAD_REQUIRED", message: "Please reload this page, then choose the file again." },
+      { status: 422 },
+    ),
+  ),
+  http.get("http://localhost/api/v1/other-422", () =>
+    HttpResponse.json({ status: 422, message: "This file is too large. Files can be up to 25 MB." }, { status: 422 }),
+  ),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -32,7 +42,7 @@ afterAll(() => server.close());
 
 function makeStore() {
   return configureStore({
-    reducer: { auth: authReducer, ui: uiReducer },
+    reducer: { auth: authReducer, ui: uiReducer, appVersion: appVersionReducer },
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: null, token: "fake-token", tenantId: null, role: null, refreshToken: null } as any,
@@ -98,6 +108,29 @@ describe("baseQuery", () => {
     expect(store.getState().ui.studioSuspended).toBe(false);
     expect(store.getState().ui.planLimitError).toBeNull();
   });
+
+  // REL1: the "TattooOS has been updated" bar reads appVersion.reloadRequiredByApi.
+  it("422 CLIENT_RELOAD_REQUIRED turns the reload prompt on and still returns the API's answer", async () => {
+    const store = makeStore();
+    const result = await baseQuery("reload-required", makeFakeApi(store), {});
+
+    expect(store.getState().appVersion.reloadRequiredByApi).toBe(true);
+    expect(result.error).toMatchObject({
+      status: 422, data: { message: "Please reload this page, then choose the file again." },
+    });
+    // Not a session matter and not a subscription matter: no other banner, nobody signed out.
+    expect(store.getState().ui.sessionExpired).toBe(false);
+    expect(store.getState().ui.readOnlyError).toBeNull();
+    expect(store.getState().auth.token).toBe("fake-token");
+  });
+
+  it("an ordinary 422 does not turn the reload prompt on", async () => {
+    const store = makeStore();
+    await baseQuery("other-422", makeFakeApi(store), {});
+    await baseQuery("ok", makeFakeApi(store), {});
+
+    expect(store.getState().appVersion.reloadRequiredByApi).toBe(false);
+  });
 });
 
 // ── Session renewal ───────────────────────────────────────────────────────────
@@ -138,7 +171,7 @@ function useRenewalHandlers(refreshAccepts: string | null) {
 
 function makeSignedInStore(token: string, refreshToken: string) {
   return configureStore({
-    reducer: { auth: authReducer, ui: uiReducer },
+    reducer: { auth: authReducer, ui: uiReducer, appVersion: appVersionReducer },
     preloadedState: {
       auth: {
         user: { id: "user-0001", email: "owner@test.com", tenantId: "studio-0001", role: "owner" },
