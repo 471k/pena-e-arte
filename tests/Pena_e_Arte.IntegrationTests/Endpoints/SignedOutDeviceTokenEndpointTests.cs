@@ -34,8 +34,9 @@ namespace Pena_e_Arte.IntegrationTests.Endpoints;
 
 /// <summary>
 /// SESS1 (9 Dec 2026): a device that signed out keeps a valid access token for a few minutes (a JWT can't be taken
-/// back). Those minutes must not be enough to get a brand-new session. Two endpoints hand out new tokens to a caller
-/// who is already signed in: the studio switch and the join-invite accept. Both run here end to end: the real sign-in,
+/// back). Those minutes must not be enough to get new tokens. Three endpoints hand them to a caller who is already
+/// signed in: the studio switch, the join-invite accept and starting a support view (impersonation). All three run
+/// here end to end: the real sign-in,
 /// the real sign-out, the real JWT bearer setup (<see cref="AuthenticationExtensions.AddApiAuthentication"/>), the real
 /// Identity stack and <see cref="IdentityService"/> on MySQL, and the session id read from the token's <c>sid</c> claim
 /// by the real <see cref="RequestSessionContext"/>.
@@ -138,7 +139,55 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
         (await SessionsAsync(o.UserId)).Should().ContainSingle();
     }
 
-    // ── Refresh (already refused before SESS1; pinned here end to end) ────────────────────────────────────────────
+    // ── Starting a support view (impersonation) ───────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ASignedOutAdminDevice_CannotStartASupportView_AndNothingIsWritten()
+    {
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+        AdminFixture a = await SeedAdminAndStudioAsync(host);
+        AuthResponse signedIn = await SignInAsync(http, a.Email);
+        await SignOutAsync(http, signedIn.AccessToken);
+
+        HttpResponseMessage response = await SendAsync(http, HttpMethod.Post,
+            $"/api/v1/platform/studios/{a.StudioId}/impersonate", signedIn.AccessToken,
+            new StartImpersonationRequest("Investigating a support ticket"));
+
+        string body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, $"the device signed out; body: {body}");
+        body.Should().Contain("Your session expired. Please sign in again.").And.NotContain("accessToken");
+        await using AppDbContext db = fixture.CreateDbContext(a.StudioId);
+        (await db.ImpersonationSessions.AsNoTracking().AnyAsync(s => s.ActorUserId == a.UserId))
+            .Should().BeFalse("no support view is started");
+        (await db.AuditLogEntries.AsNoTracking().AnyAsync(e => e.ActorUserId == a.UserId))
+            .Should().BeFalse("nothing happened, so nothing is audited");
+        (await SessionsAsync(a.UserId)).Should().ContainSingle().Which.RevokedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ALiveAdminDevice_CanStillStartASupportView_AndItIsAudited()
+    {
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+        AdminFixture a = await SeedAdminAndStudioAsync(host);
+        AuthResponse signedIn = await SignInAsync(http, a.Email);
+
+        HttpResponseMessage response = await SendAsync(http, HttpMethod.Post,
+            $"/api/v1/platform/studios/{a.StudioId}/impersonate", signedIn.AccessToken,
+            new StartImpersonationRequest("Investigating a support ticket"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        ImpersonationTokenResponse? started = await response.Content.ReadFromJsonAsync<ImpersonationTokenResponse>();
+        started!.StudioId.Should().Be(a.StudioId);
+        started.AccessToken.Should().NotBeNullOrWhiteSpace();
+        await using AppDbContext db = fixture.CreateDbContext(a.StudioId);
+        (await db.ImpersonationSessions.AsNoTracking().SingleAsync(s => s.Id == started.SessionId))
+            .ActorUserId.Should().Be(a.UserId);
+        (await db.AuditLogEntries.AsNoTracking().CountAsync(e => e.ActorUserId == a.UserId)).Should().Be(1);
+    }
+
+    // ── Refresh (already refused before SESS1; pinned here end to end)────────────────────────────────────────────
 
     [Fact]
     public async Task ASignedOutDevice_CannotRenewWithItsRefreshToken()
@@ -162,6 +211,27 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
     private sealed record ClientFixture(string Email, Guid UserId, Guid SecondStudioId);
 
     private sealed record SoloOwnerFixture(string Email, Guid UserId, Guid SoloStudioId, Guid InviteId);
+
+    private sealed record AdminFixture(string Email, Guid UserId, Guid StudioId);
+
+    /// <summary>A platform admin (no studio of their own, as a real admin account) and a studio to support.</summary>
+    private async Task<AdminFixture> SeedAdminAndStudioAsync(IHost host)
+    {
+        string email = UniqueEmail();
+        Studio studio = NewStudio("Supported");
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+        {
+            db.Studios.Add(studio);
+            await db.SaveChangesAsync();
+        }
+
+        using IServiceScope scope = host.Services.CreateScope();
+        IIdentityService identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
+        (bool created, Guid userId, string[] errors) = await identity.CreateUserAsync(email, Password, "admin", null);
+        created.Should().BeTrue(string.Join("; ", errors));
+
+        return new AdminFixture(email, userId, studio.Id);
+    }
 
     private static string UniqueEmail() => $"sess1-{Guid.NewGuid():N}@example.com";
 
@@ -310,7 +380,11 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
 
                     // The real "auth" policy needs Redis; this test is about sessions, so it is a no-op here.
-                    services.AddRateLimiter(o => o.AddPolicy("auth", _ => RateLimitPartition.GetNoLimiter("test")));
+                    services.AddRateLimiter(o =>
+                    {
+                        o.AddPolicy("auth", _ => RateLimitPartition.GetNoLimiter("test"));
+                        o.AddPolicy("billing", _ => RateLimitPartition.GetNoLimiter("test"));
+                    });
 
                     // The app's own JWT bearer setup, so the claims (and their names) are the ones production sees.
                     services.AddApiAuthentication(context.Configuration);
@@ -324,7 +398,11 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
                     app.UseMiddleware<TenantMiddleware>();
                     app.UseRateLimiter();
                     app.UseAuthorization();
-                    app.UseEndpoints(endpoints => endpoints.MapAuthEndpoints());
+                    app.UseEndpoints(endpoints =>
+                    {
+                        endpoints.MapAuthEndpoints();
+                        endpoints.MapPlatformEndpoints();
+                    });
                 });
             });
 
@@ -332,7 +410,7 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
 
         using IServiceScope scope = host.Services.CreateScope();
         RoleManager<IdentityRole> roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        foreach (string role in new[] { "client", "artist", "owner" })
+        foreach (string role in new[] { "client", "artist", "owner", "admin" })
         {
             // Another test class may create the same role at the same moment: a lost race is fine.
             if (!await roles.RoleExistsAsync(role))
