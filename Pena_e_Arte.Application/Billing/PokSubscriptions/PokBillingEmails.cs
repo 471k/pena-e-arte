@@ -98,9 +98,9 @@ public static class PokBillingEmails
         string amount = Encode(MoneyText.Format(notice.Amount, notice.Currency));
         string day = FormatDate(endsOn);
         string plan = Encode(newPlan);
-        const string stop = "You can stop the automatic charge on the Billing page before that date. If you stop it, or the " +
-            "card can't be charged, your studio moves to the Free plan and Billing asks you to confirm the plan with your " +
-            "card. Your data stays.";
+        const string stop = "You can stop the automatic charge on the Billing page before that date. If you stop it, your " +
+            "studio moves to the Free plan and Billing asks you to confirm the plan with your card. If the card can't be " +
+            "charged, you keep your current plan while we try again for up to a week. Your data stays.";
         string paragraph = (notice.Kind, notice.Automatic) switch
         {
             (PokPeriodEndChargeKind.StepUp, true) =>
@@ -133,8 +133,8 @@ public static class PokBillingEmails
         studioName,
         $"Your current plan ends on {FormatDate(endsOn)}. On that date we charge {Encode(amount)} to your saved card, " +
         $"and {Encode(newPlan)} starts. You can stop the automatic charge on the Billing page before that date. If you " +
-        "stop it, or the card can't be charged, your studio moves to the Free plan until you confirm the plan with " +
-        "your card. Your data stays.",
+        "stop it, your studio moves to the Free plan until you confirm the plan with your card. If the card can't be " +
+        "charged, you keep your current plan while we try again for up to a week. Your data stays.",
         BillingUrl, "Open Billing");
 
     public static string PeriodEndChargedSubject(string newPlan) => $"We charged your saved card for {newPlan}";
@@ -159,10 +159,34 @@ public static class PokBillingEmails
                 $"We did not charge your saved card for {Encode(newPlan)}, because its price has changed since you confirmed it. ",
             "Overdue" =>
                 $"We did not charge your saved card for {Encode(newPlan)}, because the charge could not run on the day your previous plan ended. ",
+            "RetriesFailed" =>
+                $"We tried to charge {Encode(amount)} to your saved card for {Encode(newPlan)} several times over a week, and the card was not charged. ",
             _ => $"We tried to charge {Encode(amount)} to your saved card for {Encode(newPlan)}, and the card was not charged. ",
         }) +
         "Your previous plan has ended, so your studio is on the Free plan for now. Confirm " +
         $"{Encode(newPlan)} with your card on Billing to start it. Your data stays.",
+        BillingUrl, "Confirm with your card");
+
+    /// <summary>#596 (b): a period-end charge failed and the studio keeps its plan until <paramref name="keptUntil"/>.
+    /// Sent when the retries begin and after each one that fails. Same subject as the failure email.</summary>
+    /// <param name="outcome">The row's outcome code: why the card was not charged (never a POK message).</param>
+    /// <param name="nextTry">The day the card is tried again, a date in the studio's time zone; null when it is not tried
+    /// again (the price changed: only the owner can confirm it).</param>
+    /// <param name="keptUntil">The last day of the kept plan, a date in the studio's time zone.</param>
+    public static string PeriodEndChargeRetryBody(
+        string studioName, string newPlan, string amount, string? outcome, string? nextTry, string keptUntil) => Wrap(
+        $"Confirm your {Encode(newPlan)} plan with your card",
+        studioName,
+        (outcome switch
+        {
+            "PriceChanged" or "OfferEnded" =>
+                $"We did not charge your saved card for {Encode(newPlan)}, because its price has changed since you confirmed it. ",
+            _ => $"We tried to charge {Encode(amount)} to your saved card for {Encode(newPlan)}, and the card was not charged. ",
+        }) +
+        $"You keep your current plan until {Encode(keptUntil)}. " +
+        (nextTry is null ? string.Empty : $"We try your card again on {Encode(nextTry)}. ") +
+        $"You can also confirm {Encode(newPlan)} with your card on Billing now. If it isn't paid by " +
+        $"{Encode(keptUntil)}, your studio moves to the Free plan. Your data stays.",
         BillingUrl, "Confirm with your card");
 
     // ── S5b: the step-up after the launch offer ─────────────────────────────────────────────────────────────

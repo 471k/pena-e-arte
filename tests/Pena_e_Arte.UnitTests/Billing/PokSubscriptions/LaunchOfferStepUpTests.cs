@@ -9,6 +9,7 @@ using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.Money;
 using Pena_e_Arte.UnitTests.Helpers;
@@ -475,15 +476,159 @@ public class LaunchOfferStepUpTests
     }
 
     [Fact]
-    public async Task When_the_saved_card_cannot_be_charged_the_studio_is_on_Free_with_the_standard_price_to_confirm()
+    public async Task When_the_saved_card_cannot_be_charged_the_plan_is_kept_through_the_retries_then_Free_with_the_standard_price_to_confirm()
     {
         await AtTheRenewalWithTheSavedCardAsync(PokSavedCardOutcome.Declined);
+
+        // #596 (a)/(b): kept (access as past due) while the card is tried on days 1, 3 and 7.
+        Row().PlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        Row().Status.Should().Be(SubscriptionStatus.Active);
+        Row().PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        StepUp().State.Should().Be(LaunchOfferStepUpState.Scheduled, "still being charged");
+        DateTime failedAt = _bed.Db.PokPeriodEndCharges.AsNoTracking().Single().FailedAt!.Value;
+
+        _clock.Now = new DateTimeOffset(failedAt.AddDays(2), TimeSpan.Zero);
+        await RunAsync(savedCard: true);
+        StepUp().State.Should().Be(LaunchOfferStepUpState.Scheduled, "the step-up job leaves it to the charge");
+
+        foreach (int day in PokPeriodEndCharger.RetryDays)
+        {
+            _clock.Now = new DateTimeOffset(failedAt.AddDays(day), TimeSpan.Zero);
+            await Charger().RunDueAsync(default);
+            _bed.Db.ChangeTracker.Clear();
+        }
 
         Subscription row = Row();
         row.PlanId.Should().Be(_bed.FreePlanId, "never kept on the offer price for ever");
         row.PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId, "never silently without a plan to confirm");
         StepUp().State.Should().Be(LaunchOfferStepUpState.FellBack);
-        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+        StepUp().Outcome.Should().Be("RetriesFailed");
+        await _bed.Pok.Received(4).ConfirmWithSavedCardAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        // One per declined charge: the renewal's (next try day 1), day 1's (day 3), day 3's (day 7), day 7's (Free).
+        await _bed.Notifications.Received(4).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
             PokBillingEmails.PeriodEndChargeFailedSubject("Solo (monthly)"), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    // ── #596 (e): the database fails after POK accepted the end ──────────────────────────────────────────────
+
+    /// <summary>The save that would record POK's period-end flag (the sync's, after POK accepted) fails once.</summary>
+    private void TheSaveAfterPokAcceptsFails() =>
+        _bed.SaveFault.FailWhen = context => context.ChangeTracker.Entries<Subscription>()
+            .Any(e => e.State == EntityState.Modified && e.Entity.CancelAtPeriodEnd);
+
+    private Task NoEmailWithSubject(string subject) =>
+        _bed.Notifications.DidNotReceive().SendEmailAsync(Arg.Any<string>(), subject, Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+    [Fact]
+    public async Task A_database_failure_after_POK_accepted_sends_no_email_and_logs_the_studio_and_subscription()
+    {
+        Seed();
+        await NoticeThenNearTheLaterRenewalAsync();
+        Guid subscriptionId = Row().Id;
+        TheSaveAfterPokAcceptsFails();
+        _bed.Notifications.ClearReceivedCalls();
+
+        LaunchOfferStepUpRun? run = await RunAsync();
+
+        run!.Scheduled.Should().Be(0);
+        _bed.SaveFault.Failed.Should().Be(1);
+        await _bed.Pok.Received(1).CancelSubscriptionAsync(Merchant, PokLifecycleTestBed.PokId, true, Arg.Any<CancellationToken>());
+        _bed.Notifications.ReceivedCalls().Should().BeEmpty("neither the Free email nor any other");
+        Row().CancelAtPeriodEnd.Should().BeFalse("the save failed");
+        StepUp().State.Should().Be(LaunchOfferStepUpState.Notified);
+        StepUp().EndRequestedAt.Should().NotBeNull("the request was marked before POK was asked");
+        string error = _logs.Messages(LogLevel.Error).Should().ContainSingle().Subject;
+        error.Should().Contain(_bed.Studio.Id.ToString()).And.Contain(subscriptionId.ToString()).And.Contain("no email sent");
+        error.Should().NotContain(PokLifecycleTestBed.OwnerEmail);
+    }
+
+    [Fact]
+    public async Task After_that_failure_POKs_event_stores_the_step_up_and_sends_its_email_not_a_cancellation()
+    {
+        Seed();
+        await NoticeThenNearTheLaterRenewalAsync();
+        TheSaveAfterPokAcceptsFails();
+        await RunAsync();
+        _bed.Notifications.ClearReceivedCalls();
+
+        // POK's "cancellation scheduled" event (or the hourly reconciliation) brings the flag.
+        await Sync().ApplyAsync(_bed.Studio.Id,
+            PokLifecycleTestBed.Info("active", cycles: 1, cancelAtPeriodEnd: true, periodEnd: LaterRenewal),
+            new PokSyncSource("PokEvent"), default);
+        _bed.Db.ChangeTracker.Clear();
+
+        Row().CancelAtPeriodEnd.Should().BeTrue();
+        Row().PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId, "the step-up's change, not the owner's cancellation");
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+            PokBillingEmails.ScheduledChargeSubject("Solo (monthly)", LaterRenewal,
+                new PokChargeNotice(PokPeriodEndChargeKind.StepUp, 22m, "EUR", false)),
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await NoEmailWithSubject(PokBillingEmails.CancellationScheduledSubject("Solo", LaterRenewal));
+
+        // The next run finishes the step-up without asking POK again.
+        await RunAsync();
+        StepUp().State.Should().Be(LaunchOfferStepUpState.Scheduled);
+        await _bed.Pok.Received(1).CancelSubscriptionAsync(Merchant, PokLifecycleTestBed.PokId, true, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task After_that_failure_the_period_end_sends_confirm_with_your_card_never_the_Free_email()
+    {
+        Seed();
+        await NoticeThenNearTheLaterRenewalAsync();
+        TheSaveAfterPokAcceptsFails();
+        await RunAsync();
+        _bed.Notifications.ClearReceivedCalls();
+
+        _clock.Now = new DateTimeOffset(LaterRenewal.AddMinutes(5), TimeSpan.Zero);
+        await Sync().ApplyAsync(_bed.Studio.Id, PokLifecycleTestBed.Info("canceled", cycles: 2, periodEnd: LaterRenewal),
+            new PokSyncSource("PokEvent"), default);
+        _bed.Db.ChangeTracker.Clear();
+
+        Row().PlanId.Should().Be(_bed.FreePlanId);
+        Row().PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+            PokBillingEmails.PlanReadySubject("Solo (monthly)"), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await NoEmailWithSubject(PokBillingEmails.NowOnFreeSubject);
+    }
+
+    [Fact]
+    public async Task When_only_the_step_ups_own_record_fails_the_next_run_finishes_it_with_one_call_and_one_email()
+    {
+        Seed();
+        await NoticeThenNearTheLaterRenewalAsync();
+        _bed.SaveFault.FailWhen = context => context.ChangeTracker.Entries<LaunchOfferStepUp>()
+            .Any(e => e.State == EntityState.Modified && e.Entity.State == LaunchOfferStepUpState.Scheduled);
+        _bed.Notifications.ClearReceivedCalls();
+
+        await RunAsync(savedCard: true);
+
+        _bed.SaveFault.Failed.Should().Be(1);
+        StepUp().State.Should().Be(LaunchOfferStepUpState.Notified);
+        Row().CancelAtPeriodEnd.Should().BeTrue("the sync's change was committed before");
+        _logs.Messages(LogLevel.Error).Should().ContainSingle().Which.Should().Contain(_bed.Studio.Id.ToString());
+
+        await RunAsync(savedCard: true);
+
+        StepUp().State.Should().Be(LaunchOfferStepUpState.Scheduled);
+        _bed.Db.PokPeriodEndCharges.Count().Should().Be(1);
+        await _bed.Pok.Received(1).CancelSubscriptionAsync(Merchant, PokLifecycleTestBed.PokId, true, Arg.Any<CancellationToken>());
+        await _bed.Notifications.Received(1).SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task When_POK_refuses_the_end_the_request_mark_is_cleared_so_a_later_cancellation_is_the_owners()
+    {
+        Seed();
+        await NoticeThenNearTheLaterRenewalAsync();
+        _bed.Pok.CancelSubscriptionAsync(Merchant, PokLifecycleTestBed.PokId, true, Arg.Any<CancellationToken>())
+            .Throws(new PokSubscriptionRequestRejectedException(409, null));
+
+        await RunAsync();
+
+        StepUp().State.Should().Be(LaunchOfferStepUpState.Notified);
+        StepUp().EndRequestedAt.Should().BeNull();
+        _logs.Messages(LogLevel.Error).Should().BeEmpty();
     }
 }

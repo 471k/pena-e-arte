@@ -2326,6 +2326,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime?>("DueAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("EndRequestedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("NotBefore")
                         .HasColumnType("datetime(6)");
 
@@ -2962,6 +2965,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime>("DueAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("FailedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2971,9 +2977,15 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<DateTime?>("NextRetryAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Outcome")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("PlanKeptAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("PokMerchantId")
                         .IsRequired()
@@ -2985,6 +2997,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
                     b.Property<Guid?>("RequestedByUserId")
                         .HasColumnType("char(36)");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int");
 
                     b.Property<string>("SourcePokSubscriptionId")
                         .IsRequired()

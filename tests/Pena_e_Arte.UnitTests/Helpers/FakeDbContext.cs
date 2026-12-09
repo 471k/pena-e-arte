@@ -242,4 +242,11 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
         new(new DbContextOptionsBuilder<FakeDbContext>()
             .UseInMemoryDatabase(databaseName)
             .Options);
+
+    /// <summary>A fresh database whose saves pass through <paramref name="interceptors"/> (a simulated failure).</summary>
+    public static FakeDbContext CreateWith(params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors) =>
+        new(new DbContextOptionsBuilder<FakeDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .AddInterceptors(interceptors)
+            .Options);
 }

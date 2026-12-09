@@ -123,6 +123,26 @@ public class PokPeriodEndChargeTests
         _bed.Pok.DidNotReceive().CreateSubscriptionAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
 
+    private DateTime Clock() => _clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>#596 (a)/(b): still on Solo yearly at EUR 220, active, with Solo monthly pending.</summary>
+    private void StudioKeepsItsPlan()
+    {
+        Subscription row = Row();
+        row.Status.Should().Be(SubscriptionStatus.Active);
+        row.PlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        row.BillingInterval.Should().Be(BillingInterval.Yearly, "no Free window: the plan is kept");
+        row.BilledUnitAmount.Should().Be(220m);
+        row.PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        row.PendingBillingInterval.Should().Be(BillingInterval.Monthly);
+        row.CancelAtPeriodEnd.Should().BeFalse();
+    }
+
+    private Task RetryEmailed(int times) =>
+        _bed.Notifications.Received(times).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+            PokBillingEmails.PeriodEndChargeFailedSubject("Solo (monthly)"),
+            Arg.Is<string>(b => b.Contains("You keep your current plan until")), Arg.Any<CancellationToken>());
+
     private void Shape(Action<Subscription> shape)
     {
         Subscription row = _bed.Db.Subscriptions.Single(s => s.StudioId == _bed.Studio.Id);
@@ -287,7 +307,7 @@ public class PokPeriodEndChargeTests
     [Theory]
     [InlineData(PokSavedCardOutcome.Declined)]
     [InlineData(PokSavedCardOutcome.CardUnavailable)]
-    public async Task A_card_that_is_not_charged_leaves_the_studio_on_Free_with_confirm_with_your_card_and_an_email(
+    public async Task A_card_that_is_not_charged_keeps_the_plan_starts_the_retries_and_emails_the_owner(
         PokSavedCardOutcome outcome)
     {
         await ScheduleAsync();
@@ -298,13 +318,15 @@ public class PokPeriodEndChargeTests
 
         PokPeriodEndRun? run = await RunAsync();
 
-        run!.FellBack.Should().Be(1);
-        Subscription row = Row();
-        row.PlanId.Should().Be(_bed.FreePlanId, "never silently kept on the old plan");
-        row.PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId, "Billing offers Confirm with your card");
-        row.PokSubscriptionId.Should().Be(NewPokId, "the unpaid subscription is the checkout the owner confirms");
-        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Failed);
-        await Emailed(PokBillingEmails.PeriodEndChargeFailedSubject("Solo (monthly)"));
+        run!.Retrying.Should().Be(1);
+        StudioKeepsItsPlan();
+        Row().PokSubscriptionId.Should().Be(NewPokId, "the unpaid subscription is the checkout the owner can confirm");
+        PokPeriodEndCharge charge = Charge();
+        charge.Status.Should().Be(PokPeriodEndChargeStatus.Retrying);
+        charge.FailedAt.Should().Be(Clock());
+        charge.RetryCount.Should().Be(0);
+        charge.NextRetryAt.Should().Be(Clock().AddDays(1));
+        await RetryEmailed(1);
         await NotEmailed(PokBillingEmails.PlanReadySubject("Solo (monthly)"));
         await _bed.Pok.DidNotReceive().CancelSubscriptionAsync(Merchant, NewPokId, Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
@@ -395,7 +417,8 @@ public class PokPeriodEndChargeTests
 
         await NeverCharged();
         await NoNewSubscription();
-        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Failed);
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Retrying, "#596 (b): not paid, so the retry days begin");
+        StudioKeepsItsPlan();
     }
 
     [Fact]
@@ -411,8 +434,8 @@ public class PokPeriodEndChargeTests
         await RunAsync();
 
         await _bed.Pok.Received(1).CancelSubscriptionAsync(Merchant, NewPokId, false, Arg.Any<CancellationToken>());
-        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Failed);
-        await Emailed(PokBillingEmails.PeriodEndChargeFailedSubject("Solo (monthly)"));
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Retrying);
+        await RetryEmailed(1);
     }
 
     // ── the owner's stop ─────────────────────────────────────────────────────────────────────────────────────
@@ -538,7 +561,7 @@ public class PokPeriodEndChargeTests
     }
 
     [Fact]
-    public async Task A_changed_price_is_never_charged_and_the_owner_confirms_the_plan_at_todays_price()
+    public async Task A_changed_price_is_never_charged_the_plan_is_kept_and_the_owner_is_asked_to_confirm_at_todays_price()
     {
         await ScheduleAsync();
         PokSubscriptionPlan monthly = _bed.Db.PokSubscriptionPlans.Single(p => p.Id == _bed.SoloEurMonthly.Id);
@@ -551,16 +574,18 @@ public class PokPeriodEndChargeTests
         await RunAsync();
 
         PokPeriodEndCharge charge = Charge();
-        charge.Status.Should().Be(PokPeriodEndChargeStatus.Failed);
+        charge.Status.Should().Be(PokPeriodEndChargeStatus.Retrying);
         charge.Outcome.Should().Be("PriceChanged");
         await NoNewSubscription();
         await NeverCharged();
-        Row().PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId);
-        await Emailed(PokBillingEmails.PeriodEndChargeFailedSubject("Solo (monthly)"));
+        StudioKeepsItsPlan();
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+            PokBillingEmails.PeriodEndChargeFailedSubject("Solo (monthly)"),
+            Arg.Is<string>(b => b.Contains("price has changed") && !b.Contains("We try your card again")), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task A_checkout_the_owner_started_after_the_drop_wins_and_nothing_is_charged()
+    public async Task A_checkout_the_owner_started_while_the_plan_is_kept_wins_and_nothing_is_charged()
     {
         await ScheduleAsync();
         AtPeriodEnd();
@@ -574,10 +599,14 @@ public class PokPeriodEndChargeTests
         Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded);
         await NoNewSubscription();
         await NeverCharged();
+        Row().PlanId.Should().Be(_bed.FreePlanId, "the kept plan ends with its charge");
+        Row().PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        Row().PokSubscriptionId.Should().Be("poksub-owner-checkout", "paying the owner's checkout still activates the studio");
+        await Emailed(PokBillingEmails.PlanReadySubject("Solo (monthly)"));
     }
 
     [Fact]
-    public async Task A_charge_that_could_not_start_within_a_day_of_the_period_end_is_never_started()
+    public async Task A_charge_that_could_not_start_within_a_day_of_the_period_end_is_not_started_then_and_the_retries_begin()
     {
         await ScheduleAsync();
         AtPeriodEnd(minutesAfter: (PokPeriodEndCharger.OverdueAfterHours + 1) * 60);
@@ -586,9 +615,290 @@ public class PokPeriodEndChargeTests
         await RunAsync();
 
         Charge().Outcome.Should().Be("Overdue");
-        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Failed);
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Retrying);
         await NoNewSubscription();
         await NeverCharged();
+        StudioKeepsItsPlan();
+    }
+
+    // ── #596 (a): no Free window before the charge ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task At_the_period_end_the_studio_keeps_its_plan_until_the_charge_has_an_outcome()
+    {
+        await ScheduleAsync();
+        AtPeriodEnd();
+        _bed.Notifications.ClearReceivedCalls();
+
+        PokSyncResult result = await Sync().ApplyAsync(_bed.Studio.Id,
+            PokLifecycleTestBed.Info("canceled", cycles: 1, periodEnd: PeriodEnd), new PokSyncSource("PokEvent"), default);
+        _bed.Db.ChangeTracker.Clear();
+
+        result.Outcome.Should().Be(PokSyncOutcome.PlanKept);
+        StudioKeepsItsPlan();
+        Row().PokSubscriptionId.Should().BeNull("the ended subscription is forgotten");
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Scheduled);
+        Charge().PlanKeptAt.Should().Be(Clock());
+        _bed.Notifications.ReceivedCalls().Should().BeEmpty("the email waits for the charge's outcome");
+        _bed.Db.SubscriptionRevenueEvents.AsNoTracking().Should().NotContain(e => e.Type == RevenueEventType.Churn);
+    }
+
+    [Fact]
+    public async Task A_kept_plan_can_no_longer_be_stopped_by_the_owner()
+    {
+        await ScheduleAsync();
+        AtPeriodEnd();
+        await Sync().ApplyAsync(_bed.Studio.Id, PokLifecycleTestBed.Info("canceled", cycles: 1, periodEnd: PeriodEnd),
+            new PokSyncSource("PokEvent"), default);
+        _bed.Db.ChangeTracker.Clear();
+
+        Func<Task> act = StopAsync;
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage(StopPokAutomaticChargeHandler.AlreadyStarted);
+    }
+
+    [Fact]
+    public async Task No_outcome_within_24_hours_of_the_period_end_counts_as_failed_and_starts_the_retries()
+    {
+        await ScheduleAsync();
+        AtPeriodEnd();
+        OldSubscriptionEnded();
+        PokAnswersTheCharge(PokSavedCardOutcome.Unknown);
+        _bed.Pok.GetSubscriptionAsync(Merchant, NewPokId, Arg.Any<CancellationToken>())
+            .Throws(new ServiceUnavailableException("POK down"));
+        (await RunAsync())!.Waiting.Should().Be(1);
+        StudioKeepsItsPlan();
+
+        AtPeriodEnd(minutesAfter: 12 * 60);
+        await RunAsync();
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Scheduled, "within 24 hours the plan is kept and POK is read again");
+
+        AtPeriodEnd(minutesAfter: (PokPeriodEndCharger.OverdueAfterHours * 60) + 1);
+        PokPeriodEndRun? run = await RunAsync();
+
+        run!.Retrying.Should().Be(1);
+        PokPeriodEndCharge charge = Charge();
+        charge.Status.Should().Be(PokPeriodEndChargeStatus.Retrying);
+        charge.Outcome.Should().Be("NoOutcome");
+        charge.NextRetryAt.Should().Be(Clock().AddDays(1));
+        StudioKeepsItsPlan();
+        await RetryEmailed(1);
+        await _bed.Pok.Received(1).ConfirmWithSavedCardAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    // ── #596 (b): days 1, 3 and 7, then Free ─────────────────────────────────────────────────────────────────
+
+    /// <summary>The period-end charge is declined: the retries begin. Returns when the first failure was recorded.</summary>
+    private async Task<DateTime> DeclinedAtThePeriodEndAsync()
+    {
+        await ScheduleAsync();
+        AtPeriodEnd();
+        OldSubscriptionEnded();
+        PokAnswersTheCharge(PokSavedCardOutcome.Declined);
+        PokNowSays("pending");
+        await RunAsync();
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Retrying);
+        return Charge().FailedAt!.Value;
+    }
+
+    private void At(DateTime utc) => _clock.Now = new DateTimeOffset(utc, TimeSpan.Zero);
+
+    private Task ChargeAsked(int times) =>
+        _bed.Pok.Received(times).ConfirmWithSavedCardAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+    [Fact]
+    public async Task Day_1_tries_the_card_once_keeps_the_plan_and_says_when_the_next_try_is()
+    {
+        DateTime failedAt = await DeclinedAtThePeriodEndAsync();
+
+        At(failedAt.AddHours(23));
+        await RunAsync();
+        await ChargeAsked(1);
+
+        At(failedAt.AddDays(1));
+        PokPeriodEndRun? run = await RunAsync();
+
+        run!.Retrying.Should().Be(1);
+        await ChargeAsked(2);
+        await _bed.Pok.Received(1).CreateSubscriptionAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        PokPeriodEndCharge charge = Charge();
+        charge.RetryCount.Should().Be(1);
+        charge.NextRetryAt.Should().Be(failedAt.AddDays(3));
+        StudioKeepsItsPlan();
+        await RetryEmailed(2);
+    }
+
+    [Fact]
+    public async Task A_second_run_on_the_same_day_does_nothing_twice()
+    {
+        DateTime failedAt = await DeclinedAtThePeriodEndAsync();
+        At(failedAt.AddDays(1));
+        await RunAsync();
+
+        At(failedAt.AddDays(1).AddHours(3));
+        await RunAsync();
+        await RunAsync();
+
+        await ChargeAsked(2);
+        await RetryEmailed(2);
+        Charge().RetryCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Day_3_tries_again_and_day_7_moves_the_studio_to_Free_with_confirm_with_your_card()
+    {
+        DateTime failedAt = await DeclinedAtThePeriodEndAsync();
+        At(failedAt.AddDays(1));
+        await RunAsync();
+
+        At(failedAt.AddDays(3));
+        await RunAsync();
+        await ChargeAsked(3);
+        Charge().RetryCount.Should().Be(2);
+        Charge().NextRetryAt.Should().Be(failedAt.AddDays(7));
+        StudioKeepsItsPlan();
+        await RetryEmailed(3);
+
+        At(failedAt.AddDays(7));
+        PokPeriodEndRun? run = await RunAsync();
+
+        run!.FellBack.Should().Be(1);
+        await ChargeAsked(4);
+        PokPeriodEndCharge charge = Charge();
+        charge.Status.Should().Be(PokPeriodEndChargeStatus.Failed);
+        charge.Outcome.Should().Be("RetriesFailed");
+        Subscription row = Row();
+        row.PlanId.Should().Be(_bed.FreePlanId);
+        row.PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId, "Billing offers Confirm with your card");
+        row.PokSubscriptionId.Should().Be(NewPokId, "the unpaid subscription is the checkout the owner confirms");
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+            PokBillingEmails.PeriodEndChargeFailedSubject("Solo (monthly)"),
+            Arg.Is<string>(b => b.Contains("several times over a week") && b.Contains("Free plan for now")), Arg.Any<CancellationToken>());
+        _bed.Db.SubscriptionRevenueEvents.AsNoTracking().Count(e => e.Type == RevenueEventType.Churn).Should().Be(1);
+        _bed.Db.AuditLogEntries.AsNoTracking().Should().ContainSingle(a => a.Action == AuditActions.SubscriptionPokPeriodEndChargeSettled)
+            .Which.Metadata.Should().Contain("\"status\":\"failed\"").And.Contain("\"retries\":3");
+
+        At(failedAt.AddDays(8));
+        await RunAsync();
+        await ChargeAsked(4);
+    }
+
+    [Fact]
+    public async Task Success_on_day_3_activates_the_new_plan_and_stops_the_sequence()
+    {
+        DateTime failedAt = await DeclinedAtThePeriodEndAsync();
+        At(failedAt.AddDays(1));
+        await RunAsync();
+
+        At(failedAt.AddDays(3));
+        PokAnswersTheCharge(PokSavedCardOutcome.Charged);
+        PokPeriodEndRun? run = await RunAsync();
+
+        run!.Charged.Should().Be(1);
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Completed);
+        Subscription row = Row();
+        row.BillingInterval.Should().Be(BillingInterval.Monthly);
+        row.BilledUnitAmount.Should().Be(22m);
+        row.PokSubscriptionId.Should().Be(NewPokId);
+        row.PendingPlanId.Should().BeNull();
+        await Emailed(PokBillingEmails.PeriodEndChargedSubject("Solo (monthly)"));
+
+        At(failedAt.AddDays(7));
+        await RunAsync();
+        await ChargeAsked(3);
+        Row().PlanId.Should().Be(PokPlanCatalog.SoloPlanId, "never moved to Free after the success");
+        await NotEmailed(PokBillingEmails.PlanReadySubject("Solo (monthly)"));
+    }
+
+    [Fact]
+    public async Task A_charge_that_went_through_unseen_is_completed_at_the_next_step_never_charged_again()
+    {
+        DateTime failedAt = await DeclinedAtThePeriodEndAsync();
+        // POK charged it after all (a late success), and its event has not arrived.
+        PokNowSays("active");
+
+        At(failedAt.AddDays(1));
+        await RunAsync();
+
+        await ChargeAsked(1);
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Completed);
+        Row().BillingInterval.Should().Be(BillingInterval.Monthly);
+    }
+
+    [Fact]
+    public async Task An_owner_who_confirms_with_a_card_during_the_retries_is_never_charged_again()
+    {
+        DateTime failedAt = await DeclinedAtThePeriodEndAsync();
+        const string ownerCheckout = "poksub-owner-paid";
+        Shape(s => { s.PokSubscriptionId = ownerCheckout; s.PokSubscriptionPlanId = _bed.SoloEurMonthly.Id; });
+        await Sync().ApplyAsync(_bed.Studio.Id,
+            PokLifecycleTestBed.Info("active", cycles: 1, periodEnd: UtcNow.AddDays(41), id: ownerCheckout),
+            new PokSyncSource("PokEvent"), default);
+        _bed.Db.ChangeTracker.Clear();
+
+        At(failedAt.AddDays(1));
+        await RunAsync();
+
+        await ChargeAsked(1);
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded);
+        Charge().Outcome.Should().Be("ConfirmedByOwner");
+        Row().PokSubscriptionId.Should().Be(ownerCheckout);
+        Row().BilledUnitAmount.Should().Be(22m);
+    }
+
+    [Fact]
+    public async Task Switched_off_during_the_retries_the_studio_moves_to_Free_and_nothing_is_charged()
+    {
+        DateTime failedAt = await DeclinedAtThePeriodEndAsync();
+        _bed.Pok.ClearReceivedCalls();
+
+        At(failedAt.AddDays(1));
+        PokPeriodEndRun? run = await RunAsync(switchOn: false);
+
+        run.Should().BeNull();
+        _bed.Pok.ReceivedCalls().Should().BeEmpty("no call to POK while switched off");
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded);
+        Charge().Outcome.Should().Be("SwitchedOff");
+        Row().PlanId.Should().Be(_bed.FreePlanId);
+        Row().PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        await Emailed(PokBillingEmails.PlanReadySubject("Solo (monthly)"));
+        _logs.Entries.Should().Contain(e => e.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task Billing_shows_the_kept_plan_the_deadline_and_the_next_try()
+    {
+        DateTime failedAt = await DeclinedAtThePeriodEndAsync();
+
+        SubscriptionResponse shown = await new Pena_e_Arte.Application.Billing.Queries.GetSubscriptionHandler(
+                _bed.Db, _tenant, PokTestSettings.Pok(Merchant), _clock, _bed.SavedCard(true))
+            .Handle(new Pena_e_Arte.Application.Billing.Queries.GetSubscriptionQuery(), default);
+
+        shown.PokChargeHold.Should().Be("retrying");
+        shown.PokPlanKeptUntil.Should().Be(failedAt.AddDays(7));
+        shown.PokChargeNextTryAt.Should().Be(failedAt.AddDays(1));
+        shown.PokScheduledChargeKind.Should().BeNull("the period-end card is for before the period end");
+        shown.PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+
+        SubscriptionResponse switchedOff = await new Pena_e_Arte.Application.Billing.Queries.GetSubscriptionHandler(
+                _bed.Db, _tenant, PokTestSettings.Pok(Merchant), _clock, _bed.SavedCard(false))
+            .Handle(new Pena_e_Arte.Application.Billing.Queries.GetSubscriptionQuery(), default);
+        switchedOff.PokChargeHold.Should().BeNull();
+    }
+
+    [Fact]
+    public void The_retry_days_are_1_3_and_7_and_the_plan_is_kept_until_day_7()
+    {
+        PokPeriodEndCharger.RetryDays.Should().Equal(1, 3, 7);
+        DateTime failedAt = new(2027, 1, 3, 11, 0, 0, DateTimeKind.Utc);
+        PokPeriodEndCharger.RetryStepAt(failedAt, 1).Should().Be(failedAt.AddDays(1));
+        PokPeriodEndCharger.RetryStepAt(failedAt, 2).Should().Be(failedAt.AddDays(3));
+        PokPeriodEndCharger.KeptUntil(failedAt).Should().Be(failedAt.AddDays(7));
+        PokPeriodEndCharger.IsOpen(PokPeriodEndChargeStatus.Retrying).Should().BeTrue();
+        PokPeriodEndCharger.IsOpen(PokPeriodEndChargeStatus.Failed).Should().BeFalse();
     }
 
     [Fact]
