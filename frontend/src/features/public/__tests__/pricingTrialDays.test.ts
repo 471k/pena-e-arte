@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { trialDaysFrom, trialEndsOnFreeFrom } from "@/features/public/components/pricing/pricingPlans";
+import { showCancelExportLineFrom, trialDaysFrom, trialEndsOnFreeFrom } from "@/features/public/components/pricing/pricingPlans";
 import { TRIAL_DAYS } from "@/features/public/pricingCopy";
 import type { PublicPlanResponse } from "@/features/public/publicApi";
 
@@ -50,5 +50,24 @@ describe("trialEndsOnFreeFrom", () => {
   it("is false when the field is absent, and with no plans: the safe default (today's Stripe facts)", () => {
     expect(trialEndsOnFreeFrom([withFlag(), withFlag()])).toBe(false);
     expect(trialEndsOnFreeFrom([])).toBe(false);
+  });
+});
+
+// D29 step 1: PublicPlanResponse.ShowCancelExportLine, set by the server from Pricing:ShowCancelExportLine.
+describe("showCancelExportLineFrom", () => {
+  const withFlag = (flag?: boolean): PublicPlanResponse => ({ ...plan("Solo", 22), ...(flag === undefined ? {} : { showCancelExportLine: flag }) });
+
+  it("is true when any plan says true (the setting is on)", () => {
+    expect(showCancelExportLineFrom([withFlag(true), withFlag(true)])).toBe(true);
+    expect(showCancelExportLineFrom([withFlag(false), withFlag(true)])).toBe(true);
+  });
+
+  it("is false when every plan says false (the setting is off)", () => {
+    expect(showCancelExportLineFrom([withFlag(false), withFlag(false)])).toBe(false);
+  });
+
+  it("is false when the field is absent, and with no plans: the safe default (no line)", () => {
+    expect(showCancelExportLineFrom([withFlag(), withFlag()])).toBe(false);
+    expect(showCancelExportLineFrom([])).toBe(false);
   });
 });
