@@ -407,7 +407,7 @@ public class ExternalApiTenantEndpointTests(DatabaseFixture fixture)
                     // Program.cs order: exceptions, routing, authentication, rate limiter, tenant, authorization.
                     app.UseMiddleware<ExceptionMiddleware>();
                     app.UseRouting();
-                    app.UseAuthentication();
+                    app.UseApiAuthentication();
                     app.UseRateLimiter();
                     app.UseMiddleware<TenantMiddleware>();
                     app.UseAuthorization();
