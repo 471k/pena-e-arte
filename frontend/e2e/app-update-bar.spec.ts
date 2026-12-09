@@ -79,20 +79,21 @@ for (const [width, height] of [[1280, 800], [390, 844], [320, 568]] as const) {
 
 test("signed in: the bar scrolls away with the page and the pinned header stays usable", async ({ page }) => {
   await ownerWithTheBar(page, 390, 844);
-  // Make the page tall enough to scroll, whatever the schedule shows.
-  await page.evaluate(() => {
+  // Make the page tall enough to scroll, whatever the schedule shows. The spacer goes inside the page's main
+  // content, so it lies inside the layout that the header is pinned in (sticky only works inside its parent).
+  await page.locator("#main-content").evaluate((main) => {
     const spacer = document.createElement("div");
     spacer.style.height = "3000px";
-    document.getElementById("root")!.appendChild(spacer);
+    main.appendChild(spacer);
   });
 
-  await page.evaluate(() => window.scrollTo(0, 1200));
+  await page.mouse.move(195, 600);
+  await page.mouse.wheel(0, 1200);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
 
   // The header is pinned at the very top, with nothing of the bar over it.
-  const headerBox = (await page.locator("header[data-pinned-shell]").boundingBox())!;
+  await expect.poll(async () => (await page.locator("header[data-pinned-shell]").boundingBox())!.y).toBe(0);
   const barBox = (await bar(page).boundingBox())!;
-  expect(headerBox.y).toBe(0);
   expect(barBox.y + barBox.height).toBeLessThanOrEqual(0);
 });
 
