@@ -287,14 +287,18 @@ jobs:
           [ "$bot_code" != 200 ] || fail "a bot User-Agent on /s/:slug must not get the 200 SPA shell"
           out=$(curl -s -A "Mozilla/5.0" "$B/s/some-studio"); grep -qF 'id="root"' <<<"$out" || fail "a normal User-Agent on /s/:slug must still get the SPA shell"
           out=$(curl -s -A "facebookexternalhit/1.1" -D - -o /dev/null "$B/artist/some-artist" | tr -d '\r'); grep -qi '^vary: user-agent' <<<"$out" || fail "/artist/:slug bot response must vary on User-Agent"
-          # The version file (REL1): the build's commit, as JSON, never cached; and the same commit is in
-          # the bundle, because an open tab compares the two to know a newer version is live. A file the
-          # SPA fallback answered (index.html, 200) or a cached copy would switch that off without a sign.
+          # The version file (REL1, REL2): the build's commit and build id (a hash of the built frontend
+          # files), as JSON, never cached; and the same two are in the bundle, because an open tab compares
+          # them to know a newer version is live. A file the SPA fallback answered (index.html, 200) or a
+          # cached copy would switch that off without a sign. No build-time stand-in may be left over.
           out=$(curl -fsS "$B/version.json") || fail "GET /version.json failed"
-          [ "$out" = "{\"commit\":\"$APP_SHA\"}" ] || fail "/version.json must name commit $APP_SHA, got: $out"
+          build=$(sed -n 's/^{"commit":"'"$APP_SHA"'","build":"\([0-9a-f]\{16\}\)"}$/\1/p' <<<"$out")
+          [ -n "$build" ] || fail "/version.json must name commit $APP_SHA and a 16-hex build id, got: $out"
           has_header /version.json '^cache-control: no-store' || fail "/version.json must be served no-store"
           has_header /version.json '^content-type: application/json' || fail "/version.json must be served as JSON"
           docker exec fe sh -c "grep -rlF -- '$APP_SHA' /usr/share/nginx/html/assets" >/dev/null || fail "the bundle must carry the same commit as /version.json"
+          docker exec fe sh -c "grep -rlF -- '$build' /usr/share/nginx/html/assets" >/dev/null || fail "the bundle must carry the same build id as /version.json"
+          if docker exec fe sh -c "grep -rlF -- '__tattooos_app_' /usr/share/nginx/html/assets" >/dev/null; then fail "a build-time stand-in was left in the bundle"; fi
           # A reload must fetch the new shell: index.html is revalidated on every load, never kept.
           has_header / '^cache-control: no-cache' || fail "/ (index.html) must be served no-cache"
           docker rm -f fe

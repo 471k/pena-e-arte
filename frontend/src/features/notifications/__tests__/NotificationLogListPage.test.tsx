@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
-import notificationsReducer, { setUnreadCount } from "@/features/notifications/notificationsSlice";
+import notificationsReducer from "@/features/notifications/notificationsSlice";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { NotificationLogListPage } from "@/features/notifications/components/NotificationLogListPage";
 import type { NotificationLogResponse } from "@/features/notifications/notification.types";
@@ -41,10 +41,13 @@ const SMS_LOG: NotificationLogResponse = {
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
+const SEEN_URL = "http://localhost/api/v1/notifications/seen";
+
 const server = setupServer(
   http.get("http://localhost/api/v1/notifications", () =>
     HttpResponse.json([EMAIL_LOG, SMS_LOG]),
   ),
+  http.post(SEEN_URL, () => new HttpResponse(null, { status: 204 })),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -53,7 +56,7 @@ afterAll(() => server.close());
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function makeStore() {
+function makeStore(impersonation: unknown = null) {
   return configureStore({
     reducer: {
       auth:                            authReducer,
@@ -63,7 +66,7 @@ function makeStore() {
     middleware: (gd) => gd().concat(notificationsApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u1", email: "owner@test.com" }, token: "fake-token", tenantId: "s-001", role: "owner", pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: { id: "u1", email: "owner@test.com" }, token: "fake-token", tenantId: "s-001", role: "owner", pendingReferralCode: null, impersonation } as any,
     },
   });
 }
@@ -221,11 +224,19 @@ describe("NotificationLogListPage", () => {
     expect(screen.queryByRole("button", { name: /clear filters/i })).not.toBeInTheDocument();
   });
 
-  it("clears the unread notification count on mount", async () => {
-    const store = makeStore();
-    store.dispatch(setUnreadCount(5));
-    renderPage(store);
-    expect(store.getState().notifications.unreadCount).toBe(0);
+  it("tells the server on mount that the notifications were seen (the bell's badge clears)", async () => {
+    let seen = 0;
+    server.use(http.post(SEEN_URL, () => { seen += 1; return new HttpResponse(null, { status: 204 }); }));
+    renderPage();
+    await waitFor(() => expect(seen).toBe(1));
+  });
+
+  it("does not mark them seen while support staff impersonate the studio", async () => {
+    let seen = 0;
+    server.use(http.post(SEEN_URL, () => { seen += 1; return new HttpResponse(null, { status: 204 }); }));
+    renderPage(makeStore({ studioId: "s-001", sessionId: "imp-1" }));
+    await screen.findByText(/Appointment Confirmed/);
+    expect(seen).toBe(0);
   });
 
   it("email body preview strips HTML tags — raw tags are not visible", async () => {

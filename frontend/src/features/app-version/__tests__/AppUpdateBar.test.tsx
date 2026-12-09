@@ -14,10 +14,13 @@ import { AppUpdateBar } from "../components/AppUpdateBar";
 import { appVersionApi, VERSION_POLL_MS } from "../appVersionApi";
 import appVersionReducer from "../appVersionSlice";
 import { buildCommit } from "../buildCommit";
+import { buildId } from "../buildId";
 
 // The commit "baked into the bundle". Tests have none (the plugin writes ""), so each test says which build
 // it stands in for. "" is local dev.
 vi.mock("../buildCommit", () => ({ buildCommit: vi.fn(() => "") }));
+// REL2: the build id baked in. "" (the default here) is a bundle from before REL2: the tab compares commits.
+vi.mock("../buildId", () => ({ buildId: vi.fn(() => "") }));
 
 const MINE = "82031d19c0ffee0123456789abcdef0123456789";
 const NEWER = "9748d5ac00000000111111112222222233333333";
@@ -49,6 +52,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.mocked(buildCommit).mockReturnValue("");
+  vi.mocked(buildId).mockReturnValue("");
   setVisibility("visible");
   localStorage.clear();
   sessionStorage.clear();
@@ -370,6 +374,82 @@ describe("AppUpdateBar — once it is shown", () => {
     act(() => { window.dispatchEvent(new Event("focus")); });
     await checksSettled(store, 2);
 
+    expectNoBar();
+  });
+});
+
+// REL2 (9 Dec 2026): the tab compares build ids, a hash of the built frontend files, so a deploy that changed
+// only the API or the docs (same files, new commit) does not ask open tabs to reload.
+describe("AppUpdateBar — build ids (REL2)", () => {
+  const MY_BUILD = "0123456789abcdef";
+  const NEW_BUILD = "fedcba9876543210";
+
+  function renderBuild(build: string) {
+    vi.mocked(buildId).mockReturnValue(build);
+    return renderBar(MINE);
+  }
+
+  it("same build, another commit (an API-only or docs-only deploy): no bar", async () => {
+    answer = () => HttpResponse.json({ commit: NEWER, build: MY_BUILD });
+    const store = renderBuild(MY_BUILD);
+
+    await checksSettled(store, 1);
+
+    expectNoBar();
+  });
+
+  it("another build: the bar", async () => {
+    answer = () => HttpResponse.json({ commit: NEWER, build: NEW_BUILD });
+    renderBuild(MY_BUILD);
+
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+
+  it("another build under the same commit (a rebuilt image): the bar, the build decides", async () => {
+    answer = () => HttpResponse.json({ commit: MINE, build: NEW_BUILD });
+    renderBuild(MY_BUILD);
+
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+  });
+
+  it("a version file with no build field (from before REL2): the commits decide", async () => {
+    answer = () => HttpResponse.json({ commit: NEWER });
+    const store = renderBuild(MY_BUILD);
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+
+    // The same commit again, still without a build: no bar.
+    answer = () => HttpResponse.json({ commit: MINE });
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await checksSettled(store, 2);
+    expectNoBar();
+  });
+
+  it("a bundle with no build id (from before REL2) reading a new file: the commits decide", async () => {
+    answer = () => HttpResponse.json({ commit: NEWER, build: MY_BUILD });
+    renderBuild("");
+
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+  });
+
+  it("a build field that is not a build id counts as none: the commits decide", async () => {
+    answer = () => HttpResponse.json({ commit: MINE, build: "<html>" });
+    const store = renderBuild(MY_BUILD);
+
+    await checksSettled(store, 1);
+
+    expectNoBar();
+  });
+
+  it("goes away without a reload when a later answer names this tab's build again (a rollback, or a rollout in progress)", async () => {
+    answer = () => HttpResponse.json({ commit: NEWER, build: NEW_BUILD });
+    const store = renderBuild(MY_BUILD);
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+
+    // A later answer names this tab's build again: the stale build of the earlier answer is not kept.
+    answer = () => HttpResponse.json({ commit: NEWER, build: MY_BUILD });
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await checksSettled(store, 2);
     expectNoBar();
   });
 });

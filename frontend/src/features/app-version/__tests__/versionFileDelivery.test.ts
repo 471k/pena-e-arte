@@ -72,4 +72,12 @@ describe("the images are built with the commit id", () => {
     expect(ci).toContain(`has_header /version.json '^cache-control: no-store'`);
     expect(ci).toContain("the bundle must carry the same commit as /version.json");
   });
+
+  it("ci.yml also checks the build id (REL2): in the file, in the bundle, and no stand-in left over", () => {
+    expect(ci).toContain("a 16-hex build id");
+    expect(ci).toContain("the bundle must carry the same build id as /version.json");
+    expect(ci).toContain("a build-time stand-in was left in the bundle");
+    // The stand-in prefix the smoke test looks for is the plugin's.
+    expect(ci).toContain("grep -rlF -- '__tattooos_app_'");
+  });
 });

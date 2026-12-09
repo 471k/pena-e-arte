@@ -46,6 +46,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/notifications", () =>
     HttpResponse.json([]),
   ),
+  http.get("http://localhost/api/v1/notifications/unread-count", () => HttpResponse.json({ count: 0 })),
   http.get("http://localhost/api/v1/artists/me", () =>
     HttpResponse.json(MY_ARTIST),
   ),

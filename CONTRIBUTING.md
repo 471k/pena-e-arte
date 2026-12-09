@@ -35,16 +35,21 @@ The hook uses a local `gitleaks` binary if installed, otherwise the official git
 (Docker is already required here). It **fails closed** — if neither is available it blocks the
 commit rather than skipping the scan.
 
-**In a git worktree the Docker scan reads the staged changes from stdin (since 8 Dec 2026).** In a
-worktree, `.git` is a file pointing at the main clone's git directory by a host path the container
-can't see, so until then the Docker scan found no staged changes and passed having scanned 0 bytes
-(seen 15 Nov 2026). Now git runs on the host and the container is given only the added lines of the
-staged diff (`git diff --cached -U0`, piped to `gitleaks stdin`). The log line `scanned ~N bytes`
-shows how much was read. A finding refuses the commit and is listed as `file:line (rule)`. If Docker
-cannot run, the commit is refused too. Two differences from the scan in the main clone: path-based
-allowlists and `.gitleaksignore` do not apply (stdin has no file names), so a false positive is
+**The Docker scan reads the staged changes from stdin, in the main clone and in a worktree.** git
+runs on the host and the container is given only the added lines of the staged diff
+(`git diff --cached -U0`, piped to `gitleaks stdin`). No path of your machine reaches the container.
+Two bugs led here. In a worktree, `.git` is a file pointing at the main clone's git directory by a
+host path the container can't see, so a scan inside the container found no staged changes and passed
+having scanned 0 bytes (HOOK1, seen 15 Nov 2026, fixed 8 Dec). In the main clone, `git commit -a`
+and `git commit <path>` stage into a temporary index named by `GIT_INDEX_FILE`, another host path the
+container never sees, so the container scanned the real index and let those commits through
+unscanned (HOOK2, fixed 9 Dec 2026). Host git honours `GIT_INDEX_FILE`.
+The log line `scanned ~N bytes` shows how much was read. A finding refuses the commit and is listed
+as `file:line (rule)`. If Docker cannot run, the commit is refused too. Path-based allowlists and
+`.gitleaksignore` do not apply to the stdin scan (stdin has no file names), so a false positive is
 silenced with a `gitleaks:allow` comment on the line. A local `gitleaks` binary, if installed, is
-still used first and reads a worktree correctly. See [`docs/infra/ADR-0002-secrets-management.md`](./docs/infra/ADR-0002-secrets-management.md).
+still used first: it runs git on the host, inherits `GIT_INDEX_FILE`, and reads a worktree
+correctly. See [`docs/infra/ADR-0002-secrets-management.md`](./docs/infra/ADR-0002-secrets-management.md).
 
 ## Required CI checks (`.github/workflows/ci.yml`)
 

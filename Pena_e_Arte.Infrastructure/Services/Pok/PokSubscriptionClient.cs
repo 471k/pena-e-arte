@@ -58,6 +58,50 @@ public sealed class PokSubscriptionClient(
         return new PokCreatedPlan(RequiredString(plan, "id"), RequiredString(plan, "webhookSecret"));
     }
 
+    /// <summary>Page size for the plan list, and a cap on pages read: a merchant has a few dozen plans, so the cap
+    /// only stops a list that never ends (a countData that keeps growing) from looping.</summary>
+    internal const int PlanListPageSize = 100;
+    internal const int PlanListMaxPages = 20;
+
+    public async Task<IReadOnlyList<PokPlanInfo>> ListActivePlansAsync(string merchantId, CancellationToken ct)
+    {
+        List<PokPlanInfo> plans = [];
+        for (int page = 1; page <= PlanListMaxPages; page++)
+        {
+            JsonElement data = await SendAsync(merchantId, HttpMethod.Get,
+                $"subscription-plans?page={page}&pageSize={PlanListPageSize}&isActive=true", null, "list-plans", ct);
+
+            if (data.TryGetProperty("subscriptionPlans", out JsonElement list) && list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement p in list.EnumerateArray())
+                    plans.Add(ReadPlan(p));
+            }
+
+            int pageCount = data.TryGetProperty("countData", out JsonElement count)
+                            && count.TryGetProperty("pageCount", out JsonElement pc) && pc.TryGetInt32(out int n) ? n : 1;
+            if (page >= pageCount)
+                return plans;
+        }
+
+        logger.LogWarning("POK subscriptions {Operation}: stopped after {MaxPages} pages", "list-plans", PlanListMaxPages);
+        return plans;
+    }
+
+    internal static PokPlanInfo ReadPlan(JsonElement p) => new(
+        RequiredString(p, "id"),
+        OptionalString(p, "name") ?? string.Empty,
+        OptionalDecimal(p, "amount") ?? 0m,
+        OptionalString(p, "currencyCode") ?? string.Empty,
+        OptionalString(p, "frequency") ?? string.Empty,
+        p.TryGetProperty("totalCycles", out JsonElement tc) && tc.ValueKind == JsonValueKind.Number && tc.TryGetInt32(out int cycles)
+            ? cycles
+            : null,
+        // A plan without the flag is taken as active: the list is asked for active plans only.
+        !(p.TryGetProperty("isActive", out JsonElement active) && active.ValueKind == JsonValueKind.False),
+        p.TryGetProperty("hasSubscriptions", out JsonElement hs) && hs.ValueKind == JsonValueKind.True,
+        OptionalString(p, "webhookUrl"),
+        OptionalDate(p, "createdAt"));
+
     // The answer's body isn't needed (and may be empty when POK deletes a plan that never had a subscription).
     public async Task ArchivePlanAsync(string merchantId, string pokPlanId, CancellationToken ct) =>
         await SendCoreAsync(merchantId, HttpMethod.Patch, $"subscription-plans/{Escape(pokPlanId)}/archive", new { },
@@ -466,6 +510,19 @@ public sealed class PokSubscriptionClient(
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
             ? v.GetString()
             : null;
+
+    /// <summary>A number, or a number sent as a string (POK sends amounts as JSON numbers in its docs).</summary>
+    internal static decimal? OptionalDecimal(JsonElement e, string name)
+    {
+        if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out JsonElement v))
+            return null;
+        if (v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out decimal number))
+            return number;
+        return v.ValueKind == JsonValueKind.String
+               && decimal.TryParse(v.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed)
+            ? parsed
+            : null;
+    }
 
     internal static DateTime? OptionalDate(JsonElement e, string name) =>
         OptionalString(e, name) is { } text

@@ -5,8 +5,9 @@ import { defineConfig } from "vitest/config";
 import { appVersionPlugin } from "./scripts/app-version-plugin.ts";
 
 export default defineConfig({
-  // appVersionPlugin: bakes the build's commit id into the bundle and writes the same id to /version.json, so
-  // an open tab can tell that a newer version is live (REL1). "" and no file without APP_COMMIT_SHA.
+  // appVersionPlugin: bakes the build's commit id and build id (a hash of the built files, REL2) into the bundle
+  // and writes the same two to /version.json, so an open tab can tell that a newer version is live (REL1). "" and
+  // no file without APP_COMMIT_SHA.
   plugins: [react(), tailwindcss(), appVersionPlugin(process.env.APP_COMMIT_SHA)],
   resolve: {
     alias: {

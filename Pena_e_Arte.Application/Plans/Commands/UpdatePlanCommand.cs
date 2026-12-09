@@ -48,7 +48,9 @@ public class UpdatePlanHandler(
         plan.MaxCampaignEmailsPerMonth = req.MaxCampaignEmailsPerMonth;
         plan.AllowApiAccess = req.AllowApiAccess;
         plan.PrioritySupport = req.PrioritySupport;
-        plan.AllowMarketingCampaigns = req.AllowMarketingCampaigns;
+        // CMP2: the validator refuses null, so this is always the admin's value; the fallback only keeps the stored
+        // value for a caller that skips validation.
+        plan.AllowMarketingCampaigns = req.AllowMarketingCampaigns ?? plan.AllowMarketingCampaigns;
 
         List<PlanPrice> existingPrices = plan.Prices.ToList();
         List<BillingInterval> requestedIntervals = req.Prices
@@ -140,6 +142,9 @@ public class UpdatePlanValidator : AbstractValidator<UpdatePlanCommand>
         RuleFor(x => x.Request.YearlyDiscountPercent).InclusiveBetween(0, 100);
         RuleFor(x => x.Request.Prices).NotEmpty()
             .WithMessage("At least one billing interval must be provided.");
+        // CMP2: required, not defaulted. An editor that left it out turned campaigns off for the plan on every save.
+        RuleFor(x => x.Request.AllowMarketingCampaigns).NotNull()
+            .WithMessage("Marketing campaigns must be set to on or off. Reload the page and save again.");
         RuleForEach(x => x.Request.Prices).ChildRules(price =>
         {
             price.RuleFor(p => p.Interval)

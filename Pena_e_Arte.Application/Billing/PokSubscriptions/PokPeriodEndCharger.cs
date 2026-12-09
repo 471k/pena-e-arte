@@ -17,31 +17,39 @@ public enum PokPeriodEndOutcome
     Waiting,
     /// <summary>The saved card paid and the studio is on the new plan.</summary>
     Charged,
-    /// <summary>Not charged: Free, "Confirm with your card", and an email.</summary>
+    /// <summary>Not charged and nothing left to try: Free, "Confirm with your card", and an email.</summary>
     FellBack,
     /// <summary>The row was closed without a charge and without an email (stopped, superseded, already closed).</summary>
     Closed,
+    /// <summary>#596 (b): not charged this time; the studio keeps its plan and the next step (day 1, 3 or 7) is set.</summary>
+    Retrying,
 }
 
-public sealed record PokPeriodEndRun(int Due, int Charged, int FellBack, int Waiting, int Closed);
+public sealed record PokPeriodEndRun(int Due, int Charged, int FellBack, int Waiting, int Closed, int Retrying = 0);
 
 /// <summary>
 /// S4-auto: pays a plan scheduled for a period end (<see cref="PokPeriodEndCharge"/>: a downgrade, or the S5b step-up)
 /// with the saved card, with nobody present. Called by the recurring job; dormant behind
 /// <see cref="ISavedCardPlanChange"/> (the command checks the switch).
-/// <para><b>One charge or none, and never two for one period.</b></para>
+/// <para><b>One charge or none per attempt, and never two for one period.</b></para>
 /// <list type="number">
 /// <item>Nothing happens before <see cref="PokPeriodEndCharge.DueAt"/>, and nothing while the old POK subscription is
-/// still the studio's: its end is applied first by the one sync every path uses (the studio drops to Free with the new
-/// plan pending). A subscription that ended early or unpaid closes the row there, uncharged.</item>
+/// still the studio's: its end is applied first by the one sync every path uses. <b>#596 (a):</b> the studio keeps its
+/// plan then (<see cref="PokSyncOutcome.PlanKept"/>, <see cref="PokPeriodEndCharge.PlanKeptAt"/>), never Free, until the
+/// charge's outcome is known, at most <see cref="OverdueAfterHours"/> hours after the period end. A subscription that
+/// ended early or unpaid closes the row there, uncharged.</item>
 /// <item>Under the studio's subscription lock the row and the studio are checked again: still scheduled, the same plan
 /// still pending, no other checkout, the agreed price unchanged. Then the new POK subscription is created and stored
 /// (as a checkout stores it), and <see cref="PokPeriodEndCharge.ChargeAttemptedAt"/> is committed.</item>
 /// <item>One call asks POK to charge, with the lock held. A run that finds the attempt already recorded never calls
 /// again: it only reads POK's state (and leaves a fresh attempt alone for <see cref="SettleMinutes"/>).</item>
-/// <item>Only "active" is believed. Active: the same activation as a paid checkout, then "Completed". Pending or
-/// anything else: "Failed", the studio stays on Free with the plan waiting for the owner's card, and an email says so.
-/// POK not readable: the row is left for the next run.</item>
+/// <item>Only "active" is believed. Active: the same activation as a paid checkout, then "Completed". Anything else,
+/// or no outcome within the 24 hours, is a failure.</item>
+/// <item><b>#596 (b):</b> after a failure the row is <c>Retrying</c>: the studio keeps its plan (access kept, as past
+/// due) and on days 1, 3 and 7 (<see cref="RetryDays"/>) the card is tried again (one attempt per step, POK's state read
+/// first, so a charge that went through is never made twice), or, when the agreed price can no longer be sold, the
+/// owner is only asked to confirm the plan with a card. Each step emails the owner. Success at any step completes the
+/// row; after day 7 the studio moves to Free with the plan pending and "Confirm with your card".</item>
 /// </list>
 /// <para>The payment row is written by the <c>subscription.charged</c> event alone, as for every POK charge. Platform
 /// scope: no tenant query filter on these tables. Logs ids only (POK ids by prefix).</para>
@@ -67,9 +75,20 @@ public class PokPeriodEndCharger(
     /// end at its period end (an admin's cancel, a suspension): its scheduled charge is dropped.</summary>
     public const int EarlyEndToleranceHours = 1;
 
-    /// <summary>A charge not started within this long after <see cref="PokPeriodEndCharge.DueAt"/> (the job was
-    /// stopped, or POK could not be read for a day) is never started: the owner confirms the plan.</summary>
+    /// <summary>#596 (a): the longest the studio keeps its plan after <see cref="PokPeriodEndCharge.DueAt"/> while the
+    /// charge's outcome is unknown. A charge not started by then is never started, and one with no outcome by then is
+    /// failed: both go to the retries of (b).</summary>
     public const int OverdueAfterHours = 24;
+
+    /// <summary>#596 (b): the retry days after a failed period-end charge, POK's own dunning rhythm. After the last
+    /// one the studio drops to Free.</summary>
+    public static readonly IReadOnlyList<int> RetryDays = [1, 3, 7];
+
+    /// <summary>When retry step <paramref name="step"/> (1-based) is due.</summary>
+    public static DateTime RetryStepAt(DateTime failedAt, int step) => failedAt.AddDays(RetryDays[step - 1]);
+
+    /// <summary>#596 (b): the studio keeps its plan until the last retry day at the latest.</summary>
+    public static DateTime KeptUntil(DateTime failedAt) => RetryStepAt(failedAt, RetryDays.Count);
 
     /// <summary>A period-end charge is offered and scheduled only when the switch is on and the new plan row is under
     /// the merchant that holds the current subscription (a saved card belongs to its merchant).</summary>
@@ -77,16 +96,21 @@ public class PokPeriodEndCharger(
         enabled && currentMerchant is not null
         && string.Equals(newPlan.PokMerchantId, currentMerchant, StringComparison.Ordinal);
 
+    /// <summary>Scheduled or retrying: the job still has work on it.</summary>
+    public static bool IsOpen(PokPeriodEndChargeStatus status) =>
+        status is PokPeriodEndChargeStatus.Scheduled or PokPeriodEndChargeStatus.Retrying;
+
     public async Task<PokPeriodEndRun> RunDueAsync(CancellationToken ct)
     {
         DateTime now = clock.GetUtcNow().UtcDateTime;
         List<Guid> due = await db.PokPeriodEndCharges.AsNoTracking()
-            .Where(c => c.Status == PokPeriodEndChargeStatus.Scheduled && c.DueAt <= now)
+            .Where(c => (c.Status == PokPeriodEndChargeStatus.Scheduled && c.DueAt <= now)
+                || (c.Status == PokPeriodEndChargeStatus.Retrying && c.NextRetryAt != null && c.NextRetryAt <= now))
             .OrderBy(c => c.DueAt)
             .Select(c => c.Id)
             .ToListAsync(ct);
 
-        int charged = 0, fellBack = 0, waiting = 0, closed = 0;
+        int charged = 0, fellBack = 0, waiting = 0, closed = 0, retrying = 0;
         foreach (Guid id in due)
         {
             PokPeriodEndOutcome outcome;
@@ -96,7 +120,7 @@ public class PokPeriodEndCharger(
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // One studio's failure never stops the others; the row is still scheduled and the next run reads it again.
+                // One studio's failure never stops the others; the row is still open and the next run reads it again.
                 logger.LogError("POK period-end charge {ChargeId} failed this run ({ErrorType}); left for the next run", id, ex.GetType().Name);
                 outcome = PokPeriodEndOutcome.Waiting;
             }
@@ -106,29 +130,94 @@ public class PokPeriodEndCharger(
                 case PokPeriodEndOutcome.Charged: charged++; break;
                 case PokPeriodEndOutcome.FellBack: fellBack++; break;
                 case PokPeriodEndOutcome.Closed: closed++; break;
+                case PokPeriodEndOutcome.Retrying: retrying++; break;
                 default: waiting++; break;
             }
         }
 
-        return new PokPeriodEndRun(due.Count, charged, fellBack, waiting, closed);
+        return new PokPeriodEndRun(due.Count, charged, fellBack, waiting, closed, retrying);
     }
 
-    private enum Step { Wait, Closed, FellBack, Charge, Settle }
+    /// <summary>
+    /// #596: the switch was turned off while studios were keeping their plan for a charge (a) or its retries (b). Nothing
+    /// is charged any more, so each of them moves to Free now with the new plan pending ("Confirm with your card", the
+    /// "plan ready" email). No call to POK. Returns how many studios moved; with no such row (always, while the switch
+    /// has never been on) it reads one query and does nothing.
+    /// </summary>
+    public async Task<int> ReleaseHeldAsync(CancellationToken ct)
+    {
+        List<Guid> held = await db.PokPeriodEndCharges.AsNoTracking()
+            .Where(c => (c.Status == PokPeriodEndChargeStatus.Scheduled && c.PlanKeptAt != null)
+                || c.Status == PokPeriodEndChargeStatus.Retrying)
+            .Select(c => c.Id)
+            .ToListAsync(ct);
+
+        int released = 0;
+        foreach (Guid id in held)
+        {
+            try
+            {
+                bool moved = false;
+                Guid studioId;
+                PokPeriodEndCharge? peek = await db.PokPeriodEndCharges.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
+                if (peek is null)
+                    continue;
+                studioId = peek.StudioId;
+                await using (IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, ct))
+                {
+                    PokPeriodEndCharge? charge = await db.PokPeriodEndCharges.FirstOrDefaultAsync(c => c.Id == id, ct);
+                    if (charge is null || !IsOpen(charge.Status))
+                        continue;
+                    DateTime now = clock.GetUtcNow().UtcDateTime;
+                    Close(charge, PokPeriodEndChargeStatus.Superseded, "SwitchedOff", now);
+                    await CloseStepUpAsync(charge, moved: false, now, ct);
+                    await db.SaveChangesAsync(ct);
+                    moved = await sync.ReleaseHeldPlanAsync(studioId, Source, ct);
+                    await claim.CommitAsync(ct);
+                    db.PokPeriodEndCharges.Entry(charge).State = EntityState.Detached;
+                }
+
+                logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId}: switched off while the plan was kept; closed, studio moved to Free {Moved}",
+                    id, studioId, moved);
+                if (moved)
+                {
+                    released++;
+                    await SendReleasedEmailAsync(id);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError("POK period-end charge {ChargeId}: ending the kept plan after the switch-off failed ({ErrorType}); left for the next run",
+                    id, ex.GetType().Name);
+            }
+        }
+
+        return released;
+    }
+
+    private enum Step { Wait, Closed, FellBack, Retrying, Charge, Settle }
 
     private sealed record Prepared(Step Step, Guid StudioId, string Merchant, string NewPokSubscriptionId);
 
     public async Task<PokPeriodEndOutcome> ProcessAsync(Guid chargeId, CancellationToken ct)
     {
+        PokPeriodEndCharge? peek = await db.PokPeriodEndCharges.AsNoTracking().FirstOrDefaultAsync(c => c.Id == chargeId, ct);
+        if (peek is null || !IsOpen(peek.Status))
+            return PokPeriodEndOutcome.Closed;
+        if (peek.Status == PokPeriodEndChargeStatus.Retrying)
+            return await ProcessRetryAsync(peek, ct);
+
         Prepared prepared = await PrepareAsync(chargeId, ct);
         switch (prepared.Step)
         {
             case Step.Wait: return PokPeriodEndOutcome.Waiting;
             case Step.Closed: return PokPeriodEndOutcome.Closed;
             case Step.FellBack: return PokPeriodEndOutcome.FellBack;
+            case Step.Retrying: return PokPeriodEndOutcome.Retrying;
         }
 
         PokSavedCardResult? result = prepared.Step == Step.Charge ? await ChargeAsync(chargeId, prepared) : null;
-        return await SettleAsync(chargeId, prepared, result);
+        return await SettleAsync(chargeId, prepared, result, ownCharge: true);
     }
 
     // ── 1. prepare ───────────────────────────────────────────────────────────────────────────────────────────
@@ -142,8 +231,8 @@ public class PokPeriodEndCharger(
         if (clock.GetUtcNow().UtcDateTime < peek.DueAt)
             return wait;
 
-        // The old subscription is still the studio's: apply its end first, through the sync every path uses. Nothing is
-        // started while POK still reports it running, so one period is never paid twice.
+        // The old subscription is still the studio's: apply its end first, through the sync every path uses (it keeps
+        // the plan, #596 (a)). Nothing is started while POK still reports it running, so one period is never paid twice.
         Subscription? before = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.StudioId == peek.StudioId, ct);
         if (before?.PokSubscriptionId == peek.SourcePokSubscriptionId)
         {
@@ -158,7 +247,8 @@ public class PokPeriodEndCharger(
             await sync.ApplyAsync(peek.StudioId, source, new PokSyncSource(Source), ct);
         }
 
-        string? failed = null;
+        string? fallbackCode = null;
+        bool released = false;
         Prepared next;
         await using (IBookingClaim claim = await db.ClaimSubscriptionAsync(peek.StudioId, ct))
         {
@@ -174,30 +264,67 @@ public class PokPeriodEndCharger(
             if (row?.PokSubscriptionId is not null && row.PokSubscriptionId == charge.SourcePokSubscriptionId)
                 return wait; // the end was not applied (another worker has it): next run
 
+            bool held = charge.PlanKeptAt is not null;
+            bool holdOver = held && now > charge.DueAt.AddHours(OverdueAfterHours);
+
             if (charge is { ChargeAttemptedAt: { } attempted, NewPokSubscriptionId: { } attemptedOn })
             {
                 // POK was (or was about to be) asked once already: never ask again, only read its state, and leave a
                 // fresh attempt to the worker that made it. Whatever the studio's row says now, POK's state decides.
-                return now - attempted < TimeSpan.FromMinutes(SettleMinutes)
-                    ? wait
-                    : new Prepared(Step.Settle, charge.StudioId, charge.PokMerchantId, attemptedOn);
-            }
+                if (!holdOver)
+                {
+                    return now - attempted < TimeSpan.FromMinutes(SettleMinutes)
+                        ? wait
+                        : new Prepared(Step.Settle, charge.StudioId, charge.PokMerchantId, attemptedOn);
+                }
 
-            (PokPeriodEndChargeStatus Status, string Code)? refusal = Refusal(charge, row, plan, now);
-            if (refusal is { } stop)
-            {
-                Close(charge, stop.Status, stop.Code, now);
-                Audit(charge);
-                await CloseStepUpAsync(charge, moved: false, now, ct);
+                // #596 (a): no outcome within 24 hours of the period end: failed. The first retry reads POK's state
+                // before anything else, so a charge that did go through is completed then, never made again.
+                StartRetrying(charge, "NoOutcome", now);
                 await db.SaveChangesAsync(ct);
                 await claim.CommitAsync(ct);
                 Forget(charge, row);
-                logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId} closed without a charge: {Status} ({Outcome})",
-                    chargeId, charge.StudioId, stop.Status, stop.Code);
-                if (stop.Status != PokPeriodEndChargeStatus.Failed)
-                    return new Prepared(Step.Closed, charge.StudioId, charge.PokMerchantId, string.Empty);
-                failed = stop.Code;
-                next = new Prepared(Step.FellBack, charge.StudioId, charge.PokMerchantId, string.Empty);
+                logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId}: no outcome within {Hours} h of the period end; retrying, the plan is kept",
+                    chargeId, charge.StudioId, OverdueAfterHours);
+                next = new Prepared(Step.Retrying, charge.StudioId, charge.PokMerchantId, attemptedOn);
+            }
+            else if (Refusal(charge, row, plan, now, held) is { } stop)
+            {
+                if (stop.Status == PokPeriodEndChargeStatus.Failed && held)
+                {
+                    // #596 (b): what was agreed can't be charged now (price changed, offer ended, too late): the plan
+                    // is kept and the retry days begin (the owner is asked, or the card is tried again).
+                    StartRetrying(charge, stop.Code, now);
+                    await db.SaveChangesAsync(ct);
+                    await claim.CommitAsync(ct);
+                    Forget(charge, row);
+                    logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId} not charged ({Outcome}); retrying, the plan is kept",
+                        chargeId, charge.StudioId, stop.Code);
+                    next = new Prepared(Step.Retrying, charge.StudioId, charge.PokMerchantId, string.Empty);
+                }
+                else
+                {
+                    Close(charge, stop.Status, stop.Code, now);
+                    Audit(charge);
+                    await CloseStepUpAsync(charge, moved: false, now, ct);
+                    await db.SaveChangesAsync(ct);
+                    // A plan kept for this charge never outlives it: Free with the plan pending, unless the studio
+                    // already pays on POK (the owner's own checkout won).
+                    released = held && await sync.ReleaseHeldPlanAsync(charge.StudioId, Source, ct);
+                    await claim.CommitAsync(ct);
+                    Forget(charge, row);
+                    logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId} closed without a charge: {Status} ({Outcome}); kept plan ended {Released}",
+                        chargeId, charge.StudioId, stop.Status, stop.Code, released);
+                    if (stop.Status == PokPeriodEndChargeStatus.Failed)
+                    {
+                        fallbackCode = stop.Code;
+                        next = new Prepared(Step.FellBack, charge.StudioId, charge.PokMerchantId, string.Empty);
+                    }
+                    else
+                    {
+                        next = new Prepared(released ? Step.FellBack : Step.Closed, charge.StudioId, charge.PokMerchantId, string.Empty);
+                    }
+                }
             }
             else
             {
@@ -224,13 +351,20 @@ public class PokPeriodEndCharger(
             }
         }
 
-        await SendFallbackEmailAsync(chargeId, failed);
+        if (next.Step == Step.Retrying)
+            await SendRetryEmailAsync(chargeId);
+        else if (fallbackCode is not null)
+            await SendFallbackEmailAsync(chargeId, fallbackCode);
+        else if (released)
+            await SendReleasedEmailAsync(chargeId);
         return next;
     }
 
     /// <summary>Why this charge must not happen, or null. "Superseded": something else decided first, no email.
-    /// "Failed": what was agreed can no longer be sold, so the owner confirms the plan (at today's price) themselves.</summary>
-    private (PokPeriodEndChargeStatus, string)? Refusal(PokPeriodEndCharge charge, Subscription? row, PokSubscriptionPlan? plan, DateTime now)
+    /// "Failed": what was agreed can no longer be sold, or it is too late, so the owner confirms the plan (at today's
+    /// price) themselves; with the plan kept (#596 (a)) this starts the retries of (b) instead of Free.</summary>
+    private (PokPeriodEndChargeStatus Status, string Code)? Refusal(
+        PokPeriodEndCharge charge, Subscription? row, PokSubscriptionPlan? plan, DateTime now, bool held)
     {
         if (row is null)
             return (PokPeriodEndChargeStatus.Superseded, "NoSubscription");
@@ -238,19 +372,273 @@ public class PokPeriodEndCharger(
             return (PokPeriodEndChargeStatus.Superseded, "Status" + row.Status);
         if (row.PokSubscriptionId != charge.NewPokSubscriptionId)
             return (PokPeriodEndChargeStatus.Superseded, "OtherCheckoutStarted"); // also: already paying on another subscription
-        if (row.BilledUnitAmount > 0m)
+        if (!held && row.BilledUnitAmount > 0m) // a kept plan is billed above zero by design (#596 (a))
             return (PokPeriodEndChargeStatus.Superseded, "AlreadyPaying");
         if (plan is null || row.PendingPlanId != plan.PlanId || row.PendingBillingInterval != plan.BillingInterval)
             return (PokPeriodEndChargeStatus.Superseded, "NoLongerPending");
-        if (!plan.IsActive || plan.Amount != charge.Amount
-            || !string.Equals(plan.Currency, charge.Currency, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(plan.PokMerchantId, charge.PokMerchantId, StringComparison.Ordinal))
-            return (PokPeriodEndChargeStatus.Failed, "PriceChanged");
-        if (plan.IsLaunchOffer && !launchOffer.IsOpen(now))
-            return (PokPeriodEndChargeStatus.Failed, "OfferEnded");
+        if (PriceRefusal(charge, plan, now) is { } priceCode)
+            return (PokPeriodEndChargeStatus.Failed, priceCode);
         if (now > charge.DueAt.AddHours(OverdueAfterHours))
             return (PokPeriodEndChargeStatus.Failed, "Overdue");
         return null;
+    }
+
+    /// <summary>The agreed plan row can no longer be sold at the agreed price: a code, or null.</summary>
+    private string? PriceRefusal(PokPeriodEndCharge charge, PokSubscriptionPlan plan, DateTime now)
+    {
+        if (!plan.IsActive || plan.Amount != charge.Amount
+            || !string.Equals(plan.Currency, charge.Currency, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(plan.PokMerchantId, charge.PokMerchantId, StringComparison.Ordinal))
+            return "PriceChanged";
+        if (plan.IsLaunchOffer && !launchOffer.IsOpen(now))
+            return "OfferEnded";
+        return null;
+    }
+
+    /// <summary>#596 (b): the row starts its retry days; the studio keeps its plan.</summary>
+    private static void StartRetrying(PokPeriodEndCharge charge, string code, DateTime now)
+    {
+        charge.Status = PokPeriodEndChargeStatus.Retrying;
+        charge.Outcome = Truncate(code);
+        charge.FailedAt = now;
+        charge.RetryCount = 0;
+        charge.NextRetryAt = RetryStepAt(now, 1);
+    }
+
+    // ── 1b. the retry days (#596 (b)) ────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The attempt of the current step is recorded and not read yet.</summary>
+    private static bool AwaitsReading(PokPeriodEndCharge charge) =>
+        charge.ChargeAttemptedAt is { } attempted && charge.NextRetryAt == attempted.AddMinutes(SettleMinutes);
+
+    private async Task<PokPeriodEndOutcome> ProcessRetryAsync(PokPeriodEndCharge peek, CancellationToken ct)
+    {
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        if (peek.NextRetryAt is not { } nextAt || now < nextAt)
+            return PokPeriodEndOutcome.Waiting;
+        DateTime failedAt = peek.FailedAt ?? now;
+
+        if (AwaitsReading(peek))
+        {
+            Prepared settle = new(Step.Settle, peek.StudioId, peek.PokMerchantId, peek.NewPokSubscriptionId!);
+            // POK could not be read for a whole day after the last day: the attempt counts as failed (POK's own event
+            // still activates the studio if it was paid, since the stored subscription is kept).
+            if (now > KeptUntil(failedAt).AddHours(OverdueAfterHours))
+                return await FailAsync(peek.Id, peek.StudioId, "NoOutcome");
+            return await SettleAsync(peek.Id, settle, null, ownCharge: true);
+        }
+
+        int step = peek.RetryCount + 1;
+        if (step > RetryDays.Count)
+            return await FailAsync(peek.Id, peek.StudioId, peek.Outcome ?? "RetriesFailed", final: true);
+        return await RetryStepAsync(peek.Id, peek.StudioId, step, ct);
+    }
+
+    private async Task<PokPeriodEndOutcome> RetryStepAsync(Guid chargeId, Guid studioId, int step, CancellationToken ct)
+    {
+        string? email = null; // "ask" or "final"
+        string? finalCode = null;
+        PokPeriodEndOutcome outcome;
+        Prepared? charge = null;
+        PokSubscriptionInfo? alreadyActive = null;
+        bool ours = true;
+
+        await using (IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, ct))
+        {
+            PokPeriodEndCharge? row = await db.PokPeriodEndCharges.FirstOrDefaultAsync(c => c.Id == chargeId, ct);
+            if (row is not { Status: PokPeriodEndChargeStatus.Retrying })
+                return PokPeriodEndOutcome.Closed;
+            if (row.RetryCount != step - 1 || AwaitsReading(row))
+                return PokPeriodEndOutcome.Waiting; // another worker took this step
+
+            DateTime now = clock.GetUtcNow().UtcDateTime;
+            DateTime failedAt = row.FailedAt ?? now;
+            Subscription? subscription = await db.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
+            PokSubscriptionPlan? plan = await db.PokSubscriptionPlans.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == row.PokSubscriptionPlanId, ct);
+            PokSubscriptionPlan? stored = subscription?.PokSubscriptionPlanId is { } storedId
+                ? await db.PokSubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == storedId, ct)
+                : null;
+
+            // Already paying on POK: the owner confirmed it with a card, or an earlier attempt went through and its
+            // event activated the studio. Nothing is tried again.
+            if (subscription is not null && PokSubscriptionStates.BilledBy(subscription, stored) == nameof(BillingProvider.Pok))
+            {
+                ours = subscription.PokSubscriptionId == row.NewPokSubscriptionId;
+                Close(row, ours ? PokPeriodEndChargeStatus.Completed : PokPeriodEndChargeStatus.Superseded,
+                    ours ? "Charged" : "ConfirmedByOwner", now);
+                Audit(row);
+                await CloseStepUpAsync(row, moved: ours, now, ct);
+                await db.SaveChangesAsync(ct);
+                await claim.CommitAsync(ct);
+                Forget(row, subscription);
+                logger.LogInformation("POK period-end charge {ChargeId} of studio {StudioId}: already paying on POK at retry step {Step} ({Outcome})",
+                    chargeId, studioId, step, ours ? "Charged" : "ConfirmedByOwner");
+                if (ours)
+                    await SendChargedEmailAsync(chargeId);
+                return ours ? PokPeriodEndOutcome.Charged : PokPeriodEndOutcome.Closed;
+            }
+
+            if (subscription is not { Status: SubscriptionStatus.Active or SubscriptionStatus.PastDue })
+            {
+                // Suspended, cancelled by an admin, or gone: nothing to charge and nothing to move.
+                Close(row, PokPeriodEndChargeStatus.Superseded, "Status" + (subscription?.Status.ToString() ?? "None"), now);
+                await CloseStepUpAsync(row, moved: false, now, ct);
+                await db.SaveChangesAsync(ct);
+                await claim.CommitAsync(ct);
+                Forget(row, subscription);
+                return PokPeriodEndOutcome.Closed;
+            }
+
+            string? target = row.NewPokSubscriptionId;
+            string? supersede = null;
+            if (plan is null || subscription.PendingPlanId != plan.PlanId || subscription.PendingBillingInterval != plan.BillingInterval)
+                supersede = "NoLongerPending";
+            else if (subscription.PokSubscriptionId is { } current && current != target)
+            {
+                // The owner opened "Confirm with your card" meanwhile: the same plan row is that checkout (charged
+                // here, never a second subscription); another plan is the owner's choice, and nothing is charged.
+                if (subscription.PokSubscriptionPlanId == row.PokSubscriptionPlanId)
+                {
+                    target = current;
+                    ours = false;
+                }
+                else
+                {
+                    supersede = "OtherCheckoutStarted";
+                }
+            }
+
+            if (supersede is not null)
+            {
+                Close(row, PokPeriodEndChargeStatus.Superseded, supersede, now);
+                await CloseStepUpAsync(row, moved: false, now, ct);
+                await db.SaveChangesAsync(ct);
+                bool moved = await sync.ReleaseHeldPlanAsync(studioId, Source, ct);
+                await claim.CommitAsync(ct);
+                Forget(row, subscription);
+                logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId} superseded at retry step {Step} ({Outcome}); kept plan ended {Released}",
+                    chargeId, studioId, step, supersede, moved);
+                if (moved)
+                    await SendReleasedEmailAsync(chargeId);
+                return moved ? PokPeriodEndOutcome.FellBack : PokPeriodEndOutcome.Closed;
+            }
+
+            if (PriceRefusal(row, plan!, now) is { } priceCode)
+            {
+                // Can't be charged at the agreed price: this step only asks the owner; after the last one, Free.
+                row.RetryCount = step;
+                row.Outcome = Truncate(priceCode);
+                if (step < RetryDays.Count)
+                {
+                    row.NextRetryAt = RetryStepAt(failedAt, step + 1);
+                    email = "ask";
+                    outcome = PokPeriodEndOutcome.Retrying;
+                }
+                else
+                {
+                    Close(row, PokPeriodEndChargeStatus.Failed, priceCode, now);
+                    Audit(row);
+                    await CloseStepUpAsync(row, moved: false, now, ct);
+                    email = "final";
+                    finalCode = priceCode;
+                    outcome = PokPeriodEndOutcome.FellBack;
+                }
+
+                await db.SaveChangesAsync(ct);
+                if (outcome == PokPeriodEndOutcome.FellBack)
+                    await sync.ReleaseHeldPlanAsync(studioId, Source, ct);
+                await claim.CommitAsync(ct);
+                Forget(row, subscription);
+                logger.LogInformation("POK period-end charge {ChargeId} of studio {StudioId}: retry step {Step}, the agreed price can't be charged ({Outcome}); {Result}",
+                    chargeId, studioId, step, priceCode, outcome);
+            }
+            else
+            {
+                // POK's state of the subscription to charge is read first: one that is paid is completed, never
+                // charged again; an unpaid checkout is reused; an ended one is replaced by one fresh subscription.
+                PokSubscriptionInfo? state;
+                try
+                {
+                    state = target is null ? null : await pok.GetSubscriptionAsync(row.PokMerchantId, target, ct);
+                }
+                catch (ServiceUnavailableException)
+                {
+                    logger.LogError("POK period-end charge {ChargeId} of studio {StudioId}: POK could not be read at retry step {Step}; left for the next run",
+                        chargeId, studioId, step);
+                    return PokPeriodEndOutcome.Waiting;
+                }
+
+                if (state?.Status == PokSubscriptionSync.Active)
+                {
+                    alreadyActive = state;
+                    if (target != row.NewPokSubscriptionId)
+                        row.NewPokSubscriptionId = target;
+                    await db.SaveChangesAsync(ct);
+                    await claim.CommitAsync(ct);
+                    Forget(row, subscription);
+                    charge = new Prepared(Step.Settle, studioId, row.PokMerchantId, target!);
+                    outcome = PokPeriodEndOutcome.Waiting; // decided by the settle below
+                }
+                else
+                {
+                    if (state is not null && state.Status != PokSubscriptionSync.Pending && !IsEnded(state.Status))
+                    {
+                        // Neither a checkout nor ended (for example past due): end it so it is never charged later.
+                        try
+                        {
+                            await pok.CancelSubscriptionAsync(row.PokMerchantId, target!, atPeriodEnd: false, ct);
+                        }
+                        catch (ServiceUnavailableException)
+                        {
+                            logger.LogError("POK period-end charge {ChargeId} of studio {StudioId}: {PokSubscriptionPrefix} is {PokStatus} and POK didn't cancel it at retry step {Step}; left for the next run",
+                                chargeId, studioId, PokIds.Prefix(target!), state.Status, step);
+                            return PokPeriodEndOutcome.Waiting;
+                        }
+
+                        state = null;
+                    }
+
+                    if (state is null || IsEnded(state.Status))
+                    {
+                        PokSubscriptionInfo created = await pok.CreateSubscriptionAsync(
+                            row.PokMerchantId, plan!.PokPlanId, studioId.ToString(),
+                            CreatePokSubscriptionCheckoutHandler.CheckoutExpiresAfterMinutes, ct);
+                        target = created.Id;
+                        ours = true;
+                        subscription.PokSubscriptionId = created.Id;
+                        subscription.PokSubscriptionPlanId = plan.Id;
+                        subscription.PokMerchantId = row.PokMerchantId;
+                    }
+
+                    row.NewPokSubscriptionId = target;
+                    row.RetryCount = step;
+                    row.ChargeAttemptedAt = now;
+                    row.NextRetryAt = now.AddMinutes(SettleMinutes);
+                    await db.SaveChangesAsync(ct);
+                    await claim.CommitAsync(ct);
+                    Forget(row, subscription);
+                    logger.LogInformation("POK period-end charge {ChargeId} of studio {StudioId}: retry step {Step}, asking POK to charge the saved card for {PokSubscriptionPrefix}",
+                        chargeId, studioId, step, PokIds.Prefix(target!));
+                    charge = new Prepared(Step.Charge, studioId, row.PokMerchantId, target!);
+                    outcome = PokPeriodEndOutcome.Waiting; // decided by the settle below
+                }
+            }
+        }
+
+        if (charge is not null)
+        {
+            if (alreadyActive is not null)
+                return await SettleAsync(chargeId, charge, new PokSavedCardResult(PokSavedCardOutcome.Charged, alreadyActive), ownCharge: ours);
+            PokSavedCardResult result = await ChargeAsync(chargeId, charge);
+            return await SettleAsync(chargeId, charge, result, ownCharge: true);
+        }
+
+        if (email == "ask")
+            await SendRetryEmailAsync(chargeId);
+        else if (email == "final")
+            await SendFallbackEmailAsync(chargeId, finalCode);
+        return outcome;
     }
 
     // ── 2. charge ────────────────────────────────────────────────────────────────────────────────────────────
@@ -263,7 +651,7 @@ public class PokPeriodEndCharger(
 
         PokPeriodEndCharge? charge = await db.PokPeriodEndCharges.AsNoTracking().FirstOrDefaultAsync(c => c.Id == chargeId, none);
         Subscription? row = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.StudioId == prepared.StudioId, none);
-        if (charge is not { Status: PokPeriodEndChargeStatus.Scheduled }
+        if (charge is null || !IsOpen(charge.Status)
             || charge.NewPokSubscriptionId != prepared.NewPokSubscriptionId
             || row?.PokSubscriptionId != prepared.NewPokSubscriptionId)
         {
@@ -282,7 +670,9 @@ public class PokPeriodEndCharger(
 
     // ── 3. settle ────────────────────────────────────────────────────────────────────────────────────────────
 
-    private async Task<PokPeriodEndOutcome> SettleAsync(Guid chargeId, Prepared prepared, PokSavedCardResult? result)
+    /// <param name="ownCharge">False when the subscription that is paid is the owner's own checkout: the studio is
+    /// completed the same way, but the "we charged your saved card" email is not sent.</param>
+    private async Task<PokPeriodEndOutcome> SettleAsync(Guid chargeId, Prepared prepared, PokSavedCardResult? result, bool ownCharge)
     {
         CancellationToken none = CancellationToken.None;
         string prefix = PokIds.Prefix(prepared.NewPokSubscriptionId);
@@ -318,7 +708,7 @@ public class PokPeriodEndCharger(
                 return PokPeriodEndOutcome.Waiting;
             }
 
-            if (await CloseAsync(chargeId, prepared.StudioId, PokPeriodEndChargeStatus.Completed, "Charged"))
+            if (await CloseAsync(chargeId, prepared.StudioId, PokPeriodEndChargeStatus.Completed, "Charged") && ownCharge)
                 await SendChargedEmailAsync(chargeId);
             return PokPeriodEndOutcome.Charged;
         }
@@ -342,9 +732,90 @@ public class PokPeriodEndCharger(
         }
 
         // A pending subscription stays stored: it is the checkout "Confirm with your card" offers, and it expires unpaid.
-        if (await CloseAsync(chargeId, prepared.StudioId, PokPeriodEndChargeStatus.Failed, code))
-            await SendFallbackEmailAsync(chargeId, code);
-        return PokPeriodEndOutcome.FellBack;
+        return await FailAsync(chargeId, prepared.StudioId, code);
+    }
+
+    /// <summary>
+    /// A charge that was not paid. With the plan kept (#596 (a)) the retry days of (b) begin, or move on to the next
+    /// step, or, after the last one, the studio moves to Free; without a kept plan (the studio is already on Free) the
+    /// row fails at once. Under the lock and once: a worker that finds the row moved on does nothing, so its email is
+    /// sent once.
+    /// </summary>
+    /// <param name="final">The last step is done: no further retry, whatever the row says.</param>
+    private async Task<PokPeriodEndOutcome> FailAsync(Guid chargeId, Guid studioId, string code, bool final = false)
+    {
+        CancellationToken none = CancellationToken.None;
+        string email;
+        string? finalCode = null;
+        PokPeriodEndOutcome outcome;
+        await using (IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, none))
+        {
+            PokPeriodEndCharge? charge = await db.PokPeriodEndCharges.FirstOrDefaultAsync(c => c.Id == chargeId, none);
+            if (charge is null)
+                return PokPeriodEndOutcome.Closed;
+            DateTime now = clock.GetUtcNow().UtcDateTime;
+            bool release = false;
+
+            switch (charge.Status)
+            {
+                case PokPeriodEndChargeStatus.Scheduled when charge.PlanKeptAt is not null:
+                    StartRetrying(charge, code, now);
+                    email = "retry";
+                    outcome = PokPeriodEndOutcome.Retrying;
+                    break;
+
+                case PokPeriodEndChargeStatus.Scheduled:
+                    Close(charge, PokPeriodEndChargeStatus.Failed, code, now);
+                    Audit(charge);
+                    await CloseStepUpAsync(charge, moved: false, now, none);
+                    email = "fallback";
+                    finalCode = code;
+                    outcome = PokPeriodEndOutcome.FellBack;
+                    break;
+
+                case PokPeriodEndChargeStatus.Retrying when final || AwaitsReading(charge):
+                    if (!final && charge.RetryCount < RetryDays.Count)
+                    {
+                        charge.Outcome = Truncate(code);
+                        charge.NextRetryAt = RetryStepAt(charge.FailedAt ?? now, charge.RetryCount + 1);
+                        email = "retry";
+                        outcome = PokPeriodEndOutcome.Retrying;
+                    }
+                    else
+                    {
+                        string closing = code.StartsWith("NotCharged", StringComparison.Ordinal)
+                            || code.StartsWith("NewSubscription", StringComparison.Ordinal) || code == "NoOutcome"
+                            ? "RetriesFailed"
+                            : code;
+                        Close(charge, PokPeriodEndChargeStatus.Failed, closing, now);
+                        Audit(charge);
+                        await CloseStepUpAsync(charge, moved: false, now, none);
+                        email = "fallback";
+                        finalCode = closing;
+                        release = true;
+                        outcome = PokPeriodEndOutcome.FellBack;
+                    }
+
+                    break;
+
+                default:
+                    return PokPeriodEndOutcome.Closed; // another worker settled it
+            }
+
+            await db.SaveChangesAsync(none);
+            if (release)
+                await sync.ReleaseHeldPlanAsync(studioId, Source, none);
+            await claim.CommitAsync(none);
+            db.PokPeriodEndCharges.Entry(charge).State = EntityState.Detached;
+            logger.LogInformation("POK period-end charge {ChargeId} of studio {StudioId} ({Kind}) not charged ({Outcome}): {Result}, retry step {Step}",
+                chargeId, studioId, charge.Kind, code, outcome, charge.RetryCount);
+        }
+
+        if (email == "retry")
+            await SendRetryEmailAsync(chargeId);
+        else
+            await SendFallbackEmailAsync(chargeId, finalCode);
+        return outcome;
     }
 
     /// <summary>Closes the row once (under the lock): false when another worker already closed it, so its email is
@@ -354,7 +825,7 @@ public class PokPeriodEndCharger(
         CancellationToken none = CancellationToken.None;
         await using IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, none);
         PokPeriodEndCharge? charge = await db.PokPeriodEndCharges.FirstOrDefaultAsync(c => c.Id == chargeId, none);
-        if (charge is not { Status: PokPeriodEndChargeStatus.Scheduled })
+        if (charge is null || !IsOpen(charge.Status))
             return false;
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
@@ -363,6 +834,7 @@ public class PokPeriodEndCharger(
         await CloseStepUpAsync(charge, moved: status == PokPeriodEndChargeStatus.Completed, now, none);
         await db.SaveChangesAsync(none);
         await claim.CommitAsync(none);
+        db.PokPeriodEndCharges.Entry(charge).State = EntityState.Detached;
         logger.LogInformation("POK period-end charge {ChargeId} of studio {StudioId} ({Kind}): {Status} ({Outcome})",
             chargeId, studioId, charge.Kind, status, code);
         return true;
@@ -391,15 +863,18 @@ public class PokPeriodEndCharger(
             targetType: AuditTargetTypes.Subscription,
             targetId: charge.StudioId,
             studioId: charge.StudioId,
-            metadata: $$"""{"kind":"{{kind}}","status":"{{status}}","outcome":"{{charge.Outcome}}","pokSubscription":"{{PokIds.PrefixOrNull(charge.NewPokSubscriptionId) ?? ""}}"}"""));
+            metadata: $$"""{"kind":"{{kind}}","status":"{{status}}","outcome":"{{charge.Outcome}}","retries":{{charge.RetryCount}},"pokSubscription":"{{PokIds.PrefixOrNull(charge.NewPokSubscriptionId) ?? ""}}"}"""));
     }
 
     private static void Close(PokPeriodEndCharge charge, PokPeriodEndChargeStatus status, string code, DateTime now)
     {
         charge.Status = status;
-        charge.Outcome = code.Length <= 64 ? code : code[..64];
+        charge.Outcome = Truncate(code);
         charge.ClosedAt = now;
+        charge.NextRetryAt = null;
     }
+
+    private static string Truncate(string code) => code.Length <= 64 ? code : code[..64];
 
     /// <summary>S5b: the step-up this charge belongs to follows it (moved, or fell back).</summary>
     private async Task CloseStepUpAsync(PokPeriodEndCharge charge, bool moved, DateTime now, CancellationToken ct)
@@ -421,19 +896,38 @@ public class PokPeriodEndCharger(
     // ── emails ───────────────────────────────────────────────────────────────────────────────────────────────
 
     private Task SendChargedEmailAsync(Guid chargeId) => SendEmailAsync(chargeId, "period-end-charged",
-        (studio, plan, amount, now) => (
+        (studio, _, plan, amount, now) => (
             PokBillingEmails.PeriodEndChargedSubject(plan),
             PokBillingEmails.PeriodEndChargedBody(studio.Name, plan, amount, PokBillingEmails.FormatDateIn(now, studio.Timezone))));
 
     private Task SendFallbackEmailAsync(Guid chargeId, string? code) => SendEmailAsync(chargeId, "period-end-charge-failed",
-        (studio, plan, amount, _) => (
+        (studio, _, plan, amount, _) => (
             PokBillingEmails.PeriodEndChargeFailedSubject(plan),
             PokBillingEmails.PeriodEndChargeFailedBody(studio.Name, plan, amount, code)));
 
-    /// <summary>The owner's record of what happened with nobody present. Sent by the worker that closed the row, so at
-    /// most once; a failure never undoes the change.</summary>
+    /// <summary>#596 (b): the plan is kept; the next try (or, when the price can't be charged, only the deadline).</summary>
+    private Task SendRetryEmailAsync(Guid chargeId) => SendEmailAsync(chargeId, "period-end-charge-retry",
+        (studio, charge, plan, amount, now) =>
+        {
+            DateTime failedAt = charge.FailedAt ?? now;
+            bool cardTriedAgain = charge.Outcome is not ("PriceChanged" or "OfferEnded");
+            string? nextTry = cardTriedAgain && charge.NextRetryAt is { } next
+                ? PokBillingEmails.FormatDateIn(next, studio.Timezone)
+                : null;
+            return (
+                PokBillingEmails.PeriodEndChargeFailedSubject(plan),
+                PokBillingEmails.PeriodEndChargeRetryBody(studio.Name, plan, amount, charge.Outcome, nextTry,
+                    PokBillingEmails.FormatDateIn(KeptUntil(failedAt), studio.Timezone)));
+        });
+
+    /// <summary>The kept plan ended without a charge (superseded, switched off): the "plan ready" email.</summary>
+    private Task SendReleasedEmailAsync(Guid chargeId) => SendEmailAsync(chargeId, "plan-ready",
+        (studio, _, plan, _, _) => (PokBillingEmails.PlanReadySubject(plan), PokBillingEmails.PlanReadyBody(studio.Name, plan)));
+
+    /// <summary>The owner's record of what happened with nobody present. Sent by the worker that changed the row, so at
+    /// most once per change; a failure never undoes the change.</summary>
     private async Task SendEmailAsync(
-        Guid chargeId, string kind, Func<Studio, string, string, DateTime, (string Subject, string Body)> compose)
+        Guid chargeId, string kind, Func<Studio, PokPeriodEndCharge, string, string, DateTime, (string Subject, string Body)> compose)
     {
         CancellationToken none = CancellationToken.None;
         try
@@ -446,7 +940,7 @@ public class PokPeriodEndCharger(
             string planLabel = plan is null
                 ? "new"
                 : PokBillingEmails.PlanLabel(PokPlanCatalog.TierName(plan.PlanId) ?? "new", plan.BillingInterval);
-            (string subject, string body) = compose(studio, planLabel, MoneyText.Format(charge.Amount, charge.Currency), now);
+            (string subject, string body) = compose(studio, charge, planLabel, MoneyText.Format(charge.Amount, charge.Currency), now);
             await PokBillingEmails.SendAsync(db, notifications, studio, subject, body, now, logger, kind, none);
             await db.SaveChangesAsync(none);
         }

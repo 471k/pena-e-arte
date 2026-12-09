@@ -46,7 +46,8 @@ export interface UpdatePlanRequest {
   maxLocations?:            number | null;
   allowApiAccess?:          boolean;
   prioritySupport?:         boolean;
-  allowMarketingCampaigns?: boolean;
+  /** CMP2: required. The API refuses an update without it (422); leaving it out used to turn campaigns off. */
+  allowMarketingCampaigns:  boolean;
 }
 
 export const billingApi = createApi({

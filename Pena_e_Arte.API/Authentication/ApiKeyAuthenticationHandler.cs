@@ -20,6 +20,11 @@ public class ApiKeyAuthenticationSchemeOptions : AuthenticationSchemeOptions
     /// principal never accidentally satisfies this one.</summary>
     public const string ScopeClaimType = "scope";
     public const string ExternalApiScope = "external-api";
+
+    /// <summary>E9 gap 6: "true" when the key's studio is on a plan with API access (Plan.AllowApiAccess), else
+    /// "false". <see cref="ExternalApiPlanAccessFilter"/> answers 402 PLAN_NO_API_ACCESS unless it is "true". The key
+    /// itself stays valid, so it works again as soon as the studio is on such a plan.</summary>
+    public const string PlanApiAccessClaimType = "plan_api_access";
 }
 
 /// <summary>
@@ -60,11 +65,20 @@ public class ApiKeyAuthenticationHandler(
         key.LastUsedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(Context.RequestAborted);
 
+        // E9 gap 6: same rule as creating a key (GenerateStudioApiKeyHandler): the plan must include API access; no
+        // plan (a trial) does not. Subscriptions carry no tenant filter; read by the key's own studio id.
+        bool planAllowsApiAccess = await db.Subscriptions
+            .AsNoTracking()
+            .Where(s => s.StudioId == key.StudioId)
+            .Select(s => s.Plan != null && s.Plan.AllowApiAccess)
+            .FirstOrDefaultAsync(Context.RequestAborted);
+
         List<Claim> claims =
         [
             new(ClaimTypes.NameIdentifier, key.Id.ToString()),
             new("tenant_id", key.StudioId.ToString()),
             new(ApiKeyAuthenticationSchemeOptions.ScopeClaimType, ApiKeyAuthenticationSchemeOptions.ExternalApiScope),
+            new(ApiKeyAuthenticationSchemeOptions.PlanApiAccessClaimType, planAllowsApiAccess ? "true" : "false"),
         ];
 
         ClaimsIdentity identity = new(claims, ApiKeyAuthenticationSchemeOptions.Scheme);

@@ -19,12 +19,16 @@ internal sealed class PokLifecycleTestBed
     public const string PokId = "poksub-live-0001";
     public const string OwnerEmail = "owner@example.test";
 
-    public readonly FakeDbContext Db = FakeDbContext.Create();
+    /// <summary>#596 (e): arm it to make one save fail (unarmed by default).</summary>
+    public readonly FailingSaveInterceptor SaveFault = new();
+    public readonly FakeDbContext Db;
     public readonly IPokSubscriptionClient Pok = Substitute.For<IPokSubscriptionClient>();
     public readonly INotificationService Notifications = Substitute.For<INotificationService>();
     public readonly ISubscriptionAccessService Access = Substitute.For<ISubscriptionAccessService>();
     public readonly IJobScheduler Jobs = Substitute.For<IJobScheduler>();
     public readonly FixedTimeProvider Clock = new(Now);
+
+    public PokLifecycleTestBed() => Db = FakeDbContext.CreateWith(SaveFault);
 
     public Guid FreePlanId { get; } = Guid.NewGuid();
     public Studio Studio { get; private set; } = null!;

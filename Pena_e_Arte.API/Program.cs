@@ -369,6 +369,7 @@ try
     app.MapClientReferralEndpoints();
     app.MapCampaignEndpoints();
     app.MapMarketingEndpoints();
+    app.MapEmailPreferenceLinkEndpoints();
     app.MapPlatformEndpoints();
     app.MapFeedbackEndpoints();
     app.MapReviewEndpoints();

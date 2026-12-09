@@ -15,6 +15,7 @@ public class ImpersonationAllowListTests
     [InlineData("/api/v1/deposit-rules")]
     [InlineData("/api/v1/reminders")]
     [InlineData("/api/v1/notifications")]
+    [InlineData("/api/v1/notifications/unread-count")]
     public void IsAllowed_AllowListedGetRoute_ReturnsTrue(string path)
     {
         ImpersonationAllowList.IsAllowed("GET", path).Should().BeTrue();
@@ -67,6 +68,14 @@ public class ImpersonationAllowListTests
     public void IsAllowed_NonGetMethodOnAnAllowListedPath_ReturnsFalse(string method)
     {
         ImpersonationAllowList.IsAllowed(method, "/api/v1/appointments").Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsAllowed_MarkNotificationsSeen_ReturnsFalse()
+    {
+        // RT3: support staff can see the owner's unread count, but opening the bell while impersonating must not
+        // mark the owner's notifications as seen.
+        ImpersonationAllowList.IsAllowed("POST", "/api/v1/notifications/seen").Should().BeFalse();
     }
 
     [Fact]

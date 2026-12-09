@@ -24,6 +24,35 @@ export function ReportCardSkeleton() {
   );
 }
 
+/**
+ * A11Y3 (9 Dec 2026): the images the reporter attached, as thumbnails that open the full image in a new tab.
+ * Same pattern and URL handling as SupportTicketThread's feedback attachments: the stored URL is used as is.
+ * Only images can be attached (the pickers take images only since VID1), so there is no video branch.
+ */
+export function ReportAttachments({ urls }: { urls: readonly string[] }) {
+  if (urls.length === 0) return null;
+  return (
+    <ul aria-label="Attachments" className="flex flex-wrap gap-2">
+      {urls.map((url, i) => (
+        <li key={url}>
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="block h-16 w-16 rounded-md overflow-hidden border border-border/40 bg-background shrink-0"
+          >
+            <img
+              src={url}
+              alt={`Report attachment ${i + 1} of ${urls.length}`}
+              className="h-full w-full object-cover"
+            />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface ReportsListProps {
   reports:        ConductReportResponse[] | undefined;
   isLoading:      boolean;

@@ -242,8 +242,9 @@ function QuoteSummary({ quote, currentPlanName }: { quote: PokPlanChangeQuoteRes
           <p className="text-muted-foreground">
             That day we charge <span className="font-medium">{formatCurrency(quote.newPrice, quote.currency)}</span> to
             the card saved for your current plan, and {quote.planName} starts. You can stop this automatic charge on the
-            Billing page before then. If you stop it, or the card can't be charged, your studio moves to the Free plan
-            until you confirm {quote.planName} with your card. This can't be undone once scheduled.
+            Billing page before then. If you stop it, your studio moves to the Free plan until you confirm{" "}
+            {quote.planName} with your card. If the card can't be charged, you keep {currentPlanName} while we try again
+            for up to a week. This can't be undone once scheduled.
           </p>
         ) : (
           <p className="text-muted-foreground">

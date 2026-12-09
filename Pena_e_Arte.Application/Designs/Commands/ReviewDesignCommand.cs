@@ -82,9 +82,10 @@ public class ReviewDesignHandler(
 
         await db.SaveChangesAsync(ct);
 
-        string eventName = req.Approved ? "DesignApproved" : "DesignChangeRequested";
+        // RT3: one event for both outcomes, on the design hub, which the artist and owner Designs screens listen for
+        // (useSignalR invalidates the Design tags). The approval status is in the payload and in the refetch.
         DesignRevisionResponse response = UploadDesignRevisionHandler.Map(revision, approval);
-        await realtime.NotifyStudioAsync(tenant.StudioId, eventName, response, ct);
+        await realtime.NotifyStudioAsync(tenant.StudioId, "DesignReviewed", response, ct);
 
         await sender.Send(new SendDesignReviewNotificationCommand(req.DesignRevisionId, req.Approved), ct);
 

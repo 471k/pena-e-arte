@@ -12,7 +12,9 @@ public record UpdatePlanRequest(
     int? MaxLocations = null,
     bool AllowApiAccess = false,
     bool PrioritySupport = false,
-    bool AllowMarketingCampaigns = false,
+    // CMP2: nullable only so "omitted" can be told apart from false. UpdatePlanValidator refuses null (422):
+    // an editor that dropped it used to turn campaigns off for the plan on every save.
+    bool? AllowMarketingCampaigns = null,
     // W3 (D7): SMS per calendar month; null = unlimited, 0 = none (Free). Replaces MaxNotificationsPerMonth.
     int? MaxSmsPerMonth = null,
     // CMP1: campaign emails per calendar month; null = unlimited, 0 = none. Optional: an older admin tab omits it.
