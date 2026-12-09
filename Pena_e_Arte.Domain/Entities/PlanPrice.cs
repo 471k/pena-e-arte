@@ -16,12 +16,6 @@ public class PlanPrice
     public decimal Price { get; set; }
 
     /// <summary>
-    /// History: the Stripe price this row was linked to. W9 (9 Dec 2026): Stripe billing is removed. The column stays (no migration in W9); dropping it is a parked follow-up.
-    /// Never written any more. Still read in one place: DataSeeder leaves the price of a row that has one alone.
-    /// </summary>
-    public string? StripePriceId { get; set; }
-
-    /// <summary>
     /// Lets an interval be retired (hidden from SubscribePage, rejected by checkout)
     /// without deleting pricing history for studios already on it.
     /// </summary>

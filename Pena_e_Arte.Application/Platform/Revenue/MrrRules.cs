@@ -74,7 +74,7 @@ public static class MrrRules
     /// The monthly equivalent in <paramref name="currency"/>: the amount for a subscription billed in it, 0 for any
     /// other. Euro is exactly <see cref="MonthlyEquivalent(Subscription)"/>. Lek reads the billed-amount snapshot
     /// only (the amount POK charges, so a launch-offer subscriber counts at the offer price) with the same
-    /// arithmetic: unit amount x quantity x recurring discount, a yearly amount divided by 12. There is no price-list
+    /// arithmetic: unit amount x quantity, a yearly amount divided by 12. There is no price-list
     /// fallback for lek: the PlanPrice list is in euros.
     /// </summary>
     public static decimal MonthlyEquivalent(Subscription s, MrrCurrency currency) =>
@@ -95,8 +95,8 @@ public static class MrrRules
 
     private static decimal BilledMonthly(Subscription s, decimal billed)
     {
-        decimal discountFactor = 1m - (s.RecurringDiscountPercent ?? 0m) / 100m;
-        decimal monthlyAmount = billed * (s.BilledQuantity ?? 1) * discountFactor;
+        // No discount factor since W9-COL: POK has no coupons, and the stored Stripe percent is out of the model.
+        decimal monthlyAmount = billed * (s.BilledQuantity ?? 1);
         return s.BillingInterval == BillingInterval.Monthly ? monthlyAmount : monthlyAmount / 12m;
     }
 

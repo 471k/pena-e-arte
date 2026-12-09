@@ -118,7 +118,7 @@ public class YearlyRefundCalculatorTests
     {
         SubscriptionId = Guid.NewGuid(),
         StudioId = Guid.NewGuid(),
-        StripeInvoiceId = "in_test",
+        PokChargeId = "charge_test",
         AmountPaid = amountPaid,
         Currency = "eur",
         PaidAt = DateTime.UtcNow,

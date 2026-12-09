@@ -173,7 +173,6 @@ public class PokSubscriptionLifecycleTests
         (await Row()).CurrentPeriodEnd.Should().Be(UtcNow.AddDays(40));
         SubscriptionInvoicePayment payment = await _bed.Db.SubscriptionInvoicePayments.SingleAsync();
         payment.PokChargeId.Should().Be("charge-0002");
-        payment.StripeInvoiceId.Should().BeNull();
         payment.IsWellFormed.Should().BeTrue();
         payment.AmountPaid.Should().Be(22m);
         payment.DiscountAmount.Should().Be(0m);

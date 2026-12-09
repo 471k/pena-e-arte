@@ -290,14 +290,13 @@ public class MrrRulesTests
     }
 
     [Fact]
-    public void BilledUnitAmountSet_NoRecurringDiscount_FullAmountCounted()
+    public void BilledUnitAmountSet_FullAmountCounted()
     {
         Subscription sub = new()
         {
             BillingInterval = BillingInterval.Monthly,
             BilledUnitAmount = 79m,
             BilledCurrency = "eur",
-            RecurringDiscountPercent = null,
         };
 
         MrrRules.MonthlyEquivalent(sub).Should().Be(79m);
@@ -344,7 +343,6 @@ public class MrrRulesTests
             BillingInterval = BillingInterval.Monthly,
             Status = SubscriptionStatus.Active,
             CancelAtPeriodEnd = true,
-            StripeSubscriptionId = null,
             BilledUnitAmount = 79m,
             BilledQuantity = 1,
             BilledCurrency = MrrRules.PlatformCurrency,
@@ -411,13 +409,13 @@ public class MrrRulesTests
     }
 
     [Fact]
-    public void Lek_UsesQuantityAndRecurringDiscount_LikeEuro()
+    public void Lek_UsesQuantity_LikeEuro()
     {
+        // W9-COL: the recurring-discount case is gone with Subscription.RecurringDiscountPercent (no discount factor).
         Subscription sub = Billed("all", BillingInterval.Monthly, 2_000m);
         sub.BilledQuantity = 3;
-        sub.RecurringDiscountPercent = 10m;
 
-        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Lek).Should().Be(5_400m);
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Lek).Should().Be(6_000m);
     }
 
     [Fact]

@@ -11,8 +11,6 @@ public class SubscriptionRefundConfiguration : IEntityTypeConfiguration<Subscrip
         builder.ToTable("subscription_refunds");
         builder.HasKey(r => r.Id).HasName("pk_subscription_refunds");
 
-        builder.Property(r => r.StripeRefundId).HasMaxLength(255);
-        builder.Property(r => r.StripeInvoiceId).HasMaxLength(255).IsRequired();
         builder.Property(r => r.Amount).HasPrecision(10, 2);
         builder.Property(r => r.Currency).HasMaxLength(3).IsRequired();
         builder.Property(r => r.AmountPaid).HasPrecision(10, 2);

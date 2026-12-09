@@ -119,15 +119,14 @@ public class CreateSubscriptionHandlerTests
 
     // ── A paid plan is refused (W9) ──────────────────────────────────────
     // Before W9: a Stripe-linked price created a Stripe subscription, and a paid price with no Stripe link was
-    // activated for a month with nothing paid. Both are gone. A stored Stripe price id changes nothing.
+    // activated for a month with nothing paid. Both are gone (W9-COL: the Stripe ids are out of the model).
 
     [Theory]
-    [InlineData(null, SubscriptionStatus.Trialing)]
-    [InlineData(null, SubscriptionStatus.GracePeriod)]
-    [InlineData("price_monthly_abc", SubscriptionStatus.Trialing)]
-    public async Task Handle_PaidPlan_IsRefused_AndNothingChanges(string? storedStripePriceId, SubscriptionStatus before)
+    [InlineData(SubscriptionStatus.Trialing)]
+    [InlineData(SubscriptionStatus.GracePeriod)]
+    public async Task Handle_PaidPlan_IsRefused_AndNothingChanges(SubscriptionStatus before)
     {
-        Guid planId = await SeedPlan(storedStripePriceId, priceMonthly: 49m);
+        Guid planId = await SeedPlan(priceMonthly: 49m);
         Guid referralCodeId = await SeedActiveReferralCode();
         await SeedSubscription(before, pendingReferralCodeId: referralCodeId);
 
@@ -139,10 +138,8 @@ public class CreateSubscriptionHandlerTests
         Subscription stored = _db.Subscriptions.Single(s => s.StudioId == _studioId);
         stored.Status.Should().Be(before);
         stored.PlanId.Should().BeNull();
-        stored.StripeSubscriptionId.Should().BeNull();
         stored.BilledUnitAmount.Should().BeNull();
         Studio studio = _db.Studios.Single(s => s.Id == _studioId);
-        studio.StripeCustomerId.Should().BeNull();
         studio.PendingReferralCodeId.Should().Be(referralCodeId, "a refused choice is not the studio's first plan choice");
         _db.SubscriptionRevenueEvents.Should().BeEmpty();
         _db.SubscriptionInvoicePayments.Should().BeEmpty();
@@ -205,14 +202,13 @@ public class CreateSubscriptionHandlerTests
 
     // ── Seeds ────────────────────────────────────────────────────────────
 
-    private async Task<Guid> SeedPlan(string? stripePriceIdMonthly = null, decimal priceMonthly = 49m)
+    private async Task<Guid> SeedPlan(decimal priceMonthly = 49m)
     {
         Plan plan = new() { Name = priceMonthly == 0m ? "Free" : "Pro" };
         plan.Prices.Add(new PlanPrice
         {
             Interval = BillingInterval.Monthly,
             Price = priceMonthly,
-            StripePriceId = stripePriceIdMonthly,
         });
         _db.Plans.Add(plan);
         await _db.SaveChangesAsync();

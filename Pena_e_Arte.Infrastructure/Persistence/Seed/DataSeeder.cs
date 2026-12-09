@@ -373,21 +373,13 @@ public static class DataSeeder
                         PlanId = tier.Id,
                         Interval = tp.Interval,
                         Price = tp.Price,
-                        // StripePriceId stays null: nothing sets it any more (W9).
                     });
-                }
-                else if (price.StripePriceId is not null && price.Price != tp.Price)
-                {
-                    // G4 — a row that was linked to a Stripe price keeps its stored price, as before W9: W9 changes
-                    // no plan price. Once the StripePriceId column is dropped (parked follow-up) this branch goes.
-                    logger?.LogWarning(
-                        "Core tier {PlanName} {Interval} was linked to a Stripe price; code price "
-                        + "{CodePrice} ≠ stored {StoredPrice}. Not changed.",
-                        tier.Name, tp.Interval, tp.Price, price.Price);
                 }
                 else
                 {
-                    price.Price = tp.Price; // reconcile price only — StripePriceId untouched
+                    // W9-COL: the G4 "linked to a Stripe price keeps its stored price" branch is gone with the
+                    // column (no row anywhere carried one).
+                    price.Price = tp.Price; // reconcile price only
                 }
             }
         }
@@ -449,7 +441,6 @@ public static class DataSeeder
             CurrentPeriodEnd = now.AddDays(14),
             GracePeriodEnd = now.AddDays(21),
             // Cash-billed semantics: there is no provider subscription behind seed data.
-            StripeSubscriptionId = null
         });
 
         // Studio 2: trialing, 10 days left
