@@ -18,7 +18,12 @@ public record SendCampaignCommand(Guid CampaignId) : IRequest<CampaignResponse>,
     public Guid AuditTargetId => CampaignId;
 }
 
-public class SendCampaignHandler(IAppDbContext db, ICurrentTenant tenant, IJobScheduler jobs)
+public class SendCampaignHandler(
+    IAppDbContext db,
+    ICurrentTenant tenant,
+    IJobScheduler jobs,
+    ICampaignEmailAllowance allowance,
+    TimeProvider clock)
     : IRequestHandler<SendCampaignCommand, CampaignResponse>
 {
     public async Task<CampaignResponse> Handle(SendCampaignCommand command, CancellationToken ct)
@@ -43,9 +48,20 @@ public class SendCampaignHandler(IAppDbContext db, ICurrentTenant tenant, IJobSc
 
         List<Client> audience = await db.ResolveCampaignAudienceAsync(campaign, ct);
 
+        // CMP1: the plan's monthly campaign-email allowance, after the feature gate above. A campaign larger than
+        // what is left is refused whole (422): it stays a draft and nothing is queued. SendCampaignJob checks
+        // again before the first email, because time passes between this and the job.
+        CampaignEmailUsage usage = await allowance.GetUsageAsync(tenant.StudioId, campaign.Id, ct);
+        if (!usage.Allows(audience.Count))
+            throw new BusinessRuleViolationException(
+                CampaignEmailUsage.RefusalMessage(audience.Count, usage.Remaining ?? 0));
+
         campaign.Status = CampaignStatus.Sending;
         campaign.RecipientCount = audience.Count;
         campaign.DeliveredCount = 0;
+        campaign.FailureReason = null;
+        // From here the campaign reserves its audience in this month's count (ICampaignEmailAllowance).
+        campaign.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         await db.SaveChangesAsync(ct);
 
         jobs.EnqueueCampaignSend(campaign.Id);

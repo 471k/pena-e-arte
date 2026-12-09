@@ -16,6 +16,7 @@ public class GetCampaignsHandler(IAppDbContext db)
             .OrderByDescending(c => c.CreatedAt)
             .Select(c => new CampaignResponse(
                 c.Id, c.Subject, c.BodyHtml, c.Audience.ToString(), c.Status.ToString(),
-                c.NoRecentVisitDays, c.CustomClientIds, c.SentAt, c.RecipientCount, c.DeliveredCount, c.CreatedAt))
+                c.NoRecentVisitDays, c.CustomClientIds, c.SentAt, c.RecipientCount, c.DeliveredCount, c.CreatedAt,
+                c.FailureReason))
             .ToListAsync(ct);
 }

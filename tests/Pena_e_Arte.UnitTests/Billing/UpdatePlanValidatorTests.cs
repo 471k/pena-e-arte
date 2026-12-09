@@ -34,6 +34,16 @@ public class UpdatePlanValidatorTests
     }
 
     [Fact]
+    public void Validate_MaxCampaignEmailsPerMonthZero_IsValid_AndNegative_FailsOnIt()
+    {
+        _sut.ShouldBeValid(new UpdatePlanCommand(Guid.NewGuid(),
+            new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxCampaignEmailsPerMonth: 0)));
+        _sut.ShouldFailOn(new UpdatePlanCommand(Guid.NewGuid(),
+            new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxCampaignEmailsPerMonth: -1)),
+            "Request.MaxCampaignEmailsPerMonth");
+    }
+
+    [Fact]
     public void Validate_NegativePrice_FailsOnPrices()
     {
         _sut.ShouldFailOn(
