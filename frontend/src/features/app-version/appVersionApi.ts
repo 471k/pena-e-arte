@@ -1,9 +1,11 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-import { parseLiveCommit } from "./commitSha";
+import { parseLiveVersion } from "./commitSha";
 
 export interface LiveVersion {
   /** The commit the server's `/version.json` names, or `null` when the answer was not a version file. */
   commit: string | null;
+  /** The build id it names (REL2), or `null` when it names none (a file from before REL2) or is not a version file. */
+  build: string | null;
 }
 
 /** How often an open tab asks which version is live. The window regaining focus and the network coming back
@@ -25,7 +27,7 @@ export const appVersionApi = createApi({
       // Read as text and parsed by hand: an HTML answer (the app shell from a dev server or a misrouted
       // proxy) then becomes `commit: null` instead of a parsing error or, worse, a "different" version.
       query: () => ({ url: "version.json", cache: "no-store", responseHandler: "text" }),
-      transformResponse: (body: string): LiveVersion => ({ commit: parseLiveCommit(body) }),
+      transformResponse: (body: string): LiveVersion => parseLiveVersion(body),
     }),
   }),
 });

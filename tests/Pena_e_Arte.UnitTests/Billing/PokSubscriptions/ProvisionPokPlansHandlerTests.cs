@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -24,6 +25,7 @@ public class ProvisionPokPlansHandlerTests
     private readonly IPokSubscriptionClient _pok = Substitute.For<IPokSubscriptionClient>();
     private readonly ISecretsProvider _secrets = Substitute.For<ISecretsProvider>();
     private readonly IBillingProviderSettings _settings = PokTestSettings.Pok(Merchant);
+    private readonly List<PokPlanInfo> _onPok = []; // DUP1: the fake POK's plan list
     private int _planCounter;
 
     public ProvisionPokPlansHandlerTests()
@@ -32,10 +34,12 @@ public class ProvisionPokPlansHandlerTests
             .Returns(new PokDunningPolicy("TattooOS default", [1, 3, 7], "unpaid", true));
         _pok.CreatePlanAsync(Merchant, Arg.Any<PokPlanSpec>(), Arg.Any<CancellationToken>())
             .Returns(_ => new PokCreatedPlan($"pokplan-{++_planCounter:D4}-abcdef", $"secret-{_planCounter}"));
+        _pok.ListActivePlansAsync(Merchant, Arg.Any<CancellationToken>())
+            .Returns(_ => (IReadOnlyList<PokPlanInfo>)_onPok.ToList());
     }
 
-    private ProvisionPokPlansHandler Sut() =>
-        new(_db, _pok, _settings, _secrets, new FixedTimeProvider(Now), NullLogger<ProvisionPokPlansHandler>.Instance);
+    private ProvisionPokPlansHandler Sut(ILogger<ProvisionPokPlansHandler>? logger = null) =>
+        new(_db, _pok, _settings, _secrets, new FixedTimeProvider(Now), logger ?? NullLogger<ProvisionPokPlansHandler>.Instance);
 
     [Fact]
     public async Task A_first_run_sets_dunning_then_creates_all_24_plans_with_their_secrets_stored()
@@ -46,10 +50,11 @@ public class ProvisionPokPlansHandlerTests
         result.Created.Should().Be(24); // 12 standard + 12 launch offer (W1 S5a)
         result.Dunning.Ok.Should().BeTrue();
         result.MerchantPrefix.Should().Be("merchant…");
-        // Dunning is set and read back before the first plan is created.
-        _pok.ReceivedCalls().Select(c => c.GetMethodInfo().Name).Take(3).Should().Equal(
+        // Dunning is set and read back before the first plan is created; DUP1: POK's plans are listed in between, once.
+        _pok.ReceivedCalls().Select(c => c.GetMethodInfo().Name).Take(4).Should().Equal(
             nameof(IPokSubscriptionClient.SetDunningPolicyAsync), nameof(IPokSubscriptionClient.GetDunningPolicyAsync),
-            nameof(IPokSubscriptionClient.CreatePlanAsync));
+            nameof(IPokSubscriptionClient.ListActivePlansAsync), nameof(IPokSubscriptionClient.CreatePlanAsync));
+        await _pok.Received(1).ListActivePlansAsync(Merchant, Arg.Any<CancellationToken>());
         await _pok.Received(1).SetDunningPolicyAsync(Merchant, "TattooOS default",
             Arg.Is<IReadOnlyList<int>>(d => d.SequenceEqual(new[] { 1, 3, 7 })), "unpaid", Arg.Any<CancellationToken>());
 
@@ -102,6 +107,8 @@ public class ProvisionPokPlansHandlerTests
         again.Created.Should().Be(0);
         again.AlreadyThere.Should().Be(24);
         await _pok.DidNotReceiveWithAnyArgs().CreatePlanAsync(default!, default!, default);
+        // Nothing missing, so POK's plans aren't even listed.
+        await _pok.DidNotReceiveWithAnyArgs().ListActivePlansAsync(default!, default);
         (await _db.PokSubscriptionPlans.CountAsync()).Should().Be(24);
     }
 
@@ -203,6 +210,181 @@ public class ProvisionPokPlansHandlerTests
         result.Failed.Should().Be(1);
         result.Stopped.Should().BeTrue();
         (await _db.PokSubscriptionPlans.CountAsync()).Should().Be(2);
+    }
+
+    // ── DUP1 (9 Dec 2026): ask POK first, reuse a plan it already has ─────────────────────────────────────────────────
+
+    private static PokPlanDefinition SoloAllMonthly =>
+        PokPlanCatalog.All.Single(d => d.PlanId == PokPlanCatalog.SoloPlanId && d.Currency == "ALL"
+            && d.Interval == BillingInterval.Monthly && !d.IsLaunchOffer);
+
+    /// <summary>A plan on the fake POK exactly as provisioning would have created it for <paramref name="d"/>.</summary>
+    private static PokPlanInfo OnPok(PokPlanDefinition d, string id, DateTime? createdAt = null) =>
+        new(id, d.Name, d.Amount, d.Currency, d.Frequency, d.TotalCycles, IsActive: true, HasSubscriptions: false,
+            PokTestSettings.WebhookUrl, createdAt ?? new DateTime(2026, 12, 8, 9, 0, 0, DateTimeKind.Utc));
+
+    [Fact]
+    public async Task A_plan_POK_already_has_is_reused_not_created_and_recorded_like_a_created_one()
+    {
+        _onPok.Add(OnPok(SoloAllMonthly, "pokdup01-existing"));
+        _pok.RotatePlanWebhookSecretAsync(Merchant, "pokdup01-existing", Arg.Any<CancellationToken>()).Returns("rotated-secret");
+
+        PokProvisionResultResponse result = await Sut().Handle(new ProvisionPokPlansCommand(), default);
+
+        result.Stopped.Should().BeFalse();
+        result.Created.Should().Be(23);
+        result.AlreadyThere.Should().Be(1);
+        PokProvisionItemResponse item = result.Items.Single(i => i.Outcome == "already_there");
+        item.Name.Should().Be("TattooOS Solo (monthly)");
+        item.Currency.Should().Be("ALL");
+        item.PokPlanIdPrefix.Should().Be("pokdup01…");
+        // No create call for that plan: the fake POK keeps one plan of that shape, not two.
+        await _pok.DidNotReceive().CreatePlanAsync(Merchant,
+            Arg.Is<PokPlanSpec>(s => s.Name == SoloAllMonthly.Name && s.Currency == "ALL"), Arg.Any<CancellationToken>());
+        await _pok.Received(23).CreatePlanAsync(Merchant, Arg.Any<PokPlanSpec>(), Arg.Any<CancellationToken>());
+        // Its id is stored as a created plan's is: a new webhook secret (a GET never returns one) in the store, then the row.
+        await _pok.Received(1).RotatePlanWebhookSecretAsync(Merchant, "pokdup01-existing", Arg.Any<CancellationToken>());
+        await _secrets.Received(1).SetSecretAsync($"platform/pok-merchants/{Merchant}/plans/pokdup01-existing",
+            Arg.Is<Dictionary<string, string>>(d => d["webhookSecret"] == "rotated-secret"), Arg.Any<CancellationToken>());
+        PokSubscriptionPlan row = await _db.PokSubscriptionPlans.SingleAsync(p => p.PokPlanId == "pokdup01-existing");
+        row.Should().BeEquivalentTo(new
+        {
+            PlanId = PokPlanCatalog.SoloPlanId,
+            BillingInterval = BillingInterval.Monthly,
+            Currency = "ALL",
+            Amount = 2000m,
+            IsLaunchOffer = false,
+            IsFounding = false,
+            PokMerchantId = Merchant,
+            IsActive = true,
+            WebhookSecretPath = $"platform/pok-merchants/{Merchant}/plans/pokdup01-existing",
+        });
+        (await _db.PokSubscriptionPlans.CountAsync()).Should().Be(24);
+        await _pok.DidNotReceiveWithAnyArgs().ArchivePlanAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task With_no_matching_plan_on_POK_each_missing_plan_is_created_once()
+    {
+        // Plans that share a name but not the terms: the ALL price in EUR (the EUR twin costs 22), another price,
+        // another environment's webhook, a name one space longer.
+        _onPok.Add(OnPok(SoloAllMonthly, "pokeur01-other") with { Currency = "EUR" });
+        _onPok.Add(OnPok(SoloAllMonthly, "pokprice-other") with { Amount = 1999m });
+        _onPok.Add(OnPok(SoloAllMonthly, "pokhook1-other") with { WebhookUrl = "https://other-env.example.test/hook" });
+        _onPok.Add(OnPok(SoloAllMonthly, "pokname1-other") with { Name = "TattooOS Solo (monthly) " });
+
+        PokProvisionResultResponse result = await Sut().Handle(new ProvisionPokPlansCommand(), default);
+
+        result.Created.Should().Be(24);
+        await _pok.Received(1).CreatePlanAsync(Merchant,
+            Arg.Is<PokPlanSpec>(s => s.Name == SoloAllMonthly.Name && s.Currency == "ALL"), Arg.Any<CancellationToken>());
+        await _pok.DidNotReceiveWithAnyArgs().RotatePlanWebhookSecretAsync(default!, default!, default);
+        (await _db.PokSubscriptionPlans.AnyAsync(p => p.PokPlanId.EndsWith("-other"))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Several_matching_plans_on_POK_reuse_the_oldest_and_warn_with_the_count()
+    {
+        DateTime day = new(2026, 12, 8, 0, 0, 0, DateTimeKind.Utc);
+        _onPok.Add(OnPok(SoloAllMonthly, "pokdup03-newest", day.AddHours(3)));
+        _onPok.Add(OnPok(SoloAllMonthly, "pokdup01-oldest", day.AddHours(1)));
+        _onPok.Add(OnPok(SoloAllMonthly, "pokdup02-middle", day.AddHours(2)));
+        _pok.RotatePlanWebhookSecretAsync(Merchant, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("rotated-secret");
+        ListLogger<ProvisionPokPlansHandler> logger = new();
+
+        PokProvisionResultResponse result = await Sut(logger).Handle(new ProvisionPokPlansCommand(), default);
+
+        result.AlreadyThere.Should().Be(1);
+        (await _db.PokSubscriptionPlans.SingleAsync(p => p.PlanId == PokPlanCatalog.SoloPlanId && p.Currency == "ALL"
+            && p.BillingInterval == BillingInterval.Monthly && !p.IsLaunchOffer)).PokPlanId.Should().Be("pokdup01-oldest");
+        await _pok.Received(1).RotatePlanWebhookSecretAsync(Merchant, "pokdup01-oldest", Arg.Any<CancellationToken>());
+        await _pok.DidNotReceive().RotatePlanWebhookSecretAsync(Merchant, Arg.Is<string>(id => id != "pokdup01-oldest"), Arg.Any<CancellationToken>());
+        string warning = logger.Messages(LogLevel.Warning).Should().ContainSingle().Subject;
+        warning.Should().Contain("3 active POK plans match TattooOS Solo (monthly) ALL").And.Contain("pokdup01…");
+        // Ids appear by their 8-character prefix only.
+        logger.Entries.Should().NotContain(e => e.Message.Contains("pokdup01-oldest") || e.Message.Contains("pokdup02") || e.Message.Contains("pokdup03"));
+    }
+
+    [Fact]
+    public void The_oldest_pick_is_the_same_on_every_run()
+    {
+        DateTime at = new(2026, 12, 8, 9, 0, 0, DateTimeKind.Utc);
+        List<PokPlanInfo> plans =
+        [
+            OnPok(SoloAllMonthly, "pok-b", at),
+            OnPok(SoloAllMonthly, "pok-0", at) with { CreatedAt = null },
+            OnPok(SoloAllMonthly, "pok-a", at),
+        ];
+        HashSet<string> none = [];
+
+        (PokPlanInfo? first, int count) = ProvisionPokPlansHandler.FindReusable(plans, SoloAllMonthly, PokTestSettings.WebhookUrl, none);
+        plans.Reverse();
+        (PokPlanInfo? second, _) = ProvisionPokPlansHandler.FindReusable(plans, SoloAllMonthly, PokTestSettings.WebhookUrl, none);
+
+        count.Should().Be(3);
+        first!.Id.Should().Be("pok-a"); // same time: the lowest id; no time ("pok-0"): last, whatever its id
+        second!.Id.Should().Be("pok-a");
+    }
+
+    [Fact]
+    public async Task A_POK_plan_a_row_already_records_is_not_reused_and_an_archived_one_is_ignored()
+    {
+        // An old, inactive row of ours holds this POK plan (its id is unique in the table).
+        _db.PokSubscriptionPlans.Add(new PokSubscriptionPlan
+        {
+            PlanId = PokPlanCatalog.SoloPlanId,
+            BillingInterval = BillingInterval.Monthly,
+            Currency = "ALL",
+            Amount = 2000m,
+            PokMerchantId = Merchant,
+            PokPlanId = "pokheld1-recorded",
+            WebhookSecretPath = "platform/pok-merchants/x",
+            IsActive = false,
+        });
+        await _db.SaveChangesAsync();
+        _onPok.Add(OnPok(SoloAllMonthly, "pokheld1-recorded"));
+        _onPok.Add(OnPok(SoloAllMonthly, "pokarch1-archived") with { IsActive = false });
+
+        PokProvisionResultResponse result = await Sut().Handle(new ProvisionPokPlansCommand(), default);
+
+        result.Created.Should().Be(24);
+        await _pok.DidNotReceiveWithAnyArgs().RotatePlanWebhookSecretAsync(default!, default!, default);
+        (await _db.PokSubscriptionPlans.CountAsync(p => p.PokPlanId == "pokheld1-recorded")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task When_POKs_plans_cannot_be_listed_nothing_is_created()
+    {
+        _pok.ListActivePlansAsync(Merchant, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ServiceUnavailableException("POK request failed (503)."));
+
+        PokProvisionResultResponse result = await Sut().Handle(new ProvisionPokPlansCommand(), default);
+
+        result.Stopped.Should().BeTrue();
+        result.Failed.Should().Be(1);
+        result.Items[0].Outcome.Should().Be("failed");
+        result.Items[0].Error.Should().Contain("Couldn't read the plans already on POK");
+        result.Items.Skip(1).Where(i => i.Outcome != "retired_kept").Should().OnlyContain(i => i.Outcome == "not_attempted");
+        await _pok.DidNotReceiveWithAnyArgs().CreatePlanAsync(default!, default!, default);
+        (await _db.PokSubscriptionPlans.AnyAsync()).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_reused_plan_whose_new_secret_cannot_be_stored_stops_without_a_row()
+    {
+        _onPok.Add(OnPok(PokPlanCatalog.All[0], "pokdup01-existing"));
+        _pok.RotatePlanWebhookSecretAsync(Merchant, "pokdup01-existing", Arg.Any<CancellationToken>()).Returns("rotated-secret");
+        _secrets.SetSecretAsync(Arg.Any<string>(), Arg.Any<Dictionary<string, string>>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("vault down"));
+
+        PokProvisionResultResponse result = await Sut().Handle(new ProvisionPokPlansCommand(), default);
+
+        result.Stopped.Should().BeTrue();
+        result.Items[0].Outcome.Should().Be("failed");
+        result.Items[0].PokPlanIdPrefix.Should().Be("pokdup01…");
+        result.Items[0].Error.Should().Contain("already exists on POK");
+        await _pok.DidNotReceiveWithAnyArgs().CreatePlanAsync(default!, default!, default);
+        (await _db.PokSubscriptionPlans.AnyAsync()).Should().BeFalse();
     }
 
     [Fact]

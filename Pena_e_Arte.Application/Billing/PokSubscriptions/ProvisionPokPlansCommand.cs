@@ -26,6 +26,12 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// (3 tries); if that keeps failing, the secret is rotated once and saved again; if that fails too, the run stops
 /// and the row is NOT written (a plan without its secret can't verify a single webhook).</item>
 /// <item>Nothing is ever archived: archiving a plan with no subscribers deletes it on POK.</item>
+/// <item>DUP1 (9 Dec 2026): before the first create, the merchant's active plans on POK are listed. A missing plan
+/// that POK already has (same name, amount, currency, frequency, charge limit and webhook URL, and not recorded in any
+/// row) is reused: it gets a new webhook secret (a GET never returns one), stored like a created plan's, and its row.
+/// It counts as "already there". Several such plans: the oldest is reused and a warning names the count. If the list
+/// can't be read, nothing is created (that check is what stops duplicates). Staging's 12 duplicates of 8 Dec came
+/// from creating without asking.</item>
 /// </list>
 /// </summary>
 public record ProvisionPokPlansCommand : IRequest<PokProvisionResultResponse>, IAuditableCommand
@@ -88,6 +94,9 @@ public class ProvisionPokPlansHandler(
 
         List<PokProvisionItemResponse> items = [];
         bool stopped = false;
+        // DUP1: the plans already on POK, read once, before the first create; and which of them a row already holds.
+        IReadOnlyList<PokPlanInfo>? onPok = null;
+        HashSet<string> recorded = new(StringComparer.Ordinal);
         foreach (PokPlanDefinition definition in PokPlanCatalog.All)
         {
             if (stopped)
@@ -103,7 +112,37 @@ public class ProvisionPokPlansHandler(
                 continue;
             }
 
-            (PokProvisionItemResponse item, bool ok) = await ProvisionOneAsync(merchant, definition, ct);
+            if (onPok is null)
+            {
+                try
+                {
+                    onPok = await pok.ListActivePlansAsync(merchant, ct);
+                }
+                catch (ServiceUnavailableException ex)
+                {
+                    // Creating without the list is how duplicates were made: stop instead.
+                    logger.LogError("POK plan provisioning stopped for merchant {MerchantPrefix}: listing its POK plans failed ({ErrorType})",
+                        merchantPrefix, ex.GetType().Name);
+                    items.Add(Item(definition, "failed", null,
+                        "Couldn't read the plans already on POK, so nothing was created (that check stops duplicate plans). "
+                        + "Run Provision again later."));
+                    stopped = true;
+                    continue;
+                }
+
+                List<string> listedIds = onPok.Select(p => p.Id).ToList();
+                recorded.UnionWith(await db.PokSubscriptionPlans
+                    .Where(p => listedIds.Contains(p.PokPlanId))
+                    .Select(p => p.PokPlanId)
+                    .ToListAsync(ct));
+            }
+
+            (PokPlanInfo? reusable, int sameShape) = FindReusable(onPok, definition, settings.WebhookUrl, recorded);
+            (PokProvisionItemResponse item, bool ok) = reusable is null
+                ? await ProvisionOneAsync(merchant, definition, ct)
+                : await ReuseOneAsync(merchant, definition, reusable, sameShape, ct);
+            if (ok && reusable is not null)
+                recorded.Add(reusable.Id);
             items.Add(item);
             stopped = !ok;
         }
@@ -176,6 +215,54 @@ public class ProvisionPokPlansHandler(
                 + "subscribers and can be deleted in the POK dashboard."), false);
         }
 
+        await RecordAsync(merchant, definition, created.PokPlanId, secretPath, ct);
+        return (Item(definition, "created", pokPrefix, null), true);
+    }
+
+    /// <summary>DUP1: records a plan POK already has instead of creating another. Its webhook secret can't be read (a GET
+    /// never returns one), so a new one is issued and stored first; nothing here verifies with the old one, since no row
+    /// held the plan. Reported as "already_there".</summary>
+    private async Task<(PokProvisionItemResponse Item, bool Ok)> ReuseOneAsync(
+        string merchant, PokPlanDefinition definition, PokPlanInfo plan, int sameShape, CancellationToken ct)
+    {
+        string pokPrefix = PokIds.Prefix(plan.Id);
+        if (sameShape > 1)
+            logger.LogWarning(
+                "POK plan provisioning: {Count} active POK plans match {PlanName} {Currency}; reusing the oldest, {PokPlanPrefix}",
+                sameShape, definition.Name, definition.Currency, pokPrefix);
+        else
+            logger.LogInformation("POK plan provisioning: {PlanName} {Currency} already exists on POK as {PokPlanPrefix}; reusing it",
+                definition.Name, definition.Currency, pokPrefix);
+
+        string secretPath = $"{settings.SecretsPathPrefix}/{merchant}/plans/{plan.Id}";
+        bool saved = false;
+        try
+        {
+            string secret = await pok.RotatePlanWebhookSecretAsync(merchant, plan.Id, ct);
+            saved = await SaveSecretAsync(secretPath, secret, ct);
+        }
+        catch (ServiceUnavailableException ex)
+        {
+            logger.LogError("POK plan provisioning: rotating the secret of plan {PokPlanPrefix} failed ({ErrorType})",
+                pokPrefix, ex.GetType().Name);
+        }
+
+        if (!saved)
+        {
+            logger.LogError(
+                "POK plan provisioning stopped: plan {PokPlanPrefix} exists on POK but a new webhook secret for it could not be stored",
+                pokPrefix);
+            return (Item(definition, "failed", pokPrefix,
+                "This plan already exists on POK, but a new webhook secret for it couldn't be stored, so it wasn't "
+                + "recorded here. Fix the secrets store and run Provision again: it reuses the same plan."), false);
+        }
+
+        await RecordAsync(merchant, definition, plan.Id, secretPath, ct);
+        return (Item(definition, "already_there", pokPrefix, null), true);
+    }
+
+    private async Task RecordAsync(string merchant, PokPlanDefinition definition, string pokPlanId, string secretPath, CancellationToken ct)
+    {
         db.PokSubscriptionPlans.Add(new PokSubscriptionPlan
         {
             PlanId = definition.PlanId,
@@ -186,14 +273,38 @@ public class ProvisionPokPlansHandler(
             IsFounding = definition.IsFounding,
             IsLaunchOffer = definition.IsLaunchOffer,
             PokMerchantId = merchant,
-            PokPlanId = created.PokPlanId,
+            PokPlanId = pokPlanId,
             WebhookSecretPath = secretPath,
             IsActive = true,
             CreatedAt = clock.GetUtcNow().UtcDateTime
         });
         // One save per plan: a later failure keeps every plan already recorded, so a re-run skips them.
         await db.SaveChangesAsync(ct);
-        return (Item(definition, "created", pokPrefix, null), true);
+    }
+
+    /// <summary>
+    /// DUP1: the POK plan to reuse for <paramref name="definition"/>, and how many qualified. A plan qualifies when it is
+    /// active, no row records it, and it is exactly what provisioning would create: the same name (exact), amount,
+    /// currency, frequency, charge limit and webhook URL. The name alone is not enough: an ALL plan and its EUR twin share
+    /// a name, and a plan whose webhooks go to another environment's URL is that environment's. Several qualify: the
+    /// oldest (then the lowest id), so every run picks the same one.
+    /// </summary>
+    public static (PokPlanInfo? Plan, int Count) FindReusable(
+        IReadOnlyList<PokPlanInfo> onPok, PokPlanDefinition definition, string webhookUrl, IReadOnlySet<string> recorded)
+    {
+        List<PokPlanInfo> candidates = onPok
+            .Where(p => p.IsActive
+                && !recorded.Contains(p.Id)
+                && string.Equals(p.Name, definition.Name, StringComparison.Ordinal)
+                && p.Amount == definition.Amount
+                && string.Equals(p.Currency, definition.Currency, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(p.Frequency, definition.Frequency, StringComparison.OrdinalIgnoreCase)
+                && p.TotalCycles == definition.TotalCycles
+                && string.Equals(p.WebhookUrl, webhookUrl, StringComparison.Ordinal))
+            .OrderBy(p => p.CreatedAt ?? DateTime.MaxValue)
+            .ThenBy(p => p.Id, StringComparer.Ordinal)
+            .ToList();
+        return (candidates.FirstOrDefault(), candidates.Count);
     }
 
     private async Task<bool> SaveSecretAsync(string path, string secret, CancellationToken ct)

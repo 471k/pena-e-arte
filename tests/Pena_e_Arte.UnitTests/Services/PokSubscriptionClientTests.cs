@@ -218,6 +218,45 @@ public class PokSubscriptionClientTests
         handler.Requests.Last().Query.Should().Contain("dateFrom=2026-12-01T00%3A00%3A00.0000000Z");
     }
 
+    // DUP1: provisioning lists the merchant's active plans before it creates one.
+    [Fact]
+    public async Task ListActivePlans_reads_every_page_of_active_plans_with_their_frozen_terms()
+    {
+        Handler handler = new(req =>
+        {
+            if (req.RequestUri!.AbsolutePath == "/auth/sdk/login")
+                return Json(Login);
+            return req.RequestUri.Query.Contains("page=1&")
+                ? Json("""{"data":{"subscriptionPlans":[{"id":"plan-1","name":"TattooOS Solo (monthly)","amount":2000,"currencyCode":"ALL","frequency":"monthly","totalCycles":null,"isActive":true,"hasSubscriptions":false,"webhookUrl":"https://api.example/hook","createdAt":"2026-12-08T10:00:00.000Z"}],"countData":{"recordCount":2,"pageCount":2}}}""")
+                : Json("""{"data":{"subscriptionPlans":[{"id":"plan-2","name":"TattooOS Solo (yearly)","amount":"220.50","currencyCode":"EUR","frequency":"annually","totalCycles":12,"isActive":true,"hasSubscriptions":true,"webhookUrl":null,"createdAt":"2026-12-08T11:00:00.000Z"}],"countData":{"recordCount":2,"pageCount":2}}}""");
+        });
+
+        IReadOnlyList<PokPlanInfo> plans = await Sut(handler).ListActivePlansAsync(MerchantId, default);
+
+        plans.Should().Equal(
+            new PokPlanInfo("plan-1", "TattooOS Solo (monthly)", 2000m, "ALL", "monthly", null, true, false,
+                "https://api.example/hook", new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Utc)),
+            new PokPlanInfo("plan-2", "TattooOS Solo (yearly)", 220.50m, "EUR", "annually", 12, true, true,
+                null, new DateTime(2026, 12, 8, 11, 0, 0, DateTimeKind.Utc)));
+        List<Captured> lists = handler.Requests.Where(r => r.Path == "/merchants/m-1/subscription-plans").ToList();
+        lists.Should().HaveCount(2);
+        lists.Should().OnlyContain(r => r.Method == HttpMethod.Get && r.Query.Contains("isActive=true") && r.Query.Contains("pageSize=100"));
+        lists[1].Query.Should().Contain("page=2&");
+    }
+
+    [Fact]
+    public async Task ListActivePlans_with_no_plans_is_one_request_and_an_empty_list()
+    {
+        Handler handler = new(req => req.RequestUri!.AbsolutePath == "/auth/sdk/login"
+            ? Json(Login)
+            : Json("""{"data":{"subscriptionPlans":[],"countData":{"recordCount":0,"pageCount":0}}}"""));
+
+        IReadOnlyList<PokPlanInfo> plans = await Sut(handler).ListActivePlansAsync(MerchantId, default);
+
+        plans.Should().BeEmpty();
+        handler.Requests.Count(r => r.Path == "/merchants/m-1/subscription-plans").Should().Be(1);
+    }
+
     private static HttpResponseMessage Json(string json) => Status(HttpStatusCode.OK, json);
 
     private static HttpResponseMessage Status(HttpStatusCode status, string body) =>

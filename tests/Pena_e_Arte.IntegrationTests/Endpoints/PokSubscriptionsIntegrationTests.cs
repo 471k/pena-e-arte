@@ -84,6 +84,8 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
             .Returns(new PokDunningPolicy("TattooOS default", [1, 3, 7], "unpaid", true));
         _pok.CreatePlanAsync(_merchant, Arg.Any<PokPlanSpec>(), Arg.Any<CancellationToken>())
             .Returns(_ => new PokCreatedPlan($"pokplan-{Guid.NewGuid():N}", "secret"));
+        // DUP1: provisioning lists POK's plans first; this POK has none yet.
+        _pok.ListActivePlansAsync(_merchant, Arg.Any<CancellationToken>()).Returns((IReadOnlyList<PokPlanInfo>)Array.Empty<PokPlanInfo>());
         await EnsureCorePlansAsync();
         using IHost host = await BuildHost();
         using HttpClient client = host.GetTestServer().CreateClient();

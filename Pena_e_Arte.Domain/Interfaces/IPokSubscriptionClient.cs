@@ -19,6 +19,19 @@ public sealed record PokPlanSpec(
 /// store it in the secrets store at once and never log it.</summary>
 public sealed record PokCreatedPlan(string PokPlanId, string WebhookSecret);
 
+/// <summary>A plan as POK lists it (DUP1). Carries no webhook secret: a GET never returns one.</summary>
+public sealed record PokPlanInfo(
+    string Id,
+    string Name,
+    decimal Amount,
+    string Currency,
+    string Frequency,
+    int? TotalCycles,
+    bool IsActive,
+    bool HasSubscriptions,
+    string? WebhookUrl,
+    DateTime? CreatedAt);
+
 public sealed record PokDunningPolicy(
     string Name,
     IReadOnlyList<int> RetryIntervalsDays,
@@ -107,6 +120,10 @@ public interface IPokSubscriptionClient
     string Environment { get; }
 
     Task<PokCreatedPlan> CreatePlanAsync(string merchantId, PokPlanSpec spec, CancellationToken ct);
+
+    /// <summary>Every active plan of the merchant, all pages read (DUP1: provisioning asks before it creates, so a plan
+    /// that already exists on POK is reused rather than created twice).</summary>
+    Task<IReadOnlyList<PokPlanInfo>> ListActivePlansAsync(string merchantId, CancellationToken ct);
 
     /// <summary>Stops new subscriptions on the plan; existing ones keep renewing. POK deletes a plan that
     /// never had a subscription instead.</summary>
