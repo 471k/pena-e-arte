@@ -244,6 +244,9 @@ public static class InfrastructureServiceExtensions
         services.AddLaunchOffer(configuration);
         // W1 S4d: the first-month refund, off unless Billing:FirstMonthRefund:Enabled (after Terms L12, Phi's go).
         services.AddFirstMonthRefund(configuration);
+        // S4-auto: an upgrade on the saved card, off unless PokSubscriptions:SavedCardPlanChangeEnabled (Phi's go).
+        services.AddSingleton<Application.Billing.PokSubscriptions.ISavedCardPlanChange, SavedCardPlanChange>();
+        services.AddScoped<Application.Billing.PokSubscriptions.PokSavedCardUpgrade>();
         services.AddScoped<IStripeBillingService, StripeBillingService>();
         services.AddScoped<IStripeDiscountService, StripeDiscountService>();
         services.AddScoped<IReferralRewardService, ReferralRewardService>();

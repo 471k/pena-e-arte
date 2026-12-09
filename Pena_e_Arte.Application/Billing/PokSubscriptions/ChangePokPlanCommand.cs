@@ -27,7 +27,10 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// and Billing offers the new plan to confirm with a card (POK can't charge a saved card for a new plan: a benchmark
 /// gap, flagged).</item>
 /// </list>
-/// Audited (money): the action says which; metadata = kind, new price and refund only.
+/// <para>S4-auto: while <see cref="ISavedCardPlanChange"/> is on, an upgrade goes through
+/// <see cref="PokSavedCardUpgrade"/> instead (the saved card is charged when the owner confirmed that wording; POK's
+/// checkout page otherwise or on failure). Off, the default: exactly the upgrade described above.</para>
+/// Audited (money): the action says which; metadata = kind, new price and refund only (plus the saved-card result).
 /// </summary>
 public record ChangePokPlanCommand(Guid StudioId, ChangePokPlanRequest Request)
     : IRequest<PokPlanChangeResponse>, IAuditableCommand
@@ -38,6 +41,10 @@ public record ChangePokPlanCommand(Guid StudioId, ChangePokPlanRequest Request)
     public string AuditTargetType => AuditTargetTypes.Subscription;
     public Guid AuditTargetId => StudioId;
     public Guid? AuditStudioId => StudioId;
+
+    /// <summary>S4-auto: "charged" or "failed" when the saved card was asked for, set by the handler for the audit
+    /// metadata (AuditLogBehavior reads it after the handler ran); null otherwise.</summary>
+    public string? SavedCardResult { get; set; }
 }
 
 public class ChangePokPlanValidator : AbstractValidator<ChangePokPlanCommand>
@@ -63,7 +70,9 @@ public class ChangePokPlanHandler(
     ILaunchOffer launchOffer,
     PokCancellation cancellation,
     TimeProvider clock,
-    ILogger<ChangePokPlanHandler> logger)
+    ILogger<ChangePokPlanHandler> logger,
+    ISavedCardPlanChange savedCard,
+    PokSavedCardUpgrade savedCardUpgrade)
     : IRequestHandler<ChangePokPlanCommand, PokPlanChangeResponse>
 {
     public const string Source = "OwnerPlanChange";
@@ -79,9 +88,15 @@ public class ChangePokPlanHandler(
         if (!PokPlanChanges.Matches(quote, command.Request))
             throw new ConflictException(PokPlanChanges.QuoteChanged);
 
-        return quote.Kind == PokPlanChangeKind.Downgrade
-            ? await ScheduleDowngradeAsync(target, command.Request.PlanId, interval, ct)
-            : await StartUpgradeAsync(target, quote, now, ct);
+        if (quote.Kind == PokPlanChangeKind.Downgrade)
+            return await ScheduleDowngradeAsync(target, command.Request.PlanId, interval, ct);
+        if (!savedCard.Enabled)
+            return await StartUpgradeAsync(target, quote, now, ct);
+
+        // S4-auto: the same checks again under the studio's lock, then the saved card or POK's page.
+        PokPlanChangeResponse response = await savedCardUpgrade.StartAsync(command.StudioId, command.Request, currentUser.UserId, ct);
+        command.SavedCardResult = response.SavedCard;
+        return response;
     }
 
     private async Task<PokPlanChangeResponse> ScheduleDowngradeAsync(

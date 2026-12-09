@@ -70,6 +70,19 @@ public static class PokBillingEmails
         "before we contact you.",
         BillingUrl, "Open Billing");
 
+    /// <summary>S4-auto: an upgrade was charged to the saved card. No POK page was shown, so this is the owner's record
+    /// of the charge: the plan, the amount and the day.</summary>
+    public static string SavedCardChargedSubject(string newPlan) => $"Your plan is now {newPlan}";
+
+    /// <param name="chargedOn">The day of the charge, already a date in the studio's time zone (<see cref="FormatDateIn"/>).</param>
+    public static string SavedCardChargedBody(string studioName, string newPlan, string amount, string chargedOn) => Wrap(
+        $"Your plan is now {Encode(newPlan)}",
+        studioName,
+        $"You changed your plan on the Billing page. On {Encode(chargedOn)} we charged {Encode(amount)} to the card " +
+        $"saved for your previous plan, and {Encode(newPlan)} started at once. Your previous plan has stopped. If a " +
+        "refund is owed for its unused part, a separate email says how much.",
+        BillingUrl, "Open Billing");
+
     /// <summary>W1 S4c (S4-4): "Studio (monthly)", the plan a scheduled change moves to.</summary>
     public static string PlanLabel(string planName, BillingInterval interval) =>
         $"{planName} ({(interval == BillingInterval.Yearly ? "yearly" : "monthly")})";
