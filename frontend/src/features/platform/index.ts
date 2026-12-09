@@ -3,6 +3,7 @@ export { AdminStudioDetailPage }   from "./components/AdminStudioDetailPage";
 export { PlanManagementPage }       from "./components/PlanManagementPage";
 export { PlanEditPage }             from "./components/PlanEditPage";
 export { SubscriptionOversightPage } from "./components/SubscriptionOversightPage";
+export { LaunchOfferStepUpsPage }   from "./components/LaunchOfferStepUpsPage";
 export { PlatformReferralPage }     from "./components/PlatformReferralPage";
 export { IndustryReportsPage }      from "./components/IndustryReportsPage";
 export { AdminDashboardPage }      from "./components/AdminDashboardPage";
