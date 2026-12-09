@@ -34,7 +34,7 @@ async function signInAsOwner(page: Page, opts: { width: number; studioName?: str
       id: "sub-1", studioId: STUDIO_ID, planId: null, billingInterval: "Monthly", pendingPlanId: null,
       pendingBillingInterval: null, status: opts.subscription, trialExpiresAt: null,
       currentPeriodEnd: new Date().toISOString(), gracePeriodEnd: new Date().toISOString(),
-      stripeSubscriptionId: null, cancelAtPeriodEnd: false,
+      cancelAtPeriodEnd: false,
     })));
   }
   await loginAs(page, OWNER_TOKEN, "owner@tinta-alma.com", /^(?!.*\/login).+/);

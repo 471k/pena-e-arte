@@ -27,7 +27,10 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// and Billing offers the new plan to confirm with a card (POK can't charge a saved card for a new plan: a benchmark
 /// gap, flagged).</item>
 /// </list>
-/// Audited (money): the action says which; metadata = kind, new price and refund only.
+/// <para>S4-auto: while <see cref="ISavedCardPlanChange"/> is on, an upgrade goes through
+/// <see cref="PokSavedCardUpgrade"/> instead (the saved card is charged when the owner confirmed that wording; POK's
+/// checkout page otherwise or on failure). Off, the default: exactly the upgrade described above.</para>
+/// Audited (money): the action says which; metadata = kind, new price and refund only (plus the saved-card result).
 /// </summary>
 public record ChangePokPlanCommand(Guid StudioId, ChangePokPlanRequest Request)
     : IRequest<PokPlanChangeResponse>, IAuditableCommand
@@ -38,6 +41,10 @@ public record ChangePokPlanCommand(Guid StudioId, ChangePokPlanRequest Request)
     public string AuditTargetType => AuditTargetTypes.Subscription;
     public Guid AuditTargetId => StudioId;
     public Guid? AuditStudioId => StudioId;
+
+    /// <summary>S4-auto: "charged" or "failed" when the saved card was asked for, set by the handler for the audit
+    /// metadata (AuditLogBehavior reads it after the handler ran); null otherwise.</summary>
+    public string? SavedCardResult { get; set; }
 }
 
 public class ChangePokPlanValidator : AbstractValidator<ChangePokPlanCommand>
@@ -63,7 +70,9 @@ public class ChangePokPlanHandler(
     ILaunchOffer launchOffer,
     PokCancellation cancellation,
     TimeProvider clock,
-    ILogger<ChangePokPlanHandler> logger)
+    ILogger<ChangePokPlanHandler> logger,
+    ISavedCardPlanChange savedCard,
+    PokSavedCardUpgrade savedCardUpgrade)
     : IRequestHandler<ChangePokPlanCommand, PokPlanChangeResponse>
 {
     public const string Source = "OwnerPlanChange";
@@ -79,17 +88,71 @@ public class ChangePokPlanHandler(
         if (!PokPlanChanges.Matches(quote, command.Request))
             throw new ConflictException(PokPlanChanges.QuoteChanged);
 
-        return quote.Kind == PokPlanChangeKind.Downgrade
-            ? await ScheduleDowngradeAsync(target, command.Request.PlanId, interval, ct)
-            : await StartUpgradeAsync(target, quote, now, ct);
+        if (quote.Kind == PokPlanChangeKind.Downgrade)
+        {
+            // S4-auto: only when the switch is on AND the owner confirmed the saved-card wording of the quote.
+            bool automatic = command.Request.SavedCardCharge == true
+                && PokPeriodEndCharger.Applies(savedCard.Enabled, target.Billed.Merchant, quote.PlanRow);
+            PokPlanChangeResponse scheduled = await ScheduleDowngradeAsync(
+                target, command.Request.PlanId, interval, ct, automatic ? quote.PlanRow : null);
+            if (automatic)
+                command.SavedCardResult = PokSavedCardUpgrade.ScheduledForPeriodEnd;
+            return scheduled;
+        }
+        if (!savedCard.Enabled)
+            return await StartUpgradeAsync(target, quote, now, ct);
+
+        // S4-auto: the same checks again under the studio's lock, then the saved card or POK's page.
+        PokPlanChangeResponse response = await savedCardUpgrade.StartAsync(command.StudioId, command.Request, currentUser.UserId, ct);
+        command.SavedCardResult = response.SavedCard;
+        return response;
     }
 
+    /// <param name="chargeAtPeriodEnd">S4-auto: the POK plan row the saved card pays at the period end; null (always,
+    /// while the switch is off) = the downgrade exactly as before.</param>
     private async Task<PokPlanChangeResponse> ScheduleDowngradeAsync(
-        PokPlanChangeTarget target, Guid planId, BillingInterval interval, CancellationToken ct)
+        PokPlanChangeTarget target, Guid planId, BillingInterval interval, CancellationToken ct,
+        PokSubscriptionPlan? chargeAtPeriodEnd = null)
     {
-        await cancellation.CancelAsync(target.Billed, atPeriodEnd: true, Source, ct, new PokScheduledChange(planId, interval));
+        PokChargeNotice? notice = chargeAtPeriodEnd is null
+            ? null
+            : new PokChargeNotice(PokPeriodEndChargeKind.Downgrade, chargeAtPeriodEnd.Amount, chargeAtPeriodEnd.Currency, true);
+        await cancellation.CancelAsync(target.Billed, atPeriodEnd: true, Source, ct, new PokScheduledChange(planId, interval, notice));
         Subscription after = await db.Subscriptions.AsNoTracking()
             .FirstAsync(s => s.StudioId == target.Billed.Subscription.StudioId, ct);
+        if (chargeAtPeriodEnd is not null && after.CancelAtPeriodEnd && after.PendingPlanId == planId
+            && after.PokSubscriptionId == target.Billed.PokSubscriptionId)
+        {
+            // What the owner confirmed (the plan row and its price) and whose saved card pays: this studio's own
+            // current subscription, from its row. One scheduled charge per studio.
+            DateTime now = clock.GetUtcNow().UtcDateTime;
+            List<PokPeriodEndCharge> earlier = await db.PokPeriodEndCharges
+                .Where(c => c.StudioId == after.StudioId && c.Status == PokPeriodEndChargeStatus.Scheduled).ToListAsync(ct);
+            foreach (PokPeriodEndCharge old in earlier)
+            {
+                old.Status = PokPeriodEndChargeStatus.Superseded;
+                old.Outcome = "Rescheduled";
+                old.ClosedAt = now;
+            }
+
+            db.PokPeriodEndCharges.Add(new PokPeriodEndCharge
+            {
+                SubscriptionId = after.Id,
+                StudioId = after.StudioId,
+                Kind = PokPeriodEndChargeKind.Downgrade,
+                PokMerchantId = target.Billed.Merchant,
+                SourcePokSubscriptionId = target.Billed.PokSubscriptionId,
+                PokSubscriptionPlanId = chargeAtPeriodEnd.Id,
+                Amount = chargeAtPeriodEnd.Amount,
+                Currency = chargeAtPeriodEnd.Currency,
+                DueAt = after.CurrentPeriodEnd,
+                RequestedByUserId = currentUser.UserId,
+                CreatedAt = now,
+            });
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("POK downgrade of studio {StudioId}: the saved card is charged at the period end {DueAt:o}", after.StudioId, after.CurrentPeriodEnd);
+        }
+
         logger.LogInformation("POK downgrade scheduled for studio {StudioId}, subscription {SubscriptionId}: pending plan {PlanId} ({Interval}) from the period end",
             after.StudioId, after.Id, planId, interval);
         return new PokPlanChangeResponse(nameof(PokPlanChangeKind.Downgrade), null, CreateSubscriptionHandler.Map(after));

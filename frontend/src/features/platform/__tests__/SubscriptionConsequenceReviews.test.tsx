@@ -30,15 +30,23 @@ const CANCEL_URL = "http://localhost/api/v1/platform/subscriptions/:studioId/can
 const TRIAL_URL  = "http://localhost/api/v1/platform/subscriptions/:studioId/trial";
 const FAILED_URL = "http://localhost/api/v1/platform/refunds/failed";
 
+// A yearly card plan billed through POK, with a charge to refund against (W9: before, a Stripe yearly plan).
 const YEARLY: AdminCancellationQuoteResponse = {
-  status: "Active", planName: "Pro", billingInterval: "Yearly", billedThroughStripe: true, refundApplies: true,
+  status: "Active", planName: "Pro", billingInterval: "Yearly", refundApplies: true,
   currency: "eur", formulaRefund: 553, fullRefund: 790, monthsUsed: 3, amountPaid: 790, invoiceId: "inv-1",
-  provider: "Stripe",
+  provider: "Pok",
+};
+
+// A plan that isn't billed by card through POK (cash, transfer, Free, a trial): nothing to refund, under any rule.
+const NOT_CARD_BILLED: AdminCancellationQuoteResponse = {
+  status: "Active", planName: "Pro", billingInterval: "Monthly", refundApplies: false,
+  currency: "eur", formulaRefund: 0, fullRefund: 0, monthsUsed: null, amountPaid: null, invoiceId: null,
+  provider: "None",
 };
 
 // W1 S4a: a monthly plan billed by card through POK.
 const POK_MONTHLY: AdminCancellationQuoteResponse = {
-  status: "Active", planName: "Solo", billingInterval: "Monthly", billedThroughStripe: false, refundApplies: false,
+  status: "Active", planName: "Solo", billingInterval: "Monthly", refundApplies: false,
   currency: "all", formulaRefund: 0, fullRefund: 0, monthsUsed: null, amountPaid: null, invoiceId: null, provider: "Pok",
 };
 
@@ -96,13 +104,26 @@ describe("CancelSubscriptionReview", () => {
   it("states who, what happens and what can't be undone, in the refund's currency", async () => {
     const { review } = renderCancel();
 
-    expect(await within(review()).findByText(/the pro \(yearly, now active\) is cancelled immediately/i)).toBeInTheDocument();
+    expect(await within(review()).findByText(/the pro \(yearly, now active\) is cancelled on pok immediately/i)).toBeInTheDocument();
     expect(within(review()).getByText(/for ink soul/i)).toBeInTheDocument();
-    expect(within(review()).getByText(/loses access straight away/i)).toBeInTheDocument();
-    expect(within(review()).getByText(/its stripe subscription is cancelled too/i)).toBeInTheDocument();
-    expect(within(review()).getByText(/a refund can't be recalled once it's sent to stripe/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/moves to the free plan straight away/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/the cancellation can't be reversed/i)).toBeInTheDocument();
     expect(within(review()).getByRole("radio", { name: /use the formula: €553/i })).toBeChecked();
     expect(within(review()).getByRole("radio", { name: /full refund: €790/i })).toBeInTheDocument();
+  });
+
+  // W9: no Stripe subscription to cancel and no refund to a card; the review never says either.
+  it("a plan not billed by card through POK: the studio loses access, nothing is refunded, and no rule is offered", async () => {
+    quote = NOT_CARD_BILLED;
+    const { review } = renderCancel();
+
+    expect(await within(review()).findByText(/the pro \(monthly, now active\) is cancelled immediately/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/loses access straight away/i)).toBeInTheDocument();
+    expect(within(review()).getByText("No refund: only a card plan paid through POK has one.")).toBeInTheDocument();
+    expect(within(review()).queryByRole("radio")).not.toBeInTheDocument();
+    expect(within(review()).queryByText(/stripe/i)).not.toBeInTheDocument();
+    expect(within(review()).queryByText(/can't be recalled/i)).not.toBeInTheDocument();
+    expect(within(review()).queryByText(/within 14 days/i)).not.toBeInTheDocument();
   });
 
   it("an override needs a reason, and the cancel sends back the amount for the rule chosen", async () => {
@@ -161,15 +182,6 @@ describe("CancelSubscriptionReview", () => {
     expect(within(review()).getByRole("button", { name: /^cancel subscription$/i })).toBeDisabled();
   });
 
-  it("with nothing to refund, offers no refund rule and says why there is no refund", async () => {
-    quote = { ...YEARLY, billingInterval: "Monthly", refundApplies: false, formulaRefund: 0, fullRefund: 0, invoiceId: null, amountPaid: null, monthsUsed: null };
-    const { review } = renderCancel();
-
-    expect(await within(review()).findByText(/no refund: only a yearly plan paid through stripe has one/i)).toBeInTheDocument();
-    expect(within(review()).queryByRole("radio")).not.toBeInTheDocument();
-    expect(within(review()).queryByText(/can't be recalled/i)).not.toBeInTheDocument();
-  });
-
   it("a POK card plan: cancelled now on POK, moved to Free, and POK refunds nothing (W1 S4a)", async () => {
     quote = POK_MONTHLY;
     const { review } = renderCancel();
@@ -181,7 +193,7 @@ describe("CancelSubscriptionReview", () => {
     expect(within(review()).queryByRole("radio")).not.toBeInTheDocument();
   });
 
-  it("a POK yearly plan: the formula refund is owed by bank transfer, never 'sent to Stripe' (W1 S4b)", async () => {
+  it("a POK yearly plan: the formula refund is owed by bank transfer, never sent to a card (W1 S4b)", async () => {
     quote = POK_YEARLY;
     const { review } = renderCancel();
 
@@ -237,7 +249,8 @@ describe("ExtendTrialReview", () => {
     const review = renderExtend("Trialing", "2026-11-25T09:00:00Z");
 
     expect(within(review()).getByText(/the trial ends 2 dec 2026, 09:00 utc instead of 25 nov 2026, 09:00 utc\./i)).toBeInTheDocument();
-    expect(within(review()).getByText(/grace period .* ends 7 days later, 9 dec 2026, 09:00 utc/i)).toBeInTheDocument();
+    expect(within(review()).getByText("If the trial ends without a paid plan, the studio moves to the Free plan.")).toBeInTheDocument();
+    expect(within(review()).queryByText(/grace period/i)).not.toBeInTheDocument();
   });
 
   it("an ended trial is counted from now and gives the studio access again", () => {

@@ -15,7 +15,11 @@ import {
   useGetPaymentCapabilitiesQuery,
   usePayWithSavedCardMutation,
 } from "@/features/payments/paymentsApi";
-import { CardUnavailableReasons, type PayWithSavedCardSetupResponse } from "@/features/payments/payment.types";
+import {
+  CardUnavailableReasons,
+  type PayWithSavedCardDeviceDataCollection,
+  type PayWithSavedCardSetupResponse,
+} from "@/features/payments/payment.types";
 import { describeCardPaymentError } from "@/features/payments/cardPaymentError";
 import { useGetSavedPaymentMethodsQuery } from "@/features/saved-payment-methods/savedPaymentMethodsApi";
 import type { SavedPaymentMethodResponse } from "@/features/saved-payment-methods/savedPaymentMethod.types";
@@ -278,7 +282,27 @@ function SavedCardOption({
   );
 }
 
-// usePOK (POK SDK 2.0.1) loads its order once, on mount, and payByCardToken sends that order's
+/** A saved-card setup with everything POK's verification step needs. Since SDK 2.1.2 the device data is
+ * required too: payByCardToken rejects a payload without it, so a setup that lacks it never reaches the SDK. */
+type ReadySavedCardSetup = PayWithSavedCardSetupResponse & {
+  orderId: string;
+  cardTokenId: string;
+  payerAuthSetupReferenceId: string;
+  deviceDataCollection: PayWithSavedCardDeviceDataCollection;
+};
+
+function asReadySetup(setup: PayWithSavedCardSetupResponse | null): ReadySavedCardSetup | null {
+  if (!setup?.orderId || !setup.cardTokenId || !setup.payerAuthSetupReferenceId || !setup.deviceDataCollection) return null;
+  return {
+    ...setup,
+    orderId: setup.orderId,
+    cardTokenId: setup.cardTokenId,
+    payerAuthSetupReferenceId: setup.payerAuthSetupReferenceId,
+    deviceDataCollection: setup.deviceDataCollection,
+  };
+}
+
+// usePOK (POK SDK 2.1.2) loads its order once, on mount, and payByCardToken sends that order's
 // amount and currency to POK's check-3ds-enrollment. Mounted with an empty order id it never
 // loads the real order and POK answers 400, so this component only mounts once the setup (and its
 // order id) exists, and starts the 3DS flow only after the order has loaded.
@@ -288,7 +312,7 @@ function SavedCardVerification({
   onSuccess,
   onError,
 }: {
-  setup: PayWithSavedCardSetupResponse & { orderId: string; cardTokenId: string; payerAuthSetupReferenceId: string };
+  setup: ReadySavedCardSetup;
   pokEnvironment: "staging" | "production";
   onSuccess: () => void;
   onError: (err: PaymentErrorResponse) => void;
@@ -303,7 +327,7 @@ function SavedCardVerification({
     payByCardToken({
       creditDebitCard: { id: setup.cardTokenId },
       payerAuthSetupReferenceId: setup.payerAuthSetupReferenceId,
-      deviceDataCollection: setup.deviceDataCollection ?? undefined,
+      deviceDataCollection: setup.deviceDataCollection,
     });
   }, [order, payByCardToken, setup]);
 
@@ -372,16 +396,14 @@ function SavedCardTab({
       onSuccess("card");
       return;
     }
-    if (!result.data.payerAuthSetupReferenceId || !result.data.cardTokenId || !result.data.orderId) {
+    if (!asReadySetup(result.data)) {
       onError("Could not start the payment verification step. Please try again.");
       return;
     }
     setSetup(result.data);
   }
 
-  const readySetup = setup?.orderId && setup.cardTokenId && setup.payerAuthSetupReferenceId
-    ? { ...setup, orderId: setup.orderId, cardTokenId: setup.cardTokenId, payerAuthSetupReferenceId: setup.payerAuthSetupReferenceId }
-    : null;
+  const readySetup = asReadySetup(setup);
 
   if (isLoadingMethods) {
     return (

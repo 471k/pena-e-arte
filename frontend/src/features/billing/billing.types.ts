@@ -1,9 +1,8 @@
-// The admin's shape of a plan price (GET /platform/plans), with its Stripe price id for the plan editor.
+// The admin's shape of a plan price (GET /platform/plans).
 export interface PlanPriceResponse {
   id:            string;
   interval:      "Monthly" | "Yearly";
   price:         number;
-  stripePriceId: string | null;
   isActive:      boolean;
 }
 
@@ -18,10 +17,10 @@ export interface SubscriptionResponse {
   trialExpiresAt:         string | null;
   currentPeriodEnd:       string;
   gracePeriodEnd:         string;
-  stripeSubscriptionId:   string | null;
   cancelAtPeriodEnd:      boolean;
-  // W1 S2: who runs card checkout. In "Pok" mode: the currency the studio pays in by card (null = its currency
-  // isn't ALL or EUR) and its POK subscription state (null = none, "pending" = started but not active yet).
+  // W1 S2: who runs card checkout: "Pok", or "None" where paid plans can't be bought (W9). The currency the studio
+  // pays in by card (null = its currency isn't ALL or EUR) and its POK subscription state (null = none, "pending" =
+  // started but not active yet).
   billingProvider:        BillingProvider;
   pokCurrency:            PokCurrency | null;
   pokSubscriptionState:   PokSubscriptionState | null;
@@ -38,13 +37,28 @@ export interface SubscriptionResponse {
   /** W1 S4b: a refund owed by bank transfer after a card plan was cancelled (upper-case currency); null when none. */
   refundOwedAmount?:      number | null;
   refundOwedCurrency?:    string | null;
+  /**
+   * S4-auto: a new plan paid with the saved card at the period end ("downgrade", or the S5b "step_up"), its amount
+   * (upper-case currency) and when (UTC ISO). Null when none is scheduled or the server's switch is off.
+   */
+  pokScheduledChargeKind?:      "downgrade" | "step_up" | null;
+  pokScheduledChargeAmount?:    number | null;
+  pokScheduledChargeCurrency?:  string | null;
+  pokScheduledChargeAt?:        string | null;
+  /** S4-auto: the owner can still stop that charge. */
+  pokScheduledChargeStoppable?: boolean;
+  /** S5b: after the launch offer, the standard price this studio moves to and the earliest renewal it applies to. */
+  launchOfferStepUpAmount?:     number | null;
+  launchOfferStepUpCurrency?:   string | null;
+  launchOfferStepUpFrom?:       string | null;
 }
 
 // W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on
 // POK, the plan runs to the end of the paid period, then Free.
 export type PokSubscriptionState = "pending" | "active" | "past_due" | "cancelling";
 
-export type BillingProvider = "Stripe" | "Pok";
+// W9 (9 Dec 2026): Stripe billing was removed. "None" = this environment has no paid checkout (staging, local).
+export type BillingProvider = "Pok" | "None";
 export type PokCurrency = "ALL" | "EUR";
 
 // The admin's shape of a plan (GET /platform/plans): retired plans included, with the platform-wide
@@ -79,8 +93,8 @@ export interface PlanResponse {
   currency:                 string;
 }
 
-// An owner's plan price (GET /billing/plans): no Stripe price id. isPurchasable is true when the price is on
-// sale and either free or linked to a Stripe price, so the subscribe page can offer it.
+// An owner's plan price (GET /billing/plans). isPurchasable is true only for an active free price (the Free plan,
+// activated without a checkout). A paid plan is bought at its POK price (OwnerPlanResponse.pokPrices).
 export interface OwnerPlanPriceResponse {
   id:            string;
   interval:      "Monthly" | "Yearly";
@@ -90,10 +104,10 @@ export interface OwnerPlanPriceResponse {
 }
 
 // An owner's plan (GET /billing/plans): no subscriber count (a platform-wide number about other studios),
-// no Stripe price ids, never a retired plan.
+// never a retired plan.
 export interface OwnerPlanResponse extends Omit<PlanResponse, "subscriberCount" | "prices"> {
   prices: OwnerPlanPriceResponse[];
-  // W1 S2: POK prices in the studio's own currency (founding never listed); null in Stripe mode.
+  // W1 S2: POK prices in the studio's own currency (founding never listed). In "None" mode: the list prices.
   pokPrices?: OwnerPokPriceResponse[] | null;
   // W1 S5a: the launch offer in the studio's currency, null unless checkout charges it right now.
   pokOffer?:  OwnerPokOfferResponse | null;
@@ -138,6 +152,9 @@ export interface PokPlanChangeQuoteResponse {
   unusedDays:      number | null;
   daysInPeriod:    number | null;
   monthsUsed:      number | null;
+  // S4-auto: true when confirming this upgrade charges newPrice to the card saved for the current plan, at once and
+  // with no POK page. Absent or false (the server's switch is off): POK's checkout page, as before.
+  savedCardCharge?: boolean;
 }
 
 // Echoes the quote the owner confirmed; the server refuses (409) if it no longer matches.
@@ -149,13 +166,18 @@ export interface ChangePokPlanRequest {
   refundAmount:    number;
   refundChargeId:  string | null;
   effectiveAt:     string;
+  // S4-auto: sent as true only when the owner confirmed the quote's saved-card wording. Never names a card.
+  savedCardCharge?: boolean;
 }
 
 export interface PokPlanChangeResponse {
   kind:         PokPlanChangeKind;
-  // Upgrade: POK's own page to pay the new plan. Null for a downgrade.
+  // Upgrade: POK's own page to pay the new plan. Null for a downgrade, and when the saved card paid.
   confirmUrl:   string | null;
   subscription: SubscriptionResponse | null;
+  // S4-auto: absent or null unless the saved card was asked for. "charged": paid, the plan has changed, no page.
+  // "failed": the card was not charged and nothing changed; confirmUrl is POK's page for the same change.
+  savedCard?:   "charged" | "failed" | null;
 }
 
 // W1 S3: the owner's card change (POK's own page) and payment retry.
@@ -247,10 +269,6 @@ export interface PlanUsageResponse {
   isTrial?:              boolean;
 }
 
-export interface BillingPortalResponse {
-  url: string;
-}
-
 // Camelcase mirror of Pena_e_Arte.Contracts.Responses.CancellationQuoteResponse — what the
 // owner sees before confirming a cancellation, computed by the same YearlyRefundCalculator
 // the backend uses to actually issue the refund.
@@ -297,11 +315,10 @@ export function priceFor<P extends { interval: "Monthly" | "Yearly"; isActive: b
   return plan.prices.find((p) => p.interval === interval && p.isActive);
 }
 
-// Same as priceFor, but only a price the server marks purchasable: a paid price with no linked
-// Stripe price isn't (checkout would fail with "This plan is not available for online checkout");
-// free is, once active. The server decides (OwnerPlanPriceResponse.isPurchasable), so the owner
-// never needs the Stripe id. Used by the subscribe flow only — BillingPage keeps priceFor so it
-// can still display a current plan even if unlinked.
+// Same as priceFor, but only a price the server marks purchasable: the active free price. A paid
+// price never is (it is bought at its POK price). The server decides
+// (OwnerPlanPriceResponse.isPurchasable). Used by the subscribe flow only; BillingPage keeps
+// priceFor so it can still display the current plan's list price.
 export function purchasablePriceFor(plan: OwnerPlanResponse, interval: "Monthly" | "Yearly"): OwnerPlanPriceResponse | undefined {
   const price = priceFor(plan, interval);
   return price?.isPurchasable ? price : undefined;

@@ -13,7 +13,8 @@ public class SubscriptionInvoicePayment
     public Guid SubscriptionId { get; set; }
     public Guid StudioId { get; set; }
 
-    /// <summary>Stripe's invoice id; null on a POK charge row.</summary>
+    /// <summary>Stripe's invoice id; null on a POK charge row. History since W9 (9 Dec 2026): no new Stripe row is
+    /// written, stored ones are still shown to the admin.</summary>
     public string? StripeInvoiceId { get; set; }
 
     /// <summary>POK's charge id (W1 S3); null on a Stripe row. Staging's simulated charges carry no id: their row is
@@ -40,8 +41,8 @@ public class SubscriptionInvoicePayment
     /// retroactively changes what an already-issued refund would have been.</summary>
     public decimal? MonthlyReferencePrice { get; set; }
 
-    /// <summary>Refund target for this invoice's payment. Null for invoices recorded before
-    /// this column existed, or when Stripe's payment shape didn't resolve one.</summary>
+    /// <summary>History: the Stripe refund target of a Stripe invoice row. No longer read or written.
+    /// W9 (9 Dec 2026): Stripe billing is removed. The column stays (no migration in W9); dropping it is a parked follow-up.</summary>
     public string? StripePaymentIntentId { get; set; }
 
     public Subscription Subscription { get; set; } = null!;

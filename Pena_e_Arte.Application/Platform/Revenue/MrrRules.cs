@@ -25,7 +25,7 @@ public sealed record SubscriptionRevenueInput(
 /// </summary>
 public enum MrrCurrency
 {
-    /// <summary>Euro: Stripe, cash/transfer and POK plans priced in EUR. Also what the revenue ledger records.</summary>
+    /// <summary>Euro: cash/transfer and POK plans priced in EUR. Also what the revenue ledger records.</summary>
     Eur,
 
     /// <summary>Albanian lek (ALL): POK plans priced in lek.</summary>
@@ -39,8 +39,8 @@ public enum MrrCurrency
 /// </summary>
 public static class MrrRules
 {
-    /// <summary>The platform's reporting currency, and the only one the revenue ledger records. StripeDemoSeeder and
-    /// every cash-billed snapshot use this. A subscription billed in lek counts in the lek figures
+    /// <summary>The platform's reporting currency, and the only one the revenue ledger records. Every cash-billed
+    /// snapshot uses this. A subscription billed in lek counts in the lek figures
     /// (<see cref="MrrCurrency.Lek"/>), never in the euro ones; one billed in any other currency counts in neither
     /// (R7 — never converted here) and is reported as uncounted rather than silently misreported.</summary>
     public const string PlatformCurrency = "eur";
@@ -50,7 +50,7 @@ public static class MrrRules
 
     /// <summary>
     /// The <b>euro</b> monthly equivalent, and what every revenue-ledger writer records: 0 for a subscription billed
-    /// in another currency. Reads the billed-amount snapshot first (what Stripe/cash/POK actually charges this
+    /// in another currency. Reads the billed-amount snapshot first (what POK/cash actually charges this
     /// subscription) — see architecture.md Decisions Log, "Subscription billed-amount
     /// snapshot". Falls back to the live PlanPrice list only pre-snapshot (before Batch 2b's
     /// backfill, or a missed snapshot write).

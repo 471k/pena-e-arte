@@ -5,7 +5,7 @@ import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { useExtendTrialMutation } from "@/features/platform/platformApi";
 import { ConsequenceReview, ReviewAlert } from "./ConsequenceReview";
 import { AUDIT_ACTIONS, makeReceipt, type ActionReceipt } from "./receipts";
-import { DAY_MS, extendedTrialEnd, formatUtc } from "./subscriptionConsequences";
+import { extendedTrialEnd, formatUtc } from "./subscriptionConsequences";
 
 /** A 422 is ExtendTrialHandler's business rule refusing (days are checked before sending, so not the validator). */
 function isRuleRefusal(err: unknown): boolean {
@@ -62,8 +62,9 @@ export function ExtendTrialReview({
     : [
         `The trial ends ${formatUtc(newEnd)}${currentTrialEnd ? ` instead of ${formatUtc(currentTrialEnd)}` : ""}${
           expired ? ", counted from now because the trial has already ended" : ""}.`,
+        // W9 (9 Dec 2026): a trial that ends moves to the Free plan; there is no read-only grace period after it.
         ...(status !== "NoSubscription"
-          ? [`The grace period after it moves too: it ends 7 days later, ${formatUtc(new Date(newEnd.getTime() + 7 * DAY_MS))}.`]
+          ? ["If the trial ends without a paid plan, the studio moves to the Free plan."]
           : []),
         ...(status === "GracePeriod" ? ["The studio goes back to Trialing and can make changes again."] : []),
         ...(status === "Trialing" && expired ? ["The studio can use TattooOS again until then."] : []),

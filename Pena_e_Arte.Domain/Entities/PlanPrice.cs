@@ -16,10 +16,8 @@ public class PlanPrice
     public decimal Price { get; set; }
 
     /// <summary>
-    /// Account-specific — never hardcoded/reconciled by DataSeeder once set. Populated
-    /// by StripeDemoSeeder or an admin via PlanManagementPage. Null means this
-    /// interval is defined (shows in the admin's editor) but not yet purchasable
-    /// online — see IsActive below for the distinct "temporarily disabled" case.
+    /// History: the Stripe price this row was linked to. W9 (9 Dec 2026): Stripe billing is removed. The column stays (no migration in W9); dropping it is a parked follow-up.
+    /// Never written any more. Still read in one place: DataSeeder leaves the price of a row that has one alone.
     /// </summary>
     public string? StripePriceId { get; set; }
 

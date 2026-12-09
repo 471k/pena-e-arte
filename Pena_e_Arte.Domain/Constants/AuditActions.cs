@@ -42,6 +42,17 @@ public static class AuditActions
     /// <summary>W1 S4c: the owner scheduled a downgrade (or yearly → monthly) of a POK card plan for the period end.</summary>
     public const string SubscriptionDowngradeScheduledOnPok = "Subscription.DowngradeScheduledOnPok";
 
+    /// <summary>S4-auto: the owner stopped the saved-card charge scheduled for the period end before it happened.</summary>
+    public const string SubscriptionPokAutomaticChargeStopped = "Subscription.PokAutomaticChargeStopped";
+
+    /// <summary>S4-auto: a saved-card charge scheduled for a period end was settled with nobody present (completed or
+    /// failed). Actor: the scheduled job.</summary>
+    public const string SubscriptionPokPeriodEndChargeSettled = "Subscription.PokPeriodEndChargeSettled";
+
+    /// <summary>S5b: a launch-offer subscriber's move to the standard price was scheduled (one entry per move). Actor:
+    /// the scheduled job.</summary>
+    public const string SubscriptionLaunchOfferStepUpScheduled = "Subscription.LaunchOfferStepUpScheduled";
+
     /// <summary>Platform-wide bulk writes triggered by an admin (target: TargetType Platform, empty
     /// TargetId). Metadata carries counts only. Deliberately NOT under "Subscription." with
     /// TargetType Subscription — MrrInputLoader reads cancellation/suspension timestamps out of this

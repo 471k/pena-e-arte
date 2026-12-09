@@ -97,8 +97,10 @@ public class GetPlatformPlansHandlerTests
         result.Single().Prices.Should().Contain(p => p.Interval == "Yearly" && p.Price == 790m);
     }
 
+    // W9: the admin's plan editor no longer links a price to Stripe, so the response has no Stripe price id; a stored
+    // one (the column is kept) is not returned.
     [Fact]
-    public async Task Handle_ReturnsEachPricesStripeId_ForTheAdminsPlanEditor()
+    public async Task Handle_ReturnsNoStripePriceId_EvenForARowThatStoresOne()
     {
         Plan plan = new() { Id = Guid.NewGuid(), Name = "Linked", YearlyDiscountPercent = 17 };
         plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m, StripePriceId = "price_test_monthly" });
@@ -109,8 +111,9 @@ public class GetPlatformPlansHandlerTests
 
         List<PlanResponse> result = await CreateSut().Handle(new GetPlatformPlansQuery(), default);
 
-        result.Single().Prices.Should().Contain(p => p.Interval == "Monthly" && p.StripePriceId == "price_test_monthly");
-        result.Single().Prices.Should().Contain(p => p.Interval == "Yearly" && p.StripePriceId == null);
+        result.Single().Prices.Select(p => (p.Interval, p.Price)).Should().BeEquivalentTo([("Monthly", 49m), ("Yearly", 490m)]);
+        typeof(PlanPriceResponse).GetProperties().Select(p => p.Name).Should().NotContain("StripePriceId");
+        System.Text.Json.JsonSerializer.Serialize(result).Should().NotContain("price_test_monthly");
     }
 
     [Fact]

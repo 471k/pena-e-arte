@@ -11,11 +11,13 @@ namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 [Collection("Database")]
 public class GracePeriodEndJobTests(DatabaseFixture fixture)
 {
-    private GracePeriodEndJob CreateSut(AppDbContext db) => new(db, TimeProvider.System, BillingModes.Stripe(), NullLogger<GracePeriodEndJob>.Instance);
+    private GracePeriodEndJob CreateSut(AppDbContext db) => new(db, TimeProvider.System, NullLogger<GracePeriodEndJob>.Instance);
 
+    // W9: Free is the only outcome (before, Stripe mode ended a grace period on Cancelled).
     [Fact]
-    public async Task ExecuteAsync_GracePeriodSubscription_TransitionsToCancelled()
+    public async Task ExecuteAsync_GracePeriodSubscription_MovesToFree_NeverCancelled()
     {
+        Guid freePlanId = await FreePlanSeed.EnsureAsync(fixture);
         Guid studioId = await SeedSubscription(SubscriptionStatus.GracePeriod);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
@@ -23,7 +25,8 @@ public class GracePeriodEndJobTests(DatabaseFixture fixture)
 
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
         Subscription? sub = await verify.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId);
-        sub!.Status.Should().Be(SubscriptionStatus.Cancelled);
+        sub!.Status.Should().Be(SubscriptionStatus.Active);
+        sub.PlanId.Should().Be(freePlanId);
     }
 
     [Fact]
@@ -65,6 +68,7 @@ public class GracePeriodEndJobTests(DatabaseFixture fixture)
     [Fact]
     public async Task ExecuteAsync_OnlyTargetsSpecifiedStudio_OtherGracePeriodSubscriptionsUnchanged()
     {
+        await FreePlanSeed.EnsureAsync(fixture);
         Guid targetStudio = await SeedSubscription(SubscriptionStatus.GracePeriod);
         Guid otherStudio = await SeedSubscription(SubscriptionStatus.GracePeriod);
 
@@ -90,18 +94,17 @@ public class GracePeriodEndJobTests(DatabaseFixture fixture)
         (await verify.SubscriptionRevenueEvents.CountAsync(e => e.StudioId == studioId)).Should().Be(0);
     }
 
-    // W1 S3 R14: in Pok mode grace ends on Free, not Cancelled; churn is recorded only when the studio had paid.
+    // W1 S3 R14: grace ends on Free, not Cancelled; churn is recorded only when the studio had paid.
     [Theory]
     [InlineData(true, 1)]
     [InlineData(false, 0)]
-    public async Task ExecuteAsync_PokMode_GraceEnds_MovesTheStudioToFree(bool hadPaid, int churnRows)
+    public async Task ExecuteAsync_GraceEnds_MovesTheStudioToFree(bool hadPaid, int churnRows)
     {
         Guid freePlanId = await FreePlanSeed.EnsureAsync(fixture);
         Guid studioId = await SeedSubscription(SubscriptionStatus.GracePeriod, billedUnitAmount: 22m, withPaidInvoice: hadPaid);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        await new GracePeriodEndJob(db, TimeProvider.System, BillingModes.Pok(), NullLogger<GracePeriodEndJob>.Instance)
-            .ExecuteAsync(studioId);
+        await CreateSut(db).ExecuteAsync(studioId);
 
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
         Subscription sub = await verify.Subscriptions.SingleAsync(s => s.StudioId == studioId);
@@ -164,6 +167,7 @@ public class GracePeriodEndJobTests(DatabaseFixture fixture)
     [Fact]
     public async Task ExecuteAsync_GracePeriodWithNoPriorPayment_WritesNoChurnEvent()
     {
+        await FreePlanSeed.EnsureAsync(fixture);
         Guid studioId = await SeedSubscription(SubscriptionStatus.GracePeriod, billedUnitAmount: 59m);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
@@ -176,6 +180,7 @@ public class GracePeriodEndJobTests(DatabaseFixture fixture)
     [Fact]
     public async Task ExecuteAsync_GracePeriodAfterAtLeastOnePaidInvoice_WritesOneChurnEvent()
     {
+        await FreePlanSeed.EnsureAsync(fixture);
         Guid studioId = await SeedSubscription(
             SubscriptionStatus.GracePeriod, billedUnitAmount: 59m, withPaidInvoice: true);
 

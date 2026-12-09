@@ -1,12 +1,11 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import { studiosApi } from "@/features/studios/studiosApi";
-import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, BillingPortalResponse, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlanChangeQuoteResponse, PokPlanChangeResponse, ChangePokPlanRequest, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
+import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlanChangeQuoteResponse, PokPlanChangeResponse, ChangePokPlanRequest, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
 
 export interface PlanPriceRequest {
   interval:       string;
   price:          number;
-  stripePriceId?: string | null;
   isActive?:      boolean;
 }
 
@@ -55,7 +54,7 @@ export const billingApi = createApi({
   baseQuery,
   tagTypes: ["Subscription", "Plan", "PokPlans"],
   endpoints: (builder) => ({
-    // The owner's catalogue: no subscriber counts, no Stripe price ids, no retired plans (W7).
+    // The owner's catalogue: no subscriber counts, no retired plans (W7).
     getPlans: builder.query<OwnerPlanResponse[], void>({
       query: () => "billing/plans",
       providesTags: ["Plan"],
@@ -68,32 +67,16 @@ export const billingApi = createApi({
       query: () => "billing/usage",
       providesTags: ["Subscription"],
     }),
+    // Activates the Free plan only (W9): a paid plan is bought on POK's page (createPokCheckout below).
     createSubscription: builder.mutation<SubscriptionResponse, CreateSubscriptionRequest>({
       query: (body) => ({ url: "billing/subscription", method: "POST", body }),
-      invalidatesTags: ["Subscription"],
-    }),
-    // Card subscribe via Stripe-hosted Checkout — returns a URL to redirect to.
-    createCheckout: builder.mutation<
-      { url: string },
-      { planId: string; billingInterval: string; successUrl: string; cancelUrl: string }
-    >({
-      query: (body) => ({ url: "billing/subscription/checkout", method: "POST", body }),
-    }),
-    // Reconcile after returning from Checkout (in case the webhook was missed).
-    finalizeCheckout: builder.mutation<SubscriptionResponse | null, { sessionId: string }>({
-      query: (body) => ({ url: "billing/subscription/checkout/finalize", method: "POST", body }),
-      invalidatesTags: ["Subscription"],
-    }),
-    // Plan switching: upgrades apply immediately (prorated), downgrades at period end
-    changePlan: builder.mutation<SubscriptionResponse, { planId: string; billingInterval: string }>({
-      query: (body) => ({ url: "billing/subscription/plan", method: "PUT", body }),
       invalidatesTags: ["Subscription"],
     }),
     cancelPlanChange: builder.mutation<SubscriptionResponse, void>({
       query: () => ({ url: "billing/subscription/plan/pending", method: "DELETE" }),
       invalidatesTags: ["Subscription"],
     }),
-    // Cancellation quote + confirm — replaces Stripe-portal cancellation (A4). The quote is
+    // Cancellation quote + confirm. The quote is
     // always computed by the same formula that actually issues the refund on confirm, and the
     // confirm sends that quote back: the server refuses (409 CANCELLATION_QUOTE_CHANGED) if it
     // no longer matches (E05b-2, O07).
@@ -108,8 +91,6 @@ export const billingApi = createApi({
       query: () => ({ url: "billing/subscription/cancel", method: "DELETE" }),
       invalidatesTags: ["Subscription"],
     }),
-    // Opens a Stripe Customer Portal session for the owner to manage payment method,
-    // download invoices, and cancel. Returns a Stripe-hosted URL to redirect to.
     // W1 S2: POK card checkout. The server returns POK's own page; the client never builds a checkout URL.
     createPokCheckout: builder.mutation<PokCheckoutResponse, { planId: string; billingInterval: "Monthly" | "Yearly" }>({
       query: (body) => ({ url: "billing/subscription/pok-checkout", method: "POST", body }),
@@ -143,7 +124,26 @@ export const billingApi = createApi({
     }),
     changePokPlan: builder.mutation<PokPlanChangeResponse, ChangePokPlanRequest>({
       query: (body) => ({ url: "billing/subscription/pok-change", method: "POST", body }),
-      invalidatesTags: (result) => (result?.kind === "Downgrade" ? ["Subscription"] : []),
+      // S4-auto: a saved-card request can change the plan in the same request, and after an error its outcome is not
+      // known here, so the subscription is re-read in both cases. Without it (the server's switch is off): as before.
+      invalidatesTags: (result, error, body) =>
+        result?.kind === "Downgrade" || result?.savedCard === "charged" || (error !== undefined && body.savedCardCharge === true)
+          ? ["Subscription"]
+          : [],
+      // The plan the studio record carries drives limits and banners elsewhere (another API slice).
+      async onQueryStarted(_body, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          if (data.savedCard === "charged") dispatch(studiosApi.util.invalidateTags(["Studio"]));
+        } catch {
+          // The dialog shows the error.
+        }
+      },
+    }),
+    // S4-auto: the owner stops the saved-card charge scheduled for the period end. 409 once it has started.
+    stopPokAutomaticCharge: builder.mutation<void, void>({
+      query: () => ({ url: "billing/subscription/pok-change/automatic-charge/stop", method: "POST" }),
+      invalidatesTags: ["Subscription"],
     }),
     // W1 S3: POK's own page to change the card (the client never builds the URL). No tag: nothing changes until POK
     // confirms, and the Billing page refetches when the owner comes back.
@@ -166,10 +166,7 @@ export const billingApi = createApi({
         }
       },
     }),
-    createPortalSession: builder.mutation<BillingPortalResponse, { returnUrl: string }>({
-      query: (body) => ({ url: "billing/portal", method: "POST", body }),
-    }),
-    // Admin plan management: the full catalogue, retired plans included, with counts and Stripe ids.
+    // Admin plan management: the full catalogue, retired plans included, with counts.
     getAdminPlans: builder.query<PlanResponse[], void>({
       query: () => "platform/plans",
       providesTags: ["Plan"],
@@ -203,19 +200,16 @@ export const {
   useGetSubscriptionQuery,
   useGetPlanUsageQuery,
   useCreateSubscriptionMutation,
-  useCreateCheckoutMutation,
-  useFinalizeCheckoutMutation,
-  useChangePlanMutation,
   useCancelPlanChangeMutation,
   useGetCancellationQuoteQuery,
   useCancelSubscriptionMutation,
   useKeepSubscriptionMutation,
-  useCreatePortalSessionMutation,
   useCreatePokCheckoutMutation,
   useStartPokCardUpdateMutation,
   useRetryPokPaymentMutation,
   useGetPokPlanChangeQuoteQuery,
   useChangePokPlanMutation,
+  useStopPokAutomaticChargeMutation,
   useFinalizePokCheckoutQuery,
   useGetPokPlansQuery,
   useProvisionPokPlansMutation,

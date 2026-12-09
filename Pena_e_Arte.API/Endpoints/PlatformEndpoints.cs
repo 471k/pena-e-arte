@@ -20,7 +20,7 @@ public static class PlatformEndpoints
             .RequireAuthorization("AdminOnly");
 
         group.MapGet("stats", GetStats);
-        // W7: the admin's plan catalogue, retired plans included, with subscriber counts and Stripe price ids.
+        // W7: the admin's plan catalogue, retired plans included, with subscriber counts.
         // Owners read GET /api/v1/billing/plans, which has neither.
         group.MapGet("plans", GetPlans);
         // W1 S2: the POK plans of the active merchant (prefixes only) and the run that creates the missing ones.

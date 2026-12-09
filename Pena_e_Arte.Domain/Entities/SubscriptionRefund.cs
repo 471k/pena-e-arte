@@ -13,13 +13,17 @@ public class SubscriptionRefund
     public Guid SubscriptionId { get; set; }
     public Guid StudioId { get; set; }
     public Guid SubscriptionInvoicePaymentId { get; set; }
+
+    // History (W9, 9 Dec 2026): set on refunds that went through Stripe. Never written any more; still read for the
+    // admin's refund history ("did it reach Stripe").
     public string? StripeRefundId { get; set; }
 
     /// <summary>The Stripe invoice refunded; <c>""</c> on a bank-transfer row (W1 S4b: a POK charge has no Stripe invoice,
     /// and the column stays non-null so the existing readers keep working). The charge is SubscriptionInvoicePaymentId.</summary>
     public string StripeInvoiceId { get; set; } = string.Empty;
 
-    /// <summary>W1 S4b: Stripe (existing rows) or BankTransfer (owed by TattooOS, paid by hand).</summary>
+    /// <summary>W1 S4b: Stripe (existing rows) or BankTransfer (owed by TattooOS, paid by hand). The default stays
+    /// Stripe because the column's stored default is (no migration in W9); every writer sets BankTransfer.</summary>
     public RefundMethod Method { get; set; } = RefundMethod.Stripe;
 
     /// <summary>BankTransfer only: when an admin marked it paid, who, and the transfer's own reference (never an account

@@ -38,8 +38,7 @@ public class GetAdminCancellationQuoteHandler(IAppDbContext db, TimeProvider clo
             return AdminCancellationQuotes.BuildPok(subscription, charge, clock.GetUtcNow().UtcDateTime);
         }
 
-        SubscriptionInvoicePayment? invoice = await CancellationQuotes.LatestInvoiceAsync(db, subscription, ct);
-        return AdminCancellationQuotes.Build(subscription, invoice, clock.GetUtcNow().UtcDateTime);
+        return AdminCancellationQuotes.Build(subscription);
     }
 }
 

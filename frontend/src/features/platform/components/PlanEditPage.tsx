@@ -51,7 +51,6 @@ const optionalNonNegativeInt = z.preprocess((v) => {
 const priceSectionSchema = z.object({
   enabled:       z.boolean(),
   price:         z.number().min(0).optional(),
-  stripePriceId: z.string().max(200).optional().nullable(),
 });
 
 const schema = z.object({
@@ -98,8 +97,8 @@ type LimitFieldName =
 const EMPTY_DEFAULTS: FormValues = {
   name:                     "",
   monthsFreeOnYearly:       2,
-  monthly:                  { enabled: true, price: undefined, stripePriceId: null },
-  yearly:                   { enabled: false, price: undefined, stripePriceId: null },
+  monthly:                  { enabled: true, price: undefined },
+  yearly:                   { enabled: false, price: undefined },
   allowBrandingRemoval:     false,
   maxArtists:               null,
   maxAppointmentsPerMonth:  null,
@@ -120,12 +119,10 @@ function planToFormValues(plan: PlanResponse): FormValues {
     monthly: {
       enabled:       monthly !== undefined,
       price:         monthly?.price,
-      stripePriceId: monthly?.stripePriceId ?? null,
     },
     yearly: {
       enabled:       yearly !== undefined,
       price:         yearly?.price,
-      stripePriceId: yearly?.stripePriceId ?? null,
     },
     allowBrandingRemoval:     plan.allowBrandingRemoval,
     maxArtists:               plan.maxArtists,
@@ -142,10 +139,10 @@ function planToFormValues(plan: PlanResponse): FormValues {
 function toPrices(values: FormValues): PlanPriceRequest[] {
   const prices: PlanPriceRequest[] = [];
   if (values.monthly.enabled) {
-    prices.push({ interval: "Monthly", price: values.monthly.price ?? 0, stripePriceId: values.monthly.stripePriceId });
+    prices.push({ interval: "Monthly", price: values.monthly.price ?? 0 });
   }
   if (values.yearly.enabled) {
-    prices.push({ interval: "Yearly", price: values.yearly.price ?? 0, stripePriceId: values.yearly.stripePriceId });
+    prices.push({ interval: "Yearly", price: values.yearly.price ?? 0 });
   }
   return prices;
 }
@@ -411,11 +408,6 @@ export function PlanEditPage() {
                         {...register("monthly.price", { valueAsNumber: true })} />
                       {errors.monthly?.price && <p className="text-xs text-destructive-text">{errors.monthly.price.message}</p>}
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="monthlyStripePriceId" className="text-xs text-muted-foreground">Stripe Monthly Price ID</Label>
-                      <Input id="monthlyStripePriceId" placeholder="price_…" className="text-xs font-mono"
-                        {...register("monthly.stripePriceId")} />
-                    </div>
                   </div>
                 )}
               </div>
@@ -444,11 +436,6 @@ export function PlanEditPage() {
                         </p>
                       )}
                       {errors.yearly?.price && <p className="text-xs text-destructive-text">{errors.yearly.price.message}</p>}
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="yearlyStripePriceId" className="text-xs text-muted-foreground">Stripe Yearly Price ID</Label>
-                      <Input id="yearlyStripePriceId" placeholder="price_…" className="text-xs font-mono"
-                        {...register("yearly.stripePriceId")} />
                     </div>
                   </div>
                 )}

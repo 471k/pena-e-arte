@@ -30,7 +30,7 @@ const SUBSCRIPTION = {
   id: "sub-1", studioId: "studio-1", planId: "plan-studio", billingInterval: "Monthly",
   pendingPlanId: null, pendingBillingInterval: null, status: "Active", trialExpiresAt: null,
   currentPeriodEnd: "2027-01-01T00:00:00Z", gracePeriodEnd: "2027-01-08T00:00:00Z",
-  stripeSubscriptionId: null, cancelAtPeriodEnd: false, billingProvider: "Stripe",
+  cancelAtPeriodEnd: false, billingProvider: "Pok",
   pokCurrency: null, pokSubscriptionState: null, pastDueSince: null, pokBilled: false,
 };
 

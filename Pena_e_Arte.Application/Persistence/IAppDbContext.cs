@@ -67,6 +67,8 @@ public interface IAppDbContext
     DbSet<PokSubscriptionPlan> PokSubscriptionPlans { get; }
     DbSet<PokSubscriptionEvent> PokSubscriptionEvents { get; }
     DbSet<PokUpgrade> PokUpgrades { get; }
+    DbSet<PokPeriodEndCharge> PokPeriodEndCharges { get; }
+    DbSet<LaunchOfferStepUp> LaunchOfferStepUps { get; }
     DbSet<UserSession> UserSessions { get; }
     DbSet<ReferralCode> ReferralCodes { get; }
     DbSet<ReferralRedemption> ReferralRedemptions { get; }

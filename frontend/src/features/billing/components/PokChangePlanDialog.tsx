@@ -17,6 +17,12 @@ type Interval = "Monthly" | "Yearly";
 
 interface Choice { planId: string; billingInterval: Interval }
 
+// S4-auto: the saved card was not charged; POK's page for the same change, offered as the owner's own next step.
+interface Fallback { confirmUrl: string; price: string }
+
+export const SAVED_CARD_UNCONFIRMED =
+  "We couldn't confirm the payment with POK. Check the Billing page in a few minutes before you try again.";
+
 // The price the card shows for a plan at an interval: the launch offer's while it's open, else the POK price.
 function shownPrice(plan: OwnerPlanResponse, interval: Interval): { amount: number; currency: string } | undefined {
   return plan.pokOffer?.prices.find((p) => p.interval === interval)
@@ -45,11 +51,20 @@ export interface PokChangePlanDialogProps {
  * refunded, when it starts); confirming echoes that quote. An upgrade goes to POK's page to pay the new plan in full
  * (nothing changes until it's paid); a downgrade, or yearly → monthly, is scheduled for the period end and can't be
  * undone (POK has no undo).
+ *
+ * S4-auto: when the quote says `savedCardCharge` (the server's switch is on), confirming an upgrade charges the card
+ * saved for the current plan and the plan changes at once, with no POK page. If the card is not charged, nothing
+ * changes and POK's page is offered as a button: the owner confirmed a charge on the saved card, so the page is never
+ * opened for them. Without the flag the dialog is exactly the W1 S4c one.
+ *
+ * For a downgrade the same flag means the saved card pays the new plan at the period end (the server's period-end
+ * job); the owner can stop that charge on the Billing page before the day.
  */
 export function PokChangePlanDialog(props: PokChangePlanDialogProps) {
   const { open, onOpenChange } = props;
   const [choice, setChoice] = useState<Choice | null>(null);
   const [billed, setBilled] = useState<Interval>(props.currentInterval);
+  const [fallback, setFallback] = useState<Fallback | null>(null);
   const [changePlan, { isLoading: changing }] = useChangePokPlanMutation();
   const { data: quote, isFetching: quoting, error: quoteError, refetch } =
     useGetPokPlanChangeQuoteQuery(open && choice ? choice : skipToken);
@@ -61,30 +76,57 @@ export function PokChangePlanDialog(props: PokChangePlanDialogProps) {
 
   function handleOpenChange(next: boolean) {
     if (changing) return;
-    if (!next) setChoice(null);
+    if (!next) { setChoice(null); setFallback(null); }
     onOpenChange(next);
   }
 
   function pickInterval(next: Interval) {
     setBilled(next);
     setChoice(null);
+    setFallback(null);
+  }
+
+  function pickPlan(next: Choice) {
+    setChoice(next);
+    setFallback(null);
+  }
+
+  function goToPok(confirmUrl: string) {
+    clearPokCardUpdateFlag(); // this checkout's return must not read as an abandoned card change
+    window.location.href = confirmUrl;
   }
 
   async function handleConfirm(q: PokPlanChangeQuoteResponse) {
+    const onSavedCard = q.kind === "Upgrade" && q.savedCardCharge === true;
+    const atPeriodEnd = q.kind === "Downgrade" && q.savedCardCharge === true;
+    const price = formatCurrency(q.newPrice, q.currency);
     try {
       const result = await changePlan({
         planId: q.planId, billingInterval: q.billingInterval, kind: q.kind, newPrice: q.newPrice,
         refundAmount: q.refundAmount, refundChargeId: q.refundChargeId, effectiveAt: q.effectiveAt,
+        ...(onSavedCard || atPeriodEnd ? { savedCardCharge: true } : {}),
       }).unwrap();
-      if (result.kind === "Upgrade" && result.confirmUrl) {
-        clearPokCardUpdateFlag(); // this checkout's return must not read as an abandoned card change
-        window.location.href = result.confirmUrl;
+      if (result.savedCard === "charged") {
+        toast.success(`Your plan is now ${q.planName}. We charged ${price} to your saved card.`);
+        handleOpenChange(false);
         return;
       }
-      toast.success(`Your plan changes to ${q.planName} on ${formatDay(q.effectiveAt)}.`);
+      if (result.savedCard === "failed" && result.confirmUrl) {
+        setFallback({ confirmUrl: result.confirmUrl, price });
+        return;
+      }
+      if (result.kind === "Upgrade" && result.confirmUrl) {
+        goToPok(result.confirmUrl);
+        return;
+      }
+      toast.success(atPeriodEnd
+        ? `Your plan changes to ${q.planName} on ${formatDay(q.effectiveAt)}. We charge ${price} to your saved card that day.`
+        : `Your plan changes to ${q.planName} on ${formatDay(q.effectiveAt)}.`);
       handleOpenChange(false);
     } catch (error) {
-      if (isStatus(error, 503)) toast.error("POK isn't answering. Nothing was changed. Please try again in a few minutes.");
+      // On the saved card a 503 can come after POK was asked to charge, so "nothing was changed" would be a guess.
+      if (isStatus(error, 503) && onSavedCard) toast.error(extractErrorMessage(error, SAVED_CARD_UNCONFIRMED));
+      else if (isStatus(error, 503)) toast.error("POK isn't answering. Nothing was changed. Please try again in a few minutes.");
       else {
         toast.error(extractErrorMessage(error, "We couldn't change your plan. Nothing was changed."));
         if (isStatus(error, 409)) void refetch();
@@ -134,7 +176,7 @@ export function PokChangePlanDialog(props: PokChangePlanDialogProps) {
               )}>
                 <span className="flex items-center gap-2">
                   <input type="radio" name="pok-change-plan" value={plan.id} checked={selected}
-                         onChange={() => setChoice({ planId: plan.id, billingInterval: billed })} />
+                         onChange={() => pickPlan({ planId: plan.id, billingInterval: billed })} />
                   {plan.name}
                 </span>
                 <span className="text-muted-foreground">
@@ -156,17 +198,29 @@ export function PokChangePlanDialog(props: PokChangePlanDialogProps) {
               {extractErrorMessage(quoteError, "We couldn't work out this change. Please try again.")}
             </p>
           )}
-          {choice && !quoting && quote && <QuoteSummary quote={quote} currentPlanName={props.currentPlanName} />}
+          {choice && !quoting && quote && !fallback && <QuoteSummary quote={quote} currentPlanName={props.currentPlanName} />}
+          {fallback && (
+            <p role="alert" className="text-sm text-destructive-text" data-testid="pok-change-saved-card-failed">
+              Your saved card was not charged and your plan has not changed. You can pay {fallback.price} on POK's
+              secure page instead, with this card or another one.
+            </p>
+          )}
         </div>
 
         <DialogFooter>
           <Button variant="outline" disabled={changing} onClick={() => handleOpenChange(false)}>Not now</Button>
-          <Button disabled={!quote || quoting || changing || !choice} onClick={() => quote && void handleConfirm(quote)}>
-            {changing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {quote?.kind === "Downgrade"
-              ? "Schedule the change"
-              : quote ? `Pay ${formatCurrency(quote.newPrice, quote.currency)} on POK` : "Continue"}
-          </Button>
+          {fallback ? (
+            <Button onClick={() => goToPok(fallback.confirmUrl)}>Pay {fallback.price} on POK</Button>
+          ) : (
+            <Button disabled={!quote || quoting || changing || !choice} onClick={() => quote && void handleConfirm(quote)}>
+              {changing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {quote?.kind === "Downgrade"
+                ? "Schedule the change"
+                : quote?.savedCardCharge === true
+                  ? `Charge ${formatCurrency(quote.newPrice, quote.currency)} to your saved card`
+                  : quote ? `Pay ${formatCurrency(quote.newPrice, quote.currency)} on POK` : "Continue"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -184,20 +238,38 @@ function QuoteSummary({ quote, currentPlanName }: { quote: PokPlanChangeQuoteRes
           <span className="font-medium">{formatDay(quote.effectiveAt)}</span>. You keep {currentPlanName} until then, with
           no refund.
         </p>
-        <p className="text-muted-foreground">
-          That day your studio moves to the Free plan until you confirm {quote.planName} with your card. We email you a
-          week before, the day before and on the day. This can't be undone once scheduled.
-        </p>
+        {quote.savedCardCharge === true ? (
+          <p className="text-muted-foreground">
+            That day we charge <span className="font-medium">{formatCurrency(quote.newPrice, quote.currency)}</span> to
+            the card saved for your current plan, and {quote.planName} starts. You can stop this automatic charge on the
+            Billing page before then. If you stop it, or the card can't be charged, your studio moves to the Free plan
+            until you confirm {quote.planName} with your card. This can't be undone once scheduled.
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            That day your studio moves to the Free plan until you confirm {quote.planName} with your card. We email you a
+            week before, the day before and on the day. This can't be undone once scheduled.
+          </p>
+        )}
       </div>
     );
   }
   return (
     <div className="space-y-1 text-sm" data-testid="pok-change-summary">
-      <p>
-        <span className="font-medium">{plan}</span> starts as soon as you pay{" "}
-        <span className="font-medium">{formatCurrency(quote.newPrice, quote.currency)}</span> on POK's secure page
-        {quote.isLaunchOffer ? " (launch offer price)" : ""}. Your current plan stops then.
-      </p>
+      {quote.savedCardCharge === true ? (
+        <p>
+          <span className="font-medium">{plan}</span> starts now. When you confirm, we charge{" "}
+          <span className="font-medium">{formatCurrency(quote.newPrice, quote.currency)}</span> to the card saved for
+          your current plan{quote.isLaunchOffer ? " (launch offer price)" : ""}. No payment page opens. Your current
+          plan stops then, and we email you the charge.
+        </p>
+      ) : (
+        <p>
+          <span className="font-medium">{plan}</span> starts as soon as you pay{" "}
+          <span className="font-medium">{formatCurrency(quote.newPrice, quote.currency)}</span> on POK's secure page
+          {quote.isLaunchOffer ? " (launch offer price)" : ""}. Your current plan stops then.
+        </p>
+      )}
       <p className="text-muted-foreground">
         {quote.refundAmount > 0
           ? quote.refundRule === "YearlyFormula"

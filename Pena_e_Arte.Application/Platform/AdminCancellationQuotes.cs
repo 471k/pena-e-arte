@@ -47,40 +47,30 @@ public static class AdminCancellationQuotes
         return false;
     }
 
-    /// <summary><paramref name="invoice"/> comes from <see cref="CancellationQuotes.LatestInvoiceAsync"/>, which is null
-    /// unless the subscription is Yearly and Stripe-billed. No invoice: nothing is refunded and no refund row is written,
-    /// whatever the override.</summary>
-    public static AdminCancellationOutcome Outcome(SubscriptionInvoicePayment? invoice, RefundRule? overrideRule, DateTime now)
-    {
-        if (invoice is null)
-            return new AdminCancellationOutcome(false, 0m, null, overrideRule ?? RefundRule.YearlyFormula, null);
+    /// <summary>A subscription that is not billed through POK (a trial, Free, or a plan the team activated after a
+    /// cash or transfer payment): there is no charge to refund against, so nothing is refunded and no refund row is
+    /// written, whatever the override. W9 (9 Dec 2026): the Stripe yearly-invoice formula that used to live here went
+    /// with Stripe billing.</summary>
+    public static AdminCancellationOutcome Outcome(RefundRule? overrideRule) =>
+        new(false, 0m, null, overrideRule ?? RefundRule.YearlyFormula, null);
 
-        return overrideRule switch
-        {
-            RefundRule.AdminFull => new AdminCancellationOutcome(true, invoice.AmountPaid, null, RefundRule.AdminFull, invoice),
-            RefundRule.AdminNone => new AdminCancellationOutcome(true, 0m, null, RefundRule.AdminNone, invoice),
-            _ => YearlyRefundCalculator.QuoteFor(invoice, now) is YearlyRefundQuote q
-                ? new AdminCancellationOutcome(true, q.RefundAmount, q.MonthsUsed, RefundRule.YearlyFormula, invoice)
-                : new AdminCancellationOutcome(true, 0m, null, RefundRule.YearlyFormula, invoice),
-        };
-    }
-
-    public static AdminCancellationQuoteResponse Build(Subscription subscription, SubscriptionInvoicePayment? invoice, DateTime now)
+    public static AdminCancellationQuoteResponse Build(Subscription subscription)
     {
-        AdminCancellationOutcome formula = Outcome(invoice, null, now);
+        AdminCancellationOutcome formula = Outcome(null);
         return new AdminCancellationQuoteResponse(
             subscription.Status.ToString(),
             subscription.Plan?.Name,
             subscription.BillingInterval.ToString(),
-            subscription.StripeSubscriptionId is not null,
+            // BilledThroughStripe: always false since W9. Kept for browser tabs on a bundle from before W9.
+            false,
             formula.RefundApplies,
-            invoice?.Currency ?? subscription.BilledCurrency,
+            subscription.BilledCurrency,
             formula.RefundAmount,
-            invoice?.AmountPaid ?? 0m,
+            0m,
             formula.MonthsUsed,
-            invoice?.AmountPaid,
-            invoice?.Id,
-            subscription.StripeSubscriptionId is not null ? "Stripe" : "None");
+            null,
+            null,
+            "None");
     }
 
     /// <summary>
@@ -108,8 +98,8 @@ public static class AdminCancellationQuotes
         };
     }
 
-    /// <summary>W1 S4b: whether a POK admin cancel writes a refund row: yearly always (the formula, or the override, as
-    /// the Stripe path does); monthly only for an override (AdminFull owed, AdminNone recorded).</summary>
+    /// <summary>W1 S4b: whether a POK admin cancel writes a refund row: yearly always (the formula, or the override);
+    /// monthly only for an override (AdminFull owed, AdminNone recorded).</summary>
     public static bool PokWritesRefund(Subscription subscription, AdminCancellationOutcome outcome, RefundRule? overrideRule) =>
         outcome.Invoice is not null && (subscription.BillingInterval == BillingInterval.Yearly || overrideRule is not null);
 
