@@ -23,6 +23,27 @@ describe("KpiCard note", () => {
     );
     expect(screen.queryByText("Only EUR is counted.")).toBeNull();
   });
+
+  // B9: a second figure that cannot be added to the first (lek beside euros when no rate is stored).
+  it("shows a second figure directly under the value, before the subtitle, and only when given one", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <KpiCard label="MRR" value="€392" secondaryValue="+ ALL 4,500" subtitle="No MRR last month" icon={<svg aria-hidden="true" />} />
+      </MemoryRouter>,
+    );
+    const second = screen.getByText("+ ALL 4,500");
+    expect(second.previousElementSibling).toHaveTextContent("€392");
+    expect(second.nextElementSibling).toHaveTextContent("No MRR last month");
+    // A figure, not a caption: it keeps the foreground colour.
+    expect(second.className).not.toContain("text-muted-foreground");
+
+    rerender(
+      <MemoryRouter>
+        <KpiCard label="MRR" value="€392" subtitle="No MRR last month" icon={<svg aria-hidden="true" />} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText("+ ALL 4,500")).toBeNull();
+  });
 });
 
 describe("KpiCard accent colours", () => {
