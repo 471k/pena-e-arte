@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { useNavigate } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Loader2, Search } from "lucide-react";
+import { ArrowRight, Loader2, Search } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { DialogOverlay, DialogPortal } from "@/shared/components/ui/dialog";
 import { cn } from "@/shared/utils/cn";
@@ -13,19 +13,24 @@ import { useStudioZone } from "@/features/studios/useStudioZone";
 import { useGetAdminStudioListQuery } from "@/features/platform/platformApi";
 import { HELP_ARTICLES } from "@/features/help/helpContent";
 import { searchHelp } from "@/features/help/helpSearch";
-import { openHelpArticle } from "@/features/help/openHelpArticle";
+import { openHelpArticle, openHelpSearch } from "@/features/help/openHelpArticle";
 import type { HelpRole } from "@/features/help/help.types";
 import type { NavSection } from "@/shared/types/navItem";
 import { useQuickSearchQuery } from "../searchApi";
+import { handOverSearch } from "../quickSearchHandoff";
 import {
   QUICK_SEARCH_MAX_LENGTH, QUICK_SEARCH_MAX_PER_GROUP, QUICK_SEARCH_MIN_LENGTH,
-  matchPages, pagesOf, type QuickSearchGroup, type QuickSearchItem,
+  matchPages, pagesOf, rowsOf, seeAllRow, type QuickSearchGroup, type QuickSearchItem,
 } from "../quickSearchItems";
 
 /** Marks every control that opens the quick search, so focus can go back to one of them when it closes. */
 export const QUICK_SEARCH_TRIGGER_ATTR = "data-quick-search-trigger";
 
 const DEBOUNCE_MS = 200;
+
+/** The list pages a "See all" row opens. Each has its own search box, which finds what the quick search found. */
+const CLIENT_LIST = "/clients";
+const STUDIO_LIST = "/platform/studios";
 
 interface QuickSearchProps {
   open: boolean;
@@ -40,6 +45,11 @@ interface QuickSearchProps {
  * PB4: the staff quick search (Ctrl K / ⌘K). One box that finds a client, an upcoming appointment, a page or a
  * Help article, and opens it. An ARIA combobox over a grouped listbox: focus stays in the box, the arrow keys move
  * the highlighted result, Enter opens it, Esc closes.
+ *
+ * A group shows five results at most. Where more match and a full list exists, the group ends with a
+ * "See all N ..." row, an option like the others: clients and studios open their list page with the text in its
+ * search box (handed over in memory, never in the URL), Help articles open Help's own search. Upcoming
+ * appointments and pages have no list that can be filtered by the text, so they have no such row.
  *
  * Its content mounts only while it is open, so every opening starts empty and a closed search asks the server
  * nothing.
@@ -131,6 +141,10 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
   const failed = caughtUp && server.isError;
   const pending = ready && !caughtUp;
 
+  const pages = pagesOf(sections);
+  // A "See all" row never leads somewhere the role's own menu doesn't: the same rule as the Pages group.
+  const inMenu = (href: string) => pages.some((p) => p.href === href);
+
   const groups: QuickSearchGroup[] = [];
   if (ready) {
     if (scope === "studio" && caughtUp && studio.currentData) {
@@ -143,6 +157,9 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
           secondary: c.phoneLast4 ? `${c.maskedEmail} · phone ending ${c.phoneLast4}` : c.maskedEmail,
           action: { type: "navigate", to: `/clients/${c.id}` },
         })),
+        seeAll: inMenu(CLIENT_LIST)
+          ? seeAllRow("clients", studio.currentData.clientTotal, { type: "list", to: CLIENT_LIST })
+          : null,
       });
       groups.push({
         id: "appointments",
@@ -166,12 +183,15 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
           secondary: [s.city, s.isActive ? s.subscriptionStatus : "Suspended"].filter(Boolean).join(" · "),
           action: { type: "navigate", to: `/platform/studios/${s.id}` },
         })),
+        seeAll: inMenu(STUDIO_LIST)
+          ? seeAllRow("studios", platform.currentData.totalCount, { type: "list", to: STUDIO_LIST })
+          : null,
       });
     }
     groups.push({
       id: "pages",
       label: "Pages",
-      items: matchPages(pagesOf(sections), term).map((p) => ({
+      items: matchPages(pages, term).map((p) => ({
         key: `page-${p.href}`,
         primary: p.label,
         secondary: p.group,
@@ -179,10 +199,11 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
       })),
     });
     const articles = role ? HELP_ARTICLES.filter((a) => a.roles.includes(role)) : [];
+    const helpMatches = searchHelp(term, articles, []);
     groups.push({
       id: "help",
       label: "Help articles",
-      items: searchHelp(term, articles, [])
+      items: helpMatches
         .slice(0, QUICK_SEARCH_MAX_PER_GROUP)
         .flatMap((r) => {
           const article = articles.find((a) => a.id === r.id);
@@ -190,10 +211,13 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
             ? [{ key: `help-${article.id}`, primary: article.title, secondary: article.summary, action: { type: "help" as const, articleId: article.id } }]
             : [];
         }),
+      seeAll: seeAllRow("help", helpMatches.length, { type: "help-search" }),
     });
   }
   const shown = groups.filter((g) => g.items.length > 0);
-  const flat = shown.flatMap((g) => g.items);
+  // Every row the arrows reach, in order: each group's results, then its "See all" row.
+  const flat = shown.flatMap(rowsOf);
+  const resultCount = shown.reduce((sum, g) => sum + g.items.length, 0);
   // The highlighted result: the one the arrows or the pointer chose while it is still listed, else the first.
   const active = flat.find((i) => i.key === activeKey) ?? flat[0] ?? null;
   const optionId = (item: QuickSearchItem) => `${listId}-${flat.indexOf(item)}`;
@@ -204,13 +228,21 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
   }, [activeId]);
 
   function activate(item: QuickSearchItem) {
-    if (item.action.type === "help") {
+    const { action } = item;
+    if (action.type === "help") {
       onClose("help");
-      openHelpArticle(item.action.articleId);
+      openHelpArticle(action.articleId);
+      return;
+    }
+    if (action.type === "help-search") {
+      onClose("help");
+      openHelpSearch(term);
       return;
     }
     onClose();
-    navigate(item.action.to);
+    // "See all": the list opens with the text in its search box. Only a ticket travels with the navigation.
+    if (action.type === "list") navigate(action.to, { state: handOverSearch(action.to, term) });
+    else navigate(action.to);
   }
 
   function move(to: number) {
@@ -235,8 +267,11 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
   // What a screen reader hears once the list has settled. Nothing while typing or loading.
   let announcement = "";
   if (ready && !pending) {
-    const count = flat.length === 0 ? `No matches for "${term}".` : `${flat.length} ${flat.length === 1 ? "result" : "results"}.`;
-    announcement = failed ? `${count} ${serverNoun} couldn't be searched.` : count;
+    // The count is of results. A "See all" row is not one: it is named here instead, so a listener knows a group
+    // holds more than was read out before they reach its last row.
+    const count = resultCount === 0 ? `No matches for "${term}".` : `${resultCount} ${resultCount === 1 ? "result" : "results"}.`;
+    const more = shown.flatMap((g) => (g.seeAll ? [`Showing ${g.items.length} of ${g.seeAll.total} ${g.seeAll.noun}.`] : []));
+    announcement = [count, ...more, ...(failed ? [`${serverNoun} couldn't be searched.`] : [])].join(" ");
   }
 
   return (
@@ -278,11 +313,12 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
             <div id={`${listId}-${group.id}`} role="presentation" className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">
               {group.label}
             </div>
-            {group.items.map((item) => (
+            {rowsOf(group).map((item) => (
               <Option
                 key={item.key}
                 id={optionId(item)}
                 item={item}
+                seeAll={item === group.seeAll}
                 active={item === active}
                 onPoint={() => setActiveKey(item.key)}
                 onChoose={() => activate(item)}
@@ -318,12 +354,14 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
 interface OptionProps {
   id: string;
   item: QuickSearchItem;
+  /** The group's "See all N ..." row: one line, set apart from the results by its colour and an arrow. */
+  seeAll?: boolean;
   active: boolean;
   onPoint: () => void;
   onChoose: () => void;
 }
 
-function Option({ id, item, active, onPoint, onChoose }: OptionProps) {
+function Option({ id, item, seeAll = false, active, onPoint, onChoose }: OptionProps) {
   let secondary: ReactNode = item.secondary;
   if (item.when) {
     secondary = <><StudioTime iso={item.when} />{item.secondary ? ` · ${item.secondary}` : ""}</>;
@@ -338,13 +376,24 @@ function Option({ id, item, active, onPoint, onChoose }: OptionProps) {
       onMouseMove={onPoint}
       onClick={onChoose}
       className={cn(
-        "flex min-h-[44px] cursor-pointer flex-col justify-center rounded-md px-3 py-1.5 text-sm",
+        "flex min-h-[44px] cursor-pointer rounded-md px-3 py-1.5 text-sm",
+        seeAll ? "items-center gap-1.5 text-link" : "flex-col justify-center text-foreground",
         // The transparent outline is what Windows high-contrast mode draws: a background alone disappears there.
-        active ? "bg-primary/10 text-foreground outline outline-2 -outline-offset-2 outline-transparent" : "text-foreground",
+        active && "bg-primary/10 outline outline-2 -outline-offset-2 outline-transparent",
       )}
     >
-      <span className="truncate font-medium">{item.primary}</span>
-      {secondary && <span className="truncate text-xs text-muted-foreground">{secondary}</span>}
+      {seeAll ? (
+        <>
+          {/* The whole name is the text: "See all 12 clients". The arrow is decoration. */}
+          <span className="truncate font-medium underline underline-offset-2">{item.primary}</span>
+          <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        </>
+      ) : (
+        <>
+          <span className="truncate font-medium">{item.primary}</span>
+          {secondary && <span className="truncate text-xs text-muted-foreground">{secondary}</span>}
+        </>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -16,6 +16,7 @@ import { ClientListPage } from "@/features/clients/components/ClientListPage";
 import { Role } from "@/shared/types/roles";
 import { billingApi } from "@/features/billing/billingApi";
 import { studiosApi } from "@/features/studios/studiosApi";
+import { handOverSearch, resetSearchHandoff, type SearchHandoffState } from "@/features/search/quickSearchHandoff";
 
 // ── Seed data ──────────────────────────────────────────────────────────────────
 
@@ -84,7 +85,7 @@ const server = setupServer(
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { server.resetHandlers(); cleanup(); });
+afterEach(() => { server.resetHandlers(); cleanup(); resetSearchHandoff(); });
 afterAll(() => server.close());
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -181,7 +182,7 @@ describe("Clients feature", () => {
     renderList();
     await screen.findAllByRole("row");
 
-    const input = screen.getByPlaceholderText(/search by name or email/i);
+    const input = screen.getByPlaceholderText(/search by name, email or phone/i);
     await user.type(input, "Ana");
 
     // After filtering: 1 header row + 1 data row = 2 rows
@@ -204,7 +205,7 @@ describe("Clients feature", () => {
 
     await screen.findByText("No clients yet");
 
-    const input = screen.getByPlaceholderText(/search by name or email/i);
+    const input = screen.getByPlaceholderText(/search by name, email or phone/i);
     await user.type(input, "XYZ");
 
     await screen.findByText(/no clients match/i);
@@ -239,5 +240,110 @@ describe("Clients feature", () => {
     renderList();
 
     await screen.findByText("Failed to load clients. Please try again.");
+  });
+});
+
+// The quick search's "See all N clients" row lands on this page with the text it searched for.
+describe("Client list: opened from the quick search's See all row", () => {
+  let searches: Array<string | null> = [];
+  afterEach(() => { searches = []; });
+
+  function recordSearches() {
+    server.use(
+      http.get("http://localhost/api/v1/clients", ({ request }) => {
+        const search = new URL(request.url).searchParams.get("search");
+        searches.push(search);
+        const list = search
+          ? CLIENTS.filter((c) => `${c.firstName} ${c.lastName}`.toLowerCase().includes(search.toLowerCase()))
+          : CLIENTS;
+        return HttpResponse.json(list);
+      }),
+    );
+  }
+
+  function Address() {
+    const { pathname, search, hash } = useLocation();
+    return <output data-testid="address">{pathname + search + hash}</output>;
+  }
+
+  /** The page as the router serves it, entered with `state`; the link stands in for a later See all on the open page. */
+  function renderAt(state: SearchHandoffState | null, later?: () => SearchHandoffState) {
+    function Later() {
+      return later ? <Link to="/clients" state={later()}>See all again</Link> : null;
+    }
+    render(
+      <Provider store={makeStore()}>
+        <MemoryRouter initialEntries={[{ pathname: "/clients", state }]}>
+          <Routes>
+            <Route path="/clients" element={<><ClientListPage /><Address /><Later /></>} />
+          </Routes>
+        </MemoryRouter>
+      </Provider>,
+    );
+  }
+
+  const searchBox = () => screen.getByLabelText("Search clients by name, email or phone");
+
+  it("starts with the handed-over text in its search box and asks the server for exactly that", async () => {
+    recordSearches();
+    renderAt(handOverSearch("/clients", "ana"));
+
+    expect(searchBox()).toHaveValue("ana");
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+    expect(screen.queryByText("Bruno Santos")).not.toBeInTheDocument();
+    // Never the unfiltered list first: the first request already carries the text.
+    expect(searches).toEqual(["ana"]);
+  });
+
+  it("the text is not in the address: it is a person's name", async () => {
+    recordSearches();
+    renderAt(handOverSearch("/clients", "ana"));
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+
+    expect(screen.getByTestId("address").textContent).toBe("/clients");
+  });
+
+  it("the text can be edited or cleared like any search the person typed", async () => {
+    const user = userEvent.setup();
+    recordSearches();
+    renderAt(handOverSearch("/clients", "ana"));
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+
+    await user.clear(searchBox());
+
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(4));
+    expect(searches.at(-1)).toBeNull();
+  });
+
+  it("See all chosen again while the page is open replaces the search with the new text", async () => {
+    const user = userEvent.setup();
+    recordSearches();
+    renderAt(handOverSearch("/clients", "ana"), () => handOverSearch("/clients", "bruno"));
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(2));
+    expect(screen.getAllByText("Ana Ferreira").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("link", { name: "See all again" }));
+
+    await waitFor(() => expect(searchBox()).toHaveValue("bruno"));
+    await waitFor(() => expect(screen.getAllByText("Bruno Santos").length).toBeGreaterThan(0));
+    expect(screen.queryByText("Ana Ferreira")).not.toBeInTheDocument();
+  });
+
+  it("opened any other way (the menu, a link, a reload) it is the plain, unfiltered list", async () => {
+    recordSearches();
+    handOverSearch("/clients", "ana");
+    renderAt(null);
+
+    expect(searchBox()).toHaveValue("");
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(4));
+    expect(searches).toEqual([null]);
+  });
+
+  it("a text handed to another list is not this page's", async () => {
+    recordSearches();
+    renderAt(handOverSearch("/platform/studios", "tinta"));
+
+    expect(searchBox()).toHaveValue("");
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(4));
   });
 });
