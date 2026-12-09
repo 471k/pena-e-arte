@@ -36,7 +36,7 @@ public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixtur
         quote.FormulaRefund.Should().Be(0m);
         quote.FullRefund.Should().Be(0m);
         quote.Provider.Should().Be("None");
-        quote.Currency.Should().Be("eur");
+        quote.Currency.Should().BeNull(); // the subscription's billed currency (none seeded), no longer the invoice's
         quote.PlanName.Should().BeNull(); // no plan seeded: the Include must not turn a missing plan into a missing row
     }
 
