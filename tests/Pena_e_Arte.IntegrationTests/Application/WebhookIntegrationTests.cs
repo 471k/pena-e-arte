@@ -174,6 +174,85 @@ public class WebhookIntegrationTests(DatabaseFixture fixture)
         handler.LastRequestBody.Should().Contain("\"type\":\"ping\"");
     }
 
+    // E9 gap 6 (9 Dec 2026): on a plan without API access (Free) nothing is sent; the endpoint is kept as it was.
+    [Fact]
+    public async Task WebhookDeliveryJob_StudioOnPlanWithoutApiAccess_SendsNothingAndKeepsTheEndpoint()
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedActiveEndpointAsync(studioId, "https://example.com/hook", allowApiAccess: false);
+        Guid appointmentId = await SeedAppointmentAsync(studioId);
+
+        CapturingHandler handler = new(HttpStatusCode.OK);
+        await using AppDbContext jobDb = CreateJob(handler, out WebhookDeliveryJob job);
+
+        await job.DeliverAsync(studioId, "appointment.created", appointmentId, default);
+        await job.DeliverAsync(studioId, "ping", Guid.Empty, default);
+
+        handler.LastRequest.Should().BeNull();
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.WebhookDeliveries.CountAsync()).Should().Be(0);
+        WebhookEndpoint endpoint = await verify.WebhookEndpoints.SingleAsync();
+        endpoint.IsActive.Should().BeTrue();
+        endpoint.ConsecutiveFailureCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task WebhookDeliveryJob_StudioWithoutAnyPlan_SendsNothing()
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedActiveEndpointAsync(studioId, "https://example.com/hook");
+        await SetPlanAsync(studioId, allowApiAccess: null);
+
+        CapturingHandler handler = new(HttpStatusCode.OK);
+        await using AppDbContext jobDb = CreateJob(handler, out WebhookDeliveryJob job);
+
+        await job.DeliverAsync(studioId, "ping", Guid.Empty, default);
+
+        handler.LastRequest.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task WebhookDeliveryJob_DowngradeThenUpgrade_DeliversAgainWithTheSameEndpoint()
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedActiveEndpointAsync(studioId, "https://example.com/hook");
+        Guid appointmentId = await SeedAppointmentAsync(studioId);
+
+        await SetPlanAsync(studioId, allowApiAccess: false);
+        CapturingHandler onFree = new(HttpStatusCode.OK);
+        await using (AppDbContext jobDb = CreateJob(onFree, out WebhookDeliveryJob job))
+            await job.DeliverAsync(studioId, "appointment.created", appointmentId, default);
+        onFree.LastRequest.Should().BeNull();
+
+        await SetPlanAsync(studioId, allowApiAccess: true);
+        CapturingHandler onPaid = new(HttpStatusCode.OK);
+        await using (AppDbContext jobDb = CreateJob(onPaid, out WebhookDeliveryJob job))
+            await job.DeliverAsync(studioId, "appointment.created", appointmentId, default);
+        onPaid.LastRequest.Should().NotBeNull();
+
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        WebhookDelivery delivery = await verify.WebhookDeliveries.SingleAsync();
+        delivery.Succeeded.Should().BeTrue();
+    }
+
+    // Moves the studio to a new plan (null = no plan, as in a trial).
+    private async Task SetPlanAsync(Guid studioId, bool? allowApiAccess)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        Subscription subscription = await db.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        if (allowApiAccess is bool allow)
+        {
+            Plan plan = new() { Name = $"Plan-{Guid.NewGuid():N}", AllowApiAccess = allow };
+            db.Plans.Add(plan);
+            subscription.PlanId = plan.Id;
+        }
+        else
+        {
+            subscription.PlanId = null;
+        }
+        await db.SaveChangesAsync();
+    }
+
     // Hangfire jobs run with no ambient tenant (see WebhookDeliveryJob's own doc comment) —
     // Guid.Empty here mirrors every other "no tenant" test context in this suite
     // (SeedStudioAsync/SeedAppointmentAsync use the same convention). The returned db is the
@@ -189,9 +268,9 @@ public class WebhookIntegrationTests(DatabaseFixture fixture)
         return db;
     }
 
-    private async Task<string> SeedActiveEndpointAsync(Guid studioId, string url)
+    private async Task<string> SeedActiveEndpointAsync(Guid studioId, string url, bool allowApiAccess = true)
     {
-        await SeedStudioAsync(studioId, allowApiAccess: true);
+        await SeedStudioAsync(studioId, allowApiAccess);
         string rawSecret = WebhookSigner.GenerateSecret();
 
         await using AppDbContext db = fixture.CreateDbContext(studioId);
