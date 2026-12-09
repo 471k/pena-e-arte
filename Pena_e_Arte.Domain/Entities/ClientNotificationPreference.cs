@@ -11,6 +11,13 @@ namespace Pena_e_Arte.Domain.Entities;
 public class ClientNotificationPreference
 {
     public Guid Id { get; init; } = Guid.NewGuid();
+
+    /// <summary>
+    /// Whose preference this is: the client's Identity user id. OPT2 (9 Dec 2026): a client with no account (added
+    /// by the studio, so <c>Client.UserId</c> is null) can now set the two reminder emails through the signed link in
+    /// their emails; their rows carry the <c>Client</c> row's id here instead. Both are random v4 Guids, so the two
+    /// kinds never collide. See <c>ClientReminderEmails.PreferenceOwnerId</c>; no column was added (no migration).
+    /// </summary>
     public Guid UserId { get; set; }
     public Guid StudioId { get; set; }
     public NotificationType Type { get; set; }

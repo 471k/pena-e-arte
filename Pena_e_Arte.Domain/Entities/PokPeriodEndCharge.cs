@@ -45,6 +45,19 @@ public class PokPeriodEndCharge
 
     public DateTime? ClosedAt { get; set; }
 
+    /// <summary>#596 (a): when the source subscription ended and the studio kept its plan, waiting for the charge's
+    /// outcome (at most 24 hours after <see cref="DueAt"/>), instead of dropping to Free. Null: no plan is held.</summary>
+    public DateTime? PlanKeptAt { get; set; }
+
+    /// <summary>#596 (b): when the charge was first found failed; the retry days count from here.</summary>
+    public DateTime? FailedAt { get; set; }
+
+    /// <summary>#596 (b): how many of the retry steps (days 1, 3 and 7) are done.</summary>
+    public int RetryCount { get; set; }
+
+    /// <summary>#596 (b): when the job next looks at a <c>Retrying</c> row (the next step, or the reading of an attempt).</summary>
+    public DateTime? NextRetryAt { get; set; }
+
     /// <summary>A short code for the logs and the admin (never a POK message or an address).</summary>
     public string? Outcome { get; set; }
 

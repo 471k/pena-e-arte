@@ -13,21 +13,46 @@ public class UpdatePlanValidatorTests
     public void Validate_ZeroPrices_IsValid()
     {
         _sut.ShouldBeValid(new UpdatePlanCommand(Guid.NewGuid(),
-            new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], AllowBrandingRemoval: false)));
+            new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], AllowBrandingRemoval: false,
+                AllowMarketingCampaigns: false)));
     }
 
     [Fact]
     public void Validate_PositivePrices_IsValid()
     {
         _sut.ShouldBeValid(new UpdatePlanCommand(Guid.NewGuid(),
-            new UpdatePlanRequest("Pro", 17, [new PlanPriceRequest("Monthly", 49m)], AllowBrandingRemoval: false)));
+            new UpdatePlanRequest("Pro", 17, [new PlanPriceRequest("Monthly", 49m)], AllowBrandingRemoval: false,
+                AllowMarketingCampaigns: false)));
+    }
+
+    // CMP2: the plan editor used to leave allowMarketingCampaigns out, and every save turned campaigns off. Omitted
+    // is now refused (422) instead of read as false; true and false both pass.
+    [Fact]
+    public void Validate_AllowMarketingCampaignsOmitted_FailsOnIt_WithAClearMessage()
+    {
+        FluentValidation.Results.ValidationResult result = _sut.Validate(new UpdatePlanCommand(Guid.NewGuid(),
+            new UpdatePlanRequest("Studio", 17, [new PlanPriceRequest("Monthly", 49m)])));
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "Request.AllowMarketingCampaigns")
+            .Which.ErrorMessage.Should().Be("Marketing campaigns must be set to on or off. Reload the page and save again.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Validate_AllowMarketingCampaignsTrueOrFalse_IsValid(bool allow)
+    {
+        _sut.ShouldBeValid(new UpdatePlanCommand(Guid.NewGuid(),
+            new UpdatePlanRequest("Studio", 17, [new PlanPriceRequest("Monthly", 49m)], AllowMarketingCampaigns: allow)));
     }
 
     [Fact]
     public void Validate_MaxSmsPerMonthZero_IsValid_AndNegative_FailsOnIt()
     {
         _sut.ShouldBeValid(new UpdatePlanCommand(Guid.NewGuid(),
-            new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxSmsPerMonth: 0)));
+            new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxSmsPerMonth: 0,
+                AllowMarketingCampaigns: false)));
         _sut.ShouldFailOn(new UpdatePlanCommand(Guid.NewGuid(),
             new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxSmsPerMonth: -1)),
             "Request.MaxSmsPerMonth");
@@ -37,7 +62,8 @@ public class UpdatePlanValidatorTests
     public void Validate_MaxCampaignEmailsPerMonthZero_IsValid_AndNegative_FailsOnIt()
     {
         _sut.ShouldBeValid(new UpdatePlanCommand(Guid.NewGuid(),
-            new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxCampaignEmailsPerMonth: 0)));
+            new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxCampaignEmailsPerMonth: 0,
+                AllowMarketingCampaigns: false)));
         _sut.ShouldFailOn(new UpdatePlanCommand(Guid.NewGuid(),
             new UpdatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxCampaignEmailsPerMonth: -1)),
             "Request.MaxCampaignEmailsPerMonth");

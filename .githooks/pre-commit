@@ -17,13 +17,16 @@ set -e
 SCAN="git --staged --redact"
 IMAGE="ghcr.io/gitleaks/gitleaks:latest"
 
-REPO_ROOT="$(git rev-parse --show-toplevel)"
-
-# Docker scan for a git worktree. There, .git is a FILE that points at the main clone's git dir by
-# a host path the container cannot see: `gitleaks git` inside the container says "not a git
-# repository", scans 0 bytes and passes (seen 15 Nov 2026). So git runs here, on the host, where it
+# Docker scan, in the main clone and in a git worktree alike. git runs here, on the host, where it
 # knows the worktree and the index this commit uses, and the container is given only the text to
 # scan: the added lines of the staged diff, on stdin. No path of this machine reaches the container.
+# Why not mount the repo and run `gitleaks git --staged` inside the container:
+#  - in a worktree, .git is a FILE that points at the main clone's git dir by a host path the
+#    container cannot see: the scan says "not a git repository", scans 0 bytes and passes (HOOK1,
+#    seen 15 Nov 2026);
+#  - in the main clone, `git commit -a` and `git commit <path>` stage into a temporary index named by
+#    GIT_INDEX_FILE, a host path the container never sees: the container's git read the real index
+#    and missed the commit's changes (HOOK2, 9 Dec 2026). Host git honours GIT_INDEX_FILE.
 scan_staged_additions_in_docker() {
     DIFF="$(mktemp)"
     trap 'rm -f "$DIFF"' EXIT
@@ -64,21 +67,11 @@ scan_staged_additions_in_docker() {
 }
 
 if command -v gitleaks >/dev/null 2>&1; then
+    # A local binary runs `git diff --staged` on this host as a child process, which inherits this
+    # hook's environment, GIT_INDEX_FILE included: it sees the index this commit uses.
     gitleaks $SCAN
 elif command -v docker >/dev/null 2>&1; then
-    if [ -f "$REPO_ROOT/.git" ]; then
-        scan_staged_additions_in_docker
-    else
-        # MSYS_NO_PATHCONV stops Git-Bash-on-Windows mangling the container path (/repo ->
-        # C:/Program Files/Git/repo); harmless on Linux/macOS. GIT_CONFIG_* injects
-        # safe.directory so the container's git trusts the bind-mounted repo (root vs host uid).
-        MSYS_NO_PATHCONV=1 docker run --rm \
-            -e GIT_CONFIG_COUNT=1 \
-            -e GIT_CONFIG_KEY_0=safe.directory \
-            -e GIT_CONFIG_VALUE_0=/repo \
-            -v "$REPO_ROOT:/repo" -w /repo \
-            "$IMAGE" $SCAN
-    fi
+    scan_staged_additions_in_docker
 else
     echo "pre-commit: neither 'gitleaks' nor 'docker' is available — cannot scan staged" >&2
     echo "changes for secrets. Install gitleaks (https://github.com/gitleaks/gitleaks) or" >&2

@@ -49,6 +49,8 @@ public static class PlatformEndpoints
         // W1 S4b: refunds owed by bank transfer ("ToPay") and paid in the last 90 days ("Paid"); mark one paid.
         group.MapGet("refunds", GetRefunds);
         group.MapPost("refunds/{refundId:guid}/mark-paid", MarkRefundPaid);
+        // #596 (d): the launch-offer step-up list (read-only), optionally one state, paged.
+        group.MapGet("launch-offer/step-ups", GetLaunchOfferStepUps);
         group.MapGet("referral-codes", GetReferralCodes);
         group.MapPatch("referral-codes/{id:guid}/deactivate", DeactivateReferralCode);
         group.MapPost("studios/{studioId:guid}/referral-codes", GenerateReferralCodeForStudio);
@@ -285,6 +287,17 @@ public static class PlatformEndpoints
     {
         await mediator.Send(new MarkRefundPaidCommand(refundId, request.Reference ?? string.Empty), ct);
         return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetLaunchOfferStepUps(
+        ISender mediator,
+        CancellationToken ct,
+        string? state = null,
+        int page = 1,
+        int pageSize = 20)
+    {
+        LaunchOfferStepUpsResponse result = await mediator.Send(new GetLaunchOfferStepUpsQuery(state, page, pageSize), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> GetFailedRefunds(

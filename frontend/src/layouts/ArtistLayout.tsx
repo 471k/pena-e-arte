@@ -20,6 +20,7 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { signOut } from "@/features/auth/signOut";
 import { FeedbackDialog } from "@/features/feedback";
 import { useSignalR } from "@/shared/hooks/useSignalR";
+import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { MoneyStudioContext } from "@/shared/components/moneyStudioContext";
@@ -33,7 +34,7 @@ export function ArtistLayout() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const tenantId = useAppSelector((s) => s.auth.tenantId);
-  useSignalR(tenantId);
+  const { reconnecting } = useSignalR(tenantId);
   useChatHub();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
@@ -103,6 +104,7 @@ export function ArtistLayout() {
       </div>
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       <QuickSearch open={quickSearch.open} onOpenChange={quickSearch.setOpen} sections={navSections} scope="studio" />
+      <ReconnectingNotice visible={reconnecting} />
     </div>
   );
 }

@@ -17,6 +17,8 @@ public sealed record PlanUsageDimension(double Current, int? Max);
 /// Mirrors how SubscriptionSnapshot lives alongside ISubscriptionAccessService.
 /// <para>IsTrial (FU10): the subscription has no plan yet. Only SMS is capped then (the trial allowance); the other
 /// dimensions are unlimited, as EnsureWithinLimitAsync enforces nothing without a plan.</para>
+/// <para>StorageOverCap (E9 gap 1): the stored bytes have reached the plan's storage limit, by the same whole-byte rule
+/// EnsureWithinLimitAsync applies (StorageGb is a rounded display figure). False without a plan or without a cap.</para>
 /// </summary>
 public sealed record PlanUsageSnapshot(
     string PlanName,
@@ -25,7 +27,8 @@ public sealed record PlanUsageSnapshot(
     PlanUsageDimension SmsPerMonth,
     PlanUsageDimension StorageGb,
     PlanUsageDimension Locations,
-    bool IsTrial = false);
+    bool IsTrial = false,
+    bool StorageOverCap = false);
 
 /// <summary>
 /// Checks the current tenant's usage against its Plan's limits for a given dimension.

@@ -11,12 +11,13 @@ export interface NotificationLogResponse {
 }
 
 /**
- * What a "NotificationReceived" push is guaranteed to carry. An owner's connection receives the whole
- * row; an artist's and a client's connection receive only the row's id and time (the server never
- * sends them the name or text of a notification over the socket, since the same event goes to every
- * artist and every client of the studio). Code that handles the push must rely on nothing more than this.
+ * The bell's badge (RT3): the caller's own rows created since they last opened their notifications,
+ * counted by the server. A "NotificationReceived" push is only a signal to refetch this; its payload
+ * (the whole row for an owner, the row's id and time for an artist or a client) is never read.
  */
-export type NotificationPushSignal = Pick<NotificationLogResponse, "id" | "sentAt">;
+export interface UnreadNotificationCountResponse {
+  count: number;
+}
 
 export interface NotificationsFilter {
   recipientId?: string;

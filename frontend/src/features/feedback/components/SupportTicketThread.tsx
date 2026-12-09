@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { FileVideo, Loader2, Send } from "lucide-react";
+import { Loader2, Send } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { Skeleton } from "@/shared/components/ui/skeleton";
@@ -69,26 +69,18 @@ export function SupportTicketThread({ report, canReply = true }: SupportTicketTh
           <p className="whitespace-pre-wrap">{report.body}</p>
           {!!report.attachmentUrls?.length && (
             <div className="flex flex-wrap gap-2">
-              {report.attachmentUrls.map((url) => {
-                const isVideo = /\.(mp4|webm|mov)$/i.test(url);
-                return (
-                  <a
-                    key={url}
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block h-16 w-16 rounded-md overflow-hidden border border-border/40 bg-background shrink-0"
-                  >
-                    {isVideo ? (
-                      <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                        <FileVideo className="h-6 w-6" aria-hidden="true" />
-                      </div>
-                    ) : (
-                      <img src={url} alt="Feedback attachment" className="h-full w-full object-cover" />
-                    )}
-                  </a>
-                );
-              })}
+              {/* Images only: the feedback picker takes images only since VID1, so no video can be attached. */}
+              {report.attachmentUrls.map((url) => (
+                <a
+                  key={url}
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block h-16 w-16 rounded-md overflow-hidden border border-border/40 bg-background shrink-0"
+                >
+                  <img src={url} alt="Feedback attachment" className="h-full w-full object-cover" />
+                </a>
+              ))}
             </div>
           )}
         </div>

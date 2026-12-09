@@ -12,7 +12,7 @@ const { withUrl, withAutomaticReconnect, configureLogging, build } = vi.hoisted(
 vi.mock("@microsoft/signalr", () => {
   const builder = {
     withUrl: (...args: unknown[]) => { withUrl(...args); return builder; },
-    withAutomaticReconnect: () => { withAutomaticReconnect(); return builder; },
+    withAutomaticReconnect: (...args: unknown[]) => { withAutomaticReconnect(...args); return builder; },
     configureLogging: (...args: unknown[]) => { configureLogging(...args); return builder; },
     build,
   };
@@ -23,6 +23,7 @@ vi.mock("@microsoft/signalr", () => {
   };
 });
 
+import type { IRetryPolicy } from "@microsoft/signalr";
 import { createHubConnection } from "../createHubConnection";
 
 interface HubOptions {
@@ -74,5 +75,16 @@ describe("createHubConnection", () => {
     expect(withAutomaticReconnect).toHaveBeenCalledTimes(1);
     expect(configureLogging).toHaveBeenCalledWith(1);
     expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconnects forever: the retry policy keeps answering after SignalR's default would have given up (RT3)", () => {
+    createHubConnection("/hubs/schedule", "tok");
+
+    const policy = withAutomaticReconnect.mock.calls[0][0] as IRetryPolicy;
+    const afterFortyTwoSeconds: number | null = policy.nextRetryDelayInMilliseconds({
+      previousRetryCount: 4, elapsedMilliseconds: 42_000, retryReason: new Error("closed"),
+    });
+    expect(afterFortyTwoSeconds).not.toBeNull();
+    expect(afterFortyTwoSeconds).toBeLessThanOrEqual(60_000);
   });
 });

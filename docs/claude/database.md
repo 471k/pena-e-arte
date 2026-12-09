@@ -147,6 +147,25 @@ schema it did not expect. None of these exists any more, in the model or the dat
 
 ---
 
+## Period-End Charge Retries and the Step-Up's End Request (#596, 2026-12-09)
+
+One additive migration, `AddPokPeriodEndChargeRetriesAndStepUpEndRequest`. Both tables are platform scope (StudioId
+column, no tenant query filter), so nothing here needs `IgnoreQueryFilters()`.
+
+| Table.column | Type | Meaning |
+|---|---|---|
+| `pok_period_end_charges.PlanKeptAt` | datetime, null | When the studio was kept on its plan at the period end, waiting for the charge (#596 (a)). |
+| `pok_period_end_charges.FailedAt` | datetime, null | When the charge failed; the retry days 1, 3 and 7 count from here (#596 (b)). |
+| `pok_period_end_charges.RetryCount` | int, not null, default 0 | Retry steps done (0 to 3). |
+| `pok_period_end_charges.NextRetryAt` | datetime, null | When the job next looks at a `Retrying` row (a step day, or 5 minutes after an attempt to read it). |
+| `launch_offer_step_ups.EndRequestedAt` | datetime, null | Committed just before POK is asked to end the offer subscription, so POK's later flag is read as the step-up if the save after POK's answer failed (#596 (e)). |
+
+`pok_period_end_charges.Status` (varchar(20), the enum name) gains the value `Retrying`; no column change. The job's
+due query (`Status = 'Scheduled' AND DueAt <= now`, or `Status = 'Retrying' AND NextRetryAt <= now`) uses the existing
+`(Status, DueAt)` index for its first half; the second half reads few rows (only open retries) and needs no index.
+
+---
+
 ## Money Columns (Studio Currency, 2026-09-27)
 
 Every studio prices and charges in exactly one currency (`Studio.Currency`), defaulted from

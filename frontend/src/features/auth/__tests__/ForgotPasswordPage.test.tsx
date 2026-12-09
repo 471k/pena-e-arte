@@ -50,6 +50,12 @@ function renderPage() {
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("ForgotPasswordPage", () => {
+  it("A11Y3: the card title is the page's one h1", () => {
+    renderPage();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Reset password");
+  });
+
   it("renders the reset-password form", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: /reset password/i })).toBeInTheDocument();

@@ -742,8 +742,19 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
 
   // A11Y2 (8 Dec 2026): sign-in and client sign-up had no h1 at all (their card title was an h3). One test per
   // page, not a loop inside one test: a loop shares one 30 s budget. The h1 is waited for before axe runs.
-  for (const [path, title] of [["/login", "Sign in"], ["/client-register", "Create your account"]] as const) {
-    test(`${path} has exactly one h1, its card title`, async ({ page }) => {
+  // A11Y3 (9 Dec 2026): the other auth pages joined. The two email-link pages open without a link here, so their
+  // h1 is the failure title; the reset page without a token keeps its card title.
+  const ONE_H1_PAGES = [
+    ["/login", "Sign in"],
+    ["/client-register", "Create your account"],
+    ["/register", "Register your studio"],
+    ["/forgot-password", "Reset password"],
+    ["/reset-password", "Reset your password"],
+    ["/verify-email", "Verification failed"],
+    ["/confirm-change-email", "Confirmation failed"],
+  ] as const;
+  for (const [path, title] of ONE_H1_PAGES) {
+    test(`${path} has exactly one h1, its page title`, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
       await mockApiFallback(page);
       await page.goto(path);

@@ -93,6 +93,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/notifications", () =>
     HttpResponse.json([]),
   ),
+  http.get("http://localhost/api/v1/notifications/unread-count", () => HttpResponse.json({ count: 0 })),
   // Onboarding tour: complete by default so it doesn't interfere with unrelated assertions.
   http.get("http://localhost/api/v1/onboarding/tour-status", () =>
     HttpResponse.json({ hasCompletedTour: true }),

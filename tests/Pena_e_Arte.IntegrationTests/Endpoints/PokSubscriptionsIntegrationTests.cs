@@ -955,6 +955,185 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         await _pok.DidNotReceiveWithAnyArgs().ConfirmWithSavedCardAsync(default!, default!, default!, default!, default);
     }
 
+    // ---- #596 (a)/(b): the plan is kept, then days 1, 3 and 7 ----------------------------------------------------------
+
+    /// <summary>A studio on Studio monthly EUR 49 through POK whose period ended a minute before <paramref name="now"/>,
+    /// set to change to Solo monthly EUR 22 with the saved card at that period end (as a confirmed downgrade stores it).</summary>
+    private async Task<(Guid StudioId, Guid ChargeId, PokSubscriptionPlan Solo)> SeedDowngradeDueAsync(string source, DateTime now)
+    {
+        await EnsureCorePlansAsync();
+        await FreePlanSeed.EnsureAsync(fixture);
+        (Guid studioId, PokSubscriptionPlan solo) = await SeedActiveStudioAsync(source);
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        PokSubscriptionPlan studioRow = new()
+        {
+            PlanId = PokPlanCatalog.StudioPlanId,
+            BillingInterval = BillingInterval.Monthly,
+            Currency = "EUR",
+            Amount = 49m,
+            PokMerchantId = _merchant,
+            PokPlanId = $"pokplan-{Guid.NewGuid():N}",
+            WebhookSecretPath = "platform/pok-merchants/x/plans/s",
+            IsActive = true,
+            CreatedAt = now,
+        };
+        ctx.PokSubscriptionPlans.Add(studioRow);
+        await ctx.SaveChangesAsync();
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.PlanId = PokPlanCatalog.StudioPlanId;
+        sub.PokSubscriptionPlanId = studioRow.Id;
+        sub.BilledUnitAmount = 49m;
+        sub.CurrentPeriodEnd = now.AddMinutes(-1);
+        sub.CancelAtPeriodEnd = true;
+        sub.PendingPlanId = PokPlanCatalog.SoloPlanId;
+        sub.PendingBillingInterval = BillingInterval.Monthly;
+        PokPeriodEndCharge charge = new()
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studioId,
+            Kind = PokPeriodEndChargeKind.Downgrade,
+            PokMerchantId = _merchant,
+            SourcePokSubscriptionId = source,
+            PokSubscriptionPlanId = solo.Id,
+            Amount = solo.Amount,
+            Currency = solo.Currency,
+            DueAt = sub.CurrentPeriodEnd,
+            CreatedAt = now.AddDays(-5),
+        };
+        ctx.PokPeriodEndCharges.Add(charge);
+        await ctx.SaveChangesAsync();
+        return (studioId, charge.Id, solo);
+    }
+
+    private PokPeriodEndCharger Charger(AppDbContext db, TimeProvider clock) => new(
+        db, _pok,
+        new PokSubscriptionSync(db, Substitute.For<ISubscriptionAccessService>(), Substitute.For<INotificationService>(), clock,
+            NullLogger<PokSubscriptionSync>.Instance,
+            new SavedCardPlanChange(Options.Create(new PokSubscriptionOptions { SavedCardPlanChangeEnabled = true }))),
+        new LaunchOffer(Options.Create(new LaunchOfferSettings { EndsAtUtc = null })),
+        Substitute.For<INotificationService>(), clock, NullLogger<PokPeriodEndCharger>.Instance);
+
+    private async Task<PokPeriodEndRun> RunChargesAsync(TimeProvider clock)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        return await Charger(db, clock).RunDueAsync(default);
+    }
+
+    [Fact]
+    public async Task A_declined_period_end_charge_keeps_the_plan_and_success_on_day_3_activates_the_new_plan()
+    {
+        DateTime start = DateTime.UtcNow;
+        TestClock clock = new(new DateTimeOffset(start, TimeSpan.Zero));
+        string source = $"poksub-pe-{Guid.NewGuid():N}"[..24];
+        string next = $"poksub-pn-{Guid.NewGuid():N}"[..24];
+        (Guid studioId, Guid chargeId, PokSubscriptionPlan solo) = await SeedDowngradeDueAsync(source, start);
+        _pok.GetSubscriptionAsync(_merchant, source, Arg.Any<CancellationToken>()).Returns(new PokSubscriptionInfo(
+            source, "pokplan-x", "canceled", null, start.AddDays(-30), start.AddMinutes(-1), null, null, 1, false, null, null, null));
+        _pok.CreateSubscriptionAsync(_merchant, solo.PokPlanId, studioId.ToString(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(PokSub(next, "pending", "https://pok.example.test/confirm/pe"));
+        _pok.GetSubscriptionAsync(_merchant, next, Arg.Any<CancellationToken>()).Returns(PokSub(next, "pending", null));
+        _pok.ConfirmWithSavedCardAsync(_merchant, next, source, studioId.ToString(), Arg.Any<CancellationToken>())
+            .Returns(new PokSavedCardResult(PokSavedCardOutcome.Declined, null));
+
+        // The period end: the old subscription ended, the card is declined. The plan is kept (no Free window).
+        (await RunChargesAsync(clock)).Retrying.Should().Be(1);
+        DateTime failedAt;
+        await using (AppDbContext ctx = fixture.CreateDbContext(Guid.Empty))
+        {
+            Subscription held = await ctx.Subscriptions.AsNoTracking().SingleAsync(s => s.StudioId == studioId);
+            held.Status.Should().Be(SubscriptionStatus.Active);
+            held.PlanId.Should().Be(PokPlanCatalog.StudioPlanId);
+            held.BilledUnitAmount.Should().Be(49m);
+            held.PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+            held.CancelAtPeriodEnd.Should().BeFalse("the lifecycle sweep must not end a kept plan");
+            PokPeriodEndCharge charge = await ctx.PokPeriodEndCharges.AsNoTracking().SingleAsync(c => c.Id == chargeId);
+            charge.Status.Should().Be(PokPeriodEndChargeStatus.Retrying);
+            charge.PlanKeptAt.Should().NotBeNull();
+            failedAt = charge.FailedAt!.Value;
+            charge.NextRetryAt.Should().BeCloseTo(failedAt.AddDays(1), TimeSpan.FromSeconds(1));
+        }
+
+        // Day 1: declined again; a second run the same day does nothing.
+        clock.UtcNow = new DateTimeOffset(failedAt.AddDays(1).AddMinutes(1), TimeSpan.Zero);
+        (await RunChargesAsync(clock)).Retrying.Should().Be(1);
+        clock.UtcNow = clock.UtcNow.AddHours(2);
+        (await RunChargesAsync(clock)).Due.Should().Be(0);
+
+        // Day 3: the card pays.
+        _pok.ConfirmWithSavedCardAsync(_merchant, next, source, studioId.ToString(), Arg.Any<CancellationToken>())
+            .Returns(new PokSavedCardResult(PokSavedCardOutcome.Charged, new PokSubscriptionInfo(
+                next, solo.PokPlanId, "active", null, failedAt.AddDays(3), failedAt.AddDays(33), failedAt.AddDays(33), null, 1, false,
+                null, null, null)));
+        clock.UtcNow = new DateTimeOffset(failedAt.AddDays(3).AddMinutes(1), TimeSpan.Zero);
+        (await RunChargesAsync(clock)).Charged.Should().Be(1);
+
+        clock.UtcNow = new DateTimeOffset(failedAt.AddDays(7).AddMinutes(1), TimeSpan.Zero);
+        (await RunChargesAsync(clock)).Due.Should().Be(0, "nothing is left to try after the success");
+
+        await using AppDbContext after = fixture.CreateDbContext(Guid.Empty);
+        Subscription paid = await after.Subscriptions.AsNoTracking().SingleAsync(s => s.StudioId == studioId);
+        paid.PlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        paid.BilledUnitAmount.Should().Be(22m);
+        paid.PokSubscriptionId.Should().Be(next);
+        paid.PendingPlanId.Should().BeNull();
+        PokPeriodEndCharge done = await after.PokPeriodEndCharges.AsNoTracking().SingleAsync(c => c.Id == chargeId);
+        done.Status.Should().Be(PokPeriodEndChargeStatus.Completed);
+        done.RetryCount.Should().Be(2);
+        await _pok.Received(3).ConfirmWithSavedCardAsync(_merchant, next, source, studioId.ToString(), Arg.Any<CancellationToken>());
+    }
+
+    // ---- #596 (d): the admin's step-up list ------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Only_an_admin_reads_the_launch_offer_step_up_list_and_its_paging_is_validated()
+    {
+        await EnsureCorePlansAsync();
+        string pokId = $"poksub-su-{Guid.NewGuid():N}"[..24];
+        (Guid studioId, PokSubscriptionPlan plan) = await SeedActiveStudioAsync(pokId);
+        await using (AppDbContext ctx = fixture.CreateDbContext(Guid.Empty))
+        {
+            Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+            ctx.LaunchOfferStepUps.Add(new LaunchOfferStepUp
+            {
+                SubscriptionId = sub.Id,
+                StudioId = studioId,
+                State = LaunchOfferStepUpState.Notified,
+                PokSubscriptionId = sub.PokSubscriptionId!,
+                OfferPokSubscriptionPlanId = plan.Id,
+                StandardPokSubscriptionPlanId = plan.Id,
+                StandardAmount = 22m,
+                Currency = "EUR",
+                NoticeSentAt = DateTime.UtcNow.AddDays(-2),
+                NotBefore = DateTime.UtcNow.AddDays(28),
+                CreatedAt = DateTime.UtcNow.AddDays(-2),
+            });
+            await ctx.SaveChangesAsync();
+        }
+
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        const string url = "/api/v1/platform/launch-offer/step-ups?state=Notified&pageSize=100";
+
+        (await Send(client, HttpMethod.Get, url, BuildToken(studioId, "owner"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Send(client, HttpMethod.Get, url, BuildToken(studioId, "artist"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        HttpResponseMessage asAdmin = await Send(client, HttpMethod.Get, url, BuildToken(null, "admin"));
+        string body = await asAdmin.Content.ReadAsStringAsync();
+        asAdmin.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        LaunchOfferStepUpsResponse list = (await asAdmin.Content.ReadFromJsonAsync<LaunchOfferStepUpsResponse>())!;
+        LaunchOfferStepUpListItemResponse item = list.Items.Should().ContainSingle(i => i.StudioId == studioId).Subject;
+        item.PlanName.Should().Be("Solo");
+        item.Interval.Should().Be("Monthly");
+        item.State.Should().Be("Notified");
+        item.EarliestMove.Should().NotBeNull();
+        body.Should().NotContain(pokId, "no POK id on the list");
+
+        (await Send(client, HttpMethod.Get, "/api/v1/platform/launch-offer/step-ups?pageSize=0", BuildToken(null, "admin")))
+            .StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Send(client, HttpMethod.Get, "/api/v1/platform/launch-offer/step-ups?state=Bogus", BuildToken(null, "admin")))
+            .StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
     private sealed class NoInterception : DbCommandInterceptor;
 
     // ---- seed --------------------------------------------------------------------------------------------------------

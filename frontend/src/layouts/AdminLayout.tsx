@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, Building2, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, Receipt, ScrollText, Share2, ShieldAlert, Landmark } from "lucide-react";
+import { Activity, BarChart3, Building2, CreditCard, HelpCircle, LayoutDashboard, MessageSquare, Receipt, ScrollText, Share2, ShieldAlert, Landmark, TrendingUp } from "lucide-react";
 import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
 import { UserMenu } from "@/shared/components/UserMenu";
 import { HeaderActions } from "@/shared/components/HeaderActions";
@@ -49,6 +49,7 @@ const NAV_SECTIONS: NavSection[] = [
         children: [
           { label: "Plans",         href: "/platform/plans",         icon: <CreditCard className={ICON} />, tourId: "admin-plans-nav" },
           { label: "Subscriptions", href: "/platform/subscriptions", icon: <Receipt className={ICON} />,    tourId: "admin-subscriptions-nav" },
+          { label: "Offer step-ups", href: "/platform/launch-offer-step-ups", icon: <TrendingUp className={ICON} /> },
         ],
       },
     ],

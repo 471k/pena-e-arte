@@ -21,6 +21,16 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
     private readonly IAppSettings _appSettings = AppSettingsAt("https://app.example.test");
+    private readonly IClientPreferenceLinkTokens _preferenceLinks = PreferenceLinks();
+
+    // OPT2: a stand-in token that names the client and studio it was issued for.
+    private static IClientPreferenceLinkTokens PreferenceLinks()
+    {
+        IClientPreferenceLinkTokens tokens = Substitute.For<IClientPreferenceLinkTokens>();
+        tokens.Issue(Arg.Any<Guid>(), Arg.Any<Guid>())
+            .Returns(call => $"pref-{call.ArgAt<Guid>(0):N}-{call.ArgAt<Guid>(1):N}");
+        return tokens;
+    }
 
     private static IAppSettings AppSettingsAt(string baseUrl)
     {
@@ -30,10 +40,10 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
     }
 
     private ManualReminderJob CreateSut(AppDbContext db) =>
-        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), _appSettings, NullLogger<ManualReminderJob>.Instance);
+        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), _appSettings, _preferenceLinks, NullLogger<ManualReminderJob>.Instance);
 
     private ManualReminderJob CreateSutWithRealAllowance(AppDbContext db) =>
-        new(_notifications, db, _realtime, RealAllowance(db), _appSettings, NullLogger<ManualReminderJob>.Instance);
+        new(_notifications, db, _realtime, RealAllowance(db), _appSettings, _preferenceLinks, NullLogger<ManualReminderJob>.Instance);
 
     // W3: the studio's plan (SMS allowance) and the SMS it has already sent this month.
     private async Task SeedSmsPlan(Guid studioId, int? maxSms, int smsSentThisMonth, bool addStudio)
@@ -234,11 +244,12 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task SendAsync_ManualEmailStoredOn_SmsAllowanceUsed_EmailGoes_WithTheSettingsLink()
+    public async Task SendAsync_ManualEmailStoredOn_SmsAllowanceUsed_EmailGoes_WithThePreferenceLink()
     {
         Guid studioId = Guid.NewGuid();
         Guid userId = Guid.NewGuid();
-        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid(), clientUserId: userId);
+        Guid clientId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: clientId, clientUserId: userId);
         await SeedPreference(userId, studioId, NotificationType.ManualReminder, enabled: true);
         await SeedSmsPlan(studioId, maxSms: 0, smsSentThisMonth: 0, addStudio: true);
 
@@ -247,7 +258,7 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
 
         await _notifications.Received(1).SendEmailAsync(
             Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Is<string>(b => b.Contains($"href=\"https://app.example.test/my-studios?notifications={studioId}\"")),
+            Arg.Is<string>(b => b.Contains($"href=\"https://app.example.test/email-preferences#t=pref-{clientId:N}-{studioId:N}\"")),
             Arg.Any<CancellationToken>());
         await using AppDbContext verify = fixture.CreateDbContext(studioId);
         ManualReminder reminder = await verify.ManualReminders.SingleAsync(m => m.Id == reminderId);
@@ -256,10 +267,11 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task SendAsync_ClientWithNoAccount_SmsAllowanceUsed_EmailGoes_WithoutTheSettingsLink()
+    public async Task SendAsync_ClientWithNoAccount_SmsAllowanceUsed_EmailGoes_WithThePreferenceLinkToo()
     {
         Guid studioId = Guid.NewGuid();
-        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid());
+        Guid clientId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: clientId);
         await SeedSmsPlan(studioId, maxSms: 0, smsSentThisMonth: 0, addStudio: true);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
@@ -267,7 +279,7 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
 
         await _notifications.Received(1).SendEmailAsync(
             Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Is<string>(b => !b.Contains("my-studios")),
+            Arg.Is<string>(b => b.Contains($"href=\"https://app.example.test/email-preferences#t=pref-{clientId:N}-{studioId:N}\"")),
             Arg.Any<CancellationToken>());
     }
 

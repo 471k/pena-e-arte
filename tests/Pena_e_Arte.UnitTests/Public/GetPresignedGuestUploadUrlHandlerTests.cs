@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Pena_e_Arte.Application.Public.Queries;
 using Pena_e_Arte.Contracts.Requests;
@@ -16,8 +17,10 @@ public class GetPresignedGuestUploadUrlHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly IR2Service _r2 = Substitute.For<IR2Service>();
     private readonly IPlanLimitService _planLimits = Substitute.For<IPlanLimitService>();
+    private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
 
-    private GetPresignedGuestUploadUrlHandler CreateSut() => new(_db, _r2, _planLimits);
+    private GetPresignedGuestUploadUrlHandler CreateSut() =>
+        new(_db, _r2, _planLimits, _jobs, NullLogger<GetPresignedGuestUploadUrlHandler>.Instance);
 
     private static Studio MakeStudio(string slug = "guest-studio") => new()
     {
@@ -97,8 +100,9 @@ public class GetPresignedGuestUploadUrlHandlerTests
         keys[0].Should().NotBe(keys[1]);
     }
 
+    // E9 gap 1 (9 Dec 2026): a guest booking is never blocked by the studio's storage limit; the owner is told.
     [Fact]
-    public async Task Handle_StudioOverStorageQuota_ThrowsPlanLimitExceededException()
+    public async Task Handle_StudioOverStorageQuota_StillIssuesTheUrl_AndEnqueuesTheOwnerNotice()
     {
         Studio studio = MakeStudio();
         _db.Studios.Add(studio);
@@ -107,12 +111,30 @@ public class GetPresignedGuestUploadUrlHandlerTests
         _planLimits.EnsureWithinLimitAsync(studio.Id, QuotaType.StorageBytes, Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new PlanLimitExceededException("over quota")));
 
-        Func<Task> act = () => CreateSut().Handle(
+        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
+            .Returns(("upload-url", "public-url"));
+
+        PresignUploadResponse result = await CreateSut().Handle(
             new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)),
             default);
 
-        await act.Should().ThrowAsync<PlanLimitExceededException>();
-        await _r2.DidNotReceiveWithAnyArgs()
-            .GeneratePresignedUploadUrlAsync(default!, default!, default, default);
+        result.UploadUrl.Should().Be("upload-url");
+        _jobs.Received(1).EnqueueStorageCapNotice(studio.Id);
+    }
+
+    [Fact]
+    public async Task Handle_StudioUnderStorageQuota_EnqueuesNoNotice()
+    {
+        Studio studio = MakeStudio();
+        _db.Studios.Add(studio);
+        await _db.SaveChangesAsync();
+        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
+            .Returns(("u", "p"));
+
+        await CreateSut().Handle(
+            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)),
+            default);
+
+        _jobs.DidNotReceiveWithAnyArgs().EnqueueStorageCapNotice(default);
     }
 }

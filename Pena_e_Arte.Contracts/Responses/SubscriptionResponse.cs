@@ -51,4 +51,10 @@ public record SubscriptionResponse(
     // renewal costs it. Null unless the notice was sent and the switch is on.
     decimal? LaunchOfferStepUpAmount = null,
     string? LaunchOfferStepUpCurrency = null,
-    DateTime? LaunchOfferStepUpFrom = null);
+    DateTime? LaunchOfferStepUpFrom = null,
+    // #596 (a)/(b): the period has ended and the studio keeps its plan while the saved card is charged ("charging") or
+    // tried again on days 1, 3 and 7 ("retrying"); null otherwise or with the switch off. PokPlanKeptUntil: the latest
+    // moment (UTC) it keeps the plan. PokChargeNextTryAt: when the card is tried again (null when it is not).
+    string? PokChargeHold = null,
+    DateTime? PokPlanKeptUntil = null,
+    DateTime? PokChargeNextTryAt = null);
