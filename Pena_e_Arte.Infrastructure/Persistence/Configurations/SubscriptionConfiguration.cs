@@ -13,7 +13,6 @@ public class SubscriptionConfiguration : IEntityTypeConfiguration<Subscription>
 
         builder.Property(s => s.Status)
                .HasConversion<string>().HasMaxLength(32).IsRequired();
-        builder.Property(s => s.StripeSubscriptionId).HasMaxLength(255);
         builder.Property(s => s.PokSubscriptionId).HasMaxLength(64);
         builder.Property(s => s.PokMerchantId).HasMaxLength(64);
 
@@ -24,7 +23,6 @@ public class SubscriptionConfiguration : IEntityTypeConfiguration<Subscription>
 
         builder.Property(s => s.BilledUnitAmount).HasColumnType("decimal(10,2)");
         builder.Property(s => s.BilledCurrency).HasMaxLength(3);
-        builder.Property(s => s.RecurringDiscountPercent).HasColumnType("decimal(5,2)");
 
         builder.HasOne(s => s.Studio)
                .WithOne(st => st.Subscription)
@@ -47,7 +45,6 @@ public class SubscriptionConfiguration : IEntityTypeConfiguration<Subscription>
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(s => s.StudioId).IsUnique().HasDatabaseName("ix_subscriptions_studio_id");
-        builder.HasIndex(s => s.StripeSubscriptionId).HasDatabaseName("ix_subscriptions_stripe_id");
         // Every POK webhook finds its studio through this id; at most one studio per POK subscription.
         builder.HasIndex(s => s.PokSubscriptionId).IsUnique().HasDatabaseName("ix_subscriptions_pok_subscription_id");
 

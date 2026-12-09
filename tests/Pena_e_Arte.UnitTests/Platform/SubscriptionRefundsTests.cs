@@ -52,7 +52,6 @@ public class SubscriptionRefundsTests
             SubscriptionId = subscription.Id,
             StudioId = subscription.StudioId,
             SubscriptionInvoicePaymentId = Guid.NewGuid(),
-            StripeInvoiceId = method == RefundMethod.Stripe ? "in_1" : string.Empty,
             Method = method,
             Amount = amount,
             Currency = currency,

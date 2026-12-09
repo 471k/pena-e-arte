@@ -31,9 +31,6 @@ public class Subscription
     public DateTime CurrentPeriodEnd { get; set; }
     public DateTime GracePeriodEnd { get; set; }
 
-    // History, no longer read or written. W9 (9 Dec 2026): Stripe billing is removed. The column stays (no migration in W9); dropping it is a parked follow-up.
-    public string? StripeSubscriptionId { get; set; }
-
     /// <summary>POK's subscription id when this studio is billed through POK (W1). Null on
     /// trial-only and cash-billed subscriptions.</summary>
     public string? PokSubscriptionId { get; set; }
@@ -68,10 +65,6 @@ public class Subscription
     public decimal? BilledUnitAmount { get; set; }
     public int? BilledQuantity { get; set; }
     public string? BilledCurrency { get; set; }
-
-    /// <summary>History: percent off from a `forever`-duration Stripe coupon. Still read by MrrRules (a stored value
-    /// keeps reducing that row's MRR); never written any more (POK has no coupons). W9 (9 Dec 2026): Stripe billing is removed. The column stays (no migration in W9); dropping it is a parked follow-up.</summary>
-    public decimal? RecurringDiscountPercent { get; set; }
 
     public Studio Studio { get; set; } = null!;
     public Plan? Plan { get; set; }

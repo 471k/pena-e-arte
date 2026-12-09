@@ -25,7 +25,7 @@ public class SuspendUnsuspendStudioHandlerTests
         new(_db, _access);
 
     private async Task<Studio> SeedStudioAsync(
-        bool isActive, string? stripeSubscriptionId, SubscriptionStatus status = SubscriptionStatus.Active)
+        bool isActive, SubscriptionStatus status = SubscriptionStatus.Active)
     {
         Studio studio = new()
         {
@@ -43,7 +43,6 @@ public class SuspendUnsuspendStudioHandlerTests
         {
             StudioId = studio.Id,
             Status = status,
-            StripeSubscriptionId = stripeSubscriptionId,
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
         });
         await _db.SaveChangesAsync();
@@ -53,13 +52,12 @@ public class SuspendUnsuspendStudioHandlerTests
     }
 
     [Theory]
-    [InlineData(null, SubscriptionStatus.Active)]
-    [InlineData("sub_123", SubscriptionStatus.Active)]      // a stored Stripe id is history: nothing is paused anywhere
-    [InlineData("sub_123", SubscriptionStatus.Cancelled)]
+    [InlineData(SubscriptionStatus.Active)]
+    [InlineData(SubscriptionStatus.Cancelled)]
     public async Task Suspend_StudioNotBilledOnPok_Deactivates_InvalidatesTheCache_AndCallsNoProvider(
-        string? stripeSubscriptionId, SubscriptionStatus status)
+        SubscriptionStatus status)
     {
-        Studio studio = await SeedStudioAsync(isActive: true, stripeSubscriptionId, status);
+        Studio studio = await SeedStudioAsync(isActive: true, status);
 
         SuspendStudioResponse response = await CreateSuspendSut().Handle(new SuspendStudioCommand(studio.Id), default);
 
@@ -69,12 +67,10 @@ public class SuspendUnsuspendStudioHandlerTests
         _pok.ReceivedCalls().Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("sub_123")]
-    public async Task Unsuspend_ReactivatesTheStudio(string? stripeSubscriptionId)
+    [Fact]
+    public async Task Unsuspend_ReactivatesTheStudio()
     {
-        Studio studio = await SeedStudioAsync(isActive: false, stripeSubscriptionId);
+        Studio studio = await SeedStudioAsync(isActive: false);
 
         await CreateUnsuspendSut().Handle(new UnsuspendStudioCommand(studio.Id), default);
 
@@ -100,7 +96,7 @@ public class SuspendUnsuspendStudioHandlerTests
     [Fact]
     public async Task Suspend_ActiveBillingStudio_WritesPausedWithUnchangedMrr()
     {
-        Studio studio = await SeedStudioAsync(isActive: true, stripeSubscriptionId: null);
+        Studio studio = await SeedStudioAsync(isActive: true);
         await SetBilled(studio.Id, 59m);
 
         await CreateSuspendSut().Handle(new SuspendStudioCommand(studio.Id), default);
@@ -114,7 +110,7 @@ public class SuspendUnsuspendStudioHandlerTests
     [Fact]
     public async Task SuspendThenUnsuspend_WritesPausedThenResumed()
     {
-        Studio studio = await SeedStudioAsync(isActive: true, stripeSubscriptionId: null);
+        Studio studio = await SeedStudioAsync(isActive: true);
         await SetBilled(studio.Id, 59m);
 
         await CreateSuspendSut().Handle(new SuspendStudioCommand(studio.Id), default);
@@ -127,7 +123,7 @@ public class SuspendUnsuspendStudioHandlerTests
     [Fact]
     public async Task Suspend_AlreadyPaused_WritesNoSecondPausedEvent()
     {
-        Studio studio = await SeedStudioAsync(isActive: true, stripeSubscriptionId: null);
+        Studio studio = await SeedStudioAsync(isActive: true);
         await SetBilled(studio.Id, 59m);
 
         await CreateSuspendSut().Handle(new SuspendStudioCommand(studio.Id), default);
@@ -143,7 +139,7 @@ public class SuspendUnsuspendStudioHandlerTests
     [InlineData(SubscriptionStatus.Cancelled)]
     public async Task Suspend_SubscriptionNotActivelyBilling_WritesNoEvent(SubscriptionStatus status)
     {
-        Studio studio = await SeedStudioAsync(isActive: true, stripeSubscriptionId: null, status);
+        Studio studio = await SeedStudioAsync(isActive: true, status);
         await SetBilled(studio.Id, 59m);
 
         await CreateSuspendSut().Handle(new SuspendStudioCommand(studio.Id), default);
@@ -154,7 +150,7 @@ public class SuspendUnsuspendStudioHandlerTests
     [Fact]
     public async Task Suspend_FreePlanZeroMrr_WritesNoEvent()
     {
-        Studio studio = await SeedStudioAsync(isActive: true, stripeSubscriptionId: null);
+        Studio studio = await SeedStudioAsync(isActive: true);
         await SetBilled(studio.Id, 0m);
 
         await CreateSuspendSut().Handle(new SuspendStudioCommand(studio.Id), default);
@@ -165,7 +161,7 @@ public class SuspendUnsuspendStudioHandlerTests
     [Fact]
     public async Task Unsuspend_NeverPaused_WritesNoResumedEvent()
     {
-        Studio studio = await SeedStudioAsync(isActive: false, stripeSubscriptionId: null);
+        Studio studio = await SeedStudioAsync(isActive: false);
         await SetBilled(studio.Id, 59m);
 
         await CreateUnsuspendSut().Handle(new UnsuspendStudioCommand(studio.Id), default);
@@ -176,7 +172,7 @@ public class SuspendUnsuspendStudioHandlerTests
     [Fact]
     public async Task Unsuspend_SubscriptionCancelledWhileSuspended_DoesNotResurrectIt()
     {
-        Studio studio = await SeedStudioAsync(isActive: true, stripeSubscriptionId: null);
+        Studio studio = await SeedStudioAsync(isActive: true);
         await SetBilled(studio.Id, 59m);
         await CreateSuspendSut().Handle(new SuspendStudioCommand(studio.Id), default);
         _db.ChangeTracker.Clear();
