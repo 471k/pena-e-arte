@@ -83,10 +83,10 @@ correctly pointed at `staging.tattooos.co`.
 ## The frontend build-twice problem
 
 The API reads config at runtime — one image works in both namespaces, just pointed at
-different Secrets/ConfigMaps. The frontend does not: `VITE_STRIPE_PUBLISHABLE_KEY`,
-`VITE_GOOGLE_CLIENT_ID`, `VITE_APPLE_CLIENT_ID`, and `VITE_PUBLIC_URL` are Vite build-time
+different Secrets/ConfigMaps. The frontend does not: `VITE_GOOGLE_CLIENT_ID`,
+`VITE_APPLE_CLIENT_ID`, and `VITE_PUBLIC_URL` are Vite build-time
 values baked into the static JS bundle. Reusing production's frontend image on staging would
-silently serve production's live Stripe key and public URL to `staging.tattooos.co` visitors.
+silently serve production's public URL to `staging.tattooos.co` visitors.
 `.github/workflows/cd.yml`'s `build-and-push-frontend-staging` job builds a second,
 distinctly-tagged image (`ghcr.io/471k/tattooos-frontend:staging-<sha>`) with staging's own
 build-args — same class of fix already applied for the `ci.yml`-placeholder version of this
@@ -172,7 +172,7 @@ None of this is created by any Claude Code session — see
    `STAGING_R2_*` GitHub secrets.
 4. Stripe: nothing to set up any more (W9, 9 Dec 2026). `/api/v1/webhooks/stripe/billing` was removed
    with Stripe billing; `/connect` is orphaned Flow-A-Connect-era code that nothing can trigger. The
-   `STAGING_STRIPE_*` GitHub secrets are still written by `cd.yml` and read by nothing.
+   `STAGING_STRIPE_*` GitHub secrets left `cd.yml` with W9-SEC (9 Dec 2026); Phi deletes them.
 5. Google/Apple OAuth: add `https://staging.tattooos.co` as an additional authorized origin/
    redirect URI on the **existing** OAuth clients (no new clients).
 6. cert-manager installed on the cluster, Vault initialized/unsealed, and the remaining
