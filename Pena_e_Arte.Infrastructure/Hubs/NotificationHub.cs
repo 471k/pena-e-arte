@@ -6,9 +6,9 @@ using Microsoft.Extensions.Logging;
 namespace Pena_e_Arte.Infrastructure.Hubs;
 
 // In-app notifications for one studio. Who may join which group is decided once, in
-// StudioGroupHub.JoinStudio / StudioGroups.ResolveAudience: staff get the notification row, the
-// studio's clients get its id and time only (see RealtimeNotifier) and ask the API whether the row
-// is theirs.
+// StudioGroupHub.JoinStudio / StudioGroups.ResolveAudience: the owner gets the notification row; the
+// studio's artists and clients get its id and time only (see RealtimeNotifier) and ask the API
+// whether the row is theirs.
 [Authorize]
 public class NotificationHub(ILogger<NotificationHub> logger) : StudioGroupHub(logger)
 {
