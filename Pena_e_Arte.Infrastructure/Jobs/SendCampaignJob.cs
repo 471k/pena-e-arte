@@ -1,6 +1,8 @@
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Campaigns;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -36,17 +38,30 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// Tenant: the allowance and the CampaignRecipient reads go through the global tenant filter, so the
 /// campaign's studio is set as the tenant once it is loaded and cleared when the run ends (as
 /// WaitlistNotificationExpiryJob does).
+///
+/// OPT2: each email also carries the client's signed email-preferences link (IClientPreferenceLinkTokens) and goes
+/// out through SendCampaignEmailAsync, which adds the RFC 8058 one-click headers (List-Unsubscribe pointing at
+/// POST /api/v1/public/unsubscribe/{token}, List-Unsubscribe-Post). The visible unsubscribe link stays the
+/// IMarketingOptOutSigner one, so links in emails already sent keep working.
 /// </summary>
 public class SendCampaignJob(
     IAppDbContext db,
     INotificationService notifications,
     IMarketingOptOutSigner unsubscribeSigner,
+    IClientPreferenceLinkTokens preferenceLinks,
+    IAppSettings appSettings,
     ICampaignEmailAllowance allowance,
     ICurrentTenant tenant,
     TimeProvider clock,
     ILogger<SendCampaignJob> logger)
 {
     private static readonly TimeSpan ThrottleDelay = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>The footer under every campaign email: unsubscribe, and the client's preferences at this studio.</summary>
+    internal static string FooterHtml(string unsubscribeUrl, string preferencesPageUrl) =>
+        $"""<p style="margin-top:32px;font-size:12px;color:#888;">""" +
+        $"""<a href="{WebUtility.HtmlEncode(unsubscribeUrl)}">Unsubscribe from marketing emails</a>""" +
+        $""" &middot; <a href="{WebUtility.HtmlEncode(preferencesPageUrl)}">Change your email preferences</a></p>""";
 
     public async Task RunAsync(Guid campaignId, CancellationToken ct = default)
     {
@@ -120,11 +135,14 @@ public class SendCampaignJob(
                 {
                     string unsubscribeToken = unsubscribeSigner.Sign(client.Id);
                     string unsubscribeUrl = $"https://tattooos.co/unsubscribe?token={unsubscribeToken}";
-                    string body = campaign.BodyHtml +
-                        $"""<p style="margin-top:32px;font-size:12px;color:#888;">""" +
-                        $"""<a href="{unsubscribeUrl}">Unsubscribe from marketing emails</a></p>""";
+                    // OPT2: one token for the preference page link and the RFC 8058 one-click header.
+                    string preferenceToken = preferenceLinks.Issue(client.Id, campaign.StudioId);
+                    string body = campaign.BodyHtml + FooterHtml(
+                        unsubscribeUrl, ClientPreferenceLinks.PageUrl(appSettings.BaseUrl, preferenceToken));
 
-                    await notifications.SendEmailAsync(client.Email, campaign.Subject, body, ct);
+                    await notifications.SendCampaignEmailAsync(
+                        client.Email, campaign.Subject, body,
+                        ClientPreferenceLinks.OneClickUnsubscribeUrl(appSettings.BaseUrl, preferenceToken), ct);
                     sent = true;
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)

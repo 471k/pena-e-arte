@@ -18,6 +18,7 @@ public class ManualReminderJob(
     IRealtimeNotifier realtime,
     ISmsAllowance smsAllowance,
     IAppSettings appSettings,
+    IClientPreferenceLinkTokens preferenceLinks,
     ILogger<ManualReminderJob> logger)
 {
     public async Task SendAsync(Guid manualReminderId, CancellationToken ct = default)
@@ -106,7 +107,7 @@ public class ManualReminderJob(
             if (reminder.Client is not null
                 && !string.IsNullOrWhiteSpace(reminder.Client.Email)
                 && !await ClientReminderEmails.IsOnAsync(
-                    db, reminder.Client.UserId, reminder.StudioId, NotificationType.ManualReminder, ct))
+                    db, reminder.Client.UserId, reminder.Client.Id, reminder.StudioId, NotificationType.ManualReminder, ct))
             {
                 reminder.Status = ManualReminderStatus.Failed;
                 reminder.FailureReason = ManualReminderFailureReason.ClientEmailOptOut;
@@ -119,11 +120,16 @@ public class ManualReminderJob(
                 return;
             }
 
-            bool hasAccount = reminder.Client?.UserId is not null;
+            // OPT2: a reminder to a client carries their signed email-preferences link, account or not. A reminder to
+            // someone who isn't a client (an external contact) has no preferences to link to.
+            string footer = reminder.Client is not null
+                ? ClientReminderEmails.FooterHtml(ClientPreferenceLinks.PageUrl(
+                    appSettings.BaseUrl, preferenceLinks.Issue(reminder.Client.Id, reminder.StudioId)))
+                : string.Empty;
             SmsFallbackResult fallback = await smsAllowance.FallBackAsync(new SmsFallback(
                 reminder.StudioId, "ManualReminder", AlreadyEmailed: false, reminder.Client?.Email,
                 $"Reminder from {studioName}",
-                $"<p>{WebUtility.HtmlEncode(message)}</p>{ClientReminderEmails.FooterHtml(appSettings.BaseUrl, reminder.StudioId, hasAccount)}",
+                $"<p>{WebUtility.HtmlEncode(message)}</p>{footer}",
                 reminder.ClientId,
                 reminder.ClientId is not null ? NotificationRecipientType.Client : NotificationRecipientType.ExternalContact,
                 reminder.AppointmentId), ct);

@@ -28,7 +28,7 @@ namespace Pena_e_Arte.IntegrationTests.Application;
 /// tests pin it. Three parts:
 /// <list type="number">
 /// <item><b>Inventory:</b> every production file that sends an email or SMS (a source scan for
-/// <c>.SendEmailAsync(</c> / <c>.SendSmsAsync(</c>) must be listed below, either with the behavioural case that
+/// <c>.SendEmailAsync(</c> / <c>.SendCampaignEmailAsync(</c> / <c>.SendSmsAsync(</c>) must be listed below, either with the behavioural case that
 /// covers it or with the reason it carries no booking or client-record content. A new sender fails until it is
 /// classified.</item>
 /// <item><b>Source scan:</b> no sender, and not the email renderer, names a health field.</item>
@@ -197,6 +197,8 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         appSettings.BaseUrl.Returns("https://app.tattooos.co");
         IWaitlistClaimTokens claimTokens = Substitute.For<IWaitlistClaimTokens>();
         claimTokens.Mint(Arg.Any<Waitlist>()).Returns("claim-token");
+        IClientPreferenceLinkTokens preferenceLinks = Substitute.For<IClientPreferenceLinkTokens>();
+        preferenceLinks.Issue(Arg.Any<Guid>(), Arg.Any<Guid>()).Returns("preference-token");
         EmailRenderer renderer = new();
 
         await using (AppDbContext db = fixture.CreateDbContext(s.StudioId))
@@ -234,9 +236,10 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
                     NullLogger<SendConsentFormSignedNotificationHandler>.Instance)
                     .Handle(new SendConsentFormSignedNotificationCommand(s.ConsentFormId), default),
                 "AppointmentReminder" => new AppointmentReminderJob(sent, db, realtime,
-                    new UnlimitedSmsAllowance(), appSettings, NullLogger<AppointmentReminderJob>.Instance)
+                    new UnlimitedSmsAllowance(), appSettings, preferenceLinks, NullLogger<AppointmentReminderJob>.Instance)
                     .SendReminderAsync(s.AppointmentId, "48h"),
-                "ManualReminder" => new ManualReminderJob(sent, db, realtime, new UnlimitedSmsAllowance(), appSettings, NullLogger<ManualReminderJob>.Instance)
+                "ManualReminder" => new ManualReminderJob(sent, db, realtime, new UnlimitedSmsAllowance(), appSettings, preferenceLinks,
+                    NullLogger<ManualReminderJob>.Instance)
                     .SendAsync(s.ManualReminderId),
                 "DepositHoldLost" => new DepositHoldLostNotificationJob(db, renderer, sent, prefs, realtime, appSettings,
                     NullLogger<DepositHoldLostNotificationJob>.Instance)
@@ -534,6 +537,13 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
             return Task.CompletedTask;
         }
 
+        public Task SendCampaignEmailAsync(
+            string to, string subject, string body, string oneClickUnsubscribeUrl, CancellationToken ct = default)
+        {
+            Messages.Add(new SentMessage("email", to, subject, body));
+            return Task.CompletedTask;
+        }
+
         public Task SendSmsAsync(string to, string body, CancellationToken ct = default)
         {
             Messages.Add(new SentMessage("sms", to, null, body));
@@ -554,6 +564,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
             {
                 string text = File.ReadAllText(Path.Combine(root, f));
                 return text.Contains(".SendEmailAsync(", StringComparison.Ordinal)
+                       || text.Contains(".SendCampaignEmailAsync(", StringComparison.Ordinal)
                        || text.Contains(".SendSmsAsync(", StringComparison.Ordinal);
             })
             .OrderBy(f => f, StringComparer.Ordinal)

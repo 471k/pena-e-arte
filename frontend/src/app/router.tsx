@@ -42,7 +42,7 @@ import {
   LiveTrafficPage,
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
-import { PublicThemeScope, StudioPortfolioPage, ArtistPortfolioPage, SharedDesignPage, EmbedPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, ClientTermsPage, RefundPolicyPage, ContactPage, UnsubscribePage, InstagramDataDeletionPage, NotFoundPage, FeaturesPage, PricingPage, UseCaseBookingPage, UseCaseDepositsPage, UseCaseConsentFormsPage, FaqPage } from "@/features/public";
+import { PublicThemeScope, StudioPortfolioPage, ArtistPortfolioPage, SharedDesignPage, EmbedPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, ClientTermsPage, RefundPolicyPage, ContactPage, UnsubscribePage, EmailPreferencesPage, InstagramDataDeletionPage, NotFoundPage, FeaturesPage, PricingPage, UseCaseBookingPage, UseCaseDepositsPage, UseCaseConsentFormsPage, FaqPage } from "@/features/public";
 import { ConductReportsPage, ConductReportInboxPage } from "@/features/conduct-reports";
 import { MessagesInboxPage } from "@/features/messaging";
 import { WaitlistQueuePage, MyWaitlistPage, WaitlistClaimPage } from "@/features/waitlist";
@@ -205,6 +205,8 @@ export const routes = [
   { path: "/use/consent-forms", element: <UseCaseConsentFormsPage /> },
   { path: "/faq",             element: <FaqPage /> },
   { path: "/unsubscribe",     element: <UnsubscribePage /> },
+  // OPT2: the signed email-preferences link in reminder and campaign emails. No sign-in: the token is the key.
+  { path: "/email-preferences", element: <PublicThemeScope><EmailPreferencesPage /></PublicThemeScope> },
   // Status page Meta links to after its Instagram Data Deletion callback (App Review requirement).
   { path: "/data-deletion/instagram", element: <InstagramDataDeletionPage /> },
   // Where POK's hosted payment page returns the payer (G-12) — public: the payer may not be signed in.
