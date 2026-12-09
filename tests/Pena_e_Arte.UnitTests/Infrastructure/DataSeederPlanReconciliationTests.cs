@@ -58,14 +58,15 @@ public class DataSeederPlanReconciliationTests
 
     // W2 (D3/D34): every limit and flag of the four tiers, and their EUR list prices in PlanPrice.
     [Theory]
-    // tier, name, branding, api, campaigns, artists, appointments, SMS a month (W3, D7), storage GB
-    [InlineData("free", "Free", false, false, false, 1, 20, 0, 1)]
-    [InlineData("solo", "Solo", true, false, false, 1, null, 50, 10)]
-    [InlineData("studio", "Studio", true, false, true, 5, null, 120, 50)]
-    [InlineData("studioPlus", "Studio Plus", true, true, true, null, null, 250, 100)]
+    // tier, name, branding, api, campaigns, artists, appointments, SMS a month (W3, D7), storage GB,
+    // campaign emails a month (CMP1, provisional)
+    [InlineData("free", "Free", false, false, false, 1, 20, 0, 1, 0)]
+    [InlineData("solo", "Solo", true, false, false, 1, null, 50, 10, 0)]
+    [InlineData("studio", "Studio", true, false, true, 5, null, 120, 50, 1000)]
+    [InlineData("studioPlus", "Studio Plus", true, true, true, null, null, 250, 100, 3000)]
     public async Task ReconcileCoreTiersAsync_EmptyDatabase_SetsW2LimitsAndFlags(
         string tier, string name, bool branding, bool api, bool campaigns,
-        int? artists, int? appointments, int sms, int storage)
+        int? artists, int? appointments, int sms, int storage, int campaignEmails)
     {
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
@@ -78,6 +79,7 @@ public class DataSeederPlanReconciliationTests
         plan.MaxArtists.Should().Be(artists);
         plan.MaxAppointmentsPerMonth.Should().Be(appointments);
         plan.MaxSmsPerMonth.Should().Be(sms);
+        plan.MaxCampaignEmailsPerMonth.Should().Be(campaignEmails);
         plan.MaxNotificationsPerMonth.Should().BeNull(); // W3: retired, not enforced
         plan.MaxStorageGb.Should().Be(storage);
         plan.MaxLocations.Should().BeNull();

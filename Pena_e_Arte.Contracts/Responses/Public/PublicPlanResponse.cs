@@ -41,4 +41,7 @@ public record PublicPlanResponse(
     // W3 (D7, contracts §3): SMS per calendar month; null = unlimited, 0 = none (Free). Last because it has a default.
     int? MaxSmsPerMonth = null,
     // W1 S5a (contracts §2): the launch offer, null unless checkout charges it (always null on Free and in Stripe mode).
-    PublicPlanOfferResponse? Offer = null);
+    PublicPlanOfferResponse? Offer = null,
+    // CMP1: campaign emails per calendar month; null = unlimited, 0 = none. Exposed next to MaxSmsPerMonth; the
+    // pricing page does not show it yet.
+    int? MaxCampaignEmailsPerMonth = null);

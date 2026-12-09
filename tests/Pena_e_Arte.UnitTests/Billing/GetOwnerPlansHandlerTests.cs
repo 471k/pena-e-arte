@@ -45,6 +45,20 @@ public class GetOwnerPlansHandlerTests
     }
 
     [Fact]
+    public async Task TheCampaignEmailAllowance_IsListed()
+    {
+        Plan plan = new() { Id = Guid.NewGuid(), Name = "Studio", YearlyDiscountPercent = 0, MaxCampaignEmailsPerMonth = 1000 };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<OwnerPlanResponse> result = await CreateSut().Handle(new GetOwnerPlansQuery(), default);
+
+        result.Single().MaxCampaignEmailsPerMonth.Should().Be(1000);
+    }
+
+    [Fact]
     public async Task ARetiredPlan_IsNotListed()
     {
         Plan retired = new() { Id = Guid.NewGuid(), Name = "Retired", YearlyDiscountPercent = 0 };

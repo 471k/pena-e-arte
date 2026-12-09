@@ -16,5 +16,6 @@ internal static class CampaignMapper
         c.SentAt,
         c.RecipientCount,
         c.DeliveredCount,
-        c.CreatedAt);
+        c.CreatedAt,
+        c.FailureReason);
 }
