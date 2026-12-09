@@ -32,10 +32,14 @@ data:
   # secret step), so no studio can store POK keys here (blockers doc C-1). Turn them on only once it has one.
   Pok__BaseUrl: "https://api-staging.pokpay.io"
   Pok__WebhookCallbackBaseUrl: "https://staging.tattooos.co"
-  # W1 S2: who runs the owner checkout. Stays Stripe until Phi's go (prompt 12, step 4). The POK merchant id
-  # is NOT here (public repo): it lives in the tattooos-api-secrets Secret as PokSubscriptions__ActiveMerchantId.
-  # POK URLs derive from Pok__WebhookCallbackBaseUrl and App__BaseUrl unless PokSubscriptions__*Url is set.
-  Billing__Provider: "Stripe"
+  # Who runs the owner's paid checkout: "Pok" or "None" (W9, 9 Dec 2026: Stripe billing was removed, and any other
+  # value, "Stripe" included, stops the API at startup). Staging runs "None": it has no Vault, no POK platform key
+  # and no PokSubscriptions__ActiveMerchantId, so "Pok" could not start here. With "None" the app runs as usual and a
+  # trial ends on the Free plan; starting a paid checkout or a plan change answers "Paid plans can't be bought in this
+  # environment.", and the jobs that talk to POK Subscriptions do nothing. To turn paid plans on here: give staging a
+  # Vault with the POK platform key, add PokSubscriptions__ActiveMerchantId to the tattooos-api-secrets Secret (never
+  # in this file: public repo), provision the POK plans from the admin Plans page, then set this to "Pok".
+  Billing__Provider: "None"
   Payments__CardDepositsEnabled: "false"
   # Saved cards (backlog C-9): on; only takes effect while card deposits are on.
   Payments__SavedCardsEnabled: "true"
@@ -48,7 +52,8 @@ data:
   # as 1 unreferenced again rather than move it. Switch back to "Quarantine" only after that run is read.
   OrphanedObjectSweep__Mode: "ReportOnly"
   # Subscription lifecycle sweep (#488): staging only, after one clean report-only run (28 Nov 22:17 UTC: 5 scanned,
-  # 4 trials past both dates, all active studios). Moves past-date Trialing -> GracePeriod -> Cancelled.
+  # 4 trials past both dates, all active studios). W9: a trial past its end moves to the Free plan (so does a stored
+  # GracePeriod row past its end, and a cancelled cash plan past its paid period).
   # Production stays report-only (no value = ReportOnly) until Phi says otherwise.
   SubscriptionLifecycleSweep__Mode: "Apply"
   # Pricing page (D29 step 1): show "No contract. Cancel in the app any time. Export your clients, appointments and

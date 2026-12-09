@@ -22,11 +22,14 @@ data:
   # set Payments__CardDepositsEnabled back to "false" (runbook "Emergency: turn card deposits off").
   Pok__BaseUrl: "https://api.pokpay.io"
   Pok__WebhookCallbackBaseUrl: "https://app.tattooos.co"
-  # W1 S2: who runs the owner checkout. "Pok" since 8 Dec 2026 (W1 step 4, Phi's go): studios pay their TattooOS
-  # plan through POK Subscriptions, under the POK production business "Ali Kreku". Revert to "Stripe" only while
-  # no real POK subscription exists; after the first one, switching back would strand subscribers. The POK merchant id
-  # is NOT here (public repo): it lives in the tattooos-api-secrets Secret as PokSubscriptions__ActiveMerchantId.
-  # POK URLs derive from Pok__WebhookCallbackBaseUrl and App__BaseUrl unless PokSubscriptions__*Url is set.
+  # Who runs the owner's paid checkout. "Pok" since 8 Dec 2026 (W1 step 4, Phi's go): studios pay their TattooOS
+  # plan through POK Subscriptions, under the POK production business "Ali Kreku". W9 (9 Dec 2026): Stripe billing
+  # was removed, so the only values are "Pok" and "None"; any other value, "Stripe" included, or no value at all,
+  # stops the API at startup with a message naming the two. Never set "None" here: the app would run with no way to
+  # pay (new checkouts refused, the POK jobs idle) while existing POK subscribers keep being charged by POK.
+  # The POK merchant id is NOT here (public repo): it lives in the tattooos-api-secrets Secret as
+  # PokSubscriptions__ActiveMerchantId. POK URLs derive from Pok__WebhookCallbackBaseUrl and App__BaseUrl unless
+  # PokSubscriptions__*Url is set.
   Billing__Provider: "Pok"
   Payments__CardDepositsEnabled: "true"
   # Saved cards (backlog C-9): on since 2026-10-31, after a real card was saved, charged with the saved card and
@@ -36,10 +39,11 @@ data:
   # Subscription lifecycle sweep (#488, SubscriptionLifecycleSweepJob): Apply in production since 2026-11-29, on
   # Phi's go of 29 Nov (overnight run), after the report-only counts were read: every hourly run since the 28 Nov
   # 22:17 UTC deploy reported 1 subscription scanned, 0 trials past end, 0 grace periods past end, 0 trialing with
-  # no end ("nothing to change"). Hourly, it moves Trialing past TrialExpiresAt -> GracePeriod, then GracePeriod
-  # past GracePeriodEnd -> Cancelled (GracePeriodEndJob.CancelAtGraceEndAsync); Trialing with no trial end is
-  # counted, never changed. Access already follows those dates (TenantMiddleware): this only brings Status in line,
-  # at most an hour late. To put it back: set "ReportOnly", or remove this line (no value = report-only).
+  # no end ("nothing to change"). Hourly, it moves a trial past TrialExpiresAt to the Free plan (W9: there is no
+  # read-only grace period any more; a stored GracePeriod row past GracePeriodEnd moves to Free too, and so does a
+  # cancelled cash plan past its paid period); Trialing with no trial end is counted, never changed. This catches
+  # what the one-off jobs missed, at most an hour late. To put it back: set "ReportOnly", or remove this line (no
+  # value = report-only).
   SubscriptionLifecycleSweep__Mode: "Apply"
   # Pricing page (D29 step 1): show "No contract. Cancel in the app any time. Export your clients, appointments and
   # payments." under the plans on /pricing. On because cancelling in the app works on POK, verified 8 Dec 2026.

@@ -44,8 +44,7 @@ public class FinalizePokCheckoutHandler(
 {
     public async Task<PokCheckoutStatusResponse> Handle(FinalizePokCheckoutCommand command, CancellationToken ct)
     {
-        if (settings.Provider != BillingProvider.Pok)
-            throw new NotFoundException("POK checkout", "disabled");
+        PaidPlans.EnsureAvailable(settings);
 
         // AsNoTracking: PokActivation re-reads the row under its lock and must not get this copy back.
         Subscription? stored = await db.Subscriptions.AsNoTracking()

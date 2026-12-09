@@ -36,8 +36,12 @@ public class BillingEndpointsRateLimitingTests
     [InlineData("POST", "/api/v1/payments/pok/connect")]
     [InlineData("GET", "/api/v1/payments/pok/connection")]
     [InlineData("POST", "/api/v1/webhooks/pok")]
-    [InlineData("POST", "/api/v1/billing/subscription/checkout")]
-    [InlineData("POST", "/api/v1/billing/subscription/checkout/finalize")]
+    [InlineData("POST", "/api/v1/billing/subscription/pok-checkout")]
+    [InlineData("POST", "/api/v1/billing/subscription/pok-checkout/finalize")]
+    [InlineData("POST", "/api/v1/billing/subscription/pok-card")]
+    [InlineData("POST", "/api/v1/billing/subscription/pok-retry")]
+    [InlineData("GET", "/api/v1/billing/subscription/pok-change/quote")]
+    [InlineData("POST", "/api/v1/billing/subscription/pok-change")]
     public void ProviderCallingEndpoint_CarriesBillingRateLimitingPolicy(string method, string pattern)
     {
         using WebApplication app = BuildApp();

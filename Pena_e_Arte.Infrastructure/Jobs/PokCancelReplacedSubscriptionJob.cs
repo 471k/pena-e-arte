@@ -3,6 +3,7 @@ using Hangfire.Server;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
+using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Infrastructure.Jobs;
 
@@ -13,13 +14,17 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// picks up, so a person cancels it in POK Business. The command is idempotent.
 /// </summary>
 [AutomaticRetry(Attempts = MaxRetries, OnAttemptsExceeded = AttemptsExceededAction.Fail)]
-public class PokCancelReplacedSubscriptionJob(ISender sender, ILogger<PokCancelReplacedSubscriptionJob> logger)
+public class PokCancelReplacedSubscriptionJob(
+    ISender sender, IBillingProviderSettings billing, ILogger<PokCancelReplacedSubscriptionJob> logger)
 {
     public const int MaxRetries = 10;
 
     /// <param name="context">Filled in by Hangfire (pass null when enqueueing); gives the retry count.</param>
     public async Task ExecuteAsync(Guid upgradeId, PerformContext? context, CancellationToken ct = default)
     {
+        if (PokJobSwitch.Skips(billing, logger, nameof(PokCancelReplacedSubscriptionJob)))
+            return;
+
         int retriesSoFar = context?.GetJobParameter<int>("RetryCount") ?? 0;
         try
         {

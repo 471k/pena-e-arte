@@ -18,7 +18,7 @@ import type { SubscriptionResponse, OwnerPlanResponse } from "@/features/billing
 import type { StudioResponse } from "@/features/studios/studiosApi";
 
 // W1 S3: the Billing page for a plan billed by card through POK: "Update card" (Active or past due), "Retry payment"
-// (past due, after a confirmation that it uses one of POK's tries), the cancelling state, and no Stripe-only actions.
+// (past due, after a confirmation that it uses one of POK's tries), the cancelling state, and none of the cash plan's actions.
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -45,7 +45,7 @@ const POK_ACTIVE: SubscriptionResponse = {
   id: "sub-0001", studioId: "stud-0001", planId: "plan-solo", billingInterval: "Monthly",
   pendingPlanId: null, pendingBillingInterval: null, status: "Active", trialExpiresAt: null,
   currentPeriodEnd: "2027-01-03T11:00:00Z", gracePeriodEnd: "2026-12-10T00:00:00Z",
-  stripeSubscriptionId: null, cancelAtPeriodEnd: false,
+  cancelAtPeriodEnd: false,
   billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: "active", pastDueSince: null, pokBilled: true,
 };
 const POK_PAST_DUE: SubscriptionResponse = {
@@ -99,7 +99,7 @@ function renderPage() {
 }
 
 describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
-  it("offers Update card and none of the Stripe or cash actions", async () => {
+  it("offers Update card and none of the cash actions", async () => {
     renderPage();
 
     expect(await screen.findByRole("button", { name: /update card/i })).toBeEnabled();
@@ -255,7 +255,7 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
       "The bank declined the payment. Update your card, then try again."));
   });
 
-  it("cancelling: the plan ends on its date, then Free, with no Stripe Keep my plan", async () => {
+  it("cancelling: the plan ends on its date, then Free, with no Keep my plan", async () => {
     subscription = { ...POK_ACTIVE, cancelAtPeriodEnd: true, pokSubscriptionState: "cancelling" };
     renderPage();
 

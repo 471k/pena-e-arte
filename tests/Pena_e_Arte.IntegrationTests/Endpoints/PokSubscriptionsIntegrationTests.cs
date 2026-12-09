@@ -258,12 +258,12 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
     }
 
     // D16 (rulings §2): what TenantMiddleware reads. Billed on the stored POK plan row keeps access while past due, even
-    // with a Stripe id left over from an ended Stripe subscription (nothing clears it). A row Stripe still bills (a
-    // different price) that only opened a POK checkout keeps Stripe's 402.
+    // with a Stripe id left over in an old database (history; nothing reads it since W9). A row billed at a different
+    // price (a cash plan) that only opened a POK checkout keeps the 402.
     [Theory]
     [InlineData(null, 0, true)]
     [InlineData("sub_stripe_ended_long_ago", 0, true)]
-    [InlineData("sub_stripe_still_billing", 3, false)]
+    [InlineData("sub_stripe_history", 3, false)]
     public async Task The_access_snapshot_keeps_access_when_past_due_and_billed_on_the_POK_plan(
         string? stripeSubscriptionId, int billedAmountDelta, bool keepsAccess)
     {
@@ -526,7 +526,7 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
 
     // W1 S4c: the upgrade completion over the same context and POK substitute.
     private PokUpgradeCompletion Upgrades(AppDbContext db) => new(
-        db, _pok, new PokCancellation(db, _pok, Sync(db, null), Substitute.For<INotificationService>(), NullLogger<PokCancellation>.Instance),
+        db, _pok, new PokCancellation(db, _pok, Sync(db, null), Substitute.For<INotificationService>(), Settings(), NullLogger<PokCancellation>.Instance),
         Substitute.For<ISubscriptionAccessService>(), Substitute.For<IJobScheduler>(), TimeProvider.System,
         NullLogger<PokUpgradeCompletion>.Instance);
 
@@ -1105,7 +1105,6 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
                     services.AddSingleton<ISavedCardPlanChange>(new SavedCardPlanChange(
                         Options.Create(new PokSubscriptionOptions { SavedCardPlanChangeEnabled = _savedCardPlanChangeEnabled })));
                     services.AddScoped<PokSavedCardUpgrade>();
-                    services.AddSingleton(Substitute.For<IStripeBillingService>());
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseTestMySql(fixture.ConnectionString));

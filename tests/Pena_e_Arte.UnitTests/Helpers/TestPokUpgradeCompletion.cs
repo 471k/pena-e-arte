@@ -18,7 +18,7 @@ internal static class TestPokUpgradeCompletion
         PokSubscriptionSync sync = new(db, Substitute.For<ISubscriptionAccessService>(), mail, clock ?? TimeProvider.System,
             NullLogger<PokSubscriptionSync>.Instance);
         return new PokUpgradeCompletion(
-            db, pok, new PokCancellation(db, pok, sync, mail, NullLogger<PokCancellation>.Instance),
+            db, pok, new PokCancellation(db, pok, sync, mail, TestPokCancellation.PokMode(), NullLogger<PokCancellation>.Instance),
             Substitute.For<ISubscriptionAccessService>(), jobs ?? Substitute.For<IJobScheduler>(), clock ?? TimeProvider.System,
             NullLogger<PokUpgradeCompletion>.Instance);
     }

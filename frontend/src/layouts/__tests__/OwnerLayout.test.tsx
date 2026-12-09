@@ -79,7 +79,6 @@ const SUBSCRIPTION_ACTIVE = {
   trialExpiresAt:       "2099-01-01T00:00:00Z",
   currentPeriodEnd:     "2099-02-01T00:00:00Z",
   gracePeriodEnd:       "2099-02-08T00:00:00Z",
-  stripeSubscriptionId: null,
 };
 
 // ── MSW server ─────────────────────────────────────────────────────────────────

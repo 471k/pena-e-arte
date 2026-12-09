@@ -33,7 +33,7 @@ const PLANS: PlanResponse[] = [
     prioritySupport:          false,
     allowMarketingCampaigns: false,
     prices: [
-      { id: "price-1-m", interval: "Monthly", price: 29, stripePriceId: "price_monthly_starter", isActive: true },
+      { id: "price-1-m", interval: "Monthly", price: 29, isActive: true },
     ],
   },
 ];
@@ -95,7 +95,6 @@ describe("PlanEditPage", () => {
     // 17% round-trips to 2 months free: round(17 / 100 * 12) = 2.
     expect(screen.getByLabelText(/months free on yearly/i)).toHaveValue(2);
     expect(screen.getByLabelText("Monthly price (€)")).toHaveValue(29);
-    expect(screen.getByLabelText(/stripe monthly price id/i)).toHaveValue("price_monthly_starter");
     expect(screen.getByLabelText("Artists")).toHaveValue(5);
   });
 
@@ -170,23 +169,23 @@ describe("PlanEditPage", () => {
     expect(screen.queryByText("Plans list")).not.toBeInTheDocument();
   });
 
-  it("hides Stripe price ID inputs when the corresponding price toggle is off", async () => {
+  it("hides a price input while its toggle is off, and never asks for a Stripe price id (W9)", async () => {
     renderEditPage("/platform/plans/new");
 
     await screen.findByLabelText(/^name$/i);
-    expect(screen.getByLabelText(/stripe monthly price id/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Monthly price (€)")).toBeInTheDocument();
     expect(screen.queryByLabelText("Yearly price (€)")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/stripe yearly price id/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/stripe/i)).not.toBeInTheDocument();
   });
 
-  it("enabling the Yearly toggle reveals the Yearly price and Stripe ID fields", async () => {
+  it("enabling the Yearly toggle reveals the Yearly price field", async () => {
     const user = userEvent.setup();
     renderEditPage("/platform/plans/new");
 
     await user.click(await screen.findByRole("switch", { name: /^yearly price$/i }));
 
     expect(screen.getByLabelText("Yearly price (€)")).toBeInTheDocument();
-    expect(screen.getByLabelText(/stripe yearly price id/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/stripe/i)).not.toBeInTheDocument();
   });
 
   it("suggests the yearly price from months-free and sends yearlyDiscountPercent on submit", async () => {

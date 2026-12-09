@@ -70,7 +70,9 @@ public class LaunchOfferStepUpTests
     {
         LaunchOfferStepUpRun? run = await new RunLaunchOfferStepUpHandler(
                 _bed.Db, Switch(on), offer ?? LaunchOfferTestData.EndingAt(UtcNow.AddDays(-1)), _bed.SavedCard(savedCard),
-                new PokCancellation(_bed.Db, _bed.Pok, Sync(savedCard), _bed.Notifications, NullLogger<PokCancellation>.Instance),
+                new PokCancellation(
+                    _bed.Db, _bed.Pok, Sync(savedCard), _bed.Notifications, TestPokCancellation.PokMode(),
+                    NullLogger<PokCancellation>.Instance),
                 _bed.Notifications, _clock, _logs)
             .Handle(new RunLaunchOfferStepUpCommand(), default);
         _bed.Db.ChangeTracker.Clear();
