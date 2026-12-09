@@ -121,6 +121,23 @@ public class UpdatePlanHandlerTests
         _db.Plans.Single(p => p.Id == planId).MaxSmsPerMonth.Should().Be(sms);
     }
 
+    // CMP1: the admin editor's campaign-email field round-trips; null = unlimited, 0 = none.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3000)]
+    [InlineData(null)]
+    public async Task Handle_MaxCampaignEmailsPerMonth_PersistsAndReturnsIt(int? campaignEmails)
+    {
+        Guid planId = await SeedPlan("Growth", 59m);
+
+        PlanResponse result = await CreateSut().Handle(
+            new UpdatePlanCommand(planId, new UpdatePlanRequest(
+                "Growth", 17, [new PlanPriceRequest("Monthly", 59m)], MaxCampaignEmailsPerMonth: campaignEmails)), default);
+
+        result.MaxCampaignEmailsPerMonth.Should().Be(campaignEmails);
+        _db.Plans.Single(p => p.Id == planId).MaxCampaignEmailsPerMonth.Should().Be(campaignEmails);
+    }
+
     [Fact]
     public async Task Handle_AddsYearlyPriceToMonthlyOnlyPlan()
     {
