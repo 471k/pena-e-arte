@@ -195,7 +195,8 @@ public class ExternalApiPlanAccessEndpointTests(DatabaseFixture fixture)
                 {
                     app.UseMiddleware<ExceptionMiddleware>();
                     app.UseRouting();
-                    app.UseAuthentication();
+                    // The production order (#611): the key, not a login token, decides the studio on these routes.
+                    app.UseApiAuthentication();
                     app.UseRateLimiter();
                     app.UseMiddleware<TenantMiddleware>();
                     app.UseAuthorization();
