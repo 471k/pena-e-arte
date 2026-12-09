@@ -2,7 +2,7 @@
 // script this app has no precedent of loading a third-party runtime script). Bump CACHE_NAME
 // on any future change to this file so returning visitors pick up the new shell rather than
 // serving a stale cached one indefinitely.
-const CACHE_NAME = "tattooos-shell-v5";
+const CACHE_NAME = "tattooos-shell-v6";
 const SHELL_ASSETS = ["/", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -37,6 +37,13 @@ self.addEventListener("fetch", (event) => {
   // real-time/multi-tenant-sensitive; a stale cached appointment list or client roster is worse
   // than a network-error state.
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/hubs/")) {
+    return;
+  }
+
+  // Never intercept the version file — always hit the network. The app asks it which build is live so an
+  // open tab can offer a reload (features/app-version). The cache-first branch at the bottom would answer
+  // with the first copy it ever saw, for ever, and the tab would never learn that a newer version is out.
+  if (url.pathname === "/version.json") {
     return;
   }
 

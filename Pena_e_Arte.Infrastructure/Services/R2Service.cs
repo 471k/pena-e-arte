@@ -30,9 +30,10 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         if (_opts.BindUploadSize)
         {
             // No size, no URL: an unsigned length would let any size through. Only a browser tab still running the
-            // app from before sizes were sent gets here, so the message tells the person to reload.
+            // app from before sizes were sent gets here, so the message tells the person to reload, and the answer
+            // carries the code that makes a newer app show its "TattooOS has been updated" bar (REL1).
             if (sizeBytes is not long declaredSize)
-                throw new BusinessRuleViolationException(UploadLimits.SizeRequiredMessage);
+                throw new ClientReloadRequiredException(UploadLimits.SizeRequiredMessage);
             request.Headers.ContentLength = declaredSize;
         }
 

@@ -3,6 +3,7 @@ import type { RootState } from "@/app/store";
 import type { FileConductReportArgs, ReportableAppointment } from "@/features/conduct-reports/conductReports.types";
 import type { PresignUploadResponse } from "@/shared/api/filesApi";
 import type { AvailableSlotsResponse, SlotAvailabilityResponse } from "@/features/appointments/appointment.types";
+import { withReloadPrompt } from "@/features/app-version/reloadRequired";
 
 export interface PublicArtistSummary {
   artistId:        string;
@@ -346,14 +347,16 @@ const RATING_SHOWN_ELSEWHERE = ["PortfolioFeed", "NearbyStudios"] as const;
 
 // Attaches the JWT when available so authenticated endpoints (e.g. POST reviews)
 // work without triggering the global session-expired redirect for anonymous calls.
-const publicBaseQuery = fetchBaseQuery({
+// withReloadPrompt: an answer that asks for a reload (the guest upload URL asked for without a size, from a
+// tab running an older app) also shows the "TattooOS has been updated" bar, as shared/api/baseQuery does.
+const publicBaseQuery = withReloadPrompt(fetchBaseQuery({
   baseUrl: "/api/v1/public/",
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).auth?.token;
     if (token) headers.set("Authorization", `Bearer ${token}`);
     return headers;
   },
-});
+}));
 
 export interface PublicPlanPriceResponse {
   interval: string;

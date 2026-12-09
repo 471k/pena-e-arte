@@ -7,6 +7,8 @@ import {
 } from "@/features/ui/uiSlice";
 import { setCredentials, logout, endImpersonation, readStoredSession } from "@/features/auth/authSlice";
 import { decodeToken, isTokenExpired } from "@/shared/utils/jwt";
+import { reloadRequiredByApi } from "@/features/app-version/appVersionSlice";
+import { isReloadRequiredError } from "@/features/app-version/reloadRequired";
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: "/api/v1/",
@@ -174,6 +176,10 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryE
       }
       return result;
     }
+
+    // The API refused a request only an older build of the app sends (code CLIENT_RELOAD_REQUIRED): show the
+    // "TattooOS has been updated" bar. The caller still gets the answer and shows the API's own sentence.
+    if (isReloadRequiredError(result.error)) api.dispatch(reloadRequiredByApi());
 
     if (result.error?.status === 402) {
       const data = result.error.data as { message?: string } | undefined;
