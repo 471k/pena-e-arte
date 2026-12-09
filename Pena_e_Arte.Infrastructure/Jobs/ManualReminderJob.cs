@@ -1,5 +1,4 @@
 using Pena_e_Arte.Domain.Constants;
-using System.Globalization;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -89,7 +88,7 @@ public class ManualReminderJob(
         string studioName = studio?.Name ?? "your studio";
 
         string message = BuildMessage(reminder, studioName, studio?.Timezone);
-        string body = $"{message} Reply STOP to opt out.";
+        string body = SmsTemplates.WithOptOutNotice(message);
 
         // Claimed and durably persisted before the send itself — if the process dies or the
         // post-send save below fails, the guard above prevents a retry from sending twice.
@@ -173,13 +172,12 @@ public class ManualReminderJob(
         // automatic SMS carries — required on every outbound SMS this app sends, not just automatic
         // ones, regardless of whether the artist used the default template or wrote their own text.
         // (An email sent in place of the SMS, W3, carries the message without it.)
-        return !string.IsNullOrWhiteSpace(reminder.Message)
-            ? reminder.Message
-            : reminder.Appointment is not null
-                ? $"Hi {reminder.RecipientName}, reminder from {studioName} — your appointment is " +
-                  TimezoneUtils.ToStudioLocalForRules(reminder.Appointment.Date, timezone)
-                      .ToString("ddd dd MMM 'at' HH:mm", CultureInfo.InvariantCulture) + "."
-                : $"Hi {reminder.RecipientName}, this is a reminder from {studioName}.";
+        if (!string.IsNullOrWhiteSpace(reminder.Message)) return reminder.Message;
+
+        DateTime? localAppointmentDate = reminder.Appointment is not null
+            ? TimezoneUtils.ToStudioLocalForRules(reminder.Appointment.Date, timezone)
+            : null;
+        return SmsTemplates.ManualReminderDefaultText(reminder.RecipientName, studioName, localAppointmentDate);
     }
 
     private async Task<bool> TrySendSmsAsync(ManualReminder reminder, string body, CancellationToken ct)

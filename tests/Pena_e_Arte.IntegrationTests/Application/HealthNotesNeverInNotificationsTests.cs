@@ -101,11 +101,13 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Designs/Commands/SendDesignReviewNotificationCommand.cs"] = "design approval to the artist: design title and the client's design comments; no booking or client-record fields",
     };
 
-    /// <summary>Not senders, but every email body is built here, so the source scan covers them too.</summary>
+    /// <summary>Not senders, but every email body and every SMS text is built here, so the source scan covers
+    /// them too.</summary>
     private static readonly string[] RendererFiles =
     [
         "Pena_e_Arte.Domain/Interfaces/IEmailRenderer.cs",
         "Pena_e_Arte.Infrastructure/Services/MailKit/EmailRenderer.cs",
+        "Pena_e_Arte.Application/Notifications/SmsTemplates.cs",
     ];
 
     private static readonly string[] ProductionProjects =
