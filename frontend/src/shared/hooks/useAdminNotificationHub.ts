@@ -3,8 +3,6 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
-import { incrementUnreadIfVisible } from "@/features/notifications/incrementUnreadIfVisible";
-import type { NotificationLogResponse } from "@/features/notifications/notification.types";
 import { isTokenExpired } from "@/shared/utils/jwt";
 
 // Deliberately separate from useSignalR.ts (parameterized by studioId — an admin
@@ -26,9 +24,9 @@ export function useAdminNotificationHub() {
     // See useSignalR.ts: a single-expression arrow handler implicitly returns
     // dispatch's return value, which SignalR tries to send back as an invocation
     // result the server never asked for — block bodies only.
-    connection.on("NotificationReceived", (pushed?: NotificationLogResponse) => {
-      dispatch(notificationsApi.util.invalidateTags(["NotificationLog"]));
-      void incrementUnreadIfVisible(dispatch, pushed);
+    // The bell's badge is the server's unread count (RT3): a push only makes it ask again.
+    connection.on("NotificationReceived", () => {
+      dispatch(notificationsApi.util.invalidateTags(["NotificationLog", "NotificationUnreadCount"]));
     });
 
     const start = connection.start().catch(() => {});

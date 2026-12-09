@@ -17,6 +17,7 @@ import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
+import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
 import { useChatHub } from "@/features/messaging";
 import { useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
 import { RoleHeaderBrand } from "@/shared/components/RoleHeaderBrand";
@@ -95,7 +96,7 @@ export function ClientLayout() {
   const { data: capabilities } = useGetPaymentCapabilitiesQuery(undefined, { skip: !tenantId });
   const savedCardsAvailable = capabilities?.savedCardsAvailable === true;
   const sections = savedCardsAvailable ? NAV_SECTIONS : NAV_SECTIONS_WITHOUT_SAVED_CARDS;
-  useSignalR(tenantId);
+  const { reconnecting } = useSignalR(tenantId);
   useChatHub();
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
 
@@ -137,6 +138,7 @@ export function ClientLayout() {
           <Outlet />
         </div>
       </div>
+      <ReconnectingNotice visible={reconnecting} />
     </div>
   );
 }

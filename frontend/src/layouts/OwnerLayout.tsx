@@ -30,6 +30,7 @@ import { buildArtistSections } from "@/layouts/artistNavSections";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
+import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
 import { useGetSubscriptionQuery } from "@/features/billing/billingApi";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { MoneyStudioContext } from "@/shared/components/moneyStudioContext";
@@ -135,7 +136,7 @@ export function OwnerLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const tenantId = useAppSelector((s) => s.auth.tenantId);
-  useSignalR(tenantId);
+  const { reconnecting } = useSignalR(tenantId);
   useChatHub();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
@@ -333,6 +334,7 @@ export function OwnerLayout() {
       </div>
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
       <QuickSearch open={quickSearch.open} onOpenChange={quickSearch.setOpen} sections={navSections} scope="studio" />
+      <ReconnectingNotice visible={reconnecting} />
     </div>
   );
 }
