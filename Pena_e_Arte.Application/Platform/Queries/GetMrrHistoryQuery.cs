@@ -20,13 +20,13 @@ public class GetMrrHistoryHandler(IAppDbContext db, ILogger<GetMrrHistoryHandler
         List<SubscriptionRevenueInput> inputs = await MrrInputLoader.LoadAsync(db, ct);
 
         int fallbackCount = inputs.Count(i => i.Subscription.BilledUnitAmount is null && i.Subscription.PlanId is not null);
-        int currencyExcludedCount = inputs.Count(i =>
-            i.Subscription.BilledCurrency is string c && c != MrrRules.PlatformCurrency);
+        // Lek is counted since B9 (MrrLek below), so "excluded" now means a currency that is neither EUR nor ALL.
+        int currencyExcludedCount = inputs.Count(i => MrrRules.IsBilledInUncountedCurrency(i.Subscription));
         if (fallbackCount > 0 || currencyExcludedCount > 0)
         {
             logger.LogInformation(
                 "MRR computed with {FallbackCount} subscription(s) on the pre-snapshot PlanPrice fallback " +
-                "and {CurrencyExcludedCount} excluded for non-platform currency",
+                "and {CurrencyExcludedCount} excluded for a currency that is neither EUR nor ALL",
                 fallbackCount, currencyExcludedCount);
         }
 
@@ -51,7 +51,12 @@ public class GetMrrHistoryHandler(IAppDbContext db, ILogger<GetMrrHistoryHandler
                 ? RevenueLedgerRules.MrrAt(ledgerEvents, t)
                 : MrrRules.MrrAt(inputs, t, now);
 
-            result.Add(new MrrDataPointResponse(monthStart.ToString("yyyy-MM"), mrr, IsEstimated: !isRecorded));
+            // B9: the ledger records euro amounts only (every writer goes through MrrRules.MonthlyEquivalent, which
+            // is 0 for a lek subscription), so the lek figure is always the reconstruction from current state,
+            // recorded month or not. It is returned in lek and never added to the euro figure.
+            decimal mrrLek = MrrRules.MrrAt(inputs, t, now, MrrCurrency.Lek);
+
+            result.Add(new MrrDataPointResponse(monthStart.ToString("yyyy-MM"), mrr, IsEstimated: !isRecorded, mrrLek));
         }
 
         return result;

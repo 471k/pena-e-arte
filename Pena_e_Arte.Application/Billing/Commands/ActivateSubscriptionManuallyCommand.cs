@@ -83,7 +83,7 @@ public class ActivateSubscriptionManuallyHandler(
             studio.Subscription.BilledCurrency = MrrRules.PlatformCurrency;
             // W5: a manual activation starts a fresh paid period, so an owner's earlier period-end cancel (now kept
             // on cash rows) no longer applies: left set, SubscriptionLifecycleSweepJob would move the studio to Free
-            // at the end of the period it just paid for. A pending Stripe plan change doesn't apply to a cash row.
+            // at the end of the period it just paid for. A pending plan change doesn't apply to a cash row.
             studio.Subscription.CancelAtPeriodEnd = false;
             studio.Subscription.PendingPlanId = null;
             studio.Subscription.PendingBillingInterval = null;

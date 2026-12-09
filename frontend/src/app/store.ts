@@ -1,4 +1,5 @@
 import { configureStore, combineReducers } from "@reduxjs/toolkit";
+import { setupListeners } from "@reduxjs/toolkit/query";
 import type { UnknownAction } from "@reduxjs/toolkit";
 import { authApi } from "@/features/auth/authApi";
 import authReducer, { logout, setCredentials } from "@/features/auth/authSlice";
@@ -40,11 +41,14 @@ import { packagesApi } from "@/features/session-packages/packagesApi";
 import { clientReferralsApi } from "@/features/client-referrals/clientReferralsApi";
 import { campaignsApi } from "@/features/campaigns/campaignsApi";
 import { marketingApi } from "@/features/public/marketingApi";
+import { appVersionApi } from "@/features/app-version/appVersionApi";
+import appVersionReducer from "@/features/app-version/appVersionSlice";
 
 const appReducer = combineReducers({
   auth:          authReducer,
   ui:            uiReducer,
   notifications: notificationsReducer,
+  appVersion:    appVersionReducer,
   [authApi.reducerPath]:           authApi.reducer,
   [studiosApi.reducerPath]:        studiosApi.reducer,
   [appointmentsApi.reducerPath]:   appointmentsApi.reducer,
@@ -82,15 +86,26 @@ const appReducer = combineReducers({
   [clientReferralsApi.reducerPath]: clientReferralsApi.reducer,
   [campaignsApi.reducerPath]:      campaignsApi.reducer,
   [marketingApi.reducerPath]:      marketingApi.reducer,
+  [appVersionApi.reducerPath]:     appVersionApi.reducer,
 });
 
 type AppState = ReturnType<typeof appReducer>;
+
+// Which version of the app is live has nothing to do with who is signed in, so the two version slices are
+// carried over both wipes below (sign-out, studio switch). It is not only tidiness: AppUpdateBar is mounted
+// above the router and never remounts, and RTK Query stops polling a query whose cache entry has been wiped
+// from under it (it only starts again when the component subscribes anew). Wiping these would switch the
+// new-version check off for the rest of the tab's life after the first sign-out, and drop a bar already shown.
+function keepAppVersion(fresh: AppState, previous: AppState | undefined): AppState {
+  if (!previous) return fresh;
+  return { ...fresh, appVersion: previous.appVersion, appVersionApi: previous.appVersionApi };
+}
 
 // Passing undefined to every slice on logout resets all RTK Query caches,
 // preventing stale data from one user's session leaking into the next.
 function rootReducer(state: AppState | undefined, action: UnknownAction): AppState {
   if (action.type === logout.type) {
-    return appReducer(undefined, action);
+    return keepAppVersion(appReducer(undefined, action), state);
   }
 
   const prevTenantId = state?.auth.tenantId;
@@ -114,13 +129,13 @@ function rootReducer(state: AppState | undefined, action: UnknownAction): AppSta
     prevTenantId !== nextState.auth.tenantId
   ) {
     const freshState = appReducer(undefined, action);
-    return {
+    return keepAppVersion({
       ...freshState,
       auth:          nextState.auth,
       ui:            nextState.ui,
       notifications: nextState.notifications,
       publicApi:     nextState.publicApi,
-    };
+    }, nextState);
   }
 
   return nextState;
@@ -167,8 +182,15 @@ export const store = configureStore({
       clientReferralsApi.middleware,
       campaignsApi.middleware,
       marketingApi.middleware,
+      appVersionApi.middleware,
     ),
 });
+
+// Lets a query that asks for it refetch when the window regains focus or the network comes back
+// (`refetchOnFocus` / `refetchOnReconnect`), and lets a poll pause while the tab is hidden
+// (`skipPollingIfUnfocused`). Both are off by default in every api slice here, so this changes nothing for
+// a query that does not opt in; the new-version check (features/app-version) is the first that does.
+setupListeners(store.dispatch);
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

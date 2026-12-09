@@ -1,7 +1,7 @@
 import type { PokResyncResponse } from "@/features/platform/platform.types";
 
 // W1 S3: who bills the plan and, for POK, its state as the owner sees it.
-export const BILLED_BY_LABELS: Record<string, string> = { Pok: "POK (card)", Stripe: "Stripe (card)", Cash: "Cash" };
+export const BILLED_BY_LABELS: Record<string, string> = { Pok: "POK (card)", Cash: "Cash" };
 export const POK_STATE_LABELS: Record<string, string> = {
   pending:    "checkout not completed",
   active:     "active",

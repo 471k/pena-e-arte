@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { useSuspensionAwareError } from "@/shared/hooks/useSuspensionAwareError";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Archive, ArchiveRestore, ChevronRight, Download, MoreVertical, Plus, Search, Users } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -36,6 +36,7 @@ import type { ClientResponse } from "../clientsApi";
 import { useGetArtistsQuery } from "@/features/artists/artistsApi";
 import { SubscriptionGatedButton } from "@/shared/components/SubscriptionGatedButton";
 import { SUPPORT_VIEW_READ_ONLY_REASON, useSupportView } from "@/shared/hooks/useSupportView";
+import { readSearchHandoff } from "@/features/search/quickSearchHandoff";
 
 function ClientRowSkeleton() {
   return (
@@ -54,7 +55,18 @@ function ClientRowSkeleton() {
   );
 }
 
+/**
+ * The client list. The quick search's "See all N clients" row lands here with the text it searched for
+ * (handed over in memory, see quickSearchHandoff): the list then starts with that text in its search box and
+ * every other filter at its default, so it shows the N clients the row promised. Each handover mounts the list
+ * afresh, which also covers "See all" chosen while this page is already open.
+ */
 export function ClientListPage() {
+  const handoff = readSearchHandoff("/clients", useLocation().state);
+  return <ClientList key={handoff?.ticket ?? "list"} initialSearch={handoff?.text ?? ""} />;
+}
+
+function ClientList({ initialSearch }: { initialSearch: string }) {
   const supportView = useSupportView();
   const supportReasonId = useId();
   useDocumentMeta({ title: "Clients — TattooOS", canonical: "/clients" });
@@ -63,8 +75,8 @@ export function ClientListPage() {
   const canCreate = usePermission(Role.Artist);
   const canExport = usePermission(Role.Owner);
   const { token, tenantId } = useAppSelector((s) => s.auth);
-  const [inputValue, setInputValue] = useState("");
-  const [search, setSearch]         = useState<string | undefined>(undefined);
+  const [inputValue, setInputValue] = useState(initialSearch);
+  const [search, setSearch]         = useState<string | undefined>(initialSearch.trim() || undefined);
   const [artistFilter, setArtistFilter] = useState<string>("all");
   const [exporting, setExporting] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -181,8 +193,8 @@ export function ClientListPage() {
           <div className="relative w-full page-md:w-auto page-md:flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
-              placeholder="Search by name or email…"
-              aria-label="Search clients by name or email"
+              placeholder="Search by name, email or phone…"
+              aria-label="Search clients by name, email or phone"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               className="pl-9"

@@ -27,7 +27,8 @@ public class AdminSubscriptionConsequenceTests
 
         quote.Status.Should().Be("Active");
         quote.BillingInterval.Should().Be("Monthly");
-        quote.BilledThroughStripe.Should().BeTrue();
+        quote.BilledThroughStripe.Should().BeFalse("W9: always false; the stored Stripe id is history");
+        quote.Provider.Should().Be("None");
         quote.RefundApplies.Should().BeFalse();
         quote.FormulaRefund.Should().Be(0m);
         quote.FullRefund.Should().Be(0m);
@@ -36,24 +37,27 @@ public class AdminSubscriptionConsequenceTests
     }
 
     [Fact]
-    public async Task Quote_YearlyWithPaidInvoice_GivesTheFormulaAndTheFullFigure_InTheInvoiceCurrency()
+    public async Task Quote_YearlyRowWithAStoredStripeInvoice_RefundsNothing_AndNamesNoInvoice()
     {
+        // W9: before, this was the Stripe yearly formula (553 of 790, or 790 in full). A POK yearly plan keeps the
+        // formula (PokCancelTests); a row that is not billed through POK has nothing to refund against.
         Guid studioId = await SeedSubscription(SubscriptionStatus.Active, BillingInterval.Yearly, stripeId: "sub_y", billedCurrency: "usd");
-        Guid invoiceId = await SeedInvoice(studioId, amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3, currency: "eur");
+        await SeedInvoice(studioId, amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3, currency: "eur");
 
         AdminCancellationQuoteResponse quote = await Quote(studioId);
 
-        quote.RefundApplies.Should().BeTrue();
-        quote.FormulaRefund.Should().Be(553m); // 790 - 3 x 79, the same figure CancelSubscriptionHandlerTests asserts
-        quote.MonthsUsed.Should().Be(3);
-        quote.FullRefund.Should().Be(790m);
-        quote.AmountPaid.Should().Be(790m);
-        quote.InvoiceId.Should().Be(invoiceId);
-        quote.Currency.Should().Be("eur"); // the invoice's, not the subscription's
+        quote.RefundApplies.Should().BeFalse();
+        quote.FormulaRefund.Should().Be(0m);
+        quote.MonthsUsed.Should().BeNull();
+        quote.FullRefund.Should().Be(0m);
+        quote.AmountPaid.Should().BeNull();
+        quote.InvoiceId.Should().BeNull();
+        quote.Currency.Should().Be("usd"); // the subscription's billed currency
+        quote.BilledThroughStripe.Should().BeFalse();
     }
 
     [Fact]
-    public async Task Quote_YearlyButNotStripeBilled_RefundsNothing()
+    public async Task Quote_YearlyCashPlan_RefundsNothing()
     {
         Guid studioId = await SeedSubscription(SubscriptionStatus.Active, BillingInterval.Yearly, stripeId: null, billedCurrency: "eur");
 

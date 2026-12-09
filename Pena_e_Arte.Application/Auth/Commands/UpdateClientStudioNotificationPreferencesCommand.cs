@@ -28,6 +28,15 @@ public class UpdateClientStudioNotificationPreferencesHandler(
         nameof(NotificationType.AppointmentCancelled),
         nameof(NotificationType.DepositCaptured),
         nameof(NotificationType.PaymentRefunded),
+        nameof(NotificationType.AppointmentReminder),
+        nameof(NotificationType.ManualReminder),
+    ];
+
+    // OPT1: the two reminder emails are Email only; the reminder SMS is not a client preference.
+    private static readonly string[] EmailOnlyTypeNames =
+    [
+        nameof(NotificationType.AppointmentReminder),
+        nameof(NotificationType.ManualReminder),
     ];
 
     public async Task<Unit> Handle(
@@ -46,6 +55,7 @@ public class UpdateClientStudioNotificationPreferencesHandler(
         {
             // Only persist client-facing types — ignore anything outside the allowed set.
             if (!ClientTypeNames.Contains(item.Type)) continue;
+            if (EmailOnlyTypeNames.Contains(item.Type) && item.Channel != nameof(NotificationChannel.Email)) continue;
 
             NotificationType type = Enum.Parse<NotificationType>(item.Type);
             NotificationChannel channel = Enum.Parse<NotificationChannel>(item.Channel);

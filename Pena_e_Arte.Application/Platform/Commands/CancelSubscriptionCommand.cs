@@ -18,7 +18,8 @@ namespace Pena_e_Arte.Application.Platform.Commands;
 /// RefundAmount is the amount for the chosen rule; InvoiceId is null when no refund applies.</summary>
 public record AdminCancellationConfirmation(string Status, Guid? InvoiceId, decimal RefundAmount);
 
-/// <summary>Admin cancellation, optionally overriding the yearly-refund formula. Override is null for the formula, or
+/// <summary>Admin cancellation, optionally overriding the yearly-refund formula (a POK card plan only; W9: a plan not
+/// billed through POK is cancelled with no refund and no provider call). Override is null for the formula, or
 /// the name "AdminFull"/"AdminNone" (validated by name below, so an unknown value is a 422, not an endpoint exception);
 /// an override requires a Reason and is recorded in the audit log's metadata. <see cref="Confirmed"/> is required: the
 /// handler rebuilds the consequence and refuses with 409 when it no longer matches what the admin confirmed.</summary>
@@ -43,7 +44,6 @@ public record CancelSubscriptionCommand(
 
 public class CancelSubscriptionHandler(
     IAppDbContext db,
-    IStripeBillingService stripe,
     ICurrentUser currentUser,
     TimeProvider clock,
     PokCancellation pokCancellation,
@@ -81,10 +81,8 @@ public class CancelSubscriptionHandler(
             throw new BusinessRuleViolationException("Override must be AdminFull or AdminNone.");
 
         // The consequence now, by the same rule as the quote the admin reviewed. Compared before anything changes, so a
-        // refused cancel has cancelled nothing, refunded nothing and called no billing provider.
-        DateTime now = clock.GetUtcNow().UtcDateTime;
-        SubscriptionInvoicePayment? latestInvoice = await CancellationQuotes.LatestInvoiceAsync(db, subscription, ct);
-        AdminCancellationOutcome outcome = AdminCancellationQuotes.Outcome(latestInvoice, overrideRule, now);
+        // refused cancel has cancelled nothing. Not billed through POK, so there is nothing to refund (W9).
+        AdminCancellationOutcome outcome = AdminCancellationQuotes.Outcome(overrideRule);
 
         if (command.Confirmed is not AdminCancellationConfirmation confirmed
             || confirmed.Status != subscription.Status.ToString()
@@ -99,27 +97,11 @@ public class CancelSubscriptionHandler(
         SubscriptionStatus previousStatus = subscription.Status;
         decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
 
-        string? stripeId = subscription.StripeSubscriptionId;
         subscription.Status = SubscriptionStatus.Cancelled;
         subscription.PendingPlanId = null;
 
-        // §2.1.C / §2.5 — yearly-cancellation-refund branch. Trialing/GracePeriod subscriptions
-        // never have a paid yearly invoice, so no invoice makes the override a no-op for them (no
-        // SubscriptionRefund row at all, not even a zero one) — see §3 flag.
-        if (CancellationQuotes.HasRefundFormula(subscription))
-        {
-            if (outcome.Invoice is SubscriptionInvoicePayment invoice)
-            {
-                await YearlyRefundIssuer.IssueAsync(db, stripe, subscription, invoice,
-                    new YearlyRefundQuote(outcome.MonthsUsed ?? 0, invoice.AmountPaid, invoice.MonthlyReferencePrice ?? 0m, outcome.RefundAmount),
-                    outcome.Rule, currentUser.UserId, command.OverrideReason, logger, ct);
-
-                command.ComputedRefundAmount = outcome.RefundAmount;
-                command.ComputedMonthsUsed = outcome.MonthsUsed;
-                command.ComputedRule = outcome.Rule.ToString();
-            }
-            subscription.CurrentPeriodEnd = now; // §2.1.C
-        }
+        // No refund on this path (no charge to refund against), so the override is a no-op here: no SubscriptionRefund
+        // row at all, not even a zero one, and the audit metadata carries no refund.
 
         if (previousStatus is SubscriptionStatus.Active or SubscriptionStatus.PastDue)
             RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
@@ -130,24 +112,6 @@ public class CancelSubscriptionHandler(
             studio.Id);
 
         await db.SaveChangesAsync(ct);
-
-        // Best-effort Stripe cancellation: if the subscription was created via Checkout,
-        // cancel it in Stripe so the studio is not billed further.
-        // DB record is already cancelled — a Stripe error must not surface to the caller.
-        if (stripeId is not null)
-        {
-            try
-            {
-                await stripe.CancelSubscriptionAsync(stripeId, ct);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex,
-                    "Failed to cancel Stripe subscription {StripeSubscriptionId} for studio {StudioId} — " +
-                    "local record already cancelled, manual Stripe cleanup may be required",
-                    stripeId, studio.Id);
-            }
-        }
     }
 
     /// <summary>

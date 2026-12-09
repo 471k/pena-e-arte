@@ -1,0 +1,204 @@
+import { APP_LOCALE, formatCurrency } from "@/shared/utils/formatCurrency";
+import type { EuroTotalRevenue, LekRevenue, PlatformStatsResponse } from "./platform.types";
+
+/**
+ * What the admin dashboard says about revenue once subscriptions are billed in two currencies (B9, 8 Dec 2026).
+ * Studios in Albania pay their plan in lek (ALL) or in euros. The rules, in one place:
+ *
+ *  - A lek amount is never added to a euro amount as if it were euros.
+ *  - The MRR card's headline is one figure in euros: euro MRR plus lek MRR converted at the newest stored Bank of
+ *    Albania rate. The card always shows both parts, the rate and the rate's date beside it.
+ *  - With no stored rate there is no total: the card shows the euro figure and the lek figure side by side and says
+ *    why. It never shows a total worked out with 0 or with a guessed rate.
+ *  - The smaller figures (at risk, paused, cancelling at period end) are shown per currency, not converted.
+ *  - The figures read from the revenue ledger (MRR movements, gross and net revenue retention) count euro
+ *    subscriptions only: the ledger records euro amounts. Those places say so with LEDGER_EURO_ONLY_NOTE.
+ *
+ * The same sentences are in Help ("admin-dashboard") and the manual; change all three together.
+ */
+
+/** On the MRR movements chart and the two retention tiles, always. */
+export const LEDGER_EURO_ONLY_NOTE = "Counts euro subscriptions only. Lek subscriptions are not counted here yet.";
+
+/** On the MRR card when nothing is billed in lek. */
+export const MRR_BOTH_CURRENCIES_NOTE = "Counts subscriptions billed in euros and in lek.";
+
+/** On the MRR card when lek exists and no usable rate is stored. */
+export const MRR_NO_RATE_NOTE =
+  "No euro total: no Bank of Albania rate is stored. Lek is shown as billed, not converted.";
+
+export function formatEuro(amount: number): string {
+  return formatCurrency(amount, "EUR");
+}
+
+/** Whole lek, like every lek amount in the app ("ALL 2,000"): a twelfth of a yearly price is rounded once, here. */
+export function formatLek(amount: number): string {
+  return formatCurrency(Math.sign(amount) * Math.round(Math.abs(amount)), "ALL");
+}
+
+/** "€49", "ALL 4,000" or "€49 + ALL 4,000": each currency as it is, a zero part left out. Null when both are zero. */
+export function formatPerCurrency(euro: number, lek: number): string | null {
+  const parts: string[] = [];
+  if (euro > 0) parts.push(formatEuro(euro));
+  if (lek > 0) parts.push(formatLek(lek));
+  return parts.length > 0 ? parts.join(" + ") : null;
+}
+
+/** "2026-12-07" -> "7 Dec 2026". A calendar date, formatted in UTC so no time zone can shift the day. */
+export function formatRateDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return isoDate;
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+    .format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+function formatRate(rate: number): string {
+  return new Intl.NumberFormat(APP_LOCALE, { maximumFractionDigits: 4 }).format(rate);
+}
+
+/** The lek figures when at least one of them is above zero (or lek MRR existed last month); otherwise null. */
+function lekInPlay(stats: PlatformStatsResponse): LekRevenue | null {
+  const lek = stats.lek;
+  if (!lek) return null;
+  const any =
+    lek.mrr > 0 || lek.atRiskMrr > 0 || lek.scheduledChurnMrr > 0 || lek.pausedMrr > 0 || lek.mrrGrowthPercent !== null;
+  return any ? lek : null;
+}
+
+/**
+ * The euro total only when it can be trusted: the answer comes over the network, so a missing, zero or non-numeric
+ * rate means "no total", the same as the server saying null.
+ */
+function usableTotal(stats: PlatformStatsResponse): EuroTotalRevenue | null {
+  const total = stats.euroTotal;
+  if (!total) return null;
+  const ok =
+    typeof total.rate === "number" && Number.isFinite(total.rate) && total.rate > 0 &&
+    typeof total.mrr === "number" && Number.isFinite(total.mrr) &&
+    typeof total.rateDate === "string" && total.rateDate.length > 0;
+  return ok ? total : null;
+}
+
+function growthText(percent: number | null): string {
+  return percent === null
+    ? "No MRR last month"
+    : `${percent >= 0 ? "+" : ""}${percent.toFixed(1)}% vs last month`;
+}
+
+function growthShort(percent: number | null): string {
+  return percent === null ? "none last month" : `${percent >= 0 ? "+" : ""}${percent.toFixed(1)}%`;
+}
+
+function uncountedSentence(stats: PlatformStatsResponse): string {
+  const n = stats.uncountedCurrencySubscriptions ?? 0;
+  if (n <= 0) return "";
+  return n === 1
+    ? " 1 subscription billed in another currency is not counted."
+    : ` ${n} subscriptions billed in another currency are not counted.`;
+}
+
+export interface KpiText {
+  value:           string;
+  /** A second figure of equal standing, shown under the value: only when two currencies cannot be totalled. */
+  secondaryValue?: string;
+  subtitle?:       string;
+  note?:           string;
+}
+
+export interface RevenueCards {
+  mrr:            KpiText;
+  arpa:           KpiText;
+  /** Null when no MRR is at risk in either currency. */
+  atRiskSubtitle: string | null;
+  /** Null when no MRR is paused in either currency. */
+  pausedSubtitle: string | null;
+  /** The growth figure the MRR card's accent follows: the total's when there is one, otherwise the euro one. */
+  mrrGrowthPercent: number | null;
+}
+
+/** Everything the dashboard's revenue cards say, from one stats answer. Pure: no hooks, no network. */
+export function revenueCards(stats: PlatformStatsResponse | undefined): RevenueCards {
+  if (!stats) {
+    return {
+      mrr:  { value: formatEuro(0), note: MRR_BOTH_CURRENCIES_NOTE },
+      arpa: { value: "—", subtitle: "MRR ÷ paying studios" },
+      atRiskSubtitle: null,
+      pausedSubtitle: null,
+      mrrGrowthPercent: null,
+    };
+  }
+
+  const lek = lekInPlay(stats);
+  const total = lek ? usableTotal(stats) : null;
+
+  const cancelling = formatPerCurrency(stats.scheduledChurnMrr, lek?.scheduledChurnMrr ?? 0);
+  let extras = "";
+  if (cancelling) extras += ` · ${cancelling} cancelling at period end`;
+  // Euro amounts, as before: a discount exists only on euro invoices, and lek refunds are listed in the Refunds card.
+  if (stats.discountsThisMonth > 0) extras += ` · ${formatEuro(stats.discountsThisMonth)} discounted this month`;
+  if (stats.refundsThisMonth > 0) extras += ` · ${formatEuro(stats.refundsThisMonth)} refunded this month`;
+
+  const atRisk = formatPerCurrency(stats.atRiskMrr, lek?.atRiskMrr ?? 0);
+  const paused = formatPerCurrency(stats.pausedMrr, lek?.pausedMrr ?? 0);
+  const shared = {
+    atRiskSubtitle: atRisk ? `${atRisk} MRR at risk` : null,
+    pausedSubtitle: paused ? `${paused} MRR paused` : null,
+  };
+
+  // Nothing is billed in lek: every figure is the euro figure, exactly as before lek was counted.
+  if (!lek) {
+    return {
+      ...shared,
+      mrr: {
+        value:    formatEuro(stats.mrr),
+        subtitle: growthText(stats.mrrGrowthPercent) + extras,
+        note:     `${MRR_BOTH_CURRENCIES_NOTE} None is billed in lek right now.${uncountedSentence(stats)}`,
+      },
+      arpa: {
+        value:    stats.payingStudios > 0 ? formatEuro(stats.mrr / stats.payingStudios) : "—",
+        subtitle: "MRR ÷ paying studios",
+      },
+      mrrGrowthPercent: stats.mrrGrowthPercent,
+    };
+  }
+
+  // Lek and a stored rate: one euro total, with its parts, its rate and the rate's date.
+  if (total) {
+    const rateDate = formatRateDate(total.rateDate);
+    const stale = total.rateIsStale ? " That rate is more than 7 days old." : "";
+    return {
+      ...shared,
+      mrr: {
+        value:    formatEuro(total.mrr),
+        subtitle: growthText(total.mrrGrowthPercent) + extras,
+        note:
+          `${formatEuro(stats.mrr)} in euros + ${formatLek(lek.mrr)} in lek. ` +
+          `Lek converted at the Bank of Albania rate of ${rateDate}: 1 EUR = ${formatRate(total.rate)} ALL.` +
+          stale + uncountedSentence(stats),
+      },
+      arpa: {
+        value:    total.payingStudios > 0 ? formatEuro(total.mrr / total.payingStudios) : "—",
+        subtitle: "MRR ÷ paying studios",
+        note:     `Euro total: lek converted at the ${rateDate} rate.`,
+      },
+      mrrGrowthPercent: total.mrrGrowthPercent,
+    };
+  }
+
+  // Lek and no usable rate: two figures side by side, nothing converted, and the card says why.
+  return {
+    ...shared,
+    mrr: {
+      value:          formatEuro(stats.mrr),
+      secondaryValue: `+ ${formatLek(lek.mrr)}`,
+      subtitle:       `Euro: ${growthShort(stats.mrrGrowthPercent)} · Lek: ${growthShort(lek.mrrGrowthPercent)}` + extras,
+      note:           MRR_NO_RATE_NOTE + uncountedSentence(stats),
+    },
+    arpa: {
+      value:          stats.payingStudios > 0 ? formatEuro(stats.mrr / stats.payingStudios) : "—",
+      secondaryValue: lek.payingStudios > 0 ? `${formatLek(lek.mrr / lek.payingStudios)} in lek` : undefined,
+      subtitle:       "MRR ÷ paying studios, per currency",
+    },
+    mrrGrowthPercent: stats.mrrGrowthPercent,
+  };
+}

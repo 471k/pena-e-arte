@@ -107,6 +107,111 @@ public sealed class PokSubscriptionClient(
         return ReadSubscription(Required(data, "subscription"), topLevelConfirmUrl: null);
     }
 
+    // POK's serverStatusCode values for confirm-with-card (docs, Subscriptions, 25 Nov 2026).
+    private const long CardOfAnotherMerchant = 99553403;
+    private const long NoLongerPending = 99553409;
+    private const string ConfirmWithCard = "confirm-with-card";
+
+    public async Task<PokSavedCardResult> ConfirmWithSavedCardAsync(
+        string merchantId, string pokSubscriptionId, string cardSourceSubscriptionId, string externalCustomerId,
+        CancellationToken ct)
+    {
+        // 1. The card, read from the source subscription now. Anything that goes wrong here happens before POK is
+        // asked to charge, so it is "no card", never "unknown".
+        string? cardId;
+        try
+        {
+            JsonElement? source = await SendOrNullOn404Async(
+                merchantId, HttpMethod.Get, $"subscriptions/{Escape(cardSourceSubscriptionId)}", null, "get-card-source", ct);
+            cardId = source is { } data ? ReadSavedCardId(Required(data, "subscription"), externalCustomerId) : null;
+        }
+        catch (Exception ex) when (IsPokFailure(ex, ct))
+        {
+            logger.LogWarning("POK subscriptions {Operation}: the saved card could not be read ({ErrorType}); POK was not asked to charge",
+                ConfirmWithCard, ex.GetType().Name);
+            return new PokSavedCardResult(PokSavedCardOutcome.CardUnavailable, null);
+        }
+
+        if (cardId is null)
+        {
+            logger.LogWarning("POK subscriptions {Operation}: no usable saved card on the source subscription; POK was not asked to charge",
+                ConfirmWithCard);
+            return new PokSavedCardResult(PokSavedCardOutcome.CardUnavailable, null);
+        }
+
+        // 2. The charge. From here on a missing answer does not mean "not charged".
+        JsonElement? answer;
+        try
+        {
+            answer = await SendCoreAsync(merchantId, HttpMethod.Post,
+                $"subscriptions/{Escape(pokSubscriptionId)}/confirm-with-card", new { cardId }, ConfirmWithCard, allow404: false, ct);
+        }
+        catch (PokSubscriptionRequestRejectedException rejected)
+        {
+            return new PokSavedCardResult(
+                ClassifyRefusal(rejected.HttpStatus, rejected.ServerStatusCode), null, rejected.HttpStatus, rejected.ServerStatusCode);
+        }
+        catch (Exception ex) when (IsPokFailure(ex, ct))
+        {
+            logger.LogError("POK subscriptions {Operation}: no clear answer ({ErrorType}); the charge may have happened",
+                ConfirmWithCard, ex.GetType().Name);
+            return new PokSavedCardResult(PokSavedCardOutcome.Unknown, null);
+        }
+
+        // 3. Only "active" with a "succeeded" charge counts. Any other 2xx is unclear and the caller reads the state.
+        try
+        {
+            if (answer is { } body)
+            {
+                PokSubscriptionInfo subscription = ReadSubscription(Required(body, "subscription"), topLevelConfirmUrl: null);
+                string? chargeStatus = body.TryGetProperty("charge", out JsonElement charge) ? OptionalString(charge, "status") : null;
+                bool charged = subscription.Status == "active"
+                    && string.Equals(chargeStatus, "succeeded", StringComparison.OrdinalIgnoreCase);
+                if (!charged)
+                    logger.LogWarning("POK subscriptions {Operation}: HTTP 2xx but not active with a succeeded charge (status {PokStatus}, charge {ChargeStatus})",
+                        ConfirmWithCard, subscription.Status, chargeStatus);
+                return new PokSavedCardResult(charged ? PokSavedCardOutcome.Charged : PokSavedCardOutcome.Unknown, subscription);
+            }
+        }
+        catch (ServiceUnavailableException)
+        {
+            // An answer without the expected fields: fall through to "unknown".
+        }
+
+        logger.LogError("POK subscriptions {Operation}: HTTP 2xx with an unexpected body; the charge may have happened", ConfirmWithCard);
+        return new PokSavedCardResult(PokSavedCardOutcome.Unknown, null);
+    }
+
+    /// <summary>The saved card of a subscription, or null when it has none or is not this customer's (logged, no ids).</summary>
+    private string? ReadSavedCardId(JsonElement subscription, string externalCustomerId)
+    {
+        string? owner = subscription.TryGetProperty("customer", out JsonElement customer)
+            ? OptionalString(customer, "externalCustomerId")
+            : null;
+        if (!string.Equals(owner, externalCustomerId, StringComparison.OrdinalIgnoreCase))
+        {
+            // POK would accept this card for any customer of the merchant, so this check is ours to make.
+            logger.LogError("POK subscriptions {Operation}: the source subscription is not this customer's; refused", ConfirmWithCard);
+            return null;
+        }
+
+        string? cardId = OptionalString(subscription, "creditDebitCardId");
+        return string.IsNullOrWhiteSpace(cardId) ? null : cardId;
+    }
+
+    /// <summary>A 4xx on confirm-with-card. 404 and "another merchant's card": no card. 409 (another confirmation is
+    /// running) and "no longer pending" (also POK's answer to a repeat after a success): unclear. Anything else (the bank
+    /// declined, the card needs 3-D Secure, the checkout expired): refused, nothing charged.</summary>
+    internal static PokSavedCardOutcome ClassifyRefusal(int httpStatus, long? serverStatusCode) =>
+        httpStatus == (int)HttpStatusCode.NotFound || serverStatusCode == CardOfAnotherMerchant ? PokSavedCardOutcome.CardUnavailable
+        : httpStatus == (int)HttpStatusCode.Conflict || serverStatusCode == NoLongerPending ? PokSavedCardOutcome.Unknown
+        : PokSavedCardOutcome.Declined;
+
+    /// <summary>POK or the network failed (a timeout included), as opposed to the caller cancelling.</summary>
+    private static bool IsPokFailure(Exception ex, CancellationToken ct) =>
+        ex is ServiceUnavailableException or HttpRequestException or JsonException
+        || (ex is OperationCanceledException && !ct.IsCancellationRequested);
+
     public async Task<PokSubscriptionInfo> StartCardUpdateAsync(
         string merchantId, string pokSubscriptionId, int expiresAfterMinutes, CancellationToken ct)
     {

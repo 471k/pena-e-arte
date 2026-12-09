@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import type { HubConnection } from "@microsoft/signalr";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
@@ -10,6 +11,37 @@ import { remindersApi } from "@/features/reminders/remindersApi";
 import { incrementUnreadIfVisible } from "@/features/notifications/incrementUnreadIfVisible";
 import type { NotificationPushSignal } from "@/features/notifications/notification.types";
 import { isTokenExpired } from "@/shared/utils/jwt";
+
+/**
+ * Starts one studio hub connection and joins the studio's group, now and after every reconnect.
+ *
+ * A studio group belongs to the connection, not to the person. When the connection drops (the API
+ * restarts for a deploy, the laptop sleeps, the network changes), SignalR reconnects by itself with
+ * a NEW connection, which is in no group: without joining again the tab stays connected and hears
+ * nothing. The server picks the group from the signed-in role each time (StudioGroups.ResolveAudience),
+ * so joining again needs only the studio id.
+ *
+ * Events sent while the connection was down are gone, so after the join `refetchMissed` refreshes
+ * what this hub's events would have refreshed. It runs after the join (an event between the
+ * reconnect and the join is also lost) and also when the join fails (fresh data is still right).
+ */
+function startStudioHub(
+  connection: HubConnection,
+  studioId: string,
+  refetchMissed: () => void,
+): Promise<void> {
+  connection.onreconnected(() => {
+    void connection
+      .invoke("JoinStudio", studioId)
+      .catch(() => {})
+      .then(refetchMissed);
+  });
+
+  return connection
+    .start()
+    .then(() => connection.invoke("JoinStudio", studioId))
+    .catch(() => {});
+}
 
 export function useSignalR(studioId: string | null | undefined) {
   const token    = useAppSelector((s) => s.auth.token);
@@ -26,9 +58,11 @@ export function useSignalR(studioId: string | null | undefined) {
     }
 
     // The server decides what each connection hears from its role (StudioGroups.ResolveAudience):
-    // an owner or artist gets every event with its payload; a client gets the event names only, and
-    // for a notification its id and time. So the handlers below never read a payload beyond that:
-    // they invalidate tags, and each role's own API reads return what that person may see.
+    // an owner gets every event with its payload; an artist gets the payload of the schedule,
+    // payment and design events below, and for a notification its id and time only; a client gets
+    // the event names only, and for a notification its id and time. So the handlers below never read
+    // a payload beyond that: they invalidate tags, and each role's own API reads return what that
+    // person may see.
     const scheduleConn = buildConnection("/hubs/schedule");
     const designConn   = buildConnection("/hubs/design");
     const notifConn    = buildConnection("/hubs/notification");
@@ -63,20 +97,22 @@ export function useSignalR(studioId: string | null | undefined) {
       void incrementUnreadIfVisible(dispatch, pushed);
     });
 
-    const scheduleStart = scheduleConn
-      .start()
-      .then(() => scheduleConn.invoke("JoinStudio", studioId))
-      .catch(() => {});
+    // What each hub's events refresh, for the catch-up after a reconnect: the same tags as the
+    // handlers above. The bell's unread count is not touched: it counts pushes received, and the
+    // list behind it is refetched here.
+    const scheduleStart = startStudioHub(scheduleConn, studioId, () => {
+      dispatch(appointmentsApi.util.invalidateTags(["Appointment"]));
+      dispatch(paymentsApi.util.invalidateTags(["Payment"]));
+    });
 
-    const designStart = designConn
-      .start()
-      .then(() => designConn.invoke("JoinStudio", studioId))
-      .catch(() => {});
+    const designStart = startStudioHub(designConn, studioId, () => {
+      dispatch(designsApi.util.invalidateTags(["Design"]));
+    });
 
-    const notifStart = notifConn
-      .start()
-      .then(() => notifConn.invoke("JoinStudio", studioId))
-      .catch(() => {});
+    const notifStart = startStudioHub(notifConn, studioId, () => {
+      dispatch(notificationsApi.util.invalidateTags(["NotificationLog"]));
+      dispatch(remindersApi.util.invalidateTags(["ManualReminder"]));
+    });
 
     return () => {
       // Wait for the start handshake to settle before stopping — calling stop()

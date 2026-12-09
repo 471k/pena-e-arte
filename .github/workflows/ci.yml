@@ -243,6 +243,7 @@ jobs:
             VITE_GOOGLE_CLIENT_ID=placeholder
             VITE_APPLE_CLIENT_ID=placeholder
             VITE_PUBLIC_URL=http://localhost:8081
+            APP_COMMIT_SHA=${{ github.sha }}
         # Placeholder build-args only — this job proves the image *builds* and that its nginx
         # behaves (next step); it does not produce anything that gets pushed or deployed. No
         # registry credentials, no `push: true` — that's out-of-scope CD work.
@@ -254,6 +255,8 @@ jobs:
       # proxied paths answer 502 — enough to prove they are proxied and not answered by the SPA.
       - name: Smoke-test the frontend image's nginx
         shell: bash
+        env:
+          APP_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           B=http://localhost:8081
@@ -294,6 +297,16 @@ jobs:
           [ "$bot_code" != 200 ] || fail "a bot User-Agent on /s/:slug must not get the 200 SPA shell"
           out=$(curl -s -A "Mozilla/5.0" "$B/s/some-studio"); grep -qF 'id="root"' <<<"$out" || fail "a normal User-Agent on /s/:slug must still get the SPA shell"
           out=$(curl -s -A "facebookexternalhit/1.1" -D - -o /dev/null "$B/artist/some-artist" | tr -d '\r'); grep -qi '^vary: user-agent' <<<"$out" || fail "/artist/:slug bot response must vary on User-Agent"
+          # The version file (REL1): the build's commit, as JSON, never cached; and the same commit is in
+          # the bundle, because an open tab compares the two to know a newer version is live. A file the
+          # SPA fallback answered (index.html, 200) or a cached copy would switch that off without a sign.
+          out=$(curl -fsS "$B/version.json") || fail "GET /version.json failed"
+          [ "$out" = "{\"commit\":\"$APP_SHA\"}" ] || fail "/version.json must name commit $APP_SHA, got: $out"
+          has_header /version.json '^cache-control: no-store' || fail "/version.json must be served no-store"
+          has_header /version.json '^content-type: application/json' || fail "/version.json must be served as JSON"
+          docker exec fe sh -c "grep -rlF -- '$APP_SHA' /usr/share/nginx/html/assets" >/dev/null || fail "the bundle must carry the same commit as /version.json"
+          # A reload must fetch the new shell: index.html is revalidated on every load, never kept.
+          has_header / '^cache-control: no-cache' || fail "/ (index.html) must be served no-cache"
           docker rm -f fe
 
   guardrails:

@@ -8,6 +8,10 @@ import userEvent from "@testing-library/user-event";
 import authReducer from "@/features/auth/authSlice";
 import { PricingPage } from "@/features/public/components/PricingPage";
 import type { PublicPlanResponse } from "@/features/public/publicApi";
+import { CANCEL_EXPORT_HELP_HREF } from "@/features/public/pricingCopy";
+import { HELP_ARTICLES } from "@/features/help/helpContent";
+// `?raw` (declared by vite/client): the served manual's text, as src/features/help/__tests__/planNamesInDocs.test.ts reads it.
+import userManualHtml from "../../../../public/user-manual/index.html?raw";
 
 // The pricing page redesign (LP2, 2026-12-04). Fixture plans only: the page types no plan name, price or limit
 // (the one exception, the A2 chip's plan name, is asserted below).
@@ -83,9 +87,6 @@ const STUDIO_PLUS: PublicPlanResponse = {
   maxLocations: 3,
 };
 const ALL_PLANS: PublicPlanResponse[] = [FREE, SOLO, STUDIO, STUDIO_PLUS];
-// LP2 (5 Dec): the trial's outcome follows the server's billing provider. POK mode (after W1 step 4): lek prices and
-// trialEndsOnFree true. ALL_PLANS sends no trialEndsOnFree, which the page reads as Stripe mode.
-const POK_PLANS: PublicPlanResponse[] = ALL_PLANS.map((p) => ({ ...p, trialEndsOnFree: true }));
 
 function loaded(data: PublicPlanResponse[]) {
   mockUseGetPublicPlansQuery.mockReturnValue({ data, isLoading: false, isError: false });
@@ -365,7 +366,7 @@ describe("PricingPage: trial card and pop-ups (LP2 phase 2)", () => {
 
   it("the after-trial dialog states the trial length, the move to Free (POK mode), that data stays, and never says card or charge", async () => {
     const user = userEvent.setup();
-    loaded(POK_PLANS);
+    loaded(ALL_PLANS);
     renderPage();
     await user.click(screen.getAllByRole("button", { name: "What happens after the trial" })[0]);
     const dialog = await screen.findByRole("dialog", { name: "What happens after the trial" });
@@ -588,7 +589,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
   const LIVE_OFFER = { percentOff: 80, endsAtUtc: "2099-01-31T22:30:00Z", prices: [{ interval: "Monthly", price: 333 }] };
   const TRIAL_TITLE = "14 days free. No card needed.";
   const HIGHLIGHT = "Get your bookings out of the DMs";
-  // P16 in POK mode (this block's fixture); the Stripe-mode line is covered in the billing-mode block below.
+  // P16: the one price line (W9: its Stripe-mode variant is gone).
   const PRICE_LINE = "Nothing to pay today. When the trial ends, you move to the Free plan until you choose a paid one.";
 
   async function showPeriod(period: "Monthly" | "Annual") {
@@ -596,7 +597,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
   }
 
   it("renders marketing's headline, sub-line, trial text and button", () => {
-    loaded(POK_PLANS);
+    loaded(ALL_PLANS);
     renderPage();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Start free. Pay when your studio grows.");
     expect(
@@ -611,7 +612,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
 
   it("'What's in the trial' has marketing's intro and six points", async () => {
     const user = userEvent.setup();
-    loaded(POK_PLANS);
+    loaded(ALL_PLANS);
     renderPage();
     await user.click(screen.getByRole("button", { name: "What's in the trial" }));
     const dialog = await screen.findByRole("dialog", { name: "What's in the trial" });
@@ -628,7 +629,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
 
   it("'What happens after the trial' has marketing's four points (POK mode)", async () => {
     const user = userEvent.setup();
-    loaded(POK_PLANS);
+    loaded(ALL_PLANS);
     renderPage();
     await user.click(screen.getAllByRole("button", { name: "What happens after the trial" })[0]);
     const dialog = await screen.findByRole("dialog", { name: "What happens after the trial" });
@@ -641,7 +642,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
   });
 
   it.each(["Monthly", "Annual"] as const)("P8 sits directly under the trial title on %s", async (period) => {
-    loaded(POK_PLANS);
+    loaded(ALL_PLANS);
     renderPage();
     await showPeriod(period);
     const title = screen.getByRole("heading", { level: 2, name: TRIAL_TITLE });
@@ -651,7 +652,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
   });
 
   it.each(["Monthly", "Annual"] as const)("P16 sits in the trial card above its button on %s", async (period) => {
-    loaded(POK_PLANS);
+    loaded(ALL_PLANS);
     renderPage();
     await showPeriod(period);
     const trial = card(TRIAL_TITLE);
@@ -661,7 +662,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
   });
 
   it("with a live offer, P16 sits below the offer strip and its countdown, still above the button", () => {
-    loaded([FREE, { ...SOLO, offer: LIVE_OFFER }, STUDIO].map((p) => ({ ...p, trialEndsOnFree: true })));
+    loaded([FREE, { ...SOLO, offer: LIVE_OFFER }, STUDIO]);
     renderPage();
     const trial = card(TRIAL_TITLE);
     const strip = within(trial).getByText(/Launch offer: 80% off/);
@@ -673,7 +674,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
   });
 
   it("without an offer, P16 is still there", () => {
-    loaded(POK_PLANS);
+    loaded(ALL_PLANS);
     renderPage();
     expect(screen.queryByText(/launch offer/i)).not.toBeInTheDocument();
     expect(within(card(TRIAL_TITLE)).getByText(PRICE_LINE)).toBeInTheDocument();
@@ -681,7 +682,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
 
   it("P16 and P23 never say card or charge", async () => {
     const user = userEvent.setup();
-    loaded(POK_PLANS);
+    loaded(ALL_PLANS);
     renderPage();
     expect(within(card(TRIAL_TITLE)).getByText(PRICE_LINE).textContent).not.toMatch(/card|charg/i);
     await user.click(screen.getAllByRole("button", { name: "What happens after the trial" })[0]);
@@ -690,7 +691,7 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
   });
 
   it("shows a tagline under each paid plan's name, matched by the live name", () => {
-    loaded(POK_PLANS);
+    loaded(ALL_PLANS);
     renderPage();
     for (const [name, tagline] of [
       ["Solo", "For artists working on their own"],
@@ -712,22 +713,17 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
   });
 });
 
-describe("PricingPage: the trial's outcome follows the billing provider (trialEndsOnFree, 5 Dec)", () => {
+// W9 / MK1 (9 Dec 2026): Stripe billing is gone, so there is one outcome. Before, the page showed a Stripe-mode line
+// ("choose a plan to keep using everything", read-only for 7 days) whenever the API sent `trialEndsOnFree: false`, sent
+// no such field.
+describe("PricingPage: a trial that ends moves the studio to the Free plan (W9 / MK1)", () => {
   beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
   afterEach(cleanup);
 
-  // Production tonight: Stripe mode, EUR catalogue, trialEndsOnFree false on every plan.
-  const STRIPE_PLANS: PublicPlanResponse[] = ALL_PLANS.map((p) => ({
-    ...p,
-    currency: "EUR",
-    prices: p.prices.map((x) => ({ ...x, price: x.price / 100 })),
-    trialEndsOnFree: false,
-  }));
   const TRIAL_TITLE = "14 days free. No card needed.";
-  const POK_LINE = "Nothing to pay today. When the trial ends, you move to the Free plan until you choose a paid one.";
-  const STRIPE_LINE = "Nothing to pay today. When the trial ends, choose a plan to keep using everything.";
-  const POK_POINT = "When it ends, you move to the Free plan. Nothing is billed.";
-  const STRIPE_POINT = "When it ends, your studio becomes read-only for 7 days. Choose a plan in that time to keep going.";
+  const FREE_LINE = "Nothing to pay today. When the trial ends, you move to the Free plan until you choose a paid one.";
+  const FREE_POINT = "When it ends, you move to the Free plan. Nothing is billed.";
+  const OLD_STRIPE_LINE = "Nothing to pay today. When the trial ends, choose a plan to keep using everything.";
 
   async function afterTrialPoints(trigger: number): Promise<string[]> {
     const user = userEvent.setup();
@@ -738,58 +734,123 @@ describe("PricingPage: the trial's outcome follows the billing provider (trialEn
     return points;
   }
 
-  it("Stripe mode (EUR, false): the price line and both after-trial pop-ups say read-only for 7 days, never Free", async () => {
-    loaded(STRIPE_PLANS);
+  it("the price line and both after-trial pop-ups say Free, never read-only", async () => {
+    loaded(ALL_PLANS);
     renderPage();
-    expect(within(card("Solo")).getByText(/€\s?20/)).toBeInTheDocument();
-    const trial = card(TRIAL_TITLE);
-    expect(within(trial).getByText(STRIPE_LINE)).toBeInTheDocument();
-    expect(within(trial).queryByText(POK_LINE)).not.toBeInTheDocument();
+    expect(within(card("Solo")).getByText(/ALL\s2,000/)).toBeInTheDocument();
+    expect(within(card(TRIAL_TITLE)).getByText(FREE_LINE)).toBeInTheDocument();
+    expect(screen.queryByText(OLD_STRIPE_LINE)).not.toBeInTheDocument();
     for (const trigger of [0, 1]) {
       const points = await afterTrialPoints(trigger);
       expect(points).toEqual([
         "You start without giving any payment details.",
-        STRIPE_POINT,
+        FREE_POINT,
         "Your clients, bookings and files stay put.",
         "Pick a paid plan any time from Billing in the app.",
       ]);
-      expect(points.join(" ")).not.toMatch(/Free plan/);
+      expect(points.join(" ")).not.toMatch(/read-only|7 days/);
     }
   });
 
-  it("POK mode (ALL, true): marketing's Free lines in the price line and both pop-ups", async () => {
-    loaded(POK_PLANS);
+  it.each([
+    ["true", true],
+    ["false", false],
+  ])("a `trialEndsOnFree: %s` the API still sends for older bundles changes nothing", async (_label, flag) => {
+    loaded(ALL_PLANS.map((p) => ({ ...p, trialEndsOnFree: flag } as PublicPlanResponse)));
     renderPage();
-    expect(within(card("Solo")).getByText(/ALL\s2,000/)).toBeInTheDocument();
-    expect(within(card(TRIAL_TITLE)).getByText(POK_LINE)).toBeInTheDocument();
-    expect(screen.queryByText(STRIPE_LINE)).not.toBeInTheDocument();
-    for (const trigger of [0, 1]) {
-      const points = await afterTrialPoints(trigger);
-      expect(points[1]).toBe(POK_POINT);
-      expect(points.join(" ")).not.toMatch(/read-only/);
-    }
+    expect(within(card(TRIAL_TITLE)).getByText(FREE_LINE)).toBeInTheDocument();
+    expect((await afterTrialPoints(0))[1]).toBe(FREE_POINT);
   });
 
-  it("field absent (an API from before this change): the Stripe lines, the safe default", async () => {
+  it("the copy exports no Stripe-mode variant any more, and neither outcome string says card or charge", async () => {
+    const copy: Record<string, unknown> = await import("@/features/public/pricingCopy");
+    expect(Object.keys(copy).filter((name) => /stripe/i.test(name))).toEqual([]);
+    expect(copy.TRIAL_PRICE_LINE).toBe(FREE_LINE);
+    expect((copy.TRIAL_ENDS_POINTS as ReadonlyArray<string>)[1]).toBe(FREE_POINT);
+    for (const text of [FREE_LINE, FREE_POINT]) expect(text).not.toMatch(/card|charg/i);
+  });
+});
+
+// D29 step 1 (8 Dec): "No contract. Cancel in the app any time. Export your clients, appointments and payments."
+// under the plans, only while the API says so (showCancelExportLine, server setting Pricing:ShowCancelExportLine).
+describe("PricingPage: the cancel-and-export line follows the server setting (D29 step 1)", () => {
+  beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
+  afterEach(cleanup);
+
+  const LINE = "No contract. Cancel in the app any time. Export your clients, appointments and payments.";
+  const LINK = /Export your clients, appointments and payments/;
+  const ON_PLANS: PublicPlanResponse[] = ALL_PLANS.map((p) => ({ ...p, showCancelExportLine: true }));
+  const OFF_PLANS: PublicPlanResponse[] = ALL_PLANS.map((p) => ({ ...p, showCancelExportLine: false }));
+  const line = () => screen.queryByTestId("pricing-cancel-export-line");
+
+  it("setting off (false on every plan): the line is absent", () => {
+    loaded(OFF_PLANS);
+    renderPage();
+    expect(line()).not.toBeInTheDocument();
+    expect(screen.queryByText(/No contract/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: LINK })).not.toBeInTheDocument();
+  });
+
+  it("field absent (an API from before this change): the line is absent, the safe default", () => {
     loaded(ALL_PLANS);
     renderPage();
-    expect(within(card(TRIAL_TITLE)).getByText(STRIPE_LINE)).toBeInTheDocument();
-    expect((await afterTrialPoints(0))[1]).toBe(STRIPE_POINT);
+    expect(line()).not.toBeInTheDocument();
   });
 
-  it("with a live offer in Stripe mode, the Stripe price line still sits below the strip and above the button", () => {
-    const offer = { percentOff: 20, endsAtUtc: "2099-01-31T22:30:00Z", prices: [{ interval: "Monthly", price: 16 }] };
-    loaded(STRIPE_PLANS.map((p) => (p.name === "Solo" ? { ...p, offer } : p)));
+  it("setting on: the line reads as one sentence run, naming the three exports and never 'your data'", () => {
+    loaded(ON_PLANS);
     renderPage();
-    const trial = card(TRIAL_TITLE);
-    const strip = within(trial).getByText(/Launch offer: 20% off/);
-    const line = within(trial).getByText(STRIPE_LINE);
-    const button = within(trial).getByRole("link", { name: "Start your free trial" });
-    expect(strip.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const shown = line();
+    expect(shown).toBeInTheDocument();
+    // The visible text, without the screen-reader-only "(opens in a new tab)".
+    const visible = shown!.cloneNode(true) as HTMLElement;
+    visible.querySelectorAll(".sr-only").forEach((n) => n.remove());
+    expect(visible.textContent).toBe(LINE);
+    expect(shown!.textContent).not.toMatch(/your data/i);
   });
 
-  it("none of the four outcome strings (P16 and P23 point 2, both modes) says card or charge", () => {
-    for (const text of [POK_LINE, STRIPE_LINE, POK_POINT, STRIPE_POINT]) expect(text).not.toMatch(/card|charg/i);
+  it("setting on: the export sentence links to the manual's section, in a new tab, and says so to screen readers", () => {
+    loaded(ON_PLANS);
+    renderPage();
+    const link = within(line()!).getByRole("link");
+    // jsdom's name computation drops the space that starts the screen-reader-only part; a browser keeps it
+    // (e2e/accessibility.spec.ts checks the name there), so the text is asserted and the name is matched loosely.
+    expect(link.textContent).toBe("Export your clients, appointments and payments (opens in a new tab)");
+    expect(link).toHaveAccessibleName(/^Export your clients, appointments and payments\s*\(opens in a new tab\)$/);
+    expect(link).toHaveAttribute("href", "/user-manual/index.html#owner-data-export");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("setting on: the line sits under the plan cards and above the small print", () => {
+    loaded(ON_PLANS);
+    renderPage();
+    const lastCard = card("Studio Plus");
+    const smallPrint = within(screen.getByRole("main")).getByRole("link", { name: "Studio Terms" });
+    expect(lastCard.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line()!.compareDocumentPosition(smallPrint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is not shown while plans load, when the request fails, or with no plans", () => {
+    for (const state of [
+      { data: undefined, isLoading: true, isError: false },
+      { data: undefined, isLoading: false, isError: true },
+      { data: [] as PublicPlanResponse[], isLoading: false, isError: false },
+    ]) {
+      mockUseGetPublicPlansQuery.mockReturnValue(state);
+      renderPage();
+      expect(line()).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it("the link's target exists: the manual has the section, and in-app Help has the same article", () => {
+    const [path, hash] = CANCEL_EXPORT_HELP_HREF.split("#");
+    expect(path).toBe("/user-manual/index.html");
+    expect(userManualHtml).toContain(`<section id="${hash}" data-role="owner">`);
+    expect(userManualHtml).toContain(`<a href="#${hash}" data-nav-link>Take your data with you</a>`);
+    const article = HELP_ARTICLES.find((a) => a.id === hash);
+    expect(article?.title).toBe("Take your data with you");
+    expect(article?.roles).toEqual(["owner"]);
   });
 });

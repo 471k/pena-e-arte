@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -117,6 +117,23 @@ function renderPageWithRoutes() {
           <Route path="/my-studios" element={<MyStudiosPage />} />
           <Route path="/my-appointments" element={<div>My bookings page</div>} />
         </Routes>
+      </MemoryRouter>
+    </Provider>,
+  );
+}
+
+// OPT1: the reminder email's footer link, /my-studios?notifications=<studioId>.
+function LocationProbe() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname + location.search}</div>;
+}
+
+function renderPageAt(entry: string) {
+  return render(
+    <Provider store={makeStore()}>
+      <MemoryRouter initialEntries={[entry]}>
+        <MyStudiosPage />
+        <LocationProbe />
       </MemoryRouter>
     </Provider>,
   );
@@ -400,6 +417,45 @@ describe("MyStudiosPage", () => {
     await user.click(screen.getByRole("menuitem", { name: /manage notifications/i }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText(/notifications — alpha ink/i)).toBeInTheDocument();
+  });
+
+  it("opens the studio's notification sheet straight away from the reminder email's link (?notifications=)", async () => {
+    server.use(
+      http.get(
+        "http://localhost/api/v1/auth/my-studios/:studioId/notification-preferences",
+        () => HttpResponse.json({ preferences: [] }),
+      ),
+    );
+    renderPageAt("/my-studios?notifications=studio-bbb");
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/notifications — beta art/i)).toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: "Automatic reminder emails" })).toBeInTheDocument();
+  });
+
+  it("opens no sheet when the link names a studio the client doesn't belong to", async () => {
+    renderPageAt("/my-studios?notifications=studio-zzz");
+    await screen.findByText("Alpha Ink");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("puts the open sheet in the URL and takes it out again on close", async () => {
+    server.use(
+      http.get(
+        "http://localhost/api/v1/auth/my-studios/:studioId/notification-preferences",
+        () => HttpResponse.json({ preferences: [] }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPageAt("/my-studios");
+    await screen.findByText("Alpha Ink");
+    await user.click(screen.getAllByRole("button", { name: /more options/i })[0]);
+    await user.click(screen.getByRole("menuitem", { name: /manage notifications/i }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent("/my-studios?notifications=studio-aaa");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/my-studios$/);
   });
 
   // ── Active studio card visual treatment ──────────────────────────────────────

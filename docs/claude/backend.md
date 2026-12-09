@@ -38,7 +38,7 @@ Pena_e_Arte.Infrastructure/
 │   ├── Configurations/     IEntityTypeConfiguration per entity
 │   └── Migrations/
 ├── Services/
-│   ├── Stripe*/            Stripe Billing + aggregator card payment (no Connect)
+│   ├── Pok/                POK: client card deposits and platform subscriptions (Stripe billing removed in W9)
 │   ├── MailKit/            email templates
 │   └── *.cs                Twilio, R2, Hangfire, Identity, etc.
 ├── Hubs/                   SignalR hubs
@@ -176,7 +176,8 @@ public class TenantMiddleware
 ## SignalR Hubs
 
 One hub per domain. Connections join a studio's group through the one shared `JoinStudio`, which decides the
-group from the caller's role (see "Who hears a studio's events" in `architecture.md`): staff get payloads, the
+group from the caller's role (see "Who hears a studio's events" in `architecture.md`): the owner gets every
+payload, the studio's artists get the payload of the events their screens use and never a notification row, the
 studio's clients get event names only, everyone else is refused.
 
 ```csharp
@@ -189,7 +190,8 @@ Push from the Application layer through `IRealtimeNotifier`, never through `IHub
 hand-built group name (a guard test fails on a literal `"studio:` outside `StudioGroups`):
 ```csharp
 await realtime.NotifyStudioAsync(studioId, "AppointmentCreated", response, ct);
-// staff group: the payload; the studio's clients: the event name only
+// owners: the payload; artists: the payload if the event is in ArtistPayloadEvents, else the name;
+// the studio's clients: the event name only
 ```
 
 ---
@@ -207,6 +209,11 @@ public class SlotAlreadyBookedException()
 ```
 
 ExceptionMiddleware maps exception types to HTTP status codes centrally.
+
+A request shape only an older build of the app still sends (a tab opened before a deploy) is refused with
+`ClientReloadRequiredException`, not a plain `BusinessRuleViolationException`: same 422 and sentence, plus
+`code: "CLIENT_RELOAD_REQUIRED"`, which makes the app show its "TattooOS has been updated" bar. A new field
+on an existing request still starts optional; this is for the later step that makes it required.
 
 ---
 

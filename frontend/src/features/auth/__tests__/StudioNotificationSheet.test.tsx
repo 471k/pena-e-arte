@@ -191,4 +191,109 @@ describe("StudioNotificationSheet", () => {
 
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to save preferences."));
   });
+
+  // ── OPT1: reminder emails ───────────────────────────────────────────────────
+
+  it("shows the two reminder email switches, each with one line of explanation, on when nothing is saved", async () => {
+    renderSheet();
+    const automatic = await screen.findByRole("switch", { name: "Automatic reminder emails" });
+    const manual = screen.getByRole("switch", { name: "Reminder emails from the studio" });
+    expect(automatic).toHaveAttribute("aria-checked", "true");
+    expect(manual).toHaveAttribute("aria-checked", "true");
+    expect(automatic).toHaveAccessibleDescription(/48 and 24 hours before your appointment\. Reminder texts still come\./i);
+    expect(manual).toHaveAccessibleDescription(/can't go by text/i);
+  });
+
+  it("shows a saved 'off' for a reminder email", async () => {
+    server.use(
+      http.get(
+        "http://localhost/api/v1/auth/my-studios/:studioId/notification-preferences",
+        () => HttpResponse.json({
+          preferences: [
+            ...DEFAULT_PREFERENCES,
+            { type: "AppointmentReminder", channel: "Email", isEnabled: false },
+            { type: "ManualReminder",      channel: "Email", isEnabled: true },
+          ],
+        }),
+      ),
+    );
+    renderSheet();
+    expect(await screen.findByRole("switch", { name: "Automatic reminder emails" }))
+      .toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("switch", { name: "Reminder emails from the studio" }))
+      .toHaveAttribute("aria-checked", "true");
+  });
+
+  it("saves a turned-off reminder email by email only, with no SMS item for the reminder types", async () => {
+    let capturedBody: unknown;
+    server.use(
+      http.put(
+        "http://localhost/api/v1/auth/my-studios/:studioId/notification-preferences",
+        async ({ request }) => {
+          capturedBody = await request.json();
+          return HttpResponse.json(null, { status: 204 });
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderSheet();
+
+    await user.click(await screen.findByRole("switch", { name: "Automatic reminder emails" }));
+    expect(screen.getByRole("switch", { name: "Automatic reminder emails" })).toHaveAttribute("aria-checked", "false");
+    await user.click(screen.getByRole("button", { name: /save preferences/i }));
+
+    await vi.waitFor(() => expect(capturedBody).toBeDefined());
+    const body = capturedBody as { preferences: { type: string; channel: string; isEnabled: boolean }[] };
+    const reminders = body.preferences.filter((p) => p.type === "AppointmentReminder" || p.type === "ManualReminder");
+    expect(reminders).toEqual([
+      { type: "AppointmentReminder", channel: "Email", isEnabled: false },
+      { type: "ManualReminder",      channel: "Email", isEnabled: true },
+    ]);
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Notification preferences saved."));
+  });
+
+  it("disables Save while the save is in flight", async () => {
+    let release: () => void = () => {};
+    server.use(
+      http.put(
+        "http://localhost/api/v1/auth/my-studios/:studioId/notification-preferences",
+        () => new Promise<Response>((resolve) => {
+          release = () => resolve(HttpResponse.json(null, { status: 204 }));
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderSheet();
+
+    await user.click(await screen.findByRole("switch", { name: "Reminder emails from the studio" }));
+    await user.click(screen.getByRole("button", { name: /save preferences/i }));
+
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: /save preferences/i })).toBeDisabled());
+    release();
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+  });
+
+  it("says the settings couldn't load, instead of showing every switch as on, and retries", async () => {
+    let calls = 0;
+    server.use(
+      http.get(
+        "http://localhost/api/v1/auth/my-studios/:studioId/notification-preferences",
+        () => {
+          calls += 1;
+          return calls === 1
+            ? HttpResponse.json({ message: "error" }, { status: 500 })
+            : HttpResponse.json({ preferences: DEFAULT_PREFERENCES });
+        },
+      ),
+    );
+    const user = userEvent.setup();
+    renderSheet();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't load your notification settings/i);
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save preferences/i })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /try again/i }));
+    expect(await screen.findByRole("switch", { name: "Automatic reminder emails" })).toBeInTheDocument();
+  });
 });

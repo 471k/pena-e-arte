@@ -122,8 +122,11 @@ public class R2ServiceTests
         // running the app from before sizes were sent can ask without one.
         Func<Task> act = () => SignedHeadersOfAnUploadUrl(bindUploadSize: true, sizeBytes: null);
 
-        (await act.Should().ThrowAsync<Pena_e_Arte.Domain.Exceptions.BusinessRuleViolationException>())
-            .WithMessage("Please reload this page, then choose the file again.");
+        // The exact type matters: it is what gives the answer its CLIENT_RELOAD_REQUIRED code (REL1). It is still a
+        // BusinessRuleViolationException, so the status (422) and the sentence are unchanged.
+        (await act.Should().ThrowExactlyAsync<Pena_e_Arte.Domain.Exceptions.ClientReloadRequiredException>())
+            .WithMessage("Please reload this page, then choose the file again.")
+            .Which.Should().BeAssignableTo<Pena_e_Arte.Domain.Exceptions.BusinessRuleViolationException>();
     }
 
     [Fact]

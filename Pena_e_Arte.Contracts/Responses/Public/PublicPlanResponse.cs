@@ -13,7 +13,7 @@ public record PublicPlanOfferResponse(int PercentOff, DateTime EndsAtUtc, List<P
 
 /// <summary>
 /// Anonymous, marketing-page view of a subscription tier. Deliberately a separate, smaller
-/// shape than the owner/admin <c>PlanResponse</c>: no plan id, no Stripe price ids, no
+/// shape than the owner/admin <c>PlanResponse</c>: no plan id, no
 /// subscriber count and no <c>PrioritySupport</c> (unimplemented, hidden from every UI).
 /// A null limit means unlimited.
 /// </summary>
@@ -34,14 +34,18 @@ public record PublicPlanResponse(
     int? MaxLocations,
     // W2 phase 5 (contracts §1.8): the trial length in days on a paid plan (TrialPolicy.Days); null on Free.
     int? TrialDays,
-    // LP2 (5 Dec): true when a lapsed trial moves to the Free plan, i.e. billing runs on POK (the switch that enables
-    // R14 in TrialExpiryJob); false on Stripe, where it goes read-only for the grace period, then Cancelled. The same on
-    // every plan. The pricing page states the active outcome, so it flips at W1 step 4 with no release.
+    // LP2 (5 Dec): true when a lapsed trial moves to the Free plan. W9 (9 Dec 2026): always true (Stripe billing and
+    // its read-only grace period are gone). Kept for browser tabs on a bundle from before W9, which read false as the
+    // grace-period outcome; it can go after one release.
     bool TrialEndsOnFree,
     // W3 (D7, contracts §3): SMS per calendar month; null = unlimited, 0 = none (Free). Last because it has a default.
     int? MaxSmsPerMonth = null,
-    // W1 S5a (contracts §2): the launch offer, null unless checkout charges it (always null on Free and in Stripe mode).
+    // W1 S5a (contracts §2): the launch offer, null unless checkout charges it (always null on Free).
     PublicPlanOfferResponse? Offer = null,
     // CMP1: campaign emails per calendar month; null = unlimited, 0 = none. Exposed next to MaxSmsPerMonth; the
     // pricing page does not show it yet.
-    int? MaxCampaignEmailsPerMonth = null);
+    int? MaxCampaignEmailsPerMonth = null,
+    // D29 step 1: true when the pricing page may show "No contract. Cancel in the app any time. Export your clients,
+    // appointments and payments." (config Pricing:ShowCancelExportLine, false unless set). The same on every plan, like
+    // TrialEndsOnFree: a page-level switch carried on the response the page already loads, so no new anonymous endpoint.
+    bool ShowCancelExportLine = false);

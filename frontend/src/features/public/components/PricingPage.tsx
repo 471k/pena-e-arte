@@ -19,11 +19,16 @@ import {
   isPaidPlan,
   liveOfferSummary,
   maxYearlySavingPercent,
+  showCancelExportLineFrom,
   trialDaysFrom,
-  trialEndsOnFreeFrom,
   type BillingPeriod,
 } from "./pricing/pricingPlans";
 import {
+  CANCEL_EXPORT_AFTER,
+  CANCEL_EXPORT_BEFORE,
+  CANCEL_EXPORT_HELP_HREF,
+  CANCEL_EXPORT_LINK,
+  OPENS_IN_NEW_TAB,
   PRICING_HEADLINE,
   PRICING_SUBLINE,
   SMALL_PRINT_REFUND_AFTER,
@@ -32,6 +37,7 @@ import {
   smallPrintTrial,
   SMALL_PRINT_VAT,
   TRIAL_ENDS_TRIGGER,
+  TRIAL_PRICE_LINE,
   TRIAL_INCLUDES_TRIGGER,
   appointmentsLine,
   artistsLine,
@@ -39,7 +45,6 @@ import {
   offerAfterEnd,
   offerCountdown,
   offerStrip,
-  trialPriceLine,
 } from "../pricingCopy";
 
 // The pricing page (LP2, 2026-12-04): a Monthly / Annual switch, the free-trial card on top with the Free plan
@@ -57,9 +62,8 @@ export function PricingPage() {
   const free = (plans ?? []).find(isFreePlan);
   // W2: the trial length comes from the catalogue; 14 (TRIAL_DAYS) until plans arrive or if the API sends none.
   const trialDays = trialDaysFrom(plans ?? []);
-  // LP2 (5 Dec): the trial's outcome follows the server's billing provider (POK: Free; Stripe: read-only grace
-  // period). Absent reads as Stripe. Flips at W1 step 4 with no release.
-  const endsOnFree = trialEndsOnFreeFrom(plans ?? []);
+  // D29 step 1: the cancel-and-export line follows a server setting (off unless set). Absent reads as off.
+  const showCancelExportLine = showCancelExportLineFrom(plans ?? []);
   const saving = maxYearlySavingPercent(paid);
   // One clock for the whole page (phase 5): it ticks each minute while any offer's end is ahead, so the countdown
   // moves and, at the end, the strip, the struck prices and the badges drop together without a reload.
@@ -116,13 +120,13 @@ export function PricingPage() {
           <div className="mt-6">
             <TrialCard
               days={trialDays}
-              priceLine={trialPriceLine(endsOnFree)}
+              priceLine={TRIAL_PRICE_LINE}
               offer={offer && lastDay ? offerStrip(offer.percentOff, lastDay, offer.uniform) : null}
               offerCountdown={timeLeft !== null ? offerCountdown(timeLeft) : null}
               actions={
                 <>
                   <TrialIncludesDialog days={trialDays} trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_INCLUDES_TRIGGER}</button>} />
-                  <TrialEndsDialog days={trialDays} endsOnFree={endsOnFree} trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_ENDS_TRIGGER}</button>} />
+                  <TrialEndsDialog days={trialDays} trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_ENDS_TRIGGER}</button>} />
                 </>
               }
             />
@@ -141,6 +145,25 @@ export function PricingPage() {
             </div>
           )}
 
+          {/* D29 step 1. It renders with the plans (same response), so nothing moves after the page has painted.
+              The link is a plain <a>: the manual is a static file outside the router, and has no way back to this
+              page, so it opens in a new tab (the manual's own integration note). */}
+          {showCancelExportLine && (
+            <p className="mt-6 text-sm" data-testid="pricing-cancel-export-line">
+              {CANCEL_EXPORT_BEFORE}
+              <a
+                href={CANCEL_EXPORT_HELP_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-sm text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {CANCEL_EXPORT_LINK}
+                <span className="sr-only">{OPENS_IN_NEW_TAB}</span>
+              </a>
+              {CANCEL_EXPORT_AFTER}
+            </p>
+          )}
+
           <div className="mt-8 space-y-1 text-xs text-muted-foreground">
             <p>{smallPrintTrial(trialDays)}</p>
             {lastDay !== null && <p>{offerAfterEnd(lastDay)}</p>}
@@ -155,7 +178,6 @@ export function PricingPage() {
             <p>
               <TrialEndsDialog
                 days={trialDays}
-                endsOnFree={endsOnFree}
                 trigger={
                   <button type="button" className="rounded-sm text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                     {TRIAL_ENDS_TRIGGER}

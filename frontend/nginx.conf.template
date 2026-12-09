@@ -56,6 +56,22 @@ server {
         try_files $uri =404;
     }
 
+    # Which build is live: {"commit":"<sha>"}, written at build time by scripts/app-version-plugin.ts.
+    # An open tab asks every 5 minutes and when its window regains focus, and offers a reload when the
+    # commit differs from the one its own bundle was built from (features/app-version, REL1).
+    #  - no-store: no browser and no proxy may keep a copy, or an old tab would never see the new commit.
+    #  - =404, not the SPA fallback: an image built without a commit id has no such file, and index.html
+    #    answered in its place would be a 200 that is not a version. (The app treats a non-JSON answer as
+    #    "unknown" anyway; this keeps the answer honest.) `always` puts no-store on that 404 as well.
+    #  - An exact-match location outranks `location /`, so none of its headers apply here; the ones that
+    #    matter for a JSON file are repeated. noindex in production too: it is not a page.
+    location = /version.json {
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        try_files $uri =404;
+    }
+
     # SignalR hubs — proxy with WebSocket upgrade support.
     location /hubs/ {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};

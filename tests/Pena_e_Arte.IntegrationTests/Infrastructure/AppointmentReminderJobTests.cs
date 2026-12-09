@@ -21,12 +21,20 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
 {
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
+    private readonly IAppSettings _appSettings = AppSettingsAt("https://app.example.test");
+
+    private static IAppSettings AppSettingsAt(string baseUrl)
+    {
+        IAppSettings settings = Substitute.For<IAppSettings>();
+        settings.BaseUrl.Returns(baseUrl);
+        return settings;
+    }
 
     private AppointmentReminderJob CreateSut(AppDbContext db) =>
-        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), NullLogger<AppointmentReminderJob>.Instance);
+        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), _appSettings, NullLogger<AppointmentReminderJob>.Instance);
 
     private AppointmentReminderJob CreateSutWithRealAllowance(AppDbContext db) =>
-        new(_notifications, db, _realtime, RealAllowance(db), NullLogger<AppointmentReminderJob>.Instance);
+        new(_notifications, db, _realtime, RealAllowance(db), _appSettings, NullLogger<AppointmentReminderJob>.Instance);
 
     // W3: the studio's plan (SMS allowance) and the SMS it has already sent this month.
     private async Task SeedSmsPlan(Guid studioId, int? maxSms, int smsSentThisMonth, bool addStudio)
@@ -283,12 +291,180 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
             Arg.Any<CancellationToken>());
     }
 
+    // ── OPT1: the client's reminder email preferences ──────────────────────────────────────────────────────
+
+    private async Task SeedPreference(Guid userId, Guid studioId, NotificationType type, bool enabled)
+    {
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        ctx.ClientNotificationPreferences.Add(new ClientNotificationPreference
+        {
+            UserId = userId,
+            StudioId = studioId,
+            Type = type,
+            Channel = NotificationChannel.Email,
+            IsEnabled = enabled,
+        });
+        await ctx.SaveChangesAsync();
+    }
+
+    private Task ReceivedEmails(int count) =>
+        _notifications.Received(count).SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+    private Task ReceivedSms(int count) =>
+        _notifications.Received(count).SendSmsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+    [Fact]
+    public async Task SendReminderAsync_BothRemindersStoredOn_SendsEmailAndSms()
+    {
+        Guid userId = Guid.NewGuid();
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, userId: userId);
+        await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: true);
+        await SeedPreference(userId, studioId, NotificationType.ManualReminder, enabled: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "24h");
+
+        await ReceivedEmails(1);
+        await ReceivedSms(1);
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_AutomaticEmailOff_SkipsTheEmail_SmsExactlyAsToday()
+    {
+        Guid userId = Guid.NewGuid();
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, userId: userId);
+        await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: false);
+        List<string> smsBodies = [];
+        _notifications
+            .When(n => n.SendSmsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()))
+            .Do(call => smsBodies.Add(call.ArgAt<string>(1)));
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "24h");
+
+        await ReceivedEmails(0);
+        await _notifications.Received(1).SendSmsAsync("+351910000001", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        smsBodies.Should().ContainSingle().Which.Should().Contain("24 hours");
+
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.NotificationLogs.CountAsync(n => n.Channel == NotificationChannel.Email)).Should().Be(0);
+        (await verify.NotificationLogs.CountAsync(n => n.Channel == NotificationChannel.Sms && n.IsSuccess)).Should().Be(1);
+        await _realtime.Received(1).NotifyStudioAsync(
+            studioId, "NotificationReceived", Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_OnlyManualEmailOff_AutomaticEmailStillGoes()
+    {
+        Guid userId = Guid.NewGuid();
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, userId: userId);
+        await SeedPreference(userId, studioId, NotificationType.ManualReminder, enabled: false);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "48h");
+
+        await ReceivedEmails(1);
+        await ReceivedSms(1);
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_BothEmailsOff_OnlyTheSmsGoes()
+    {
+        Guid userId = Guid.NewGuid();
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, userId: userId);
+        await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: false);
+        await SeedPreference(userId, studioId, NotificationType.ManualReminder, enabled: false);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "48h");
+
+        await ReceivedEmails(0);
+        await ReceivedSms(1);
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_AutomaticEmailOff_SmsAllowanceUsed_NoTextAsToday_AndNoEmailInstead()
+    {
+        Guid userId = Guid.NewGuid();
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: true, userId: userId);
+        await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: false);
+        await SeedSmsPlan(studioId, maxSms: 120, smsSentThisMonth: 120, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendReminderAsync(appointmentId, "24h");
+
+        await ReceivedSms(0);
+        await ReceivedEmails(0);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.NotificationLogs.CountAsync(n => n.Channel == NotificationChannel.Email)).Should().Be(0);
+        (await verify.NotificationLogs.CountAsync(n => n.Channel == NotificationChannel.Sms)).Should().Be(120, "nothing new");
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_AutomaticEmailOff_ClientWithNoPhone_SendsNothing()
+    {
+        Guid userId = Guid.NewGuid();
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: false, userId: userId);
+        await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: false);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "24h");
+
+        await ReceivedEmails(0);
+        await ReceivedSms(0);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.NotificationLogs.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_ClientWithAccountAndNoPreferenceRow_EmailGoes_WithTheSettingsLinkOnTheConfiguredHost()
+    {
+        Guid userId = Guid.NewGuid();
+        (Guid appointmentId, Guid studioId) = await SeedAppointmentWithClient(withPhone: false, userId: userId);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "48h");
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Is<string>(b => b.Contains($"href=\"https://app.example.test/my-studios?notifications={studioId}\"")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_ClientWithNoAccount_EmailGoes_WithoutTheSettingsLink()
+    {
+        (Guid appointmentId, _) = await SeedAppointmentWithClient(withPhone: false);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "48h");
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Is<string>(b => !b.Contains("my-studios") && !b.Contains("notification settings")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendReminderAsync_EmailTurnedOffAtAnotherStudio_EmailStillGoesHere()
+    {
+        Guid userId = Guid.NewGuid();
+        (Guid appointmentId, _) = await SeedAppointmentWithClient(withPhone: false, userId: userId);
+        await SeedPreference(userId, Guid.NewGuid(), NotificationType.AppointmentReminder, enabled: false);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).SendReminderAsync(appointmentId, "48h");
+
+        await ReceivedEmails(1);
+    }
+
     private async Task<(Guid AppointmentId, Guid StudioId)> SeedAppointmentWithClient(
         bool withPhone,
         AppointmentStatus status = AppointmentStatus.Pending,
         string? timezone = null,
         DateTime? date = null,
-        string? notes = null)
+        string? notes = null,
+        Guid? userId = null)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
 
@@ -312,7 +488,8 @@ public class AppointmentReminderJobTests(DatabaseFixture fixture)
             FirstName = "Ana",
             LastName = "Silva",
             Email = "ana@example.com",
-            Phone = withPhone ? "+351910000001" : null
+            Phone = withPhone ? "+351910000001" : null,
+            UserId = userId,
         };
         ctx.Clients.Add(client);
         await ctx.SaveChangesAsync();

@@ -1,15 +1,17 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import type { RootState } from "@/app/store";
 import type { PortfolioImageResponse } from "./publicApi";
+import { withReloadPrompt } from "@/features/app-version/reloadRequired";
 
-const savedBaseQuery = fetchBaseQuery({
+// withReloadPrompt: see shared/api/baseQuery, which does the same for every other api slice.
+const savedBaseQuery = withReloadPrompt(fetchBaseQuery({
   baseUrl: "/api/v1/",
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).auth?.token;
     if (token) headers.set("Authorization", `Bearer ${token}`);
     return headers;
   },
-});
+}));
 
 export const savedImagesApi = createApi({
   reducerPath: "savedImagesApi",

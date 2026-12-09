@@ -30,7 +30,9 @@ public static class UploadLimits
     public const string SizeInvalidMessage = "SizeBytes must be the size of the file in bytes, above zero.";
 
     /// <summary>What a person sees when the size is required (<c>CloudflareR2:BindUploadSize</c> on) and their tab
-    /// did not send one: only a tab running the app from before the size was sent can get here.</summary>
+    /// did not send one: only a tab running the app from before the size was sent can get here. The storage
+    /// service throws it as a <c>ClientReloadRequiredException</c>, so the answer also carries the code
+    /// CLIENT_RELOAD_REQUIRED and a newer app shows its "TattooOS has been updated" bar (REL1).</summary>
     public const string SizeRequiredMessage = "Please reload this page, then choose the file again.";
 
     /// <summary>When stated: above zero and at most <see cref="MaxFileBytes"/>. One message per failure, never two.

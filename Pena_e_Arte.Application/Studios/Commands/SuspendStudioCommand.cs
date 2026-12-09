@@ -25,7 +25,6 @@ public record SuspendStudioCommand(Guid StudioId) : IRequest<SuspendStudioRespon
 public class SuspendStudioHandler(
     IAppDbContext db,
     ISubscriptionAccessService subscriptionAccess,
-    IStripeBillingService stripe,
     PokCancellation pokCancellation,
     IJobScheduler jobs,
     ILogger<SuspendStudioHandler> logger)
@@ -70,31 +69,19 @@ public class SuspendStudioHandler(
             {
                 await pokCancellation.CancelAsync(billed, atPeriodEnd: false, nameof(SuspendStudioHandler), ct);
             }
+            catch (PaidPlansUnavailableException)
+            {
+                // W9: Billing:Provider = None. This environment can't reach POK Subscriptions, so there is nothing to
+                // cancel there and nothing for a job to retry. The suspension stands.
+                logger.LogInformation("Suspension of studio {StudioId}: POK cancel skipped, Billing:Provider is None",
+                    command.StudioId);
+            }
             catch (Exception ex) when (ex is ServiceUnavailableException or ConflictException)
             {
                 logger.LogError(ex, "POK cancel on suspension failed for studio {StudioId}; the suspension stands and a job retries",
                     command.StudioId);
                 jobs.EnqueuePokCancelOnSuspension(command.StudioId);
                 pokCancelPending = true;
-            }
-        }
-
-        // D6 — suspension blocks every login, so continuing to charge the card would bill a
-        // studio that cannot use the product. Best-effort, same pattern as
-        // CancelSubscriptionHandler: the DB change stands regardless of Stripe's outcome.
-        string? stripeSubscriptionId = subscription?.StripeSubscriptionId;
-        if (stripeSubscriptionId is not null && subscription!.Status != SubscriptionStatus.Cancelled)
-        {
-            try
-            {
-                await stripe.PauseCollectionAsync(stripeSubscriptionId, ct);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex,
-                    "Failed to pause Stripe collection for subscription {StripeSubscriptionId} "
-                    + "(studio {StudioId}) — manual Stripe action required",
-                    stripeSubscriptionId, studio.Id);
             }
         }
 

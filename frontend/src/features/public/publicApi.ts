@@ -3,6 +3,7 @@ import type { RootState } from "@/app/store";
 import type { FileConductReportArgs, ReportableAppointment } from "@/features/conduct-reports/conductReports.types";
 import type { PresignUploadResponse } from "@/shared/api/filesApi";
 import type { AvailableSlotsResponse, SlotAvailabilityResponse } from "@/features/appointments/appointment.types";
+import { withReloadPrompt } from "@/features/app-version/reloadRequired";
 
 export interface PublicArtistSummary {
   artistId:        string;
@@ -346,14 +347,16 @@ const RATING_SHOWN_ELSEWHERE = ["PortfolioFeed", "NearbyStudios"] as const;
 
 // Attaches the JWT when available so authenticated endpoints (e.g. POST reviews)
 // work without triggering the global session-expired redirect for anonymous calls.
-const publicBaseQuery = fetchBaseQuery({
+// withReloadPrompt: an answer that asks for a reload (the guest upload URL asked for without a size, from a
+// tab running an older app) also shows the "TattooOS has been updated" bar, as shared/api/baseQuery does.
+const publicBaseQuery = withReloadPrompt(fetchBaseQuery({
   baseUrl: "/api/v1/public/",
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).auth?.token;
     if (token) headers.set("Authorization", `Bearer ${token}`);
     return headers;
   },
-});
+}));
 
 export interface PublicPlanPriceResponse {
   interval: string;
@@ -394,9 +397,12 @@ export interface PublicPlanResponse {
   /** W2: the trial length in days (14 on paid plans, null on Free). Optional so older responses still type-check;
    *  the pricing page reads it through trialDaysFrom, which falls back to TRIAL_DAYS. */
   trialDays?:                number | null;
-  /** LP2 (5 Dec): true when a lapsed trial moves to the Free plan (billing on POK), false on Stripe (read-only grace
-   *  period, then a plan is needed). Optional: absent reads as false (today's Stripe facts), via trialEndsOnFreeFrom. */
-  trialEndsOnFree?:          boolean;
+  // W9 (9 Dec 2026): the API still sends `trialEndsOnFree` (always true) for browser tabs on an older bundle. This
+  // bundle doesn't read it: a trial that ends always moves the studio to the Free plan.
+  /** D29 step 1: true when the pricing page may show the "No contract. Cancel in the app any time. Export your
+   *  clients, appointments and payments." line (server setting Pricing:ShowCancelExportLine). The same on every plan.
+   *  Optional: absent reads as false (no line), via showCancelExportLineFrom. */
+  showCancelExportLine?:     boolean;
 }
 
 export const publicApi = createApi({

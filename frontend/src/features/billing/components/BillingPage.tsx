@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle, Banknote, Calendar, CalendarClock,
-  CreditCard, ExternalLink, Loader2, RefreshCw, RotateCw, Settings, ShieldX, XCircle, Zap,
+  CreditCard, ExternalLink, Loader2, RefreshCw, RotateCw, ShieldX, XCircle, Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
@@ -20,14 +20,13 @@ import {
   useGetPlansQuery,
   useGetPlanUsageQuery,
   useCancelPlanChangeMutation,
-  useFinalizeCheckoutMutation,
-  useCreatePortalSessionMutation,
   useGetCancellationQuoteQuery,
   useCancelSubscriptionMutation,
   useKeepSubscriptionMutation,
   useStartPokCardUpdateMutation,
   useRetryPokPaymentMutation,
   useCreatePokCheckoutMutation,
+  useStopPokAutomaticChargeMutation,
   billingApi,
 } from "../billingApi";
 import { markPokCardUpdateStarted, clearPokCardUpdateFlag } from "../pokCardUpdate";
@@ -54,8 +53,8 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-// Owner-facing cancel flow — replaces Stripe-portal cancellation (A4). Shown from both the
-// card-billed and cash-billed trigger points below.
+// Owner-facing cancel flow. Shown from both the card-billed (POK) and cash-billed trigger points below.
+// W9: a plan that isn't billed by card through POK is a cash/transfer plan; there is no third kind.
 //
 // E05b-2 (O07): every plan gets a quote, cash-billed too (its zero-refund answer is real, not
 // absent), and "Cancel plan" stays disabled until one has loaded. A failed quote blocks the
@@ -65,7 +64,6 @@ function formatDate(iso: string): string {
 interface CancelSubscriptionDialogProps {
   open:         boolean;
   onOpenChange: (open: boolean) => void;
-  isCashBilled: boolean;
   isYearly:     boolean;
   /** W1 S4a: a plan billed by card through POK: can't be undone (POK has no undo). Monthly ends at the period end;
    * yearly (S4b) ends now with the formula refund owed by bank transfer. */
@@ -88,7 +86,7 @@ function isQuoteChanged(error: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { code?: unknown }).code === "CANCELLATION_QUOTE_CHANGED";
 }
 
-function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, isPok, pokCurrency }: CancelSubscriptionDialogProps) {
+function CancelSubscriptionDialog({ open, onOpenChange, isYearly, isPok, pokCurrency }: CancelSubscriptionDialogProps) {
   const { currentData: quote, isFetching: loadingQuote, isError: quoteFailed, error: quoteError, refetch: refetchQuote, fulfilledTimeStamp } =
     useGetCancellationQuoteQuery(undefined, { skip: !open, refetchOnMountOrArgChange: true });
   // W1 S4d (dormant): the server only sends rule "FirstMonth" once the first-month refund is switched on.
@@ -154,25 +152,17 @@ function CancelSubscriptionDialog({ open, onOpenChange, isCashBilled, isYearly, 
     if (isPok) {
       return `Your plan ends on ${formatDate(quote.accessEndDate)}. You keep everything until then. After that your studio moves to the Free plan. No refund: you've already paid for this period.`;
     }
-    if (isCashBilled) {
-      // W5: a paid cash/transfer plan keeps its paid period (the quote's access end is in the future); a plan with
-      // nothing billed still ends today. The quote is what the server will honour, so it decides: an access end
-      // more than a minute after the quote arrived is a kept period (no clock read during render).
-      return new Date(quote.accessEndDate).getTime() > (fulfilledTimeStamp ?? 0) + 60_000
-        ? `You'll keep your plan until ${formatDate(quote.accessEndDate)}, then your studio moves to the Free plan. This subscription is billed in cash or by transfer — no refund applies.`
-        : "You'll lose access today. This subscription is billed in cash — no refund applies.";
-    }
-    if (quote.billingInterval === "Yearly") {
-      return quote.refundAmount > 0
-        ? `You'll get ${formatCurrency(quote.refundAmount, PLATFORM_CURRENCY)} back and lose access today.`
-        : "You won't get a refund (you've used the full value of this year's plan) and you'll lose access today.";
-    }
-    return `You'll keep access until ${formatDate(quote.accessEndDate)}. No refund — you've already paid for this period.`;
+    // W5: a paid cash/transfer plan keeps its paid period (the quote's access end is in the future); a plan with
+    // nothing billed still ends today. The quote is what the server will honour, so it decides: an access end
+    // more than a minute after the quote arrived is a kept period (no clock read during render).
+    return new Date(quote.accessEndDate).getTime() > (fulfilledTimeStamp ?? 0) + 60_000
+      ? `You'll keep your plan until ${formatDate(quote.accessEndDate)}, then your studio moves to the Free plan. This subscription is billed in cash or by transfer — no refund applies.`
+      : "You'll lose access today. This subscription is billed in cash — no refund applies.";
   }
 
   const breakdown =
-    !isCashBilled && !quoteFailed && !loadingQuote && quote?.billingInterval === "Yearly" && quote.monthsUsed !== null
-      ? `${quote.monthsUsed} month${quote.monthsUsed === 1 ? "" : "s"} used of ${isPok ? pokMoney(quote.amountPaid ?? 0) : formatCurrency(quote.amountPaid ?? 0, PLATFORM_CURRENCY)} paid`
+    isPok && !quoteFailed && !loadingQuote && quote?.billingInterval === "Yearly" && quote.monthsUsed !== null
+      ? `${quote.monthsUsed} month${quote.monthsUsed === 1 ? "" : "s"} used of ${pokMoney(quote.amountPaid ?? 0)} paid`
       : null;
 
   return (
@@ -362,6 +352,73 @@ function statusConfig(status: SubscriptionResponse["status"]): StatusConfig {
   }
 }
 
+/**
+ * W1 S4c: a POK change scheduled for the period end. No "Keep current plan": POK can't undo it.
+ * S4-auto: when the server scheduled a saved-card charge for that day, the card says so, with the amount, and the
+ * owner can stop the charge (then the day works as without it: Free, then "Confirm with your card").
+ * S5b: the step-up keeps the same plan at the standard price.
+ */
+function PokScheduledChangeCard({ sub, planName }: { sub: SubscriptionResponse; planName: string }) {
+  const [stopCharge, { isLoading: stopping }] = useStopPokAutomaticChargeMutation();
+  const day = formatDate(sub.currentPeriodEnd);
+  const charge = sub.pokScheduledChargeKind && sub.pokScheduledChargeAmount != null && sub.pokScheduledChargeCurrency
+    ? formatCurrency(sub.pokScheduledChargeAmount, sub.pokScheduledChargeCurrency)
+    : null;
+  const stepUpPrice = sub.launchOfferStepUpAmount != null && sub.launchOfferStepUpCurrency
+    ? formatCurrency(sub.launchOfferStepUpAmount, sub.launchOfferStepUpCurrency)
+    : null;
+  const stepUp = sub.pokScheduledChargeKind === "step_up" || (stepUpPrice !== null && sub.pendingPlanId === sub.planId);
+  const name = <span className="font-medium text-foreground">{planName}</span>;
+
+  async function handleStop() {
+    try {
+      await stopCharge().unwrap();
+      toast.success("The automatic charge is stopped. On that day you confirm the plan with your card.");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "We couldn't stop the automatic charge. Please try again."));
+    }
+  }
+
+  return (
+    <Card data-testid="pok-change-scheduled">
+      <CardContent className="p-5 space-y-2">
+        <p className="text-sm font-medium flex items-center gap-2">
+          <CalendarClock className="h-4 w-4" />
+          {stepUp ? "Your plan moves to the standard price" : "Scheduled plan change"}
+        </p>
+        {charge !== null ? (
+          <p className="text-sm text-muted-foreground" data-testid="pok-scheduled-charge">
+            {stepUp
+              ? <>The launch offer has ended. Your plan at the offer price ends on {day}. That day we charge the standard
+                  price of {charge} to your saved card, and {name} continues.</>
+              : <>Your plan changes to {name} on {day}. You keep your current plan until then. That day we charge {charge}{" "}
+                  to your saved card, and {name} starts.</>}
+            {" "}If you stop the automatic charge, or the card can't be charged, your studio moves to the Free plan until
+            you confirm the plan with your card. A scheduled change can't be undone.
+          </p>
+        ) : stepUp ? (
+          <p className="text-sm text-muted-foreground">
+            The launch offer has ended. Your plan at the offer price ends on {day}. That day your studio moves to the Free
+            plan until you confirm {name} at the standard price of {stepUpPrice} with your card. Your data stays.
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Your plan changes to {name} on {day}. You keep your current plan until then. That day your studio moves to the
+            Free plan until you confirm the new plan with your card; we email you a week before, the day before and on the
+            day. A scheduled change can't be undone.
+          </p>
+        )}
+        {charge !== null && sub.pokScheduledChargeStoppable && (
+          <Button size="sm" variant="outline" className="gap-1.5" disabled={stopping} onClick={() => void handleStop()}>
+            {stopping && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Stop the automatic charge
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function pendingPlanName(sub: SubscriptionResponse, plans: OwnerPlanResponse[]): string | null {
   if (!sub.pendingPlanId) return null;
   return plans.find((p) => p.id === sub.pendingPlanId)?.name ?? null;
@@ -526,7 +583,6 @@ export function BillingPage() {
       toast.error("Failed to cancel the scheduled plan change.");
     }
   }
-  const [createPortalSession, { isLoading: openingPortal }] = useCreatePortalSessionMutation();
 
   // Resolve the full PlanResponse so we can show price information.
   // Must be before early returns to satisfy Rules of Hooks.
@@ -534,37 +590,6 @@ export function BillingPage() {
     () => (sub?.planId && plans ? (plans.find((p) => p.id === sub.planId) ?? null) : null),
     [sub, plans],
   );
-
-  // Returning from Stripe Checkout: reconcile the session (covers a missed webhook),
-  // then strip session_id from the URL. The Subscription query is invalidated, so the
-  // page refreshes to Active automatically.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [finalizeCheckout] = useFinalizeCheckoutMutation();
-  const finalizedRef = useRef(false);
-
-  useEffect(() => {
-    const sessionId = searchParams.get("session_id");
-    if (!sessionId || finalizedRef.current) return;
-    finalizedRef.current = true;
-
-    void (async () => {
-      const result = await finalizeCheckout({ sessionId });
-      setSearchParams({}, { replace: true });
-      if ("data" in result && result.data) {
-        toast.success("Subscription active — welcome aboard!");
-      } else {
-        toast("Finalizing your subscription… this can take a moment.");
-      }
-    })();
-  }, [searchParams, finalizeCheckout, setSearchParams]);
-
-  async function handleManageBilling() {
-    const returnUrl = window.location.href;
-    const result = await createPortalSession({ returnUrl });
-    if ("data" in result && result.data?.url) {
-      window.location.href = result.data.url;
-    }
-  }
 
   if (loadingSub || loadingPlans) {
     return <BillingPageSkeleton />;
@@ -579,10 +604,12 @@ export function BillingPage() {
   }
 
   const cfg           = statusConfig(sub.status);
-  // W1 S3: billed by card through POK. Neither Stripe nor cash: no Stripe portal, no in-app cancel (S4), no plan
-  // change; "Update card" and "Retry payment" instead.
+  // W1 S3: billed by card through POK: "Update card", "Retry payment", "Change plan" and "Cancel plan" (PokCardActions).
+  // W9: every other plan is settled in cash or by transfer, or is Free.
   const isPokBilled   = sub.pokBilled === true;
-  const isCashBilled  = sub.stripeSubscriptionId === null && !isPokBilled;
+  const isCashBilled  = !isPokBilled;
+  // W9: Billing:Provider = None (staging, local): a paid card plan can't be bought here.
+  const paidUnavailable = sub.billingProvider === "None";
   const currentPrice  = currentPlan ? priceFor(currentPlan, sub.billingInterval) : undefined;
   // W1 S5a: what the studio is actually billed (the stored billed amount: a launch-offer subscriber's offer price, not
   // the list price). The list price only stands in if the billed amount is missing.
@@ -596,7 +623,6 @@ export function BillingPage() {
   // way to move to a paid plan — canSubscribe therefore also covers "Active on Free".
   // A POK past-due studio keeps its plan while POK retries: it fixes the card, it doesn't buy again.
   const canSubscribe  = !isPokBilled && (sub.status !== "Active" || isFreePlan);
-  const canChangePlan = sub.status === "Active" && !isCashBilled && !isPokBilled;
 
   return (
     <div className="min-h-screen bg-background">
@@ -727,11 +753,7 @@ export function BillingPage() {
                       ? <span className="text-warning-text dark:text-amber-400">Cancels on {formatDate(sub.currentPeriodEnd)}</span>
                       : isPokBilled
                         ? <span>Renews on {formatDate(sub.currentPeriodEnd)}</span>
-                      : isCashBilled
-                        ? <span>Active until {formatDate(sub.currentPeriodEnd)}</span>
-                        : currentPlan
-                          ? <span>Next charge: {formatCurrency(currentPrice?.price ?? 0, currentPlan.currency)} on {formatDate(sub.currentPeriodEnd)}</span>
-                          : <span>Renews {formatDate(sub.currentPeriodEnd)}</span>
+                        : <span>Active until {formatDate(sub.currentPeriodEnd)}</span>
                     }
                   </div>
                 )}
@@ -778,7 +800,7 @@ export function BillingPage() {
             ) : (
               <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-400">
                 <p className="font-medium">Your last payment failed.</p>
-                <p>Update your payment method to restore access.</p>
+                <p>Choose a plan again to restore access.</p>
               </div>
             ))}
 
@@ -809,44 +831,6 @@ export function BillingPage() {
               </p>
             )}
 
-            {/* Actions — Change plan (primary) + Manage billing (secondary) for Active card-billed */}
-            {canChangePlan && (
-              <div className="flex items-center gap-2 pt-1 flex-wrap">
-                <Button
-                  size="sm"
-                  className="gap-1.5"
-                  onClick={() => navigate("/billing/subscribe")}
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Change plan
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  disabled={openingPortal}
-                  onClick={() => void handleManageBilling()}
-                >
-                  {openingPortal
-                    ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    : <Settings className="h-3.5 w-3.5" />
-                  }
-                  Manage billing
-                  {!openingPortal && <ExternalLink className="h-3 w-3 opacity-40" />}
-                </Button>
-                {!sub.cancelAtPeriodEnd && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="gap-1.5 text-destructive-text hover:text-destructive-text"
-                    onClick={() => setCancelDialogOpen(true)}
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    Cancel plan
-                  </Button>
-                )}
-              </div>
-            )}
           </CardContent>
         </Card>
 
@@ -869,9 +853,8 @@ export function BillingPage() {
           </Card>
         )}
 
-        {/* Subscription scheduled to cancel at period end (Monthly — set via in-app cancel,
-            §2.4; "Keep my plan" reverses it both locally and in Stripe). W5: a cash/transfer plan uses the
-            same state; at the period end it moves to the Free plan, so the copy says so. */}
+        {/* W5: a cash/transfer plan scheduled to cancel at its period end (set via the in-app cancel; "Keep my
+            plan" reverses it). At the period end it moves to the Free plan, so the copy says so. */}
         {sub.status === "Active" && sub.cancelAtPeriodEnd && !isPokBilled && (
           <Card className="border-amber-500/20">
             <CardContent className="p-5 space-y-3">
@@ -882,9 +865,7 @@ export function BillingPage() {
               <p className="text-sm text-muted-foreground">
                 Your subscription is set to cancel on{" "}
                 <span className="font-medium text-foreground">{formatDate(sub.currentPeriodEnd)}</span>.
-                {isCashBilled
-                  ? " You keep your plan until then; then your studio moves to the Free plan."
-                  : " You keep access until then."}
+                {" You keep your plan until then; then your studio moves to the Free plan."}
               </p>
               <Button
                 variant="outline"
@@ -906,20 +887,25 @@ export function BillingPage() {
         {/* Plan usage — current vs. cap across all five dimensions */}
         {usage && <PlanUsagePanel usage={usage} />}
 
-        {/* W1 S4c: a POK change scheduled for the period end. No "Keep current plan": POK can't undo it. */}
+        {/* W1 S4c: a POK change scheduled for the period end (S4-auto: with the saved-card charge, if any). */}
         {sub.pendingPlanId && isPokBilled && (
-          <Card data-testid="pok-change-scheduled">
+          <PokScheduledChangeCard sub={sub} planName={pendingPlanName(sub, plans ?? []) ?? "another plan"} />
+        )}
+
+        {/* S5b: the notice was sent; the move waits for the first renewal at least a month later. */}
+        {!sub.pendingPlanId && isPokBilled && sub.launchOfferStepUpAmount != null && sub.launchOfferStepUpCurrency
+          && sub.launchOfferStepUpFrom && (
+          <Card data-testid="launch-offer-step-up">
             <CardContent className="p-5 space-y-2">
               <p className="text-sm font-medium flex items-center gap-2">
                 <CalendarClock className="h-4 w-4" />
-                Scheduled plan change
+                The launch offer has ended
               </p>
               <p className="text-sm text-muted-foreground">
-                Your plan changes to{" "}
-                <span className="font-medium text-foreground">{pendingPlanName(sub, plans ?? []) ?? "another plan"}</span>{" "}
-                on {formatDate(sub.currentPeriodEnd)}. You keep your current plan until then. That day your studio moves
-                to the Free plan until you confirm the new plan with your card; we email you a week before, the day
-                before and on the day. A scheduled change can't be undone.
+                Your plan stays at the offer price for now. From your first renewal on or after{" "}
+                {formatDate(sub.launchOfferStepUpFrom)}, it costs the standard price of{" "}
+                {formatCurrency(sub.launchOfferStepUpAmount, sub.launchOfferStepUpCurrency)}. To stop before then, cancel
+                your plan; you keep it until the end of the period you paid for.
               </p>
             </CardContent>
           </Card>
@@ -933,14 +919,23 @@ export function BillingPage() {
                 <CalendarClock className="h-4 w-4" />
                 Your {pendingPlanName(sub, plans ?? []) ?? "new"} plan is ready
               </p>
-              <p className="text-sm text-muted-foreground">
-                Your studio is on the Free plan until you confirm it with your card on POK's secure page.
-              </p>
-              <Button size="sm" className="w-full gap-1.5" disabled={confirmingPending}
-                      onClick={() => void handleConfirmPendingPlan(sub.pendingPlanId!, sub.pendingBillingInterval ?? "Monthly")}>
-                {confirmingPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
-                Confirm with your card
-              </Button>
+              {sub.pokScheduledChargeKind ? (
+                // S4-auto: the saved card is being charged for it (the job runs every few minutes after the period end).
+                <p className="text-sm text-muted-foreground" data-testid="pok-period-end-charging">
+                  We are charging your saved card for it now. This takes a few minutes. Reload the page to see the result.
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    Your studio is on the Free plan until you confirm it with your card on POK's secure page.
+                  </p>
+                  <Button size="sm" className="w-full gap-1.5" disabled={confirmingPending}
+                          onClick={() => void handleConfirmPendingPlan(sub.pendingPlanId!, sub.pendingBillingInterval ?? "Monthly")}>
+                    {confirmingPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-3.5 w-3.5" />}
+                    Confirm with your card
+                  </Button>
+                </>
+              )}
             </CardContent>
           </Card>
         )}
@@ -984,18 +979,20 @@ export function BillingPage() {
                 Cash-billed subscription
               </p>
               <p className="text-muted-foreground">
-                {sub.billingProvider === "Pok"
-                  ? "Your subscription is settled in cash. Want to pay by card instead? Switch to card billing below: you pay on POK's secure page and your plan renews automatically from the end of your paid period."
-                  : "Your subscription is settled in cash. Want to pay by card instead and manage your plan yourself? Switch to card billing below."}
+                {paidUnavailable
+                  ? "Your subscription is settled in cash."
+                  : "Your subscription is settled in cash. Want to pay by card instead? Switch to card billing below: you pay on POK's secure page and your plan renews automatically from the end of your paid period."}
               </p>
-              <Button
-                size="sm"
-                className="w-full gap-1.5"
-                onClick={() => navigate("/billing/subscribe")}
-              >
-                <CreditCard className="h-3.5 w-3.5" />
-                Switch to card billing
-              </Button>
+              {!paidUnavailable && (
+                <Button
+                  size="sm"
+                  className="w-full gap-1.5"
+                  onClick={() => navigate("/billing/subscribe")}
+                >
+                  <CreditCard className="h-3.5 w-3.5" />
+                  Switch to card billing
+                </Button>
+              )}
               <p className="text-xs text-muted-foreground">
                 Prefer to keep paying cash?{" "}
                 <a
@@ -1049,7 +1046,6 @@ export function BillingPage() {
         <CancelSubscriptionDialog
           open={cancelDialogOpen}
           onOpenChange={setCancelDialogOpen}
-          isCashBilled={isCashBilled}
           isYearly={sub.billingInterval === "Yearly"}
           isPok={isPokBilled}
           pokCurrency={sub.pokBilledCurrency}

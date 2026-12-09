@@ -11,14 +11,16 @@ public record SubscriptionResponse(
     DateTime? TrialExpiresAt,
     DateTime CurrentPeriodEnd,
     DateTime GracePeriodEnd,
+    // Always null since W9 (9 Dec 2026, Stripe billing removed). Kept for browser tabs on a bundle from before W9,
+    // which read a missing value as "paid by card through Stripe"; it can go after one release.
     string? StripeSubscriptionId,
     bool CancelAtPeriodEnd = false,
-    // W1 S2, set only by GET /billing/subscription: who runs card checkout ("Stripe" or "Pok"); in Pok mode, the
-    // currency the studio pays in by card (ALL or EUR; null = its currency doesn't qualify, ruling B) and its POK
-    // subscription state: null = none; "pending" = a checkout was started but hasn't activated the studio (paid and
+    // W1 S2, set only by GET /billing/subscription: who runs card checkout: "Pok", or "None" (W9: paid plans can't
+    // be bought in this environment); the currency the studio pays in by card (ALL or EUR; null = its currency
+    // doesn't qualify, ruling B) and its POK subscription state: null = none; "pending" = a checkout was started but hasn't activated the studio (paid and
     // confirming, or abandoned); "active" = paying by card through POK; W1 S3: "past_due" = a renewal failed and POK
     // is retrying (access kept); "cancelling" = cancelled on POK, the plan runs to CurrentPeriodEnd, then Free.
-    string BillingProvider = "Stripe",
+    string BillingProvider = "Pok",
     string? PokCurrency = null,
     string? PokSubscriptionState = null,
     // When the subscription became past due (null when it isn't); W1 S3.
@@ -36,4 +38,17 @@ public record SubscriptionResponse(
     // W1 S4b: a refund TattooOS owes the studio by bank transfer after a card plan was cancelled (summed in the currency
     // of the newest one; upper case). Null when nothing is owed. Billing says so; support contacts the owner.
     decimal? RefundOwedAmount = null,
-    string? RefundOwedCurrency = null);
+    string? RefundOwedCurrency = null,
+    // S4-auto: a new plan paid with the saved card at the period end ("downgrade" or "step_up"), its amount (the stored
+    // plan price, upper-case currency) and when (UTC). Null when none is scheduled or the switch is off.
+    // PokScheduledChargeStoppable: the owner can still stop it (POST .../pok-change/automatic-charge/stop).
+    string? PokScheduledChargeKind = null,
+    decimal? PokScheduledChargeAmount = null,
+    string? PokScheduledChargeCurrency = null,
+    DateTime? PokScheduledChargeAt = null,
+    bool PokScheduledChargeStoppable = false,
+    // S5b: after the launch offer, the standard price this offer subscriber moves to and the earliest moment (UTC) a
+    // renewal costs it. Null unless the notice was sent and the switch is on.
+    decimal? LaunchOfferStepUpAmount = null,
+    string? LaunchOfferStepUpCurrency = null,
+    DateTime? LaunchOfferStepUpFrom = null);
