@@ -101,8 +101,11 @@ public class UnreadNotificationCountTests
         FakeCurrentUser artistUser = FakeCurrentUser.Artist();
         Artist artist = new()
         {
-            StudioId = _studioId, UserId = artistUser.UserId,
-            FirstName = "Art", LastName = "Ist", Email = $"{Guid.NewGuid()}@test.com",
+            StudioId = _studioId,
+            UserId = artistUser.UserId,
+            FirstName = "Art",
+            LastName = "Ist",
+            Email = $"{Guid.NewGuid()}@test.com",
         };
         _db.Artists.Add(artist);
         AddLog(Ago(TimeSpan.FromHours(1)), NotificationRecipientType.Artist, artist.Id);
@@ -119,8 +122,11 @@ public class UnreadNotificationCountTests
         FakeCurrentUser clientUser = FakeCurrentUser.Client();
         Client client = new()
         {
-            StudioId = _studioId, UserId = clientUser.UserId,
-            FirstName = "Cli", LastName = "Ent", Email = $"{Guid.NewGuid()}@test.com",
+            StudioId = _studioId,
+            UserId = clientUser.UserId,
+            FirstName = "Cli",
+            LastName = "Ent",
+            Email = $"{Guid.NewGuid()}@test.com",
         };
         _db.Clients.Add(client);
         AddLog(Ago(TimeSpan.FromHours(1)), NotificationRecipientType.Client, client.Id);

@@ -107,7 +107,11 @@ public class UnreadNotificationCountIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext db = fixture.CreateDbContext(studioId);
         db.Studios.Add(new Studio
         {
-            Id = studioId, Name = "Bell", Slug = studioId.ToString("N")[..8], CountryCode = "AL", Currency = "EUR",
+            Id = studioId,
+            Name = "Bell",
+            Slug = studioId.ToString("N")[..8],
+            CountryCode = "AL",
+            Currency = "EUR",
         });
         await db.SaveChangesAsync();
         return studioId;
