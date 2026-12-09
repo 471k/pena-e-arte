@@ -16,12 +16,16 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// stored TrialExpiresAt is still ahead and at most WarningLead + WindowTolerance away; otherwise it logs why and
 /// sends nothing (no email, no NotificationLog, no bell). The date in the email is the subscription's, which is
 /// the one access reads (TenantMiddleware).
+/// <para>What the email says happens at the end follows the billing switch, like <see cref="TrialExpiryJob"/> itself:
+/// with <c>Billing:Provider = Pok</c> the studio moves to the Free plan (W1 S3), otherwise it goes read-only for the
+/// grace period. The subject is the same in both modes.</para>
 /// </summary>
 public class TrialExpiryWarningJob(
     INotificationService notifications,
     AppDbContext db,
     IRealtimeNotifier realtime,
     TimeProvider clock,
+    IBillingProviderSettings billing,
     ILogger<TrialExpiryWarningJob> logger)
 {
     /// <summary>What the email promises: "expires in 48 hours".</summary>
@@ -55,7 +59,8 @@ public class TrialExpiryWarningJob(
         string? yearlySavingParagraph = await BuildYearlySavingParagraphAsync(ct);
 
         string subject = "Your TattooOS trial expires in 48 hours";
-        string emailBody = BuildEmailBody(studio, trialEnd, yearlySavingParagraph);
+        bool endsOnFree = billing.Provider == BillingProvider.Pok;
+        string emailBody = BuildEmailBody(studio, trialEnd, yearlySavingParagraph, endsOnFree);
 
         bool success = false;
         try
@@ -158,7 +163,18 @@ public class TrialExpiryWarningJob(
         return $"<p>Yearly billing is available on {tierNames} — {savingText}.</p>";
     }
 
-    private static string BuildEmailBody(Studio studio, DateTime trialEnd, string? yearlySavingParagraph) =>
+    /// <summary>Pok mode: a lapsed trial moves to Free at once, nothing is billed (TrialExpiryJob).</summary>
+    internal const string EndsOnFreeParagraph =
+        "When your trial ends, your studio moves to the Free plan. Nothing is billed and your data stays. "
+        + "The Free plan has lower limits, so choose a plan now to keep everything you use today.";
+
+    /// <summary>Stripe mode: a lapsed trial is read-only for TrialPolicy.GraceDays, then needs a plan.</summary>
+    internal const string GraceParagraph =
+        "After your trial ends you'll have a 7-day read-only grace period before your account "
+        + "is suspended. Subscribe now to keep full access and avoid any interruption.";
+
+    private static string BuildEmailBody(
+        Studio studio, DateTime trialEnd, string? yearlySavingParagraph, bool endsOnFree) =>
         $"""
         <!DOCTYPE html>
         <html>
@@ -167,8 +183,7 @@ public class TrialExpiryWarningJob(
           <p>Hi {studio.Name} team,</p>
           <p>Your 14-day free trial of <strong>TattooOS</strong> expires on
              <strong>{trialEnd:dddd, dd MMMM yyyy 'at' HH:mm} UTC</strong>.</p>
-          <p>After your trial ends you'll have a 7-day read-only grace period before your account
-             is suspended. Subscribe now to keep full access and avoid any interruption.</p>
+          <p>{(endsOnFree ? EndsOnFreeParagraph : GraceParagraph)}</p>
           <p style="margin:2em 0">
             <a href="https://app.tattooos.co/billing"
                style="background:#1a1a1a;color:#fff;padding:12px 24px;text-decoration:none;border-radius:4px">

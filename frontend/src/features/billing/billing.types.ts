@@ -61,6 +61,8 @@ export interface PlanResponse {
   maxNotificationsPerMonth: number | null;
   /** W3 (D7): SMS per calendar month; null = unlimited, 0 = none (Free). */
   maxSmsPerMonth?:          number | null;
+  /** CMP1: campaign emails per calendar month (UTC); null = unlimited, 0 = none. */
+  maxCampaignEmailsPerMonth?: number | null;
   maxStorageGb:             number | null;
   maxLocations:             number | null;
   allowApiAccess:           boolean;

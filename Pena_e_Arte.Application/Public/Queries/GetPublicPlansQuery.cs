@@ -165,6 +165,7 @@ public class GetPublicPlansHandler(
             plan.MaxLocations,
             IsFree(plan) ? null : TrialPolicy.Days,
             trialEndsOnFree,
-            plan.MaxSmsPerMonth);
+            plan.MaxSmsPerMonth,
+            MaxCampaignEmailsPerMonth: plan.MaxCampaignEmailsPerMonth);
     }
 }

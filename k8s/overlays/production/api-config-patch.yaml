@@ -56,3 +56,10 @@ data:
   # that states no size is refused (422, "Please reload this page, then choose the file again."): that is what a
   # browser tab still running the app from before 8 Dec 2026 01:00 gets on its next upload, until it is reloaded.
   CloudflareR2__BindUploadSize: "true"
+  # Launch offer (W1 S5a): 80% off every paid plan for studios that subscribe before this instant. Set on Phi's go
+  # of 8 Dec 2026: production started billing through POK on 8 Dec 2026 (Europe/Tirane), so the offer ends at 00:00
+  # Europe/Tirane on 8 Jan 2027, one month later (LaunchOfferEnd.FromLaunchDay; the pages name 7 January as the
+  # last day). A UTC instant ending in "Z": anything else stops the API at start-up (LaunchOfferStartupCheck).
+  # LaunchOfferProductionSettingTests checks this value against the rule. No value = no offer; a subscription
+  # started during the offer keeps its price after this instant (the price is the POK plan's, not this setting's).
+  LaunchOffer__EndsAtUtc: "2027-01-07T23:00:00Z"

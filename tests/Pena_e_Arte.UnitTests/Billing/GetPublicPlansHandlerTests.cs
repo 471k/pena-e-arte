@@ -153,6 +153,7 @@ public class GetPublicPlansHandlerTests
                 plan.MaxAppointmentsPerMonth = null;
                 plan.MaxNotificationsPerMonth = 600;
                 plan.MaxSmsPerMonth = 120;
+                plan.MaxCampaignEmailsPerMonth = 1000;
                 plan.MaxStorageGb = 50;
                 plan.MaxLocations = null;
             },
@@ -168,6 +169,7 @@ public class GetPublicPlansHandlerTests
         response.MaxAppointmentsPerMonth.Should().BeNull();
         response.MaxNotificationsPerMonth.Should().Be(600);
         response.MaxSmsPerMonth.Should().Be(120);
+        response.MaxCampaignEmailsPerMonth.Should().Be(1000);
         response.MaxStorageGb.Should().Be(50);
         response.MaxLocations.Should().BeNull();
     }
