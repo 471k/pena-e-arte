@@ -13,7 +13,7 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// POST /api/v1/platform/subscriptions/{studioId}/pok-sync (AdminOnly, W1 S3 Phase 5). Reads the studio's stored POK
 /// subscription from POK and applies POK's state (<see cref="PokSubscriptionSync"/>), for when the admin sees a studio
 /// that doesn't match POK (a missed event the catch-up hasn't reached, or a stale-check error). Audited; the metadata
-/// holds the outcome only. Works in either billing mode: a POK subscription outlives a switch back to Stripe.
+/// holds the outcome only. With <c>Billing:Provider = None</c> it is refused before POK is read (W9).
 /// <para>Platform scope: <see cref="Domain.Entities.Subscription"/> carries no tenant query filter (no IgnoreQueryFilters).</para>
 /// </summary>
 public record ResyncPokSubscriptionCommand(Guid StudioId) : IRequest<PokResyncResponse>, IAuditableCommand
@@ -39,6 +39,7 @@ public class ResyncPokSubscriptionHandler(
     IAppDbContext db,
     IPokSubscriptionClient pok,
     PokSubscriptionSync sync,
+    IBillingProviderSettings settings,
     ILogger<ResyncPokSubscriptionHandler> logger)
     : IRequestHandler<ResyncPokSubscriptionCommand, PokResyncResponse>
 {
@@ -46,6 +47,8 @@ public class ResyncPokSubscriptionHandler(
 
     public async Task<PokResyncResponse> Handle(ResyncPokSubscriptionCommand command, CancellationToken ct)
     {
+        PaidPlans.EnsureAvailable(settings);
+
         PokBilledSubscription before = await PokBilledSubscription.LoadAsync(db, command.StudioId, ct);
         if (before.Subscription is not { PokSubscriptionId: { } pokId, PokMerchantId: { } merchant })
             throw new ConflictException("This studio has no POK subscription to re-sync.");

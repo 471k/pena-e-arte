@@ -15,12 +15,11 @@ using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Billing.Commands;
 
-/// <summary>Owner-initiated cancellation — replaces Stripe-portal cancellation entirely (A4).
-/// Yearly: cancels immediately in Stripe, issues the formula refund against the latest paid
-/// invoice. Monthly (card-billed): schedules cancel-at-period-end, no refund (unchanged
-/// policy). Cash/transfer paid plan (W5): cancel at period end too, no refund; at the period end
+/// <summary>Owner-initiated cancellation (A4).
+/// Cash/transfer paid plan (W5): cancel at period end, no refund; at the period end
 /// SubscriptionLifecycleSweepJob moves the studio to the Free plan and records the churn. Free plan
-/// (nothing billed): ends now. POK-billed monthly (W1 S4a): POK cancels at the period end first, then the row follows
+/// (nothing billed): ends now. W9 (9 Dec 2026): the Stripe branches are gone; a row that still carries a Stripe
+/// subscription id (never in production) is read as a cash plan. POK-billed monthly (W1 S4a): POK cancels at the period end first, then the row follows
 /// through PokSubscriptionSync (no refund, no undo); POK-billed yearly (S4b): ends now on POK
 /// with the formula refund recorded as owed by bank transfer (PokCancellation.RecordOwedRefundAsync).
 ///
@@ -56,7 +55,6 @@ public record CancelMySubscriptionCommand(Guid StudioId, CancelMySubscriptionReq
 
 public class CancelMySubscriptionHandler(
     IAppDbContext db,
-    IStripeBillingService billing,
     ICurrentUser currentUser,
     ISender sender,
     PokCancellation pokCancellation,
@@ -85,10 +83,8 @@ public class CancelMySubscriptionHandler(
         decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
 
         // O07: the quote this cancellation would honour, built exactly as the owner's quote was, and
-        // compared BEFORE any billing call (the downgrade release below included). A mismatch is a
-        // disagreement about money: stop and re-ask, never refund either number silently.
-        SubscriptionInvoicePayment? latestInvoice = await CancellationQuotes.LatestInvoiceAsync(db, subscription, ct);
-        CancellationQuote current = CancellationQuotes.Build(subscription, latestInvoice, now);
+        // compared BEFORE anything changes. A mismatch is a disagreement about money: stop and re-ask.
+        CancellationQuote current = CancellationQuotes.Build(subscription, now);
         if (!CancellationQuotes.Matches(current.Response, command.ConfirmedQuote))
         {
             logger.LogInformation(
@@ -96,49 +92,16 @@ public class CancelMySubscriptionHandler(
             throw new CancellationQuoteChangedException();
         }
 
-        // A3 row 3 — release any scheduled downgrade first; the quote used the current period's invoice.
-        if (subscription.PendingPlanId is not null && subscription.StripeSubscriptionId is not null)
-        {
-            await billing.CancelScheduledPriceChangeAsync(subscription.StripeSubscriptionId, ct);
-            subscription.PendingPlanId = null;
-            subscription.PendingBillingInterval = null;
-        }
+        // Never a refund on this path: a cash or transfer plan has no refund path, and Free was never billed.
+        const decimal refundAmount = 0m;
 
-        decimal refundAmount = 0m;
-        int? monthsUsed = null;
-
-        if (CancellationQuotes.HasRefundFormula(subscription))
-        {
-            // The quote just compared, not a second computation.
-            if (current is { Yearly: YearlyRefundQuote quote, Invoice: SubscriptionInvoicePayment invoice })
-            {
-                refundAmount = quote.RefundAmount;
-                monthsUsed = quote.MonthsUsed;
-                await YearlyRefundIssuer.IssueAsync(
-                    db, billing, subscription, invoice, quote, RefundRule.YearlyFormula,
-                    currentUser.UserId, adminReason: null, logger, ct);
-            }
-
-            await billing.CancelSubscriptionAsync(subscription.StripeSubscriptionId!, ct); // immediate, no proration
-            subscription.Status = SubscriptionStatus.Cancelled;
-            subscription.CurrentPeriodEnd = now; // §2.1.C — precise access-end for MrrRules' pre-ledger window
-            subscription.CancelAtPeriodEnd = false;
-            RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
-                nameof(CancelMySubscriptionHandler), stripeEventId: null);
-        }
-        else if (subscription.StripeSubscriptionId is not null)
-        {
-            // Monthly, card-billed — unchanged policy (A3 row 2): cancel at period end, no refund.
-            await billing.ScheduleCancellationAsync(subscription.StripeSubscriptionId, ct);
-            subscription.CancelAtPeriodEnd = true;
-        }
-        else if (CancellationQuotes.IsCashBilledPaidPlan(subscription))
+        if (CancellationQuotes.IsCashBilledPaidPlan(subscription))
         {
             // W5 (rulings 2026-12-02 §2): a plan activated by the TattooOS team (cash or transfer) keeps access to
             // the end of the period that was paid. Nothing to call: there is no provider subscription. Status stays,
             // the period end stays, no refund (there is no cash refund path), and no churn yet:
             // SubscriptionLifecycleSweepJob moves the row to Free at the period end and records the churn then.
-            // "Keep my plan" (KeepMySubscriptionHandler) clears the flag, as for Stripe monthly.
+            // "Keep my plan" (KeepMySubscriptionHandler) clears the flag.
             subscription.CancelAtPeriodEnd = true;
         }
         else
@@ -147,20 +110,19 @@ public class CancelMySubscriptionHandler(
             // keep; with MRR 0 before and after, the recorder below writes no row (a no-op churn).
             subscription.Status = SubscriptionStatus.Cancelled;
             subscription.CurrentPeriodEnd = now;
-            // No Stripe subscription exists, so no customer.subscription.deleted webhook will
-            // ever churn this one later — it must be recorded here.
+            // No provider event will ever churn this one later, so it is recorded here.
             RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
                 nameof(CancelMySubscriptionHandler), stripeEventId: null);
         }
 
         command.ComputedRefundAmount = refundAmount;
-        command.ComputedMonthsUsed = monthsUsed;
+        command.ComputedMonthsUsed = null;
 
         await db.SaveChangesAsync(ct);
         // The quote's access end: the same date the owner confirmed (the period end, or now for an immediate end and
         // for a cash plan whose period has already passed, so the email never says "access until" a past date).
         await sender.Send(new SendSubscriptionCancelledNotificationCommand(
-            subscription.Id, refundAmount, monthsUsed, subscription.Status, current.Response.AccessEndDate,
+            subscription.Id, refundAmount, MonthsUsed: null, subscription.Status, current.Response.AccessEndDate,
             MovesToFreeAfter: subscription.CancelAtPeriodEnd && CancellationQuotes.IsCashBilledPaidPlan(subscription)), ct);
 
         return CreateSubscriptionHandler.Map(subscription);
@@ -301,14 +263,13 @@ public class CancelMySubscriptionValidator : AbstractValidator<CancelMySubscript
 
 public record KeepMySubscriptionCommand(Guid StudioId) : IRequest<SubscriptionResponse>;
 
-/// <summary>Reverses a not-yet-effective scheduled cancellation ("Keep my plan" on a Monthly
-/// subscription that's set to cancel at period end). Not IAuditableCommand — reversing a
+/// <summary>Reverses a not-yet-effective scheduled cancellation ("Keep my plan" on a cash or transfer
+/// plan that's set to cancel at period end). Not IAuditableCommand — reversing a
 /// not-yet-effective cancellation isn't the trust-sensitive event; CancelPlanChangeCommand
 /// (the existing "undo a scheduled downgrade" command) isn't audited either, matching
 /// precedent.</summary>
 public class KeepMySubscriptionHandler(
     IAppDbContext db,
-    IStripeBillingService billing,
     ILogger<KeepMySubscriptionHandler> logger)
     : IRequestHandler<KeepMySubscriptionCommand, SubscriptionResponse>
 {
@@ -322,12 +283,9 @@ public class KeepMySubscriptionHandler(
             throw new BusinessRuleViolationException("This subscription is not scheduled to cancel.");
 
         // W1 S4a: POK has no undo for a scheduled cancel, so a POK card plan set to end can't be kept; clearing the flag
-        // here would leave POK ending it anyway. A deliberate divergence from Stripe-era "Keep my plan" (provider limit).
+        // here would leave POK ending it anyway (provider limit).
         if ((await PokBilledSubscription.LoadAsync(db, command.StudioId, ct)).BilledOnPok)
             throw new ConflictException(PokBilledSubscription.CannotRestartEnding(subscription.CurrentPeriodEnd));
-
-        if (subscription.StripeSubscriptionId is not null)
-            await billing.UndoScheduledCancellationAsync(subscription.StripeSubscriptionId, ct);
 
         subscription.CancelAtPeriodEnd = false;
         await db.SaveChangesAsync(ct);

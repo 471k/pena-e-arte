@@ -18,6 +18,10 @@ import { toast } from "sonner";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+// The Billing page for a studio that isn't on a POK card plan (cash or transfer, Free, a trial, ended), plus the cancel
+// dialog's quote rules. The POK card plan is in BillingPage.pok.test.tsx. W9 (9 Dec 2026) removed the Stripe cases:
+// "Change plan" and "Manage billing" for a Stripe-billed plan, the Stripe checkout return, "Next charge".
+
 // ── Seed data ──────────────────────────────────────────────────────────────────
 
 const PLANS: OwnerPlanResponse[] = [
@@ -104,24 +108,27 @@ const BASE_SUB: SubscriptionResponse = {
   trialExpiresAt:         new Date(Date.now() + 7 * 86_400_000).toISOString(),
   currentPeriodEnd:       new Date(Date.now() + 30 * 86_400_000).toISOString(),
   gracePeriodEnd:         new Date(Date.now() + 7 * 86_400_000).toISOString(),
-  stripeSubscriptionId:   null,
   cancelAtPeriodEnd:      false,
-  billingProvider:        "Stripe",
-  pokCurrency:            null,
+  billingProvider:        "Pok",
+  pokCurrency:            "ALL",
   pokSubscriptionState:   null,
   pastDueSince:           null,
   pokBilled:              false,
 };
 
-const SUB_ACTIVE_CASH: SubscriptionResponse = { ...BASE_SUB, status: "Active", stripeSubscriptionId: null };
-const SUB_ACTIVE_CARD: SubscriptionResponse = { ...BASE_SUB, status: "Active", stripeSubscriptionId: "sub_stripe_xxx" };
+const SUB_ACTIVE_CASH: SubscriptionResponse = { ...BASE_SUB, status: "Active" };
 const SUB_ACTIVE_PENDING: SubscriptionResponse = {
-  ...SUB_ACTIVE_CARD, pendingPlanId: "plan-2", pendingBillingInterval: "Monthly",
+  ...SUB_ACTIVE_CASH, pendingPlanId: "plan-2", pendingBillingInterval: "Monthly",
 };
-const SUB_ACTIVE_YEARLY_CARD: SubscriptionResponse = {
-  ...SUB_ACTIVE_CARD, planId: "plan-2", billingInterval: "Yearly",
+const SUB_ACTIVE_YEARLY_CASH: SubscriptionResponse = {
+  ...SUB_ACTIVE_CASH, planId: "plan-2", billingInterval: "Yearly",
 };
-const SUB_ACTIVE_FREE: SubscriptionResponse = { ...BASE_SUB, status: "Active", planId: "plan-free", stripeSubscriptionId: null };
+// A yearly card plan billed through POK: the plan with a refund to quote (the cancel dialog's quote rules below).
+const SUB_POK_YEARLY: SubscriptionResponse = {
+  ...BASE_SUB, planId: "plan-2", billingInterval: "Yearly", pokCurrency: "EUR", pokSubscriptionState: "active",
+  pokBilled: true, pokBilledAmount: 790, pokBilledCurrency: "EUR",
+};
+const SUB_ACTIVE_FREE: SubscriptionResponse = { ...BASE_SUB, status: "Active", planId: "plan-free" };
 
 const FREE_PLAN: OwnerPlanResponse = {
   id:                    "plan-free",
@@ -157,7 +164,7 @@ const USAGE: PlanUsageResponse = {
   locations:             { current: 1,   max: 1 },
 };
 
-// Portal session redirects use window.location.href — mock it for testing
+// The page sets window.location.href when it sends the owner to POK: mock it for testing
 Object.defineProperty(window, "location", {
   value: { href: "", assign: vi.fn() },
   writable: true,
@@ -174,9 +181,6 @@ const server = setupServer(
   ),
   http.get("http://localhost/api/v1/studios/me", () =>
     HttpResponse.json(ACTIVE_STUDIO),
-  ),
-  http.post("http://localhost/api/v1/billing/portal", () =>
-    HttpResponse.json({ url: "https://billing.stripe.com/session/test_xxx" }),
   ),
   http.get("http://localhost/api/v1/billing/usage", () =>
     HttpResponse.json(null),
@@ -261,7 +265,7 @@ describe("BillingPage", () => {
   it("shows the unconfirmed POK card payment with a way back to the plans (W1 S2)", async () => {
     server.use(
       http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json({ ...BASE_SUB, billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: "pending" }),
+        HttpResponse.json({ ...BASE_SUB, pokSubscriptionState: "pending" }),
       ),
     );
     renderPage();
@@ -269,7 +273,7 @@ describe("BillingPage", () => {
     expect(screen.getByRole("button", { name: /back to plans/i })).toBeInTheDocument();
   });
 
-  it("shows no POK payment card in Stripe mode", async () => {
+  it("shows no POK payment card when no card payment is waiting", async () => {
     renderPage();
     await screen.findByText("Active");
     expect(screen.queryByText(/card payment not confirmed yet/i)).not.toBeInTheDocument();
@@ -286,22 +290,25 @@ describe("BillingPage", () => {
     expect(await screen.findByText("Starter")).toBeInTheDocument();
   });
 
-  it("shows the cash-billed subscription card for Active + no stripeSubscriptionId", async () => {
+  it("shows the cash-billed subscription card for an Active plan that isn't billed by card through POK", async () => {
     renderPage();
     expect(await screen.findByText(/cash-billed subscription/i)).toBeInTheDocument();
   });
 
-  it("cash card in Stripe mode keeps its copy about managing the plan yourself", async () => {
-    renderPage();
-    expect(await screen.findByText(/manage your plan yourself/i)).toBeInTheDocument();
-  });
-
-  it("cash card in Pok mode says the owner pays on POK's page, without promising self-serve plan changes", async () => {
-    server.use(http.get("http://localhost/api/v1/billing/subscription", () =>
-      HttpResponse.json({ ...SUB_ACTIVE_CASH, billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: null })));
+  it("cash card says the owner pays on POK's page, without promising self-serve plan changes", async () => {
     renderPage();
     expect(await screen.findByText(/you pay on POK's secure page/i)).toBeInTheDocument();
     expect(screen.queryByText(/manage your plan yourself/i)).not.toBeInTheDocument();
+  });
+
+  it("where paid plans can't be bought (Billing:Provider = None), the cash card offers no switch to card billing", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/subscription", () =>
+      HttpResponse.json({ ...SUB_ACTIVE_CASH, billingProvider: "None" })));
+    renderPage();
+    expect(await screen.findByText("Your subscription is settled in cash.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /switch to card billing/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/POK's secure page/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
   });
 
   it("Switch to card billing button navigates to /billing/subscribe", async () => {
@@ -319,56 +326,6 @@ describe("BillingPage", () => {
     await screen.findByText("Active");
     expect(screen.queryByRole("button", { name: /^subscribe$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^reactivate$/i })).not.toBeInTheDocument();
-  });
-
-  // --- Active (card-billed) ---
-
-  it("shows Change plan button for Active + card-billed subscription", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    expect(await screen.findByRole("button", { name: /change plan/i })).toBeInTheDocument();
-  });
-
-  it("shows Next charge text (not Active until) for card-billed subscription", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    await screen.findByText("Active");
-    expect(screen.getByText(/next charge/i)).toBeInTheDocument();
-    expect(screen.queryByText(/active until/i)).not.toBeInTheDocument();
-  });
-
-  it("does not show the cash-billed card for card-billed subscription", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    await screen.findByText("Active");
-    expect(screen.queryByText(/cash-billed subscription/i)).not.toBeInTheDocument();
-  });
-
-  it("Change plan button navigates to /billing/subscribe", async () => {
-    const user = userEvent.setup();
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    await screen.findByRole("button", { name: /change plan/i });
-
-    await user.click(screen.getByRole("button", { name: /change plan/i }));
-
-    expect(screen.getByTestId("subscribe-page")).toBeInTheDocument();
   });
 
   // --- Trialing ---
@@ -482,6 +439,9 @@ describe("BillingPage", () => {
     );
     renderPage();
     expect(await screen.findByText(/your last payment failed/i)).toBeInTheDocument();
+    // W9: no payment method to update (that was the Stripe portal); the header's Reactivate leads to the plans.
+    expect(screen.getByText("Choose a plan again to restore access.")).toBeInTheDocument();
+    expect(screen.queryByText(/update your payment method/i)).not.toBeInTheDocument();
   });
 
   // --- Cancelled ---
@@ -550,7 +510,7 @@ describe("BillingPage", () => {
         "http://localhost/api/v1/billing/subscription/plan/pending",
         () => {
           cancelSpy();
-          return HttpResponse.json(SUB_ACTIVE_CARD);
+          return HttpResponse.json(SUB_ACTIVE_CASH);
         },
       ),
     );
@@ -605,46 +565,6 @@ describe("BillingPage", () => {
     expect(screen.queryByText(/studio suspended/i)).not.toBeInTheDocument();
   });
 
-  // --- Stripe Checkout finalisation ---
-
-  it("calls finalizeCheckout with the session_id from the URL", async () => {
-    const finalizeSpy = vi.fn();
-    server.use(
-      http.post(
-        "http://localhost/api/v1/billing/subscription/checkout/finalize",
-        async ({ request }) => {
-          const body = await request.json();
-          finalizeSpy(body);
-          return HttpResponse.json(SUB_ACTIVE_CARD);
-        },
-      ),
-    );
-
-    renderPage("/billing?session_id=cs_test_xxx");
-
-    await waitFor(() =>
-      expect(finalizeSpy).toHaveBeenCalledWith({ sessionId: "cs_test_xxx" }),
-    );
-  });
-
-  it("does not call finalizeCheckout when session_id is absent from the URL", async () => {
-    const finalizeSpy = vi.fn();
-    server.use(
-      http.post(
-        "http://localhost/api/v1/billing/subscription/checkout/finalize",
-        () => {
-          finalizeSpy();
-          return HttpResponse.json(SUB_ACTIVE_CARD);
-        },
-      ),
-    );
-
-    renderPage("/billing");
-    await screen.findByText("Active");
-
-    expect(finalizeSpy).not.toHaveBeenCalled();
-  });
-
   // ── Plan badge and price display ──────────────────────────────────────────────
 
   it("shows plan name as a badge (not 'Plan: Starter')", async () => {
@@ -662,18 +582,7 @@ describe("BillingPage", () => {
     expect(priceEl).toBeInTheDocument();
   });
 
-  it("shows 'Next charge' with amount for Active card-billed subscription", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    await screen.findByText("Active");
-    expect(screen.getByText(/next charge/i)).toBeInTheDocument();
-  });
-
-  it("shows 'Active until' (not 'Next charge') for Active cash-billed subscription", async () => {
+  it("shows 'Active until' (never 'Next charge') for Active cash-billed subscription", async () => {
     renderPage();
     await screen.findByText("Active");
     expect(await screen.findByText(/active until/i)).toBeInTheDocument();
@@ -683,7 +592,7 @@ describe("BillingPage", () => {
   it("shows '/ year' and the yearly price for a yearly-billed subscription, not '/ month'", async () => {
     server.use(
       http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_YEARLY_CARD),
+        HttpResponse.json(SUB_ACTIVE_YEARLY_CASH),
       ),
     );
     renderPage();
@@ -702,81 +611,20 @@ describe("BillingPage", () => {
     expect(activePill.tagName.toLowerCase()).toBe("span");
   });
 
-  // ── Change plan button relocation ─────────────────────────────────────────────
+  // ── W9: the Stripe customer portal and the Stripe plan change are gone ──────────
 
-  it("Change plan button is NOT in the page header for Active card-billed", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    const changePlanBtn = await screen.findByRole("button", { name: /change plan/i });
-    const header = document.querySelector("header");
-    expect(header).not.toContainElement(changePlanBtn);
-  });
-
-  // ── Manage billing (Stripe Customer Portal) ───────────────────────────────────
-
-  it("shows Manage billing button for Active card-billed subscription", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    expect(await screen.findByRole("button", { name: /manage billing/i })).toBeInTheDocument();
-  });
-
-  it("does NOT show Manage billing button for Active cash-billed subscription", async () => {
+  it("shows no Manage billing and no Change plan button for a plan that isn't billed by card through POK", async () => {
     renderPage();
     await screen.findByText("Active");
     expect(screen.queryByRole("button", { name: /manage billing/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /change plan/i })).not.toBeInTheDocument();
   });
 
-  it("does NOT show Manage billing button when subscription is Trialing", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_TRIALING),
-      ),
-    );
-    renderPage();
-    await screen.findByText("Trial");
-    expect(screen.queryByRole("button", { name: /manage billing/i })).not.toBeInTheDocument();
-  });
-
-  it("does NOT show Manage billing button when subscription is Cancelled", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_CANCELLED),
-      ),
-    );
-    renderPage();
-    await screen.findByText("Cancelled");
-    expect(screen.queryByRole("button", { name: /manage billing/i })).not.toBeInTheDocument();
-  });
-
-  it("clicking Manage billing calls the portal mutation and redirects", async () => {
-    const portalSpy = vi.fn();
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-      http.post("http://localhost/api/v1/billing/portal", async ({ request }) => {
-        const body = await request.json() as { returnUrl: string };
-        portalSpy(body);
-        return HttpResponse.json({ url: "https://billing.stripe.com/session/test_xyz" });
-      }),
-    );
-
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByRole("button", { name: /manage billing/i });
-
-    await user.click(screen.getByRole("button", { name: /manage billing/i }));
-
-    await waitFor(() => expect(portalSpy).toHaveBeenCalledOnce());
-    expect(window.location.href).toBe("https://billing.stripe.com/session/test_xyz");
+  it("ignores a session_id left in the URL by an old Stripe checkout link: nothing is called", async () => {
+    // onUnhandledRequest is "error": a call to the removed finalize route would fail this test.
+    renderPage("/billing?session_id=cs_test_xxx");
+    expect(await screen.findByText("Active")).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   // ── Plan usage panel ───────────────────────────────────────────────────────────
@@ -1040,24 +888,26 @@ async function openCancelDialog(): Promise<HTMLElement> {
   return screen.findByRole("alertdialog");
 }
 
+// W9: the plan with a refund to quote is a yearly card plan billed through POK (before, a Stripe yearly plan).
 describe("Cancel plan dialog (E05b-2)", () => {
   it("confirms exactly the quote on screen", async () => {
     let posted: unknown = null;
     server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(SUB_ACTIVE_YEARLY_CARD)),
+      http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(SUB_POK_YEARLY)),
       http.get("http://localhost/api/v1/billing/subscription/cancel/quote", () => HttpResponse.json(YEARLY_QUOTE)),
       http.post("http://localhost/api/v1/billing/subscription/cancel", async ({ request }) => {
         posted = await request.json();
-        return HttpResponse.json({ ...SUB_ACTIVE_YEARLY_CARD, status: "Cancelled" });
+        return HttpResponse.json({ ...SUB_ACTIVE_FREE, refundOwedAmount: 553, refundOwedCurrency: "EUR" });
       }),
     );
     renderPage();
     const dialog = await openCancelDialog();
     await within(dialog).findByText(/553/);
+    expect(within(dialog).getByText("3 months used of €790 paid")).toBeInTheDocument();
 
     await userEvent.setup().click(within(dialog).getByRole("button", { name: "Cancel plan" }));
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Your subscription has been cancelled."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Your plan has ended\. Refund of €553 owed\./)));
     expect(posted).toEqual({ billingInterval: "Yearly", refundAmount: 553, monthsUsed: 3, amountPaid: 790, invoiceId: "inv-1" });
   });
 
@@ -1065,16 +915,17 @@ describe("Cancel plan dialog (E05b-2)", () => {
     const cancelSpy = vi.fn();
     let quoteCalls = 0;
     server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(SUB_ACTIVE_YEARLY_CARD)),
+      http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(SUB_POK_YEARLY)),
       http.get("http://localhost/api/v1/billing/subscription/cancel/quote", () => {
         quoteCalls += 1;
+        // No message in the body: a POK plan's dialog shows the server's own reason when there is one (pok tests).
         return quoteCalls === 1
-          ? HttpResponse.json({ message: "boom" }, { status: 500 })
+          ? HttpResponse.json({}, { status: 500 })
           : HttpResponse.json(YEARLY_QUOTE);
       }),
       http.post("http://localhost/api/v1/billing/subscription/cancel", () => {
         cancelSpy();
-        return HttpResponse.json(SUB_ACTIVE_YEARLY_CARD);
+        return HttpResponse.json(SUB_POK_YEARLY);
       }),
     );
     renderPage();
@@ -1093,7 +944,7 @@ describe("Cancel plan dialog (E05b-2)", () => {
   it("when the quote changed, cancels nothing and shows the new refund to confirm again", async () => {
     let quoteCalls = 0;
     server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(SUB_ACTIVE_YEARLY_CARD)),
+      http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(SUB_POK_YEARLY)),
       http.get("http://localhost/api/v1/billing/subscription/cancel/quote", () => {
         quoteCalls += 1;
         return HttpResponse.json(quoteCalls === 1 ? YEARLY_QUOTE : NEXT_MONTH_QUOTE);
@@ -1190,14 +1041,4 @@ describe("Cash/transfer plan cancels at period end (W5)", () => {
     expect(await screen.findByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
   });
 
-  it("a card-billed monthly cancel keeps its own copy, without the Free plan", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json({ ...SUB_ACTIVE_CARD, cancelAtPeriodEnd: true })),
-    );
-    renderPage();
-
-    expect(await screen.findByText(/you keep access until then/i)).toBeInTheDocument();
-    expect(screen.queryByText(/moves to the Free plan/i)).not.toBeInTheDocument();
-  });
 });

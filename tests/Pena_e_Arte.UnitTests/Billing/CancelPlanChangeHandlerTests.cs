@@ -15,25 +15,26 @@ public class CancelPlanChangeHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
-    private readonly IStripeBillingService _billing = Substitute.For<IStripeBillingService>();
     private readonly Guid _studioId = Guid.NewGuid();
 
     public CancelPlanChangeHandlerTests() =>
         _tenant.StudioId.Returns(_studioId);
 
     private CancelPlanChangeHandler CreateSut() =>
-        new(_db, _tenant, _billing, NullLogger<CancelPlanChangeHandler>.Instance);
+        new(_db, _tenant, NullLogger<CancelPlanChangeHandler>.Instance);
 
-    [Fact]
-    public async Task Handle_PendingChange_ClearsPendingPlanAndReleasesSchedule()
+    // W9: only the stored pending plan is cleared; there is no provider schedule to release.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("sub_123")]
+    public async Task Handle_PendingChange_ClearsPendingPlan(string? stripeSubId)
     {
-        await SeedSubscription(pendingPlanId: Guid.NewGuid(), stripeSubId: "sub_123");
+        await SeedSubscription(pendingPlanId: Guid.NewGuid(), stripeSubId: stripeSubId);
 
         SubscriptionResponse result = await CreateSut().Handle(new CancelPlanChangeCommand(), default);
 
         result.PendingPlanId.Should().BeNull();
         _db.Subscriptions.Single(s => s.StudioId == _studioId).PendingPlanId.Should().BeNull();
-        await _billing.Received(1).CancelScheduledPriceChangeAsync("sub_123", Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -16,5 +16,9 @@ public enum ManualReminderFailureReason
     UnknownOutcome,
 
     /// <summary>The SMS provider rejected or failed the send.</summary>
-    ProviderError
+    ProviderError,
+
+    /// <summary>The SMS could not go and the reminder would have gone by email instead, but the client turned off
+    /// manual reminder emails for this studio (OPT1), so nothing was sent.</summary>
+    ClientEmailOptOut
 }

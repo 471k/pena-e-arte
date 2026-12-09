@@ -56,15 +56,17 @@ const PLANS = [{
   allowBrandingRemoval: true, maxArtists: null, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: null,
   maxStorageGb: null, maxLocations: null, allowApiAccess: false, prioritySupport: false, allowMarketingCampaigns: false,
   prices: [
-    { id: "p2-m", interval: "Monthly", price: 79, isActive: true, isPurchasable: true },
-    { id: "p2-y", interval: "Yearly", price: 790, isActive: true, isPurchasable: true },
+    { id: "p2-m", interval: "Monthly", price: 79, isActive: true, isPurchasable: false },
+    { id: "p2-y", interval: "Yearly", price: 790, isActive: true, isPurchasable: false },
   ],
 }];
 
+// A yearly card plan billed through POK: the plan with a refund to quote (W9: before, a Stripe yearly plan).
 const YEARLY_SUB = {
   id: "sub-1", studioId: STUDIO_ID, planId: "plan-2", billingInterval: "Yearly", pendingPlanId: null, pendingBillingInterval: null,
   status: "Active", trialExpiresAt: null, currentPeriodEnd: hours(9 * 30 * 24), gracePeriodEnd: hours(7 * 24),
-  stripeSubscriptionId: "sub_stripe", cancelAtPeriodEnd: false,
+  cancelAtPeriodEnd: false, billingProvider: "Pok", pokCurrency: "EUR", pokSubscriptionState: "active",
+  pastDueSince: null, pokBilled: true, pokBilledAmount: 790, pokBilledCurrency: "EUR",
 };
 
 const QUOTE = {
@@ -95,7 +97,8 @@ test("Cancel plan: no quote, no confirmation", async ({ page }) => {
     if (r.request().method() === "POST") posts += 1;
     return r.fulfill(json({}));
   });
-  const dialog = await openBilling(page, () => ({ status: 500, body: { message: "boom" } }));
+  // No message in the body: a POK plan's dialog shows the server's own reason when it sends one.
+  const dialog = await openBilling(page, () => ({ status: 500, body: {} }));
 
   await expect(dialog.getByText(/can't be cancelled yet/i)).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Cancel plan" })).toBeDisabled();

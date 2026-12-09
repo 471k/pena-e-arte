@@ -3,7 +3,6 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 using Pena_e_Arte.Domain.Exceptions;
-using Stripe;
 
 namespace Pena_e_Arte.API.Middleware;
 
@@ -74,12 +73,12 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             CardRefundWindowClosedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_REFUND_WINDOW_CLOSED"),
             CardPaymentNotYetOpenException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_PAYMENT_NOT_YET_OPEN"),
             CardDepositDateLimitException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CARD_DEPOSIT_DATE_LIMIT"),
+            // W9: Billing:Provider = None. Before BusinessRuleViolationException (its base), so the page gets the code.
+            PaidPlansUnavailableException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAID_PLANS_UNAVAILABLE"),
             BusinessRuleViolationException => (StatusCodes.Status422UnprocessableEntity, ex.Message, null),
             PaymentProviderNotConnectedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAYMENT_PROVIDER_NOT_CONNECTED"),
             ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, ex.Message, null),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, ex.Message, null),
-            StripeException stripeEx => (StatusCodes.Status502BadGateway,
-                                                stripeEx.StripeError?.Message ?? stripeEx.Message, null),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.", null)
         };
 

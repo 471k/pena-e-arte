@@ -36,6 +36,7 @@ public class PokCancellation(
     IPokSubscriptionClient pok,
     PokSubscriptionSync sync,
     INotificationService notifications,
+    IBillingProviderSettings settings,
     ILogger<PokCancellation> logger)
 {
     public const string RejectedByPok =
@@ -51,6 +52,9 @@ public class PokCancellation(
         PokBilledSubscription billed, bool atPeriodEnd, string source, CancellationToken ct,
         PokScheduledChange? scheduledChange = null)
     {
+        // W9: nothing reaches POK with Billing:Provider = None (the one typed refusal, before anything changes).
+        PaidPlans.EnsureAvailable(settings);
+
         Guid studioId = billed.Subscription.StudioId;
         string prefix = PokIds.Prefix(billed.PokSubscriptionId);
 

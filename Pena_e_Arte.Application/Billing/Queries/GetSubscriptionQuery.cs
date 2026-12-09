@@ -28,9 +28,9 @@ public class GetSubscriptionHandler(
             .FirstOrDefaultAsync(s => s.StudioId == tenant.StudioId, ct)
             ?? throw new NotFoundException(nameof(Domain.Entities.Subscription), tenant.StudioId);
 
+        // W9: one shape in both modes. In None mode a stored POK subscription (a database copied from an environment
+        // that had one) is still described; only the actions that call POK are refused.
         SubscriptionResponse response = CreateSubscriptionHandler.Map(subscription);
-        if (billing.Provider != BillingProvider.Pok)
-            return response;
 
         Domain.Entities.PokSubscriptionPlan? plan = subscription.PokSubscriptionPlanId is { } planRowId
             ? await db.PokSubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == planRowId, ct)
@@ -62,7 +62,7 @@ public class GetSubscriptionHandler(
 
         return response with
         {
-            BillingProvider = nameof(BillingProvider.Pok),
+            BillingProvider = billing.Provider.ToString(),
             PokCurrency = PokCurrencies.ForStudio(subscription.Studio?.Currency),
             PokSubscriptionState = PokSubscriptionStates.Describe(subscription, plan, clock.GetUtcNow().UtcDateTime),
             PokBilled = pokBilled,

@@ -129,4 +129,42 @@ public class UpdateClientStudioNotificationPreferencesHandlerTests
         _db.ClientNotificationPreferences.Single(p => p.StudioId == studioB).IsEnabled.Should().BeTrue();
         _db.ClientNotificationPreferences.Single(p => p.StudioId == studioA).IsEnabled.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task Handle_ReminderEmailTypes_SavedByEmail()
+    {
+        Guid studioId = Guid.NewGuid();
+        UserHasTenantIds(studioId);
+        List<NotificationPreferenceItem> preferences =
+        [
+            new(nameof(NotificationType.AppointmentReminder), nameof(NotificationChannel.Email), false),
+            new(nameof(NotificationType.ManualReminder), nameof(NotificationChannel.Email), true),
+        ];
+
+        await CreateSut().Handle(
+            new UpdateClientStudioNotificationPreferencesCommand(studioId, preferences), default);
+
+        _db.ClientNotificationPreferences.Should().HaveCount(2);
+        _db.ClientNotificationPreferences.Single(p => p.Type == NotificationType.AppointmentReminder)
+            .IsEnabled.Should().BeFalse();
+        _db.ClientNotificationPreferences.Single(p => p.Type == NotificationType.ManualReminder)
+            .IsEnabled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ReminderTypeBySms_IsIgnored_TheReminderSmsIsNotAPreference()
+    {
+        Guid studioId = Guid.NewGuid();
+        UserHasTenantIds(studioId);
+        List<NotificationPreferenceItem> preferences =
+        [
+            new(nameof(NotificationType.AppointmentReminder), nameof(NotificationChannel.Sms), false),
+            new(nameof(NotificationType.ManualReminder), nameof(NotificationChannel.Sms), false),
+        ];
+
+        await CreateSut().Handle(
+            new UpdateClientStudioNotificationPreferencesCommand(studioId, preferences), default);
+
+        _db.ClientNotificationPreferences.Should().BeEmpty();
+    }
 }

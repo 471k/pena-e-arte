@@ -33,7 +33,7 @@ public class PokFirstMonthRefundTests
     {
         ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
         tenant.StudioId.Returns(_bed.Studio.Id);
-        CancellationQuoteResponse quote = await new GetCancellationQuoteHandler(_bed.Db, tenant, _bed.Pok, _bed.Clock, firstMonth)
+        CancellationQuoteResponse quote = await new GetCancellationQuoteHandler(_bed.Db, tenant, _bed.Pok, _bed.Clock, firstMonth, _bed.Settings)
             .Handle(new GetCancellationQuoteQuery(), default);
         _bed.Db.ChangeTracker.Clear();
         return quote;
@@ -41,7 +41,7 @@ public class PokFirstMonthRefundTests
 
     private async Task Cancel(IFirstMonthRefund firstMonth, CancellationQuoteResponse quote)
     {
-        await new CancelMySubscriptionHandler(_bed.Db, Substitute.For<IStripeBillingService>(), _user, Substitute.For<ISender>(),
+        await new CancelMySubscriptionHandler(_bed.Db, _user, Substitute.For<ISender>(),
                 _bed.Cancellation(), _bed.Clock, firstMonth, NullLogger<CancelMySubscriptionHandler>.Instance)
             .Handle(new CancelMySubscriptionCommand(_bed.Studio.Id,
                 new CancelMySubscriptionRequest(quote.BillingInterval, quote.RefundAmount, quote.MonthsUsed, quote.AmountPaid, quote.InvoiceId)), default);

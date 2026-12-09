@@ -232,9 +232,9 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
                     NullLogger<SendConsentFormSignedNotificationHandler>.Instance)
                     .Handle(new SendConsentFormSignedNotificationCommand(s.ConsentFormId), default),
                 "AppointmentReminder" => new AppointmentReminderJob(sent, db, realtime,
-                    new UnlimitedSmsAllowance(), NullLogger<AppointmentReminderJob>.Instance)
+                    new UnlimitedSmsAllowance(), appSettings, NullLogger<AppointmentReminderJob>.Instance)
                     .SendReminderAsync(s.AppointmentId, "48h"),
-                "ManualReminder" => new ManualReminderJob(sent, db, realtime, new UnlimitedSmsAllowance(), NullLogger<ManualReminderJob>.Instance)
+                "ManualReminder" => new ManualReminderJob(sent, db, realtime, new UnlimitedSmsAllowance(), appSettings, NullLogger<ManualReminderJob>.Instance)
                     .SendAsync(s.ManualReminderId),
                 "DepositHoldLost" => new DepositHoldLostNotificationJob(db, renderer, sent, prefs, realtime, appSettings,
                     NullLogger<DepositHoldLostNotificationJob>.Instance)

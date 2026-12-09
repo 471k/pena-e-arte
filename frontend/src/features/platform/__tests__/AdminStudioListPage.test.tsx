@@ -105,7 +105,7 @@ const PLANS: PlanResponse[] = [
     prioritySupport:          false,
     allowMarketingCampaigns: false,
     prices: [
-      { id: "price-1-m", interval: "Monthly", price: 29, stripePriceId: null, isActive: true },
+      { id: "price-1-m", interval: "Monthly", price: 29, isActive: true },
     ],
   },
 ];
@@ -540,7 +540,7 @@ describe("AdminStudioListPage", () => {
     await user.click(within(row).getByRole("button", { name: /cancel subscription/i }));
     const review = within(row).getByRole("region", { name: /^cancel subscription$/i });
     expect(await within(review).findByText(/cancelled immediately, not at the end of the period/i)).toBeInTheDocument();
-    expect(within(review).getByText(/no refund: only a yearly plan paid through stripe has one/i)).toBeInTheDocument();
+    expect(within(review).getByText(/no refund: only a card plan paid through pok has one/i)).toBeInTheDocument();
     // The list row offers the same review as the detail page; with nothing to refund, no refund rule is offered.
     expect(within(review).queryByRole("radio")).not.toBeInTheDocument();
 

@@ -10,7 +10,7 @@ using Pena_e_Arte.Domain.Interfaces;
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
 /// <summary>
-/// POST /api/v1/billing/subscription/pok-card (OwnerOnly, W1 S3 R12; 404 unless <c>Billing:Provider = Pok</c>). Starts a
+/// POST /api/v1/billing/subscription/pok-card (OwnerOnly, W1 S3 R12; refused unless <c>Billing:Provider = Pok</c>). Starts a
 /// card change on the caller's POK subscription and returns POK's page for the new card. Allowed while the studio pays
 /// by card through POK (Active or PastDue); otherwise 409. POK sends <c>subscription.card_updated</c> afterwards, which
 /// is logged only: the billing schedule doesn't change.
@@ -35,8 +35,7 @@ public class StartPokCardUpdateHandler(
 
     public async Task<PokCardUpdateResponse> Handle(StartPokCardUpdateCommand command, CancellationToken ct)
     {
-        if (settings.Provider != BillingProvider.Pok)
-            throw new NotFoundException("POK card update", "disabled");
+        PaidPlans.EnsureAvailable(settings);
 
         PokBilledSubscription billed = await PokBilledSubscription.LoadAsync(db, tenant.StudioId, ct);
         if (!billed.BilledOnPok)

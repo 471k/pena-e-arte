@@ -21,7 +21,7 @@ public record CreatePlanCommand(CreatePlanRequest Request) : IRequest<PlanRespon
     public Guid AuditTargetId { get; set; }
 }
 
-public class CreatePlanHandler(IAppDbContext db, IStripeBillingService stripe)
+public class CreatePlanHandler(IAppDbContext db)
     : IRequestHandler<CreatePlanCommand, PlanResponse>
 {
     public async Task<PlanResponse> Handle(CreatePlanCommand command, CancellationToken ct)
@@ -49,16 +49,10 @@ public class CreatePlanHandler(IAppDbContext db, IStripeBillingService stripe)
         {
             BillingInterval interval = Enum.Parse<BillingInterval>(pr.Interval, ignoreCase: true);
 
-            // G3 — a new plan's linked Stripe price must match its amount/interval too, or
-            // MRR would be wrong from the very first subscriber.
-            if (pr.StripePriceId is not null)
-                await ValidateStripePriceAsync(stripe, pr.StripePriceId, pr.Price, interval, ct);
-
             plan.Prices.Add(new PlanPrice
             {
                 Interval = interval,
                 Price = pr.Price,
-                StripePriceId = pr.StripePriceId,
                 IsActive = pr.IsActive,
             });
         }
@@ -68,39 +62,6 @@ public class CreatePlanHandler(IAppDbContext db, IStripeBillingService stripe)
         command.AuditTargetId = plan.Id;
 
         return Map(plan, subscriberCount: 0);
-    }
-
-    // G3 — shared with UpdatePlanHandler, which calls this directly (see architecture.md
-    // Decisions Log, "One MRR definition (2026-09-23)"). Every Stripe price in this codebase
-    // is created in MrrRules.PlatformCurrency (see StripeDemoSeeder) — no multi-currency
-    // support exists anywhere else, so this rejects any other currency outright rather than
-    // silently accepting an amount match in the wrong currency. Reads MrrRules.PlatformCurrency
-    // rather than its own copy of the literal — a second, independent "eur" constant here used
-    // to exist and could have silently drifted from MrrRules' (found 2026-09-27).
-    internal static async Task ValidateStripePriceAsync(
-        IStripeBillingService stripe, string stripePriceId, decimal price, BillingInterval interval, CancellationToken ct)
-    {
-        StripePriceInfo? info = await stripe.GetPriceAsync(stripePriceId, ct);
-        if (info is null)
-            throw new BusinessRuleViolationException($"Stripe price {stripePriceId} was not found.");
-        if (!info.Active)
-            throw new BusinessRuleViolationException($"Stripe price {stripePriceId} is not active.");
-
-        string expectedInterval = interval == BillingInterval.Monthly ? "month" : "year";
-        decimal stripeAmount = (info.UnitAmount ?? 0) / 100m;
-
-        if (!string.Equals(info.Currency, MrrRules.PlatformCurrency, StringComparison.OrdinalIgnoreCase))
-            throw new BusinessRuleViolationException(
-                $"Stripe price {stripePriceId} is billed in {info.Currency}; this platform bills in "
-                + $"{MrrRules.PlatformCurrency.ToUpperInvariant()}.");
-
-        if (stripeAmount != price || info.RecurringInterval != expectedInterval || info.IntervalCount != 1)
-        {
-            string stripeIntervalLabel = info.RecurringInterval ?? "unknown interval";
-            throw new BusinessRuleViolationException(
-                $"Stripe price {stripePriceId} is €{stripeAmount:0.00}/{stripeIntervalLabel}; "
-                + $"this plan price is €{price:0.00}.");
-        }
     }
 
     // YearlySavingAmount/YearlyMonthsFree are left null here — this Map is used only by
@@ -114,7 +75,7 @@ public class CreatePlanHandler(IAppDbContext db, IStripeBillingService stripe)
         plan.MaxStorageGb, plan.MaxLocations, plan.AllowApiAccess, plan.PrioritySupport,
         plan.AllowMarketingCampaigns,
         plan.Prices.Select(pp => new PlanPriceResponse(
-            pp.Id, pp.Interval.ToString(), pp.Price, pp.StripePriceId, pp.IsActive)).ToList(),
+            pp.Id, pp.Interval.ToString(), pp.Price, pp.IsActive)).ToList(),
         null, null, MrrRules.PlatformCurrency.ToUpperInvariant(), plan.MaxSmsPerMonth,
         plan.MaxCampaignEmailsPerMonth);
 }

@@ -203,15 +203,17 @@ public class PokActivationPathsTests
     }
 
     [Fact]
-    public async Task In_Stripe_mode_finalize_does_not_exist()
+    public async Task In_None_mode_finalize_is_refused_and_POK_is_never_asked()
     {
         SeedCheckout();
-        FinalizePokCheckoutHandler stripe = new(_db, _tenant, _pok, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), _clock,
+        FinalizePokCheckoutHandler none = new(_db, _tenant, _pok, PokTestSettings.Pok(Merchant, BillingProvider.None), _clock,
             TestPokUpgradeCompletion.Create(_db, _pok, _clock), NullLogger<FinalizePokCheckoutHandler>.Instance);
 
-        Func<Task> act = () => stripe.Handle(new FinalizePokCheckoutCommand(PokId), default);
+        Func<Task> act = () => none.Handle(new FinalizePokCheckoutCommand(PokId), default);
 
-        await act.Should().ThrowAsync<NotFoundException>();
+        await act.Should().ThrowAsync<PaidPlansUnavailableException>();
+        _pok.ReceivedCalls().Should().BeEmpty();
+        (await _db.Subscriptions.SingleAsync()).Status.Should().Be(SubscriptionStatus.Trialing);
     }
 
     // ---- webhook job ------------------------------------------------------------------------------------------------
@@ -324,16 +326,19 @@ public class PokActivationPathsTests
     }
 
     [Fact]
-    public async Task In_Stripe_mode_the_subscription_read_is_unchanged()
+    public async Task In_None_mode_the_subscription_read_says_None_in_the_same_shape()
     {
+        // The frontend reads billingProvider "None" as "paid plans can't be bought here"; the rest of the shape is the
+        // POK one (currency, state), so the Billing page renders the same way in both modes.
         SeedCheckout();
-        GetSubscriptionHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), _clock);
+        GetSubscriptionHandler sut = new(_db, _tenant, PokTestSettings.Pok(null, BillingProvider.None), _clock);
 
         SubscriptionResponse result = await sut.Handle(new GetSubscriptionQuery(), default);
 
-        result.BillingProvider.Should().Be("Stripe");
-        result.PokCurrency.Should().BeNull();
-        result.PokSubscriptionState.Should().BeNull();
+        result.BillingProvider.Should().Be("None");
+        result.PokCurrency.Should().Be("ALL");
+        result.PokSubscriptionState.Should().Be("pending");
+        result.StripeSubscriptionId.Should().BeNull();
     }
 
     [Fact]
@@ -382,16 +387,23 @@ public class PokActivationPathsTests
     }
 
     [Fact]
-    public async Task In_Stripe_mode_the_plans_read_has_no_POK_prices()
+    public async Task In_None_mode_the_plans_read_lists_the_catalogues_list_prices_and_never_an_offer()
     {
+        // The stored row for this tier (22 EUR on a merchant) is not read: None has no merchant. An open offer is
+        // not shown either: an offer is shown only where checkout charges it.
         SeedCheckout();
         _db.Plans.Add(new Plan { Id = PokPlanCatalog.SoloPlanId, Name = "Solo", YearlyDiscountPercent = 0, Prices = { new PlanPrice { Interval = BillingInterval.Monthly, Price = 20m } } });
+        PokSubscriptionPlan allOffer = PlanRow(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "ALL", 400m, "pokplan-all-offer-none");
+        allOffer.IsLaunchOffer = true;
+        _db.PokSubscriptionPlans.Add(allOffer);
         await _db.SaveChangesAsync();
-        GetOwnerPlansHandler sut = new(_db, _tenant, PokTestSettings.Pok(Merchant, BillingProvider.Stripe), LaunchOfferTestData.Off,
-            _clock, NullLogger<GetOwnerPlansHandler>.Instance);
+        GetOwnerPlansHandler sut = new(_db, _tenant, PokTestSettings.Pok(null, BillingProvider.None),
+            LaunchOfferTestData.EndingAt(UtcNow.AddDays(3)), _clock, NullLogger<GetOwnerPlansHandler>.Instance);
 
         List<OwnerPlanResponse> plans = await sut.Handle(new GetOwnerPlansQuery(), default);
 
-        plans.Single().PokPrices.Should().BeNull();
+        plans.Single().PokPrices.Should().Equal(
+            new OwnerPokPriceResponse("Monthly", 2000m, "ALL"), new OwnerPokPriceResponse("Yearly", 20000m, "ALL"));
+        plans.Single().PokOffer.Should().BeNull();
     }
 }

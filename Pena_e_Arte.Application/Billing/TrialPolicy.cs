@@ -15,7 +15,9 @@ public static class TrialPolicy
     /// days). The referrer's own reward is a separate decision and is not part of this.</summary>
     public const int ReferralBonusDays = 30;
 
-    /// <summary>Days of grace after the trial ends before the studio moves on (read-only on Stripe, Free on POK).</summary>
+    /// <summary>Days between the trial end and the stored <c>GracePeriodEnd</c>. W9 (9 Dec 2026): a trial that ends
+    /// moves to Free at once, so no studio spends these days read-only any more; the date is still stored at
+    /// registration and on a trial extension, and still ends a row that was already in GracePeriod.</summary>
     public const int GraceDays = 7;
 
     /// <summary>SMS a trialing studio (a subscription with no plan yet) may send per calendar month, counted like a

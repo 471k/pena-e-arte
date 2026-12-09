@@ -1,15 +1,21 @@
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Infrastructure.Services.Pok;
 
-/// <summary>Config section <c>Billing</c> (W1 S2). <c>Provider</c> = <c>Stripe</c> (default) or <c>Pok</c>.</summary>
+/// <summary>
+/// Config section <c>Billing</c>. <c>Provider</c> = <c>Pok</c> or <c>None</c> (W9, 9 Dec 2026: Stripe billing removed).
+/// There is no default outside Development: an environment must say which one it is
+/// (<see cref="BillingProviderStartupCheck"/>). In Development a missing value reads as <c>None</c>.
+/// </summary>
 public class BillingOptions
 {
     public const string Section = "Billing";
 
-    public string Provider { get; init; } = nameof(BillingProvider.Stripe);
+    /// <summary>Empty = not set.</summary>
+    public string Provider { get; init; } = string.Empty;
 }
 
 /// <summary>
@@ -23,13 +29,14 @@ public sealed class BillingProviderSettings(
     IOptions<BillingOptions> billing,
     IOptions<PokSubscriptionOptions> pokSubscriptions,
     IOptions<PokOptions> pok,
-    IAppSettings app) : IBillingProviderSettings
+    IAppSettings app,
+    IHostEnvironment environment) : IBillingProviderSettings
 {
     public const string WebhookPath = "/api/v1/webhooks/pok/subscriptions";
     public const string ReturnPath = "/billing/pok-return";
 
-    public BillingProvider Provider => ParseProvider(billing.Value.Provider)
-        ?? throw new InvalidOperationException("Billing:Provider must be Stripe or Pok.");
+    public BillingProvider Provider => Resolve(billing.Value.Provider, environment.IsDevelopment())
+        ?? throw new InvalidOperationException(BillingProviderStartupCheck.Refusal(billing.Value.Provider));
 
     public string? ActiveMerchantId =>
         string.IsNullOrWhiteSpace(pokSubscriptions.Value.ActiveMerchantId) ? null : pokSubscriptions.Value.ActiveMerchantId.Trim();
@@ -42,7 +49,16 @@ public sealed class BillingProviderSettings(
 
     public string FailRedirectUrl => Explicit(pokSubscriptions.Value.FailRedirectUrl) ?? Join(AppBaseUrl(), ReturnPath + "?failed=1");
 
-    /// <summary>Case-insensitive; null for anything else (empty included, which is not the same as the default).</summary>
+    /// <summary>
+    /// The provider a configured value means. A missing or blank value is <see cref="BillingProvider.None"/> in
+    /// Development only; anywhere else it is null (not valid), and so is any other text ("Stripe" included).
+    /// </summary>
+    public static BillingProvider? Resolve(string? value, bool isDevelopment) =>
+        string.IsNullOrWhiteSpace(value)
+            ? (isDevelopment ? BillingProvider.None : null)
+            : ParseProvider(value);
+
+    /// <summary>Case-insensitive; null for anything that is not one of the two names (empty and numbers included).</summary>
     public static BillingProvider? ParseProvider(string? value) =>
         Enum.TryParse(value?.Trim(), ignoreCase: true, out BillingProvider parsed) && Enum.IsDefined(parsed) && !int.TryParse(value, out _)
             ? parsed

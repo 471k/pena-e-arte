@@ -24,7 +24,7 @@ function plan(name: string, state: PokPlanStatusResponse["state"], isFounding = 
 
 // W2: 12 catalogue plans (1 provisioned, 11 missing).
 const OVERVIEW: PokPlansOverviewResponse = {
-  billingProvider: "Stripe",
+  billingProvider: "Pok",
   merchantPrefix: "abcd1234…",
   isConfigured: true,
   plans: [plan("TattooOS Solo (monthly)", "Provisioned"), ...Array.from({ length: 11 }, (_, i) => plan(`Plan ${i}`, "Missing"))],
@@ -165,10 +165,12 @@ describe("PokPlansPanel", () => {
 
   it("says when no POK business is set up", async () => {
     server.use(http.get("http://localhost/api/v1/platform/pok/plans", () =>
-      HttpResponse.json({ billingProvider: "Stripe", merchantPrefix: null, isConfigured: false, plans: [] })));
+      HttpResponse.json({ billingProvider: "None", merchantPrefix: null, isConfigured: false, plans: [] })));
     renderPanel();
 
     expect(await screen.findByText(/no POK business is set up/i)).toBeInTheDocument();
+    // W9: the panel names the mode this environment runs in; "None" is the only other one.
+    expect(screen.getByText("none: paid plans can't be bought here")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /provision/i })).not.toBeInTheDocument();
   });
 });

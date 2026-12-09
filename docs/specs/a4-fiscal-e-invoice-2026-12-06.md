@@ -2,6 +2,9 @@
 
 **Status:** spec only. Not built. **Blocked on:** Legal and Finance (board row A4).
 **Written:** 6 December 2026, everything-buildable run, Phase 14.
+**Re-read:** 9 December 2026, against main after W1 step 4 (production studios billed through POK since
+8 December 2026, 22:42 Tirana) and W9 (Stripe removed from subscription billing, #597). "What exists today" is
+updated; the proposal and the open questions are unchanged.
 
 ## What
 
@@ -29,10 +32,26 @@ Until both are answered, building either route risks throwing the work away.
 ## What exists today
 
 - `Studio.Nipt` (optional, unique): the buyer's tax number is already collected.
-- `SubscriptionInvoicePayment`: one row per paid Stripe invoice or succeeded POK charge, with `AmountPaid`,
-  `DiscountAmount`, `Currency`, `PaidAt`, `PeriodStart`. This is the record an invoice is issued for.
+- `SubscriptionInvoicePayment`: one row per succeeded POK charge, written by `PokChargeRecorder` from POK's
+  webhook, with `AmountPaid`, `Currency`, `PaidAt`, `PeriodStart` and the POK charge id. This is the record an
+  invoice is issued for. Since W9 nothing writes a row for a Stripe invoice any more, and no production studio was
+  ever billed through Stripe, so there are no Stripe rows to invoice. `DiscountAmount` is always 0 for a POK charge
+  (POK has no coupons): the launch offer is a separate, cheaper POK plan, so the offer price is simply the amount
+  paid.
 - POK charges studios in ALL or EUR depending on the studio's currency. An invoice "in lek" for a EUR charge needs
-  an exchange rate and a rule for which day's rate applies (see open questions).
+  an exchange rate and a rule for which day's rate applies (see open questions). The app already stores the Bank of
+  Albania EUR/ALL rate (`ExchangeRate` rows, fetched by `ExchangeRateFetchJob`, read through
+  `IExchangeRateProvider`); deposit emails and the admin MRR card use it today.
+- Money going back to a studio is recorded as `SubscriptionRefund` rows (paid by bank transfer: unused days after
+  an upgrade, a yearly plan cancelled early). A corrective invoice (`CorrectsInvoiceId` below) would be issued for
+  each.
+- The card page a studio pays on is POK's, and it shows the business name of the sole trader that operates
+  TattooOS today (Help tells owners so). That is the seller a studio sees at payment, which matters for open
+  question 2 (issuing entity).
+- Dormant since 9 December 2026 (#596, switches off): a saved-card charge at the end of a period for a scheduled
+  downgrade, and the step-up of launch-offer subscribers to the standard price. When switched on, their charges
+  arrive through the same POK webhook and write the same `SubscriptionInvoicePayment` rows, so nothing extra is
+  needed here.
 - One email template already takes a NIPT parameter (`IEmailRenderer`); none renders an invoice.
 - No invoice document, no numbering and no fiscal data are stored anywhere.
 

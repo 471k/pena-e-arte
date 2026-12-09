@@ -187,7 +187,7 @@ describe("SuspensionBanner", () => {
     expect(screen.queryByTestId("pok-past-due-banner")).not.toBeInTheDocument();
   });
 
-  it("a Stripe past-due studio that the API blocks still gets the suspension banner, not the POK warning", () => {
+  it("a past-due studio not billed through POK, which the API blocks, still gets the suspension banner, not the POK warning", () => {
     renderBanner({ studio: { ...PAST_DUE_STUDIO, isActive: true, pastDueKeepsAccess: false } }, true);
     expect(screen.queryByTestId("pok-past-due-banner")).not.toBeInTheDocument();
     expect(screen.getByText(/overdue/i)).toBeInTheDocument();

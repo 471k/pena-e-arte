@@ -16,9 +16,8 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// stored TrialExpiresAt is still ahead and at most WarningLead + WindowTolerance away; otherwise it logs why and
 /// sends nothing (no email, no NotificationLog, no bell). The date in the email is the subscription's, which is
 /// the one access reads (TenantMiddleware).
-/// <para>What the email says happens at the end follows the billing switch, like <see cref="TrialExpiryJob"/> itself:
-/// with <c>Billing:Provider = Pok</c> the studio moves to the Free plan (W1 S3), otherwise it goes read-only for the
-/// grace period. The subject is the same in both modes.</para>
+/// <para>The email says what <see cref="TrialExpiryJob"/> does at the end: the studio moves to the Free plan (W1 S3).
+/// W9 (9 Dec 2026): the read-only grace period sentence went with Stripe.</para>
 /// </summary>
 public class TrialExpiryWarningJob(
     INotificationService notifications,
@@ -59,8 +58,7 @@ public class TrialExpiryWarningJob(
         string? yearlySavingParagraph = await BuildYearlySavingParagraphAsync(ct);
 
         string subject = "Your TattooOS trial expires in 48 hours";
-        bool endsOnFree = billing.Provider == BillingProvider.Pok;
-        string emailBody = BuildEmailBody(studio, trialEnd, yearlySavingParagraph, endsOnFree);
+        string emailBody = BuildEmailBody(studio, trialEnd, yearlySavingParagraph);
 
         bool success = false;
         try
@@ -110,12 +108,20 @@ public class TrialExpiryWarningJob(
         log.Subject, log.Body, log.SentAt, log.IsSuccess, log.CreatedAt);
 
     // D7 — computed from real prices, never Plan.YearlyDiscountPercent. Only a tier whose
-    // Yearly price is genuinely purchasable (active, linked to a real Stripe price, and
-    // Monthly > 0) counts — an unlinked Yearly row (Starter/Growth until Batch 3 links
-    // them) must not be advertised here.
+    // Yearly price is genuinely purchasable counts: active, Monthly > 0, and (W9) a yearly POK plan
+    // on sale for it on the active merchant, which is what checkout sells. A Yearly row nobody
+    // can buy must not be advertised here; with no merchant (Billing:Provider = None) none is.
     private async Task<string?> BuildYearlySavingParagraphAsync(CancellationToken ct)
     {
         List<Plan> plans = await db.Plans.Include(p => p.Prices).ToListAsync(ct);
+        // PokSubscriptionPlan is platform catalogue (no tenant filter). Launch-offer and founding rows don't count.
+        HashSet<Guid> soldYearly = billing.Provider != BillingProvider.Pok || billing.ActiveMerchantId is not { } merchant
+            ? []
+            : (await db.PokSubscriptionPlans.AsNoTracking()
+                .Where(p => p.PokMerchantId == merchant && p.IsActive && !p.IsFounding && !p.IsLaunchOffer
+                    && p.BillingInterval == BillingInterval.Yearly)
+                .Select(p => p.PlanId)
+                .ToListAsync(ct)).ToHashSet();
 
         List<Plan> paidTiers = plans
             .Where(p => p.Prices.Any(pp =>
@@ -129,8 +135,8 @@ public class TrialExpiryWarningJob(
             PlanPrice monthly = p.Prices.First(pp =>
                 pp.Interval == BillingInterval.Monthly && pp.IsActive && pp.Price > 0);
             PlanPrice? yearly = p.Prices.FirstOrDefault(pp =>
-                pp.Interval == BillingInterval.Yearly && pp.IsActive && pp.StripePriceId != null);
-            if (yearly is null) continue;
+                pp.Interval == BillingInterval.Yearly && pp.IsActive);
+            if (yearly is null || !soldYearly.Contains(p.Id)) continue;
 
             decimal? monthsFree = YearlySavingCalculator.MonthsFree(monthly.Price, yearly.Price);
             if (monthsFree is decimal mf)
@@ -163,18 +169,13 @@ public class TrialExpiryWarningJob(
         return $"<p>Yearly billing is available on {tierNames} — {savingText}.</p>";
     }
 
-    /// <summary>Pok mode: a lapsed trial moves to Free at once, nothing is billed (TrialExpiryJob).</summary>
+    /// <summary>A lapsed trial moves to Free at once, nothing is billed (TrialExpiryJob).</summary>
     internal const string EndsOnFreeParagraph =
         "When your trial ends, your studio moves to the Free plan. Nothing is billed and your data stays. "
         + "The Free plan has lower limits, so choose a plan now to keep everything you use today.";
 
-    /// <summary>Stripe mode: a lapsed trial is read-only for TrialPolicy.GraceDays, then needs a plan.</summary>
-    internal const string GraceParagraph =
-        "After your trial ends you'll have a 7-day read-only grace period before your account "
-        + "is suspended. Subscribe now to keep full access and avoid any interruption.";
-
     private static string BuildEmailBody(
-        Studio studio, DateTime trialEnd, string? yearlySavingParagraph, bool endsOnFree) =>
+        Studio studio, DateTime trialEnd, string? yearlySavingParagraph) =>
         $"""
         <!DOCTYPE html>
         <html>
@@ -183,7 +184,7 @@ public class TrialExpiryWarningJob(
           <p>Hi {studio.Name} team,</p>
           <p>Your free trial of <strong>TattooOS</strong> expires on
              <strong>{trialEnd:dddd, dd MMMM yyyy 'at' HH:mm} UTC</strong>.</p>
-          <p>{(endsOnFree ? EndsOnFreeParagraph : GraceParagraph)}</p>
+          <p>{EndsOnFreeParagraph}</p>
           <p style="margin:2em 0">
             <a href="https://app.tattooos.co/billing"
                style="background:#1a1a1a;color:#fff;padding:12px 24px;text-decoration:none;border-radius:4px">

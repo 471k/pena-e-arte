@@ -43,7 +43,7 @@ public class GetClientStudioNotificationPreferencesHandlerTests
         ClientNotificationPreferencesResponse result = await CreateSut().Handle(
             new GetClientStudioNotificationPreferencesQuery(studioId), default);
 
-        result.Preferences.Should().HaveCount(10); // 5 client-facing types x 2 channels
+        result.Preferences.Should().HaveCount(12); // 5 client-facing types x 2 channels + 2 reminder emails (Email only)
         result.Preferences.Should().OnlyContain(p => p.IsEnabled);
     }
 
@@ -63,7 +63,49 @@ public class GetClientStudioNotificationPreferencesHandlerTests
             nameof(NotificationType.AppointmentCancelled),
             nameof(NotificationType.DepositCaptured),
             nameof(NotificationType.PaymentRefunded),
+            nameof(NotificationType.AppointmentReminder),
+            nameof(NotificationType.ManualReminder),
         ]);
+    }
+
+    [Fact]
+    public async Task Handle_ReminderEmailTypes_AreEmailOnly_AndDefaultToOn()
+    {
+        Guid studioId = Guid.NewGuid();
+        UserHasTenantIds(studioId);
+
+        ClientNotificationPreferencesResponse result = await CreateSut().Handle(
+            new GetClientStudioNotificationPreferencesQuery(studioId), default);
+
+        foreach (string type in new[] { nameof(NotificationType.AppointmentReminder), nameof(NotificationType.ManualReminder) })
+        {
+            List<NotificationPreferenceItem> items = result.Preferences.Where(p => p.Type == type).ToList();
+            items.Should().ContainSingle();
+            items[0].Channel.Should().Be(nameof(NotificationChannel.Email));
+            items[0].IsEnabled.Should().BeTrue();
+        }
+    }
+
+    [Fact]
+    public async Task Handle_ReminderEmailTurnedOff_ReflectsSavedValue_OtherReminderStaysOn()
+    {
+        Guid studioId = Guid.NewGuid();
+        UserHasTenantIds(studioId);
+        _db.ClientNotificationPreferences.Add(new ClientNotificationPreference
+        {
+            UserId = _currentUser.UserId,
+            StudioId = studioId,
+            Type = NotificationType.AppointmentReminder,
+            Channel = NotificationChannel.Email,
+            IsEnabled = false,
+        });
+        await _db.SaveChangesAsync();
+
+        ClientNotificationPreferencesResponse result = await CreateSut().Handle(
+            new GetClientStudioNotificationPreferencesQuery(studioId), default);
+
+        result.Preferences.Single(p => p.Type == nameof(NotificationType.AppointmentReminder)).IsEnabled.Should().BeFalse();
+        result.Preferences.Single(p => p.Type == nameof(NotificationType.ManualReminder)).IsEnabled.Should().BeTrue();
     }
 
     [Fact]

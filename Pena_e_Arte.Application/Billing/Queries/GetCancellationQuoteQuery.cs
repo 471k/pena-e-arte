@@ -13,12 +13,13 @@ namespace Pena_e_Arte.Application.Billing.Queries;
 
 /// <summary>The quote an owner sees before confirming a cancellation — computed with the exact
 /// same YearlyRefundCalculator that the cancel commands use, so the number shown is always the
-/// number actually refunded. Monthly and cash-billed subscriptions report a zero-refund quote
+/// number actually refunded. Monthly POK plans and cash-billed subscriptions report a zero-refund quote
 /// (their cancellation policy is "no refund" by design, not an edge case of the formula).</summary>
 public record GetCancellationQuoteQuery : IRequest<CancellationQuoteResponse>;
 
 public class GetCancellationQuoteHandler(
-    IAppDbContext db, ICurrentTenant tenant, IPokSubscriptionClient pok, TimeProvider clock, IFirstMonthRefund firstMonth)
+    IAppDbContext db, ICurrentTenant tenant, IPokSubscriptionClient pok, TimeProvider clock, IFirstMonthRefund firstMonth,
+    IBillingProviderSettings billing)
     : IRequestHandler<GetCancellationQuoteQuery, CancellationQuoteResponse>
 {
     public async Task<CancellationQuoteResponse> Handle(GetCancellationQuoteQuery query, CancellationToken ct)
@@ -52,10 +53,9 @@ public class GetCancellationQuoteHandler(
             ?? throw new NotFoundException(nameof(Subscription), tenant.StudioId);
 
         // Built by CancellationQuotes, the same builder the cancel command uses to check that the
-        // quote it is about to honour is still this one (E05b-2). Monthly (card-billed) and
-        // cash-billed subscriptions report a zero-refund quote: A3, no refund formula.
-        SubscriptionInvoicePayment? invoice = await CancellationQuotes.LatestInvoiceAsync(db, subscription, ct);
-        return CancellationQuotes.Build(subscription, invoice, DateTime.UtcNow).Response;
+        // quote it is about to honour is still this one (E05b-2). A plan not billed through POK (cash, transfer,
+        // Free) reports a zero-refund quote: there is no refund formula for it.
+        return CancellationQuotes.Build(subscription, DateTime.UtcNow).Response;
     }
 
     /// <summary>The stored period end, which every renewal moves forward. If it has already passed (a renewal that is
@@ -64,7 +64,8 @@ public class GetCancellationQuoteHandler(
     private async Task<DateTime> PokAccessEndAsync(PokBilledSubscription billed, CancellationToken ct)
     {
         DateTime stored = billed.Subscription.CurrentPeriodEnd;
-        if (stored > clock.GetUtcNow().UtcDateTime)
+        // W9: with Billing:Provider = None, POK is never read; the stored date stands.
+        if (stored > clock.GetUtcNow().UtcDateTime || billing.Provider != BillingProvider.Pok)
             return stored;
         try
         {
