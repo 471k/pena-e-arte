@@ -8,6 +8,10 @@ import userEvent from "@testing-library/user-event";
 import authReducer from "@/features/auth/authSlice";
 import { PricingPage } from "@/features/public/components/PricingPage";
 import type { PublicPlanResponse } from "@/features/public/publicApi";
+import { CANCEL_EXPORT_HELP_HREF } from "@/features/public/pricingCopy";
+import { HELP_ARTICLES } from "@/features/help/helpContent";
+// `?raw` (declared by vite/client): the served manual's text, as src/features/help/__tests__/planNamesInDocs.test.ts reads it.
+import userManualHtml from "../../../../public/user-manual/index.html?raw";
 
 // The pricing page redesign (LP2, 2026-12-04). Fixture plans only: the page types no plan name, price or limit
 // (the one exception, the A2 chip's plan name, is asserted below).
@@ -791,5 +795,89 @@ describe("PricingPage: the trial's outcome follows the billing provider (trialEn
 
   it("none of the four outcome strings (P16 and P23 point 2, both modes) says card or charge", () => {
     for (const text of [POK_LINE, STRIPE_LINE, POK_POINT, STRIPE_POINT]) expect(text).not.toMatch(/card|charg/i);
+  });
+});
+
+// D29 step 1 (8 Dec): "No contract. Cancel in the app any time. Export your clients, appointments and payments."
+// under the plans, only while the API says so (showCancelExportLine, server setting Pricing:ShowCancelExportLine).
+describe("PricingPage: the cancel-and-export line follows the server setting (D29 step 1)", () => {
+  beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
+  afterEach(cleanup);
+
+  const LINE = "No contract. Cancel in the app any time. Export your clients, appointments and payments.";
+  const LINK = /Export your clients, appointments and payments/;
+  const ON_PLANS: PublicPlanResponse[] = POK_PLANS.map((p) => ({ ...p, showCancelExportLine: true }));
+  const OFF_PLANS: PublicPlanResponse[] = POK_PLANS.map((p) => ({ ...p, showCancelExportLine: false }));
+  const line = () => screen.queryByTestId("pricing-cancel-export-line");
+
+  it("setting off (false on every plan): the line is absent", () => {
+    loaded(OFF_PLANS);
+    renderPage();
+    expect(line()).not.toBeInTheDocument();
+    expect(screen.queryByText(/No contract/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: LINK })).not.toBeInTheDocument();
+  });
+
+  it("field absent (an API from before this change): the line is absent, the safe default", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(line()).not.toBeInTheDocument();
+  });
+
+  it("setting on: the line reads as one sentence run, naming the three exports and never 'your data'", () => {
+    loaded(ON_PLANS);
+    renderPage();
+    const shown = line();
+    expect(shown).toBeInTheDocument();
+    // The visible text, without the screen-reader-only "(opens in a new tab)".
+    const visible = shown!.cloneNode(true) as HTMLElement;
+    visible.querySelectorAll(".sr-only").forEach((n) => n.remove());
+    expect(visible.textContent).toBe(LINE);
+    expect(shown!.textContent).not.toMatch(/your data/i);
+  });
+
+  it("setting on: the export sentence links to the manual's section, in a new tab, and says so to screen readers", () => {
+    loaded(ON_PLANS);
+    renderPage();
+    const link = within(line()!).getByRole("link");
+    // jsdom's name computation drops the space that starts the screen-reader-only part; a browser keeps it
+    // (e2e/accessibility.spec.ts checks the name there), so the text is asserted and the name is matched loosely.
+    expect(link.textContent).toBe("Export your clients, appointments and payments (opens in a new tab)");
+    expect(link).toHaveAccessibleName(/^Export your clients, appointments and payments\s*\(opens in a new tab\)$/);
+    expect(link).toHaveAttribute("href", "/user-manual/index.html#owner-data-export");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("setting on: the line sits under the plan cards and above the small print", () => {
+    loaded(ON_PLANS);
+    renderPage();
+    const lastCard = card("Studio Plus");
+    const smallPrint = within(screen.getByRole("main")).getByRole("link", { name: "Studio Terms" });
+    expect(lastCard.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line()!.compareDocumentPosition(smallPrint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is not shown while plans load, when the request fails, or with no plans", () => {
+    for (const state of [
+      { data: undefined, isLoading: true, isError: false },
+      { data: undefined, isLoading: false, isError: true },
+      { data: [] as PublicPlanResponse[], isLoading: false, isError: false },
+    ]) {
+      mockUseGetPublicPlansQuery.mockReturnValue(state);
+      renderPage();
+      expect(line()).not.toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it("the link's target exists: the manual has the section, and in-app Help has the same article", () => {
+    const [path, hash] = CANCEL_EXPORT_HELP_HREF.split("#");
+    expect(path).toBe("/user-manual/index.html");
+    expect(userManualHtml).toContain(`<section id="${hash}" data-role="owner">`);
+    expect(userManualHtml).toContain(`<a href="#${hash}" data-nav-link>Take your data with you</a>`);
+    const article = HELP_ARTICLES.find((a) => a.id === hash);
+    expect(article?.title).toBe("Take your data with you");
+    expect(article?.roles).toEqual(["owner"]);
   });
 });

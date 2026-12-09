@@ -1,7 +1,9 @@
 # D29. "No contract, cancel in the app, export your data" on the pricing page
 
-**Status:** spec only. Not built. **Blocked on:** W1 step 4 (production billing on POK). Phi's decision D29
-(2 December): the line goes on `/pricing` **once cancelling in the app works on POK**.
+**Status:** **step 1 built on 8 December 2026** (the line on `/pricing` behind `Pricing:ShowCancelExportLine`, the
+Help article and the manual section; see `docs/claude/architecture.md`, "D29 step 1"). **Step 2 is not built**: every
+part of it waits on an open question below. Phi's decision D29 (2 December): the line goes on `/pricing` **once
+cancelling in the app works on POK** (verified on POK staging on 8 December).
 **Written:** 7 December 2026, everything-buildable run, Phase 14. Also answers Finance's question E23.
 
 ## What

@@ -1908,6 +1908,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Cancel plan\" in the message to confirm, or \"Keep my plan\" (\"Don't cancel\" for a plan paid by card through POK) to back out.",
     ],
     tips: [
+      "Before you cancel, you can download your clients, appointments and payments as CSV files. \"Take your data with you\" says where each export is and what it leaves out.",
       "\"Cancel plan\" in the message only becomes available once that's been worked out. If it can't be (for example you're offline), the message says so and offers \"Try again\"; your plan stays as it is.",
       "What you confirm is exactly what happens. If the amount changes while the message is open (for example a new month of your yearly plan starts), nothing is cancelled: the message shows the new amount and you confirm again if you still want to.",
       "Paying by card through POK? The price on your plan card is what you're actually charged: if you subscribed during a launch offer, that's the offer price, not the list price.",
@@ -1923,7 +1924,33 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the Plan usage card and your dashboard show how many requests came in this month with an Upgrade link, and you get one email about it that month.",
       "\"Card payment not confirmed yet\" means a card payment on POK's secure page was started but your plan isn't active yet. If you paid, it activates within a minute or two: refresh the page. If you didn't finish paying, click \"Back to plans\" and choose the same plan: it reopens the same payment page for 30 minutes.",
     ],
-    relatedArticleIds: ["owner-subscribe", "owner-past-due", "owner-developer-api", "owner-developer-webhooks"],
+    relatedArticleIds: ["owner-subscribe", "owner-past-due", "owner-data-export", "owner-developer-api", "owner-developer-webhooks"],
+  },
+  {
+    id: "owner-data-export",
+    roles: [Owner],
+    title: "Take your data with you",
+    keywords: ["export", "export csv", "download my data", "take my data", "data portability", "leave", "leaving", "switch", "move to another system", "backup", "copy of my data", "cancel", "csv", "spreadsheet"],
+    summary: "Download your studio's clients, appointments and payments as CSV files, which open in any spreadsheet. There are three exports today. This page says where each one is, what is in it, and what you can't download yet.",
+    steps: [
+      "Clients: go to Clients and click \"Export CSV\". The file lists every client, archived ones included: first name, last name, email, phone, assigned artist, the date they were added, and whether they agreed to marketing.",
+      "Appointments: go to Schedule and click \"Export CSV\". The file lists every appointment of every artist, whichever week is on screen: start, end, length in minutes, artist, client, status, deposit status, deposit amount, currency, and the cancellation reason if there is one.",
+      "Payments: go to Payments, set the dates, search or status if you want only part, and click \"Export CSV\". Or go to Reports and click \"Export CSV\" for all of them. The file has one row per paid or refunded payment: when it was paid, client, artist, appointment date, amount, retained amount (the amount less refunds), currency, status, method and provider.",
+      "Each file downloads to your device. Dates and times in the files are in your studio's time zone.",
+    ],
+    tips: [
+      "Only the studio owner has these buttons. Artists don't.",
+      "The payments file holds only paid and refunded payments. Payments that are pending or failed are not in it.",
+      "Cancelling your plan? Download the three files first.",
+      "A client's own \"Export my data\" is a different thing: it gives that client their own records, not your studio's.",
+    ],
+    warnings: [
+      "Not in the clients file: the client profile (date of birth, medical notes, allergies, body map), and which clients are archived.",
+      "Not in the appointments file: the service and the notes. Not in the payments file: the session split.",
+      "Signed consent forms and intake answers can be opened one at a time. There is no download of all of them.",
+      "There is no download yet for designs, reference images and portfolio images, tattoo records, reviews, messages, gift cards and packages, or your services and prices.",
+    ],
+    relatedArticleIds: ["owner-clients-list", "owner-schedule", "owner-payments", "owner-reports", "owner-billing"],
   },
   {
     id: "owner-past-due",
@@ -2662,6 +2689,13 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: "What happens to my appointments, clients, and payments if I join another studio?",
     answer: "Nothing is deleted or moved. Your solo studio is closed and you lose owner access to it, but all its historical data stays exactly where it is. You start fresh as an artist at the new studio.",
     relatedArticleIds: ["owner-accept-join-invite"],
+  },
+  {
+    id: "faq-leave-keep-data",
+    roles: [Owner],
+    question: "Can I leave and keep my data?",
+    answer: "Yes, for your clients, appointments and payments. As the owner you can download each as a CSV file: Clients and Schedule each have an \"Export CSV\" button, and so do Payments and Reports. Download them before you cancel your plan. Some records can't be downloaded in one go yet: client profiles (date of birth, medical notes, allergies, body map), signed consent forms and intake answers, images, and messages. \"Take your data with you\" has the full list.",
+    relatedArticleIds: ["owner-data-export", "owner-billing"],
   },
   {
     id: "faq-trial-length",

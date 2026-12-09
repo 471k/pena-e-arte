@@ -21,6 +21,8 @@ namespace Pena_e_Arte.Application.Public.Queries;
 /// switch that sends a lapsed trial to Free (R14); on Stripe it lapses into the grace period instead.
 /// <see cref="PublicPlanResponse.Offer"/> (W1 S5a, contracts §2) is set only in POK mode, while the launch offer is open,
 /// on a tier with an active lek offer plan: the price checkout would charge. <c>Prices</c> stay the standard plans.
+/// <see cref="PublicPlanResponse.ShowCancelExportLine"/> (D29 step 1) is the <c>Pricing:ShowCancelExportLine</c> setting,
+/// the same on every plan in both billing modes: off unless an environment switches it on.
 /// </summary>
 public record GetPublicPlansQuery : IRequest<List<PublicPlanResponse>>;
 
@@ -28,6 +30,7 @@ public class GetPublicPlansHandler(
     IAppDbContext db,
     IBillingProviderSettings billing,
     ILaunchOffer launchOffer,
+    IPricingPageSettings pricingPage,
     TimeProvider clock,
     ILogger<GetPublicPlansHandler> logger)
     : IRequestHandler<GetPublicPlansQuery, List<PublicPlanResponse>>
@@ -56,9 +59,12 @@ public class GetPublicPlansHandler(
 
         // Ordered in memory (cheapest tier first, name as the tie-break) so the order is
         // deterministic regardless of the database provider's collation.
+        // D29 step 1: one page-level switch, read once and stamped on every plan.
+        bool showCancelExportLine = pricingPage.ShowCancelExportLine;
         return responses
             .OrderBy(p => p.Prices.Min(pp => pp.Price))
             .ThenBy(p => p.Name, StringComparer.Ordinal)
+            .Select(p => p with { ShowCancelExportLine = showCancelExportLine })
             .ToList();
     }
 

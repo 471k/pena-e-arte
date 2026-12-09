@@ -41,6 +41,10 @@ data:
   # counted, never changed. Access already follows those dates (TenantMiddleware): this only brings Status in line,
   # at most an hour late. To put it back: set "ReportOnly", or remove this line (no value = report-only).
   SubscriptionLifecycleSweep__Mode: "Apply"
+  # Pricing page (D29 step 1): show "No contract. Cancel in the app any time. Export your clients, appointments and
+  # payments." under the plans on /pricing. On because cancelling in the app works on POK, verified 8 Dec 2026.
+  # To hide the line: set "false" or remove this line (no value = off).
+  Pricing__ShowCancelExportLine: "true"
   # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.
   # Sized with staging's value and the Hangfire cap in code (DatabasePoolCaps) so every pod on the shared DO cluster,
   # deploy surge pods included, stays 13 under max_connections 151 (docs/claude/architecture.md, "Every connection
