@@ -38,9 +38,9 @@ public static class PokSubscriptionStates
     }
 
     /// <summary>"Pok", "Cash" or null (nothing billed: Free, a trial, ended), for the admin.
-    /// <para>W9 (9 Dec 2026): "Stripe" is no longer an answer. A stored
-    /// <see cref="Subscription.StripeSubscriptionId"/> is ignored: nothing bills through Stripe, so a paid row that
-    /// still carries one (never in production) reads as "Cash", which is how cancel and the period-end move treat it.</para></summary>
+    /// <para>W9 (9 Dec 2026): "Stripe" is no longer an answer: nothing bills through Stripe, so a paid row without a
+    /// POK plan reads as "Cash", which is how cancel and the period-end move treat it. The Stripe subscription id is
+    /// out of the model since W9-COL.</para></summary>
     public static string? BilledBy(Subscription subscription, PokSubscriptionPlan? plan)
     {
         if (subscription.Status is not (SubscriptionStatus.Active or SubscriptionStatus.PastDue))

@@ -189,7 +189,6 @@ public class PokCancelTests
         refund.Amount.Should().Be(154m);
         refund.Rule.Should().Be(RefundRule.YearlyFormula);
         refund.SubscriptionInvoicePaymentId.Should().Be(charge.Id);
-        refund.StripeInvoiceId.Should().BeEmpty();
         refund.MonthsUsed.Should().Be(3);
         refund.MonthlyReferencePrice.Should().Be(22m);
         await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail, "Your refund of 154.00 EUR",

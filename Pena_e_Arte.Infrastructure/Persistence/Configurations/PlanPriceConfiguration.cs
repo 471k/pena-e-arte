@@ -14,7 +14,6 @@ public class PlanPriceConfiguration : IEntityTypeConfiguration<PlanPrice>
         builder.Property(pp => pp.Interval)
                .HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(pp => pp.Price).HasColumnType("decimal(18,2)").IsRequired();
-        builder.Property(pp => pp.StripePriceId).HasMaxLength(255);
         builder.Property(pp => pp.IsActive).HasDefaultValue(true);
 
         // One row per (tier, interval) — this is the invariant that makes an "orphan

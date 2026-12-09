@@ -272,32 +272,11 @@ public class UpdatePlanHandlerTests
         result.Prices.Single(p => p.Interval == "Monthly").Price.Should().Be(89m);
     }
 
-    // W9: the Stripe price id column is kept and never written. An edit leaves a stored id (history in an old
-    // database) exactly as it was, and no Stripe lookup guards the new price any more (the G3 check is gone).
-    [Fact]
-    public async Task Handle_EditPriceOnARowWithAStoredStripePriceId_Saved_AndTheStoredIdIsUntouched()
-    {
-        Plan plan = await SeedPlanWithBothIntervals("Premium", 79m, 790m, stripePriceIdMonthly: "price_existing");
-
-        PlanResponse result = await CreateSut().Handle(
-            new UpdatePlanCommand(plan.Id, new UpdatePlanRequest(
-                "Premium", 17,
-                [
-                    new PlanPriceRequest("Monthly", 89m),
-                    new PlanPriceRequest("Yearly", 790m),
-                ],
-                AllowBrandingRemoval: false)), default);
-
-        result.Prices.Single(p => p.Interval == "Monthly").Price.Should().Be(89m);
-        _db.PlanPrices.Single(p => p.PlanId == plan.Id && p.Interval == BillingInterval.Monthly)
-            .StripePriceId.Should().Be("price_existing");
-    }
-
     private async Task<Plan> SeedPlanWithBothIntervals(
-        string name, decimal priceMonthly, decimal priceYearly, string? stripePriceIdMonthly = null)
+        string name, decimal priceMonthly, decimal priceYearly)
     {
         Plan plan = new() { Name = name };
-        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = priceMonthly, StripePriceId = stripePriceIdMonthly });
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = priceMonthly });
         plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Yearly, Price = priceYearly });
         _db.Plans.Add(plan);
         await _db.SaveChangesAsync();

@@ -151,7 +151,7 @@ public class GracePeriodEndJobTests(DatabaseFixture fixture)
             {
                 SubscriptionId = sub.Id,
                 StudioId = studio.Id,
-                StripeInvoiceId = $"in_{Guid.NewGuid():N}",
+                PokChargeId = $"charge-{Guid.NewGuid():N}",
                 AmountPaid = billedUnitAmount ?? 0m,
                 Currency = "eur",
                 PaidAt = DateTime.UtcNow.AddMonths(-2),

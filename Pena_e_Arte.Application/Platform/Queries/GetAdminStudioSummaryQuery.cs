@@ -56,8 +56,11 @@ public class GetAdminStudioSummaryHandler(IAppDbContext db, IIdentityService ide
             .OrderByDescending(r => r.CreatedAt)
             .Take(5)
             .Select(r => new RecentRefundResponse(
-                r.Amount, r.Currency, r.Status.ToString(), r.CreatedAt, r.UpdatedAt, r.FailureReason, r.StripeInvoiceId,
-                r.StripeRefundId != null))
+                r.Amount, r.Currency, r.Status.ToString(), r.CreatedAt, r.UpdatedAt, r.FailureReason,
+                // Invoice reference "" and reached-Stripe false: always so since W9-COL (every POK refund stored ""
+                // and no Stripe refund id). Kept for browser tabs on an older bundle.
+                string.Empty,
+                false))
             .ToListAsync(ct);
 
         return new AdminStudioSummaryResponse(
