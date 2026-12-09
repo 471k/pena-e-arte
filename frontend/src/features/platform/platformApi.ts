@@ -30,13 +30,15 @@ import type {
   RefundTab,
   SubscriptionRefundsResponse,
   PokResyncResponse,
+  LaunchOfferStepUpsResponse,
+  LaunchOfferStepUpsQueryParams,
 } from "./platform.types";
 import type { SubscriptionResponse } from "@/features/billing/billing.types";
 
 export const platformApi = createApi({
   reducerPath: "platformApi",
   baseQuery,
-  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "Refunds", "PlatformStudioOptions", "AdminStudioList"],
+  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "Refunds", "PlatformStudioOptions", "AdminStudioList", "LaunchOfferStepUps"],
   endpoints: (builder) => ({
     getPlatformStats: builder.query<PlatformStatsResponse, void>({
       query: () => "platform/stats",
@@ -194,6 +196,11 @@ export const platformApi = createApi({
       query: (tab) => `platform/refunds?tab=${tab}`,
       providesTags: (_result, _err, tab) => [{ type: "Refunds", id: tab }],
     }),
+    // #596 (d): the launch-offer step-up list (read-only), optionally one state, paged.
+    getLaunchOfferStepUps: builder.query<LaunchOfferStepUpsResponse, LaunchOfferStepUpsQueryParams>({
+      query: (params) => ({ url: "platform/launch-offer/step-ups", params }),
+      providesTags: ["LaunchOfferStepUps"],
+    }),
     // W1 S4b: record that an owed refund was paid by bank transfer (audited). The reference is the transfer's own.
     markRefundPaid: builder.mutation<void, { refundId: string; reference: string }>({
       query: ({ refundId, reference }) => ({ url: `platform/refunds/${refundId}/mark-paid`, method: "POST", body: { reference } }),
@@ -287,6 +294,7 @@ export const {
   useGetCancellationQuoteQuery,
   useGetFailedRefundsQuery,
   useGetRefundsQuery,
+  useGetLaunchOfferStepUpsQuery,
   useMarkRefundPaidMutation,
   useSetDunningExclusionMutation,
   useResyncPokSubscriptionMutation,

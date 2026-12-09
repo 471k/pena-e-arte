@@ -54,19 +54,20 @@ public class ReviewDesignHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ApproveRevision_NotifiesRealtimeWithDesignApproved()
+    public async Task Handle_ApproveRevision_NotifiesRealtimeWithDesignReviewed()
     {
         Guid revisionId = await SeedRevision(approval: null);
 
         await CreateSut()
             .Handle(new ReviewDesignCommand(new ReviewDesignRequest(revisionId, Approved: true, Notes: null)), default);
 
+        // RT3: the name the Designs screens listen for (useSignalR), on the design hub.
         await _realtime.Received(1)
-            .NotifyStudioAsync(_studioId, "DesignApproved", Arg.Any<object>(), Arg.Any<CancellationToken>());
+            .NotifyStudioAsync(_studioId, "DesignReviewed", Arg.Any<object>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task Handle_RequestChanges_NotifiesRealtimeWithDesignChangeRequested()
+    public async Task Handle_RequestChanges_NotifiesRealtimeWithDesignReviewed()
     {
         Guid revisionId = await SeedRevision(approval: null);
 
@@ -74,7 +75,23 @@ public class ReviewDesignHandlerTests
             .Handle(new ReviewDesignCommand(new ReviewDesignRequest(revisionId, Approved: false, Notes: null)), default);
 
         await _realtime.Received(1)
-            .NotifyStudioAsync(_studioId, "DesignChangeRequested", Arg.Any<object>(), Arg.Any<CancellationToken>());
+            .NotifyStudioAsync(_studioId, "DesignReviewed", Arg.Any<object>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_Review_NeverSendsTheRetiredEventNames(bool approved)
+    {
+        Guid revisionId = await SeedRevision(approval: null);
+
+        await CreateSut()
+            .Handle(new ReviewDesignCommand(new ReviewDesignRequest(revisionId, approved, Notes: null)), default);
+
+        await _realtime.DidNotReceive()
+            .NotifyStudioAsync(Arg.Any<Guid>(), "DesignApproved", Arg.Any<object>(), Arg.Any<CancellationToken>());
+        await _realtime.DidNotReceive()
+            .NotifyStudioAsync(Arg.Any<Guid>(), "DesignChangeRequested", Arg.Any<object>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

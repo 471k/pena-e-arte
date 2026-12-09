@@ -929,6 +929,46 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("campaigns", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.CampaignRecipient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CampaignId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_campaign_recipients");
+
+                    b.HasIndex("StudioId")
+                        .HasDatabaseName("ix_campaign_recipients_studio_id");
+
+                    b.HasIndex("CampaignId", "ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_campaign_recipients_campaign_id_client_id");
+
+                    b.ToTable("campaign_recipients", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ChatMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2326,6 +2366,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime?>("DueAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("EndRequestedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("NotBefore")
                         .HasColumnType("datetime(6)");
 
@@ -2538,6 +2581,29 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasDatabaseName("ix_notification_logs_studio_kind_sent_at");
 
                     b.ToTable("notification_logs", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.NotificationSeenMarker", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("SeenAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "StudioId")
+                        .IsUnique();
+
+                    b.ToTable("NotificationSeenMarkers");
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.OwnerMonthlyReport", b =>
@@ -2962,6 +3028,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime>("DueAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("FailedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -2971,9 +3040,15 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<DateTime?>("NextRetryAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Outcome")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("PlanKeptAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("PokMerchantId")
                         .IsRequired()
@@ -2985,6 +3060,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
                     b.Property<Guid?>("RequestedByUserId")
                         .HasColumnType("char(36)");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int");
 
                     b.Property<string>("SourcePokSubscriptionId")
                         .IsRequired()
@@ -5152,6 +5230,16 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasConstraintName("fk_booth_rent_schedules_artists");
 
                     b.Navigation("Artist");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.CampaignRecipient", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.Campaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_campaign_recipients_campaigns");
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ChatMessage", b =>

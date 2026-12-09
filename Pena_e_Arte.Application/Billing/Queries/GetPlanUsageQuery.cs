@@ -23,7 +23,8 @@ public class GetPlanUsageHandler(IPlanLimitService planLimits)
         Map(s.StorageGb),
         Map(s.Locations),
         Map(s.SmsPerMonth),
-        s.IsTrial);
+        s.IsTrial,
+        s.StorageOverCap);
 
     private static PlanUsageDimensionResponse Map(PlanUsageDimension d) => new(d.Current, d.Max);
 }

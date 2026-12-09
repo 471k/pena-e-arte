@@ -262,6 +262,38 @@ export interface SubscriptionRefundsResponse {
   totalCount: number;
 }
 
+/** #596 (d): the state of a studio in the launch-offer step-up (enum names from the server). */
+export type LaunchOfferStepUpState = "Pending" | "Notified" | "Scheduled" | "Moved" | "FellBack" | "Skipped";
+
+/** #596 (d): one studio on the admin step-up list. Dates are UTC ISO; null until set. */
+export interface LaunchOfferStepUpListItem {
+  id:             string;
+  studioId:       string;
+  studioName:     string;
+  planName:       string;
+  interval:       string;
+  state:          LaunchOfferStepUpState;
+  noticeSentAt:   string | null;
+  earliestMove:   string | null;
+  dueAt:          string | null;
+  standardAmount: number;
+  currency:       string;
+  outcome:        string | null;
+}
+
+export interface LaunchOfferStepUpsResponse {
+  items:      LaunchOfferStepUpListItem[];
+  totalCount: number;
+  page:       number;
+  pageSize:   number;
+}
+
+export interface LaunchOfferStepUpsQueryParams {
+  state?:   LaunchOfferStepUpState;
+  page:     number;
+  pageSize: number;
+}
+
 export interface FailedSubscriptionRefundsResponse {
   items:      FailedSubscriptionRefundResponse[];
   /** All failed refunds; items holds at most the newest 50. */

@@ -59,6 +59,35 @@ public class NotificationServiceEmailTests
     }
 
     [Fact]
+    public async Task SendCampaignEmailAsync_CarriesBothRfc8058Headers()
+    {
+        const string oneClick = "https://app.example.test/api/v1/public/unsubscribe/abc.def";
+
+        await CreateSut().SendCampaignEmailAsync("client@example.test", "Spring flash", "<p>Hi</p>", oneClick);
+
+        _sent!.Headers.Should().NotBeNull();
+        _sent.Headers!["List-Unsubscribe"].Should().Be($"<{oneClick}>");
+        _sent.Headers["List-Unsubscribe-Post"].Should().Be("List-Unsubscribe=One-Click");
+        _sent.HtmlBody.Should().Be("<p>Hi</p>");
+    }
+
+    [Fact]
+    public async Task SendEmailAsync_TransactionalEmail_CarriesNoUnsubscribeHeader()
+    {
+        // Confirmations, receipts, cancellations and reminders all go through SendEmailAsync.
+        await CreateSut().SendEmailAsync("client@example.test", "Your booking is confirmed", "<p>See you soon</p>");
+        EmailMessage transactional = _sent!;
+        await CreateSut().SendEmailAsync("client@example.test", "Re: question", "<p>Hi</p>", replyTo: "studio@example.test");
+        EmailMessage withReplyTo = _sent!;
+
+        foreach (EmailMessage message in new[] { transactional, withReplyTo })
+        {
+            (message.Headers ?? new Dictionary<string, string>()).Keys
+                .Should().NotContain(k => k.StartsWith("List-Unsubscribe", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
     public void FromHtml_KeepsParagraphsApartAndDrawsRules()
     {
         string text = EmailPlainText.FromHtml(

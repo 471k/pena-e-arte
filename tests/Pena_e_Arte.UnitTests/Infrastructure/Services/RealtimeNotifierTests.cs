@@ -158,15 +158,14 @@ public class RealtimeNotifierTests
     }
 
     /// <summary>
-    /// Events no artist screen listens for, and any event added later: the artists' group gets the
-    /// name only until the event is put on the notifier's list on purpose. Owners still get the payload.
+    /// Events the artist screens hear by name only (RT3 added handlers for the first three that read no
+    /// payload), and any event added later: the artists' group gets the name only until the event is put
+    /// on the notifier's list on purpose. Owners still get the payload.
     /// </summary>
     [Theory]
     [InlineData("AppointmentUpdated")]
     [InlineData("AppointmentArtistAssigned")]
     [InlineData("PaymentIntentCreated")]
-    [InlineData("DesignApproved")]
-    [InlineData("DesignChangeRequested")]
     [InlineData("AnEventAddedNextYear")]
     public async Task AnyOtherEvent_GivesArtistsTheNameOnly_AndOwnersThePayload(string eventName)
     {
