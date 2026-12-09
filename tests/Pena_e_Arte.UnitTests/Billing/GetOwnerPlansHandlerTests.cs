@@ -76,22 +76,20 @@ public class GetOwnerPlansHandlerTests
     }
 
     [Theory]
-    [InlineData(0, null, true, true)]                    // free: activated from this row
-    [InlineData(49, "price_test_stored", true, false)]   // paid: never from this row, whatever Stripe id is stored on it
-    [InlineData(49, null, true, false)]                  // paid
-    [InlineData(49, "price_test_stored", false, false)]  // paid and switched off
-    [InlineData(0, null, false, false)]                  // free but switched off
-    public async Task IsPurchasable_IsActiveAndFree_AStoredStripePriceIdChangesNothing(
-        int price, string? stripePriceId, bool isActive, bool expected)
+    [InlineData(0, true, true)]     // free: activated from this row
+    [InlineData(49, true, false)]   // paid: never from this row
+    [InlineData(49, false, false)]  // paid and switched off
+    [InlineData(0, false, false)]   // free but switched off
+    public async Task IsPurchasable_IsActiveAndFree(
+        int price, bool isActive, bool expected)
     {
         Plan plan = new() { Id = Guid.NewGuid(), Name = "Plan", YearlyDiscountPercent = 0 };
         // An active Monthly price keeps the plan listed, so the Yearly price under test can be inactive.
-        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 10m, StripePriceId = "price_test_keep" });
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 10m });
         plan.Prices.Add(new PlanPrice
         {
             Interval = BillingInterval.Yearly,
             Price = price,
-            StripePriceId = stripePriceId,
             IsActive = isActive,
         });
         _db.Plans.Add(plan);

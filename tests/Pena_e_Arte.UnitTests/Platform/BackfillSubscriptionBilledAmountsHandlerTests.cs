@@ -32,7 +32,6 @@ public class BackfillSubscriptionBilledAmountsHandlerTests
             PlanId = plan.Id,
             Plan = plan,
             Status = SubscriptionStatus.Active,
-            StripeSubscriptionId = "sub_card1",
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
         });
         await _db.SaveChangesAsync();
@@ -87,7 +86,6 @@ public class BackfillSubscriptionBilledAmountsHandlerTests
             PlanId = plan.Id,
             Plan = plan,
             Status = SubscriptionStatus.Active,
-            StripeSubscriptionId = null,
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
         });
         await _db.SaveChangesAsync();
@@ -109,7 +107,6 @@ public class BackfillSubscriptionBilledAmountsHandlerTests
         {
             StudioId = studioId,
             Status = SubscriptionStatus.Active,
-            StripeSubscriptionId = null,
             BilledUnitAmount = 79m,
             BilledCurrency = "eur",
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
@@ -132,14 +129,12 @@ public class BackfillSubscriptionBilledAmountsHandlerTests
             {
                 StudioId = Guid.NewGuid(),
                 Status = SubscriptionStatus.Active,
-                StripeSubscriptionId = "sub_card_ok",
                 CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
             },
             new Subscription
             {
                 StudioId = Guid.NewGuid(),
                 Status = SubscriptionStatus.Active,
-                StripeSubscriptionId = null,
                 CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
             },
             new Subscription

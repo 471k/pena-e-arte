@@ -1,9 +1,7 @@
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Infrastructure.Persistence.Seed;
-using Pena_e_Arte.UnitTests.ConsentForms;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Infrastructure;
@@ -189,42 +187,24 @@ public class DataSeederPlanReconciliationTests
             .Price.Should().Be(22m);
     }
 
+    // W9-COL: the Stripe-linked "keep the stored price" branch is gone with the column, so a drifted yearly row is
+    // corrected like a monthly one (replaces the two StripePriceId tests and the linked-drift warning test).
     [Fact]
-    public async Task ReconcileCoreTiersAsync_ExistingPlanPrice_DoesNotOverwriteStripePriceId()
-    {
-        _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
-        _db.PlanPrices.Add(new PlanPrice
-        {
-            PlanId = DataSeeder.SoloPlanId,
-            Interval = BillingInterval.Monthly,
-            Price = 29m,
-            StripePriceId = "price_real_stripe_id",
-        });
-        await _db.SaveChangesAsync();
-
-        await DataSeeder.ReconcileCoreTiersAsync(_db);
-
-        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Monthly)
-            .StripePriceId.Should().Be("price_real_stripe_id");
-    }
-
-    [Fact]
-    public async Task ReconcileCoreTiersAsync_ExistingYearlyPlanPrice_DoesNotOverwriteStripePriceId()
+    public async Task ReconcileCoreTiersAsync_ExistingYearlyPlanPriceDrift_CorrectsPrice()
     {
         _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
         _db.PlanPrices.Add(new PlanPrice
         {
             PlanId = DataSeeder.SoloPlanId,
             Interval = BillingInterval.Yearly,
-            Price = 290m,
-            StripePriceId = "price_real_yearly_stripe_id",
+            Price = 290m, // the pre-W2 price
         });
         await _db.SaveChangesAsync();
 
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
         _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Yearly)
-            .StripePriceId.Should().Be("price_real_yearly_stripe_id");
+            .Price.Should().Be(220m);
     }
 
     [Fact]
@@ -278,31 +258,6 @@ public class DataSeederPlanReconciliationTests
 
         _db.PlanPrices.Count(pp => pp.PlanId == DataSeeder.ProPlanId).Should().Be(1);
         _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.ProPlanId).IsActive.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task ReconcileCoreTiersAsync_LinkedPriceDrift_DoesNotOverwrite_LogsWarning()
-    {
-        // Solo Monthly's code price is 22m (W2) — seed a linked row stored at a different
-        // price (G4): the reconciler must not silently move revenue reporting out from
-        // under a price Stripe is actually charging. Production's pre-W2 29m is that case (F1).
-        _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
-        _db.PlanPrices.Add(new PlanPrice
-        {
-            PlanId = DataSeeder.SoloPlanId,
-            Interval = BillingInterval.Monthly,
-            Price = 29m,
-            StripePriceId = "price_real_stripe_id",
-        });
-        await _db.SaveChangesAsync();
-
-        CapturingLogger<DataSeederPlanReconciliationTests> logger = new();
-        await DataSeeder.ReconcileCoreTiersAsync(_db, logger);
-
-        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Monthly)
-            .Price.Should().Be(29m); // unchanged, not corrected to code's 22m
-        logger.Entries.Should().Contain(e =>
-            e.Level == LogLevel.Warning && e.Message.Contains("linked to a Stripe price"));
     }
 
     [Fact]

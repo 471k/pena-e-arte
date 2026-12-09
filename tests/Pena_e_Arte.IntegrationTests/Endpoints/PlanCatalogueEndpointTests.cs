@@ -69,7 +69,6 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
             PropertyNames(price).Should().Contain("isPurchasable");
             PropertyNames(price).Should().NotContain(n => n.Equals("stripePriceId", StringComparison.OrdinalIgnoreCase));
         }
-        raw.Should().NotContain(seeded.StripePriceId);
     }
 
     // W9: only an active free price is activated from its own row. A paid price is bought at its POK price, so
@@ -134,7 +133,6 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
         JsonElement linked = onSale.GetProperty("prices").EnumerateArray()
             .Single(p => p.GetProperty("id").GetGuid() == seeded.LinkedPriceId);
         PropertyNames(linked).Should().NotContain(n => n.Equals("stripePriceId", StringComparison.OrdinalIgnoreCase));
-        raw.Should().NotContain(seeded.StripePriceId);
         ours.Single(p => p.GetProperty("id").GetGuid() == seeded.RetiredPlanId)
             .GetProperty("subscriberCount").GetInt32().Should().Be(0);
     }
@@ -143,21 +141,19 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
 
     private sealed record Seeded(
         Guid StudioId, Guid OnSalePlanId, Guid RetiredPlanId, Guid FreePlanId,
-        Guid LinkedPriceId, Guid UnlinkedPaidPriceId, Guid FreePriceId, Guid InactivePriceId, string StripePriceId);
+        Guid LinkedPriceId, Guid UnlinkedPaidPriceId, Guid FreePriceId, Guid InactivePriceId);
 
     /// <summary>
     /// One plan on sale (Monthly and Yearly, both paid), one retired plan (no active price), one free plan (Monthly
-    /// free, Yearly switched off), and one studio subscribed to the plan on sale. Two rows still carry a Stripe price
-    /// id, as a database older than W9 can: the column is kept and nothing reads it for an answer. Names and the
-    /// id are unique per call, because the catalogue is platform-wide and shared with other tests.
+    /// free, Yearly switched off), and one studio subscribed to the plan on sale. (W9-COL: the Stripe price id is out of
+    /// the model; the "linked" names are from before.) Names are unique per call, because the catalogue is platform-wide and shared with other tests.
     /// </summary>
     private async Task<Seeded> SeedCatalogueAsync()
     {
         string tag = Guid.NewGuid().ToString("N")[..10];
-        string stripePriceId = $"price_test_{tag}";
         Guid studioId = Guid.NewGuid();
 
-        PlanPrice linked = new() { Interval = BillingInterval.Monthly, Price = 49m, StripePriceId = stripePriceId };
+        PlanPrice linked = new() { Interval = BillingInterval.Monthly, Price = 49m };
         PlanPrice unlinkedPaid = new() { Interval = BillingInterval.Yearly, Price = 490m };
         Plan onSale = new() { Name = $"OnSale-{tag}" };
         onSale.Prices.Add(linked);
@@ -169,7 +165,7 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
         // One row per plan and interval (ux_plan_prices_plan_id_interval), so the switched-off price is the free
         // plan's Yearly row: linked, but not on sale.
         PlanPrice freeMonthly = new() { Interval = BillingInterval.Monthly, Price = 0m };
-        PlanPrice inactive = new() { Interval = BillingInterval.Yearly, Price = 590m, StripePriceId = $"{stripePriceId}_old", IsActive = false };
+        PlanPrice inactive = new() { Interval = BillingInterval.Yearly, Price = 590m, IsActive = false };
         Plan free = new() { Name = $"Free-{tag}" };
         free.Prices.Add(freeMonthly);
         free.Prices.Add(inactive);
@@ -187,7 +183,7 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
         });
         await db.SaveChangesAsync();
 
-        return new Seeded(studioId, onSale.Id, retired.Id, free.Id, linked.Id, unlinkedPaid.Id, freeMonthly.Id, inactive.Id, stripePriceId);
+        return new Seeded(studioId, onSale.Id, retired.Id, free.Id, linked.Id, unlinkedPaid.Id, freeMonthly.Id, inactive.Id);
     }
 
     // ── W9: Billing:Provider = None shows the catalogue's list prices and never an offer ──

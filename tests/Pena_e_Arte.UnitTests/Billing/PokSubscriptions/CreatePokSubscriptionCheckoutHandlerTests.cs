@@ -89,18 +89,6 @@ public class CreatePokSubscriptionCheckoutHandlerTests
         after.Status.Should().Be(SubscriptionStatus.Trialing);
     }
 
-    // W9: a stored Stripe subscription id is history. It no longer refuses a POK checkout (before, a live or
-    // past-due Stripe subscription did, so the studio could not be charged twice; nothing bills through Stripe now).
-    [Fact]
-    public async Task A_stored_Stripe_subscription_id_does_not_stop_a_trial_studio_from_checking_out()
-    {
-        SeedFor(shape: s => s.StripeSubscriptionId = "sub_w9_history");
-
-        PokCheckoutResponse response = await Sut().Handle(Solo(), default);
-
-        response.ConfirmUrl.Should().Be(ConfirmUrl);
-    }
-
     [Fact]
     public async Task The_Free_plan_or_an_unknown_plan_is_refused()
     {

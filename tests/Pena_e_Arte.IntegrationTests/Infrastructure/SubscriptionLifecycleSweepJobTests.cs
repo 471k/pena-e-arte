@@ -334,24 +334,6 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         (await verify.SubscriptionRevenueEvents.CountAsync()).Should().Be(0);
     }
 
-    // W9: a stored Stripe subscription id is ignored. Nothing bills through Stripe, so such a cancelled paid plan is
-    // a cash plan like any other (before W9 the rule left it for Stripe's own webhook to end).
-    [Fact]
-    public async Task Apply_CancelledPaidPlanStillCarryingAStripeId_IsACashPlan_AndMovesToFree()
-    {
-        Guid studioId = await SeedCashAsync(periodEnd: Day(9), cancelAtPeriodEnd: true, stripeId: "sub_w9_history");
-
-        await RunSweepAsync("Apply", Day(10));
-
-        Subscription sub = await LoadAsync(studioId);
-        sub.PlanId.Should().Be(_freePlanId);
-        sub.Status.Should().Be(SubscriptionStatus.Active);
-        sub.StripeSubscriptionId.Should().Be("sub_w9_history"); // the stored id is history; nothing writes it
-        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
-        (await verify.SubscriptionRevenueEvents.CountAsync(e => e.StudioId == studioId && e.Type == RevenueEventType.Churn))
-            .Should().Be(1);
-    }
-
     [Fact]
     public async Task Apply_CancelledCashPlanReactivatedByTheAdmin_IsLeftAloneAfterTheNewPeriodEnd()
     {
@@ -437,7 +419,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
     /// billed above zero, no POK subscription, unless a test overrides one of those.</summary>
     private async Task<Guid> SeedCashAsync(
         DateTime periodEnd, bool cancelAtPeriodEnd, bool isActive = true, decimal billed = 59m,
-        string? stripeId = null, string? pokId = null)
+        string? pokId = null)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
         Plan paid = new() { Name = $"W5 {Guid.NewGuid():N}"[..20] };
@@ -460,7 +442,6 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             CurrentPeriodEnd = periodEnd,
             GracePeriodEnd = Day(-13),
             CancelAtPeriodEnd = cancelAtPeriodEnd,
-            StripeSubscriptionId = stripeId,
             PokSubscriptionId = pokId,
             BilledUnitAmount = billed,
             BilledQuantity = 1,
@@ -505,7 +486,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             {
                 SubscriptionId = subscription.Id,
                 StudioId = studio.Id,
-                StripeInvoiceId = $"in_{Guid.NewGuid():N}",
+                PokChargeId = $"charge-{Guid.NewGuid():N}",
                 AmountPaid = billedUnitAmount ?? 0m,
                 Currency = "eur",
                 PaidAt = Day(-20),
