@@ -35,7 +35,9 @@ public record OwnerPlanResponse(
     int? MaxSmsPerMonth = null,
     // W1 S5a: in Pok mode, the launch offer in the studio's own currency, null unless checkout charges it (the offer is
     // open and this tier has an active offer plan in that currency). PokPrices stay the standard prices.
-    OwnerPokOfferResponse? PokOffer = null);
+    OwnerPokOfferResponse? PokOffer = null,
+    // CMP1: campaign emails per calendar month; null = unlimited, 0 = none.
+    int? MaxCampaignEmailsPerMonth = null);
 
 /// <summary>
 /// W1 S5a: the launch offer on a plan, as the subscribe page shows it. <see cref="Prices"/> lists exactly the intervals

@@ -41,6 +41,25 @@ public class CreatePlanValidatorTests
             "Request.MaxSmsPerMonth");
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3000)]
+    public void Validate_MaxCampaignEmailsPerMonth_ZeroOrMore_IsValid(int campaignEmails)
+    {
+        // 0 is valid: a plan without campaigns sends none (CMP1).
+        _sut.ShouldBeValid(new CreatePlanCommand(
+            new CreatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxCampaignEmailsPerMonth: campaignEmails)));
+    }
+
+    [Fact]
+    public void Validate_NegativeMaxCampaignEmailsPerMonth_FailsOnIt()
+    {
+        _sut.ShouldFailOn(
+            new CreatePlanCommand(new CreatePlanRequest(
+                "Bad", 0, [new PlanPriceRequest("Monthly", 0m)], MaxCampaignEmailsPerMonth: -1)),
+            "Request.MaxCampaignEmailsPerMonth");
+    }
+
     [Fact]
     public void Validate_NegativePrice_FailsOnPrices()
     {

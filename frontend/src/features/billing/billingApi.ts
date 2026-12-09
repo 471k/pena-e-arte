@@ -20,6 +20,8 @@ export interface CreatePlanRequest {
   maxNotificationsPerMonth?: number | null;
   /** W3: SMS per calendar month; null = unlimited, 0 = none. */
   maxSmsPerMonth?:          number | null;
+  /** CMP1: campaign emails per calendar month; null = unlimited, 0 = none. */
+  maxCampaignEmailsPerMonth?: number | null;
   maxStorageGb?:            number | null;
   maxLocations?:            number | null;
   allowApiAccess?:          boolean;
@@ -39,6 +41,8 @@ export interface UpdatePlanRequest {
   maxNotificationsPerMonth?: number | null;
   /** W3: SMS per calendar month; null = unlimited, 0 = none. */
   maxSmsPerMonth?:          number | null;
+  /** CMP1: campaign emails per calendar month; null = unlimited, 0 = none. */
+  maxCampaignEmailsPerMonth?: number | null;
   maxStorageGb?:            number | null;
   maxLocations?:            number | null;
   allowApiAccess?:          boolean;
