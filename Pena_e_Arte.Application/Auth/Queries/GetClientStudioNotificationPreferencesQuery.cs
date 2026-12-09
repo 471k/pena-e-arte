@@ -18,21 +18,26 @@ public class GetClientStudioNotificationPreferencesHandler(
     ICurrentUser currentUser)
     : IRequestHandler<GetClientStudioNotificationPreferencesQuery, ClientNotificationPreferencesResponse>
 {
-    // Only the notification types actually sent to clients — excludes owner-facing
-    // types like IntakeFormSubmitted, ConsentFormSigned, DesignReviewed.
-    private static readonly NotificationType[] ClientTypes =
-    [
-        NotificationType.AppointmentCreated,
-        NotificationType.AppointmentConfirmed,
-        NotificationType.AppointmentCancelled,
-        NotificationType.DepositCaptured,
-        NotificationType.PaymentRefunded,
-    ];
-
     // InApp notices (e.g. an admin generating a referral code) have no email/SMS
     // equivalent and aren't opted out of — only these two are toggleable.
     private static readonly NotificationChannel[] PreferenceChannels =
         [NotificationChannel.Email, NotificationChannel.Sms];
+
+    private static readonly NotificationChannel[] EmailOnly = [NotificationChannel.Email];
+
+    // Only the notification types actually sent to clients — excludes owner-facing
+    // types like IntakeFormSubmitted, ConsentFormSigned, DesignReviewed. The two reminder
+    // emails (OPT1) are Email only: the reminder SMS is not a client preference.
+    private static readonly (NotificationType Type, NotificationChannel[] Channels)[] ClientTypes =
+    [
+        (NotificationType.AppointmentCreated, PreferenceChannels),
+        (NotificationType.AppointmentConfirmed, PreferenceChannels),
+        (NotificationType.AppointmentCancelled, PreferenceChannels),
+        (NotificationType.DepositCaptured, PreferenceChannels),
+        (NotificationType.PaymentRefunded, PreferenceChannels),
+        (NotificationType.AppointmentReminder, EmailOnly),
+        (NotificationType.ManualReminder, EmailOnly),
+    ];
 
     public async Task<ClientNotificationPreferencesResponse> Handle(
         GetClientStudioNotificationPreferencesQuery query, CancellationToken ct)
@@ -47,8 +52,8 @@ public class GetClientStudioNotificationPreferencesHandler(
             .ToListAsync(ct);
 
         List<NotificationPreferenceItem> items = [];
-        foreach (NotificationType type in ClientTypes)
-            foreach (NotificationChannel channel in PreferenceChannels)
+        foreach ((NotificationType type, NotificationChannel[] channels) in ClientTypes)
+            foreach (NotificationChannel channel in channels)
             {
                 bool isEnabled = saved
                     .FirstOrDefault(p => p.Type == type && p.Channel == channel)
