@@ -8,9 +8,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using Pena_e_Arte.Application.Auth.Sessions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.Services;
 
@@ -22,7 +24,8 @@ public class IdentityService(
     IAppDbContext db,
     IRequestSessionContext requestSession,
     TimeProvider time,
-    ILogger<IdentityService> logger) : IIdentityService
+    ILogger<IdentityService> logger,
+    IJobScheduler jobs) : IIdentityService
 {
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(
         string email, string password, string role, Guid? studioId, string? firstName = null)
@@ -59,7 +62,7 @@ public class IdentityService(
         if (!valid) return (false, null, null, "Invalid credentials.");
 
         // PB3: a sign-in starts a session for this device and leaves the user's other devices signed in.
-        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user);
+        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true);
         return (true, accessToken, refreshToken, null);
     }
 
@@ -143,8 +146,10 @@ public class IdentityService(
 
     private int RefreshTokenExpiryDays => configuration.GetValue<int?>("Jwt:RefreshTokenExpiryDays") ?? 30;
 
+    /// <param name="signIn">True only for a real sign-in (password, Google/Apple). A renewal of the old single token
+    /// and a studio switch also start a session, but nobody signed in: they never send the new sign-in email (SIG1).</param>
     private async Task<(string AccessToken, string RefreshToken)> StartSessionAndIssueTokensAsync(
-        IdentityUser user, Guid? activeStudioId = null)
+        IdentityUser user, Guid? activeStudioId = null, bool signIn = false)
     {
         DateTime now = time.GetUtcNow().UtcDateTime;
         string randomPart = RefreshTokens.NewRandomPart();
@@ -161,12 +166,35 @@ public class IdentityService(
         db.UserSessions.Add(session);
         await db.SaveChangesAsync();
 
-        return (await AccessTokenAsync(user, session.Id, activeStudioId), RefreshTokens.Format(session.Id, randomPart));
+        IList<string> roles = await userManager.GetRolesAsync(user);
+        if (signIn && NewSignInEmail.RoleGetsEmail(roles))
+            QueueNewSignInEmail(session);
+
+        return (await AccessTokenAsync(user, session.Id, activeStudioId, roles), RefreshTokens.Format(session.Id, randomPart));
     }
 
-    private async Task<string> AccessTokenAsync(IdentityUser user, Guid sessionId, Guid? activeStudioId = null)
+    /// <summary>
+    /// SIG1: queues the new sign-in email for an owner or platform admin. Queued after the session row is saved, so the
+    /// job can read it; whether the device is new is the job's decision. Never fails the sign-in: a queueing failure
+    /// is logged with ids only and the sign-in goes on.
+    /// </summary>
+    private void QueueNewSignInEmail(UserSession session)
     {
-        IList<string> roles = await userManager.GetRolesAsync(user);
+        try
+        {
+            jobs.EnqueueNewSignInEmail(session.Id);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning("New sign-in email for session {SessionId} of user {UserId} could not be queued ({ErrorType})",
+                session.Id, session.UserId, ex.GetType().Name);
+        }
+    }
+
+    private async Task<string> AccessTokenAsync(
+        IdentityUser user, Guid sessionId, Guid? activeStudioId = null, IList<string>? knownRoles = null)
+    {
+        IList<string> roles = knownRoles ?? await userManager.GetRolesAsync(user);
         IList<Claim> userClaims = await userManager.GetClaimsAsync(user);
         Guid? activeTenantId = activeStudioId ?? await ReadActiveTenantIdAsync(user);
         return GenerateJwt(user, roles, userClaims, activeTenantId, sessionId: sessionId);
@@ -325,6 +353,19 @@ public class IdentityService(
         return (SessionRevokeOutcome.Done, ended);
     }
 
+    public async Task<bool> IsCallerSessionEndedAsync(Guid userId, CancellationToken ct)
+    {
+        // A token with no session claim (from before sessions, or an impersonation token) keeps working until it
+        // expires, as it did before SESS1; only a named session that is no longer live is refused.
+        if (requestSession.SessionId is not Guid sessionId) return false;
+        if (await IsLiveSessionOfAsync(userId, sessionId, ct)) return false;
+
+        // Ids only.
+        logger.LogInformation(
+            "New tokens refused: session {SessionId} of user {UserId} has ended", sessionId, userId);
+        return true;
+    }
+
     public async Task SignOutAsync(Guid userId, Guid sessionId, CancellationToken ct)
     {
         DateTime now = time.GetUtcNow().UtcDateTime;
@@ -457,7 +498,7 @@ public class IdentityService(
         if (await userManager.IsLockedOutAsync(user))
             return (false, null, null, "No account found with this email. Please register first.");
 
-        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user);
+        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true);
         return (true, accessToken, refreshToken, null);
     }
 
@@ -515,10 +556,14 @@ public class IdentityService(
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return (false, null, null, "User not found.");
 
+        // SESS1: a device that signed out still holds a valid access token for a few minutes. It gets nothing here:
+        // refused before anything is written (before, it was handed a brand-new session).
+        if (await IsCallerSessionEndedAsync(userId, ct)) throw new SessionEndedException();
+
         await userManager.SetAuthenticationTokenAsync(user, "App", "ActiveTenantId", activeStudioId.ToString());
 
         // PB3: the device that switched keeps its session and gets a renewed token for it. A request whose access
-        // token names no live session of this user (issued before sessions existed) starts one.
+        // token names no session (issued before sessions existed) starts one.
         if (requestSession.SessionId is Guid sessionId)
         {
             DateTime now = time.GetUtcNow().UtcDateTime;
@@ -527,6 +572,10 @@ public class IdentityService(
             string? newRandomPart = session is not null && session.IsLive(now) ? await RotateAsync(session, now, ct) : null;
             if (newRandomPart is not null)
                 return (true, await AccessTokenAsync(user, sessionId, activeStudioId), RefreshTokens.Format(sessionId, newRandomPart), null);
+
+            // The renewal lost: either another tab renewed the same session at that instant (it is still live, and
+            // this device gets a session of its own, as before), or the session ended in between (refused).
+            if (await IsCallerSessionEndedAsync(userId, ct)) throw new SessionEndedException();
         }
 
         (string accessToken, string newRefreshToken) = await StartSessionAndIssueTokensAsync(user, activeStudioId);

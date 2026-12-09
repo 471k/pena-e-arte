@@ -87,6 +87,26 @@ public class AcceptStudioJoinInviteHandlerTests
     }
 
     [Fact]
+    public async Task Handle_CallerSessionEnded_Throws401_AndChangesNothing()
+    {
+        // SESS1: a device that signed out still holds a valid access token for a few minutes.
+        Guid inviteId = await SeedPendingInviteAndSoloStudio();
+        _identity.IsCallerSessionEndedAsync(_currentUser.UserId, Arg.Any<CancellationToken>()).Returns(true);
+
+        Func<Task> act = () => CreateSut().Handle(new AcceptStudioJoinInviteCommand(inviteId), default);
+
+        await act.Should().ThrowAsync<SessionEndedException>()
+            .WithMessage(SessionEndedException.SessionEndedMessage);
+        await _identity.DidNotReceiveWithAnyArgs().SwapRoleAsync(default, default!, default!, default);
+        await _identity.DidNotReceiveWithAnyArgs().RemoveTenantClaimAsync(default, default, default);
+        await _identity.DidNotReceiveWithAnyArgs().EnsureTenantClaimAsync(default, default, default);
+        await _identity.DidNotReceiveWithAnyArgs().IssueTokensForTenantAsync(default, default, default);
+        _db.Artists.Should().BeEmpty();
+        _db.Studios.Single(s => s.Id == _oldStudioId).IsActive.Should().BeTrue();
+        _db.StudioJoinInvites.Single(i => i.Id == inviteId).Status.Should().Be(StudioJoinInviteStatus.Pending);
+    }
+
+    [Fact]
     public async Task Handle_HappyPath_ClosesOldSoloStudio()
     {
         Guid inviteId = await SeedPendingInviteAndSoloStudio();

@@ -312,6 +312,54 @@ describe("PlanEditPage", () => {
     expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).maxCampaignEmailsPerMonth).toBeNull();
   });
 
+  // CMP2: the editor used to leave allowMarketingCampaigns out of the save, which turned campaigns off for the plan.
+  it("sends the plan's stored allowMarketingCampaigns on save, even when the admin doesn't touch it", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.get("http://localhost/api/v1/platform/plans", () =>
+        HttpResponse.json([{ ...PLANS[0], allowMarketingCampaigns: true }])),
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    const toggle = await screen.findByRole("switch", { name: /^marketing campaigns$/i });
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).allowMarketingCampaigns).toBe(true);
+  });
+
+  it("turning the Marketing campaigns switch off sends false", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.get("http://localhost/api/v1/platform/plans", () =>
+        HttpResponse.json([{ ...PLANS[0], allowMarketingCampaigns: true }])),
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    const toggle = await screen.findByRole("switch", { name: /^marketing campaigns$/i });
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+
+    await user.click(toggle);
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).allowMarketingCampaigns).toBe(false);
+  });
+
   it("shows a 404-style state for an unknown planId", async () => {
     renderEditPage("/platform/plans/does-not-exist/edit");
 

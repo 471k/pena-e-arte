@@ -29,10 +29,10 @@ public class ApiKeyAuthenticationSchemeOptions : AuthenticationSchemeOptions
 
 /// <summary>
 /// Authenticates a request via the X-Api-Key header against StudioApiKey.KeyHash. On
-/// success, produces a ClaimsPrincipal carrying a tenant_id claim — TenantMiddleware (which
-/// runs after authentication, unchanged) picks that up exactly the same way it does for a
-/// normal JWT, so the rest of the request pipeline (tenant-scoped EF Core query filters,
-/// subscription/suspension enforcement) applies with no special-casing.
+/// success, produces a ClaimsPrincipal carrying a tenant_id claim. ExternalApiAuthenticationMiddleware
+/// (UseApiAuthentication) sets it as HttpContext.User before TenantMiddleware runs, so TenantMiddleware
+/// picks it up the same way it does for a normal JWT (tenant query filters, suspension and
+/// subscription checks). Not the default scheme: UseAuthentication alone never runs it (EXT1).
 /// </summary>
 public class ApiKeyAuthenticationHandler(
     IOptionsMonitor<ApiKeyAuthenticationSchemeOptions> options,

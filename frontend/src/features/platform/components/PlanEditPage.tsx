@@ -72,6 +72,8 @@ const schema = z.object({
   maxLocations:             optionalPositiveInt,
   allowApiAccess:           z.boolean(),
   prioritySupport:          z.boolean(),
+  // CMP2: always sent; the API refuses an update without it.
+  allowMarketingCampaigns:  z.boolean(),
 }).refine((v) => v.monthly.enabled || v.yearly.enabled, {
   message: "At least one billing interval must be enabled.",
   path: ["monthly"],
@@ -108,6 +110,7 @@ const EMPTY_DEFAULTS: FormValues = {
   maxLocations:             null,
   allowApiAccess:           false,
   prioritySupport:          false,
+  allowMarketingCampaigns:  false,
 };
 
 function planToFormValues(plan: PlanResponse): FormValues {
@@ -133,6 +136,7 @@ function planToFormValues(plan: PlanResponse): FormValues {
     maxLocations:             plan.maxLocations,
     allowApiAccess:           plan.allowApiAccess,
     prioritySupport:          plan.prioritySupport,
+    allowMarketingCampaigns:  plan.allowMarketingCampaigns,
   };
 }
 
@@ -257,6 +261,7 @@ export function PlanEditPage() {
   const watchedMonthsFree     = useWatch({ control, name: "monthsFreeOnYearly" });
   const watchedBranding       = useWatch({ control, name: "allowBrandingRemoval" });
   const watchedApiAccess      = useWatch({ control, name: "allowApiAccess" });
+  const watchedCampaigns      = useWatch({ control, name: "allowMarketingCampaigns" });
 
   const paidMonths = watchedMonthsFree !== undefined ? 12 - watchedMonthsFree : null;
   const suggestedYearly =
@@ -281,6 +286,7 @@ export function PlanEditPage() {
       maxLocations:             values.maxLocations,
       allowApiAccess:           values.allowApiAccess,
       prioritySupport:          values.prioritySupport,
+      allowMarketingCampaigns:  values.allowMarketingCampaigns,
     };
 
     let savedReceipt: ActionReceipt;
@@ -466,6 +472,14 @@ export function PlanEditPage() {
                   aria-label="API access & webhooks"
                 />
                 <Label>API access &amp; webhooks</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <ToggleSwitch
+                  checked={watchedCampaigns}
+                  onChange={() => setValue("allowMarketingCampaigns", !watchedCampaigns, { shouldDirty: true })}
+                  aria-label="Marketing campaigns"
+                />
+                <Label>Marketing campaigns</Label>
               </div>
               {/* prioritySupport toggle intentionally hidden — no support-priority routing
                   is implemented, unlike allowApiAccess above (real, enforced feature). */}

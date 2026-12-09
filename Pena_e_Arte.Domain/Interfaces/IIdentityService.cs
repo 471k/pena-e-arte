@@ -55,6 +55,15 @@ public interface IIdentityService
 
     /// <summary>PB3: signing out. Ends the given session of the user if it is live; a no-op otherwise.</summary>
     Task SignOutAsync(Guid userId, Guid sessionId, CancellationToken ct);
+
+    /// <summary>
+    /// SESS1: true when this request's access token names a session (its <c>sid</c> claim) that is not a live session
+    /// of <paramref name="userId"/>: signed out, ended from another device, past its period, or not this user's.
+    /// False when it names a live one, and when it names none (a token issued before sessions existed, or an
+    /// impersonation token): those keep working until they expire, as before. Every path that hands new tokens to a
+    /// caller who is already signed in asks this first, before it changes anything.
+    /// </summary>
+    Task<bool> IsCallerSessionEndedAsync(Guid userId, CancellationToken ct);
     Task<string> GenerateEmailConfirmationTokenAsync(Guid userId);
     Task<(bool Success, string[] Errors)> ConfirmEmailAsync(Guid userId, string token, CancellationToken ct);
     Task<bool> IsEmailConfirmedAsync(Guid userId, CancellationToken ct);
@@ -124,7 +133,9 @@ public interface IIdentityService
     /// <summary>
     /// Marks the given studio as active and reissues access + refresh tokens scoped to
     /// it. The caller must have already ensured the user holds a "tenant_id" claim for
-    /// this studio (see <see cref="EnsureTenantClaimAsync"/>).
+    /// this studio (see <see cref="EnsureTenantClaimAsync"/>). The caller's own session is renewed. SESS1: when the
+    /// request names a session that has ended (see <see cref="IsCallerSessionEndedAsync"/>) it throws
+    /// <see cref="Exceptions.SessionEndedException"/> (401) and writes nothing: no new session, no active-studio change.
     /// </summary>
     Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> IssueTokensForTenantAsync(
         Guid userId, Guid activeStudioId, CancellationToken ct);

@@ -565,7 +565,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client, Artist, Owner, Admin],
     title: "See and sign out your devices",
     route: "/account/devices",
-    keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security"],
+    keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security", "new sign-in email", "sign-in alert"],
     summary: "See every browser and device signed in to your account, and sign out the ones you don't want.",
     steps: [
       "Open the user menu (your name, top right) and choose \"Signed-in devices\".",
@@ -577,6 +577,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A device you sign out can keep working for up to 15 minutes, then it has to sign in again.",
       "If you see a device you don't recognise, sign it out and change your password.",
       "The list shows the device and its last activity. It doesn't show an address or a place.",
+      "Studio owners and platform admins get an email, \"New sign-in to your TattooOS account\", when their account is signed in to on a browser and system it hasn't used before. It shows the time (Tirana time) and the browser and system, with a link to this page. There's no email for your very first sign-in or when the app keeps you signed in. If it wasn't you, sign that device out here, then change your password. You can't turn this email off.",
     ],
     relatedArticleIds: ["client-change-password"],
   },
@@ -2097,6 +2098,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "If a campaign is larger than what is left this month, it is not sent at all. No client gets it, and it is never half-sent. The page says \"This campaign would send N emails; your plan has M left this month.\" The campaign stays a draft: you can send it next month, or upgrade your plan and send it then.",
       "The count starts again on the 1st of each month, UTC. It counts the campaign emails that were sent, plus a campaign that is sending right now.",
       "A campaign is checked again just before it starts sending. If your plan no longer has enough left by then (for example your plan changed), the campaign shows \"Failed\" with the same message under it, and nothing was sent. To send it later, save it again as a new draft.",
+      "If sending stops halfway, sending again only reaches the clients who didn't get it.",
     ],
   },
   {
@@ -2379,7 +2381,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Enter the plan Name and how many months free yearly billing should give (used to suggest a yearly price).",
       "Turn on Monthly price and/or Yearly price, entering the price for each.",
-      "Toggle feature flags: Allow branding removal, API access & webhooks.",
+      "Toggle feature flags: Allow branding removal, API access & webhooks, Marketing campaigns.",
       "Set usage limits (Artists, Appointments/mo, SMS per month, Campaign emails per month, Storage) or check \"Unlimited\". SMS per month can be 0 (no texts; messages go by email). Campaign emails per month can be 0 (none).",
       "Click Save.",
     ],
@@ -2389,6 +2391,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Locations isn't enforced yet — multi-location isn't built.",
       "SMS per month never blocks anything: when a studio uses its allowance, messages go by email instead. Appointments/mo never refuses a client's booking request either; it stops only appointments the studio's staff create, and the owner is asked to upgrade.",
       "Campaign emails per month does refuse: a campaign larger than what the studio has left this month (UTC) is not sent at all, and the owner sees how many it would send and how many are left. It only applies to a plan that includes marketing campaigns.",
+      "Marketing campaigns lets studios on this plan send campaigns. The switch shows the plan's current setting and is saved with the rest of the form.",
       "A price that studios are subscribed to can't be changed or deleted until every subscriber on it has been billing-amount-snapshotted (this happens automatically as each one's subscription is created, checked out, or updated). Once snapshotted, the price can be changed — existing subscribers keep their own billed price (grandfathered), and only new sign-ups see the new amount.",
     ],
   },
@@ -2827,6 +2830,13 @@ export const FAQ_ITEMS: FaqItem[] = [
     roles: [Client, Artist, Owner, Admin],
     question: "Where can I see which devices are signed in to my account?",
     answer: "Open the user menu and choose \"Signed-in devices\". It lists each browser and device with when it was last active, and marks the one you're using. Sign out a single device, or \"Sign out of all other devices\" to keep only this one. Use it when you signed in on a shared or borrowed computer, lost a phone, or see a device you don't recognise (then change your password too). A device you sign out can keep working for up to 15 minutes.",
+    relatedArticleIds: ["client-signed-in-devices", "client-change-password"],
+  },
+  {
+    id: "faq-new-sign-in-email",
+    roles: [Owner, Admin],
+    question: "I got a \"New sign-in to your TattooOS account\" email. What do I do?",
+    answer: "We send it to studio owners and platform admins when their account is signed in to on a browser and system it hasn't used before. It shows when it happened (Tirana time) and the browser and system, for example \"Chrome on Windows\". It doesn't show a place. If it was you, you don't need to do anything. If it wasn't you, open \"Signed-in devices\" from the email's button or the user menu, sign that device out, then change your password. A new browser on the same computer, or an updated phone, can count as a new device too.",
     relatedArticleIds: ["client-signed-in-devices", "client-change-password"],
   },
   {

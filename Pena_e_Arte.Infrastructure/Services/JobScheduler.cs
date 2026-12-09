@@ -107,4 +107,7 @@ public class JobScheduler(IBackgroundJobClient backgroundJobs, IConnectionMultip
 
     public void EnqueuePokCancelReplacedSubscription(Guid upgradeId) =>
         backgroundJobs.Enqueue<PokCancelReplacedSubscriptionJob>(j => j.ExecuteAsync(upgradeId, null, default));
+
+    public void EnqueueNewSignInEmail(Guid sessionId) =>
+        backgroundJobs.Enqueue<NewSignInEmailJob>(j => j.ExecuteAsync(sessionId, default));
 }
