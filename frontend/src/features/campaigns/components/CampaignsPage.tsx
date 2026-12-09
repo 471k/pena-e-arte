@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Megaphone, Send } from "lucide-react";
+import { AlertTriangle, Megaphone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -13,11 +13,39 @@ import {
 } from "@/shared/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/shared/components/ui/table";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
+import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
+import { APP_LOCALE } from "@/shared/utils/formatCurrency";
 import { useGetPlansQuery, useGetSubscriptionQuery } from "@/features/billing/billingApi";
 import {
-  useGetCampaignsQuery, useCreateCampaignMutation, useSendCampaignMutation,
+  useGetCampaignsQuery, useGetCampaignEmailUsageQuery, useCreateCampaignMutation, useSendCampaignMutation,
 } from "@/features/campaigns/campaignsApi";
-import type { CampaignAudience } from "@/features/campaigns/campaigns.types";
+import type { CampaignAudience, CampaignEmailUsageResponse } from "@/features/campaigns/campaigns.types";
+
+const countFormat = new Intl.NumberFormat(APP_LOCALE);
+
+/** CMP1: "N of M campaign emails used this month", or the count alone when the plan has no monthly limit. */
+function CampaignEmailUsageLine({ usage }: { usage: CampaignEmailUsageResponse }) {
+  if (usage.limit === null) {
+    return (
+      <p className="text-sm text-muted-foreground" data-testid="campaign-email-usage">
+        {countFormat.format(usage.used)} campaign emails sent this month. Your plan has no monthly limit.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-1" data-testid="campaign-email-usage">
+      <p className="text-sm">
+        <span className="font-medium tabular-nums">
+          {countFormat.format(usage.used)} of {countFormat.format(usage.limit)}
+        </span>{" "}
+        campaign emails used this month
+      </p>
+      <p className="text-xs text-muted-foreground">
+        A campaign larger than what is left is not sent. The count starts again on the 1st of each month (UTC).
+      </p>
+    </div>
+  );
+}
 
 export function CampaignsPage() {
   useDocumentMeta({ title: "Marketing Campaigns — TattooOS", canonical: "/campaigns" });
@@ -28,6 +56,7 @@ export function CampaignsPage() {
   const allowed = currentPlan?.allowMarketingCampaigns ?? false;
 
   const { data: campaigns, isLoading } = useGetCampaignsQuery(undefined, { skip: !allowed });
+  const { data: usage } = useGetCampaignEmailUsageQuery(undefined, { skip: !allowed });
   const [createCampaign, { isLoading: creating }] = useCreateCampaignMutation();
   const [sendCampaign, { isLoading: sending }] = useSendCampaignMutation();
 
@@ -35,6 +64,8 @@ export function CampaignsPage() {
   const [bodyHtml, setBodyHtml] = useState("");
   const [audience, setAudience] = useState<CampaignAudience>("AllClients");
   const [noRecentVisitDays, setNoRecentVisitDays] = useState(90);
+  // The last refused send, shown next to the list it was sent from until the next attempt.
+  const [sendError, setSendError] = useState<string | null>(null);
 
   async function handleCreate() {
     if (!subject.trim() || !bodyHtml.trim()) {
@@ -57,14 +88,14 @@ export function CampaignsPage() {
   }
 
   async function handleSend(id: string) {
+    setSendError(null);
     const result = await sendCampaign(id);
     if ("data" in result) {
       toast.success("Campaign is sending.");
     } else {
-      const errMsg =
-        (result.error as { data?: { message?: string } } | undefined)?.data?.message
-        ?? "Failed to send campaign.";
-      toast.error(errMsg);
+      // The server's own words: for the monthly allowance, "This campaign would send N emails; your plan has
+      // M left this month." Kept on the page (a toast is gone before it is read).
+      setSendError(extractErrorMessage(result.error, "Failed to send campaign."));
     }
   }
 
@@ -154,7 +185,15 @@ export function CampaignsPage() {
               <CardHeader>
                 <CardTitle>Send history</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
+                {usage && <CampaignEmailUsageLine usage={usage} />}
+                {sendError && (
+                  <Alert variant="destructive">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertTitle>Campaign not sent</AlertTitle>
+                    <AlertDescription>{sendError}</AlertDescription>
+                  </Alert>
+                )}
                 {isLoading && (
                   <div className="space-y-2">
                     <Skeleton className="h-10 w-full" />
@@ -182,6 +221,9 @@ export function CampaignsPage() {
                             <Badge variant={c.status === "Sent" ? "default" : "secondary"}>
                               {c.status}
                             </Badge>
+                            {c.status === "Failed" && c.failureReason && (
+                              <p className="mt-1 text-xs text-muted-foreground">{c.failureReason}</p>
+                            )}
                           </TableCell>
                           <TableCell>
                             {c.status === "Draft" ? "—" : `${c.deliveredCount}/${c.recipientCount}`}

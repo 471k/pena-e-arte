@@ -40,7 +40,8 @@ const optionalPositiveInt = z.preprocess((v) => {
   return Number.isNaN(n) ? null : n;
 }, z.number().int().positive().nullable());
 
-// Same, but 0 is allowed: the SMS allowance (W3), where Free's 0 means "no SMS, email only".
+// Same, but 0 is allowed: the SMS allowance (W3), where Free's 0 means "no SMS, email only", and the
+// campaign-email allowance (CMP1), where 0 means "no campaign emails".
 const optionalNonNegativeInt = z.preprocess((v) => {
   if (v === "" || v === undefined || v === null) return null;
   const n = typeof v === "string" ? Number(v) : v;
@@ -66,6 +67,8 @@ const schema = z.object({
   maxAppointmentsPerMonth:  optionalPositiveInt,
   // W3: the SMS allowance replaces the retired notifications cap (no longer edited or sent).
   maxSmsPerMonth:           optionalNonNegativeInt,
+  // CMP1: campaign emails a month; a campaign larger than what is left is refused whole.
+  maxCampaignEmailsPerMonth: optionalNonNegativeInt,
   maxStorageGb:             optionalPositiveInt,
   maxLocations:             optionalPositiveInt,
   allowApiAccess:           z.boolean(),
@@ -88,7 +91,9 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
-type LimitFieldName = "maxArtists" | "maxAppointmentsPerMonth" | "maxSmsPerMonth" | "maxStorageGb" | "maxLocations";
+type LimitFieldName =
+  | "maxArtists" | "maxAppointmentsPerMonth" | "maxSmsPerMonth" | "maxCampaignEmailsPerMonth"
+  | "maxStorageGb" | "maxLocations";
 
 const EMPTY_DEFAULTS: FormValues = {
   name:                     "",
@@ -99,6 +104,7 @@ const EMPTY_DEFAULTS: FormValues = {
   maxArtists:               null,
   maxAppointmentsPerMonth:  null,
   maxSmsPerMonth:           null,
+  maxCampaignEmailsPerMonth: null,
   maxStorageGb:             null,
   maxLocations:             null,
   allowApiAccess:           false,
@@ -125,6 +131,7 @@ function planToFormValues(plan: PlanResponse): FormValues {
     maxArtists:               plan.maxArtists,
     maxAppointmentsPerMonth:  plan.maxAppointmentsPerMonth,
     maxSmsPerMonth:           plan.maxSmsPerMonth ?? null,
+    maxCampaignEmailsPerMonth: plan.maxCampaignEmailsPerMonth ?? null,
     maxStorageGb:             plan.maxStorageGb,
     maxLocations:             plan.maxLocations,
     allowApiAccess:           plan.allowApiAccess,
@@ -165,7 +172,7 @@ interface LimitFieldProps {
   register: UseFormRegister<FormValues>;
   setValue: UseFormSetValue<FormValues>;
   error?:   string;
-  /** Lowest allowed value; 1 for every limit except the SMS allowance, where 0 is valid. */
+  /** Lowest allowed value; 1 for every limit except the SMS and campaign-email allowances, where 0 is valid. */
   min?:     0 | 1;
 }
 
@@ -272,6 +279,7 @@ export function PlanEditPage() {
       maxArtists:               values.maxArtists,
       maxAppointmentsPerMonth:  values.maxAppointmentsPerMonth,
       maxSmsPerMonth:           values.maxSmsPerMonth,
+      maxCampaignEmailsPerMonth: values.maxCampaignEmailsPerMonth,
       maxStorageGb:             values.maxStorageGb,
       maxLocations:             values.maxLocations,
       allowApiAccess:           values.allowApiAccess,
@@ -494,6 +502,15 @@ export function PlanEditPage() {
                   error={errors.maxSmsPerMonth?.message} />
                 <p className="text-[11px] text-muted-foreground">
                   0 = no SMS. When used up, messages go by email instead; nothing is blocked.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <LimitField id="maxCampaignEmailsPerMonth" label="Campaign emails per month"
+                  name="maxCampaignEmailsPerMonth" min={0}
+                  control={control} register={register} setValue={setValue}
+                  error={errors.maxCampaignEmailsPerMonth?.message} />
+                <p className="text-[11px] text-muted-foreground">
+                  0 = none. A campaign larger than what is left this month is refused whole; nothing is half-sent.
                 </p>
               </div>
               <LimitField id="maxStorageGb" label="Storage (GB)" name="maxStorageGb"

@@ -387,6 +387,8 @@ export interface PublicPlanResponse {
   maxLocations:              number | null;
   /** W3 adds it. Until then it is absent and the pricing page labels maxNotificationsPerMonth "reminders". */
   maxSmsPerMonth?:           number | null;
+  /** CMP1: campaign emails per calendar month; null = unlimited, 0 = none. Not shown on the pricing page yet. */
+  maxCampaignEmailsPerMonth?: number | null;
   /** Shown only while it has not ended (LP2 §4). Null unless the launch offer is configured and open (W1 S5a). */
   offer?:                    PublicPlanOfferResponse | null;
   /** W2: the trial length in days (14 on paid plans, null on Free). Optional so older responses still type-check;
