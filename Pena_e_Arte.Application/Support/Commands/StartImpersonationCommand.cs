@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Auth.Sessions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -34,6 +35,10 @@ public class StartImpersonationHandler(IAppDbContext db, ICurrentUser currentUse
 
     public async Task<ImpersonationTokenResponse> Handle(StartImpersonationCommand command, CancellationToken ct)
     {
+        // SESS1: an admin device that signed out gets no support view: no session row, no token, and no audit row
+        // (AuditLogBehavior writes only after the handler succeeds).
+        await identity.EnsureCallerSessionLiveAsync(currentUser.UserId, ct);
+
         // IgnoreQueryFilters approved: usage #52 — AdminOnly cross-tenant studio lookup to
         // start an impersonation session. See architecture.md.
         Studio studio = await db.Studios

@@ -127,6 +127,17 @@ public class ExceptionMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_SessionEndedException_Returns401_WithThePlainShape()
+    {
+        // SESS1: the existing 401 shape (status + message, no code), so the app reacts exactly as to any 401.
+        (int code, string body) = await InvokeWithException(new SessionEndedException());
+        code.Should().Be(StatusCodes.Status401Unauthorized);
+        using JsonDocument doc = JsonDocument.Parse(body);
+        doc.RootElement.GetProperty("message").GetString().Should().Be("Your session expired. Please sign in again.");
+        doc.RootElement.TryGetProperty("code", out _).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task InvokeAsync_UnknownException_Returns500()
     {
         (int code, _) = await InvokeWithException(new InvalidOperationException("Something went wrong."));
