@@ -271,11 +271,22 @@ export function useSignalR(studioId: string) {
       dispatch(appointmentsApi.util.invalidateTags(["Appointment"]));
     });
 
+    // A group belongs to the connection. After a reconnect the new connection is in no group:
+    // join again, then refetch what the missed events would have refreshed.
+    connection.onreconnected(() => {
+      void connection.invoke("JoinStudio", studioId).catch(() => {}).then(() => {
+        dispatch(appointmentsApi.util.invalidateTags(["Appointment"]));
+      });
+    });
+
     connection.start().then(() => connection.invoke("JoinStudio", studioId));
     return () => { connection.stop(); };
   }, [studioId, token]);
 }
 ```
+
+A handler never reads the event's payload: the server sends each role a different one (see "Who hears a studio's
+events" in `architecture.md`). It invalidates tags, and the API read returns what that person may see.
 
 ---
 

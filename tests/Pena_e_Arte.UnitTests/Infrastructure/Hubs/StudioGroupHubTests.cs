@@ -11,7 +11,9 @@ namespace Pena_e_Arte.UnitTests.Infrastructure.Hubs;
 /// <summary>
 /// JoinStudio on each of the three studio hubs, per role. Until 7 December 2026 the only check was
 /// "is this your studio", so a signed-in client was put in the group that receives every staff payload
-/// (other clients' names in notification rows, appointments, payments, designs).
+/// (other clients' names in notification rows, appointments, payments, designs). Since 8 December 2026
+/// an artist has a group of their own too, so that the owners' group (every notification row of the
+/// studio) holds owners and admins only.
 /// </summary>
 public class StudioGroupHubTests
 {
@@ -49,7 +51,7 @@ public class StudioGroupHubTests
 
     [Theory]
     [MemberData(nameof(Hubs))]
-    public async Task AnOwner_JoinsTheirOwnStudiosStaffGroup(string hub)
+    public async Task AnOwner_JoinsTheirOwnStudiosOwnersGroup(string hub)
     {
         Guid studioId = Guid.NewGuid();
         Sut sut = Build(hub, studioId, ["owner"]);
@@ -57,19 +59,74 @@ public class StudioGroupHubTests
         await sut.Hub.JoinStudio(studioId.ToString());
 
         await sut.Groups.Received(1).AddToGroupAsync("conn-1", $"studio:{studioId}", Arg.Any<CancellationToken>());
+        await sut.Groups.Received(1).AddToGroupAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         sut.InformationLogs().Should().BeEmpty();
     }
 
+    /// <summary>
+    /// The 8 December 2026 split: an artist must never be in the group that receives every
+    /// notification row of the studio.
+    /// </summary>
     [Theory]
     [MemberData(nameof(Hubs))]
-    public async Task AnArtist_JoinsTheirOwnStudiosStaffGroup(string hub)
+    public async Task AnArtist_NeverJoinsTheOwnersGroup_AndGetsTheArtistsGroupOfTheirOwnStudio(string hub)
     {
         Guid studioId = Guid.NewGuid();
         Sut sut = Build(hub, studioId, ["artist"]);
 
         await sut.Hub.JoinStudio(studioId.ToString());
 
+        await sut.Groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), $"studio:{studioId}", Arg.Any<CancellationToken>());
+        await sut.Groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), $"studio-clients:{studioId}", Arg.Any<CancellationToken>());
+        await sut.Groups.Received(1).AddToGroupAsync("conn-1", $"studio-artists:{studioId}", Arg.Any<CancellationToken>());
+        sut.InformationLogs().Should().BeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Hubs))]
+    public async Task AnArtistOfAnotherStudio_JoinsNothing(string hub)
+    {
+        Sut sut = Build(hub, Guid.NewGuid(), ["artist"]);
+
+        await sut.Hub.JoinStudio(Guid.NewGuid().ToString());
+
+        await sut.Groups.DidNotReceiveWithAnyArgs().AddToGroupAsync(default!, default!, default);
+        sut.InformationLogs().Should().ContainSingle();
+    }
+
+    /// <summary>
+    /// An owner who also works as an artist signs in with the owner role (Artist.UserId may be the
+    /// owner's account). They join the owners' group, once, and lose nothing.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Hubs))]
+    public async Task AnOwnerWhoIsAlsoAnArtist_JoinsTheOwnersGroup_NotTheArtistsGroup(string hub)
+    {
+        Guid studioId = Guid.NewGuid();
+        Sut sut = Build(hub, studioId, ["artist", "owner"]);
+
+        await sut.Hub.JoinStudio(studioId.ToString());
+
         await sut.Groups.Received(1).AddToGroupAsync("conn-1", $"studio:{studioId}", Arg.Any<CancellationToken>());
+        await sut.Groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), $"studio-artists:{studioId}", Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// The connection after a reconnect is a new one, in no group. Joining again must give the same
+    /// group as the first time: the role is read from the claims each time, never remembered or sent.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Hubs))]
+    public async Task JoiningAgain_AfterAReconnect_GivesTheSameGroupForTheRole(string hub)
+    {
+        Guid studioId = Guid.NewGuid();
+        Sut sut = Build(hub, studioId, ["artist"]);
+
+        await sut.Hub.JoinStudio(studioId.ToString());
+        await sut.Hub.JoinStudio(studioId.ToString());
+
+        await sut.Groups.Received(2).AddToGroupAsync("conn-1", $"studio-artists:{studioId}", Arg.Any<CancellationToken>());
+        await sut.Groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), $"studio:{studioId}", Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -91,7 +148,7 @@ public class StudioGroupHubTests
     /// <summary>The leak this closes: a client must never be in the group that receives payloads.</summary>
     [Theory]
     [MemberData(nameof(Hubs))]
-    public async Task AClient_NeverJoinsTheStaffGroup_AndGetsTheSignalsGroupOfTheirOwnStudio(string hub)
+    public async Task AClient_NeverJoinsAStaffGroup_AndGetsTheSignalsGroupOfTheirOwnStudio(string hub)
     {
         Guid studioId = Guid.NewGuid();
         Sut sut = Build(hub, studioId, ["client"]);
@@ -99,6 +156,7 @@ public class StudioGroupHubTests
         await sut.Hub.JoinStudio(studioId.ToString());
 
         await sut.Groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), $"studio:{studioId}", Arg.Any<CancellationToken>());
+        await sut.Groups.DidNotReceive().AddToGroupAsync(Arg.Any<string>(), $"studio-artists:{studioId}", Arg.Any<CancellationToken>());
         await sut.Groups.Received(1).AddToGroupAsync("conn-1", $"studio-clients:{studioId}", Arg.Any<CancellationToken>());
     }
 
@@ -116,7 +174,7 @@ public class StudioGroupHubTests
 
     [Theory]
     [MemberData(nameof(Hubs))]
-    public async Task AnAdmin_JoinsAnyStudiosStaffGroup(string hub)
+    public async Task AnAdmin_JoinsAnyStudiosOwnersGroup(string hub)
     {
         Guid otherStudioId = Guid.NewGuid();
         Sut sut = Build(hub, tenantId: null, ["admin"]);
@@ -155,7 +213,7 @@ public class StudioGroupHubTests
 
     [Theory]
     [MemberData(nameof(Hubs))]
-    public async Task LeaveStudio_RemovesTheConnectionFromBothGroups(string hub)
+    public async Task LeaveStudio_RemovesTheConnectionFromAllThreeGroups(string hub)
     {
         Guid studioId = Guid.NewGuid();
         Sut sut = Build(hub, studioId, ["client"]);
@@ -163,6 +221,7 @@ public class StudioGroupHubTests
         await sut.Hub.LeaveStudio(studioId.ToString());
 
         await sut.Groups.Received(1).RemoveFromGroupAsync("conn-1", $"studio:{studioId}", Arg.Any<CancellationToken>());
+        await sut.Groups.Received(1).RemoveFromGroupAsync("conn-1", $"studio-artists:{studioId}", Arg.Any<CancellationToken>());
         await sut.Groups.Received(1).RemoveFromGroupAsync("conn-1", $"studio-clients:{studioId}", Arg.Any<CancellationToken>());
     }
 
@@ -198,11 +257,11 @@ public class StudioGroupHubTests
     }
 
     /// <summary>
-    /// The staff group's name is built in one place. Any other file in the hubs or the notifier that
+    /// A studio group's name is built in one place. Any other file in the hubs or the notifier that
     /// spells "studio:" could add a connection to it, or push to it, without going through the rule.
     /// </summary>
     [Fact]
-    public void TheStaffGroupName_IsBuiltOnlyInStudioGroups()
+    public void TheStudioGroupNames_AreBuiltOnlyInStudioGroups()
     {
         string root = FindRepoRoot();
         string hubsDir = Path.Combine(root, "Pena_e_Arte.Infrastructure", "Hubs");
@@ -214,7 +273,8 @@ public class StudioGroupHubTests
         foreach (string file in files.Where(f => Path.GetFileName(f) != "StudioGroups.cs"))
         {
             string source = File.ReadAllText(file);
-            source.Should().NotContain("\"studio:", $"{Path.GetFileName(file)} must use StudioGroups.Staff(...)");
+            source.Should().NotContain("\"studio:", $"{Path.GetFileName(file)} must use StudioGroups.Owners(...)");
+            source.Should().NotContain("\"studio-artists:", $"{Path.GetFileName(file)} must use StudioGroups.Artists(...)");
             source.Should().NotContain("\"studio-clients:", $"{Path.GetFileName(file)} must use StudioGroups.ClientSignals(...)");
         }
 

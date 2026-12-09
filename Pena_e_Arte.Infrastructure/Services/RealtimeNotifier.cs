@@ -20,11 +20,26 @@ public class RealtimeNotifier(
     ];
 
     /// <summary>
-    /// What a client's connection is told about a new notification row: enough to ask the API
-    /// "is this row in my list?" (GET /notifications scopes a client to their own rows), and nothing
-    /// that describes anyone. Serialised as <c>{ id, sentAt }</c>.
+    /// The events whose full payload the studio's artists receive: the ones the artist screens
+    /// listen for today (frontend useSignalR: schedule, payment and design events). Every other
+    /// event reaches the artists' group as its name only, so a new event tells artists nothing
+    /// about anyone until it is added here on purpose. "NotificationReceived" must never be added:
+    /// a notification row is addressed to one person (see <see cref="NotificationSignal"/>).
     /// </summary>
-    public sealed record ClientNotificationSignal(Guid Id, DateTime? SentAt);
+    private static readonly HashSet<string> ArtistPayloadEvents =
+    [
+        "AppointmentCreated", "AppointmentConfirmed", "AppointmentCompleted", "AppointmentNoShow",
+        "AppointmentCancelled",
+        "DepositCaptured", "PaymentAuthorized", "PaymentRefunded",
+        "DesignUploaded", "DesignReviewed", "DesignRevisionExpired"
+    ];
+
+    /// <summary>
+    /// What an artist's or a client's connection is told about a new notification row: enough to ask
+    /// the API "is this row in my list?" (GET /notifications scopes an artist and a client to their
+    /// own rows), and nothing that describes anyone. Serialised as <c>{ id, sentAt }</c>.
+    /// </summary>
+    public sealed record NotificationSignal(Guid Id, DateTime? SentAt);
 
     public async Task NotifyStudioAsync(Guid studioId, string eventName, object payload, CancellationToken ct)
     {
@@ -35,18 +50,33 @@ public class RealtimeNotifier(
             _ => scheduleHub.Clients
         };
 
-        // Staff (owner, artist, admin): the full payload.
-        await hub.Group(StudioGroups.Staff(studioId)).SendAsync(eventName, payload, ct);
+        // Owner and admin: the full payload of every event.
+        await hub.Group(StudioGroups.Owners(studioId)).SendAsync(eventName, payload, ct);
 
-        // The studio's clients: the event name, so their app refetches its own data through the API,
-        // and never the payload, which is about whoever the event concerns (another client's name,
-        // appointment, payment or design). See StudioGroups.
-        IClientProxy clients = hub.Group(StudioGroups.ClientSignals(studioId));
-        if (eventName == NotificationReceived && payload is NotificationLogResponse row)
-            await clients.SendAsync(eventName, new ClientNotificationSignal(row.Id, row.SentAt), ct);
+        // Everyone else gets, at most, this: the event name, so their app refetches its own data
+        // through the API, and for a notification the row's id and time. Never the payload, which is
+        // about whoever the event concerns (a client's name, appointment, payment or design).
+        NotificationSignal? signal = eventName == NotificationReceived && payload is NotificationLogResponse row
+            ? new NotificationSignal(row.Id, row.SentAt)
+            : null;
+
+        // The studio's artists: the payload of the events their screens use, the signal for the rest.
+        // The notification check comes first so that no edit of the list can send them a row.
+        IClientProxy artists = hub.Group(StudioGroups.Artists(studioId));
+        if (eventName != NotificationReceived && ArtistPayloadEvents.Contains(eventName))
+            await artists.SendAsync(eventName, payload, ct);
         else
-            await clients.SendAsync(eventName, ct);
+            await SendSignalAsync(artists, eventName, signal, ct);
+
+        // The studio's clients: the signal, always. See StudioGroups.
+        await SendSignalAsync(hub.Group(StudioGroups.ClientSignals(studioId)), eventName, signal, ct);
     }
+
+    private static Task SendSignalAsync(
+        IClientProxy audience, string eventName, NotificationSignal? signal, CancellationToken ct) =>
+        signal is null
+            ? audience.SendAsync(eventName, ct)
+            : audience.SendAsync(eventName, signal, ct);
 
     public async Task NotifyTicketAsync(Guid feedbackReportId, string eventName, object payload, CancellationToken ct) =>
         await supportHub.Clients.Group($"ticket:{feedbackReportId}").SendAsync(eventName, payload, ct);

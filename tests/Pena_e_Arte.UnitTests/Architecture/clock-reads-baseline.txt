@@ -129,7 +129,6 @@
 1	Pena_e_Arte.Application/Social/Commands/UpdateSocialHandleCommand.cs
 3	Pena_e_Arte.Application/Social/Commands/VerifySocialBioCodeCommand.cs
 1	Pena_e_Arte.Application/Studios/Commands/DeleteStudioClosureCommand.cs
-2	Pena_e_Arte.Application/Studios/Commands/RegisterStudioCommand.cs
 1	Pena_e_Arte.Application/Studios/Commands/SendStudioRegisteredNotificationCommand.cs
 1	Pena_e_Arte.Application/Studios/Commands/UpdateStudioSlugCommand.cs
 2	Pena_e_Arte.Application/Studios/Commands/UpsertStudioHoursCommand.cs
