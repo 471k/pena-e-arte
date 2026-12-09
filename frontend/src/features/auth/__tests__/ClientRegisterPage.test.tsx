@@ -92,6 +92,15 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("ClientRegisterPage", () => {
+  it.each([
+    ["without a studio", "/client-register"],
+    ["with a studio", "/client-register?studioId=studio-1"],
+  ])("A11Y2: the card title is the page's one h1 (%s)", (_label, path) => {
+    renderPage(path);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Create your account");
+  });
+
   it("shows the registration form even when studioId is missing (studio-less signup)", () => {
     renderPage("/client-register");
     expect(screen.getByRole("heading", { name: /create your account/i })).toBeInTheDocument();
