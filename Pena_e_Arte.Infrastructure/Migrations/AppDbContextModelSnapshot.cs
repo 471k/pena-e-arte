@@ -2306,6 +2306,78 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("intake_form_templates", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.LaunchOfferStepUp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("NotBefore")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("NoticeSentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("OfferPokSubscriptionPlanId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("PokSubscriptionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<decimal>("StandardAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("StandardPokSubscriptionPlanId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_launch_offer_step_ups");
+
+                    b.HasIndex("State")
+                        .HasDatabaseName("ix_launch_offer_step_ups_state");
+
+                    b.HasIndex("StudioId")
+                        .HasDatabaseName("ix_launch_offer_step_ups_studio_id");
+
+                    b.HasIndex("SubscriptionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_launch_offer_step_ups_subscription_id");
+
+                    b.ToTable("launch_offer_step_ups", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ManualReminder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2865,6 +2937,94 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasDatabaseName("ux_plan_prices_plan_id_interval");
 
                     b.ToTable("plan_prices", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PokPeriodEndCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<DateTime?>("ChargeAttemptedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<DateTime>("DueAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("NewPokSubscriptionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("PokMerchantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid>("PokSubscriptionPlanId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RequestedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("SourcePokSubscriptionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid?>("StoppedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pok_period_end_charges");
+
+                    b.HasIndex("NewPokSubscriptionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pok_period_end_charges_new_pok_subscription_id");
+
+                    b.HasIndex("SubscriptionId");
+
+                    b.HasIndex("Status", "DueAt")
+                        .HasDatabaseName("ix_pok_period_end_charges_status_due_at");
+
+                    b.HasIndex("StudioId", "Status")
+                        .HasDatabaseName("ix_pok_period_end_charges_studio_id_status");
+
+                    b.ToTable("pok_period_end_charges", (string)null);
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PokSubscriptionEvent", b =>
@@ -5188,6 +5348,18 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Navigation("Client");
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.LaunchOfferStepUp", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.Subscription", "Subscription")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_launch_offer_step_ups_subscriptions");
+
+                    b.Navigation("Subscription");
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ManualReminder", b =>
                 {
                     b.HasOne("Pena_e_Arte.Domain.Entities.Appointment", "Appointment")
@@ -5268,6 +5440,18 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasConstraintName("fk_plan_prices_plans");
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PokPeriodEndCharge", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.Subscription", "Subscription")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pok_period_end_charges_subscriptions");
+
+                    b.Navigation("Subscription");
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.PokSubscriptionPlan", b =>

@@ -12,7 +12,10 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// <summary>
 /// GET /api/v1/billing/subscription/pok-change/quote?planId=&amp;billingInterval= (OwnerOnly, W1 S4c): what changing the
 /// studio's POK card plan to this plan and interval does (<see cref="PokPlanChanges.BuildAsync"/>). The change command
-/// rebuilds it and compares, so the figures shown are the figures applied (O07).
+/// rebuilds it and compares, so the figures shown are the figures applied (O07). S4-auto: <c>SavedCardCharge</c> says
+/// whether confirming charges the saved card: at once for an upgrade (<see cref="PokSavedCardUpgrade.Applies"/>), at
+/// the period end for a downgrade (<see cref="PokPeriodEndCharger.Applies"/>); false while
+/// <see cref="ISavedCardPlanChange"/> is off.
 /// </summary>
 public record GetPokPlanChangeQuoteQuery(Guid PlanId, string BillingInterval) : IRequest<PokPlanChangeQuoteResponse>;
 
@@ -31,7 +34,8 @@ public class GetPokPlanChangeQuoteHandler(
     ICurrentTenant tenant,
     IBillingProviderSettings settings,
     ILaunchOffer launchOffer,
-    TimeProvider clock)
+    TimeProvider clock,
+    ISavedCardPlanChange savedCard)
     : IRequestHandler<GetPokPlanChangeQuoteQuery, PokPlanChangeQuoteResponse>
 {
     public async Task<PokPlanChangeQuoteResponse> Handle(GetPokPlanChangeQuoteQuery query, CancellationToken ct)
@@ -41,7 +45,10 @@ public class GetPokPlanChangeQuoteHandler(
         PokPlanChangeQuote quote = await PokPlanChanges.BuildAsync(
             db, target.Billed.Subscription, target.Merchant, target.Currency, query.PlanId,
             Enum.Parse<BillingInterval>(query.BillingInterval, ignoreCase: true), launchOffer.IsOpen(now), now, ct);
-        return quote.Response;
+        bool onSavedCard = quote.Kind == PokPlanChangeKind.Downgrade
+            ? PokPeriodEndCharger.Applies(savedCard.Enabled, target.Billed.Merchant, quote.PlanRow)
+            : PokSavedCardUpgrade.Applies(savedCard.Enabled, quote.Kind, target);
+        return onSavedCard ? quote.Response with { SavedCardCharge = true } : quote.Response;
     }
 }
 

@@ -107,8 +107,17 @@ public record PokPlanChangeQuoteResponse(
     Guid? RefundChargeId,
     int? UnusedDays,
     int? DaysInPeriod,
-    int? MonthsUsed);
+    int? MonthsUsed,
+    // S4-auto: true when confirming this upgrade charges NewPrice to the card saved for the current plan, at once and
+    // without POK's page (the switch PokSubscriptions:SavedCardPlanChangeEnabled is on). Last, with a default, so
+    // existing callers are unchanged; false = POK's checkout page, as before.
+    bool SavedCardCharge = false);
 
 /// <summary>W1 S4c: an upgrade answers with POK's checkout page (<paramref name="ConfirmUrl"/>; nothing changes until it's
-/// paid); a downgrade answers with the subscription, now ending at the period end with the new plan pending.</summary>
-public record PokPlanChangeResponse(string Kind, string? ConfirmUrl, SubscriptionResponse? Subscription);
+/// paid); a downgrade answers with the subscription, now ending at the period end with the new plan pending.
+/// <para>S4-auto: <paramref name="SavedCard"/> is null unless the owner confirmed a saved-card charge. "charged": the
+/// saved card paid, the studio is on the new plan (<paramref name="Subscription"/>) and there is no page to go to.
+/// "failed": the saved card was not charged and nothing changed; <paramref name="ConfirmUrl"/> is POK's checkout page
+/// for the same change.</para></summary>
+public record PokPlanChangeResponse(
+    string Kind, string? ConfirmUrl, SubscriptionResponse? Subscription, string? SavedCard = null);

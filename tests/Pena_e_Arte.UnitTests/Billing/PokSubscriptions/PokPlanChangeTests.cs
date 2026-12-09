@@ -61,12 +61,14 @@ public class PokPlanChangeTests
     }
 
     private Task<PokPlanChangeQuoteResponse> Quote(Guid planId, BillingInterval interval) =>
-        new GetPokPlanChangeQuoteHandler(_bed.Db, _tenant, PokTestSettings.Pok(Merchant), LaunchOfferTestData.Off, _bed.Clock)
+        new GetPokPlanChangeQuoteHandler(_bed.Db, _tenant, PokTestSettings.Pok(Merchant), LaunchOfferTestData.Off, _bed.Clock,
+                _bed.SavedCard(false))
             .Handle(new GetPokPlanChangeQuoteQuery(planId, interval.ToString()), default);
 
     private Task<PokPlanChangeResponse> Change(PokPlanChangeQuoteResponse quote, decimal? refundOverride = null) =>
         new ChangePokPlanHandler(_bed.Db, _owner, _bed.Pok, PokTestSettings.Pok(Merchant), LaunchOfferTestData.Off,
-                _bed.Cancellation(), _bed.Clock, NullLogger<ChangePokPlanHandler>.Instance)
+                _bed.Cancellation(), _bed.Clock, NullLogger<ChangePokPlanHandler>.Instance, _bed.SavedCard(false),
+                _bed.SavedCardUpgrade(PokTestSettings.Pok(Merchant), LaunchOfferTestData.Off))
             .Handle(new ChangePokPlanCommand(_bed.Studio.Id, new ChangePokPlanRequest(
                 quote.PlanId, quote.BillingInterval, quote.Kind, quote.NewPrice, refundOverride ?? quote.RefundAmount,
                 quote.RefundChargeId, quote.EffectiveAt)), default);

@@ -94,7 +94,8 @@ const SAVED_METHOD = {
 
 const SETUP_PENDING = {
   paymentId: PAYMENT_ID, status: "Pending", orderId: "order-saved-abc",
-  cardTokenId: "card-abc", payerAuthSetupReferenceId: "ref-1", deviceDataCollection: null,
+  cardTokenId: "card-abc", payerAuthSetupReferenceId: "ref-1",
+  deviceDataCollection: { url: "https://ddc.test/collect", accessToken: "ddc-token" },
 };
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
@@ -459,6 +460,26 @@ describe("PaymentMethodSelector", () => {
       expect(screen.getByRole("button", { name: /new card/i })).toBeInTheDocument();
     });
 
+    it("a setup without POK's device data never reaches the SDK: the person is told to try again", async () => {
+      // SDK 2.1.2 rejects a saved-card payload without deviceDataCollection, so the app stops before calling it.
+      const user = userEvent.setup();
+      const onError = vi.fn();
+      server.use(
+        http.post("http://localhost/api/v1/payments/deposit/pay-with-saved-card", () =>
+          HttpResponse.json({ ...SETUP_PENDING, deviceDataCollection: null }),
+        ),
+      );
+
+      renderSelector(vi.fn(), onError);
+      await screen.findByText(/visa.*4242/i);
+      await user.click(screen.getByRole("button", { name: /pay with this card/i }));
+
+      await vi.waitFor(() =>
+        expect(onError).toHaveBeenCalledWith("Could not start the payment verification step. Please try again."));
+      expect(pokHookState.payByCardToken).not.toHaveBeenCalled();
+      expect(screen.queryByText(/verifying your card/i)).toBeNull();
+    });
+
     it("selecting Pay sets up the 3DS challenge, and completing it re-confirms before calling onSuccess", async () => {
       const user = userEvent.setup();
       const onSuccess = vi.fn();
@@ -479,10 +500,12 @@ describe("PaymentMethodSelector", () => {
 
       await vi.waitFor(() => {
         expect(pokHookState.payByCardToken).toHaveBeenCalledWith(
-          expect.objectContaining({
+          // SDK 2.1.2: the device data is part of the payload, never left out.
+          {
             creditDebitCard: { id: "card-abc" },
             payerAuthSetupReferenceId: "ref-1",
-          }),
+            deviceDataCollection: { url: "https://ddc.test/collect", accessToken: "ddc-token" },
+          },
         );
       });
 

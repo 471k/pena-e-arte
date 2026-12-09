@@ -26,4 +26,9 @@ public class PokSubscriptionOptions
     /// <summary>Where POK sends the owner after a failed payment. Empty = <c>App:BaseUrl</c> +
     /// <c>/billing/pok-return?failed=1</c>.</summary>
     public string? FailRedirectUrl { get; init; }
+
+    /// <summary>S4-auto: an upgrade is charged to the card POK saved for the studio's current subscription, without
+    /// POK's checkout page (<c>ISavedCardPlanChange</c>). False unless set; false in every environment until Phi
+    /// switches it on. Off = plan changes behave exactly as before.</summary>
+    public bool SavedCardPlanChangeEnabled { get; init; }
 }

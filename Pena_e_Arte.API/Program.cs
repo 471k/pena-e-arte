@@ -199,6 +199,19 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Hourly(minute: 41)); // off the sweep's :17 and the :00/:30 starts
 
+        // S4-auto: saved-card charges due at a POK period end. Does nothing (one log line) while
+        // PokSubscriptions:SavedCardPlanChangeEnabled is off.
+        recurringJobs.AddOrUpdate<PokPeriodEndChargeJob>(
+            "pok-period-end-charges",
+            j => j.RunAsync(CancellationToken.None),
+            "4,19,34,49 * * * *"); // every 15 minutes, off the :00/:30 starts
+
+        // S5b: the step-up after the launch offer. Does nothing (one log line) while LaunchOffer:StepUpEnabled is off.
+        recurringJobs.AddOrUpdate<LaunchOfferStepUpJob>(
+            "launch-offer-step-up",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Hourly(minute: 53));
+
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
             j => j.RunAsync(CancellationToken.None),

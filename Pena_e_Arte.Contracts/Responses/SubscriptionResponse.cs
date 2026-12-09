@@ -38,4 +38,17 @@ public record SubscriptionResponse(
     // W1 S4b: a refund TattooOS owes the studio by bank transfer after a card plan was cancelled (summed in the currency
     // of the newest one; upper case). Null when nothing is owed. Billing says so; support contacts the owner.
     decimal? RefundOwedAmount = null,
-    string? RefundOwedCurrency = null);
+    string? RefundOwedCurrency = null,
+    // S4-auto: a new plan paid with the saved card at the period end ("downgrade" or "step_up"), its amount (the stored
+    // plan price, upper-case currency) and when (UTC). Null when none is scheduled or the switch is off.
+    // PokScheduledChargeStoppable: the owner can still stop it (POST .../pok-change/automatic-charge/stop).
+    string? PokScheduledChargeKind = null,
+    decimal? PokScheduledChargeAmount = null,
+    string? PokScheduledChargeCurrency = null,
+    DateTime? PokScheduledChargeAt = null,
+    bool PokScheduledChargeStoppable = false,
+    // S5b: after the launch offer, the standard price this offer subscriber moves to and the earliest moment (UTC) a
+    // renewal costs it. Null unless the notice was sent and the switch is on.
+    decimal? LaunchOfferStepUpAmount = null,
+    string? LaunchOfferStepUpCurrency = null,
+    DateTime? LaunchOfferStepUpFrom = null);

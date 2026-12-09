@@ -19,6 +19,10 @@ public class LaunchOfferSettings
 
     public int PercentOff { get; init; } = 80;
 
+    /// <summary>S5b: the move of offer subscribers to the standard price after the offer. False unless set (Phi's go,
+    /// after Legal's notice text L14); false in appsettings.json and in no overlay.</summary>
+    public bool StepUpEnabled { get; init; }
+
     /// <summary>The parsed end, or null when not set. Throws on a value that isn't a Z-suffixed UTC instant.</summary>
     public DateTime? ParseEndsAtUtc()
     {
@@ -46,6 +50,12 @@ public sealed class LaunchOffer(IOptions<LaunchOfferSettings> options) : ILaunch
     public int PercentOff => options.Value.PercentOff;
 
     public bool IsOpen(DateTime nowUtc) => EndsAtUtc is { } end && nowUtc < end;
+}
+
+/// <summary>Reads <see cref="LaunchOfferSettings.StepUpEnabled"/> (S5b; false unless set).</summary>
+public sealed class LaunchOfferStepUpSwitch(IOptions<LaunchOfferSettings> options) : ILaunchOfferStepUpSwitch
+{
+    public bool Enabled => options.Value.StepUpEnabled;
 }
 
 /// <summary>

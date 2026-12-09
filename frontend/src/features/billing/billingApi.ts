@@ -124,7 +124,26 @@ export const billingApi = createApi({
     }),
     changePokPlan: builder.mutation<PokPlanChangeResponse, ChangePokPlanRequest>({
       query: (body) => ({ url: "billing/subscription/pok-change", method: "POST", body }),
-      invalidatesTags: (result) => (result?.kind === "Downgrade" ? ["Subscription"] : []),
+      // S4-auto: a saved-card request can change the plan in the same request, and after an error its outcome is not
+      // known here, so the subscription is re-read in both cases. Without it (the server's switch is off): as before.
+      invalidatesTags: (result, error, body) =>
+        result?.kind === "Downgrade" || result?.savedCard === "charged" || (error !== undefined && body.savedCardCharge === true)
+          ? ["Subscription"]
+          : [],
+      // The plan the studio record carries drives limits and banners elsewhere (another API slice).
+      async onQueryStarted(_body, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          if (data.savedCard === "charged") dispatch(studiosApi.util.invalidateTags(["Studio"]));
+        } catch {
+          // The dialog shows the error.
+        }
+      },
+    }),
+    // S4-auto: the owner stops the saved-card charge scheduled for the period end. 409 once it has started.
+    stopPokAutomaticCharge: builder.mutation<void, void>({
+      query: () => ({ url: "billing/subscription/pok-change/automatic-charge/stop", method: "POST" }),
+      invalidatesTags: ["Subscription"],
     }),
     // W1 S3: POK's own page to change the card (the client never builds the URL). No tag: nothing changes until POK
     // confirms, and the Billing page refetches when the owner comes back.
@@ -190,6 +209,7 @@ export const {
   useRetryPokPaymentMutation,
   useGetPokPlanChangeQuoteQuery,
   useChangePokPlanMutation,
+  useStopPokAutomaticChargeMutation,
   useFinalizePokCheckoutQuery,
   useGetPokPlansQuery,
   useProvisionPokPlansMutation,
