@@ -270,6 +270,17 @@ describe("RegisterStudioPage — brand", () => {
 });
 
 describe("RegisterStudioPage — step 1", () => {
+  it("A11Y3: the card title is the page's one h1, in studio and independent-artist mode", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Register your studio");
+
+    await user.click(screen.getByRole("button", { name: /independent artist/i }));
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Register as an independent artist");
+  });
+
   it("renders step 1 form fields", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: /register your studio/i })).toBeInTheDocument();

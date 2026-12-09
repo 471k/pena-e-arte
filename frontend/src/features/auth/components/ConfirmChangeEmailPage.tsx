@@ -46,13 +46,13 @@ export function ConfirmChangeEmailPage() {
         {status === "loading" && (
           <>
             <Loader2 className="h-10 w-10 animate-spin mx-auto text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Confirming your new email…</p>
+            <h1 className="text-sm text-muted-foreground">Confirming your new email…</h1>
           </>
         )}
         {status === "success" && (
           <>
             <CheckCircle2 aria-hidden="true" className="h-10 w-10 mx-auto text-emerald-500" />
-            <p className="font-semibold">Email changed!</p>
+            <h1 className="font-semibold">Email changed!</h1>
             <p className="text-sm text-muted-foreground">Sign in with your new email address.</p>
             <Button onClick={() => navigate("/login")} className="w-full">Sign in</Button>
           </>
@@ -60,7 +60,7 @@ export function ConfirmChangeEmailPage() {
         {status === "error" && (
           <>
             <XCircle className="h-10 w-10 mx-auto text-destructive" />
-            <p className="font-semibold">Confirmation failed</p>
+            <h1 className="font-semibold">Confirmation failed</h1>
             <p className="text-sm text-muted-foreground">
               The link may have expired or already been used. Request a new one from your account settings.
             </p>
