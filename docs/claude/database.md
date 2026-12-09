@@ -105,10 +105,37 @@ public class Studio  // NOT a TenantEntity — admin-owned
     public bool     IsPublished      { get; set; }  // gates studio-directory listing only — see architecture.md
     public DateTime? ClosedAt        { get; set; }  // set when its owner accepted a StudioJoinInvite to join elsewhere
     public DateTime TrialExpiresAt   { get; set; }  // CreatedAt + 14 days
-    public string?  StripeCustomerId { get; set; }  // unused since W9 (Stripe billing removed, 9 Dec 2026); column kept
     public DateTime CreatedAt        { get; init; } = DateTime.UtcNow;
 }
 ```
+
+---
+
+## Stripe Columns Out of the Model (W9-COL, 2026-12-09)
+
+Stripe billing went in W9. The nine Stripe columns it left behind leave in two steps, so no pod ever runs against a
+schema it does not expect:
+
+| Table.column | Was |
+|---|---|
+| `studios.StripeCustomerId` | `Studio.StripeCustomerId` |
+| `subscriptions.StripeSubscriptionId` (+ index `ix_subscriptions_stripe_id`) | `Subscription.StripeSubscriptionId` |
+| `subscriptions.RecurringDiscountPercent` | `Subscription.RecurringDiscountPercent` |
+| `plan_prices.StripePriceId` | `PlanPrice.StripePriceId` |
+| `referral_redemptions.ReferrerRewardCouponId` | `ReferralRedemption.ReferrerRewardCouponId` |
+| `subscription_invoice_payments.StripeInvoiceId` (+ unique index `ix_subscription_invoice_payments_stripe_invoice_id`) | `SubscriptionInvoicePayment.StripeInvoiceId` |
+| `subscription_invoice_payments.StripePaymentIntentId` | `SubscriptionInvoicePayment.StripePaymentIntentId` |
+| `subscription_refunds.StripeRefundId` | `SubscriptionRefund.StripeRefundId` |
+| `subscription_refunds.StripeInvoiceId` | `SubscriptionRefund.StripeInvoiceId` |
+
+- **Step 3a (`RemoveStripeColumnsFromModel`):** the properties and their configuration are gone, so EF neither reads
+  nor writes the columns. The columns and indexes stay in the database. The migration only makes
+  `subscription_refunds.StripeInvoiceId` nullable: it was `NOT NULL` with no default, and an INSERT that omits it is
+  refused in strict mode. The other eight were already nullable. `StripeColumnsOutOfModelMigrationTests` runs the new
+  model against that schema.
+- **Step 3b:** a separate migration drops the two indexes and the nine columns, after 3a is deployed and verified.
+- **Kept:** `subscription_revenue_events.StripeEventId` (the revenue ledger's duplicate check; a rename would break pods
+  mid-rollout) and `Payment.ProviderReference`.
 
 ---
 
