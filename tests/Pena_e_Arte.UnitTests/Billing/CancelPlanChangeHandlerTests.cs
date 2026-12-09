@@ -24,12 +24,10 @@ public class CancelPlanChangeHandlerTests
         new(_db, _tenant, NullLogger<CancelPlanChangeHandler>.Instance);
 
     // W9: only the stored pending plan is cleared; there is no provider schedule to release.
-    [Theory]
-    [InlineData(null)]
-    [InlineData("sub_123")]
-    public async Task Handle_PendingChange_ClearsPendingPlan(string? stripeSubId)
+    [Fact]
+    public async Task Handle_PendingChange_ClearsPendingPlan()
     {
-        await SeedSubscription(pendingPlanId: Guid.NewGuid(), stripeSubId: stripeSubId);
+        await SeedSubscription(pendingPlanId: Guid.NewGuid());
 
         SubscriptionResponse result = await CreateSut().Handle(new CancelPlanChangeCommand(), default);
 
@@ -40,7 +38,7 @@ public class CancelPlanChangeHandlerTests
     [Fact]
     public async Task Handle_PendingChange_ClearsPendingBillingInterval()
     {
-        await SeedSubscription(pendingPlanId: Guid.NewGuid(), stripeSubId: "sub_123", pendingBillingInterval: BillingInterval.Yearly);
+        await SeedSubscription(pendingPlanId: Guid.NewGuid(), pendingBillingInterval: BillingInterval.Yearly);
 
         SubscriptionResponse result = await CreateSut().Handle(new CancelPlanChangeCommand(), default);
 
@@ -51,7 +49,7 @@ public class CancelPlanChangeHandlerTests
     [Fact]
     public async Task Handle_NoPendingChange_ThrowsBusinessRuleViolation()
     {
-        await SeedSubscription(pendingPlanId: null, stripeSubId: "sub_123");
+        await SeedSubscription(pendingPlanId: null);
 
         Func<Task> act = () => CreateSut().Handle(new CancelPlanChangeCommand(), default);
 
@@ -68,7 +66,7 @@ public class CancelPlanChangeHandlerTests
     }
 
     private async Task SeedSubscription(
-        Guid? pendingPlanId, string? stripeSubId, BillingInterval? pendingBillingInterval = null)
+        Guid? pendingPlanId, BillingInterval? pendingBillingInterval = null)
     {
         _db.Subscriptions.Add(new Subscription
         {
@@ -76,7 +74,6 @@ public class CancelPlanChangeHandlerTests
             PendingPlanId = pendingPlanId,
             PendingBillingInterval = pendingBillingInterval,
             Status = SubscriptionStatus.Active,
-            StripeSubscriptionId = stripeSubId,
             TrialExpiresAt = DateTime.UtcNow.AddDays(-20),
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
             GracePeriodEnd = DateTime.UtcNow.AddDays(-13),

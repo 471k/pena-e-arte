@@ -38,7 +38,7 @@ public class CancelMySubscriptionHandlerTests
     public async Task Handle_NothingBilled_ImmediateCancel_NoProviderCalls()
     {
         // No billed amount: not a paid cash plan (W5 covers only those), so it still ends now.
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active);
 
         SubscriptionResponse result = await CreateSut().Handle(await Confirmed(), default);
 
@@ -51,7 +51,7 @@ public class CancelMySubscriptionHandlerTests
     [Fact]
     public async Task Handle_CashBilledPaidPlan_CancelsAtPeriodEnd_StatusAndPeriodEndUnchanged_NoChurn_NoProviderCalls()
     {
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active);
         await SetBilled(59m);
         DateTime periodEnd = _db.Subscriptions.Single(s => s.StudioId == _studioId).CurrentPeriodEnd;
 
@@ -68,16 +68,16 @@ public class CancelMySubscriptionHandlerTests
         _pok.ReceivedCalls().Should().BeEmpty("a cash plan has no provider subscription to call");
     }
 
-    // W9: a stored Stripe subscription id is history (old development and staging databases only). Nothing bills
-    // through Stripe, so the row is a cash plan: period-end cancel, no refund, whatever its interval. Before W9 a
-    // yearly Stripe plan ended at once with the formula refund sent to Stripe.
+    // W9: nothing bills through Stripe, so a paid row without a POK plan is a cash plan: period-end cancel, no refund,
+    // whatever its interval. Before W9 a yearly Stripe plan ended at once with the formula refund sent to Stripe.
+    // W9-COL: the stored Stripe subscription id is out of the model.
     [Theory]
     [InlineData(BillingInterval.Monthly, 59)]
     [InlineData(BillingInterval.Yearly, 590)]
-    public async Task Handle_PaidPlanStillCarryingAStripeId_IsACashPlan_PeriodEndCancel_NoRefund(
+    public async Task Handle_PaidPlanWithoutAPokPlan_IsACashPlan_PeriodEndCancel_NoRefund(
         BillingInterval interval, int billed)
     {
-        await SeedSubscription(interval, SubscriptionStatus.Active, stripeId: "sub_w9_history");
+        await SeedSubscription(interval, SubscriptionStatus.Active);
         await SetBilled(billed);
         DateTime periodEnd = _db.Subscriptions.Single(s => s.StudioId == _studioId).CurrentPeriodEnd;
 
@@ -101,7 +101,7 @@ public class CancelMySubscriptionHandlerTests
     [Fact]
     public async Task Handle_CashBilledPaidPlan_EmailSaysAccessLastsUntilThePeriodEnd_ThenFree()
     {
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active);
         await SetBilled(59m);
         DateTime periodEnd = _db.Subscriptions.Single(s => s.StudioId == _studioId).CurrentPeriodEnd;
 
@@ -117,7 +117,7 @@ public class CancelMySubscriptionHandlerTests
     [Fact]
     public async Task Handle_PastDueCashPlanWhosePeriodHasPassed_EmailSaysAccessUntilNow_NotAPastDate()
     {
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.PastDue, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.PastDue);
         await SetBilled(59m);
         Subscription seeded = _db.Subscriptions.Single(s => s.StudioId == _studioId);
         seeded.CurrentPeriodEnd = DateTime.UtcNow.AddDays(-3);
@@ -135,7 +135,7 @@ public class CancelMySubscriptionHandlerTests
     [Fact]
     public async Task KeepMySubscription_UndoesACashPeriodEndCancel()
     {
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active);
         await SetBilled(59m);
         await CreateSut().Handle(await Confirmed(), default);
         _db.ChangeTracker.Clear();
@@ -152,7 +152,7 @@ public class CancelMySubscriptionHandlerTests
     [Fact]
     public async Task Handle_AlreadyCancelledStatus_Throws()
     {
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Cancelled, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Cancelled);
 
         CancelMySubscriptionCommand command = await Confirmed();
         Func<Task> act = () => CreateSut().Handle(command, default);
@@ -163,7 +163,7 @@ public class CancelMySubscriptionHandlerTests
     [Fact]
     public async Task Handle_DoubleCancelOfANothingBilledPlan_SecondIsRefused()
     {
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active);
         CancelMySubscriptionCommand command = await Confirmed();
         await CreateSut().Handle(command, default);
         _db.ChangeTracker.Clear();
@@ -174,14 +174,13 @@ public class CancelMySubscriptionHandlerTests
         _db.SubscriptionRefunds.Should().BeEmpty();
     }
 
-    private async Task SeedSubscription(BillingInterval interval, SubscriptionStatus status, string? stripeId)
+    private async Task SeedSubscription(BillingInterval interval, SubscriptionStatus status)
     {
         _db.Subscriptions.Add(new Subscription
         {
             StudioId = _studioId,
             Status = status,
             BillingInterval = interval,
-            StripeSubscriptionId = stripeId,
             TrialExpiresAt = null,
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
             GracePeriodEnd = DateTime.UtcNow.AddDays(-13),
@@ -206,7 +205,7 @@ public class CancelMySubscriptionHandlerTests
     public async Task Handle_BilledZero_EndsNow_NoChurnRow()
     {
         // Billed 0 (the Free plan's snapshot): ends now, as before W5. MRR 0 -> 0 is a no-op, so no row.
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active);
         await SetBilled(0m);
 
         SubscriptionResponse result = await CreateSut().Handle(await Confirmed(), default);
@@ -254,7 +253,7 @@ public class CancelMySubscriptionHandlerTests
     public async Task Handle_QuoteThatIsNotTheCurrentOne_IsRefused_AndNothingIsCancelled(
         string interval, int refund, int? monthsUsed, int? amountPaid)
     {
-        await SeedSubscription(BillingInterval.Yearly, SubscriptionStatus.Active, stripeId: "sub_w9_old_tab");
+        await SeedSubscription(BillingInterval.Yearly, SubscriptionStatus.Active);
         await SetBilled(790m);
         CancelMySubscriptionCommand stale = new(_studioId,
             new CancelMySubscriptionRequest(interval, refund, monthsUsed, amountPaid, null));
@@ -269,7 +268,7 @@ public class CancelMySubscriptionHandlerTests
     [Fact]
     public async Task Handle_QuoteForAnInvoice_IsRefused()
     {
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active);
         await SetBilled(59m);
         CancelMySubscriptionCommand confirmed = await Confirmed();
         CancelMySubscriptionCommand otherInvoice = confirmed with
@@ -286,7 +285,7 @@ public class CancelMySubscriptionHandlerTests
     [Fact]
     public async Task Handle_MatchingQuote_FillsTheAuditMetadata_WithNoRefund()
     {
-        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active, stripeId: null);
+        await SeedSubscription(BillingInterval.Monthly, SubscriptionStatus.Active);
         await SetBilled(59m);
         CancelMySubscriptionCommand command = await Confirmed();
 

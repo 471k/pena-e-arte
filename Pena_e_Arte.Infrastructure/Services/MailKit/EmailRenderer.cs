@@ -519,6 +519,30 @@ public class EmailRenderer : IEmailRenderer
         </html>
         """;
 
+    // SIG1: every value is encoded; the device label is built from the User-Agent, which the caller controls.
+    public string RenderNewSignIn(string signedInAt, string deviceLabel, string signedInDevicesUrl) =>
+        $"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>New sign-in to your TattooOS account</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#19161D">New sign-in to your account</h1>
+          <p>Your TattooOS account was just signed in to on a device it has not used before.</p>
+          <p><strong>When:</strong> {System.Net.WebUtility.HtmlEncode(signedInAt)}<br>
+          <strong>Device:</strong> {System.Net.WebUtility.HtmlEncode(deviceLabel)}</p>
+          <p>If this was you, you don't need to do anything.</p>
+          <p>If this wasn't you, open Signed-in devices, sign that device out, then change your password.</p>
+          <a href="{System.Net.WebUtility.HtmlEncode(signedInDevicesUrl)}" target="_top"
+             style="display:inline-block;background:#863BFF;color:#F5F1E8;padding:12px 24px;border-radius:6px;text-decoration:none;margin:16px 0">
+            Open Signed-in devices
+          </a>
+          <p style="color:#6b7280;font-size:12px;margin-top:24px">
+            We send this email to studio owners and platform admins to keep their accounts safe. It can't be turned off.
+          </p>
+        </body>
+        </html>
+        """;
+
     public string RenderStudioRegisteredAdmin(
         string studioName,
         string city,

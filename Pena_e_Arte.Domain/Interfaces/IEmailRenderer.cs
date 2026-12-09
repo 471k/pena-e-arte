@@ -132,6 +132,12 @@ public interface IEmailRenderer
     string RenderEmailChangedNotice(string newEmail);
 
     /// <summary>
+    /// SIG1: "New sign-in to your TattooOS account", to an owner or platform admin whose account was signed in to on a
+    /// device it had not used. <paramref name="deviceLabel"/> comes from the User-Agent and is HTML-encoded here.
+    /// </summary>
+    string RenderNewSignIn(string signedInAt, string deviceLabel, string signedInDevicesUrl);
+
+    /// <summary>
     /// Sent to every admin account when a new studio registers — never gated by
     /// INotificationPreferenceService (platform-ops notice, not studio-facing).
     /// </summary>

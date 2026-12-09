@@ -111,7 +111,6 @@ public class PokCancellation(
             SubscriptionId = owed.SubscriptionId,
             StudioId = owed.StudioId,
             SubscriptionInvoicePaymentId = owed.Charge.Id,
-            StripeInvoiceId = string.Empty,
             Method = RefundMethod.BankTransfer,
             Amount = owed.Amount,
             Currency = owed.Charge.Currency,

@@ -18,9 +18,6 @@ public class ReferralRedemptionConfiguration : IEntityTypeConfiguration<Referral
                .HasDefaultValue(false)
                .IsRequired();
 
-        builder.Property(r => r.ReferrerRewardCouponId)
-               .HasMaxLength(255);
-
         builder.HasIndex(r => r.ReferralCodeId).HasDatabaseName("ix_referral_redemptions_code_id");
         builder.HasIndex(r => r.NewStudioId).IsUnique().HasDatabaseName("ix_referral_redemptions_new_studio_id");
     }

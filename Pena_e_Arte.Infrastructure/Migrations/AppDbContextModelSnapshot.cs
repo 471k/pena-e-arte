@@ -2948,10 +2948,6 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<string>("StripePriceId")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
                     b.HasKey("Id")
                         .HasName("pk_plan_prices");
 
@@ -3437,10 +3433,6 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint(1)")
                         .HasDefaultValue(false);
-
-                    b.Property<string>("ReferrerRewardCouponId")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
 
                     b.HasKey("Id")
                         .HasName("pk_referral_redemptions");
@@ -3933,10 +3925,6 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasColumnType("bigint")
                         .HasDefaultValue(0L);
 
-                    b.Property<string>("StripeCustomerId")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
                     b.Property<string>("Timezone")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -4294,17 +4282,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<Guid?>("PokSubscriptionPlanId")
                         .HasColumnType("char(36)");
 
-                    b.Property<decimal?>("RecurringDiscountPercent")
-                        .HasColumnType("decimal(5,2)");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("varchar(32)");
-
-                    b.Property<string>("StripeSubscriptionId")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
 
                     b.Property<Guid>("StudioId")
                         .HasColumnType("char(36)");
@@ -4324,9 +4305,6 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasDatabaseName("ix_subscriptions_pok_subscription_id");
 
                     b.HasIndex("PokSubscriptionPlanId");
-
-                    b.HasIndex("StripeSubscriptionId")
-                        .HasDatabaseName("ix_subscriptions_stripe_id");
 
                     b.HasIndex("StudioId")
                         .IsUnique()
@@ -4369,14 +4347,6 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("varchar(80)");
 
-                    b.Property<string>("StripeInvoiceId")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("StripePaymentIntentId")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
                     b.Property<Guid>("StudioId")
                         .HasColumnType("char(36)");
 
@@ -4392,10 +4362,6 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.HasIndex("PokChargeId")
                         .IsUnique()
                         .HasDatabaseName("ix_subscription_invoice_payments_pok_charge_id");
-
-                    b.HasIndex("StripeInvoiceId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_subscription_invoice_payments_stripe_invoice_id");
 
                     b.HasIndex("StudioId")
                         .HasDatabaseName("ix_subscription_invoice_payments_studio_id");
@@ -4465,15 +4431,6 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
-
-                    b.Property<string>("StripeInvoiceId")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
-
-                    b.Property<string>("StripeRefundId")
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
 
                     b.Property<Guid>("StudioId")
                         .HasColumnType("char(36)");

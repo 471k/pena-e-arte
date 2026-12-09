@@ -17,13 +17,11 @@ public class KeepMySubscriptionHandlerTests
     private KeepMySubscriptionHandler CreateSut() =>
         new(_db, NullLogger<KeepMySubscriptionHandler>.Instance);
 
-    // W9: nothing to undo at a provider. A stored Stripe id (history) changes nothing.
-    [Theory]
-    [InlineData(null)]
-    [InlineData("sub_keep")]
-    public async Task Handle_ScheduledCancellation_ClearsFlag(string? stripeId)
+    // W9: nothing to undo at a provider.
+    [Fact]
+    public async Task Handle_ScheduledCancellation_ClearsFlag()
     {
-        await SeedSubscription(cancelAtPeriodEnd: true, stripeId);
+        await SeedSubscription(cancelAtPeriodEnd: true);
 
         SubscriptionResponse result = await CreateSut().Handle(new KeepMySubscriptionCommand(_studioId), default);
 
@@ -34,7 +32,7 @@ public class KeepMySubscriptionHandlerTests
     [Fact]
     public async Task Handle_NotScheduledToCancel_ThrowsBusinessRuleViolation()
     {
-        await SeedSubscription(cancelAtPeriodEnd: false, "sub_notscheduled");
+        await SeedSubscription(cancelAtPeriodEnd: false);
 
         Func<Task> act = () => CreateSut().Handle(new KeepMySubscriptionCommand(_studioId), default);
 
@@ -49,14 +47,13 @@ public class KeepMySubscriptionHandlerTests
         await act.Should().ThrowAsync<NotFoundException>();
     }
 
-    private async Task SeedSubscription(bool cancelAtPeriodEnd, string? stripeId)
+    private async Task SeedSubscription(bool cancelAtPeriodEnd)
     {
         _db.Subscriptions.Add(new Subscription
         {
             StudioId = _studioId,
             Status = SubscriptionStatus.Active,
             BillingInterval = BillingInterval.Monthly,
-            StripeSubscriptionId = stripeId,
             CancelAtPeriodEnd = cancelAtPeriodEnd,
             TrialExpiresAt = null,
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),

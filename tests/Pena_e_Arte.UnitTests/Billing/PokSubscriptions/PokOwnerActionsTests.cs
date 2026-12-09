@@ -258,10 +258,10 @@ public class PokOwnerActionsTests
     }
 
     [Fact]
-    public async Task A_studio_that_once_paid_by_Stripe_and_is_now_billed_on_POK_reads_as_POK()
+    public async Task A_past_due_studio_billed_on_POK_reads_as_POK()
     {
-        // Rulings §2: nothing clears a stored StripeSubscriptionId (history since W9; old databases only).
-        _bed.SeedBilled(s => { s.Status = SubscriptionStatus.PastDue; s.PastDueSince = UtcNow.AddDays(-1); s.StripeSubscriptionId = "sub_stripe_ended"; });
+        // W9-COL: was "once paid by Stripe"; the stored Stripe subscription id is out of the model.
+        _bed.SeedBilled(s => { s.Status = SubscriptionStatus.PastDue; s.PastDueSince = UtcNow.AddDays(-1); });
         AsOwner();
 
         SubscriptionResponse response = await Read();
@@ -270,11 +270,9 @@ public class PokOwnerActionsTests
     }
 
     [Theory]
-    [InlineData(null, 22, "Pok")]
-    [InlineData("sub_stripe_ended", 22, "Pok")]     // old Stripe id, billed on the POK plan row
-    [InlineData("sub_stripe_history", 25, "Cash")]  // W9: a stored Stripe id is ignored, so another price reads as cash (was "Stripe")
-    [InlineData(null, 25, "Cash")]
-    public void BilledBy_asks_POK_first_and_never_answers_Stripe(string? stripeId, int billedAmount, string expected)
+    [InlineData(22, "Pok")]
+    [InlineData(25, "Cash")]  // W9: another price reads as cash (was "Stripe" with a stored Stripe id)
+    public void BilledBy_asks_POK_first_and_never_answers_Stripe(int billedAmount, string expected)
     {
         PokSubscriptionPlan plan = new()
         {
@@ -288,7 +286,6 @@ public class PokOwnerActionsTests
             Status = SubscriptionStatus.PastDue,
             PokSubscriptionId = PokId,
             PokSubscriptionPlanId = plan.Id,
-            StripeSubscriptionId = stripeId,
             PlanId = plan.PlanId,
             BillingInterval = BillingInterval.Monthly,
             BilledUnitAmount = billedAmount,

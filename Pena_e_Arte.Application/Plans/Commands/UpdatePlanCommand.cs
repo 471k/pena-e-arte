@@ -65,7 +65,7 @@ public class UpdatePlanHandler(
                 // billed-amount-snapshotted: changing PlanPrice never changes what a subscriber is
                 // charged, so once every affected subscription carries its own BilledUnitAmount
                 // snapshot, an existing subscriber keeps its amount regardless of what this row
-                // says afterward. W9: the stored StripePriceId is never written here any more.
+                // says afterward.
                 bool changesRevenue = existing.Price != pr.Price;
                 if (changesRevenue)
                 {
