@@ -46,7 +46,7 @@ public class SendCampaignHandler(
             throw new BusinessRuleViolationException(
                 "Marketing campaigns aren't included on this studio's plan. Upgrade to send campaigns.");
 
-        List<Client> audience = await db.ResolveCampaignAudienceAsync(campaign, ct);
+        List<Client> audience = await db.ResolveCampaignAudienceAsync(campaign, clock.GetUtcNow().UtcDateTime, ct);
 
         // CMP1: the plan's monthly campaign-email allowance, after the feature gate above. A campaign larger than
         // what is left is refused whole (422): it stays a draft and nothing is queued. SendCampaignJob checks
