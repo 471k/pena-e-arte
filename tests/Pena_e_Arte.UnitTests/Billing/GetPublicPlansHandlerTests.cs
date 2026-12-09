@@ -20,9 +20,13 @@ public class GetPublicPlansHandlerTests
     private const string OtherMerchant = "merchant-other-0002";
     private readonly CapturingLogger<GetPublicPlansHandler> _logger = new();
 
-    // Stripe mode by default: the pre-W2 behaviour, unchanged.
-    private GetPublicPlansHandler CreateSut(ILaunchOffer? offer = null) =>
-        new(_db, PokTestSettings.Pok(null, BillingProvider.Stripe), offer ?? LaunchOfferTestData.Off,
+    // W9 (9 Dec 2026): Stripe mode is gone. The tests of the general shape (order, months free, limits) run in POK
+    // mode on the active merchant: SeedPlanAsync(name, …) gives each paid PlanPrice a lek POK plan of the same amount.
+    private GetPublicPlansHandler CreateSut(ILaunchOffer? offer = null) => PokSut(Merchant, offer);
+
+    // Billing:Provider = None: nothing can be bought; the page shows the catalogue's list prices.
+    private GetPublicPlansHandler NoneSut(ILaunchOffer? offer = null) =>
+        new(_db, PokTestSettings.Pok(null, BillingProvider.None), offer ?? LaunchOfferTestData.Off,
             new FixedTimeProvider(PokCheckoutTestData.Now), _logger);
 
     private GetPublicPlansHandler PokSut(string? merchant = Merchant, ILaunchOffer? offer = null) =>
@@ -87,13 +91,13 @@ public class GetPublicPlansHandlerTests
     }
 
     [Fact]
-    public async Task Handle_Plan_ReportsThePlatformCurrencyInUpperCase()
+    public async Task Handle_Plan_ReportsLek()
     {
         await SeedPlanAsync("Solo", new PlanPrice { Interval = BillingInterval.Monthly, Price = 22m });
 
         List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
 
-        result.Single().Currency.Should().Be("EUR");
+        result.Single().Currency.Should().Be("ALL");
     }
 
     [Fact]
@@ -305,18 +309,6 @@ public class GetPublicPlansHandlerTests
     }
 
     [Fact]
-    public async Task StripeMode_NeverCarriesAnOffer()
-    {
-        await SeedW2CatalogueAsync();
-        SeedOfferRows(Merchant);
-
-        List<PublicPlanResponse> result = await CreateSut(LaunchOfferTestData.EndingAt(PokCheckoutTestData.UtcNow.AddDays(1)))
-            .Handle(new GetPublicPlansQuery(), default);
-
-        result.Should().OnlyContain(p => p.Offer == null);
-    }
-
-    [Fact]
     public async Task Pok_PricesNeverMixPlanPriceAndPokAmounts()
     {
         // Solo has only a monthly lek plan on POK: its EUR yearly PlanPrice must not fill the gap.
@@ -333,18 +325,27 @@ public class GetPublicPlansHandlerTests
         result.SelectMany(p => p.Prices).Select(pp => pp.Price).Should().NotContain([22m, 220m, 49m, 490m, 99m, 990m]);
     }
 
+    // ── W9: Billing:Provider = None ──
+
     [Fact]
-    public async Task StripeMode_IgnoresPokPlans()
+    public async Task NoneMode_ShowsTheCataloguesListPrices_NotAMerchantsRows_AndNeverAnOffer()
     {
         await SeedW2CatalogueAsync();
-        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: true);
-        await _db.SaveChangesAsync();
-        _db.ChangeTracker.Clear();
+        // Rows that must not be read: another environment's merchant, at three times the price, and offer rows.
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: true, allMultiplier: 3m);
+        SeedOfferRows(Merchant);
 
-        List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
+        List<PublicPlanResponse> result = await NoneSut(LaunchOfferTestData.EndingAt(PokCheckoutTestData.UtcNow.AddDays(1)))
+            .Handle(new GetPublicPlansQuery(), default);
 
-        result.Should().OnlyContain(p => p.Currency == "EUR");
-        result.Single(p => p.Name == "Solo").Prices.Select(pp => pp.Price).Should().Equal(22m, 220m);
+        result.Select(p => p.Name).Should().Equal("Free", "Solo", "Studio", "Studio Plus");
+        result.Should().OnlyContain(p => p.Currency == "ALL");
+        result.Should().OnlyContain(p => p.Offer == null);
+        result.Single(p => p.Name == "Solo").Prices.Select(pp => (pp.Interval, pp.Price))
+            .Should().Equal(("Monthly", 2000m), ("Yearly", 20000m));
+        result.Single(p => p.Name == "Studio").Prices.Select(pp => pp.Price).Should().Equal(4500m, 45000m);
+        result.Single(p => p.Name == "Studio Plus").Prices.Select(pp => pp.Price).Should().Equal(9000m, 90000m);
+        _logger.Entries.Should().NotContain(e => e.Level == LogLevel.Warning);
     }
 
     // W2 phase 5: trialDays = TrialPolicy.Days (14) on every paid plan, null on Free, in both modes.
@@ -356,34 +357,24 @@ public class GetPublicPlansHandlerTests
         await SeedW2CatalogueAsync();
         SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
 
-        List<PublicPlanResponse> result = await (pokMode ? PokSut() : CreateSut()).Handle(new GetPublicPlansQuery(), default);
+        List<PublicPlanResponse> result = await (pokMode ? PokSut() : NoneSut()).Handle(new GetPublicPlansQuery(), default);
 
         result.Should().HaveCount(4);
         result.Single(p => p.Name == "Free").TrialDays.Should().BeNull();
         result.Where(p => p.Name != "Free").Should().OnlyContain(p => p.TrialDays == 14);
     }
 
-    // LP2 (5 Dec): trialEndsOnFree follows the billing provider, the switch that enables R14 (a lapsed trial moves to
-    // Free only on POK). Stripe: false on every plan, Free included; POK: true on every plan.
-    [Fact]
-    public async Task TrialEndsOnFree_IsFalseOnEveryPlan_InStripeMode()
+    // LP2 (5 Dec): trialEndsOnFree said whether a lapsed trial moves to Free (R14). W9: it always does, so the field is
+    // true on every plan in both modes; it stays only for browser tabs on a bundle from before W9.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TrialEndsOnFree_IsTrueOnEveryPlan_InBothModes(bool pokMode)
     {
         await SeedW2CatalogueAsync();
         SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
 
-        List<PublicPlanResponse> result = await CreateSut().Handle(new GetPublicPlansQuery(), default);
-
-        result.Should().HaveCount(4);
-        result.Should().OnlyContain(p => p.TrialEndsOnFree == false);
-    }
-
-    [Fact]
-    public async Task TrialEndsOnFree_IsTrueOnEveryPlan_InPokMode()
-    {
-        await SeedW2CatalogueAsync();
-        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
-
-        List<PublicPlanResponse> result = await PokSut().Handle(new GetPublicPlansQuery(), default);
+        List<PublicPlanResponse> result = await (pokMode ? PokSut() : NoneSut()).Handle(new GetPublicPlansQuery(), default);
 
         result.Should().HaveCount(4);
         result.Should().OnlyContain(p => p.TrialEndsOnFree);
@@ -455,8 +446,21 @@ public class GetPublicPlansHandlerTests
     private Task<Plan> SeedPlanAsync(string name, params PlanPrice[] prices) =>
         SeedPlanAsync(name, configure: null, prices);
 
-    private Task<Plan> SeedPlanAsync(string name, Action<Plan>? configure, params PlanPrice[] prices) =>
-        SeedPlanAsync(Guid.NewGuid(), name, configure, prices);
+    /// <summary>A plan under a new id, with a lek POK plan on <see cref="Merchant"/> for each paid price: same interval,
+    /// same amount, active exactly when the price is. That is what the public page shows in POK mode.</summary>
+    private async Task<Plan> SeedPlanAsync(string name, Action<Plan>? configure, params PlanPrice[] prices)
+    {
+        Plan plan = await SeedPlanAsync(Guid.NewGuid(), name, configure, prices);
+        foreach (PlanPrice price in prices.Where(pp => pp.Price > 0m))
+        {
+            PokSubscriptionPlan row = PokRow(Merchant, plan.Id, price.Interval, "ALL", price.Price);
+            row.IsActive = price.IsActive;
+            _db.PokSubscriptionPlans.Add(row);
+        }
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        return plan;
+    }
 
     private async Task<Plan> SeedPlanAsync(Guid id, string name, Action<Plan>? configure, params PlanPrice[] prices)
     {

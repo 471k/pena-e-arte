@@ -308,8 +308,8 @@ public static class DataSeeder
     // W2 (2026-12-05): renamed in place by fixed id (Starter → Solo, Growth → Studio, Premium → Studio Plus) with the
     // Legal & Finance limits (D3/D34). Every limit is equal or looser than before, so no studio gets tighter limits.
     // PlanPrice holds the EUR list prices (22 / 49 / 99, yearly 10 ×) because PlanPrice has no currency column and is
-    // read as MrrRules.PlatformCurrency ("eur") by MRR, manual cash activation and the Stripe path. The lek prices
-    // live in PokPlanCatalog, and the public catalogue shows them in POK mode (architecture.md, "W2 plan catalogue").
+    // read as MrrRules.PlatformCurrency ("eur") by MRR and manual cash activation. The lek prices
+    // live in PokPlanCatalog, and the public catalogue shows them (architecture.md, "W2 plan catalogue").
     public static async Task ReconcileCoreTiersAsync(IAppDbContext db, ILogger? logger = null)
     {
         CoreTier[] tiers =
@@ -373,19 +373,16 @@ public static class DataSeeder
                         PlanId = tier.Id,
                         Interval = tp.Interval,
                         Price = tp.Price,
-                        // StripePriceId intentionally left null — populated by
-                        // StripeDemoSeeder or an admin, never reconciled here (matches
-                        // the established precedent from the pre-PlanPrice reconciler).
+                        // StripePriceId stays null: nothing sets it any more (W9).
                     });
                 }
                 else if (price.StripePriceId is not null && price.Price != tp.Price)
                 {
-                    // G4 — a linked price is account-specific; overwriting it here would
-                    // silently change reported revenue without changing what Stripe bills.
+                    // G4 — a row that was linked to a Stripe price keeps its stored price, as before W9: W9 changes
+                    // no plan price. Once the StripePriceId column is dropped (parked follow-up) this branch goes.
                     logger?.LogWarning(
-                        "Core tier {PlanName} {Interval} is linked to a Stripe price; code price "
-                        + "{CodePrice} ≠ stored {StoredPrice}. Not changed — create a new Stripe "
-                        + "price and relink it in Plan management.",
+                        "Core tier {PlanName} {Interval} was linked to a Stripe price; code price "
+                        + "{CodePrice} ≠ stored {StoredPrice}. Not changed.",
                         tier.Name, tp.Interval, tp.Price, price.Price);
                 }
                 else
@@ -451,8 +448,7 @@ public static class DataSeeder
             TrialExpiresAt = null,
             CurrentPeriodEnd = now.AddDays(14),
             GracePeriodEnd = now.AddDays(21),
-            // Null = cash-billed semantics: there is no real Stripe subscription behind
-            // seed data, and a fake id breaks plan switching / webhook reconciliation.
+            // Cash-billed semantics: there is no provider subscription behind seed data.
             StripeSubscriptionId = null
         });
 

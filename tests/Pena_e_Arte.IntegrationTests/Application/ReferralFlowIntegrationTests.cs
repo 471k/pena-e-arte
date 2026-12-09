@@ -13,7 +13,6 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
-using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -76,24 +75,21 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
         result.Should().BeNull();
     }
 
-    // ── Full referral flow ──────────────────────────────────────────────────────
+    // ── Registering with a code ─────────────────────────────────────────────────
+    // W9: the three "full referral flow" tests went with the Stripe coupons they exercised (the new studio's
+    // first-month discount and the referrer's reward). This is what a valid code still does.
 
     [Fact]
-    public async Task FullReferralFlow_RegisterWithCode_ThenSubscribe_CreatesRedemptionWithDiscount()
+    public async Task RegisterWithCode_StoresThePendingCode_ChoosingFreeClearsIt_AndRecordsNoRedemption()
     {
-        // 1. Referring studio generates a code
         Guid referringStudioId = await SeedReferringStudio();
         string code = await GenerateCode(referringStudioId);
-
-        // 2. New studio registers using the referral code
-        Guid planId = await SeedPlan();
 
         RegisterStudioHandler registerHandler = new(
             fixture.CreateDbContext(Guid.Empty),
             Substitute.For<IJobScheduler>(),
             Substitute.For<ISender>(),
             NullLogger<RegisterStudioHandler>.Instance);
-
         string newSlug = ("ref-" + Guid.NewGuid().ToString("N"))[..20];
         StudioResponse newStudio = await registerHandler.Handle(
             new RegisterStudioCommand(new RegisterStudioRequest(
@@ -109,60 +105,32 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
                 ReferralCode: code)),
             default);
 
-        // Verify PendingReferralCodeId was stored
-        await using AppDbContext verifyDb = fixture.CreateDbContext(Guid.Empty);
-        Studio? stored = await verifyDb.Studios.FirstOrDefaultAsync(s => s.Id == newStudio.Id);
-        stored!.PendingReferralCodeId.Should().NotBeNull();
+        Guid codeId;
+        await using (AppDbContext afterRegister = fixture.CreateDbContext(Guid.Empty))
+        {
+            codeId = (await afterRegister.ReferralCodes.SingleAsync(r => r.Code == code)).Id;
+            (await afterRegister.Studios.SingleAsync(s => s.Id == newStudio.Id)).PendingReferralCodeId.Should().Be(codeId);
+        }
 
-        // 3. New studio subscribes — discount should be applied
-        IStripeBillingService billing = Substitute.For<IStripeBillingService>();
-        billing.CreateCustomerAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-               .Returns("cus_flow_test");
-        billing.CreateSubscriptionAsync(
-                   Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-               .Returns(("sub_flow_test", DateTime.UtcNow.AddMonths(1)));
+        Guid freePlanId;
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            Plan free = new() { Name = "Free" };
+            free.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 0m });
+            seed.Plans.Add(free);
+            await seed.SaveChangesAsync();
+            freePlanId = free.Id;
+        }
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+        {
+            await new CreateSubscriptionHandler(db, MakeTenant(newStudio.Id))
+                .Handle(new CreateSubscriptionCommand(new CreateSubscriptionRequest(freePlanId, "Monthly")), default);
+        }
 
-        IStripeDiscountService discounts = Substitute.For<IStripeDiscountService>();
-        discounts.CreateReferralCouponAsync(Arg.Any<ReferralCouponRequest>(), Arg.Any<CancellationToken>())
-                 .Returns("coup_flow_test");
-
-        CurrentTenantService tenantSvc = new();
-        tenantSvc.SetTenant(newStudio.Id);
-
-        ReferralRewardService rewardSvc = new(
-            fixture.CreateDbContext(Guid.Empty), billing, discounts,
-            NullLogger<ReferralRewardService>.Instance);
-
-        CreateSubscriptionHandler subHandler = new(
-            fixture.CreateDbContext(Guid.Empty),
-            tenantSvc,
-            billing,
-            discounts,
-            rewardSvc,
-            NSubstitute.Substitute.For<MediatR.ISender>(), NullLogger<CreateSubscriptionHandler>.Instance);
-
-        await subHandler.Handle(
-            new CreateSubscriptionCommand(new CreateSubscriptionRequest(planId, "Monthly")), default);
-
-        // 4. Verify ReferralRedemption was created with DiscountApplied = true
-        await using AppDbContext finalDb = fixture.CreateDbContext(Guid.Empty);
-
-        ReferralCode? refCode = await finalDb.ReferralCodes
-            .FirstOrDefaultAsync(r => r.Code == code);
-        refCode.Should().NotBeNull();
-
-        ReferralRedemption? redemption = await finalDb.ReferralRedemptions
-            .FirstOrDefaultAsync(r => r.ReferralCodeId == refCode!.Id);
-        redemption.Should().NotBeNull();
-        redemption!.NewStudioId.Should().Be(newStudio.Id);
-        redemption.DiscountApplied.Should().BeTrue();
-
-        // Single-use code should now be inactive
-        refCode!.IsActive.Should().BeFalse();
-
-        // PendingReferralCodeId cleared on studio
-        Studio? finalStudio = await finalDb.Studios.FirstOrDefaultAsync(s => s.Id == newStudio.Id);
-        finalStudio!.PendingReferralCodeId.Should().BeNull();
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        (await verify.Studios.SingleAsync(s => s.Id == newStudio.Id)).PendingReferralCodeId.Should().BeNull();
+        (await verify.ReferralRedemptions.CountAsync(r => r.ReferralCodeId == codeId)).Should().Be(0);
+        (await verify.ReferralCodes.SingleAsync(r => r.Id == codeId)).IsActive.Should().BeTrue();
     }
 
     [Fact]
@@ -191,103 +159,6 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
 
         await act.Should().ThrowAsync<Pena_e_Arte.Domain.Exceptions.BusinessRuleViolationException>()
             .WithMessage("*invalid*");
-    }
-
-    [Fact]
-    public async Task FullReferralFlow_WithReferrerOnStripeSub_AppliesRewardCoupon()
-    {
-        // 1. Referring studio is seeded with an active Stripe subscription.
-        Guid referringStudioId = await SeedReferringStudio();
-        string referrerStripeSubId = await SeedReferrerSubscription(referringStudioId);
-        string code = await GenerateCode(referringStudioId);
-
-        // 2. New studio registers with the referral code.
-        Guid planId = await SeedPlan();
-        Guid newStudioId = await RegisterNewStudio(code);
-
-        // 3. Mock Stripe services.
-        IStripeBillingService billing = Substitute.For<IStripeBillingService>();
-        billing.CreateCustomerAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-               .Returns("cus_two_sided");
-        billing.CreateSubscriptionAsync(
-                   Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-               .Returns(("sub_two_sided", DateTime.UtcNow.AddMonths(1)));
-
-        IStripeDiscountService discounts = Substitute.For<IStripeDiscountService>();
-        discounts.CreateReferralCouponAsync(Arg.Any<ReferralCouponRequest>(), Arg.Any<CancellationToken>())
-                 .Returns("coup_two_sided");
-
-        ReferralRewardService rewardSvc = new(
-            fixture.CreateDbContext(Guid.Empty), billing, discounts,
-            NullLogger<ReferralRewardService>.Instance);
-
-        CurrentTenantService tenantSvc = new();
-        tenantSvc.SetTenant(newStudioId);
-
-        CreateSubscriptionHandler subHandler = new(
-            fixture.CreateDbContext(Guid.Empty), tenantSvc, billing, discounts,
-            rewardSvc, NSubstitute.Substitute.For<MediatR.ISender>(), NullLogger<CreateSubscriptionHandler>.Instance);
-
-        // 4. New studio subscribes.
-        await subHandler.Handle(
-            new CreateSubscriptionCommand(new CreateSubscriptionRequest(planId, "Monthly")), default);
-
-        // 5. Verify ReferralRedemption has ReferrerRewardApplied = true.
-        await using AppDbContext verifyDb = fixture.CreateDbContext(Guid.Empty);
-        ReferralRedemption? redemption = await verifyDb.ReferralRedemptions
-            .FirstOrDefaultAsync(r => r.NewStudioId == newStudioId);
-        redemption.Should().NotBeNull();
-        redemption!.ReferrerRewardApplied.Should().BeTrue();
-        redemption.ReferrerRewardCouponId.Should().Be("coup_two_sided");
-
-        // 6. Verify ApplyCouponToActiveSubscriptionAsync was called with the referrer's sub ID.
-        await billing.Received(1).ApplyCouponToActiveSubscriptionAsync(
-            referrerStripeSubId, "coup_two_sided", Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task FullReferralFlow_ReferrerNotOnStripeSub_RedemptionSaved_RewardNotApplied()
-    {
-        // Referring studio has no Stripe subscription → reward not applied, but
-        // redemption is still recorded and the new studio's discount is unaffected.
-        Guid referringStudioId = await SeedReferringStudio();
-        string code = await GenerateCode(referringStudioId);
-
-        Guid planId = await SeedPlan();
-        Guid newStudioId = await RegisterNewStudio(code);
-
-        IStripeBillingService billing = Substitute.For<IStripeBillingService>();
-        billing.CreateCustomerAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-               .Returns("cus_no_reward");
-        billing.CreateSubscriptionAsync(
-                   Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-               .Returns(("sub_no_reward", DateTime.UtcNow.AddMonths(1)));
-
-        IStripeDiscountService discounts = Substitute.For<IStripeDiscountService>();
-        discounts.CreateReferralCouponAsync(Arg.Any<ReferralCouponRequest>(), Arg.Any<CancellationToken>())
-                 .Returns("coup_no_reward");
-
-        ReferralRewardService rewardSvc = new(
-            fixture.CreateDbContext(Guid.Empty), billing, discounts,
-            NullLogger<ReferralRewardService>.Instance);
-
-        CurrentTenantService tenantSvc = new();
-        tenantSvc.SetTenant(newStudioId);
-
-        await new CreateSubscriptionHandler(
-            fixture.CreateDbContext(Guid.Empty), tenantSvc, billing, discounts,
-            rewardSvc, NSubstitute.Substitute.For<MediatR.ISender>(), NullLogger<CreateSubscriptionHandler>.Instance)
-            .Handle(new CreateSubscriptionCommand(new CreateSubscriptionRequest(planId, "Monthly")), default);
-
-        await using AppDbContext verifyDb = fixture.CreateDbContext(Guid.Empty);
-        ReferralRedemption? redemption = await verifyDb.ReferralRedemptions
-            .FirstOrDefaultAsync(r => r.NewStudioId == newStudioId);
-
-        redemption!.DiscountApplied.Should().BeTrue();
-        redemption.ReferrerRewardApplied.Should().BeFalse();
-
-        await billing.DidNotReceive().ApplyCouponToActiveSubscriptionAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -322,68 +193,6 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
         ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
         tenant.StudioId.Returns(studioId);
         return tenant;
-    }
-
-    private async Task<Guid> SeedPlan()
-    {
-        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        Plan plan = new() { Name = "Pro" };
-        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
-        db.Plans.Add(plan);
-        await db.SaveChangesAsync();
-        return plan.Id;
-    }
-
-    private async Task<string> SeedReferrerSubscription(Guid studioId)
-    {
-        string stripeSubId = $"sub_referrer_{studioId:N}";
-        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-
-        Plan plan = new() { Name = "Referrer Plan" };
-        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
-        db.Plans.Add(plan);
-
-        Subscription? existing = await db.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId);
-        if (existing is not null)
-        {
-            existing.PlanId = plan.Id;
-            existing.Status = SubscriptionStatus.Active;
-            existing.StripeSubscriptionId = stripeSubId;
-            existing.CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1);
-        }
-        else
-        {
-            db.Subscriptions.Add(new Subscription
-            {
-                StudioId = studioId,
-                PlanId = plan.Id,
-                Status = SubscriptionStatus.Active,
-                StripeSubscriptionId = stripeSubId,
-                CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1),
-            });
-        }
-        await db.SaveChangesAsync();
-        return stripeSubId;
-    }
-
-    private async Task<Guid> RegisterNewStudio(string referralCode)
-    {
-        RegisterStudioHandler handler = new(
-            fixture.CreateDbContext(Guid.Empty),
-            Substitute.For<IJobScheduler>(),
-            Substitute.For<ISender>(),
-            NullLogger<RegisterStudioHandler>.Instance);
-
-        string slug = ("rwd-" + Guid.NewGuid().ToString("N"))[..20];
-        StudioResponse studio = await handler.Handle(
-            new RegisterStudioCommand(new RegisterStudioRequest(
-                Name: "Reward Test Studio", Slug: slug, City: "Lisbon",
-                Latitude: 38.7, Longitude: -9.1,
-                OwnerEmail: $"{slug}@test.com", Nipt: UniqueTestNipt(),
-                AddressLine1: "123 Test Street", CountryCode: "AL", ReferralCode: referralCode)),
-            default);
-
-        return studio.Id;
     }
 
     private static string UniqueTestNipt() => $"L{(uint)Guid.NewGuid().GetHashCode() % 100000000:D8}A";

@@ -48,8 +48,6 @@ public static class AuditMetadataBuilder
         // Backfill run counts only — no studio ids, no amounts (rule #3).
         BackfillSubscriptionBilledAmountsCommand c => new Dictionary<string, object?>
         {
-            ["cardBilledUpdated"] = c.CardBilledUpdated,
-            ["cardBilledSkipped"] = c.CardBilledSkipped,
             ["cashBilledSnapshotted"] = c.CashBilledSnapshotted,
         },
         // W1 S4b: amount and currency only; the transfer reference stays out of the audit log.

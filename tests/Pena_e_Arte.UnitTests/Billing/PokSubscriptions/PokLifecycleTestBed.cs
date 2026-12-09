@@ -34,7 +34,11 @@ internal sealed class PokLifecycleTestBed
     public PokSubscriptionSync Sync() => new(Db, Access, Notifications, Clock, NullLogger<PokSubscriptionSync>.Instance);
 
     /// <summary>W1 S4a: the POK-first cancel over this bed's POK substitute and sync.</summary>
-    public PokCancellation Cancellation() => new(Db, Pok, Sync(), Notifications, NullLogger<PokCancellation>.Instance);
+    /// <summary>Billing:Provider = Pok, the mode this bed's handlers run in. A test of None mode swaps it
+    /// (<c>Settings.Provider.Returns(BillingProvider.None)</c>) before it builds its handler.</summary>
+    public readonly IBillingProviderSettings Settings = TestPokCancellation.PokMode();
+
+    public PokCancellation Cancellation() => new(Db, Pok, Sync(), Notifications, Settings, NullLogger<PokCancellation>.Instance);
 
     /// <summary>W1 S4b: a succeeded POK charge on the subscription (the refund's invoice), saved.</summary>
     public SubscriptionInvoicePayment SeedCharge(decimal amount, DateTime? periodStart, decimal? monthlyReference, string id = "chg-0001")

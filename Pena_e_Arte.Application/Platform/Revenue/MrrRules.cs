@@ -25,13 +25,13 @@ public sealed record SubscriptionRevenueInput(
 /// </summary>
 public static class MrrRules
 {
-    /// <summary>The one currency this platform bills in. StripeDemoSeeder and every
+    /// <summary>The one currency this platform bills in. The PlanPrice list and every
     /// cash-billed snapshot use this; a subscription billed in any other currency is
     /// excluded from MRR (R7 — never converted) rather than silently misreported.</summary>
     public const string PlatformCurrency = "eur";
 
     /// <summary>
-    /// Reads the billed-amount snapshot first (what Stripe/cash actually charges this
+    /// Reads the billed-amount snapshot first (what POK/cash actually charges this
     /// subscription) — see architecture.md Decisions Log, "Subscription billed-amount
     /// snapshot". Falls back to the live PlanPrice list only pre-snapshot (before Batch 2b's
     /// backfill, or a missed snapshot write).

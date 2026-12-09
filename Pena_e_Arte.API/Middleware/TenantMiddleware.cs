@@ -120,7 +120,7 @@ public class TenantMiddleware(RequestDelegate next)
         }
 
         // W1 S3 (D16): a POK-billed studio keeps full access while POK retries the card; when the retries run out POK
-        // ends the subscription and the studio drops to Free. Stripe past-due studios keep the 402 below.
+        // ends the subscription and the studio drops to Free. Any other past-due studio (a cash plan) keeps the 402 below.
         if (snapshot.Status == SubscriptionStatus.PastDue && snapshot.KeepsAccessWhenPastDue) return;
 
         if (snapshot.Status == SubscriptionStatus.PastDue)

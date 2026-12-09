@@ -7,21 +7,22 @@ using Pena_e_Arte.Infrastructure.Persistence;
 
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
-/// <summary>The billing switch for jobs that behave differently in Pok mode (W1 S3, R14).</summary>
+/// <summary>The billing switch for the jobs that read it (W9: Pok or None; Stripe is gone).</summary>
 internal static class BillingModes
 {
-    public static IBillingProviderSettings Stripe() => Of(BillingProvider.Stripe);
-    public static IBillingProviderSettings Pok() => Of(BillingProvider.Pok);
+    public static IBillingProviderSettings None() => Of(BillingProvider.None, null);
+    public static IBillingProviderSettings Pok(string? activeMerchantId = null) => Of(BillingProvider.Pok, activeMerchantId);
 
-    private static IBillingProviderSettings Of(BillingProvider provider)
+    private static IBillingProviderSettings Of(BillingProvider provider, string? activeMerchantId)
     {
         IBillingProviderSettings settings = Substitute.For<IBillingProviderSettings>();
         settings.Provider.Returns(provider);
+        settings.ActiveMerchantId.Returns(activeMerchantId);
         return settings;
     }
 }
 
-/// <summary>The Free plan row a Pok-mode drop moves a studio to (FreePlanState finds it by name), once per database.</summary>
+/// <summary>The Free plan row a drop moves a studio to (FreePlanState finds it by name), once per database.</summary>
 internal static class FreePlanSeed
 {
     public static async Task<Guid> EnsureAsync(DatabaseFixture fixture)

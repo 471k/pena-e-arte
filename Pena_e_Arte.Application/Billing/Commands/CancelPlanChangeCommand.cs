@@ -11,11 +11,11 @@ namespace Pena_e_Arte.Application.Billing.Commands;
 
 public record CancelPlanChangeCommand : IRequest<SubscriptionResponse>;
 
-/// <summary>Cancels a scheduled downgrade — the studio stays on its current plan.</summary>
+/// <summary>Drops a stored pending plan (the plan a POK downgrade left to confirm once the old plan has ended).
+/// W9: nothing is called; the Stripe schedule release went with Stripe.</summary>
 public class CancelPlanChangeHandler(
     IAppDbContext db,
     ICurrentTenant tenant,
-    IStripeBillingService billing,
     ILogger<CancelPlanChangeHandler> logger)
     : IRequestHandler<CancelPlanChangeCommand, SubscriptionResponse>
 {
@@ -33,9 +33,6 @@ public class CancelPlanChangeHandler(
         if (subscription.PokSubscriptionId is not null && subscription.CancelAtPeriodEnd)
             throw new ConflictException(
                 $"POK can't undo a scheduled plan change: your current plan ends on {subscription.CurrentPeriodEnd:d MMM yyyy}. You can choose any plan from that date.");
-
-        if (subscription.StripeSubscriptionId is not null)
-            await billing.CancelScheduledPriceChangeAsync(subscription.StripeSubscriptionId, ct);
 
         subscription.PendingPlanId = null;
         subscription.PendingBillingInterval = null;

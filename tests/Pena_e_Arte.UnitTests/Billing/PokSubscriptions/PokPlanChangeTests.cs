@@ -463,7 +463,7 @@ public class PokPlanChangeTests
     {
         await ScheduleDowngradeAsync();
 
-        Func<Task> keep = () => new CancelPlanChangeHandler(_bed.Db, _tenant, Substitute.For<IStripeBillingService>(),
+        Func<Task> keep = () => new CancelPlanChangeHandler(_bed.Db, _tenant,
             NullLogger<CancelPlanChangeHandler>.Instance).Handle(new CancelPlanChangeCommand(), default);
 
         (await keep.Should().ThrowAsync<ConflictException>()).WithMessage("POK can't undo*");

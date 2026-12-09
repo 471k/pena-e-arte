@@ -18,12 +18,14 @@ public class GetCancellationQuoteHandlerTests
 
     public GetCancellationQuoteHandlerTests() => _tenant.StudioId.Returns(_studioId);
 
-    private GetCancellationQuoteHandler CreateSut() => new(_db, _tenant, Substitute.For<IPokSubscriptionClient>(), TimeProvider.System, FirstMonthRefundTestData.Off);
+    private GetCancellationQuoteHandler CreateSut() => new(_db, _tenant, Substitute.For<IPokSubscriptionClient>(), TimeProvider.System, FirstMonthRefundTestData.Off, TestPokCancellation.PokMode());
 
     [Fact]
-    public async Task Handle_Monthly_ReturnsZeroRefundQuote()
+    public async Task Handle_PaidMonthlyRowWithAStoredStripeId_IsACashPlan_ZeroRefund_EndingAtThePeriodEnd()
     {
-        await SeedSubscription(BillingInterval.Monthly, "sub_monthly");
+        // W9: a stored Stripe subscription id is history; a paid row that carries one is quoted as a cash plan.
+        Guid subId = await SeedSubscription(BillingInterval.Monthly, "sub_monthly");
+        await SetBilled(subId, 59m);
 
         CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
 
@@ -31,7 +33,6 @@ public class GetCancellationQuoteHandlerTests
         result.RefundAmount.Should().Be(0m);
         result.MonthsUsed.Should().BeNull();
         result.InvoiceId.Should().BeNull();
-        // Card-billed monthly cancels at period end, so access runs to it.
         result.AccessEndDate.Should().BeCloseTo(DateTime.UtcNow.AddDays(10), TimeSpan.FromMinutes(1));
     }
 
@@ -42,7 +43,7 @@ public class GetCancellationQuoteHandlerTests
 
         CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
 
-        // No Stripe subscription is always reported Monthly in this system (§3 flag).
+        // A plan not billed through POK is always reported Monthly in this system (§3 flag).
         result.BillingInterval.Should().Be("Monthly");
         result.RefundAmount.Should().Be(0m);
         // Not a paid cash plan (nothing billed): the cancel ends it now, so the quote says today.
@@ -79,8 +80,10 @@ public class GetCancellationQuoteHandlerTests
     }
 
     [Fact]
-    public async Task Handle_YearlyWithSnapshottedInvoice_ReturnsFormulaQuote()
+    public async Task Handle_YearlyRowWithAStoredStripeInvoice_ReturnsNoRefundQuote()
     {
+        // W9: before, this was the Stripe yearly formula quote (790 paid, 3 months used at 79, so 553 back through
+        // Stripe). Nothing refunds through Stripe any more: the quote is the cash one, and it names no invoice.
         const string stripeId = "sub_yearly_quote";
         Guid subId = await SeedSubscription(BillingInterval.Yearly, stripeId);
         Guid invoiceId = Guid.NewGuid();
@@ -102,25 +105,17 @@ public class GetCancellationQuoteHandlerTests
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
 
-        CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
-
-        result.BillingInterval.Should().Be("Yearly");
-        result.MonthsUsed.Should().Be(3);
-        result.RefundAmount.Should().Be(553m);
-        result.AmountPaid.Should().Be(790m);
-        result.InvoiceId.Should().Be(invoiceId, "the cancel request sends it back so the server can tell the quote is still the same");
-    }
-
-    [Fact]
-    public async Task Handle_YearlyWithNoInvoice_ReturnsZeroRefundQuote()
-    {
-        await SeedSubscription(BillingInterval.Yearly, "sub_yearly_noinvoice");
+        await SetBilled(subId, 790m);
 
         CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
 
-        result.BillingInterval.Should().Be("Yearly");
-        result.RefundAmount.Should().Be(0m);
+        result.BillingInterval.Should().Be("Monthly");
         result.MonthsUsed.Should().BeNull();
+        result.RefundAmount.Should().Be(0m);
+        result.AmountPaid.Should().BeNull();
+        result.InvoiceId.Should().BeNull();
+        result.InvoiceId.Should().NotBe(invoiceId);
+        result.AccessEndDate.Should().BeCloseTo(DateTime.UtcNow.AddDays(10), TimeSpan.FromMinutes(1));
     }
 
     [Fact]

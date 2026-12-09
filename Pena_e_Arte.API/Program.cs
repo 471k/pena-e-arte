@@ -48,19 +48,13 @@ try
     builder.Services.AddApiCors(builder.Configuration, builder.Environment);
     builder.Services.AddApiRateLimiting();
 
-    Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder healthChecksBuilder = builder.Services.AddHealthChecks()
+    builder.Services.AddHealthChecks()
         .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
         .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
-    // Skip registering the Stripe check entirely when no key is configured, rather than
-    // letting it report Unhealthy — Cash deposits are a fully independent code path, so an
-    // unconfigured Stripe key should not block pod readiness / the whole deployment.
-    // Tagged "external", NOT "ready" (2026-10-23): readiness gates whether a pod gets traffic, so it
-    // checks only this app's own dependencies (database, Redis). A Stripe call on every 5-second probe
-    // made a Stripe slowdown or outage take every API pod out of service (only platform billing uses
-    // Stripe), and its network round-trip could exceed the probe timeout. It still shows on /health.
-    if (!string.IsNullOrWhiteSpace(builder.Configuration["Stripe:SecretKey"]))
-        healthChecksBuilder.AddCheck<StripeHealthCheck>("stripe", tags: ["external"]);
+    // Readiness gates whether a pod gets traffic, so it checks only this app's own dependencies (database,
+    // Redis), never an outside service (2026-10-23). W9 (9 Dec 2026): the "stripe" check, which was tagged
+    // "external" and shown on /health only, went with Stripe billing.
 
     WebApplication app = builder.Build();
 
@@ -135,11 +129,6 @@ try
     if (builder.Configuration.GetValue<bool>("Seeding:Enabled"))
         await DataSeeder.SeedAsync(app.Services);
 
-    // Self-guarded: only provisions Stripe objects when Stripe:SecretKey is a
-    // sk_test_ key, so it's inert against a live production key regardless of
-    // Seeding:Enabled.
-    await StripeDemoSeeder.SeedAsync(app.Services, app.Configuration);
-
     if (isOneTimeSetupRun)
     {
         using IServiceScope jobScope = app.Services.CreateScope();
@@ -202,8 +191,9 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Hourly(minute: 17)); // off :00 and :30, where every daily job above starts
 
-        // W1 S3: POK subscription catch-up (missed webhooks, from POK's event list) and the stale-period check. Runs
-        // whatever Billing:Provider says, and does nothing while no POK merchant is configured or used.
+        // W1 S3: POK subscription catch-up (missed webhooks, from POK's event list) and the stale-period check. Does
+        // nothing while no POK merchant is configured or used. W9: registered in both modes, and with
+        // Billing:Provider = None each run does nothing and logs one Information line (PokJobSwitch).
         recurringJobs.AddOrUpdate<PokSubscriptionReconciliationJob>(
             "pok-subscription-reconciliation",
             j => j.RunAsync(CancellationToken.None),

@@ -10,7 +10,9 @@ public static class TrialPolicy
     /// <summary>Days of free trial a new studio gets (D11: no card, nothing charged).</summary>
     public const int Days = 14;
 
-    /// <summary>Days of grace after the trial ends before the studio moves on (read-only on Stripe, Free on POK).</summary>
+    /// <summary>Days between the trial end and the stored <c>GracePeriodEnd</c>. W9 (9 Dec 2026): a trial that ends
+    /// moves to Free at once, so no studio spends these days read-only any more; the date is still stored at
+    /// registration and on a trial extension, and still ends a row that was already in GracePeriod.</summary>
     public const int GraceDays = 7;
 
     /// <summary>SMS a trialing studio (a subscription with no plan yet) may send per calendar month, counted like a

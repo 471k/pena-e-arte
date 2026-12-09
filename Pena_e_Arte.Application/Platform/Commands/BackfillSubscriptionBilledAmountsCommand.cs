@@ -14,9 +14,11 @@ namespace Pena_e_Arte.Application.Platform.Commands;
 /// <summary>
 /// R6 — snapshots BilledUnitAmount on every pre-Batch-2b subscription so MrrRules stops
 /// falling back to the live PlanPrice list for them. Idempotent: only rows still null are
-/// touched, so it is safe to re-run (e.g. after a partial Stripe outage). Card-billed
-/// subscriptions are snapshotted from Stripe; cash-billed ones from their plan's Monthly
+/// touched, so it is safe to re-run. Every such row is snapshotted from its plan's Monthly
 /// price, and listed back for the admin to review since nothing is billed by this action.
+/// W9 (9 Dec 2026): the half that read a card-billed subscription's price from Stripe is gone;
+/// a row that still carries a Stripe subscription id (never in production) is snapshotted like
+/// the rest.
 /// </summary>
 public record BackfillSubscriptionBilledAmountsCommand
     : IRequest<BackfillSubscriptionBilledAmountsResponse>, IAuditableCommand
@@ -28,46 +30,21 @@ public record BackfillSubscriptionBilledAmountsCommand
     // Set by the handler before it returns — AuditLogBehavior builds the audit metadata AFTER
     // next(ct) completes, reading these back off the same command instance (same pattern as
     // CancelSubscriptionCommand). Counts only, never studio ids.
-    public int? CardBilledUpdated { get; set; }
-    public int? CardBilledSkipped { get; set; }
     public int? CashBilledSnapshotted { get; set; }
 }
 
 public class BackfillSubscriptionBilledAmountsHandler(
     IAppDbContext db,
-    IStripeBillingService stripe,
     ILogger<BackfillSubscriptionBilledAmountsHandler> logger)
     : IRequestHandler<BackfillSubscriptionBilledAmountsCommand, BackfillSubscriptionBilledAmountsResponse>
 {
     public async Task<BackfillSubscriptionBilledAmountsResponse> Handle(
         BackfillSubscriptionBilledAmountsCommand command, CancellationToken ct)
     {
-        List<Subscription> cardBilled = await db.Subscriptions
-            .Where(s => s.StripeSubscriptionId != null && s.BilledUnitAmount == null)
-            .ToListAsync(ct);
-
-        int cardBilledUpdated = 0;
-        int cardBilledSkipped = 0;
-
-        foreach (Subscription sub in cardBilled)
-        {
-            StripePriceInfo? price = await stripe.GetSubscriptionBilledPriceAsync(sub.StripeSubscriptionId!, ct);
-            if (price is null)
-            {
-                cardBilledSkipped++;
-                continue;
-            }
-
-            sub.BilledUnitAmount = (price.UnitAmount ?? 0) / 100m;
-            sub.BilledQuantity = 1;
-            sub.BilledCurrency = price.Currency;
-            cardBilledUpdated++;
-        }
-
         List<Subscription> cashBilled = await db.Subscriptions
             .Include(s => s.Plan)
                 .ThenInclude(p => p!.Prices)
-            .Where(s => s.StripeSubscriptionId == null && s.BilledUnitAmount == null)
+            .Where(s => s.BilledUnitAmount == null)
             .ToListAsync(ct);
 
         // IgnoreQueryFilters approved: usage #5 — the admin-only backfill is cross-tenant, and the
@@ -94,17 +71,14 @@ public class BackfillSubscriptionBilledAmountsHandler(
 
         await db.SaveChangesAsync(ct);
 
-        command.CardBilledUpdated = cardBilledUpdated;
-        command.CardBilledSkipped = cardBilledSkipped;
         command.CashBilledSnapshotted = cashBilledSnapshots.Count;
 
         logger.LogInformation(
-            "Billed-amount backfill: {CardBilledUpdated} card-billed snapshotted, "
-            + "{CardBilledSkipped} card-billed skipped (not found in Stripe), "
-            + "{CashBilledCount} cash-billed snapshotted",
-            cardBilledUpdated, cardBilledSkipped, cashBilledSnapshots.Count);
+            "Billed-amount backfill: {CashBilledCount} subscription(s) snapshotted from the plan's monthly price",
+            cashBilledSnapshots.Count);
 
-        return new BackfillSubscriptionBilledAmountsResponse(cardBilledUpdated, cardBilledSkipped, cashBilledSnapshots);
+        // The two card-billed counts are always 0 since W9; the response keeps them for an admin tab on an older bundle.
+        return new BackfillSubscriptionBilledAmountsResponse(0, 0, cashBilledSnapshots);
     }
 }
 

@@ -1,5 +1,7 @@
 using MediatR;
+using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
+using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Infrastructure.Jobs;
 
@@ -8,8 +10,11 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// save, so POK gets its 2xx within its 10-second window and the work happens here. The command is idempotent, so a
 /// Hangfire retry or a duplicate enqueue does nothing the second time.
 /// </summary>
-public class ProcessPokSubscriptionEventJob(ISender sender)
+public class ProcessPokSubscriptionEventJob(
+    ISender sender, IBillingProviderSettings billing, ILogger<ProcessPokSubscriptionEventJob> logger)
 {
     public Task ExecuteAsync(Guid pokSubscriptionEventId, CancellationToken ct = default) =>
-        sender.Send(new ProcessPokSubscriptionEventCommand(pokSubscriptionEventId), ct);
+        PokJobSwitch.Skips(billing, logger, nameof(ProcessPokSubscriptionEventJob))
+            ? Task.CompletedTask
+            : sender.Send(new ProcessPokSubscriptionEventCommand(pokSubscriptionEventId), ct);
 }

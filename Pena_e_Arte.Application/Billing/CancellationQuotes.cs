@@ -9,7 +9,7 @@ using Pena_e_Arte.Domain.Enums;
 namespace Pena_e_Arte.Application.Billing;
 
 /// <summary>A cancellation quote and what produced it. <see cref="Yearly"/> and <see cref="Invoice"/> are set
-/// only when a refund formula applies and an invoice could be quoted against.</summary>
+/// only when a refund formula applies and a POK charge could be quoted against.</summary>
 public sealed record CancellationQuote(
     CancellationQuoteResponse Response, YearlyRefundQuote? Yearly, SubscriptionInvoicePayment? Invoice);
 
@@ -21,27 +21,13 @@ public sealed record CancellationQuote(
 /// </summary>
 public static class CancellationQuotes
 {
-    /// <summary>A3: only a Yearly, Stripe-billed subscription has a refund formula. Monthly card-billed and
-    /// cash-billed (always Monthly in this system) are never refunded, by design.</summary>
-    public static bool HasRefundFormula(Subscription subscription) =>
-        subscription.BillingInterval == BillingInterval.Yearly && subscription.StripeSubscriptionId is not null;
-
-    /// <summary>W5: a paid plan activated by the TattooOS team, settled in cash or by transfer: no Stripe subscription
-    /// and a billed amount above zero (the admin's "Cash", PokSubscriptionStates.BilledBy). The Free plan (billed 0)
-    /// isn't one. POK-billed rows never reach the owner cancel (409) or the cash period-end move (no POK id).</summary>
+    /// <summary>W5: a paid plan activated by the TattooOS team, settled in cash or by transfer: a billed amount above
+    /// zero on a row that isn't billed through POK (the admin's "Cash", PokSubscriptionStates.BilledBy). The Free plan
+    /// (billed 0) isn't one. Callers reach this only for rows not billed on POK: POK-billed rows take the POK path of
+    /// the owner cancel first, and the cash period-end move selects "no POK id". W9: a row that still carries a Stripe
+    /// subscription id (never in production) is read as a cash plan too; there is no Stripe refund formula any more.</summary>
     public static bool IsCashBilledPaidPlan(Subscription subscription) =>
-        subscription.StripeSubscriptionId is null && subscription.BilledUnitAmount is > 0m;
-
-    /// <summary>The invoice a yearly refund is computed from: the latest paid Stripe one. Null when no formula applies.
-    /// POK charge rows (W1 S3, no Stripe invoice) are never quoted here: POK refund quotes are S4's.</summary>
-    public static Task<SubscriptionInvoicePayment?> LatestInvoiceAsync(
-        IAppDbContext db, Subscription subscription, CancellationToken ct) =>
-        HasRefundFormula(subscription)
-            ? db.SubscriptionInvoicePayments
-                .Where(p => p.SubscriptionId == subscription.Id && p.StripeInvoiceId != null)
-                .OrderByDescending(p => p.PaidAt)
-                .FirstOrDefaultAsync(ct)
-            : Task.FromResult<SubscriptionInvoicePayment?>(null);
+        subscription.BilledUnitAmount is > 0m;
 
     /// <summary>W1 S4b: the latest succeeded POK charge of the subscription (the refund's invoice), or null.</summary>
     public static Task<SubscriptionInvoicePayment?> LatestPokChargeAsync(
@@ -54,8 +40,8 @@ public static class CancellationQuotes
 
     /// <summary>W1 S4b (S4-2): the yearly formula on a POK charge, unchanged (<see cref="YearlyRefundCalculator"/>; the
     /// monthly price at purchase is the charge's MonthlyReferencePrice, which S5a sets to the offer's monthly price for an
-    /// offer plan). Null when an input is missing: unlike the Stripe path, a missing reference price is never read as 0,
-    /// which would refund the whole year.</summary>
+    /// offer plan). Null when an input is missing: a missing reference price is never read as 0, which would refund
+    /// the whole year.</summary>
     public static YearlyRefundQuote? PokYearlyQuote(SubscriptionInvoicePayment? charge, DateTime now) =>
         charge is { PeriodStart: not null, MonthlyReferencePrice: not null }
             ? YearlyRefundCalculator.QuoteFor(charge, now)
@@ -109,30 +95,18 @@ public static class CancellationQuotes
     public static CancellationQuote BuildPokMonthly(DateTime accessEnd) =>
         new(new CancellationQuoteResponse("Monthly", 0m, null, accessEnd, null, null, null), null, null);
 
-    public static CancellationQuote Build(Subscription subscription, SubscriptionInvoicePayment? invoice, DateTime now)
+    /// <summary>The quote for a plan that is not billed through POK: never a refund. (W5) A cash/transfer paid plan
+    /// keeps access to the end of the paid period (cancel at period end); one whose period has already run out (past
+    /// due) ends now. Anything else (the Free plan) ends today, as CancelMySubscriptionHandler does, so the quote
+    /// never promises a period end the cancellation won't honour. The interval reads "Monthly" for every such quote,
+    /// as it always has for a plan without a refund formula.</summary>
+    public static CancellationQuote Build(Subscription subscription, DateTime now)
     {
-        if (!HasRefundFormula(subscription))
-        {
-            // Card-billed monthly and (W5) a cash/transfer paid plan keep access to the end of the paid period
-            // (cancel at period end); a cash plan whose period has already run out (past due) ends now. Anything
-            // else without a Stripe subscription (the Free plan) still ends today, as CancelMySubscriptionHandler
-            // does, so the quote never promises a period end the cancellation won't honour.
-            DateTime accessEnd = subscription.StripeSubscriptionId is not null ? subscription.CurrentPeriodEnd
-                : IsCashBilledPaidPlan(subscription) ? (subscription.CurrentPeriodEnd > now ? subscription.CurrentPeriodEnd : now)
-                : now;
-            return new CancellationQuote(
-                new CancellationQuoteResponse("Monthly", 0m, null, accessEnd, null, null, null), null, null);
-        }
-
-        YearlyRefundQuote? yearly = YearlyRefundCalculator.QuoteFor(invoice, now);
-        return yearly is null || invoice is null
-            ? new CancellationQuote(new CancellationQuoteResponse("Yearly", 0m, null, now, null, null, null), null, null)
-            : new CancellationQuote(
-                new CancellationQuoteResponse(
-                    "Yearly", yearly.RefundAmount, yearly.MonthsUsed, now, yearly.AmountPaid,
-                    yearly.MonthlyReferencePrice, invoice.Id),
-                yearly,
-                invoice);
+        DateTime accessEnd = IsCashBilledPaidPlan(subscription) && subscription.CurrentPeriodEnd > now
+            ? subscription.CurrentPeriodEnd
+            : now;
+        return new CancellationQuote(
+            new CancellationQuoteResponse("Monthly", 0m, null, accessEnd, null, null, null), null, null);
     }
 
     /// <summary>

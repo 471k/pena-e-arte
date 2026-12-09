@@ -1,79 +1,16 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Pena_e_Arte.Application.Billing;
-using Pena_e_Arte.Domain.Entities;
-using Pena_e_Arte.Domain.Enums;
 
 namespace Pena_e_Arte.UnitTests.Billing;
 
 /// <summary>
-/// The app's money rule is half away from zero (CurrencyCatalog.Round). Two billing figures used .NET's
+/// The app's money rule is half away from zero (CurrencyCatalog.Round). A billing figure used .NET's
 /// default, half to even, which differs only at an exact midpoint. These tests sit on such midpoints.
+/// W9 (9 Dec 2026): the referral reward amount (a Stripe coupon's value) went with Stripe billing, and so did its tests.
 /// </summary>
 public class MoneyRoundingRuleTests
 {
-    private static Plan PlanWith(decimal? monthly, decimal? yearly)
-    {
-        Plan plan = new() { Name = "Solo" };
-        if (monthly is decimal m)
-            plan.Prices.Add(new PlanPrice { PlanId = plan.Id, Interval = BillingInterval.Monthly, Price = m });
-        if (yearly is decimal y)
-            plan.Prices.Add(new PlanPrice { PlanId = plan.Id, Interval = BillingInterval.Yearly, Price = y });
-        return plan;
-    }
-
-    // ── ReferralRewardAmount ───────────────────────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// 100.38 / 12 = 8.365 exactly. Half to even gave 8.36 (6 is even); the money rule gives 8.37.
-    /// </summary>
-    [Fact]
-    public void ReferralReward_FromAYearlyOnlyPlan_RoundsAHalfCentUp()
-    {
-        Plan plan = PlanWith(monthly: null, yearly: 100.38m);
-
-        (100.38m / 12m).Should().Be(8.365m, "the case must sit exactly on the midpoint");
-        Math.Round(8.365m, 2).Should().Be(8.36m, "this is what the old default mode returned");
-
-        ReferralRewardAmount.OneMonthOf(plan).Should().Be(8.37m);
-    }
-
-    /// <summary>A midpoint whose kept digit is odd rounds the same way in both modes: unchanged.</summary>
-    [Fact]
-    public void ReferralReward_AtAMidpointThatBothModesRoundUp_IsUnchanged()
-    {
-        Plan plan = PlanWith(monthly: null, yearly: 100.50m);
-
-        (100.50m / 12m).Should().Be(8.375m);
-
-        ReferralRewardAmount.OneMonthOf(plan).Should().Be(8.38m);
-    }
-
-    [Theory]
-    [InlineData(120.00, 10.00)]
-    [InlineData(190.00, 15.83)]   // 15.8333…
-    [InlineData(290.00, 24.17)]   // 24.1666…
-    public void ReferralReward_AwayFromAMidpoint_IsOneTwelfthToTheCent(double yearly, double expected)
-    {
-        Plan plan = PlanWith(monthly: null, yearly: (decimal)yearly);
-
-        ReferralRewardAmount.OneMonthOf(plan).Should().Be((decimal)expected);
-    }
-
-    [Fact]
-    public void ReferralReward_UsesTheMonthlyPriceAsItIs_WhenThePlanHasOne()
-    {
-        Plan plan = PlanWith(monthly: 19m, yearly: 100.38m);
-
-        ReferralRewardAmount.OneMonthOf(plan).Should().Be(19m);
-    }
-
-    [Fact]
-    public void ReferralReward_IsZero_ForAPlanWithNoPrices()
-    {
-        ReferralRewardAmount.OneMonthOf(PlanWith(null, null)).Should().Be(0m);
-    }
-
     // ── YearlySavingCalculator ─────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -110,19 +47,15 @@ public class MoneyRoundingRuleTests
     // ── Guard ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// A new <c>Math.Round(</c> with no rounding mode is half to even. In the three production projects
-    /// only these may stay: three Stripe amount conversions (Stripe is removed after W1 step 4, board W9)
-    /// and two distances in kilometres, which are not money. Anything else must name its mode, or use
-    /// CurrencyCatalog.Round for money.
+    /// A new <c>Math.Round(</c> with no rounding mode is half to even. In the production projects only these
+    /// may stay: two distances in kilometres, which are not money (the three Stripe amount conversions went with
+    /// Stripe billing, W9). Anything else must name its mode, or use CurrencyCatalog.Round for money.
     /// </summary>
     [Fact]
     public void NoNewDefaultModeRounding_InProductionCode()
     {
         Dictionary<string, int> allowed = new()
         {
-            ["Pena_e_Arte.Application/Billing/YearlyRefundIssuer.cs"] = 1,
-            ["Pena_e_Arte.Infrastructure/Services/StripeBillingService.cs"] = 1,
-            ["Pena_e_Arte.Infrastructure/Services/StripeDiscountService.cs"] = 1,
             ["Pena_e_Arte.Application/Public/Queries/GetNearbyStudiosQuery.cs"] = 1,
             ["Pena_e_Arte.Application/Public/Queries/GetPortfolioFeedQuery.cs"] = 1,
         };

@@ -18,20 +18,24 @@ namespace Pena_e_Arte.IntegrationTests.Application;
 public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixture)
 {
     [Fact]
-    public async Task CancellationQuote_YearlyWithPaidInvoice_TranslatesAndComputesTheFormula()
+    public async Task CancellationQuote_YearlyRowWithAStoredStripeInvoice_Translates_AndRefundsNothing()
     {
+        // W9 (9 Dec 2026): Stripe billing was removed. A row that still carries a Stripe subscription id and a paid
+        // invoice is read as a plan not billed by card, so the query still has to translate and find the row, but there
+        // is nothing to refund against (before W9: the yearly formula, 553 of 790).
         string tag = Tag();
         (Guid studioId, Guid subscriptionId) = await SeedSubscription(tag, BillingInterval.Yearly, $"sub_{tag}");
-        Guid invoiceId = await SeedInvoice(studioId, subscriptionId, $"in_{tag}", amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3);
+        await SeedInvoice(studioId, subscriptionId, $"in_{tag}", amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         AdminCancellationQuoteResponse quote = await new GetAdminCancellationQuoteHandler(db, TimeProvider.System)
             .Handle(new GetAdminCancellationQuoteQuery(studioId), default);
 
-        quote.RefundApplies.Should().BeTrue();
-        quote.InvoiceId.Should().Be(invoiceId);
-        quote.FormulaRefund.Should().Be(553m);
-        quote.FullRefund.Should().Be(790m);
+        quote.RefundApplies.Should().BeFalse();
+        quote.InvoiceId.Should().BeNull();
+        quote.FormulaRefund.Should().Be(0m);
+        quote.FullRefund.Should().Be(0m);
+        quote.Provider.Should().Be("None");
         quote.Currency.Should().Be("eur");
         quote.PlanName.Should().BeNull(); // no plan seeded: the Include must not turn a missing plan into a missing row
     }

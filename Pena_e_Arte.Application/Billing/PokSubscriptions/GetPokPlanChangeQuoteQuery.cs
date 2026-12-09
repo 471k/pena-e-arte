@@ -56,8 +56,7 @@ public sealed record PokPlanChangeTarget(PokBilledSubscription Billed, string Me
     public static async Task<PokPlanChangeTarget> LoadAsync(
         IAppDbContext db, IBillingProviderSettings settings, Guid studioId, CancellationToken ct)
     {
-        if (settings.Provider != BillingProvider.Pok)
-            throw new NotFoundException("POK plan change", "disabled");
+        PaidPlans.EnsureAvailable(settings);
         string merchant = settings.ActiveMerchantId
             ?? throw new BusinessRuleViolationException("Card payment isn't available right now. Please try again later.");
 
