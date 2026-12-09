@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Artists;
+using Pena_e_Arte.Application.Auth.Sessions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -23,6 +24,9 @@ public class AcceptStudioJoinInviteHandler(
 {
     public async Task<AuthResponse> Handle(AcceptStudioJoinInviteCommand command, CancellationToken ct)
     {
+        // SESS1: a signed-out device gets no new tokens, and changes nothing (no role swap, no closed solo studio).
+        await identity.EnsureCallerSessionLiveAsync(currentUser.UserId, ct);
+
         if (currentUser.Email is null)
             throw new NotFoundException(nameof(StudioJoinInvite), command.InviteId);
 
