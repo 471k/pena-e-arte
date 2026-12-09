@@ -117,6 +117,17 @@ function renderLoggedIn(role: string) {
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("LoginPage", () => {
+  it("A11Y2: the card title is the page's one h1", () => {
+    renderPage();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign in");
+  });
+
+  it("A11Y2: the session-expired banner adds no second h1", () => {
+    renderPage("/login?reason=session_expired");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
   it("renders the sign-in form", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: /sign in/i })).toBeInTheDocument();
