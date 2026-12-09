@@ -249,8 +249,14 @@ public class ProvisionPokPlansHandlerTests
         PokSubscriptionPlan row = await _db.PokSubscriptionPlans.SingleAsync(p => p.PokPlanId == "pokdup01-existing");
         row.Should().BeEquivalentTo(new
         {
-            PlanId = PokPlanCatalog.SoloPlanId, BillingInterval = BillingInterval.Monthly, Currency = "ALL", Amount = 2000m,
-            IsLaunchOffer = false, IsFounding = false, PokMerchantId = Merchant, IsActive = true,
+            PlanId = PokPlanCatalog.SoloPlanId,
+            BillingInterval = BillingInterval.Monthly,
+            Currency = "ALL",
+            Amount = 2000m,
+            IsLaunchOffer = false,
+            IsFounding = false,
+            PokMerchantId = Merchant,
+            IsActive = true,
             WebhookSecretPath = $"platform/pok-merchants/{Merchant}/plans/pokdup01-existing",
         });
         (await _db.PokSubscriptionPlans.CountAsync()).Should().Be(24);
@@ -260,8 +266,9 @@ public class ProvisionPokPlansHandlerTests
     [Fact]
     public async Task With_no_matching_plan_on_POK_each_missing_plan_is_created_once()
     {
-        // Plans that share a name but not the terms: the ALL twin in EUR, another price, another environment's webhook.
-        _onPok.Add(OnPok(SoloAllMonthly, "pokeur01-other") with { Currency = "EUR", Amount = 22m });
+        // Plans that share a name but not the terms: the ALL price in EUR (the EUR twin costs 22), another price,
+        // another environment's webhook, a name one space longer.
+        _onPok.Add(OnPok(SoloAllMonthly, "pokeur01-other") with { Currency = "EUR" });
         _onPok.Add(OnPok(SoloAllMonthly, "pokprice-other") with { Amount = 1999m });
         _onPok.Add(OnPok(SoloAllMonthly, "pokhook1-other") with { WebhookUrl = "https://other-env.example.test/hook" });
         _onPok.Add(OnPok(SoloAllMonthly, "pokname1-other") with { Name = "TattooOS Solo (monthly) " });
@@ -302,7 +309,12 @@ public class ProvisionPokPlansHandlerTests
     public void The_oldest_pick_is_the_same_on_every_run()
     {
         DateTime at = new(2026, 12, 8, 9, 0, 0, DateTimeKind.Utc);
-        List<PokPlanInfo> plans = [OnPok(SoloAllMonthly, "pok-b", at), OnPok(SoloAllMonthly, "pok-a", at), OnPok(SoloAllMonthly, "pok-c", null)];
+        List<PokPlanInfo> plans =
+        [
+            OnPok(SoloAllMonthly, "pok-b", at),
+            OnPok(SoloAllMonthly, "pok-0", at) with { CreatedAt = null },
+            OnPok(SoloAllMonthly, "pok-a", at),
+        ];
         HashSet<string> none = [];
 
         (PokPlanInfo? first, int count) = ProvisionPokPlansHandler.FindReusable(plans, SoloAllMonthly, PokTestSettings.WebhookUrl, none);
@@ -310,7 +322,7 @@ public class ProvisionPokPlansHandlerTests
         (PokPlanInfo? second, _) = ProvisionPokPlansHandler.FindReusable(plans, SoloAllMonthly, PokTestSettings.WebhookUrl, none);
 
         count.Should().Be(3);
-        first!.Id.Should().Be("pok-a"); // same time: the lowest id; no time: last
+        first!.Id.Should().Be("pok-a"); // same time: the lowest id; no time ("pok-0"): last, whatever its id
         second!.Id.Should().Be("pok-a");
     }
 
@@ -320,8 +332,14 @@ public class ProvisionPokPlansHandlerTests
         // An old, inactive row of ours holds this POK plan (its id is unique in the table).
         _db.PokSubscriptionPlans.Add(new PokSubscriptionPlan
         {
-            PlanId = PokPlanCatalog.SoloPlanId, BillingInterval = BillingInterval.Monthly, Currency = "ALL", Amount = 2000m,
-            PokMerchantId = Merchant, PokPlanId = "pokheld1-recorded", WebhookSecretPath = "platform/pok-merchants/x", IsActive = false,
+            PlanId = PokPlanCatalog.SoloPlanId,
+            BillingInterval = BillingInterval.Monthly,
+            Currency = "ALL",
+            Amount = 2000m,
+            PokMerchantId = Merchant,
+            PokPlanId = "pokheld1-recorded",
+            WebhookSecretPath = "platform/pok-merchants/x",
+            IsActive = false,
         });
         await _db.SaveChangesAsync();
         _onPok.Add(OnPok(SoloAllMonthly, "pokheld1-recorded"));

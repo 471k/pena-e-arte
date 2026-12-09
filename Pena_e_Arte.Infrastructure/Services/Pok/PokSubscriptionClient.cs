@@ -93,7 +93,9 @@ public sealed class PokSubscriptionClient(
         OptionalDecimal(p, "amount") ?? 0m,
         OptionalString(p, "currencyCode") ?? string.Empty,
         OptionalString(p, "frequency") ?? string.Empty,
-        p.TryGetProperty("totalCycles", out JsonElement tc) && tc.TryGetInt32(out int cycles) ? cycles : null,
+        p.TryGetProperty("totalCycles", out JsonElement tc) && tc.ValueKind == JsonValueKind.Number && tc.TryGetInt32(out int cycles)
+            ? cycles
+            : null,
         // A plan without the flag is taken as active: the list is asked for active plans only.
         !(p.TryGetProperty("isActive", out JsonElement active) && active.ValueKind == JsonValueKind.False),
         p.TryGetProperty("hasSubscriptions", out JsonElement hs) && hs.ValueKind == JsonValueKind.True,
