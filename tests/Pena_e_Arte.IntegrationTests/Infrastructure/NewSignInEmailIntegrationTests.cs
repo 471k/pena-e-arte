@@ -249,6 +249,9 @@ public class NewSignInEmailIntegrationTests(DatabaseFixture fixture)
         await SignInAsync(r, email, "Chrome on Windows");
         await RunQueuedAsync(r);
 
+        // A moment later, like SignInAsync: on the same fake instant the two sessions would be ordered by their random
+        // ids, and half the runs would call the Google sign-in the account's first.
+        r.Clock.UtcNow = r.Clock.UtcNow.AddSeconds(1);
         r.Device.DeviceLabel = "Chrome Mobile on Android";
         (bool ok, _, _, _) = await r.Identity.LoginWithVerifiedEmailAsync(email);
 
