@@ -5,6 +5,19 @@ charged with `confirm-with-card`; part of the open question Q22 in the POK email
 subscriptions billed in lek).
 **Written:** 7 December 2026, everything-buildable run, Phase 14. Covers three items that share one mechanism.
 
+**Status, S4-auto (9 December 2026):** POK answered yes on staging (8 December 2026: `confirm-with-card` with body
+`{ cardId }` charges a card saved by a subscription checkout). Built, dormant: the client call and the **upgrade** on
+the saved card, behind `PokSubscriptions:SavedCardPlanChangeEnabled` (false in every environment). It is switched on
+only after the POK staging test of the branch and Phi's go. **Not built:** the period-end job (downgrade and pending
+plan on the saved card). It needs a migration first (the accepted quote and the card's source subscription must be
+stored for the job), and no migration was allowed in that change. Until then a downgrade ends as today: Free, then
+"Confirm with your card". Not shown: "the card ending 4242" (the masked card number is never read into the app).
+
+**Status, S5b (9 December 2026):** not built. It needs the `LaunchOfferStepUp` table below (a migration) and the
+period-end charge above. No `LaunchOffer:StepUpEnabled` switch exists yet, so nothing happens at
+`LaunchOffer:EndsAtUtc`: offer subscribers keep the offer price until this is built. The notice text is still Legal's
+(L14).
+
 ## What
 
 1. **S4-auto.** When a studio changes plan on POK, the new plan starts on the saved card. Today the owner pays
