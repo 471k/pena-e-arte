@@ -97,18 +97,15 @@ public class AuditMetadataBuilderTests
     {
         BackfillSubscriptionBilledAmountsCommand command = new()
         {
-            CardBilledUpdated = 3,
-            CardBilledSkipped = 1,
             CashBilledSnapshotted = 21,
         };
 
         string metadata = AuditMetadataBuilder.Build(command);
 
         using JsonDocument doc = JsonDocument.Parse(metadata);
-        doc.RootElement.GetProperty("cardBilledUpdated").GetInt32().Should().Be(3);
-        doc.RootElement.GetProperty("cardBilledSkipped").GetInt32().Should().Be(1);
+        // W9: the two Stripe counts (cardBilledUpdated, cardBilledSkipped) went with the Stripe half of the backfill.
         doc.RootElement.GetProperty("cashBilledSnapshotted").GetInt32().Should().Be(21);
-        doc.RootElement.EnumerateObject().Should().HaveCount(3);
+        doc.RootElement.EnumerateObject().Should().HaveCount(1);
         AssertNoPiiShapedFields(metadata);
     }
 

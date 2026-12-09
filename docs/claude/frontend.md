@@ -320,8 +320,8 @@ If a card hold exists and is still unpaid, the API releases it at POK first.
 VITE_CONTACT_EMAIL            — Platform contact email (SuspensionBanner, SubscribePage, BillingPage, CurrencySettingsCard)
 VITE_STRIPE_PUBLISHABLE_KEY   — still passed as a build arg (docker-compose.yml, frontend/Dockerfile, cd.yml; placeholder
                                 in frontend/.env.example) but read by no
-                                frontend code: Flow B redirects to server-created Stripe Checkout and billing-portal
-                                URLs. Vestigial; Flow A has no publishable key (POK's widget needs only the order id).
+                                frontend code: Flow B pays on POK's secure page (Stripe billing was removed in W9,
+                                9 Dec 2026). Vestigial; Flow A has no publishable key (POK's widget needs only the order id).
 ```
 
 Both go in `.env.local` (gitignored). A `.env.example` with placeholder values is committed.

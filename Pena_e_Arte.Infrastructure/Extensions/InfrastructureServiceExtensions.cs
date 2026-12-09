@@ -135,20 +135,10 @@ public static class InfrastructureServiceExtensions
                 };
             });
 
-        // Stripe.net stays for Flow B (billing/subscriptions) only. The Flow-A payment-intent /
-        // refund services were removed with the deleted Stripe aggregator payment service.
-        Stripe.StripeConfiguration.ApiKey = configuration["Stripe:SecretKey"]!;
-        services.AddSingleton<Stripe.CustomerService>();
-        services.AddSingleton<Stripe.SubscriptionService>();
-        services.AddSingleton<Stripe.SubscriptionScheduleService>();
-        services.AddSingleton<Stripe.Checkout.SessionService>();
-        services.AddSingleton<Stripe.BillingPortal.SessionService>();
-        services.AddSingleton<Stripe.CouponService>();
-        services.AddSingleton<Stripe.BalanceService>();
-        services.AddSingleton<Stripe.PriceService>();
-        services.AddSingleton<Stripe.CustomerBalanceTransactionService>();
-        services.AddSingleton<Stripe.RefundService>();
-        services.AddSingleton<Stripe.InvoiceService>();
+        // W9 (9 Dec 2026): no Stripe API client is registered and no Stripe API key is read. Stripe billing (Flow B)
+        // is removed; the Flow-A payment-intent and refund services went earlier with the Stripe aggregator payment
+        // service. The Stripe.net package is still referenced for one thing only: the signature check of the old
+        // Connect webhook (BillingEndpoints.HandleConnectWebhook), which is listed for removal as a follow-up.
 
         TwilioClient.Init(
             configuration["Twilio:AccountSid"]!,
@@ -255,9 +245,6 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<Application.Billing.PokSubscriptions.ILaunchOfferStepUpSwitch, LaunchOfferStepUpSwitch>();
         // D29 step 1: switches for the public pricing page, all off unless the Pricing section sets them.
         services.AddPricingPage(configuration);
-        services.AddScoped<IStripeBillingService, StripeBillingService>();
-        services.AddScoped<IStripeDiscountService, StripeDiscountService>();
-        services.AddScoped<IReferralRewardService, ReferralRewardService>();
 
         services.AddScoped<IPortableProfileService, PortableProfileService>();
         services.AddScoped<IQrCodeService, QrCodeService>();

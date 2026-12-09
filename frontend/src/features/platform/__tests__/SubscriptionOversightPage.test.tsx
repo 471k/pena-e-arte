@@ -74,7 +74,7 @@ const PLANS: PlanResponse[] = [
     prioritySupport:          false,
     allowMarketingCampaigns: false,
     prices: [
-      { id: "price-1-m", interval: "Monthly", price: 29, stripePriceId: null, isActive: true },
+      { id: "price-1-m", interval: "Monthly", price: 29, isActive: true },
     ],
   },
 ];
@@ -238,7 +238,7 @@ describe("SubscriptionOversightPage", () => {
   });
 
   it("shows the cancel consequence review when clicking Cancel subscription", async () => {
-    server.use(quoteFor({ status: "Active", billingInterval: "Monthly", billedThroughStripe: true }));
+    server.use(quoteFor({ status: "Active", billingInterval: "Monthly" }));
     const user = userEvent.setup();
     renderPage();
     await screen.findByText("Active Studio");
@@ -250,7 +250,8 @@ describe("SubscriptionOversightPage", () => {
     // D03: the same review as the studio list and detail pages: to whom, what happens, what can't be undone.
     const review = screen.getByRole("region", { name: /^cancel subscription$/i });
     expect(within(review).getByText(/for active studio/i)).toBeInTheDocument();
-    expect(await within(review).findByText(/its stripe subscription is cancelled too/i)).toBeInTheDocument();
+    expect(await within(review).findByText(/loses access straight away/i)).toBeInTheDocument();
+    expect(within(review).queryByText(/stripe/i)).not.toBeInTheDocument();
     expect(within(review).getByText(/the cancellation can't be reversed/i)).toBeInTheDocument();
     expect(within(review).getByRole("button", { name: /^back$/i })).toBeInTheDocument();
   });

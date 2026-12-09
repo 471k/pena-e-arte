@@ -15,6 +15,7 @@ namespace Pena_e_Arte.UnitTests.Billing;
 // W7 (2 Dec 2026): the owner's plan catalogue. No platform-wide subscriber count, no Stripe price ids, no retired
 // plans; IsPurchasable answers what the subscribe page used to read the Stripe id for. The JSON-level check (the
 // keys are absent on the wire) is PlanCatalogueEndpointTests.
+// W9 (9 Dec 2026): only an active free price is purchasable from its own row; a paid tier is bought at its POK price.
 public class GetOwnerPlansHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
@@ -75,12 +76,12 @@ public class GetOwnerPlansHandlerTests
     }
 
     [Theory]
-    [InlineData(0, null, true, true)]                    // free: purchasable without a Stripe price
-    [InlineData(49, "price_test_linked", true, true)]    // paid and linked
-    [InlineData(49, null, true, false)]                  // paid, not linked: checkout would refuse it
-    [InlineData(49, "price_test_linked", false, false)]  // linked but switched off
+    [InlineData(0, null, true, true)]                    // free: activated from this row
+    [InlineData(49, "price_test_stored", true, false)]   // paid: never from this row, whatever Stripe id is stored on it
+    [InlineData(49, null, true, false)]                  // paid
+    [InlineData(49, "price_test_stored", false, false)]  // paid and switched off
     [InlineData(0, null, false, false)]                  // free but switched off
-    public async Task IsPurchasable_IsActiveAndEitherFreeOrLinked(
+    public async Task IsPurchasable_IsActiveAndFree_AStoredStripePriceIdChangesNothing(
         int price, string? stripePriceId, bool isActive, bool expected)
     {
         Plan plan = new() { Id = Guid.NewGuid(), Name = "Plan", YearlyDiscountPercent = 0 };

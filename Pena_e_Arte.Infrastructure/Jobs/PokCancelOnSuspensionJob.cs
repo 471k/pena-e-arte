@@ -3,6 +3,7 @@ using Hangfire.Server;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
+using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Infrastructure.Jobs;
 
@@ -13,13 +14,17 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// command is idempotent: it does nothing once the studio is no longer billed on POK.
 /// </summary>
 [AutomaticRetry(Attempts = MaxRetries, OnAttemptsExceeded = AttemptsExceededAction.Fail)]
-public class PokCancelOnSuspensionJob(ISender sender, ILogger<PokCancelOnSuspensionJob> logger)
+public class PokCancelOnSuspensionJob(
+    ISender sender, IBillingProviderSettings billing, ILogger<PokCancelOnSuspensionJob> logger)
 {
     public const int MaxRetries = 10;
 
     /// <param name="context">Filled in by Hangfire (pass null when enqueueing); gives the retry count.</param>
     public async Task ExecuteAsync(Guid studioId, PerformContext? context, CancellationToken ct = default)
     {
+        if (PokJobSwitch.Skips(billing, logger, nameof(PokCancelOnSuspensionJob)))
+            return;
+
         int retriesSoFar = context?.GetJobParameter<int>("RetryCount") ?? 0;
         try
         {

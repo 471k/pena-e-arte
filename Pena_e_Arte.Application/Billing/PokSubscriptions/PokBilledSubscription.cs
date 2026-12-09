@@ -9,12 +9,6 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// <summary>A studio's subscription row (untracked) and whether it is paying through its POK subscription now.</summary>
 public sealed record PokBilledSubscription(Subscription Subscription, bool BilledOnPok)
 {
-    /// <summary>W1 S4: the 409 the Stripe customer portal answers a POK-billed studio. A POK card plan is managed on the
-    /// Billing page (cancel, update card, retry), not in Stripe's portal.</summary>
-    public const string ManageOnBillingPage =
-        "Your card plan is paid through POK, so it's managed right here on the Billing page: you can cancel it, " +
-        "update your card or retry a payment.";
-
     /// <summary>W1 S4b: a yearly POK charge without the inputs the formula needs (period start, monthly reference price).
     /// Refused rather than guessed: a missing reference price would otherwise refund the whole year.</summary>
     public const string RefundCannotBeWorkedOut =
@@ -44,7 +38,7 @@ public sealed record PokBilledSubscription(Subscription Subscription, bool Bille
     /// Reads the studio's row untracked (so <see cref="PokSubscriptionSync"/> can lock and re-read it) and decides
     /// whether it is billed by card through POK: Active or PastDue, a POK subscription and merchant stored, and billed
     /// on the stored POK plan row (a cash studio with an open POK checkout is not). W1 S3: the owner's card and retry
-    /// actions, the Stripe-route refusals and the admin re-sync all ask this.
+    /// actions, the cancel paths and the admin re-sync all ask this.
     /// </summary>
     public static async Task<PokBilledSubscription> LoadAsync(IAppDbContext db, Guid studioId, CancellationToken ct) =>
         await TryLoadAsync(db, studioId, ct) ?? throw new NotFoundException(nameof(Subscription), studioId);

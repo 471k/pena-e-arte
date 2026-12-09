@@ -42,7 +42,7 @@ const PLANS: PlanResponse[] = [
     subscriberCount:       4,
     ...NO_LIMITS,
     prices: [
-      { id: "price-1-m", interval: "Monthly", price: 29, stripePriceId: "price_monthly_starter", isActive: true },
+      { id: "price-1-m", interval: "Monthly", price: 29, isActive: true },
     ],
   },
   {
@@ -53,8 +53,8 @@ const PLANS: PlanResponse[] = [
     subscriberCount:       0,
     ...NO_LIMITS,
     prices: [
-      { id: "price-2-m", interval: "Monthly", price: 49, stripePriceId: null, isActive: true },
-      { id: "price-2-y", interval: "Yearly", price: 490, stripePriceId: "price_yearly_pro", isActive: true },
+      { id: "price-2-m", interval: "Monthly", price: 49, isActive: true },
+      { id: "price-2-y", interval: "Yearly", price: 490, isActive: true },
     ],
   },
 ];
@@ -67,7 +67,7 @@ const server = setupServer(
   ),
   // W1 S2: the POK plans panel on the same page (covered in PokPlansPanel.test.tsx).
   http.get("http://localhost/api/v1/platform/pok/plans", () =>
-    HttpResponse.json({ billingProvider: "Stripe", merchantPrefix: null, isConfigured: false, plans: [] }),
+    HttpResponse.json({ billingProvider: "None", merchantPrefix: null, isConfigured: false, plans: [] }),
   ),
 );
 
@@ -348,7 +348,7 @@ describe("PlanManagementPage", () => {
             subscriberCount:       0,
             ...NO_LIMITS,
             prices: [
-              { id: "price-3-m", interval: "Monthly", price: 99, stripePriceId: null, isActive: true },
+              { id: "price-3-m", interval: "Monthly", price: 99, isActive: true },
             ],
           },
         ]),
@@ -416,7 +416,7 @@ describe("PlanManagementPage", () => {
           subscriberCount:       0,
           ...NO_LIMITS,
           prices: [
-            { id: "price-yearly", interval: "Yearly", price: 200, stripePriceId: "price_yr", isActive: true },
+            { id: "price-yearly", interval: "Yearly", price: 200, isActive: true },
           ],
         }]),
       ),

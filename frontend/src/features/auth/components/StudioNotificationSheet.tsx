@@ -25,6 +25,20 @@ const CLIENT_NOTIFICATION_TYPES: { value: string; label: string }[] = [
 const CHANNELS: NotificationChannel[] = ["Email", "Sms"];
 const CHANNEL_LABELS: Record<NotificationChannel, string> = { Email: "Email", Sms: "SMS" };
 
+/** OPT1: the two reminder emails a client can turn off, by email only. Reminder texts are not a preference. */
+const REMINDER_EMAIL_TYPES: { value: string; label: string; description: string }[] = [
+  {
+    value:       "AppointmentReminder",
+    label:       "Automatic reminder emails",
+    description: "The email this studio sends 48 and 24 hours before your appointment. Reminder texts still come.",
+  },
+  {
+    value:       "ManualReminder",
+    label:       "Reminder emails from the studio",
+    description: "The email you get when the studio sends you a reminder and it can't go by text.",
+  },
+];
+
 type PreferenceMap = Record<string, boolean>;
 
 function prefKey(type: string, channel: string) {
@@ -56,7 +70,7 @@ interface Props {
 }
 
 export function StudioNotificationSheet({ studioId, studioName, open, onClose }: Props) {
-  const { currentData, isLoading } = useGetClientStudioNotificationPreferencesQuery(
+  const { currentData, isLoading, isError, refetch } = useGetClientStudioNotificationPreferencesQuery(
     { studioId },
     { skip: !open },
   );
@@ -75,14 +89,20 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
   }
 
   async function handleSave() {
-    const preferences: ClientNotificationPreferenceItem[] =
-      CLIENT_NOTIFICATION_TYPES.flatMap(({ value: type }) =>
+    const preferences: ClientNotificationPreferenceItem[] = [
+      ...CLIENT_NOTIFICATION_TYPES.flatMap(({ value: type }) =>
         CHANNELS.map((channel) => ({
           type,
           channel,
           isEnabled: local[prefKey(type, channel)] ?? true,
         }))
-      );
+      ),
+      ...REMINDER_EMAIL_TYPES.map(({ value: type }) => ({
+        type,
+        channel: "Email" as const,
+        isEnabled: local[prefKey(type, "Email")] ?? true,
+      })),
+    ];
     try {
       await update({ studioId, preferences }).unwrap();
       setEdit((prev) => prev && { ...prev, dirty: false });
@@ -113,38 +133,71 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
               <Loader2 className="h-4 w-4 animate-spin" />
               Loading…
             </div>
+          ) : isError && !currentData ? (
+            // Without the saved values every switch would show as on, which may not be true: say so instead.
+            <p className="text-center text-sm text-destructive-text py-8" role="alert">
+              Couldn&apos;t load your notification settings.{" "}
+              <button type="button" className="underline" onClick={() => refetch()}>
+                Try again
+              </button>
+            </p>
           ) : (
-            <div className="rounded-md border overflow-hidden">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/40">
-                    <th className="text-left px-3 py-2 font-medium text-muted-foreground w-full">
-                      Notification
-                    </th>
-                    {CHANNELS.map((ch) => (
-                      <th key={ch} className="px-3 py-2 font-medium text-muted-foreground text-center whitespace-nowrap">
-                        {CHANNEL_LABELS[ch]}
+            <div className="space-y-4">
+              <div className="rounded-md border overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/40">
+                      <th className="text-left px-3 py-2 font-medium text-muted-foreground w-full">
+                        Notification
                       </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {CLIENT_NOTIFICATION_TYPES.map(({ value: type, label }, i) => (
-                    <tr key={type} className={i % 2 === 0 ? undefined : "bg-muted/20"}>
-                      <td className="px-3 py-2.5 text-foreground">{label}</td>
-                      {CHANNELS.map((channel) => (
-                        <td key={channel} className="px-3 py-2.5 text-center">
-                          <ToggleSwitch
-                            checked={local[prefKey(type, channel)] ?? true}
-                            onChange={() => toggle(type, channel)}
-                            aria-label={`${label} via ${CHANNEL_LABELS[channel]}`}
-                          />
-                        </td>
+                      {CHANNELS.map((ch) => (
+                        <th key={ch} className="px-3 py-2 font-medium text-muted-foreground text-center whitespace-nowrap">
+                          {CHANNEL_LABELS[ch]}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {CLIENT_NOTIFICATION_TYPES.map(({ value: type, label }, i) => (
+                      <tr key={type} className={i % 2 === 0 ? undefined : "bg-muted/20"}>
+                        <td className="px-3 py-2.5 text-foreground">{label}</td>
+                        {CHANNELS.map((channel) => (
+                          <td key={channel} className="px-3 py-2.5 text-center">
+                            <ToggleSwitch
+                              checked={local[prefKey(type, channel)] ?? true}
+                              onChange={() => toggle(type, channel)}
+                              aria-label={`${label} via ${CHANNEL_LABELS[channel]}`}
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <section aria-labelledby="reminder-emails-heading" className="rounded-md border divide-y">
+                <h3 id="reminder-emails-heading" className="px-3 py-2 text-sm font-medium text-muted-foreground bg-muted/40">
+                  Reminder emails
+                </h3>
+                {REMINDER_EMAIL_TYPES.map(({ value: type, label, description }) => {
+                  const descriptionId = `reminder-email-${type}-description`;
+                  return (
+                    <div key={type} className="flex items-start justify-between gap-3 px-3 py-2.5">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm text-foreground">{label}</p>
+                        <p id={descriptionId} className="text-xs text-muted-foreground">{description}</p>
+                      </div>
+                      <ToggleSwitch
+                        checked={local[prefKey(type, "Email")] ?? true}
+                        onChange={() => toggle(type, "Email")}
+                        aria-label={label}
+                        aria-describedby={descriptionId}
+                      />
+                    </div>
+                  );
+                })}
+              </section>
             </div>
           )}
         </div>
@@ -153,7 +206,7 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
           <Button
             className="w-full gap-2"
             onClick={handleSave}
-            disabled={saving || !dirty || isLoading}
+            disabled={saving || !dirty || isLoading || !currentData}
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             Save preferences

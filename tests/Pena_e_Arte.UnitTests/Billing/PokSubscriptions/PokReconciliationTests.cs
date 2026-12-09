@@ -182,7 +182,7 @@ public class PokReconciliationTests
 
     // ---- admin re-sync -------------------------------------------------------------------------------------------------
 
-    private ResyncPokSubscriptionHandler Resync() => new(_bed.Db, _bed.Pok, _bed.Sync(), NullLogger<ResyncPokSubscriptionHandler>.Instance);
+    private ResyncPokSubscriptionHandler Resync() => new(_bed.Db, _bed.Pok, _bed.Sync(), _bed.Settings, NullLogger<ResyncPokSubscriptionHandler>.Instance);
 
     [Fact]
     public async Task The_admin_resync_applies_POKs_state_and_reports_the_outcome_for_the_audit()
@@ -198,6 +198,19 @@ public class PokReconciliationTests
         result.SubscriptionStatus.Should().Be("PastDue");
         result.PokSubscriptionPrefix.Should().Be(PokIds.Prefix(PokId));
         command.Outcome.Should().Be(nameof(PokSyncOutcome.PastDue));
+    }
+
+    // W9: Billing:Provider = None. The re-sync would read POK, so it is refused before anything is read.
+    [Fact]
+    public async Task In_None_mode_the_admin_resync_is_refused_and_POK_is_never_asked()
+    {
+        _bed.SeedBilled();
+        _bed.Settings.Provider.Returns(BillingProvider.None);
+
+        Func<Task> act = () => Resync().Handle(new ResyncPokSubscriptionCommand(_bed.Studio.Id), default);
+
+        await act.Should().ThrowAsync<PaidPlansUnavailableException>();
+        _bed.Pok.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]

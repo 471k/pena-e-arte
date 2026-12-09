@@ -52,7 +52,7 @@ const POK_ACTIVE: SubscriptionResponse = {
   id: "sub-0001", studioId: "stud-0001", planId: "plan-solo", billingInterval: "Monthly",
   pendingPlanId: null, pendingBillingInterval: null, status: "Active", trialExpiresAt: null,
   currentPeriodEnd: "2027-01-03T11:00:00Z", gracePeriodEnd: "2026-12-10T00:00:00Z",
-  stripeSubscriptionId: null, cancelAtPeriodEnd: false,
+  cancelAtPeriodEnd: false,
   billingProvider: "Pok", pokCurrency: "ALL", pokSubscriptionState: "active", pastDueSince: null, pokBilled: true,
 };
 

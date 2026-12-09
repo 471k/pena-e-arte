@@ -119,6 +119,7 @@ public class Studio
 
     public void UpdateBranding(bool show) => ShowPlatformBranding = show;
     public DateTime TrialExpiresAt { get; set; }
+    // History, no longer read or written. W9 (9 Dec 2026): Stripe billing is removed. The column stays (no migration in W9); dropping it is a parked follow-up.
     public string? StripeCustomerId { get; set; }
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
 

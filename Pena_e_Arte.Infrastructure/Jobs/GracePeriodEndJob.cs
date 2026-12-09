@@ -4,7 +4,6 @@ using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
-using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 
 namespace Pena_e_Arte.Infrastructure.Jobs;
@@ -14,11 +13,12 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// for what the outcome line does and does not prove, and for why the stored date wins over the schedule.
 /// SubscriptionLifecycleSweepJob ends a grace period this job skipped or never reached, through the same
 /// CancelAtGraceEndAsync, so both write the same churn row.
-/// <para>W1 S3 (R14): with <c>Billing:Provider = Pok</c> a grace period that ends drops the studio to the Free plan instead
-/// of Cancelled, keeping the churn rule (churn only if it had paid). Stripe mode is unchanged.</para>
+/// <para>W1 S3 (R14): a grace period that ends drops the studio to the Free plan, keeping the churn rule (churn only if
+/// it had paid). W9 (9 Dec 2026): this is the only outcome; the move to Cancelled went with Stripe. No new grace
+/// period starts any more (a trial ends on Free); this job serves rows that were already in GracePeriod.</para>
 /// </summary>
 public class GracePeriodEndJob(
-    AppDbContext db, TimeProvider clock, IBillingProviderSettings billing, ILogger<GracePeriodEndJob> logger)
+    AppDbContext db, TimeProvider clock, ILogger<GracePeriodEndJob> logger)
 {
     public async Task ExecuteAsync(Guid studioId, CancellationToken ct = default)
     {
@@ -38,21 +38,20 @@ public class GracePeriodEndJob(
         if (subscription.GracePeriodEnd > clock.GetUtcNow().UtcDateTime)
             return $"skipped, grace end moved to {subscription.GracePeriodEnd:O}";
 
-        bool toFree = billing.Provider == BillingProvider.Pok;
-        bool hadPaid = await CancelAtGraceEndAsync(db, subscription, nameof(GracePeriodEndJob), toFree, clock, ct);
+        bool hadPaid = await CancelAtGraceEndAsync(db, subscription, nameof(GracePeriodEndJob), clock, ct);
 
         await db.SaveChangesAsync(ct);
-        string ended = toFree ? "grace ended, moved to Free (Pok mode)" : "grace ended, cancelled";
+        const string ended = "grace ended, moved to Free";
         return hadPaid ? $"{ended}, churn recorded" : $"{ended}, never paid so no churn";
     }
 
     /// <summary>
-    /// The one grace-end transition, shared with SubscriptionLifecycleSweepJob: GracePeriod -> Cancelled, or -> Free when
-    /// <paramref name="toFree"/> (Pok mode, R14). Adds the churn row when the subscription ever paid (before the move,
-    /// so the row names the plan it left); the caller saves. Returns whether it had paid.
+    /// The one grace-end transition, shared with SubscriptionLifecycleSweepJob: GracePeriod -> Free (R14). Adds the
+    /// churn row when the subscription ever paid (before the move, so the row names the plan it left); the caller
+    /// saves. Returns whether it had paid.
     /// </summary>
     internal static async Task<bool> CancelAtGraceEndAsync(
-        AppDbContext db, Subscription subscription, string source, bool toFree, TimeProvider clock, CancellationToken ct)
+        AppDbContext db, Subscription subscription, string source, TimeProvider clock, CancellationToken ct)
     {
         decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
 
@@ -62,11 +61,8 @@ public class GracePeriodEndJob(
             RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
                 source, stripeEventId: null);
 
-        if (toFree)
-            FreePlanState.Apply(subscription, await FreePlanState.FindPlanIdAsync(db, ct), clock.GetUtcNow().UtcDateTime,
-                pokSubscriptionEnded: false);
-        else
-            subscription.Status = SubscriptionStatus.Cancelled;
+        FreePlanState.Apply(subscription, await FreePlanState.FindPlanIdAsync(db, ct), clock.GetUtcNow().UtcDateTime,
+            pokSubscriptionEnded: false);
 
         return hadPaid;
     }

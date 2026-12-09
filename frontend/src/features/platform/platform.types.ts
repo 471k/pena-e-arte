@@ -123,9 +123,9 @@ export interface PlatformSubscriptionResponse {
   cancelAtPeriodEnd: boolean;
   pastDueSince?:   string | null;
   dunningExcludedManually?: boolean;
-  // W1 S3: who bills the plan ("Pok", "Stripe", "Cash"; null = nothing billed: Free, a trial, ended), the POK
+  // W1 S3: who bills the plan ("Pok", "Cash"; null = nothing billed: Free, a trial, ended), the POK
   // subscription id's first 8 characters, and its state as the owner sees it (see PokSubscriptionState).
-  billedBy?:              "Pok" | "Stripe" | "Cash" | null;
+  billedBy?:              "Pok" | "Cash" | null;
   pokSubscriptionPrefix?: string | null;
   pokState?:              "pending" | "active" | "past_due" | "cancelling" | null;
 }
@@ -188,8 +188,6 @@ export interface CashBilledSnapshot {
 }
 
 export interface BackfillBilledAmountsResponse {
-  cardBilledUpdated:   number;
-  cardBilledSkipped:   number;
   /** Cash-billed subscriptions snapshotted from their plan's Monthly price — listed for review. */
   cashBilledSnapshots: CashBilledSnapshot[];
 }
@@ -218,7 +216,7 @@ export interface RecentRefundResponse {
   /** When the row last changed: for a Failed refund, when it failed. */
   updatedAt:        string | null;
   failureReason:    string | null;
-  /** The Stripe invoice the refund was issued against. */
+  /** The Stripe invoice the refund was issued against (history: rows from before W9, 9 Dec 2026). */
   invoiceReference: string;
   /** Whether Stripe accepted the refund request. A Failed one that didn't may or may not have been made. */
   reachedStripe:    boolean;
@@ -271,14 +269,13 @@ export interface FailedSubscriptionRefundsResponse {
 }
 
 /**
- * D03: what an admin cancellation will do. Admin cancellation is immediate. refundApplies is true only for a Yearly,
- * Stripe-billed subscription with a paid invoice; otherwise every rule refunds nothing.
+ * D03: what an admin cancellation will do. Admin cancellation is immediate. refundApplies is true only for a card
+ * plan billed through POK with a charge to refund against; otherwise every rule refunds nothing.
  */
 export interface AdminCancellationQuoteResponse {
   status:              string;
   planName:            string | null;
   billingInterval:     "Monthly" | "Yearly";
-  billedThroughStripe: boolean;
   refundApplies:       boolean;
   currency:            string | null;
   formulaRefund:       number;
@@ -287,7 +284,7 @@ export interface AdminCancellationQuoteResponse {
   amountPaid:          number | null;
   invoiceId:           string | null;
   /** W1 S4a: who bills the plan. "Pok": cancelled now on POK, which refunds nothing automatically. */
-  provider:            "Pok" | "Stripe" | "None";
+  provider:            "Pok" | "None";
 }
 
 export type CancelRefundChoice = "formula" | "AdminFull" | "AdminNone";

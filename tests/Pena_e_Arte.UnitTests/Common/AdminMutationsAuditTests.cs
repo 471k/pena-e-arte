@@ -86,7 +86,7 @@ public class AdminMutationsAuditTests
         CreatePlanCommand command = new(new CreatePlanRequest("Studio Pro", 17, [new PlanPriceRequest("Monthly", 49m)]));
 
         PlanResponse created = await ThroughAudit(command, () =>
-            new CreatePlanHandler(_db, Substitute.For<IStripeBillingService>()).Handle(command, default));
+            new CreatePlanHandler(_db).Handle(command, default));
 
         AuditLogEntry entry = SingleEntry(AuditActions.PlanCreated);
         entry.TargetType.Should().Be(AuditTargetTypes.Plan);

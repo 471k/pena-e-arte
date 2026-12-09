@@ -29,13 +29,12 @@ public sealed class RealHostFixture : IAsyncLifetime
     private RealHostFactory? _factory;
 
     // Program.cs configures process-wide state, as an app that owns its process may: Hangfire's job activator, storage
-    // and global filters, and Stripe's API key. A test process is shared. Left in place, Hangfire's activator pointed at
+    // and global filters. A test process is shared. Left in place, Hangfire's activator pointed at
     // this host's container after it was disposed, and every other test that runs a Hangfire server then failed to
     // run its jobs (MySqlConnectorPinIntegrationTests, HangfirePoolCapIntegrationTests). So: remember, then put back.
     private JobActivator? _activatorBefore;
     private JobStorage? _storageBefore;
     private List<object> _filtersBefore = [];
-    private string? _stripeKeyBefore;
 
     public IServiceProvider Services => _factory!.Services;
 
@@ -48,7 +47,6 @@ public sealed class RealHostFixture : IAsyncLifetime
         _activatorBefore = JobActivator.Current;
         _storageBefore = CurrentStorageOrNull();
         _filtersBefore = GlobalJobFilters.Filters.Select(f => f.Instance).ToList();
-        _stripeKeyBefore = Stripe.StripeConfiguration.ApiKey;
         _factory = new RealHostFactory(_database.ConnectionString);
         // Boots the host: Program.cs's registration, the middleware pipeline and the endpoint mapping all run.
         _ = _factory.Services;
@@ -62,7 +60,6 @@ public sealed class RealHostFixture : IAsyncLifetime
         JobStorage.Current = _storageBefore!;
         foreach (object added in GlobalJobFilters.Filters.Select(f => f.Instance).Except(_filtersBefore).ToList())
             GlobalJobFilters.Filters.Remove(added);
-        Stripe.StripeConfiguration.ApiKey = _stripeKeyBefore;
 
         await _database.DisposeAsync();
     }
@@ -107,6 +104,9 @@ public sealed class RealHostFactory(string connectionString) : WebApplicationFac
         // The fixture's database is created from the model, so there is nothing to migrate, and the recurring-job
         // registration (the same block in Program.cs) needs Hangfire's tables, which only the migrations create.
         builder.UseSetting("Migrations:ApplyOnStartup", "false");
+        // W9: Billing:Provider has no default outside Development, so a host that is not "Development" must say it.
+        // None: this host has no POK platform key, and BillingProviderStartupCheck lets it boot with no paid checkout.
+        builder.UseSetting("Billing:Provider", "None");
 
         builder.ConfigureTestServices(services =>
         {

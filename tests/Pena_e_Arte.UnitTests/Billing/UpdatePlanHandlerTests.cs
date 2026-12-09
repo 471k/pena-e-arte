@@ -1,13 +1,11 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
 using Pena_e_Arte.Application.Plans.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
-using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Billing;
@@ -15,9 +13,8 @@ namespace Pena_e_Arte.UnitTests.Billing;
 public class UpdatePlanHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
-    private readonly IStripeBillingService _stripe = Substitute.For<IStripeBillingService>();
 
-    private UpdatePlanHandler CreateSut() => new(_db, _stripe, NullLogger<UpdatePlanHandler>.Instance);
+    private UpdatePlanHandler CreateSut() => new(_db, NullLogger<UpdatePlanHandler>.Instance);
 
     [Fact]
     public async Task Handle_ExistingPlan_UpdatesFields()
@@ -45,21 +42,6 @@ public class UpdatePlanHandlerTests
                 "Updated", 17, [new PlanPriceRequest("Monthly", 39m)], AllowBrandingRemoval: false)), default);
 
         _db.Plans.Single(p => p.Id == planId).Name.Should().Be("Updated");
-    }
-
-    [Fact]
-    public async Task Handle_WithStripePriceIds_UpdatesAndReturnsThem()
-    {
-        Guid planId = await SeedPlan("Pro", 49m);
-        _stripe.GetPriceAsync("price_monthly_new", Arg.Any<CancellationToken>())
-            .Returns(new StripePriceInfo(true, 4900, "eur", "month", 1));
-
-        PlanResponse result = await CreateSut().Handle(
-            new UpdatePlanCommand(planId, new UpdatePlanRequest(
-                "Pro", 17, [new PlanPriceRequest("Monthly", 49m, StripePriceId: "price_monthly_new")],
-                AllowBrandingRemoval: false)), default);
-
-        result.Prices.Single().StripePriceId.Should().Be("price_monthly_new");
     }
 
     [Fact]
@@ -218,7 +200,7 @@ public class UpdatePlanHandlerTests
         yearly.IsActive.Should().BeFalse();
     }
 
-    // ── G2: no in-place price/Stripe-price change on a price in use ─────
+    // ── G2: no in-place price change on a price in use ─────
 
     [Fact]
     public async Task Handle_ChangePriceWithSubscriber_ThrowsAndSavesNothing()
@@ -242,8 +224,8 @@ public class UpdatePlanHandlerTests
     public async Task Handle_ChangePriceWithSnapshottedSubscriber_Saved()
     {
         // G2 relaxation (Batch 2b): once every subscriber on this price has its own
-        // BilledUnitAmount snapshot, changing PlanPrice no longer touches what Stripe bills
-        // them — only new sales read the changed row — so the change is now allowed.
+        // BilledUnitAmount snapshot, changing PlanPrice no longer touches what they are billed:
+        // only new sales read the changed row, so the change is allowed.
         Plan plan = await SeedPlanWithBothIntervals("Premium", 79m, 790m);
         await SeedSubscription(plan.Id, BillingInterval.Monthly, billedUnitAmount: 79m);
 
@@ -274,58 +256,15 @@ public class UpdatePlanHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ChangeStripePriceIdWithSubscriber_Rejected()
+    public async Task Handle_ChangePriceWithNoSubscribers_Saved()
     {
         Plan plan = await SeedPlanWithBothIntervals("Premium", 79m, 790m);
-        await SeedSubscription(plan.Id, BillingInterval.Monthly);
-
-        Func<Task> act = () => CreateSut().Handle(
-            new UpdatePlanCommand(plan.Id, new UpdatePlanRequest(
-                "Premium", 17,
-                [
-                    new PlanPriceRequest("Monthly", 79m, StripePriceId: "price_new"),
-                    new PlanPriceRequest("Yearly", 790m),
-                ],
-                AllowBrandingRemoval: false)), default);
-
-        await act.Should().ThrowAsync<BusinessRuleViolationException>();
-    }
-
-    [Fact]
-    public async Task Handle_ChangePriceWithNoSubscribers_MatchingStripePrice_Saved()
-    {
-        Plan plan = await SeedPlanWithBothIntervals("Premium", 79m, 790m);
-        _stripe.GetPriceAsync("price_new", Arg.Any<CancellationToken>())
-            .Returns(new StripePriceInfo(true, 8900, "eur", "month", 1));
 
         PlanResponse result = await CreateSut().Handle(
             new UpdatePlanCommand(plan.Id, new UpdatePlanRequest(
                 "Premium", 17,
                 [
-                    new PlanPriceRequest("Monthly", 89m, StripePriceId: "price_new"),
-                    new PlanPriceRequest("Yearly", 790m),
-                ],
-                AllowBrandingRemoval: false)), default);
-
-        result.Prices.Single(p => p.Interval == "Monthly").Price.Should().Be(89m);
-        _db.PlanPrices.Single(p => p.PlanId == plan.Id && p.Interval == BillingInterval.Monthly)
-            .StripePriceId.Should().Be("price_new");
-    }
-
-    // ── G3 re-validates a Price-only edit on an already-linked row too ──
-
-    [Fact]
-    public async Task Handle_EditPriceOnLinkedRow_NoSubscribers_StripeStillMatches_Saved()
-    {
-        Plan plan = await SeedPlanWithBothIntervals("Premium", 79m, 790m, stripePriceIdMonthly: "price_existing");
-        _stripe.GetPriceAsync("price_existing", Arg.Any<CancellationToken>())
-            .Returns(new StripePriceInfo(true, 8900, "eur", "month", 1));
-
-        PlanResponse result = await CreateSut().Handle(
-            new UpdatePlanCommand(plan.Id, new UpdatePlanRequest(
-                "Premium", 17,
-                [
-                    new PlanPriceRequest("Monthly", 89m, StripePriceId: "price_existing"), // same id, new price
+                    new PlanPriceRequest("Monthly", 89m),
                     new PlanPriceRequest("Yearly", 790m),
                 ],
                 AllowBrandingRemoval: false)), default);
@@ -333,28 +272,25 @@ public class UpdatePlanHandlerTests
         result.Prices.Single(p => p.Interval == "Monthly").Price.Should().Be(89m);
     }
 
+    // W9: the Stripe price id column is kept and never written. An edit leaves a stored id (history in an old
+    // database) exactly as it was, and no Stripe lookup guards the new price any more (the G3 check is gone).
     [Fact]
-    public async Task Handle_EditPriceOnLinkedRow_NoSubscribers_StripeNowMismatched_Rejected()
+    public async Task Handle_EditPriceOnARowWithAStoredStripePriceId_Saved_AndTheStoredIdIsUntouched()
     {
-        // StripePriceId is left untouched but Price is edited to something Stripe doesn't
-        // actually charge — must be caught even though the id itself didn't change.
         Plan plan = await SeedPlanWithBothIntervals("Premium", 79m, 790m, stripePriceIdMonthly: "price_existing");
-        _stripe.GetPriceAsync("price_existing", Arg.Any<CancellationToken>())
-            .Returns(new StripePriceInfo(true, 7900, "eur", "month", 1)); // still 79, not 89
 
-        Func<Task> act = () => CreateSut().Handle(
+        PlanResponse result = await CreateSut().Handle(
             new UpdatePlanCommand(plan.Id, new UpdatePlanRequest(
                 "Premium", 17,
                 [
-                    new PlanPriceRequest("Monthly", 89m, StripePriceId: "price_existing"),
+                    new PlanPriceRequest("Monthly", 89m),
                     new PlanPriceRequest("Yearly", 790m),
                 ],
                 AllowBrandingRemoval: false)), default);
 
-        await act.Should().ThrowAsync<BusinessRuleViolationException>()
-            .WithMessage("*79.00*89.00*");
+        result.Prices.Single(p => p.Interval == "Monthly").Price.Should().Be(89m);
         _db.PlanPrices.Single(p => p.PlanId == plan.Id && p.Interval == BillingInterval.Monthly)
-            .Price.Should().Be(79m); // nothing saved
+            .StripePriceId.Should().Be("price_existing");
     }
 
     private async Task<Plan> SeedPlanWithBothIntervals(

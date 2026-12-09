@@ -6,7 +6,6 @@ using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
-using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 
@@ -20,18 +19,18 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 ///
 /// Rules, in this order, on every Subscription row whatever Studio.IsActive says (access follows the
 /// subscription, so the counts are split by IsActive instead of filtered by it):
-/// 1. Trialing with TrialExpiresAt set and at or before now: to GracePeriod.
-/// 2. Then GracePeriod (including a row rule 1 just moved) with GracePeriodEnd at or before now: to Cancelled,
-///    through GracePeriodEndJob.CancelAtGraceEndAsync, so the churn row is the job's own logic.
+/// 1. Trialing with TrialExpiresAt set and at or before now: to the Free plan (W1 S3, D12, R14: no grace period,
+///    no churn: it never paid).
+/// 2. GracePeriod with GracePeriodEnd at or before now: to the Free plan, through
+///    GracePeriodEndJob.CancelAtGraceEndAsync, so the churn row is the job's own logic. No new grace period starts
+///    any more; this serves rows that were already in GracePeriod.
 /// 3. Trialing with TrialExpiresAt null: never changed, counted only (what it should mean is not decided).
-/// 4. W5: a cash/transfer paid plan the owner cancelled (Active or PastDue, CancelAtPeriodEnd, no Stripe or POK
+/// 4. W5: a cash/transfer paid plan the owner cancelled (Active or PastDue, CancelAtPeriodEnd, no POK
 ///    subscription, billed above zero) whose CurrentPeriodEnd is at or before now: to the Free plan, with the churn
-///    row recorded then (MRR before, 0 after), in both billing modes. Moving it clears CancelAtPeriodEnd, so a
-///    second run finds nothing.
+///    row recorded then (MRR before, 0 after). Moving it clears CancelAtPeriodEnd, so a second run finds nothing.
 /// Every other status is untouched.
-/// W1 S3 (D12, R14): with <c>Billing:Provider = Pok</c>, rule 1 moves the trial to the Free plan instead (no grace
-/// period, so rule 2 doesn't follow, no churn: it never paid), and rule 2 moves a grace row to Free instead of
-/// Cancelled (same churn rule). Stripe mode is unchanged.
+/// W9 (9 Dec 2026): the Stripe-mode outcomes (trial to GracePeriod, grace to Cancelled) are gone; the rules above are
+/// the same in Pok and None mode.
 ///
 /// **Report-only by default** (SubscriptionLifecycleSweepOptions): it writes nothing and logs one line of counts.
 /// Apply makes the moves and logs one line per moved studio plus the same summary. A second run on the same data
@@ -50,16 +49,13 @@ public class SubscriptionLifecycleSweepJob(
     AppDbContext db,
     TimeProvider clock,
     IOptions<SubscriptionLifecycleSweepOptions> options,
-    IBillingProviderSettings billing,
     ILogger<SubscriptionLifecycleSweepJob> logger)
 {
     public async Task RunAsync(CancellationToken ct = default)
     {
         bool apply = ResolveApplyMode();
-        bool toFree = billing.Provider == BillingProvider.Pok;
         DateTime now = clock.GetUtcNow().UtcDateTime;
-        Guid? freePlanId = toFree && apply ? await FreePlanState.FindPlanIdAsync(db, ct) : null;
-        Guid? cashFreePlanId = null; // rule 4's, found on its first move (it runs in both modes)
+        Guid? freePlanId = null; // found on the first move
 
         int scanned = await db.Subscriptions.CountAsync(ct);
 
@@ -71,7 +67,7 @@ public class SubscriptionLifecycleSweepJob(
                 || (s.Status == SubscriptionStatus.GracePeriod && s.GracePeriodEnd <= now)
                 // Rule 4, the SQL form of CancellationQuotes.IsCashBilledPaidPlan plus "no POK subscription".
                 || ((s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.PastDue)
-                    && s.CancelAtPeriodEnd && s.StripeSubscriptionId == null && s.PokSubscriptionId == null
+                    && s.CancelAtPeriodEnd && s.PokSubscriptionId == null
                     && s.BilledUnitAmount > 0m && s.CurrentPeriodEnd <= now))
             .Select(s => new { Subscription = s, StudioIsActive = s.Studio.IsActive })
             .ToListAsync(ct);
@@ -95,8 +91,8 @@ public class SubscriptionLifecycleSweepJob(
                     // as for a POK plan billed in ALL (RevenueEventRecorder's recordWhenUnchanged).
                     RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
                         nameof(SubscriptionLifecycleSweepJob), stripeEventId: null, recordWhenUnchanged: true);
-                    cashFreePlanId ??= await FreePlanState.FindPlanIdAsync(db, ct);
-                    FreePlanState.Apply(subscription, cashFreePlanId.Value, now, pokSubscriptionEnded: false);
+                    freePlanId ??= await FreePlanState.FindPlanIdAsync(db, ct);
+                    FreePlanState.Apply(subscription, freePlanId.Value, now, pokSubscriptionEnded: false);
                     churnRecorded++;
                     logger.LogInformation(
                         "SubscriptionLifecycleSweepJob {StudioId}: cancelled cash plan reached its period end, moved to Free, churn recorded",
@@ -114,35 +110,27 @@ public class SubscriptionLifecycleSweepJob(
             if (subscription.Status == SubscriptionStatus.Trialing)
             {
                 trialPast.Add(row.StudioIsActive);
-                if (apply && toFree)
+                if (apply)
                 {
-                    FreePlanState.Apply(subscription, freePlanId!.Value, now, pokSubscriptionEnded: false);
-                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: trial end passed, moved to Free (Pok mode)",
+                    freePlanId ??= await FreePlanState.FindPlanIdAsync(db, ct);
+                    FreePlanState.Apply(subscription, freePlanId.Value, now, pokSubscriptionEnded: false);
+                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: trial end passed, moved to Free",
                         subscription.StudioId);
                 }
-                else if (apply)
-                {
-                    subscription.Status = SubscriptionStatus.GracePeriod;
-                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: trial end passed, moved to GracePeriod",
-                        subscription.StudioId);
-                }
+                continue; // rule 1 goes to Free, so rule 2 never follows it
             }
 
-            // Rule 2 sees the row rule 1 just moved when Apply is on; report-only predicts the same cascade. In Pok
-            // mode rule 1 goes to Free, so there is no cascade to predict.
-            bool inGrace = subscription.Status == SubscriptionStatus.GracePeriod
-                || (!apply && !toFree && subscription.Status == SubscriptionStatus.Trialing);
-            if (inGrace && subscription.GracePeriodEnd <= now)
+            // Rule 2 (only GracePeriod rows past their end are left).
+            if (subscription.Status == SubscriptionStatus.GracePeriod && subscription.GracePeriodEnd <= now)
             {
                 gracePast.Add(row.StudioIsActive);
                 if (apply)
                 {
                     bool hadPaid = await GracePeriodEndJob.CancelAtGraceEndAsync(
-                        db, subscription, nameof(SubscriptionLifecycleSweepJob), toFree, clock, ct);
+                        db, subscription, nameof(SubscriptionLifecycleSweepJob), clock, ct);
                     if (hadPaid) churnRecorded++;
-                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: grace end passed, {Ended}, {Churn}",
-                        subscription.StudioId, toFree ? "moved to Free (Pok mode)" : "cancelled",
-                        hadPaid ? "churn recorded" : "never paid so no churn");
+                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: grace end passed, moved to Free, {Churn}",
+                        subscription.StudioId, hadPaid ? "churn recorded" : "never paid so no churn");
                 }
             }
         }

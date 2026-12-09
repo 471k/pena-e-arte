@@ -41,12 +41,8 @@ function pokRefundLine(quote: AdminCancellationQuoteResponse, choice: CancelRefu
 
 function refundLine(quote: AdminCancellationQuoteResponse, choice: CancelRefundChoice): string {
   if (quote.provider === "Pok") return pokRefundLine(quote, choice);
-  if (!quote.refundApplies) return "No refund: only a yearly plan paid through Stripe has one.";
-  const paid = money(quote.amountPaid ?? 0, quote.currency);
-  if (choice === "AdminNone") return `No refund, by your override, of the ${paid} paid.`;
-  if (choice === "AdminFull") return `A full refund of ${money(quote.fullRefund, quote.currency)}, by your override, to the card that paid.`;
-  const months = quote.monthsUsed ?? 0;
-  return `A refund of ${money(quote.formulaRefund, quote.currency)} of the ${paid} paid (${months} month${months === 1 ? "" : "s"} used), to the card that paid.`;
+  // W9: a plan that isn't billed by card through POK (cash, transfer, Free, a trial) has nothing to refund here.
+  return "No refund: only a card plan paid through POK has one.";
 }
 
 interface CancelSubscriptionReviewProps {
@@ -112,7 +108,6 @@ export function CancelSubscriptionReview({ studioId, studioName, idSuffix, onDon
         : [
           `The ${quote.planName ?? "subscription"} (${quote.billingInterval}, now ${quote.status}) is cancelled immediately, not at the end of the period.`,
           "The studio loses access straight away: its owner and artists can't use TattooOS until it subscribes again. Its data is kept.",
-          ...(quote.billedThroughStripe ? ["Billing stops: its Stripe subscription is cancelled too."] : []),
           refundLine(quote, choice),
         ]
       : ["What cancelling will do couldn't be worked out, so it can't be confirmed yet."];
@@ -120,9 +115,7 @@ export function CancelSubscriptionReview({ studioId, studioName, idSuffix, onDon
   const permanent = [
     "The cancellation can't be reversed. To come back, the studio subscribes again.",
     ...(quote && refundFor(quote, choice) > 0
-      ? [quote.provider === "Pok"
-          ? "The studio is owed the refund once you confirm: TattooOS pays it by bank transfer within 14 days, and support contacts the owner for the account."
-          : "A refund can't be recalled once it's sent to Stripe."]
+      ? ["The studio is owed the refund once you confirm: TattooOS pays it by bank transfer within 14 days, and support contacts the owner for the account."]
       : []),
   ];
 

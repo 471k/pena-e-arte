@@ -49,7 +49,7 @@ public static class RateLimitingExtensions
                     //                                          a guest attaching more than ~7 photos —
                     //                                          found via /code-review, 2026-09-01
                     //   public-read    |   120    | 1 min   ← portfolio feed, studio/artist pages
-                    //   billing        |    20    | 1 min   ← Stripe-calling billing mutations, per user
+                    //   billing        |    20    | 1 min   ← POK-calling billing mutations, per user
                     //   external-api   |    60    | 1 min   ← third-party integrations, per API key
 
                     AddRedisPolicy(opt, db, logger, "auth", permitLimit: 10, window: TimeSpan.FromMinutes(1));
