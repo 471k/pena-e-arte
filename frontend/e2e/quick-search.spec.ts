@@ -168,7 +168,10 @@ test("owner, keyboard only: more than five clients match, so the group ends with
   // The client list, already searched for the same text and showing the twelve the row promised. The text is a
   // person's name: it is in the page's search box and in no part of the address.
   await expect(page).toHaveURL(/\/clients$/);
-  await expect(page.getByRole("combobox")).toHaveCount(0);
+  // The search is gone: asked of the search itself, not of "any combobox". The client list has comboboxes of its
+  // own (its filters), so "no combobox on the page" would hold only while the list was still loading.
+  await expect(page.getByRole("dialog", { name: "Search" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: /^Search / })).toHaveCount(0);
   await expect(page.getByLabel("Search clients by name, email or phone")).toHaveValue("kola");
   await expect(page.getByText("12 clients", { exact: true })).toBeVisible();
   expect(page.url()).not.toContain("kola");
