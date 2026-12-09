@@ -133,7 +133,7 @@ public class PokSavedCardUpgradeTests
     }
 
     [Fact]
-    public async Task With_the_switch_on_a_downgrade_quote_does_not_offer_the_saved_card()
+    public async Task With_the_switch_on_a_downgrade_quote_offers_the_saved_card_at_the_period_end()
     {
         Seed();
         Subscription row = _bed.Db.Subscriptions.Single(s => s.StudioId == _bed.Studio.Id);
@@ -146,7 +146,7 @@ public class PokSavedCardUpgradeTests
         PokPlanChangeQuoteResponse quote = await Quote(planId: PokPlanCatalog.SoloPlanId);
 
         quote.Kind.Should().Be("Downgrade");
-        quote.SavedCardCharge.Should().BeFalse();
+        quote.SavedCardCharge.Should().BeTrue("the saved card pays the new plan at the period end (PokPeriodEndCharger)");
     }
 
     [Fact]

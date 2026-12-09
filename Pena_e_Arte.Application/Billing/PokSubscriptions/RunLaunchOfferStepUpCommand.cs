@@ -1,0 +1,401 @@
+using FluentValidation;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Domain.Constants;
+using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Money;
+
+namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
+
+/// <summary>S5b: <c>LaunchOffer:StepUpEnabled</c>. Off (the default in every environment): the step-up job does
+/// nothing at all.</summary>
+public interface ILaunchOfferStepUpSwitch
+{
+    bool Enabled { get; }
+}
+
+/// <summary>S5b: the dates of the step-up, in one place for the job and the tests.</summary>
+public static class LaunchOfferStepUpRules
+{
+    /// <summary>The move is scheduled at most this many days before the renewal it applies to (the offer subscription
+    /// is set to end at that period end; until then the owner can still cancel the plan the usual way).</summary>
+    public const int ScheduleAheadDays = 7;
+
+    /// <summary>
+    /// <b>The minimum notice: one calendar month in Europe/Tirane</b> (the zone the offer's end is computed in,
+    /// <see cref="LaunchOfferEnd"/>). The earliest instant a step-up may take effect is the same local day and time one
+    /// month after the notice was sent; a day that month doesn't have rolls to the 1st of the month after (the same
+    /// rule as the offer's end, never shorter than a month).
+    /// </summary>
+    public static DateTime EarliestMove(DateTime noticeSentAtUtc)
+    {
+        TimeZoneInfo tirane = TimeZoneInfo.FindSystemTimeZoneById(LaunchOfferEnd.TiraneTimeZoneId);
+        DateTime local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(noticeSentAtUtc, DateTimeKind.Utc), tirane);
+        DateTime firstOfNextMonth = new DateTime(local.Year, local.Month, 1, 0, 0, 0, DateTimeKind.Unspecified).AddMonths(1);
+        int daysInNextMonth = DateTime.DaysInMonth(firstOfNextMonth.Year, firstOfNextMonth.Month);
+        DateTime day = local.Day <= daysInNextMonth
+            ? new DateTime(firstOfNextMonth.Year, firstOfNextMonth.Month, local.Day, 0, 0, 0, DateTimeKind.Unspecified)
+            : firstOfNextMonth.AddMonths(1);
+        DateTime target = day.Add(local.TimeOfDay);
+        if (tirane.IsInvalidTime(target))
+            target = target.AddHours(1); // inside the spring gap: the first instant after it
+        return TimeZoneInfo.ConvertTimeToUtc(target, tirane);
+    }
+}
+
+public sealed record LaunchOfferStepUpRun(int Notified, int Scheduled, int Closed);
+
+/// <summary>
+/// S5b: launch-offer subscribers move to the standard price of their plan. Hourly, from <c>LaunchOfferStepUpJob</c>.
+/// <para><b>Does nothing at all</b> (no notice, no row, no call to POK, one log line) while
+/// <see cref="ILaunchOfferStepUpSwitch"/> is off, while <c>LaunchOffer:EndsAtUtc</c> is unset, and before that instant.</para>
+/// <para>After the offer's end, three passes, each per studio under its subscription lock and safe to repeat:</para>
+/// <list type="number">
+/// <item><b>Notice.</b> One email per subscriber still paying an offer price, recorded in <see cref="LaunchOfferStepUp"/>
+/// (one row per subscription). <see cref="LaunchOfferStepUp.NoticeSentAt"/> is set only after the email was sent; a
+/// send that failed is tried again next run.</item>
+/// <item><b>Schedule.</b> Never for a renewal before <see cref="LaunchOfferStepUp.NotBefore"/>
+/// (<see cref="LaunchOfferStepUpRules.EarliestMove"/>: one calendar month after the notice). A notice that went out
+/// late delays the move to a later renewal; it is never skipped. Within
+/// <see cref="LaunchOfferStepUpRules.ScheduleAheadDays"/> days of the first renewal on or after that instant, the
+/// offer subscription is set to end at its period end with the same plan pending (the existing downgrade machinery,
+/// which emails the owner), and, when the saved-card route is on, a <see cref="PokPeriodEndCharge"/> is stored for the
+/// standard price. Not moved: a studio that cancelled, is past due (it waits), or is no longer on the notified offer
+/// subscription (it already pays another price).</item>
+/// <item><b>Close.</b> The row ends as moved (the studio pays the standard price) or fell back.</item>
+/// </list>
+/// <para><b>If the saved card can't be charged, or that route is off:</b> the offer subscription has ended, so the
+/// studio is on the Free plan with its plan waiting, Billing shows "Confirm with your card" at the standard price, and
+/// an email says so. It is never left on the offer price and never dropped silently.</para>
+/// <para>Platform scope: no tenant query filter on these tables. Logs ids only (POK ids by prefix).</para>
+/// </summary>
+public record RunLaunchOfferStepUpCommand : IRequest<LaunchOfferStepUpRun?>;
+
+public class RunLaunchOfferStepUpValidator : AbstractValidator<RunLaunchOfferStepUpCommand>
+{
+    // No input.
+}
+
+public class RunLaunchOfferStepUpHandler(
+    IAppDbContext db,
+    ILaunchOfferStepUpSwitch stepUp,
+    ILaunchOffer launchOffer,
+    ISavedCardPlanChange savedCard,
+    PokCancellation cancellation,
+    INotificationService notifications,
+    TimeProvider clock,
+    ILogger<RunLaunchOfferStepUpHandler> logger)
+    : IRequestHandler<RunLaunchOfferStepUpCommand, LaunchOfferStepUpRun?>
+{
+    public const string Source = "LaunchOfferStepUp";
+
+    public async Task<LaunchOfferStepUpRun?> Handle(RunLaunchOfferStepUpCommand command, CancellationToken ct)
+    {
+        if (!stepUp.Enabled)
+        {
+            logger.LogInformation("Launch-offer step-up: switched off (LaunchOffer:StepUpEnabled), nothing done");
+            return null;
+        }
+
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        if (launchOffer.EndsAtUtc is not { } endsAt || now < endsAt)
+        {
+            logger.LogInformation("Launch-offer step-up: the offer has no end date or has not ended, nothing done");
+            return null;
+        }
+
+        int notified = 0, scheduled = 0, closed = 0;
+
+        List<Guid> offerRows = await db.PokSubscriptionPlans.AsNoTracking()
+            .Where(p => p.IsLaunchOffer).Select(p => p.Id).ToListAsync(ct);
+        List<Guid> onOffer = await db.Subscriptions.AsNoTracking()
+            .Where(s => s.Status == SubscriptionStatus.Active && s.PokSubscriptionId != null && !s.CancelAtPeriodEnd
+                && s.PokSubscriptionPlanId != null && offerRows.Contains(s.PokSubscriptionPlanId.Value))
+            .Select(s => s.StudioId)
+            .ToListAsync(ct);
+        foreach (Guid studioId in onOffer)
+            notified += await GuardedAsync(studioId, "notice", () => NotifyAsync(studioId, ct)) ? 1 : 0;
+
+        List<Guid> waiting = await db.LaunchOfferStepUps.AsNoTracking()
+            .Where(s => s.State == LaunchOfferStepUpState.Notified).Select(s => s.StudioId).ToListAsync(ct);
+        foreach (Guid studioId in waiting)
+            scheduled += await GuardedAsync(studioId, "schedule", () => ScheduleAsync(studioId, ct)) ? 1 : 0;
+
+        List<Guid> open = await db.LaunchOfferStepUps.AsNoTracking()
+            .Where(s => s.State == LaunchOfferStepUpState.Scheduled || s.State == LaunchOfferStepUpState.FellBack)
+            .Select(s => s.StudioId).ToListAsync(ct);
+        foreach (Guid studioId in open)
+            closed += await GuardedAsync(studioId, "close", () => CloseAsync(studioId, ct)) ? 1 : 0;
+
+        logger.LogInformation("Launch-offer step-up: {Notified} notified, {Scheduled} scheduled, {Closed} closed",
+            notified, scheduled, closed);
+        return new LaunchOfferStepUpRun(notified, scheduled, closed);
+    }
+
+    /// <summary>One studio's failure never stops the others; its row is read again next run.</summary>
+    private async Task<bool> GuardedAsync(Guid studioId, string pass, Func<Task<bool>> work)
+    {
+        try
+        {
+            return await work();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError("Launch-offer step-up ({Pass}) failed for studio {StudioId} ({ErrorType}); left for the next run",
+                pass, studioId, ex.GetType().Name);
+            return false;
+        }
+    }
+
+    // ── 1. notice ────────────────────────────────────────────────────────────────────────────────────────────
+
+    private async Task<bool> NotifyAsync(Guid studioId, CancellationToken ct)
+    {
+        await using IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, ct);
+
+        Subscription? subscription = await db.Subscriptions.Include(s => s.Studio).FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
+        if (subscription is not { Status: SubscriptionStatus.Active, PokSubscriptionId: not null, PokMerchantId: not null, CancelAtPeriodEnd: false }
+            || subscription.PokSubscriptionPlanId is not { } offerRowId)
+            return false;
+
+        PokSubscriptionPlan? offer = await db.PokSubscriptionPlans.AsNoTracking().FirstOrDefaultAsync(p => p.Id == offerRowId, ct);
+        if (offer is not { IsLaunchOffer: true } || !PokSubscriptionSync.IsBilledOn(subscription, offer))
+            return false; // not paying an offer price: nothing to step up
+
+        LaunchOfferStepUp? row = await db.LaunchOfferStepUps.FirstOrDefaultAsync(s => s.SubscriptionId == subscription.Id, ct);
+        if (row is not null && (row.State != LaunchOfferStepUpState.Pending || row.PokSubscriptionId != subscription.PokSubscriptionId))
+            return false; // noticed already (or closed): once per subscription
+
+        PokSubscriptionPlan? standard = await StandardRowAsync(offer, subscription.PokMerchantId, ct);
+        if (standard is null)
+        {
+            logger.LogError("Launch-offer step-up: no active standard POK plan row for studio {StudioId} (plan {PlanId}, {Interval}); no notice sent",
+                studioId, offer.PlanId, offer.BillingInterval);
+            return false;
+        }
+
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        if (row is null)
+        {
+            row = new LaunchOfferStepUp
+            {
+                SubscriptionId = subscription.Id,
+                StudioId = studioId,
+                PokSubscriptionId = subscription.PokSubscriptionId,
+                OfferPokSubscriptionPlanId = offer.Id,
+                CreatedAt = now,
+            };
+            db.LaunchOfferStepUps.Add(row);
+        }
+
+        // The price the notice names is the stored plan price, and the move later charges exactly this.
+        row.StandardPokSubscriptionPlanId = standard.Id;
+        row.StandardAmount = standard.Amount;
+        row.Currency = standard.Currency;
+
+        DateTime notBefore = LaunchOfferStepUpRules.EarliestMove(now);
+        string plan = PokBillingEmails.PlanLabel(PokPlanCatalog.TierName(offer.PlanId) ?? "current", offer.BillingInterval);
+        string subject = PokBillingEmails.LaunchOfferStepUpNoticeSubject;
+        await PokBillingEmails.SendAsync(db, notifications, subscription.Studio, subject,
+            PokBillingEmails.LaunchOfferStepUpNoticeBody(subscription.Studio.Name, plan,
+                MoneyText.Format(standard.Amount, standard.Currency), offer.BillingInterval,
+                PokBillingEmails.FormatDateIn(notBefore, LaunchOfferEnd.TiraneTimeZoneId)),
+            now, logger, "launch-offer-step-up-notice", ct);
+        bool sent = db.NotificationLogs.Local.Any(n => n.StudioId == studioId && n.Subject == subject && n.SentAt == now && n.IsSuccess);
+        if (sent)
+        {
+            // Only a notice that was really sent starts the month.
+            row.NoticeSentAt = now;
+            row.NotBefore = notBefore;
+            row.State = LaunchOfferStepUpState.Notified;
+        }
+
+        await db.SaveChangesAsync(ct);
+        await claim.CommitAsync(ct);
+        if (sent)
+            logger.LogInformation("Launch-offer step-up: notice sent to studio {StudioId}; no move before {NotBefore:o}", studioId, notBefore);
+        return sent;
+    }
+
+    private async Task<PokSubscriptionPlan?> StandardRowAsync(PokSubscriptionPlan offer, string merchant, CancellationToken ct) =>
+        await db.PokSubscriptionPlans.AsNoTracking()
+            .Where(p => p.PokMerchantId == merchant && p.PlanId == offer.PlanId && p.BillingInterval == offer.BillingInterval
+                && p.Currency == offer.Currency && !p.IsLaunchOffer && !p.IsFounding && p.IsActive)
+            .OrderBy(p => p.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+
+    // ── 2. schedule ──────────────────────────────────────────────────────────────────────────────────────────
+
+    private async Task<bool> ScheduleAsync(Guid studioId, CancellationToken ct)
+    {
+        await using IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, ct);
+
+        LaunchOfferStepUp? row = await db.LaunchOfferStepUps
+            .FirstOrDefaultAsync(s => s.StudioId == studioId && s.State == LaunchOfferStepUpState.Notified, ct);
+        if (row is not { NoticeSentAt: not null, NotBefore: { } notBefore })
+            return false;
+
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        Subscription? subscription = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
+        PokSubscriptionPlan? offer = await db.PokSubscriptionPlans.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == row.OfferPokSubscriptionPlanId, ct);
+
+        // POK accepted the end of the offer subscription in an earlier run that did not get to record it: finish it.
+        bool endingForStepUp = subscription is { CancelAtPeriodEnd: true } && offer is not null
+            && subscription.PendingPlanId == offer.PlanId && subscription.PendingBillingInterval == offer.BillingInterval;
+        string? skip = subscription is null || offer is null ? "NoSubscription"
+            : subscription.PokSubscriptionId != row.PokSubscriptionId || subscription.PokSubscriptionPlanId != offer.Id
+                || !PokSubscriptionSync.IsBilledOn(subscription, offer) ? "NoLongerOnOfferPrice"
+            : subscription.CancelAtPeriodEnd && !endingForStepUp ? "CancelledOrChanging"
+            : subscription.Status is not (SubscriptionStatus.Active or SubscriptionStatus.PastDue) ? "Status" + subscription.Status
+            : null;
+        if (skip is not null)
+        {
+            row.State = LaunchOfferStepUpState.Skipped;
+            row.Outcome = skip;
+            row.ClosedAt = now;
+            await db.SaveChangesAsync(ct);
+            await claim.CommitAsync(ct);
+            logger.LogInformation("Launch-offer step-up: studio {StudioId} is not moved ({Outcome})", studioId, skip);
+            return false;
+        }
+
+        // A past-due studio is not moved while its payment is failing: it waits.
+        if (subscription!.Status != SubscriptionStatus.Active)
+            return false;
+        // The renewal this applies to: never one before the notice is a month old, and only once it is near.
+        DateTime renewal = subscription.CurrentPeriodEnd;
+        if (renewal < notBefore || renewal <= now
+            || (!endingForStepUp && renewal - now > TimeSpan.FromDays(LaunchOfferStepUpRules.ScheduleAheadDays)))
+            return false;
+
+        PokSubscriptionPlan? standard = await db.PokSubscriptionPlans.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == row.StandardPokSubscriptionPlanId, ct);
+        if (standard is not { IsActive: true, IsLaunchOffer: false } || standard.Amount != row.StandardAmount
+            || !string.Equals(standard.Currency, row.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogError("Launch-offer step-up: the standard price studio {StudioId} was told has changed or is gone; not moved",
+                studioId);
+            return false;
+        }
+
+        bool automatic = PokPeriodEndCharger.Applies(savedCard.Enabled, subscription.PokMerchantId, standard);
+        PokChargeNotice notice = new(PokPeriodEndChargeKind.StepUp, standard.Amount, standard.Currency, automatic);
+        try
+        {
+            // The existing downgrade machinery: POK ends the offer subscription at its period end, the same plan is
+            // stored as pending, and the owner is emailed. Never cancelled now: the paid period runs to its end.
+            if (!endingForStepUp)
+            {
+                await cancellation.CancelAsync(new PokBilledSubscription(subscription, true), atPeriodEnd: true, Source, ct,
+                    new PokScheduledChange(offer!.PlanId, offer.BillingInterval, notice));
+            }
+        }
+        catch (Exception ex) when (ex is ConflictException or ServiceUnavailableException)
+        {
+            logger.LogWarning("Launch-offer step-up: POK did not schedule the end of the offer subscription of studio {StudioId} ({ErrorType}); tried again next run",
+                studioId, ex.GetType().Name);
+            return false;
+        }
+
+        Subscription after = await db.Subscriptions.FirstAsync(s => s.StudioId == studioId, ct);
+        if (!after.CancelAtPeriodEnd || after.PokSubscriptionId != row.PokSubscriptionId)
+        {
+            logger.LogError("Launch-offer step-up: the offer subscription of studio {StudioId} is not set to end after POK's answer; tried again next run", studioId);
+            return false;
+        }
+
+        // POK had the flag already (an event applied it first): the plan must still be pending, or the studio would end on Free with nothing waiting.
+        after.PendingPlanId ??= offer!.PlanId;
+        after.PendingBillingInterval ??= offer!.BillingInterval;
+
+        if (automatic)
+        {
+            List<PokPeriodEndCharge> earlier = await db.PokPeriodEndCharges
+                .Where(c => c.StudioId == studioId && c.Status == PokPeriodEndChargeStatus.Scheduled).ToListAsync(ct);
+            foreach (PokPeriodEndCharge old in earlier)
+            {
+                old.Status = PokPeriodEndChargeStatus.Superseded;
+                old.Outcome = "Rescheduled";
+                old.ClosedAt = now;
+            }
+
+            db.PokPeriodEndCharges.Add(new PokPeriodEndCharge
+            {
+                SubscriptionId = after.Id,
+                StudioId = studioId,
+                Kind = PokPeriodEndChargeKind.StepUp,
+                PokMerchantId = standard.PokMerchantId,
+                SourcePokSubscriptionId = row.PokSubscriptionId,
+                PokSubscriptionPlanId = standard.Id,
+                Amount = standard.Amount,
+                Currency = standard.Currency,
+                DueAt = after.CurrentPeriodEnd,
+                CreatedAt = now,
+            });
+        }
+
+        row.State = LaunchOfferStepUpState.Scheduled;
+        row.DueAt = after.CurrentPeriodEnd;
+        // One audit entry per move (spec): ids and codes only.
+        db.AuditLogEntries.Add(AuditLogEntry.Create(
+            actorUserId: Guid.Empty,
+            actorRole: PokPeriodEndCharger.AuditActorRole,
+            action: AuditActions.SubscriptionLaunchOfferStepUpScheduled,
+            targetType: AuditTargetTypes.Subscription,
+            targetId: studioId,
+            studioId: studioId,
+            metadata: $$"""{"savedCard":{{(automatic ? "true" : "false")}},"pokSubscription":"{{PokIds.Prefix(row.PokSubscriptionId)}}"}"""));
+        await db.SaveChangesAsync(ct);
+        await claim.CommitAsync(ct);
+        logger.LogInformation("Launch-offer step-up: studio {StudioId} moves to the standard price at its renewal {DueAt:o}; saved card {Automatic}",
+            studioId, after.CurrentPeriodEnd, automatic);
+        return true;
+    }
+
+    // ── 3. close ─────────────────────────────────────────────────────────────────────────────────────────────
+
+    private async Task<bool> CloseAsync(Guid studioId, CancellationToken ct)
+    {
+        await using IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, ct);
+
+        LaunchOfferStepUp? row = await db.LaunchOfferStepUps.FirstOrDefaultAsync(s => s.StudioId == studioId
+            && (s.State == LaunchOfferStepUpState.Scheduled || s.State == LaunchOfferStepUpState.FellBack), ct);
+        if (row is null)
+            return false;
+
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        Subscription? subscription = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
+        PokSubscriptionPlan? standard = await db.PokSubscriptionPlans.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == row.StandardPokSubscriptionPlanId, ct);
+        bool paysStandard = subscription is { Status: SubscriptionStatus.Active or SubscriptionStatus.PastDue }
+            && standard is not null && subscription.PokSubscriptionPlanId == standard.Id
+            && PokSubscriptionSync.IsBilledOn(subscription, standard);
+
+        if (paysStandard)
+        {
+            row.State = LaunchOfferStepUpState.Moved;
+            row.Outcome = "ConfirmedWithCard"; // a saved-card move closes its row itself ("SavedCard")
+            row.ClosedAt = now;
+        }
+        else if (row.State == LaunchOfferStepUpState.Scheduled && row.DueAt is { } due && now > due.AddDays(1))
+        {
+            row.State = LaunchOfferStepUpState.FellBack;
+            row.Outcome = "NotConfirmed";
+        }
+        else
+        {
+            return false;
+        }
+
+        await db.SaveChangesAsync(ct);
+        await claim.CommitAsync(ct);
+        logger.LogInformation("Launch-offer step-up: studio {StudioId} is {State} ({Outcome})", studioId, row.State, row.Outcome);
+        return true;
+    }
+}

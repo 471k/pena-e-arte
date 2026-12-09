@@ -54,6 +54,9 @@ public class PokSavedCardUpgrade(
     /// <summary><c>PokPlanChangeResponse.SavedCard</c>: the saved card was not charged; POK's page is offered.</summary>
     public const string Failed = "failed";
 
+    /// <summary>Audit metadata only: a downgrade whose new plan is paid with the saved card at the period end.</summary>
+    public const string ScheduledForPeriodEnd = "scheduled";
+
     /// <summary>How long a freshly opened upgrade's pending POK subscription is left alone (see the class remarks).</summary>
     public const int SettleMinutes = 5;
 

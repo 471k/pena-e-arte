@@ -31,6 +31,7 @@ using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
@@ -890,6 +891,69 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         (await ctx.PokUpgrades.AnyAsync(u => u.StudioId == studioA)).Should().BeFalse();
         (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioA)).PokSubscriptionId.Should().Be("poksub-sc-iso-a");
         (await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioB)).PokSubscriptionId.Should().Be("poksub-sc-iso-b", "a declined card changes nothing");
+    }
+
+    private const string StopAutomaticChargeUrl = "/api/v1/billing/subscription/pok-change/automatic-charge/stop";
+
+    /// <summary>S4-auto: a saved-card charge scheduled for the studio's period end (as a confirmed downgrade stores it).</summary>
+    private async Task<Guid> SeedScheduledChargeAsync(Guid studioId, string sourcePokSubscriptionId)
+    {
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await ctx.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        PokSubscriptionPlan row = await ctx.PokSubscriptionPlans.FirstAsync(p => p.PokMerchantId == _merchant);
+        PokPeriodEndCharge charge = new()
+        {
+            SubscriptionId = sub.Id,
+            StudioId = studioId,
+            Kind = PokPeriodEndChargeKind.Downgrade,
+            PokMerchantId = _merchant,
+            SourcePokSubscriptionId = sourcePokSubscriptionId,
+            PokSubscriptionPlanId = row.Id,
+            Amount = row.Amount,
+            Currency = row.Currency,
+            DueAt = sub.CurrentPeriodEnd,
+            CreatedAt = DateTime.UtcNow,
+        };
+        ctx.PokPeriodEndCharges.Add(charge);
+        await ctx.SaveChangesAsync();
+        return charge.Id;
+    }
+
+    [Fact]
+    public async Task Automatic_charge_stop_is_owner_only_reads_only_the_callers_studio_and_is_audited()
+    {
+        _savedCardPlanChangeEnabled = true;
+        Guid studioA = await SeedUpgradableStudioAsync("poksub-stop-a");
+        Guid studioB = await SeedUpgradableStudioAsync("poksub-stop-b");
+        Guid chargeA = await SeedScheduledChargeAsync(studioA, "poksub-stop-a");
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage shown = await Send(client, HttpMethod.Get, "/api/v1/billing/subscription", BuildToken(studioA, "owner"));
+        string shownBody = await shown.Content.ReadAsStringAsync();
+        shown.StatusCode.Should().Be(HttpStatusCode.OK, shownBody);
+        shownBody.Should().Contain("\"pokScheduledChargeKind\":\"downgrade\"").And.Contain("\"pokScheduledChargeStoppable\":true");
+
+        (await Send(client, HttpMethod.Post, StopAutomaticChargeUrl, BuildToken(studioA, "artist")))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        // Studio B's owner has nothing to stop, and never reaches A's charge.
+        (await Send(client, HttpMethod.Post, StopAutomaticChargeUrl, BuildToken(studioB, "owner")))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+        await using (AppDbContext check = fixture.CreateDbContext(Guid.Empty))
+            (await check.PokPeriodEndCharges.SingleAsync(c => c.Id == chargeA)).Status.Should().Be(PokPeriodEndChargeStatus.Scheduled);
+
+        HttpResponseMessage stopped = await Send(client, HttpMethod.Post, StopAutomaticChargeUrl, BuildToken(studioA, "owner"));
+        stopped.StatusCode.Should().Be(HttpStatusCode.NoContent, await stopped.Content.ReadAsStringAsync());
+        (await Send(client, HttpMethod.Post, StopAutomaticChargeUrl, BuildToken(studioA, "owner")))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict, "nothing is left to stop");
+
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        PokPeriodEndCharge charge = await ctx.PokPeriodEndCharges.SingleAsync(c => c.Id == chargeA);
+        charge.Status.Should().Be(PokPeriodEndChargeStatus.Stopped);
+        charge.StoppedByUserId.Should().NotBeNull();
+        (await ctx.AuditLogEntries.CountAsync(a => a.StudioId == studioA && a.Action == AuditActions.SubscriptionPokAutomaticChargeStopped))
+            .Should().Be(1);
+        await _pok.DidNotReceiveWithAnyArgs().ConfirmWithSavedCardAsync(default!, default!, default!, default!, default);
     }
 
     private sealed class NoInterception : DbCommandInterceptor;

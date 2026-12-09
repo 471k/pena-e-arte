@@ -54,6 +54,9 @@ public static class BillingEndpoints
             .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
         billingGroup.MapPost("/subscription/pok-change", ChangePokPlan)
             .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
+        // S4-auto: the owner stops the saved-card charge scheduled for the period end (StopPokAutomaticChargeValidator).
+        billingGroup.MapPost("/subscription/pok-change/automatic-charge/stop", StopPokAutomaticCharge)
+            .RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
         billingGroup.MapPut("/subscription/plan", ChangePlan).RequireAuthorization("OwnerOnly");
         billingGroup.MapDelete("/subscription/plan/pending", CancelPlanChange).RequireAuthorization("OwnerOnly");
         billingGroup.MapGet("/subscription/cancel/quote", GetCancellationQuote).RequireAuthorization("OwnerOnly");
@@ -193,6 +196,15 @@ public static class BillingEndpoints
     {
         PokPlanChangeResponse result = await mediator.Send(new ChangePokPlanCommand(tenant.StudioId, request), ct);
         return Results.Ok(result);
+    }
+
+    private static async Task<IResult> StopPokAutomaticCharge(
+        ICurrentTenant tenant,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        await mediator.Send(new StopPokAutomaticChargeCommand(tenant.StudioId), ct);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> CreatePokCheckout(
