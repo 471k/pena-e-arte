@@ -15,6 +15,11 @@ const ACCENT_ICON_COLOR: Record<KpiAccent, string> = {
 interface KpiCardProps {
   label:    string;
   value:    string | number;
+  /**
+   * A second figure that belongs beside the value and cannot be added to it (B9: lek beside euros when no exchange
+   * rate is stored). In the foreground colour, so it reads as a figure and not as a caption.
+   */
+  secondaryValue?: string;
   icon:     React.ReactNode;
   subtitle?: string;
   /** A standing caveat about the figure, on its own line under the subtitle. */
@@ -23,13 +28,16 @@ interface KpiCardProps {
   accent?:  KpiAccent;
 }
 
-export function KpiCard({ label, value, icon, subtitle, note, href, accent = "default" }: KpiCardProps) {
+export function KpiCard({ label, value, secondaryValue, icon, subtitle, note, href, accent = "default" }: KpiCardProps) {
   const inner = (
     <Card className={href ? "hover:bg-muted/50 transition-colors" : ""}>
       <CardContent className="p-4 flex items-center justify-between gap-4">
         <div>
           <p className="text-xs text-muted-foreground">{label}</p>
           <p className="text-2xl font-semibold tracking-tight">{value}</p>
+          {secondaryValue && (
+            <p className="text-sm font-semibold tracking-tight [overflow-wrap:anywhere]">{secondaryValue}</p>
+          )}
           {subtitle && (
             <p className="text-[10px] text-muted-foreground mt-0.5">{subtitle}</p>
           )}

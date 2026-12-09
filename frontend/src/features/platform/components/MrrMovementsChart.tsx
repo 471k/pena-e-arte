@@ -3,6 +3,7 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { useGetMrrMovementsQuery } from "../platformApi";
 import type { MrrMovementsDataPoint } from "../platform.types";
+import { LEDGER_EURO_ONLY_NOTE } from "../mrrDisplay";
 
 const W      = 480;
 const H      = 150;
@@ -182,9 +183,14 @@ export function MrrMovementsChart() {
             Couldn't load MRR movements — try refreshing.
           </p>
         ) : !data || !hasAnyMovement(data) ? (
-          <p className="h-[150px] flex items-center justify-center text-xs text-muted-foreground text-center px-4">
-            No revenue movements recorded yet. Movements are recorded from the moment a subscription changes.
-          </p>
+          <>
+            <p className="h-[150px] flex items-center justify-center text-xs text-muted-foreground text-center px-4">
+              No revenue movements recorded yet. Movements are recorded from the moment a subscription changes.
+            </p>
+            {/* B9: the ledger records euro amounts, so a lek subscription moves nothing here. Said in both states:
+                an empty chart is exactly when a reader with lek subscribers would wonder. */}
+            <p className="text-xs text-muted-foreground mt-1">{LEDGER_EURO_ONLY_NOTE}</p>
+          </>
         ) : (
           <>
             <Chart data={data} />
@@ -200,6 +206,7 @@ export function MrrMovementsChart() {
                 Net
               </li>
             </ul>
+            <p className="text-xs text-muted-foreground mt-1">{LEDGER_EURO_ONLY_NOTE}</p>
           </>
         )}
       </CardContent>

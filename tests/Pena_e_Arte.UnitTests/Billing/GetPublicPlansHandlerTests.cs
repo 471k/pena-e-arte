@@ -1,10 +1,13 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
+using Pena_e_Arte.Application.Public;
 using Pena_e_Arte.Application.Public.Queries;
 using Pena_e_Arte.Contracts.Responses.Public;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.UnitTests.Billing.PokSubscriptions;
 using Pena_e_Arte.UnitTests.ConsentForms;
 using Pena_e_Arte.UnitTests.Helpers;
@@ -22,16 +25,21 @@ public class GetPublicPlansHandlerTests
 
     // W9 (9 Dec 2026): Stripe mode is gone. The tests of the general shape (order, months free, limits) run in POK
     // mode on the active merchant: SeedPlanAsync(name, …) gives each paid PlanPrice a lek POK plan of the same amount.
-    private GetPublicPlansHandler CreateSut(ILaunchOffer? offer = null) => PokSut(Merchant, offer);
+    private GetPublicPlansHandler CreateSut(ILaunchOffer? offer = null, IPricingPageSettings? pricingPage = null) =>
+        PokSut(Merchant, offer, pricingPage);
 
     // Billing:Provider = None: nothing can be bought; the page shows the catalogue's list prices.
-    private GetPublicPlansHandler NoneSut(ILaunchOffer? offer = null) =>
+    private GetPublicPlansHandler NoneSut(ILaunchOffer? offer = null, IPricingPageSettings? pricingPage = null) =>
         new(_db, PokTestSettings.Pok(null, BillingProvider.None), offer ?? LaunchOfferTestData.Off,
-            new FixedTimeProvider(PokCheckoutTestData.Now), _logger);
+            pricingPage ?? PricingPage(), new FixedTimeProvider(PokCheckoutTestData.Now), _logger);
 
-    private GetPublicPlansHandler PokSut(string? merchant = Merchant, ILaunchOffer? offer = null) =>
+    // D29 step 1: the real settings class over in-memory options. No Pricing section = every switch off.
+    private static IPricingPageSettings PricingPage(bool showCancelExportLine = false) =>
+        new PricingPageSettings(Options.Create(new PricingPageOptions { ShowCancelExportLine = showCancelExportLine }));
+
+    private GetPublicPlansHandler PokSut(string? merchant = Merchant, ILaunchOffer? offer = null, IPricingPageSettings? pricingPage = null) =>
         new(_db, PokTestSettings.Pok(merchant), offer ?? LaunchOfferTestData.Off,
-            new FixedTimeProvider(PokCheckoutTestData.Now), _logger);
+            pricingPage ?? PricingPage(), new FixedTimeProvider(PokCheckoutTestData.Now), _logger);
 
     [Fact]
     public async Task Handle_NoPlans_ReturnsEmptyList()
@@ -391,6 +399,54 @@ public class GetPublicPlansHandlerTests
 
         result.Select(p => p.Name).Should().Equal("Free");
         result.Single().TrialEndsOnFree.Should().BeTrue();
+    }
+
+    // D29 step 1: showCancelExportLine is the Pricing:ShowCancelExportLine setting, the same on every plan (Free
+    // included) in both billing modes. Off unless set, so the pricing page never shows the line by default.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ShowCancelExportLine_IsFalseOnEveryPlan_WhenTheSettingIsNotSet(bool pokMode)
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
+
+        List<PublicPlanResponse> result = await (pokMode ? PokSut() : NoneSut()).Handle(new GetPublicPlansQuery(), default);
+
+        result.Should().HaveCount(4);
+        result.Should().OnlyContain(p => p.ShowCancelExportLine == false);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ShowCancelExportLine_IsTrueOnEveryPlan_WhenTheSettingIsOn(bool pokMode)
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
+        IPricingPageSettings on = PricingPage(showCancelExportLine: true);
+
+        List<PublicPlanResponse> result = await (pokMode ? PokSut(pricingPage: on) : NoneSut(pricingPage: on))
+            .Handle(new GetPublicPlansQuery(), default);
+
+        result.Select(p => p.Name).Should().Equal("Free", "Solo", "Studio", "Studio Plus");
+        result.Should().OnlyContain(p => p.ShowCancelExportLine);
+    }
+
+    // The switch changes nothing else: same plans, same order, same prices and offers with it on or off.
+    [Fact]
+    public async Task ShowCancelExportLine_On_ChangesNothingElseInTheResponse()
+    {
+        await SeedW2CatalogueAsync();
+        SeedPokCatalogue(Merchant, includeEur: true, includeFounding: false);
+        SeedOfferRows(Merchant);
+        ILaunchOffer offer = LaunchOfferTestData.EndingAt(PokCheckoutTestData.UtcNow.AddDays(9));
+
+        List<PublicPlanResponse> off = await PokSut(offer: offer).Handle(new GetPublicPlansQuery(), default);
+        List<PublicPlanResponse> on = await PokSut(offer: offer, pricingPage: PricingPage(showCancelExportLine: true))
+            .Handle(new GetPublicPlansQuery(), default);
+
+        on.Select(p => p with { ShowCancelExportLine = false }).Should().BeEquivalentTo(off, o => o.WithStrictOrdering());
     }
 
     // The W2 Plan rows, under the catalogue's fixed ids, with their EUR PlanPrice rows.

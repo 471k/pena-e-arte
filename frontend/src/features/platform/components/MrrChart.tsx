@@ -22,9 +22,40 @@ function yAt(val: number, max: number) {
   return PAD_T + PH - (val / max) * PH;
 }
 
-function fmtY(val: number) {
-  if (val >= 1000) return `€${(val / 1000).toFixed(1)}k`;
-  return `€${Math.round(val)}`;
+/**
+ * B9 (8 Dec 2026): plans are billed in euros or in lek. The two are never drawn on one scale (that would compare
+ * amounts in different currencies) and there is no second axis: the chart shows ONE currency at a time and a switch
+ * above it picks which. The switch appears only when some month has lek.
+ */
+type TrendCurrency = "EUR" | "ALL";
+
+interface TrendPoint {
+  month:       string;
+  value:       number;
+  isEstimated: boolean;
+}
+
+/** The lek series is always an estimate: the revenue ledger records euro amounts only. */
+function seriesFor(data: MrrDataPoint[], currency: TrendCurrency): TrendPoint[] {
+  return currency === "ALL"
+    ? data.map((d) => ({ month: d.month, value: d.mrrLek ?? 0, isEstimated: true }))
+    : data.map((d) => ({ month: d.month, value: d.mrr, isEstimated: d.isEstimated }));
+}
+
+function compact(val: number) {
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M`;
+  if (val >= 1000) return `${(val / 1000).toFixed(1)}k`;
+  return `${Math.round(val)}`;
+}
+
+/** Axis ticks. The lek ticks carry no code: the axis label beside them says ALL, and "ALL 86.0k" would not fit. */
+function fmtY(val: number, currency: TrendCurrency) {
+  return currency === "ALL" ? compact(val) : `€${compact(val)}`;
+}
+
+/** The tooltip names the currency itself: it is read away from the axis. */
+function fmtTip(val: number, currency: TrendCurrency) {
+  return currency === "ALL" ? `ALL ${compact(val)}` : `€${compact(val)}`;
 }
 
 function fmtMonth(iso: string) {
@@ -36,29 +67,30 @@ function fmtMonth(iso: string) {
 interface TooltipData {
   x:           number;
   y:           number;
-  mrr:         number;
+  value:       number;
   month:       string;
   isEstimated: boolean;
 }
 
 interface ChartProps {
-  data:          MrrDataPoint[];
+  data:          TrendPoint[];
+  currency:      TrendCurrency;
   activeTooltip: TooltipData | null;
   onHover:       (t: TooltipData | null) => void;
 }
 
-function Chart({ data, activeTooltip, onHover }: ChartProps) {
+function Chart({ data, currency, activeTooltip, onHover }: ChartProps) {
   const n      = data.length;
-  const max    = Math.max(...data.map((d) => d.mrr), 1);
-  const hasRevenue = data.some((d) => d.mrr > 0);
+  const max    = Math.max(...data.map((d) => d.value), 1);
+  const hasRevenue = data.some((d) => d.value > 0);
   // With no revenue the scale is floored at 1, so the mid/top ticks would both read "€1". Show
   // just the €0 baseline then, and never repeat a label.
   const ticks  = hasRevenue ? [0, 0.5, 1] : [0];
   const gridY  = ticks
     .map((t) => ({ val: max * t, y: yAt(max * t, max) }))
-    .filter((g, i, all) => all.findIndex((o) => fmtY(o.val) === fmtY(g.val)) === i);
+    .filter((g, i, all) => all.findIndex((o) => fmtY(o.val, currency) === fmtY(g.val, currency)) === i);
 
-  const points = data.map((d, i) => ({ x: xAt(i, n), y: yAt(d.mrr, max), d }));
+  const points = data.map((d, i) => ({ x: xAt(i, n), y: yAt(d.value, max), d }));
 
   // A segment is dashed when either end is an estimate — only segments between two recorded
   // points are solid.
@@ -79,10 +111,10 @@ function Chart({ data, activeTooltip, onHover }: ChartProps) {
     <svg
       viewBox={`0 0 ${W} ${H}`}
       width="100%"
-      aria-label="MRR trend"
+      aria-label={currency === "ALL" ? "MRR trend in lek" : "MRR trend"}
       role="img"
     >
-      {/* Y-axis EUR label */}
+      {/* Y-axis currency label */}
       <text
         x={10}
         y={PAD_T + PH / 2}
@@ -92,7 +124,7 @@ function Chart({ data, activeTooltip, onHover }: ChartProps) {
         fillOpacity={0.4}
         transform={`rotate(-90, 10, ${PAD_T + PH / 2})`}
       >
-        EUR
+        {currency}
       </text>
 
       {/* grid lines */}
@@ -107,7 +139,7 @@ function Chart({ data, activeTooltip, onHover }: ChartProps) {
             textAnchor="end" fontSize={9}
             fill="currentColor" fillOpacity={0.5}
           >
-            {fmtY(val)}
+            {fmtY(val, currency)}
           </text>
         </g>
       ))}
@@ -131,7 +163,7 @@ function Chart({ data, activeTooltip, onHover }: ChartProps) {
       {points.map(({ x, y, d }, i) => (
         <g
           key={d.month}
-          onMouseEnter={() => onHover({ x, y, mrr: d.mrr, month: d.month, isEstimated: d.isEstimated })}
+          onMouseEnter={() => onHover({ x, y, value: d.value, month: d.month, isEstimated: d.isEstimated })}
           onMouseLeave={() => onHover(null)}
           style={{ cursor: "default" }}
         >
@@ -172,7 +204,7 @@ function Chart({ data, activeTooltip, onHover }: ChartProps) {
             </text>
             <text x={tipX + tipW / 2} y={tipY + 21} textAnchor="middle" fontSize={10}
                   fontWeight="600" fill="currentColor">
-              {fmtY(activeTooltip.mrr)}
+              {fmtTip(activeTooltip.value, currency)}
             </text>
             {activeTooltip.isEstimated && (
               <text x={tipX + tipW / 2} y={tipY + 32} textAnchor="middle" fontSize={8}
@@ -187,30 +219,64 @@ function Chart({ data, activeTooltip, onHover }: ChartProps) {
   );
 }
 
+const CURRENCY_CHOICES: { code: TrendCurrency; label: string }[] = [
+  { code: "EUR", label: "Euro" },
+  { code: "ALL", label: "Lek" },
+];
+
+function switchButtonClass(active: boolean) {
+  return `text-[11px] px-2 py-0.5 rounded transition-colors ${
+    active
+      ? "bg-primary text-primary-foreground"
+      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+  }`;
+}
+
 export function MrrChart() {
   const [months, setMonths]   = useState<3 | 6 | 12>(3);
   const [tooltip, setTooltip] = useState<TooltipData | null>(null);
+  // Null until the admin picks: the view is then derived from the data (below), never synced into state.
+  const [picked, setPicked]   = useState<TrendCurrency | null>(null);
   const { data, isLoading, isError } = useGetMrrHistoryQuery(months);
+
+  const hasLek  = data?.some((d) => (d.mrrLek ?? 0) > 0) ?? false;
+  const hasEuro = data?.some((d) => d.mrr > 0) ?? false;
+  // With lek and no euro revenue at all, opening on an empty euro chart would hide everything there is to see.
+  const currency: TrendCurrency = !hasLek ? "EUR" : picked ?? (hasEuro ? "EUR" : "ALL");
+  const series  = data ? seriesFor(data, currency) : [];
 
   return (
     <Card>
       <CardHeader className="pb-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <CardTitle className="text-sm">MRR trend</CardTitle>
-          <div className="flex items-center gap-1">
-            {([3, 6, 12] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMonths(m)}
-                className={`text-[11px] px-2 py-0.5 rounded transition-colors ${
-                  months === m
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                }`}
-              >
-                {m}m
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            {hasLek && (
+              <div role="group" aria-label="Currency shown in the MRR trend" className="flex items-center gap-1">
+                {CURRENCY_CHOICES.map(({ code, label }) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => { setPicked(code); setTooltip(null); }}
+                    aria-pressed={currency === code}
+                    className={switchButtonClass(currency === code)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center gap-1">
+              {([3, 6, 12] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMonths(m)}
+                  className={switchButtonClass(months === m)}
+                >
+                  {m}m
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </CardHeader>
@@ -227,11 +293,14 @@ export function MrrChart() {
           </p>
         ) : (
           <>
-            <Chart data={data} activeTooltip={tooltip} onHover={setTooltip} />
+            <Chart data={series} currency={currency} activeTooltip={tooltip} onHover={setTooltip} />
             <p className="text-xs text-muted-foreground mt-1">
-              {data.some((d) => d.isEstimated)
-                ? "Hollow points and dashed lines are estimated from current subscriptions — plan changes aren't reflected. Solid points are recorded."
-                : "All figures recorded."}
+              {currency === "ALL"
+                ? "Lek figures are estimated from current subscriptions. Plan changes aren't reflected."
+                : series.some((d) => d.isEstimated)
+                  ? "Hollow points and dashed lines are estimated from current subscriptions — plan changes aren't reflected. Solid points are recorded."
+                  : "All figures recorded."}
+              {hasLek && " Euros and lek are charted apart. The MRR card's euro total is not charted."}
             </p>
           </>
         )}

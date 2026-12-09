@@ -234,6 +234,8 @@ public static class InfrastructureServiceExtensions
         services.AddLaunchOffer(configuration);
         // W1 S4d: the first-month refund, off unless Billing:FirstMonthRefund:Enabled (after Terms L12, Phi's go).
         services.AddFirstMonthRefund(configuration);
+        // D29 step 1: switches for the public pricing page, all off unless the Pricing section sets them.
+        services.AddPricingPage(configuration);
 
         services.AddScoped<IPortableProfileService, PortableProfileService>();
         services.AddScoped<IQrCodeService, QrCodeService>();

@@ -149,6 +149,22 @@ export const SMALL_PRINT_REFUND_AFTER: string = " set out.";
  *  TODO(marketing): set the sentence once F5 is answered. */
 export const SMALL_PRINT_VAT: string | null = null;
 
+// ── D29 step 1: the cancel-and-export line under the plans ──
+// Shown only while the API says so (`showCancelExportLine`, server setting Pricing:ShowCancelExportLine). The three
+// parts read as one line: "No contract. Cancel in the app any time. Export your clients, appointments and payments."
+// It names the three exports that exist, not "your data": a one-step full export is not built (D29 step 2).
+// TODO(marketing): placeholder (the exact line is marketing's; "No contract" beside the yearly refund terms is Legal's)
+export const CANCEL_EXPORT_BEFORE: string = "No contract. Cancel in the app any time. ";
+// TODO(marketing): placeholder (the link's text; it must keep naming only what the exports hold)
+export const CANCEL_EXPORT_LINK: string = "Export your clients, appointments and payments";
+// TODO(marketing): placeholder
+export const CANCEL_EXPORT_AFTER: string = ".";
+/** Not copy: where the link goes. The standalone manual's section that lists the exports and what they leave out.
+ *  The manual, not in-app Help, because this page is read signed out. A test checks the section exists. */
+export const CANCEL_EXPORT_HELP_HREF: string = "/user-manual/index.html#owner-data-export";
+/** Not marketing copy: read to screen-reader users only, after the link's text. */
+export const OPENS_IN_NEW_TAB: string = " (opens in a new tab)";
+
 // ── Phase 2: the trial card's pop-ups ──
 // TODO(marketing): placeholder
 export const TRIAL_INCLUDES_TRIGGER: string = "What's in the trial";

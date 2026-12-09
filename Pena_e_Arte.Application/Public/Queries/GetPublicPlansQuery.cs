@@ -21,6 +21,8 @@ namespace Pena_e_Arte.Application.Public.Queries;
 /// W9 (9 Dec 2026): the EUR <see cref="PlanPrice"/> catalogue of Stripe mode is gone. With
 /// <c>Billing:Provider = None</c> the lek list prices come from the code catalogue and there is never an offer
 /// (<see cref="PokPlansOnSale"/>).
+/// <see cref="PublicPlanResponse.ShowCancelExportLine"/> (D29 step 1) is the <c>Pricing:ShowCancelExportLine</c> setting,
+/// the same on every plan in both billing modes (Pok and None): off unless an environment switches it on.
 /// </summary>
 public record GetPublicPlansQuery : IRequest<List<PublicPlanResponse>>;
 
@@ -28,6 +30,7 @@ public class GetPublicPlansHandler(
     IAppDbContext db,
     IBillingProviderSettings billing,
     ILaunchOffer launchOffer,
+    IPricingPageSettings pricingPage,
     TimeProvider clock,
     ILogger<GetPublicPlansHandler> logger)
     : IRequestHandler<GetPublicPlansQuery, List<PublicPlanResponse>>
@@ -51,9 +54,12 @@ public class GetPublicPlansHandler(
 
         // Ordered in memory (cheapest tier first, name as the tie-break) so the order is
         // deterministic regardless of the database provider's collation.
+        // D29 step 1: one page-level switch, read once and stamped on every plan.
+        bool showCancelExportLine = pricingPage.ShowCancelExportLine;
         return responses
             .OrderBy(p => p.Prices.Min(pp => pp.Price))
             .ThenBy(p => p.Name, StringComparer.Ordinal)
+            .Select(p => p with { ShowCancelExportLine = showCancelExportLine })
             .ToList();
     }
 
