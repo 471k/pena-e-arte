@@ -754,7 +754,7 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
     ["/confirm-change-email", "Confirmation failed"],
   ] as const;
   for (const [path, title] of ONE_H1_PAGES) {
-    test(`${path} has exactly one h1, its card title`, async ({ page }) => {
+    test(`${path} has exactly one h1, its page title`, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
       await mockApiFallback(page);
       await page.goto(path);
