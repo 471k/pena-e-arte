@@ -100,6 +100,9 @@ public interface IAppDbContext
     // Onboarding tour completion — per-user, cross-tenant, no tenant filter needed
     DbSet<UserOnboardingState> UserOnboardingStates { get; }
 
+    // When a user last opened their notifications at a studio (RT3) — per-user, no tenant filter; read by own UserId
+    DbSet<NotificationSeenMarker> NotificationSeenMarkers { get; }
+
     // Structured audit log — no tenant filter (StudioId nullable, platform-wide actions allowed)
     DbSet<AuditLogEntry> AuditLogEntries { get; }
     DbSet<StudioCredentialRef> StudioCredentialRefs { get; }
