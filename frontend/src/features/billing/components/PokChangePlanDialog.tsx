@@ -56,6 +56,9 @@ export interface PokChangePlanDialogProps {
  * saved for the current plan and the plan changes at once, with no POK page. If the card is not charged, nothing
  * changes and POK's page is offered as a button: the owner confirmed a charge on the saved card, so the page is never
  * opened for them. Without the flag the dialog is exactly the W1 S4c one.
+ *
+ * For a downgrade the same flag means the saved card pays the new plan at the period end (the server's period-end
+ * job); the owner can stop that charge on the Billing page before the day.
  */
 export function PokChangePlanDialog(props: PokChangePlanDialogProps) {
   const { open, onOpenChange } = props;
@@ -95,12 +98,13 @@ export function PokChangePlanDialog(props: PokChangePlanDialogProps) {
 
   async function handleConfirm(q: PokPlanChangeQuoteResponse) {
     const onSavedCard = q.kind === "Upgrade" && q.savedCardCharge === true;
+    const atPeriodEnd = q.kind === "Downgrade" && q.savedCardCharge === true;
     const price = formatCurrency(q.newPrice, q.currency);
     try {
       const result = await changePlan({
         planId: q.planId, billingInterval: q.billingInterval, kind: q.kind, newPrice: q.newPrice,
         refundAmount: q.refundAmount, refundChargeId: q.refundChargeId, effectiveAt: q.effectiveAt,
-        ...(onSavedCard ? { savedCardCharge: true } : {}),
+        ...(onSavedCard || atPeriodEnd ? { savedCardCharge: true } : {}),
       }).unwrap();
       if (result.savedCard === "charged") {
         toast.success(`Your plan is now ${q.planName}. We charged ${price} to your saved card.`);
@@ -115,7 +119,9 @@ export function PokChangePlanDialog(props: PokChangePlanDialogProps) {
         goToPok(result.confirmUrl);
         return;
       }
-      toast.success(`Your plan changes to ${q.planName} on ${formatDay(q.effectiveAt)}.`);
+      toast.success(atPeriodEnd
+        ? `Your plan changes to ${q.planName} on ${formatDay(q.effectiveAt)}. We charge ${price} to your saved card that day.`
+        : `Your plan changes to ${q.planName} on ${formatDay(q.effectiveAt)}.`);
       handleOpenChange(false);
     } catch (error) {
       // On the saved card a 503 can come after POK was asked to charge, so "nothing was changed" would be a guess.
@@ -232,10 +238,19 @@ function QuoteSummary({ quote, currentPlanName }: { quote: PokPlanChangeQuoteRes
           <span className="font-medium">{formatDay(quote.effectiveAt)}</span>. You keep {currentPlanName} until then, with
           no refund.
         </p>
-        <p className="text-muted-foreground">
-          That day your studio moves to the Free plan until you confirm {quote.planName} with your card. We email you a
-          week before, the day before and on the day. This can't be undone once scheduled.
-        </p>
+        {quote.savedCardCharge === true ? (
+          <p className="text-muted-foreground">
+            That day we charge <span className="font-medium">{formatCurrency(quote.newPrice, quote.currency)}</span> to
+            the card saved for your current plan, and {quote.planName} starts. You can stop this automatic charge on the
+            Billing page before then. If you stop it, or the card can't be charged, your studio moves to the Free plan
+            until you confirm {quote.planName} with your card. This can't be undone once scheduled.
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            That day your studio moves to the Free plan until you confirm {quote.planName} with your card. We email you a
+            week before, the day before and on the day. This can't be undone once scheduled.
+          </p>
+        )}
       </div>
     );
   }

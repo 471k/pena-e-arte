@@ -159,6 +159,11 @@ export const billingApi = createApi({
         }
       },
     }),
+    // S4-auto: the owner stops the saved-card charge scheduled for the period end. 409 once it has started.
+    stopPokAutomaticCharge: builder.mutation<void, void>({
+      query: () => ({ url: "billing/subscription/pok-change/automatic-charge/stop", method: "POST" }),
+      invalidatesTags: ["Subscription"],
+    }),
     // W1 S3: POK's own page to change the card (the client never builds the URL). No tag: nothing changes until POK
     // confirms, and the Billing page refetches when the owner comes back.
     startPokCardUpdate: builder.mutation<PokCardUpdateResponse, void>({
@@ -230,6 +235,7 @@ export const {
   useRetryPokPaymentMutation,
   useGetPokPlanChangeQuoteQuery,
   useChangePokPlanMutation,
+  useStopPokAutomaticChargeMutation,
   useFinalizePokCheckoutQuery,
   useGetPokPlansQuery,
   useProvisionPokPlansMutation,

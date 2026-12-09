@@ -38,6 +38,20 @@ export interface SubscriptionResponse {
   /** W1 S4b: a refund owed by bank transfer after a card plan was cancelled (upper-case currency); null when none. */
   refundOwedAmount?:      number | null;
   refundOwedCurrency?:    string | null;
+  /**
+   * S4-auto: a new plan paid with the saved card at the period end ("downgrade", or the S5b "step_up"), its amount
+   * (upper-case currency) and when (UTC ISO). Null when none is scheduled or the server's switch is off.
+   */
+  pokScheduledChargeKind?:      "downgrade" | "step_up" | null;
+  pokScheduledChargeAmount?:    number | null;
+  pokScheduledChargeCurrency?:  string | null;
+  pokScheduledChargeAt?:        string | null;
+  /** S4-auto: the owner can still stop that charge. */
+  pokScheduledChargeStoppable?: boolean;
+  /** S5b: after the launch offer, the standard price this studio moves to and the earliest renewal it applies to. */
+  launchOfferStepUpAmount?:     number | null;
+  launchOfferStepUpCurrency?:   string | null;
+  launchOfferStepUpFrom?:       string | null;
 }
 
 // W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on

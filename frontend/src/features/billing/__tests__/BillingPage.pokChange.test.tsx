@@ -301,7 +301,7 @@ describe("BillingPage: change a POK card plan (W1 S4c)", () => {
       expect(window.location.href).toBe("");
     });
 
-    it("a downgrade quote is scheduled as before and never asks for the saved card", async () => {
+    it("a downgrade quote without the flag is scheduled as before and never asks for the saved card", async () => {
       subscription = { ...POK_ACTIVE, planId: "plan-studio" };
       quote = {
         ...UPGRADE_QUOTE, kind: "Downgrade", planId: "plan-solo", planName: "Solo", newPrice: 2000, savedCardCharge: false,
@@ -361,5 +361,130 @@ describe("BillingPage: change a POK card plan (W1 S4c)", () => {
 
     await waitFor(() => expect(window.location.href).toBe("https://pok.example.test/confirm/ready"));
     expect(checkoutBody).toEqual({ planId: "plan-solo", billingInterval: "Yearly" });
+  });
+
+  describe("S4-auto: the saved card at the period end, and S5b: the step-up", () => {
+    const DOWNGRADE_QUOTE: PokPlanChangeQuoteResponse = {
+      ...UPGRADE_QUOTE, kind: "Downgrade", planId: "plan-solo", planName: "Solo", newPrice: 2000, savedCardCharge: true,
+      effectiveAt: "2027-01-03T11:00:00Z", refundAmount: 0, refundRule: null, refundChargeId: null, unusedDays: null, daysInPeriod: null,
+    };
+    const SCHEDULED: SubscriptionResponse = {
+      ...POK_ACTIVE, planId: "plan-studio", cancelAtPeriodEnd: true, pendingPlanId: "plan-solo", pendingBillingInterval: "Monthly",
+      pokScheduledChargeKind: "downgrade", pokScheduledChargeAmount: 2000, pokScheduledChargeCurrency: "ALL",
+      pokScheduledChargeAt: "2027-01-03T11:00:00Z", pokScheduledChargeStoppable: true,
+    };
+
+    it("a downgrade quote with the flag says the saved card pays at the period end and the request asks for it", async () => {
+      subscription = { ...POK_ACTIVE, planId: "plan-studio" };
+      quote = DOWNGRADE_QUOTE;
+      const { user, dialog } = await openChangeAndPick(/Solo/);
+
+      const summary = await within(dialog).findByTestId("pok-change-summary");
+      expect(summary).toHaveTextContent(/That day we charge .*2,?000.* to the card saved for your current plan/);
+      expect(summary).toHaveTextContent(/stop this automatic charge on the Billing page/);
+      await user.click(within(dialog).getByRole("button", { name: "Schedule the change" }));
+
+      await waitFor(() => expect(changeBody?.savedCardCharge).toBe(true));
+      expect(changeBody?.kind).toBe("Downgrade");
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/We charge .* to your saved card that day/)));
+      expect(window.location.href).toBe("");
+    });
+
+    it("a scheduled saved-card charge shows the amount and the day, and the owner can stop it", async () => {
+      subscription = SCHEDULED;
+      let stopped = 0;
+      server.use(http.post(`${API}/billing/subscription/pok-change/automatic-charge/stop`, () => {
+        stopped += 1;
+        subscription = { ...SCHEDULED, pokScheduledChargeKind: null, pokScheduledChargeAmount: null, pokScheduledChargeCurrency: null,
+          pokScheduledChargeAt: null, pokScheduledChargeStoppable: false };
+        return new HttpResponse(null, { status: 204 });
+      }));
+      const user = userEvent.setup();
+      renderPage();
+
+      const charge = await screen.findByTestId("pok-scheduled-charge");
+      expect(charge).toHaveTextContent(/That day we charge .*2,?000.* to your saved card, and Solo starts/);
+      await user.click(screen.getByRole("button", { name: "Stop the automatic charge" }));
+
+      await waitFor(() => expect(stopped).toBe(1));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/automatic charge is stopped/)));
+      await waitFor(() => expect(screen.queryByTestId("pok-scheduled-charge")).not.toBeInTheDocument());
+      expect(screen.getByTestId("pok-change-scheduled")).toHaveTextContent(/until you confirm the new plan with your card/);
+    });
+
+    it("a stop the server refuses shows its message", async () => {
+      subscription = SCHEDULED;
+      server.use(http.post(`${API}/billing/subscription/pok-change/automatic-charge/stop`, () =>
+        HttpResponse.json({ detail: "The charge has already started, so it can't be stopped." }, { status: 409 })));
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: "Stop the automatic charge" }));
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    });
+
+    it("a charge that has started has no stop button", async () => {
+      subscription = { ...SCHEDULED, pokScheduledChargeStoppable: false };
+      renderPage();
+
+      await screen.findByTestId("pok-scheduled-charge");
+      expect(screen.queryByRole("button", { name: "Stop the automatic charge" })).not.toBeInTheDocument();
+    });
+
+    it("after the period end, while the saved card is being charged, Confirm with your card is not offered", async () => {
+      subscription = {
+        ...POK_ACTIVE, planId: "plan-free", pokBilled: false, pokSubscriptionState: "pending",
+        pendingPlanId: "plan-solo", pendingBillingInterval: "Monthly",
+        pokScheduledChargeKind: "downgrade", pokScheduledChargeAmount: 2000, pokScheduledChargeCurrency: "ALL",
+        pokScheduledChargeAt: "2027-01-03T11:00:00Z", pokScheduledChargeStoppable: false,
+      };
+      renderPage();
+
+      const card = await screen.findByTestId("pok-plan-ready");
+      expect(within(card).getByTestId("pok-period-end-charging")).toHaveTextContent(/charging your saved card/);
+      expect(within(card).queryByRole("button", { name: /Confirm with your card/ })).not.toBeInTheDocument();
+    });
+
+    it("after the launch offer the notice shows the standard price and the first renewal it applies to", async () => {
+      subscription = {
+        ...POK_ACTIVE, pokBilledAmount: 400, pokBilledCurrency: "ALL",
+        launchOfferStepUpAmount: 2000, launchOfferStepUpCurrency: "ALL", launchOfferStepUpFrom: "2027-02-08T12:00:00Z",
+      };
+      renderPage();
+
+      const banner = await screen.findByTestId("launch-offer-step-up");
+      expect(banner).toHaveTextContent(/The launch offer has ended/);
+      expect(banner).toHaveTextContent(/standard price of .*2,?000/);
+      expect(banner).toHaveTextContent(/cancel your plan/);
+    });
+
+    it("a scheduled step-up without the saved card says the owner confirms the standard price with a card", async () => {
+      subscription = {
+        ...POK_ACTIVE, cancelAtPeriodEnd: true, pendingPlanId: "plan-solo", pendingBillingInterval: "Monthly",
+        launchOfferStepUpAmount: 2000, launchOfferStepUpCurrency: "ALL", launchOfferStepUpFrom: "2027-02-08T12:00:00Z",
+      };
+      renderPage();
+
+      const card = await screen.findByTestId("pok-change-scheduled");
+      expect(card).toHaveTextContent(/Your plan moves to the standard price/);
+      expect(card).toHaveTextContent(/confirm Solo at the standard price of .*2,?000.* with your card/);
+      expect(screen.queryByTestId("launch-offer-step-up")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Stop the automatic charge" })).not.toBeInTheDocument();
+    });
+
+    it("a scheduled step-up on the saved card names the charge and can be stopped", async () => {
+      subscription = {
+        ...POK_ACTIVE, cancelAtPeriodEnd: true, pendingPlanId: "plan-solo", pendingBillingInterval: "Monthly",
+        pokScheduledChargeKind: "step_up", pokScheduledChargeAmount: 2000, pokScheduledChargeCurrency: "ALL",
+        pokScheduledChargeAt: "2027-01-03T11:00:00Z", pokScheduledChargeStoppable: true,
+        launchOfferStepUpAmount: 2000, launchOfferStepUpCurrency: "ALL", launchOfferStepUpFrom: "2026-12-30T12:00:00Z",
+      };
+      renderPage();
+
+      const charge = await screen.findByTestId("pok-scheduled-charge");
+      expect(charge).toHaveTextContent(/we charge the standard price of .*2,?000.* to your saved card, and Solo continues/);
+      expect(screen.getByRole("button", { name: "Stop the automatic charge" })).toBeInTheDocument();
+    });
   });
 });
