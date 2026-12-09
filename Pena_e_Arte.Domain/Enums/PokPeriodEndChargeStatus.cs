@@ -13,6 +13,9 @@ public enum PokPeriodEndChargeStatus
     Stopped,
     /// <summary>Something else happened first (the plan ended early, another checkout, the change is no longer pending).</summary>
     Superseded,
+    /// <summary>#596 (b): the period-end charge failed; the studio keeps its plan while the card is tried again (or the
+    /// owner is asked to confirm it) on days 1, 3 and 7. Then Completed, or Failed and the studio is on Free.</summary>
+    Retrying,
 }
 
 /// <summary>S4-auto: why a charge is scheduled for the period end.</summary>

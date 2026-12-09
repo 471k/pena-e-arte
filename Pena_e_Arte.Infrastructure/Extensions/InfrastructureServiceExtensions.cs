@@ -293,6 +293,7 @@ public static class InfrastructureServiceExtensions
         // C05: the same pattern and the same shared ring, under its own purpose.
         services.AddSingleton<IBookingDraftResumeTokens, BookingDraftResumeTokens>();
         services.AddTransient<StorageReconciliationJob>();
+        services.AddTransient<StorageCapNoticeJob>();
         services.AddTransient<VaultHealthCheckJob>();
         // Polled every 5 minutes — no framework request logging, or it would log a line each run.
         services.AddHttpClient(VaultHealthCheckJob.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5))

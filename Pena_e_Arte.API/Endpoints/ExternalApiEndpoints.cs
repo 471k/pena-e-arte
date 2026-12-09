@@ -1,4 +1,5 @@
 using MediatR;
+using Pena_e_Arte.API.Authentication;
 using Pena_e_Arte.Application.ExternalApi.Queries;
 using Pena_e_Arte.Application.Reports.Queries;
 using Pena_e_Arte.Contracts.Responses;
@@ -19,7 +20,9 @@ public static class ExternalApiEndpoints
     {
         RouteGroupBuilder group = app.MapGroup("/api/v1/external")
             .RequireAuthorization("ExternalApiAccess")
-            .RequireRateLimiting("external-api");
+            .RequireRateLimiting("external-api")
+            // E9 gap 6: 402 PLAN_NO_API_ACCESS while the studio's plan has no API access; the key is kept.
+            .AddEndpointFilter<ExternalApiPlanAccessFilter>();
 
         group.MapGet("/appointments", GetAppointments);
         group.MapGet("/clients", GetClients);

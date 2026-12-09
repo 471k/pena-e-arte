@@ -535,6 +535,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-notifications" data-nav-link>New studio registration alerts</a></li>
           <li><a href="#admin-plans" data-nav-link>Plan management</a></li>
           <li><a href="#admin-subscriptions" data-nav-link>Subscription oversight</a></li>
+          <li><a href="#admin-launch-offer-step-ups" data-nav-link>Offer step-ups</a></li>
           <li><a href="#admin-referrals" data-nav-link>Platform referral codes</a></li>
           <li><a href="#admin-reports" data-nav-link>Industry reports</a></li>
           <li><a href="#admin-feedback" data-nav-link>Feedback inbox</a></li>
@@ -2140,6 +2141,7 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-warn"><strong>Can't always convert:</strong> a design already tied to a client with an approved revision can't become a catalog item — create a fresh design for the catalog instead.</div>
 <div class="callout callout-tip"><strong>Booking clones it:</strong> when a client books a flash design, it's cloned into its own independent design thread for them — your original catalog item is untouched and stays bookable by other clients. The clone's reference image is also attached to the new appointment.</div>
+<div class="callout callout-tip"><strong>Free plan:</strong> a flash design you book for a client counts toward the studio's 20 appointments a month, like any appointment your team adds. Over that, the booking is refused until the studio upgrades. Clients booking a flash design themselves are never refused.</div>
 <div class="crosslinks">See also: <a href="#artist-designs">Design list</a>, <a href="#client-book">Client: book an appointment</a></div>
 </section>
 
@@ -2568,6 +2570,13 @@ ol.steps li { margin: 6px 0; }
 <li>Your studio stays hidden from the Studio Map and Discover until it has a real city and location — see <a href="#owner-publish-studio">Publish your studio</a>. Your own artist page is public and bookable the whole time regardless.</li>
 <li>"Solo" is just a label (it doesn't restrict anything) and disappears automatically once you upgrade off the Free plan — see <a href="#owner-solo-upgrade">Grow beyond one artist</a>.</li>
 </ol>
+<h3>Over a Free plan limit</h3>
+<ul>
+<li><span class="step-title">Storage (1 GB):</span> clients can still book with photos. You and your artists can't upload new files until you free space or upgrade. A banner at the top of the app says so, and you get at most one email a day about it.</li>
+<li><span class="step-title">Appointments (20 a month):</span> clients can still book. Appointments your team adds stop at 20, and that includes a flash design your team books for a client.</li>
+<li><span class="step-title">API keys and webhooks:</span> they pause on the Free plan. Calls with your key are refused and no webhook events are sent. Nothing is deleted: they work again as soon as you move to a plan that includes API access.</li>
+</ul>
+<p>The full list is in <a href="#ref-subscription-plans">Subscription plans</a>.</p>
 <div class="crosslinks">See also: <a href="#owner-become-artist">Enable your own artist profile</a>, <a href="#owner-publish-studio">Publish your studio</a>, <a href="#owner-solo-upgrade">Grow beyond one artist</a></div>
 </section>
 
@@ -3966,6 +3975,7 @@ ol.steps li { margin: 6px 0; }
 <li>If you ever suspect the key has leaked, click <span class="step-title">Regenerate</span> (replaces it with a new one) or <span class="step-title">Revoke</span> (disables it with nothing to replace it) — either way, the old key stops working immediately.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> there's no way to retrieve a key after its one-time display — if you lose it, generate a new one.</div>
+<div class="callout callout-tip"><strong>On a plan without API access:</strong> if your studio moves to a plan without API access (the Free plan, for example), your key is kept but paused: each call gets the answer 402 with the code <code>PLAN_NO_API_ACCESS</code>. It works again, with the same key, as soon as you move to a plan that includes API access.</div>
 <div class="crosslinks">See also: <a href="#owner-billing">Plan &amp; billing</a>, <a href="#owner-developer-webhooks">Developer — Webhooks</a></div>
 </section>
 
@@ -3997,6 +4007,7 @@ ol.steps li { margin: 6px 0; }
 <li>Check <span class="step-title">Recent deliveries</span> any time to see whether recent events succeeded or failed, and why.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> a failed delivery is retried automatically several times with increasing delay; an endpoint that keeps failing is disabled automatically to stop wasting retries — re-saving its URL reactivates it. Only one webhook URL per studio: saving a new one replaces the old one (and issues a new signing secret).</div>
+<div class="callout callout-tip"><strong>On a plan without API access:</strong> on the Free plan, for example, no webhook events are sent. Your URL and signing secret are kept, and events are sent again as soon as you move to a plan that includes API access. Events from the paused days are not sent later.</div>
 <div class="crosslinks">See also: <a href="#owner-developer-api">Developer — API access</a>, <a href="#owner-billing">Plan &amp; billing</a></div>
 </section>
 
@@ -4103,7 +4114,7 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Cancel plan — the button is available only once the amount is worked out; if it changed while the message was open, nothing is cancelled and the new amount is shown</figcaption>
 <div class="callout callout-tip"><strong>Plan paid in cash or by transfer:</strong> If your plan was activated by the TattooOS team (paid in cash or by transfer), cancelling keeps your plan until the end of the period you paid for, then your studio moves to the Free plan. Until then, Billing shows <span class="step-title">Subscription ending</span> with the date, and <span class="step-title">Keep my plan</span> undoes the cancellation. No refund applies.</div>
 <div class="callout callout-tip"><strong>What you confirm is what happens:</strong> <span class="step-title">Cancel plan</span> in the message becomes available only once TattooOS has worked out what cancelling means for you. If it can't (for example you're offline), the message says so and offers <span class="step-title">Try again</span>, and your plan stays as it is. If the amount changes while the message is open (for example a new month of a yearly plan starts), nothing is cancelled: the message shows the new amount and you confirm again if you still want to.</div>
-<div class="callout callout-warn"><strong>Payment failed?</strong> Your studio keeps working while POK tries the card again. An amber banner at the top of every page tells you, the owner, that your last card payment didn't go through, and reminder emails go out on day 1, 3, and 7 after the failure. Open Billing from either one to update the card or click <span class="step-title">Retry payment</span>; the banner and emails stop automatically once a payment succeeds. If every try fails, your studio moves to the Free plan. Where a page can't save because the subscription needs attention (for example Studio Settings or adding an artist after a plan was cancelled), its Save button stays on screen and says why when you hover over it or Tab to it.</div>
+<div class="callout callout-warn"><strong>Payment failed?</strong> Your studio keeps working while POK tries the card again. An amber banner at the top of every page tells you, the owner, that your last card payment didn't go through, and reminder emails go out on day 1, 3, and 7 after the failure. Open Billing from either one to update the card or click <span class="step-title">Retry payment</span>; the banner and emails stop automatically once a payment succeeds. Until then everything keeps working, every button included. If every try fails, your studio moves to the Free plan. Where a page can't save because the subscription needs attention (for example Studio Settings or adding an artist after a plan was cancelled), its Save button stays on screen and says why when you hover over it or Tab to it.</div>
 <h3>Changing a card plan through POK</h3>
 <ol class="steps">
 <li>On Billing, click <span class="step-title">Change plan</span> (next to <span class="step-title">Update card</span>) and pick the plan and billing you want. The message shows what you pay now, what you get back and when it starts.</li>
@@ -4119,7 +4130,9 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-tip"><strong>Cancelling a monthly card plan through POK:</strong> click <span class="step-title">Cancel plan</span> on Billing. The message gives the date your plan ends: you keep everything until then, then your studio moves to the Free plan. No refund applies. It also says <span class="step-title">This can't be undone</span>: POK can't restart a cancelled card plan, so after that date choose a plan again on Billing. Click <span class="step-title">Cancel plan</span> to confirm or <span class="step-title">Don't cancel</span> to back out. Billing then says <span class="step-title">Your plan ends on (date); then your studio moves to the Free plan</span>, and you get an email confirming it. If POK isn't answering, the message says so and nothing changes: try again in a few minutes. The cancel link in POK's subscription email does the same.</div>
 <div class="callout callout-tip"><strong>Yearly card plan through POK:</strong> <span class="step-title">Cancel plan</span> ends it today and your studio moves to the Free plan. The message shows what you get back: what you paid, less a month's price for each month started, never less than zero. That refund is owed to you and paid <strong>by bank transfer, to an account in your studio's own name, within 14 days</strong>; our support team contacts you for the account (don't send bank details by email unprompted). You get an email with the amount, and Billing shows "Refund of … owed" until it's paid. This can't be undone; you can choose a plan again at any time. If the refund can't be worked out, the message says so and nothing changes: write to support and we'll cancel it for you.</div>
-<div class="callout callout-tip"><strong>Plan usage:</strong> the card shows <span class="step-title">SMS this month</span> against your plan's allowance (on the Free plan, "0 of 0 — reminders go by email"). During your trial the card is called <span class="step-title">Usage during your trial</span>: SMS against the trial's 120 a month, everything else unlimited. Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked. Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the card shows how many requests came in this month with an <span class="step-title">Upgrade</span> link, and you get one email about it that month.</div>
+<div class="callout callout-tip"><strong>Plan usage:</strong> the card shows <span class="step-title">SMS this month</span> against your plan's allowance (on the Free plan, "0 of 0 — reminders go by email"). During your trial the card is called <span class="step-title">Usage during your trial</span>: SMS against the trial's 120 a month, everything else unlimited. Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked. Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20, flash designs your team books for a client included. Over the limit, the card shows how many requests came in this month with an <span class="step-title">Upgrade</span> link, and you get one email about it that month.</div>
+<div class="callout callout-tip"><strong>Over the storage limit:</strong> clients can still book with photos, but you and your artists can't upload new files until you free space or upgrade. A banner at the top of the app says &ldquo;You're over your storage limit. Clients can still book with photos, but you can't upload new files until you free space or upgrade.&rdquo; You get at most one email a day about it, only on a day a client's photo went through.</div>
+<div class="callout callout-tip"><strong>API keys and webhooks on a plan without API access:</strong> they pause on the Free plan, for example. Nothing is deleted, and they work again as soon as you move to a plan that includes them. See <a href="#owner-developer-api">Developer — API access</a>.</div>
 <div class="callout callout-tip"><strong>Campaign emails:</strong> the plans with marketing campaigns include a number of campaign emails a month. Studio: 1,000 campaign emails a month; Studio Plus: 3,000. A campaign larger than what is left this month is not sent at all. The count starts again on the 1st of each month, UTC. You see it on the <a href="#owner-campaigns">Campaigns</a> page, above the send history, not on the Plan usage card.</div>
 <div class="callout callout-tip"><strong>Before you cancel:</strong> you can download your clients, appointments and payments as CSV files. <a href="#owner-data-export">Take your data with you</a> says where each export is and what it leaves out.</div>
 <div class="crosslinks">See also: <a href="#owner-subscribe">Choose / change plan</a>, <a href="#owner-data-export">Take your data with you</a>, <a href="#ref-subscription-plans">Subscription plans</a>, <a href="#owner-developer-api">Developer — API access</a>, <a href="#owner-developer-webhooks">Developer — Webhooks</a></div>
@@ -4598,6 +4611,15 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
 </section>
 
+<section id="admin-launch-offer-step-ups" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Offer step-ups</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>At <code>/platform/launch-offer-step-ups</code> (Billing → Offer step-ups): a read-only list of studios on a launch offer price that move to the standard price after the offer ends. Each row shows the studio, its plan and standard price, when the notice was sent, the earliest move and the state. Filter by state; the filter and the page are kept in the page's address. If no studio is on it, the page says "No studio is on the launch offer step-up yet."</p>
+<p><strong>Good to know:</strong> no move happens before the first renewal at least one month after the notice, and dates are in Europe/Tirane. The page has no actions: the hourly job sends the notices and schedules the moves, and it stays off until the step-up is switched on. If the saved card isn't charged at the move, the studio keeps its plan while the card is tried again on days 1, 3 and 7, then moves to the Free plan.</p>
+<div class="crosslinks">See also: <a href="#admin-subscriptions">Subscription oversight</a></div>
+</section>
+
 <section id="admin-referrals" data-role="admin">
 <h2><span class="role-badge role-admin">Admin</span> Platform referral codes</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
@@ -4847,13 +4869,22 @@ ol.steps li { margin: 6px 0; }
 <p>The core plans are Free, Solo, Studio and Studio Plus (see <a href="/pricing">Pricing</a> for what each includes).</p>
 <p><strong>SMS allowance.</strong> Each plan includes a number of SMS a month: Free 0, Solo 50, Studio 120, Studio Plus 250. During the trial, before you choose a plan, you can send up to 120 SMS a month. When they're used up, messages go by email instead; nothing is blocked. Texts are counted per calendar month (UTC) when the provider accepts them; a failed text doesn't count, and a long text still counts once.</p>
 <p><strong>Campaign emails.</strong> The plans with marketing campaigns include a number of campaign emails a month. Studio: 1,000 campaign emails a month; Studio Plus: 3,000. Free and Solo have no campaigns. A campaign larger than what is left this month is not sent at all, never half-sent. Emails are counted per calendar month (UTC) and the count starts again on the 1st; an email that failed to send doesn't count.</p>
-<p><strong>Booking limit.</strong> Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20. Over the limit, the owner sees the month's count with an Upgrade link on the dashboard and the Billing page, and gets one email about it that month.</p>
+<p><strong>Booking limit.</strong> Your clients can always send booking requests; on the Free plan you'll be asked to upgrade after 20 in a month. Staff-created appointments stop at 20, flash designs your team books for a client included. Over the limit, the owner sees the month's count with an Upgrade link on the dashboard and the Billing page, and gets one email about it that month.</p>
+<h3>What happens over each limit</h3>
+<table class="access-table">
+<tr><th>Limit</th><th>Clients and guests</th><th>Owner and artists</th></tr>
+<tr><td>Appointments a month</td><td>Can always book.</td><td>Appointments they add stop at the limit, flash design bookings included. The owner sees the count and gets one email that month.</td></tr>
+<tr><td>Storage</td><td>Can still book with photos.</td><td>Can't upload new files until the studio frees space or upgrades. The owner sees a banner at the top of the app and gets at most one email a day, only on a day a client's photo went through.</td></tr>
+<tr><td>Artists</td><td>Not affected.</td><td>No new artist can be added. Existing artists keep working.</td></tr>
+<tr><td>SMS a month</td><td>Messages go by email instead.</td><td>Nothing is blocked.</td></tr>
+<tr><td>API keys and webhooks (not on Free)</td><td>Not affected.</td><td>Paused: calls with the key get 402 <code>PLAN_NO_API_ACCESS</code> and no webhook events are sent. Nothing is deleted; both work again on a plan that includes API access.</td></tr>
+</table>
 <table class="access-table">
 <tr><th>Subscription state</th><th>Meaning</th></tr>
 <tr><td>Trialing</td><td>Free trial period, full access, no plan chosen yet.</td></tr>
 <tr><td>Active</td><td>Subscribed and paid (card or cash), full access.</td></tr>
 <tr><td>GracePeriod</td><td>No longer given: a trial that ends without a paid plan moves to the Free plan. An older studio still in this state can view but not change anything until its date passes, then it moves to the Free plan.</td></tr>
-<tr><td>PastDue</td><td>A card payment through POK failed. The studio keeps working while POK tries the card again; if every try fails, it moves to the Free plan.</td></tr>
+<tr><td>PastDue</td><td>A card payment through POK failed. The studio keeps working, every button included, while POK tries the card again; if every try fails, it moves to the Free plan.</td></tr>
 <tr><td>Cancelled</td><td>Subscription ended — reactivation required to regain access.</td></tr>
 </table>
 <div class="crosslinks">See also: <a href="#owner-billing">Owner: billing</a>, <a href="#owner-subscribe">Owner: choose / change plan</a>, <a href="#admin-plans">Admin: plan management</a></div>
@@ -4894,6 +4925,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Can I pay my deposit in cash instead of by card?</span> Yes — the deposit flow always offers both options.</li>
 <li><span class="step-title">Why do I see "Page not found"?</span> The link points to a page that doesn't exist or has moved — often a mistyped or outdated link. Use the button on that page to go to your home page (or, when you're not signed in, the home page or Discover). If a link inside TattooOS sent you there, let us know through the Contact page.</li>
 <li><span class="step-title">What does "TattooOS has been updated" mean?</span> If you see "TattooOS has been updated. Reload to get the latest version." at the top of a page, a newer version of TattooOS went live while your tab was open. Finish or save what you are working on, then press <span class="step-title">Reload</span>. Reloading is safe once your work is saved, and you stay signed in. Nothing reloads by itself, so a form you are filling in is never lost. Until you reload, your tab keeps running the older version, and now and then something may not work until you do. The bar shows on every page, signed in or not.</li>
+<li><span class="step-title">What does "Reconnecting…" mean?</span> If you see 'Reconnecting…', the app lost its live connection and is getting it back. Your work is saved; the page refreshes on its own when it reconnects.</li>
 <li><span class="step-title">Why does my portfolio photo count for Discover ranking?</span> Photo views are recorded to help rank the Discover feed and profile pages by relevance/popularity.</li>
 <li><span class="step-title">Can I share a design with someone who doesn't have an account?</span> Yes — use <a href="#artist-share-design">Share a design</a> to generate a 30-day public link.</li>
 <li><span class="step-title">What if I forget my password?</span> Use <a href="#guest-forgot-password">Forgot password</a> — a reset link is emailed regardless of whether the account exists, for security.</li>

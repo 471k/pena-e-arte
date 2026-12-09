@@ -22,6 +22,36 @@ public class GetNotificationsHandler(IAppDbContext db, ICurrentUser currentUser)
     public async Task<List<NotificationLogResponse>> Handle(
         GetNotificationsQuery query, CancellationToken ct)
     {
+        IQueryable<NotificationLog> q = await VisibleRowsAsync(db, currentUser, query.RecipientId, ct);
+
+        if (query.Channel is not null)
+            q = q.Where(n => n.Channel.ToString() == query.Channel);
+
+        if (query.From.HasValue)
+            q = q.Where(n => n.SentAt >= query.From.Value);
+
+        if (query.To.HasValue)
+            q = q.Where(n => n.SentAt <= query.To.Value);
+
+        List<NotificationLog> logs = await q
+            .OrderByDescending(n => n.SentAt)
+            .ToListAsync(ct);
+
+        Dictionary<Guid, string> names = await ResolveRecipientNamesAsync(logs, ct);
+
+        return logs
+            .Select(n => Map(n, n.RecipientId.HasValue ? names.GetValueOrDefault(n.RecipientId.Value) : null))
+            .ToList();
+    }
+
+    /// <summary>
+    /// The rows the caller may see: the one place that decides it, so the list and the bell's unread count
+    /// (<see cref="GetUnreadNotificationCountHandler"/>) can never disagree. <paramref name="recipientId"/> narrows an
+    /// owner's list only; an artist and a client are always scoped to their own rows.
+    /// </summary>
+    internal static async Task<IQueryable<NotificationLog>> VisibleRowsAsync(
+        IAppDbContext db, ICurrentUser currentUser, Guid? recipientId, CancellationToken ct)
+    {
         IQueryable<NotificationLog> q;
 
         if (currentUser.Role == "admin")
@@ -60,30 +90,13 @@ public class GetNotificationsHandler(IAppDbContext db, ICurrentUser currentUser)
                 q = q.Where(n => n.RecipientType == NotificationRecipientType.Client
                                && n.RecipientId == (me == null ? Guid.Empty : me.Id));
             }
-            else if (query.RecipientId.HasValue)
+            else if (recipientId.HasValue)
             {
-                q = q.Where(n => n.RecipientId == query.RecipientId.Value);
+                q = q.Where(n => n.RecipientId == recipientId.Value);
             }
         }
 
-        if (query.Channel is not null)
-            q = q.Where(n => n.Channel.ToString() == query.Channel);
-
-        if (query.From.HasValue)
-            q = q.Where(n => n.SentAt >= query.From.Value);
-
-        if (query.To.HasValue)
-            q = q.Where(n => n.SentAt <= query.To.Value);
-
-        List<NotificationLog> logs = await q
-            .OrderByDescending(n => n.SentAt)
-            .ToListAsync(ct);
-
-        Dictionary<Guid, string> names = await ResolveRecipientNamesAsync(logs, ct);
-
-        return logs
-            .Select(n => Map(n, n.RecipientId.HasValue ? names.GetValueOrDefault(n.RecipientId.Value) : null))
-            .ToList();
+        return q;
     }
 
     // RecipientId is polymorphic (a Client.Id or a Studio.Id, per RecipientType) — batch-resolve

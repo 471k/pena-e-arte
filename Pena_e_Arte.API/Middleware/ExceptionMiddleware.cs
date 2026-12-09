@@ -64,6 +64,8 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             ImpersonationScopeException => (StatusCodes.Status403Forbidden, ex.Message, "IMPERSONATION_SCOPE_DENIED"),
             TenantSuspendedException => (StatusCodes.Status403Forbidden, ex.Message, "STUDIO_SUSPENDED"),
             SubscriptionRequiredException => (StatusCodes.Status402PaymentRequired, ex.Message, null),
+            // E9 gap 6: an API key call while the plan has no API access. The key is kept; an upgrade brings it back.
+            PlanNoApiAccessException => (StatusCodes.Status402PaymentRequired, ex.Message, PlanNoApiAccessException.Code),
             PlanLimitExceededException => (StatusCodes.Status403Forbidden, ex.Message, "PLAN_LIMIT_EXCEEDED"),
             ManualReminderQuotaExceededException => (StatusCodes.Status429TooManyRequests, ex.Message, "MANUAL_REMINDER_QUOTA_EXCEEDED"),
             PasswordResetTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "RESET_TOKEN_INVALID"),

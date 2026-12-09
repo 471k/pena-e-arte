@@ -92,6 +92,8 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Studios/Commands/SendStudioRegisteredNotificationCommand.cs"] = "admin notice of a new studio",
         ["Pena_e_Arte.Infrastructure/Services/BookingCapNotifier.cs"] =
             "W4 studio plan email to the owner: the month's booking count, the cap and the billing link only",
+        ["Pena_e_Arte.Infrastructure/Jobs/StorageCapNoticeJob.cs"] =
+            "E9 studio plan email to the owner: the storage-limit notice, the studio name and the billing link only",
         ["Pena_e_Arte.Infrastructure/Services/SmsAllowance.cs"] =
             "W3 email-instead relay: sends only the subject and body a covered sender built (its case checks them), plus a fixed subject suffix",
         ["Pena_e_Arte.Application/Studios/StudioJoinInvites/InviteSoloArtistToJoinCommand.cs"] = "staff invite: studio name and link",

@@ -2,8 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { clearUnread, toggleInbox } from "../notificationsSlice";
-import { useGetNotificationsQuery } from "../notificationsApi";
+import { toggleInbox } from "../notificationsSlice";
+import {
+  useGetNotificationsQuery,
+  useGetUnreadNotificationCountQuery,
+  useMarkNotificationsSeenMutation,
+} from "../notificationsApi";
 import { ChannelBadge } from "./ChannelBadge";
 import { formatDate, stripHtml } from "../notification.utils";
 import { NotificationDetailModal } from "./NotificationDetailModal";
@@ -15,19 +19,27 @@ const MAX_RECENT = 5;
 
 export function NotificationBell() {
   const dispatch     = useAppDispatch();
-  const unreadCount  = useAppSelector((s) => s.notifications.unreadCount);
   const isOpen       = useAppSelector((s) => s.notifications.isInboxOpen);
+  const impersonating = useAppSelector((s) => Boolean(s.auth.impersonation));
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedLog, setSelectedLog] = useState<NotificationLogResponse | null>(null);
+
+  // The badge is the server's count of the caller's own unseen rows (RT3). A realtime push or a
+  // reconnect invalidates it; nothing here counts pushes.
+  const { data: unread } = useGetUnreadNotificationCountQuery();
+  const unreadCount: number = unread?.count ?? 0;
+  const [markSeen] = useMarkNotificationsSeenMutation();
 
   // Only fetch once the panel is actually opened — no point polling this on every page.
   const { data: logs, isLoading, isError } = useGetNotificationsQuery({}, { skip: !isOpen });
   const recent = logs?.slice(0, MAX_RECENT) ?? [];
 
-  // Opening the panel counts as "seen" — clears the badge.
+  // Opening the panel counts as "seen": the server moves the user's marker and the badge clears.
+  // Not while support staff impersonate the studio: looking must not clear the owner's badge (the
+  // server refuses the write anyway).
   useEffect(() => {
-    if (isOpen) dispatch(clearUnread());
-  }, [isOpen, dispatch]);
+    if (isOpen && !impersonating) void markSeen();
+  }, [isOpen, impersonating, markSeen]);
 
   const closeInbox = useCallback(() => { if (isOpen) dispatch(toggleInbox()); }, [isOpen, dispatch]);
 

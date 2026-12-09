@@ -312,7 +312,9 @@ try
     // populated on HttpContext.User until authentication middleware runs — verified empirically,
     // since the "auth"/"public-write"/"public-read" policies (IP-keyed, unaffected by this order)
     // predate that requirement. Moving it does not change those three policies' behavior.
-    app.UseAuthentication();
+    // UseApiAuthentication = UseAuthentication (JWT, unchanged) + the API key as the identity on the external API's
+    // endpoints, so the rate limiter and TenantMiddleware below see the key's studio (EXT1, 9 Dec 2026).
+    app.UseApiAuthentication();
     app.UseRateLimiter();
     app.UseMiddleware<TenantMiddleware>();
     app.UseAuthorization();

@@ -68,6 +68,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<FeedbackMessage> FeedbackMessages => Set<FeedbackMessage>();
     public DbSet<HelpSearchLog> HelpSearchLogs => Set<HelpSearchLog>();
     public DbSet<UserOnboardingState> UserOnboardingStates => Set<UserOnboardingState>();
+    public DbSet<NotificationSeenMarker> NotificationSeenMarkers => Set<NotificationSeenMarker>();
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
     public DbSet<TrafficEvent> TrafficEvents => Set<TrafficEvent>();
     public DbSet<TrafficDailyAggregate> TrafficDailyAggregates => Set<TrafficDailyAggregate>();
@@ -242,5 +243,12 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public static FakeDbContext Create(string databaseName) =>
         new(new DbContextOptionsBuilder<FakeDbContext>()
             .UseInMemoryDatabase(databaseName)
+            .Options);
+
+    /// <summary>A fresh database whose saves pass through <paramref name="interceptors"/> (a simulated failure).</summary>
+    public static FakeDbContext CreateWith(params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors) =>
+        new(new DbContextOptionsBuilder<FakeDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .AddInterceptors(interceptors)
             .Options);
 }

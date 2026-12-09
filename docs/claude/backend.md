@@ -156,7 +156,10 @@ options.AddPolicy("AdminOnly",       p => p.RequireRole("admin"));
 ## Tenant Middleware
 
 Runs before authorization. Extracts and validates `tenant_id` from JWT claim.
-Sets `ICurrentTenant` in DI scope.
+Sets `ICurrentTenant` in DI scope. On the external API (`ExternalApiAccess` policy) the
+claim comes from the API key: `UseApiAuthentication()` sets the key as `HttpContext.User`
+before this middleware runs. Never call `UseAuthentication()` on its own in Program.cs or a
+test host that maps the external API.
 
 ```csharp
 // Middleware/TenantMiddleware.cs

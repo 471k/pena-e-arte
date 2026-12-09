@@ -48,12 +48,24 @@ public class GetSubscriptionHandler(
 
         // S4-auto / S5b: rows exist only while a switch was on; shown only while it still is. Platform scope, read by
         // the caller's own studio id.
-        Domain.Entities.PokPeriodEndCharge? charge = savedCard?.Enabled == true
+        Domain.Entities.PokPeriodEndCharge? open = savedCard?.Enabled == true
             ? await db.PokPeriodEndCharges.AsNoTracking()
-                .Where(c => c.StudioId == tenant.StudioId && c.Status == PokPeriodEndChargeStatus.Scheduled)
+                .Where(c => c.StudioId == tenant.StudioId
+                    && (c.Status == PokPeriodEndChargeStatus.Scheduled || c.Status == PokPeriodEndChargeStatus.Retrying))
                 .OrderByDescending(c => c.CreatedAt)
                 .FirstOrDefaultAsync(ct)
             : null;
+        // #596 (a)/(b): past the period end the plan is kept for the charge (or its retries); before it, the charge is
+        // only scheduled. A studio already paying on POK again shows neither.
+        bool held = open is not null && !pokBilled
+            && (open.Status == PokPeriodEndChargeStatus.Retrying || open.PlanKeptAt is not null);
+        Domain.Entities.PokPeriodEndCharge? charge = open is { Status: PokPeriodEndChargeStatus.Scheduled, PlanKeptAt: null } ? open : null;
+        DateTime? keptUntil = !held ? null
+            : open!.Status == PokPeriodEndChargeStatus.Retrying
+                ? PokPeriodEndCharger.KeptUntil(open.FailedAt ?? open.DueAt)
+                : open.DueAt.AddHours(PokPeriodEndCharger.OverdueAfterHours);
+        bool cardTriedAgain = held && open!.Status == PokPeriodEndChargeStatus.Retrying
+            && open.Outcome is not ("PriceChanged" or "OfferEnded") && open.RetryCount < PokPeriodEndCharger.RetryDays.Count;
         Domain.Entities.LaunchOfferStepUp? stepUpRow = stepUp?.Enabled == true
             ? await db.LaunchOfferStepUps.AsNoTracking()
                 .FirstOrDefaultAsync(s => s.StudioId == tenant.StudioId && s.SubscriptionId == subscription.Id
@@ -82,6 +94,9 @@ public class GetSubscriptionHandler(
             LaunchOfferStepUpAmount = stepUpRow?.StandardAmount,
             LaunchOfferStepUpCurrency = stepUpRow?.Currency.ToUpperInvariant(),
             LaunchOfferStepUpFrom = stepUpRow?.NotBefore,
+            PokChargeHold = !held ? null : open!.Status == PokPeriodEndChargeStatus.Retrying ? "retrying" : "charging",
+            PokPlanKeptUntil = keptUntil,
+            PokChargeNextTryAt = cardTriedAgain ? open!.NextRetryAt : null,
         };
     }
 

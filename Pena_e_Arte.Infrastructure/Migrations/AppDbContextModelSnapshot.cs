@@ -2366,6 +2366,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime?>("DueAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("EndRequestedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("NotBefore")
                         .HasColumnType("datetime(6)");
 
@@ -2578,6 +2581,29 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasDatabaseName("ix_notification_logs_studio_kind_sent_at");
 
                     b.ToTable("notification_logs", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.NotificationSeenMarker", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("SeenAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "StudioId")
+                        .IsUnique();
+
+                    b.ToTable("NotificationSeenMarkers");
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.OwnerMonthlyReport", b =>
@@ -3002,6 +3028,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime>("DueAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("FailedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3011,9 +3040,15 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<DateTime?>("NextRetryAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<string>("Outcome")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("PlanKeptAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("PokMerchantId")
                         .IsRequired()
@@ -3025,6 +3060,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
                     b.Property<Guid?>("RequestedByUserId")
                         .HasColumnType("char(36)");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("int");
 
                     b.Property<string>("SourcePokSubscriptionId")
                         .IsRequired()

@@ -1,5 +1,6 @@
 import { HttpTransportType, HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import type { HubConnection } from "@microsoft/signalr";
+import { createForeverRetryPolicy } from "./reconnectPolicy";
 
 /**
  * Builds every SignalR connection in the app.
@@ -15,6 +16,9 @@ import type { HubConnection } from "@microsoft/signalr";
  * Only production builds do this. In dev the Vite proxy doesn't reliably forward WebSocket
  * upgrades (see useSignalR.ts) and there is a single API process, so the default negotiation with
  * its long-polling/SSE fallbacks is kept there.
+ *
+ * Every connection reconnects forever, at most a minute apart (RT3, see reconnectPolicy.ts), instead of
+ * SignalR's default of four attempts in about 42 seconds.
  */
 export function createHubConnection(hubUrl: string, accessToken: string): HubConnection {
   return new HubConnectionBuilder()
@@ -24,7 +28,7 @@ export function createHubConnection(hubUrl: string, accessToken: string): HubCon
         ? { skipNegotiation: true, transport: HttpTransportType.WebSockets }
         : {}),
     })
-    .withAutomaticReconnect()
+    .withAutomaticReconnect(createForeverRetryPolicy())
     .configureLogging(LogLevel.Warning)
     .build();
 }

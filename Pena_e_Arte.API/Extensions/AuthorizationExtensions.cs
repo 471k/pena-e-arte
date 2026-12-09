@@ -4,6 +4,9 @@ namespace Pena_e_Arte.API.Extensions;
 
 public static class AuthorizationExtensions
 {
+    /// <summary>The API key policy. ExternalApiAuthenticationMiddleware finds the endpoints that use it.</summary>
+    public const string ExternalApiAccessPolicy = "ExternalApiAccess";
+
     public static IServiceCollection AddApiAuthorization(this IServiceCollection services)
     {
         services.AddAuthorizationBuilder()
@@ -15,7 +18,7 @@ public static class AuthorizationExtensions
             // Accepts ONLY the ApiKey scheme — a normal JWT-authenticated owner/admin never
             // satisfies this, and an API key never satisfies any role-based policy above,
             // since ApiKeyAuthenticationHandler issues no role claim at all.
-            .AddPolicy("ExternalApiAccess", p => p
+            .AddPolicy(ExternalApiAccessPolicy, p => p
                 .AddAuthenticationSchemes(ApiKeyAuthenticationSchemeOptions.Scheme)
                 .RequireClaim(ApiKeyAuthenticationSchemeOptions.ScopeClaimType, ApiKeyAuthenticationSchemeOptions.ExternalApiScope));
 

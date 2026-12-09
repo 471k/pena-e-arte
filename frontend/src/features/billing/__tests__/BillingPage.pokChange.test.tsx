@@ -446,6 +446,52 @@ describe("BillingPage: change a POK card plan (W1 S4c)", () => {
       expect(within(card).queryByRole("button", { name: /Confirm with your card/ })).not.toBeInTheDocument();
     });
 
+    // #596 (a)/(b): past the period end the studio keeps its plan while the card is charged or tried again.
+    const KEPT: SubscriptionResponse = {
+      ...POK_ACTIVE, planId: "plan-studio", pokBilled: false, pokSubscriptionState: null,
+      pendingPlanId: "plan-solo", pendingBillingInterval: "Monthly",
+    };
+
+    it("while the kept plan's charge runs, Billing says the plan is kept and offers no checkout", async () => {
+      subscription = { ...KEPT, pokChargeHold: "charging", pokPlanKeptUntil: "2027-01-04T11:00:00Z" };
+      renderPage();
+
+      const card = await screen.findByTestId("pok-charge-hold");
+      expect(card).toHaveTextContent(/We are charging your saved card for Solo/);
+      expect(card).toHaveTextContent(/You keep your current plan meanwhile/);
+      expect(within(card).queryByRole("button", { name: /Confirm with your card/ })).not.toBeInTheDocument();
+      expect(screen.queryByTestId("pok-plan-ready")).not.toBeInTheDocument();
+      expect(screen.queryByText("Scheduled plan change")).not.toBeInTheDocument();
+    });
+
+    it("during the retries Billing shows the deadline and the next try, and the owner can confirm with a card", async () => {
+      subscription = {
+        ...KEPT, pokChargeHold: "retrying", pokPlanKeptUntil: "2027-01-10T11:00:00Z", pokChargeNextTryAt: "2027-01-06T11:00:00Z",
+      };
+      const user = userEvent.setup();
+      renderPage();
+
+      const card = await screen.findByTestId("pok-charge-hold");
+      expect(card).toHaveTextContent(/Confirm your Solo plan with your card/);
+      const text = within(card).getByTestId("pok-charge-retrying");
+      expect(text).toHaveTextContent(/You keep your current plan until/);
+      expect(text).toHaveTextContent(/We try your card again on/);
+      expect(text).toHaveTextContent(/moves to the Free plan/);
+      await user.click(within(card).getByRole("button", { name: /Confirm with your card/ }));
+
+      await waitFor(() => expect(window.location.href).toBe("https://pok.example.test/confirm/ready"));
+      expect(checkoutBody).toEqual({ planId: "plan-solo", billingInterval: "Monthly" });
+    });
+
+    it("on the last retry there is no next try to name", async () => {
+      subscription = { ...KEPT, pokChargeHold: "retrying", pokPlanKeptUntil: "2027-01-10T11:00:00Z", pokChargeNextTryAt: null };
+      renderPage();
+
+      const text = await screen.findByTestId("pok-charge-retrying");
+      expect(text).not.toHaveTextContent(/We try your card again/);
+      expect(text).toHaveTextContent(/You keep your current plan until/);
+    });
+
     it("after the launch offer the notice shows the standard price and the first renewal it applies to", async () => {
       subscription = {
         ...POK_ACTIVE, pokBilledAmount: 400, pokBilledCurrency: "ALL",

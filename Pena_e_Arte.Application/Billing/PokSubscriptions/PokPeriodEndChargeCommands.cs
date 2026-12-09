@@ -33,13 +33,18 @@ public class RunPokPeriodEndChargesHandler(
     {
         if (!savedCard.Enabled)
         {
+            // #596: a studio still keeping its plan for a charge (switched off meanwhile) moves to Free now, with the
+            // plan pending. No call to POK. With no such row this reads one query and changes nothing.
+            int released = await charger.ReleaseHeldAsync(ct);
+            if (released > 0)
+                logger.LogWarning("POK period-end charges: switched off, {Released} kept plans ended (studios on Free, plan pending)", released);
             logger.LogInformation("POK period-end charges: switched off (PokSubscriptions:SavedCardPlanChangeEnabled), nothing done");
             return null;
         }
 
         PokPeriodEndRun run = await charger.RunDueAsync(ct);
-        logger.LogInformation("POK period-end charges: {Due} due, {Charged} charged, {FellBack} fell back, {Waiting} waiting, {Closed} closed",
-            run.Due, run.Charged, run.FellBack, run.Waiting, run.Closed);
+        logger.LogInformation("POK period-end charges: {Due} due, {Charged} charged, {FellBack} fell back, {Retrying} retrying, {Waiting} waiting, {Closed} closed",
+            run.Due, run.Charged, run.FellBack, run.Retrying, run.Waiting, run.Closed);
         return run;
     }
 }
@@ -85,7 +90,8 @@ public class StopPokAutomaticChargeHandler(
             .FirstOrDefaultAsync(c => c.StudioId == command.StudioId && c.Status == PokPeriodEndChargeStatus.Scheduled, ct);
         if (charge is null)
             throw new ConflictException(NothingToStop);
-        if (charge.ChargeAttemptedAt is not null)
+        // #596 (a): once the period has ended and the plan is kept for the charge, it is under way.
+        if (charge.ChargeAttemptedAt is not null || charge.PlanKeptAt is not null)
             throw new ConflictException(AlreadyStarted);
 
         DateTime now = clock.GetUtcNow().UtcDateTime;

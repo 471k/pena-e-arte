@@ -51,6 +51,13 @@ export interface SubscriptionResponse {
   launchOfferStepUpAmount?:     number | null;
   launchOfferStepUpCurrency?:   string | null;
   launchOfferStepUpFrom?:       string | null;
+  /**
+   * #596: the period has ended and the studio keeps its plan while the saved card is charged ("charging") or tried
+   * again on days 1, 3 and 7 ("retrying"). The latest moment it keeps the plan, and the next try (UTC ISO).
+   */
+  pokChargeHold?:               "charging" | "retrying" | null;
+  pokPlanKeptUntil?:            string | null;
+  pokChargeNextTryAt?:          string | null;
 }
 
 // W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on
@@ -267,6 +274,9 @@ export interface PlanUsageResponse {
   /** FU10: true while the studio has no plan yet (its trial). SMS is capped at the trial allowance
    *  (smsPerMonth.max); every other dimension is unlimited. Optional for an API from before FU10. */
   isTrial?:              boolean;
+  /** E9 gap 1: the stored bytes have reached the plan's storage limit (the same whole-byte check that refuses staff
+   *  uploads; storageGb is rounded for display). Clients can still upload booking photos. Optional for an older API. */
+  storageOverCap?:       boolean;
 }
 
 // Camelcase mirror of Pena_e_Arte.Contracts.Responses.CancellationQuoteResponse — what the
