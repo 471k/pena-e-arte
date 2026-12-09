@@ -355,6 +355,8 @@ dotnet ef database update \
   --startup-project Pena_e_Arte.API
 ```
 
+`NoPendingModelChangesTests` (integration project, no server needed) fails when the model has changes no migration covers, for example after a bad snapshot merge between two migration PRs. Production's `MigrateAsync` throws `PendingModelChangesWarning` in that case, so without the test the first sign would be a failed deploy.
+
 **Zero-downtime migration order for breaking changes:**
 1. Add new nullable column → migrate
 2. Deploy code writing to both columns
