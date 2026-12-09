@@ -413,7 +413,10 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
         {
             db.CampaignRecipients.Add(new CampaignRecipient
             {
-                StudioId = studioId, CampaignId = campaign.Id, ClientId = client.Id, SentAt = Now.UtcDateTime,
+                StudioId = studioId,
+                CampaignId = campaign.Id,
+                ClientId = client.Id,
+                SentAt = Now.UtcDateTime,
             });
             await db.SaveChangesAsync();
         }
@@ -421,7 +424,10 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext second = fixture.CreateDbContext(studioId);
         second.CampaignRecipients.Add(new CampaignRecipient
         {
-            StudioId = studioId, CampaignId = campaign.Id, ClientId = client.Id, SentAt = Now.UtcDateTime.AddMinutes(1),
+            StudioId = studioId,
+            CampaignId = campaign.Id,
+            ClientId = client.Id,
+            SentAt = Now.UtcDateTime.AddMinutes(1),
         });
         Func<Task> duplicate = () => second.SaveChangesAsync();
 
