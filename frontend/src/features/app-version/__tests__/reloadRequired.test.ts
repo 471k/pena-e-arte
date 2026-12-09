@@ -130,7 +130,7 @@ describe("the reload answer turns the bar on, on every upload path", () => {
     ));
 
     expect(selectUpdateAvailable(store.getState())).toBe(false);
-    expect(store.getState().appVersion).toEqual({ liveCommit: null, reloadRequiredByApi: false });
+    expect(store.getState().appVersion).toEqual({ liveCommit: null, liveBuild: null, reloadRequiredByApi: false });
   });
 
   it("a successful answer does not", async () => {
