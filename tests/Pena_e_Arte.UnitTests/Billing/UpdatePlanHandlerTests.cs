@@ -120,6 +120,35 @@ public class UpdatePlanHandlerTests
         _db.Plans.Single(p => p.Id == planId).MaxCampaignEmailsPerMonth.Should().Be(campaignEmails);
     }
 
+    // CMP2: the editor now sends allowMarketingCampaigns; the handler stores it both ways.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Handle_AllowMarketingCampaigns_StoresTheSentValue(bool sent, bool stored)
+    {
+        Guid planId = await SeedPlan("Studio", 49m, allowMarketingCampaigns: stored);
+
+        PlanResponse result = await CreateSut().Handle(
+            new UpdatePlanCommand(planId, new UpdatePlanRequest(
+                "Studio", 17, [new PlanPriceRequest("Monthly", 49m)], AllowMarketingCampaigns: sent)), default);
+
+        result.AllowMarketingCampaigns.Should().Be(sent);
+        _db.Plans.Single(p => p.Id == planId).AllowMarketingCampaigns.Should().Be(sent);
+    }
+
+    // The validator refuses null before the handler runs; a caller that skips it must not turn campaigns off.
+    [Fact]
+    public async Task Handle_AllowMarketingCampaignsNull_KeepsTheStoredValue()
+    {
+        Guid planId = await SeedPlan("Studio", 49m, allowMarketingCampaigns: true);
+
+        await CreateSut().Handle(
+            new UpdatePlanCommand(planId, new UpdatePlanRequest(
+                "Studio", 17, [new PlanPriceRequest("Monthly", 49m)])), default);
+
+        _db.Plans.Single(p => p.Id == planId).AllowMarketingCampaigns.Should().BeTrue();
+    }
+
     [Fact]
     public async Task Handle_AddsYearlyPriceToMonthlyOnlyPlan()
     {
@@ -304,9 +333,9 @@ public class UpdatePlanHandlerTests
         _db.ChangeTracker.Clear();
     }
 
-    private async Task<Guid> SeedPlan(string name, decimal price)
+    private async Task<Guid> SeedPlan(string name, decimal price, bool allowMarketingCampaigns = false)
     {
-        Plan plan = new() { Name = name };
+        Plan plan = new() { Name = name, AllowMarketingCampaigns = allowMarketingCampaigns };
         plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = price });
         _db.Plans.Add(plan);
         await _db.SaveChangesAsync();

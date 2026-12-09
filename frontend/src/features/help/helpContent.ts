@@ -2088,6 +2088,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "If a campaign is larger than what is left this month, it is not sent at all. No client gets it, and it is never half-sent. The page says \"This campaign would send N emails; your plan has M left this month.\" The campaign stays a draft: you can send it next month, or upgrade your plan and send it then.",
       "The count starts again on the 1st of each month, UTC. It counts the campaign emails that were sent, plus a campaign that is sending right now.",
       "A campaign is checked again just before it starts sending. If your plan no longer has enough left by then (for example your plan changed), the campaign shows \"Failed\" with the same message under it, and nothing was sent. To send it later, save it again as a new draft.",
+      "If sending stops halfway, sending again only reaches the clients who didn't get it.",
     ],
   },
   {
@@ -2370,7 +2371,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Enter the plan Name and how many months free yearly billing should give (used to suggest a yearly price).",
       "Turn on Monthly price and/or Yearly price, entering the price for each.",
-      "Toggle feature flags: Allow branding removal, API access & webhooks.",
+      "Toggle feature flags: Allow branding removal, API access & webhooks, Marketing campaigns.",
       "Set usage limits (Artists, Appointments/mo, SMS per month, Campaign emails per month, Storage) or check \"Unlimited\". SMS per month can be 0 (no texts; messages go by email). Campaign emails per month can be 0 (none).",
       "Click Save.",
     ],
@@ -2380,6 +2381,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Locations isn't enforced yet — multi-location isn't built.",
       "SMS per month never blocks anything: when a studio uses its allowance, messages go by email instead. Appointments/mo never refuses a client's booking request either; it stops only appointments the studio's staff create, and the owner is asked to upgrade.",
       "Campaign emails per month does refuse: a campaign larger than what the studio has left this month (UTC) is not sent at all, and the owner sees how many it would send and how many are left. It only applies to a plan that includes marketing campaigns.",
+      "Marketing campaigns lets studios on this plan send campaigns. The switch shows the plan's current setting and is saved with the rest of the form.",
       "A price that studios are subscribed to can't be changed or deleted until every subscriber on it has been billing-amount-snapshotted (this happens automatically as each one's subscription is created, checked out, or updated). Once snapshotted, the price can be changed — existing subscribers keep their own billed price (grandfathered), and only new sign-ups see the new amount.",
     ],
   },
