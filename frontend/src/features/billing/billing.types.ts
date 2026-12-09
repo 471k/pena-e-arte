@@ -267,6 +267,9 @@ export interface PlanUsageResponse {
   /** FU10: true while the studio has no plan yet (its trial). SMS is capped at the trial allowance
    *  (smsPerMonth.max); every other dimension is unlimited. Optional for an API from before FU10. */
   isTrial?:              boolean;
+  /** E9 gap 1: the stored bytes have reached the plan's storage limit (the same whole-byte check that refuses staff
+   *  uploads; storageGb is rounded for display). Clients can still upload booking photos. Optional for an older API. */
+  storageOverCap?:       boolean;
 }
 
 // Camelcase mirror of Pena_e_Arte.Contracts.Responses.CancellationQuoteResponse — what the
