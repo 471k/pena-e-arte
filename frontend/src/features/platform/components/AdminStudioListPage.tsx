@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import {
@@ -37,6 +37,7 @@ import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
 import { CASH_ACTIVATABLE, TRIAL_EXTENDABLE, knowSubscriptionStatus, type SubscriptionKnowledge } from "./subscriptionKnowledge";
+import { readSearchHandoff } from "@/features/search/quickSearchHandoff";
 
 // ── Status display config ──────────────────────────────────────────────────────
 
@@ -383,7 +384,18 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+/**
+ * The studio list. The quick search's "See all N studios" row lands here with the text it searched for (handed
+ * over in memory, see quickSearchHandoff, so the C08 rule below still holds): the list then starts with that
+ * text in its search box. Each handover mounts the list afresh, which also covers "See all" chosen while this
+ * page is already open.
+ */
 export function AdminStudioListPage() {
+  const handoff = readSearchHandoff("/platform/studios", useLocation().state);
+  return <AdminStudioList key={handoff?.ticket ?? "list"} initialSearch={handoff?.text ?? ""} />;
+}
+
+function AdminStudioList({ initialSearch }: { initialSearch: string }) {
   useDocumentMeta({ title: "Studios — Platform Admin", canonical: "/platform/studios" });
 
   // Status, plan, page and the focused studio live in the URL (D08), so Back, a reload or a shared link
@@ -396,7 +408,7 @@ export function AdminStudioListPage() {
   const [dimHighlight, setDimHighlight] = useState(false);
   const listRef       = useRef<HTMLDivElement>(null);
 
-  const [search, setSearchText] = useState("");
+  const [search, setSearchText] = useState(initialSearch);
 
   // A filter change returns to page 1 and replaces the history entry; a page change pushes one.
   function setFilterParam(key: "status" | "plan", value: string) {
