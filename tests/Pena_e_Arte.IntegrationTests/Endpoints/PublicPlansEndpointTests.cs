@@ -68,12 +68,14 @@ public class PublicPlansEndpointTests(DatabaseFixture fixture)
         plans.Should().OnlyContain(p => p.GetProperty("showCancelExportLine").ValueKind == JsonValueKind.True);
     }
 
-    // One paid plan on sale, so the catalogue is never empty whatever else the shared database holds.
+    // One plan on sale, so the catalogue is never empty whatever else the shared database holds. A tier priced 0 shows
+    // in every billing mode; with Billing:Provider = None a paid tier shows only if the code catalogue (PokPlanCatalog)
+    // has list prices for its plan id, which a random test plan never has (W9, 9 Dec 2026).
     private async Task<string> SeedPlanAsync()
     {
         string name = $"D29-{Guid.NewGuid():N}"[..16];
         Plan plan = new() { Name = name };
-        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 0m });
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         db.Plans.Add(plan);
