@@ -10,17 +10,18 @@ using Pena_e_Arte.Infrastructure.Services;
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// W9-COL step 3a against real MySQL: the rollout window. The model no longer maps the nine Stripe columns, but the
+/// W9-COL against real MySQL. Step 3a is the rollout window: the model no longer maps the nine Stripe columns, but the
 /// database still has them until step 3b drops them. The shared DatabaseFixture builds its schema from the model
-/// (EnsureCreated), so it never sees those columns: this test migrates its own database to 3a's migration instead,
-/// writes and reads every affected entity through EF, and shows why 3a must make
-/// <c>subscription_refunds.StripeInvoiceId</c> nullable (an INSERT that omits a NOT NULL column with no default is
-/// refused in strict mode).
+/// (EnsureCreated), so it never sees those columns: this test migrates its own database instead, writes and reads every
+/// affected entity through EF, and shows why 3a must make <c>subscription_refunds.StripeInvoiceId</c> nullable (an
+/// INSERT that omits a NOT NULL column with no default is refused in strict mode). Step 3b drops the columns and the two
+/// indexes; its Down re-creates them empty.
 /// </summary>
 public sealed class StripeColumnsOutOfModelMigrationTests : IAsyncLifetime
 {
     private const string PreviousMigration = "20261209044059_AddPokPeriodEndChargesAndLaunchOfferStepUps";
     private const string TargetMigration = "20261209130751_RemoveStripeColumnsFromModel";
+    private const string DropMigration = "20261209133910_DropStripeColumns";
 
     // Short prefix: Pomelo's migrations lock name must fit MySQL's 64-character limit.
     private readonly string _databaseName = $"sc_mig_{Guid.NewGuid():N}";
@@ -117,6 +118,58 @@ public sealed class StripeColumnsOutOfModelMigrationTests : IAsyncLifetime
                 .SingleAsync())
             .Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task After_3b_the_columns_and_indexes_are_gone_and_the_model_still_writes_and_reads()
+    {
+        await MigrateToAsync(DropMigration);
+        Seeded seeded = await SeedThroughEfAsync();
+
+        await using AppDbContext db = CreateContext();
+        (await db.SubscriptionRefunds.SingleAsync(r => r.Id == seeded.RefundId)).SubscriptionInvoicePaymentId
+            .Should().Be(seeded.PaymentId);
+        (await db.SubscriptionInvoicePayments.SingleAsync(p => p.Id == seeded.PaymentId)).PokChargeId
+            .Should().Be("charge-window-1");
+        (await StripeColumnCountAsync(db)).Should().Be(0);
+        (await StripeIndexesAsync(db)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Rolling_3b_back_re_creates_the_columns_empty_and_nullable_with_both_indexes()
+    {
+        await MigrateToAsync(DropMigration);
+        Seeded seeded = await SeedThroughEfAsync();
+
+        await MigrateToAsync(TargetMigration);
+
+        await using AppDbContext db = CreateContext();
+        (await StripeColumnCountAsync(db)).Should().Be(9);
+        (await db.Database
+                .SqlQueryRaw<int>(
+                    "SELECT COUNT(*) AS `Value` FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() " +
+                    "AND COLUMN_NAME IN ('StripeCustomerId', 'StripeSubscriptionId', 'RecurringDiscountPercent', 'StripePriceId', " +
+                    "'ReferrerRewardCouponId', 'StripeInvoiceId', 'StripePaymentIntentId', 'StripeRefundId') AND IS_NULLABLE = 'NO'")
+                .SingleAsync())
+            .Should().Be(0, "Down re-creates every column nullable");
+        (await StripeIndexesAsync(db)).Should().BeEquivalentTo(
+            ["ix_subscription_invoice_payments_stripe_invoice_id:0", "ix_subscriptions_stripe_id:1"],
+            "both indexes come back, the invoice one still unique (NON_UNIQUE = 0)");
+        (await db.Database
+                .SqlQueryRaw<int>(
+                    "SELECT (SELECT COUNT(*) FROM `subscription_refunds` WHERE `Id` = {0} AND `StripeInvoiceId` IS NULL AND `StripeRefundId` IS NULL) + " +
+                    "(SELECT COUNT(*) FROM `studios` WHERE `Id` = {1} AND `StripeCustomerId` IS NULL) AS `Value`",
+                    seeded.RefundId.ToString(), seeded.StudioId.ToString())
+                .SingleAsync())
+            .Should().Be(2, "the columns come back empty");
+    }
+
+    private static Task<List<string>> StripeIndexesAsync(AppDbContext db) =>
+        db.Database
+            .SqlQueryRaw<string>(
+                "SELECT DISTINCT CONCAT(INDEX_NAME, ':', NON_UNIQUE) AS `Value` FROM information_schema.STATISTICS " +
+                "WHERE TABLE_SCHEMA = DATABASE() AND INDEX_NAME IN " +
+                "('ix_subscriptions_stripe_id', 'ix_subscription_invoice_payments_stripe_invoice_id')")
+            .ToListAsync();
 
     private static Task<int> StripeColumnCountAsync(AppDbContext db) =>
         db.Database
