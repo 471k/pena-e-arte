@@ -35,15 +35,6 @@ export function trialDaysFrom(plans: ReadonlyArray<PublicPlanResponse>): number 
   return typeof days === "number" && Number.isInteger(days) && days > 0 ? days : TRIAL_DAYS;
 }
 
-/**
- * Whether a lapsed trial moves to the Free plan (LP2, 5 Dec): true only if a plan says `trialEndsOnFree: true`
- * (billing on POK). Absent or false reads as false, the safe default: today's Stripe facts (read-only grace period,
- * then a plan is needed). The server sets it from the billing provider, so the page flips at W1 step 4 by itself.
- */
-export function trialEndsOnFreeFrom(plans: ReadonlyArray<PublicPlanResponse>): boolean {
-  return plans.some((p) => p.trialEndsOnFree === true);
-}
-
 /** The Free plan: every price is 0 (and it has at least one). */
 export function isFreePlan(plan: PublicPlanResponse): boolean {
   return plan.prices.length > 0 && plan.prices.every((p) => p.price === 0);

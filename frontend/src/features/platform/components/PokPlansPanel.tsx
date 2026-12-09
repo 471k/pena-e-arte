@@ -55,7 +55,7 @@ export function PokPlansPanel() {
           <p className="text-xs text-muted-foreground max-w-prose">
             The card plans studios buy through POK, on the POK business this environment uses. Card checkout uses
             them when billing runs on POK
-            {data ? <> (now: <strong>{data.billingProvider === "Pok" ? "POK" : "Stripe"}</strong>)</> : null}.
+            {data ? <> (now: <strong>{data.billingProvider === "Pok" ? "POK" : "none: paid plans can't be bought here"}</strong>)</> : null}.
           </p>
         </div>
       </div>

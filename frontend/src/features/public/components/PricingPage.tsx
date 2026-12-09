@@ -20,7 +20,6 @@ import {
   liveOfferSummary,
   maxYearlySavingPercent,
   trialDaysFrom,
-  trialEndsOnFreeFrom,
   type BillingPeriod,
 } from "./pricing/pricingPlans";
 import {
@@ -32,6 +31,7 @@ import {
   smallPrintTrial,
   SMALL_PRINT_VAT,
   TRIAL_ENDS_TRIGGER,
+  TRIAL_PRICE_LINE,
   TRIAL_INCLUDES_TRIGGER,
   appointmentsLine,
   artistsLine,
@@ -39,7 +39,6 @@ import {
   offerAfterEnd,
   offerCountdown,
   offerStrip,
-  trialPriceLine,
 } from "../pricingCopy";
 
 // The pricing page (LP2, 2026-12-04): a Monthly / Annual switch, the free-trial card on top with the Free plan
@@ -57,9 +56,6 @@ export function PricingPage() {
   const free = (plans ?? []).find(isFreePlan);
   // W2: the trial length comes from the catalogue; 14 (TRIAL_DAYS) until plans arrive or if the API sends none.
   const trialDays = trialDaysFrom(plans ?? []);
-  // LP2 (5 Dec): the trial's outcome follows the server's billing provider (POK: Free; Stripe: read-only grace
-  // period). Absent reads as Stripe. Flips at W1 step 4 with no release.
-  const endsOnFree = trialEndsOnFreeFrom(plans ?? []);
   const saving = maxYearlySavingPercent(paid);
   // One clock for the whole page (phase 5): it ticks each minute while any offer's end is ahead, so the countdown
   // moves and, at the end, the strip, the struck prices and the badges drop together without a reload.
@@ -116,13 +112,13 @@ export function PricingPage() {
           <div className="mt-6">
             <TrialCard
               days={trialDays}
-              priceLine={trialPriceLine(endsOnFree)}
+              priceLine={TRIAL_PRICE_LINE}
               offer={offer && lastDay ? offerStrip(offer.percentOff, lastDay, offer.uniform) : null}
               offerCountdown={timeLeft !== null ? offerCountdown(timeLeft) : null}
               actions={
                 <>
                   <TrialIncludesDialog days={trialDays} trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_INCLUDES_TRIGGER}</button>} />
-                  <TrialEndsDialog days={trialDays} endsOnFree={endsOnFree} trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_ENDS_TRIGGER}</button>} />
+                  <TrialEndsDialog days={trialDays} trigger={<button type="button" className={TEXT_BUTTON}>{TRIAL_ENDS_TRIGGER}</button>} />
                 </>
               }
             />
@@ -155,7 +151,6 @@ export function PricingPage() {
             <p>
               <TrialEndsDialog
                 days={trialDays}
-                endsOnFree={endsOnFree}
                 trigger={
                   <button type="button" className="rounded-sm text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                     {TRIAL_ENDS_TRIGGER}

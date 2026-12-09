@@ -99,7 +99,7 @@ const PLANS: PlanResponse[] = [
     prioritySupport:          false,
     allowMarketingCampaigns: false,
     prices: [
-      { id: "price-1-m", interval: "Monthly", price: 29, stripePriceId: null, isActive: true },
+      { id: "price-1-m", interval: "Monthly", price: 29, isActive: true },
     ],
   },
 ];
@@ -698,7 +698,7 @@ describe("AdminStudioDetailPage", () => {
             id: "sub-new", studioId: "s1", planId: "plan-1", billingInterval: "Monthly", pendingPlanId: null,
             pendingBillingInterval: null, status: "Active", trialExpiresAt: null,
             currentPeriodEnd: "2026-12-19T00:00:00Z", gracePeriodEnd: "2026-12-26T00:00:00Z",
-            stripeSubscriptionId: null, cancelAtPeriodEnd: false, billingProvider: "Stripe", pokCurrency: null, pokSubscriptionState: null,
+            cancelAtPeriodEnd: false, billingProvider: "Pok", pokCurrency: null, pokSubscriptionState: null,
           })),
       );
       const user = userEvent.setup();
