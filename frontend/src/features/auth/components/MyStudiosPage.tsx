@@ -3,7 +3,7 @@ import {
   Building2, CheckCircle2, ExternalLink, Bell, LogOut,
   Loader2, MoreVertical, Plus,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
@@ -203,7 +203,21 @@ export function MyStudiosPage() {
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const [leaveTarget, setLeaveTarget] = useState<MyStudioResponse | null>(null);
   const [isLeaving, setIsLeaving]     = useState(false);
-  const [notifTarget, setNotifTarget] = useState<MyStudioResponse | null>(null);
+
+  // The open notification sheet lives in the URL (?notifications=<studioId>), so the link in a reminder email opens
+  // it straight away, also after a signed-out client signs in (the sign-in page brings them back to this URL).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const notifStudioId = searchParams.get("notifications");
+  const notifTarget   = studios?.find((s) => s.studioId === notifStudioId) ?? null;
+
+  function setNotifTarget(studio: MyStudioResponse | null) {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (studio) next.set("notifications", studio.studioId);
+      else next.delete("notifications");
+      return next;
+    }, { replace: true });
+  }
 
   async function handleSwitch(studioId: string) {
     setSwitchingId(studioId);

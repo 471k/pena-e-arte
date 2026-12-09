@@ -20,12 +20,20 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
 {
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
+    private readonly IAppSettings _appSettings = AppSettingsAt("https://app.example.test");
+
+    private static IAppSettings AppSettingsAt(string baseUrl)
+    {
+        IAppSettings settings = Substitute.For<IAppSettings>();
+        settings.BaseUrl.Returns(baseUrl);
+        return settings;
+    }
 
     private ManualReminderJob CreateSut(AppDbContext db) =>
-        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), NullLogger<ManualReminderJob>.Instance);
+        new(_notifications, db, _realtime, new UnlimitedSmsAllowance(), _appSettings, NullLogger<ManualReminderJob>.Instance);
 
     private ManualReminderJob CreateSutWithRealAllowance(AppDbContext db) =>
-        new(_notifications, db, _realtime, RealAllowance(db), NullLogger<ManualReminderJob>.Instance);
+        new(_notifications, db, _realtime, RealAllowance(db), _appSettings, NullLogger<ManualReminderJob>.Instance);
 
     // W3: the studio's plan (SMS allowance) and the SMS it has already sent this month.
     private async Task SeedSmsPlan(Guid studioId, int? maxSms, int smsSentThisMonth, bool addStudio)
@@ -127,13 +135,166 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
         (await verify.NotificationLogs.CountAsync()).Should().Be(50, "nothing new was logged");
     }
 
+    // ── OPT1: the client's manual reminder email preference ────────────────────────────────────────────────
+
+    private async Task SeedPreference(Guid userId, Guid studioId, NotificationType type, bool enabled)
+    {
+        await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
+        ctx.ClientNotificationPreferences.Add(new ClientNotificationPreference
+        {
+            UserId = userId,
+            StudioId = studioId,
+            Type = type,
+            Channel = NotificationChannel.Email,
+            IsEnabled = enabled,
+        });
+        await ctx.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task SendAsync_ManualEmailOff_UnderTheSmsAllowance_SmsGoesExactlyAsToday_Sent()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid(), clientUserId: userId);
+        await SeedPreference(userId, studioId, NotificationType.ManualReminder, enabled: false);
+        await SeedSmsPlan(studioId, maxSms: 50, smsSentThisMonth: 49, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.Received(1).SendSmsAsync(
+            "+351900000000", Arg.Is<string>(b => b.Contains("Reply STOP")), Arg.Any<CancellationToken>());
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        ManualReminder reminder = await verify.ManualReminders.SingleAsync(m => m.Id == reminderId);
+        reminder.Status.Should().Be(ManualReminderStatus.Sent);
+        reminder.FailureReason.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SendAsync_ManualEmailOff_SmsAllowanceUsed_NoEmailInstead_MarksNotSentClientEmailOptOut()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid(), clientUserId: userId);
+        await SeedPreference(userId, studioId, NotificationType.ManualReminder, enabled: false);
+        await SeedSmsPlan(studioId, maxSms: 0, smsSentThisMonth: 0, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.DidNotReceiveWithAnyArgs().SendSmsAsync(default!, default!, default);
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        ManualReminder reminder = await verify.ManualReminders.SingleAsync(m => m.Id == reminderId);
+        reminder.Status.Should().Be(ManualReminderStatus.Failed);
+        reminder.FailureReason.Should().Be(ManualReminderFailureReason.ClientEmailOptOut);
+        reminder.SentAt.Should().NotBeNull();
+        (await verify.NotificationLogs.CountAsync()).Should().Be(0, "nothing was sent");
+        await _realtime.DidNotReceiveWithAnyArgs().NotifyStudioAsync(default, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task SendAsync_BothEmailsOff_SmsAllowanceUsed_MarksNotSentClientEmailOptOut()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid(), clientUserId: userId);
+        await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: false);
+        await SeedPreference(userId, studioId, NotificationType.ManualReminder, enabled: false);
+        await SeedSmsPlan(studioId, maxSms: 0, smsSentThisMonth: 0, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.ManualReminders.SingleAsync(m => m.Id == reminderId)).FailureReason
+            .Should().Be(ManualReminderFailureReason.ClientEmailOptOut);
+    }
+
+    [Fact]
+    public async Task SendAsync_OnlyAutomaticEmailOff_SmsAllowanceUsed_ManualEmailStillGoes_Sent()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid(), clientUserId: userId);
+        await SeedPreference(userId, studioId, NotificationType.AppointmentReminder, enabled: false);
+        await SeedSmsPlan(studioId, maxSms: 0, smsSentThisMonth: 0, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), "Reminder from Test Studio (SMS allowance used)", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.ManualReminders.SingleAsync(m => m.Id == reminderId)).Status.Should().Be(ManualReminderStatus.Sent);
+    }
+
+    [Fact]
+    public async Task SendAsync_ManualEmailStoredOn_SmsAllowanceUsed_EmailGoes_WithTheSettingsLink()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid(), clientUserId: userId);
+        await SeedPreference(userId, studioId, NotificationType.ManualReminder, enabled: true);
+        await SeedSmsPlan(studioId, maxSms: 0, smsSentThisMonth: 0, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Is<string>(b => b.Contains($"href=\"https://app.example.test/my-studios?notifications={studioId}\"")),
+            Arg.Any<CancellationToken>());
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        ManualReminder reminder = await verify.ManualReminders.SingleAsync(m => m.Id == reminderId);
+        reminder.Status.Should().Be(ManualReminderStatus.Sent);
+        reminder.FailureReason.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SendAsync_ClientWithNoAccount_SmsAllowanceUsed_EmailGoes_WithoutTheSettingsLink()
+    {
+        Guid studioId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid());
+        await SeedSmsPlan(studioId, maxSms: 0, smsSentThisMonth: 0, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Is<string>(b => !b.Contains("my-studios")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendAsync_ManualEmailOffAtAnotherStudio_SmsAllowanceUsed_EmailStillGoesHere()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        (Guid reminderId, _) = await SeedReminder(studioId, clientId: Guid.NewGuid(), clientUserId: userId);
+        await SeedPreference(userId, Guid.NewGuid(), NotificationType.ManualReminder, enabled: false);
+        await SeedSmsPlan(studioId, maxSms: 0, smsSentThisMonth: 0, addStudio: true);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSutWithRealAllowance(db).SendAsync(reminderId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
     private async Task<(Guid ReminderId, Guid StudioId)> SeedReminder(
         Guid studioId,
         Action<ManualReminder>? configure = null,
         Guid? appointmentId = null,
         Guid? clientId = null,
         bool clientOptedOut = false,
-        AppointmentStatus? appointmentStatus = null)
+        AppointmentStatus? appointmentStatus = null,
+        Guid? clientUserId = null)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(Guid.Empty);
 
@@ -184,7 +345,8 @@ public class ManualReminderJobTests(DatabaseFixture fixture)
                 LastName = "Silva",
                 Email = $"{Guid.NewGuid()}@c.com",
                 Phone = "+351910000001",
-                SmsOptOut = clientOptedOut
+                SmsOptOut = clientOptedOut,
+                UserId = clientUserId,
             };
             ctx.Clients.Add(client);
             await ctx.SaveChangesAsync();

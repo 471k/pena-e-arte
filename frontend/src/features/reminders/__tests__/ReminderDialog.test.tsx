@@ -355,6 +355,18 @@ describe("ReminderDialog", () => {
     expect(screen.getByText("Couldn't send: this month's SMS allowance is used up, and there's no email address to send it to instead.")).toBeInTheDocument();
   });
 
+  it("says a reminder was not sent because the client turned off reminder emails (OPT1)", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/reminders", () =>
+        HttpResponse.json([{ ...FAILED_OPT_OUT, failureReason: "ClientEmailOptOut" }])),
+    );
+    renderDialog({ appointmentId: "appt-001" });
+
+    expect(await screen.findByText("Failed")).toBeInTheDocument();
+    expect(screen.getByText("Not sent: the client turned off reminder emails")).toBeInTheDocument();
+    expect(screen.queryByText("Sent")).not.toBeInTheDocument();
+  });
+
   it("shows the same neutral K6 label on a failed quick reminder to a typed-in contact", async () => {
     server.use(
       http.get("http://localhost/api/v1/reminders", () =>

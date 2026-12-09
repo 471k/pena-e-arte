@@ -18,6 +18,7 @@ public class AppointmentReminderJob(
     AppDbContext db,
     IRealtimeNotifier realtime,
     ISmsAllowance smsAllowance,
+    IAppSettings appSettings,
     ILogger<AppointmentReminderJob> logger)
 {
     public async Task SendReminderAsync(Guid appointmentId, string type, CancellationToken ct = default)
@@ -50,14 +51,30 @@ public class AppointmentReminderJob(
 
         string timeLabel = type == "48h" ? "48 hours" : "24 hours";
         string subject = $"Appointment Reminder — {localDate.ToString("ddd, dd MMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}";
-        string emailBody = BuildEmailBody(appointment, localDate, timeLabel);
+        string emailBody = BuildEmailBody(appointment, localDate, timeLabel, appSettings.BaseUrl);
 
-        bool emailSuccess = await TrySendEmailAsync(appointment, subject, emailBody, ct);
-        NotificationLog emailLog = BuildLog(appointment, NotificationChannel.Email, subject, emailBody, emailSuccess);
-        db.NotificationLogs.Add(emailLog);
+        List<NotificationLog> logs = [];
 
-        List<NotificationLog> logs = [emailLog];
+        // OPT1: the client may have turned this studio's automatic reminder emails off. The SMS below is not a
+        // preference and follows exactly the same rules either way.
+        bool emailOn = await ClientReminderEmails.IsOnAsync(
+            db, appointment.Client.UserId, appointment.StudioId, NotificationType.AppointmentReminder, ct);
+        if (emailOn)
+        {
+            bool emailSuccess = await TrySendEmailAsync(appointment, subject, emailBody, ct);
+            NotificationLog emailLog = BuildLog(appointment, NotificationChannel.Email, subject, emailBody, emailSuccess);
+            db.NotificationLogs.Add(emailLog);
+            logs.Add(emailLog);
+        }
+        else
+        {
+            logger.LogInformation(
+                "AppointmentReminderJob {AppointmentId}: reminder email not sent, the client turned reminder emails off for studio {StudioId}",
+                appointment.Id, appointment.StudioId);
+        }
 
+        // AlreadyEmailed stays true when the email was skipped above: over the SMS allowance the text is then
+        // skipped as before, and no email goes in place of it either, since the client turned reminder emails off.
         if (appointment.Client.Phone is not null
             && await smsAllowance.CheckOrFallBackAsync(new SmsFallback(
                 appointment.StudioId, "AppointmentReminder", AlreadyEmailed: true, appointment.Client.Email, subject, emailBody,
@@ -136,7 +153,7 @@ public class AppointmentReminderJob(
             Kind = NotificationKinds.Reminder,
         };
 
-    private static string BuildEmailBody(Appointment appointment, DateTime localDate, string timeLabel) =>
+    private static string BuildEmailBody(Appointment appointment, DateTime localDate, string timeLabel, string baseUrl) =>
         $"""
         <!DOCTYPE html>
         <html>
@@ -148,6 +165,7 @@ public class AppointmentReminderJob(
           <p>Duration: {appointment.DurationMinutes} minutes</p>
           <p>If you need to reschedule, please contact us as soon as possible.</p>
           <hr/>
+          {ClientReminderEmails.FooterHtml(baseUrl, appointment.StudioId, appointment.Client.UserId is not null)}
           <p style="font-size:0.85em;color:#666">TattooOS — Your Tattoo Studio</p>
         </body>
         </html>
