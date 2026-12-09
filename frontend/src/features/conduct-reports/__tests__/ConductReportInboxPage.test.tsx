@@ -134,6 +134,52 @@ describe("ConductReportInboxPage", () => {
   });
 });
 
+describe("A11Y3: the reporter's attachments", () => {
+  const SHOT_1 = "https://cdn.example.com/conduct-reports/shot-1.png";
+  const SHOT_2 = "https://cdn.example.com/conduct-reports/shot-2.jpg";
+
+  it("an opened report shows each attachment as a thumbnail that opens the full image", async () => {
+    server.use(http.get("http://localhost/api/v1/platform/conduct-reports", () =>
+      HttpResponse.json([{ ...STANDARD_REPORT, attachmentUrls: [SHOT_1, SHOT_2] }])));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /poor service quality/i, expanded: false }));
+
+    const list = screen.getByRole("list", { name: "Attachments" });
+    const images = within(list).getAllByRole("img");
+    expect(images).toHaveLength(2);
+    expect(images[0]).toHaveAttribute("src", SHOT_1);
+    expect(images[0]).toHaveAccessibleName("Report attachment 1 of 2");
+    expect(images[1]).toHaveAttribute("src", SHOT_2);
+    const links = within(list).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([SHOT_1, SHOT_2]);
+    for (const link of links) {
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noreferrer");
+    }
+  });
+
+  it("a report with no attachments shows no attachment list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /poor service quality/i, expanded: false }));
+
+    expect(screen.getByText("The line work was sloppy.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Attachments" })).not.toBeInTheDocument();
+  });
+
+  it("the attachments stay hidden until the report is opened", async () => {
+    server.use(http.get("http://localhost/api/v1/platform/conduct-reports", () =>
+      HttpResponse.json([{ ...STANDARD_REPORT, attachmentUrls: [SHOT_1] }])));
+    renderPage();
+
+    await screen.findByRole("button", { name: /poor service quality/i, expanded: false });
+    expect(screen.queryByRole("list", { name: "Attachments" })).not.toBeInTheDocument();
+  });
+});
+
 describe("D04: receipts and the server's reason", () => {
   it("a status change leaves a page-level receipt linking the audit log", async () => {
     const user = userEvent.setup();
