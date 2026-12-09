@@ -441,7 +441,7 @@ export function RegisterStudioPage() {
 
           <Card>
             <CardHeader className="p-[24px]">
-              <CardTitle>
+              <CardTitle as="h1">
                 {mode === "studio" ? "Register your studio" : "Register as an independent artist"}
               </CardTitle>
               <CardDescription>

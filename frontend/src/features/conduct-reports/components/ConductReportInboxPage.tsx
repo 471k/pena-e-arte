@@ -12,7 +12,7 @@ import {
 import { REPORT_STATUS, REPORT_CATEGORY, REPORT_CATEGORY_LABEL } from "../conductReports.types";
 import type { ConductReportResponse, ReportStatus } from "../conductReports.types";
 import { STATUS_BADGE, fmt } from "./conductReportFormat";
-import { ReportsList } from "./conductReportShared";
+import { ReportAttachments, ReportsList } from "./conductReportShared";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { ActionReceiptArea } from "@/features/platform/components/ActionReceipt";
 import { AUDIT_ACTIONS, makeReceipt, useReportReceipt } from "@/features/platform/components/receipts";
@@ -69,6 +69,8 @@ function ReportCard({ report }: { report: ConductReportResponse }) {
         {expanded && (
           <div className="pt-2 space-y-3 border-t">
             <p className="text-sm text-muted-foreground whitespace-pre-wrap">{report.reason}</p>
+            {/* `?? []`: a response from before the field existed must not break the card. */}
+            <ReportAttachments urls={report.attachmentUrls ?? []} />
 
             {/* Status controls are always enabled for the admin, regardless of severity. */}
             <div className="flex gap-1.5 flex-wrap">

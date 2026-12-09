@@ -2714,6 +2714,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Open Conduct Reports from the platform nav.",
       "Filter by status and/or category.",
       "Click a report card to expand it and read the full description, including the reporter's identity.",
+      "Attachments the reporter added show under the report. Click one to open the full image in a new tab.",
       "Click a status button to mark it Open, Reviewing, Resolved, or Dismissed — admin status controls are never locked, unlike an owner's on a High-severity report.",
       "Changing a report's status leaves a green receipt at the top of the list, with a link to its entry in the audit log. If it fails, the message gives the server's reason.",
     ],

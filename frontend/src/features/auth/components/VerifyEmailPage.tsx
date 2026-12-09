@@ -69,13 +69,13 @@ export function VerifyEmailPage() {
         {status === "loading" && (
           <>
             <Loader2 className="h-10 w-10 animate-spin mx-auto text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Verifying your email…</p>
+            <h1 className="text-sm text-muted-foreground">Verifying your email…</h1>
           </>
         )}
         {status === "success" && (
           <>
             <CheckCircle2 aria-hidden="true" className="h-10 w-10 mx-auto text-emerald-500" />
-            <p className="font-semibold">Email confirmed!</p>
+            <h1 className="font-semibold">Email confirmed!</h1>
             <p className="text-sm text-muted-foreground">You can now sign in.</p>
             <Button onClick={() => navigate("/login")} className="w-full">Sign in</Button>
           </>
@@ -83,7 +83,7 @@ export function VerifyEmailPage() {
         {status === "error" && (
           <>
             <XCircle className="h-10 w-10 mx-auto text-destructive" />
-            <p className="font-semibold">Verification failed</p>
+            <h1 className="font-semibold">Verification failed</h1>
             <p className="text-sm text-muted-foreground">
               The link may have expired. Request a new one from your account settings.
             </p>
