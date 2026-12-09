@@ -14,8 +14,8 @@ const WINDOW_MS = 2000;
  * same question the dropdown does, "is this exact row in my list?", with a tiny time-windowed request,
  * and only then counts it.
  *
- * It reads only the row's id and time, which is all a client's connection is sent (see
- * NotificationPushSignal).
+ * It reads only the row's id and time, which is all an artist's or a client's connection is sent
+ * (see NotificationPushSignal).
  *
  * Falls back to counting when the payload carries no id/time or the check fails: a missed
  * notification is worse than a stray badge.

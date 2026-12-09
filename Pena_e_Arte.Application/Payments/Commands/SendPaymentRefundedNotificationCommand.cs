@@ -114,9 +114,7 @@ public class SendPaymentRefundedNotificationHandler(
                 studio.Id, "PaymentRefunded", AlreadyEmailed: emailEnabled, payment.Client.Email, emailSubject, emailBody,
                 payment.ClientId, NotificationRecipientType.Client, payment.AppointmentId), ct))
         {
-            string smsBody =
-                $"Hi {payment.Client.FirstName}, a refund of {amountFormatted} " +
-                $"has been processed. Allow 3-5 business days for it to appear.";
+            string smsBody = SmsTemplates.PaymentRefunded(payment.Client.FirstName, amountFormatted);
 
             bool smsSuccess = true;
             try

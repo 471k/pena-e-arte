@@ -63,7 +63,7 @@ public class AppointmentReminderJob(
                 appointment.StudioId, "AppointmentReminder", AlreadyEmailed: true, appointment.Client.Email, subject, emailBody,
                 appointment.ClientId, NotificationRecipientType.Client, appointment.Id), ct))
         {
-            string smsBody = $"Reminder: Your tattoo session is in {timeLabel} — {localDate.ToString("ddd dd MMM 'at' HH:mm", CultureInfo.InvariantCulture)}. Reply STOP to opt out.";
+            string smsBody = SmsTemplates.AppointmentReminder(timeLabel, localDate);
             bool smsSuccess = await TrySendSmsAsync(appointment, smsBody, ct);
             NotificationLog smsLog = BuildLog(appointment, NotificationChannel.Sms, null, smsBody, smsSuccess);
             db.NotificationLogs.Add(smsLog);

@@ -244,6 +244,8 @@ public static class InfrastructureServiceExtensions
         services.AddLaunchOffer(configuration);
         // W1 S4d: the first-month refund, off unless Billing:FirstMonthRefund:Enabled (after Terms L12, Phi's go).
         services.AddFirstMonthRefund(configuration);
+        // D29 step 1: switches for the public pricing page, all off unless the Pricing section sets them.
+        services.AddPricingPage(configuration);
         services.AddScoped<IStripeBillingService, StripeBillingService>();
         services.AddScoped<IStripeDiscountService, StripeDiscountService>();
         services.AddScoped<IReferralRewardService, ReferralRewardService>();
@@ -257,6 +259,7 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ISubscriptionAccessService, SubscriptionAccessService>();
         services.AddScoped<IPlanLimitService, PlanLimitService>();
         services.AddScoped<Pena_e_Arte.Application.Notifications.ISmsAllowance, SmsAllowance>();
+        services.AddScoped<Pena_e_Arte.Application.Campaigns.ICampaignEmailAllowance, CampaignEmailAllowance>();
         services.AddScoped<Pena_e_Arte.Application.Appointments.IBookingCapNotifier, BookingCapNotifier>();
         services.AddScoped<IManualReminderQuotaService, ManualReminderQuotaService>();
         services.AddSingleton<IEmailRenderer, EmailRenderer>();
