@@ -38,7 +38,7 @@ Pena_e_Arte.Infrastructure/
 │   ├── Configurations/     IEntityTypeConfiguration per entity
 │   └── Migrations/
 ├── Services/
-│   ├── Stripe*/            Stripe Billing + aggregator card payment (no Connect)
+│   ├── Pok/                POK: client card deposits and platform subscriptions (Stripe billing removed in W9)
 │   ├── MailKit/            email templates
 │   └── *.cs                Twilio, R2, Hangfire, Identity, etc.
 ├── Hubs/                   SignalR hubs

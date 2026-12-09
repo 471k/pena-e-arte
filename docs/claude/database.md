@@ -105,7 +105,7 @@ public class Studio  // NOT a TenantEntity — admin-owned
     public bool     IsPublished      { get; set; }  // gates studio-directory listing only — see architecture.md
     public DateTime? ClosedAt        { get; set; }  // set when its owner accepted a StudioJoinInvite to join elsewhere
     public DateTime TrialExpiresAt   { get; set; }  // CreatedAt + 14 days
-    public string?  StripeCustomerId { get; set; }  // Stripe Billing (SaaS subscription)
+    public string?  StripeCustomerId { get; set; }  // unused since W9 (Stripe billing removed, 9 Dec 2026); column kept
     public DateTime CreatedAt        { get; init; } = DateTime.UtcNow;
 }
 ```
