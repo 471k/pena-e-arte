@@ -779,8 +779,8 @@ describe("PricingPage: the cancel-and-export line follows the server setting (D2
 
   const LINE = "No contract. Cancel in the app any time. Export your clients, appointments and payments.";
   const LINK = /Export your clients, appointments and payments/;
-  const ON_PLANS: PublicPlanResponse[] = POK_PLANS.map((p) => ({ ...p, showCancelExportLine: true }));
-  const OFF_PLANS: PublicPlanResponse[] = POK_PLANS.map((p) => ({ ...p, showCancelExportLine: false }));
+  const ON_PLANS: PublicPlanResponse[] = ALL_PLANS.map((p) => ({ ...p, showCancelExportLine: true }));
+  const OFF_PLANS: PublicPlanResponse[] = ALL_PLANS.map((p) => ({ ...p, showCancelExportLine: false }));
   const line = () => screen.queryByTestId("pricing-cancel-export-line");
 
   it("setting off (false on every plan): the line is absent", () => {
