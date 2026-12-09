@@ -58,18 +58,6 @@ public class CreatePlanHandlerTests
         result.Id.Should().NotBeEmpty();
     }
 
-    // W9: a plan price has no Stripe link any more. The request no longer carries a Stripe price id (an old admin tab
-    // that still sends one is ignored by the JSON reader), and a new row never gets one.
-    [Fact]
-    public async Task Handle_NewPrices_NeverCarryAStripePriceId()
-    {
-        PlanResponse result = await CreateSut().Handle(
-            new CreatePlanCommand(new CreatePlanRequest(
-                "Pro", 17, [new PlanPriceRequest("Monthly", 49m), new PlanPriceRequest("Yearly", 490m)])), default);
-
-        _db.PlanPrices.Where(p => p.PlanId == result.Id).Should().OnlyContain(p => p.StripePriceId == null);
-    }
-
     [Fact]
     public async Task Handle_InvalidBillingInterval_ThrowsException()
     {

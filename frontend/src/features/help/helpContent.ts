@@ -565,7 +565,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client, Artist, Owner, Admin],
     title: "See and sign out your devices",
     route: "/account/devices",
-    keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security"],
+    keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security", "new sign-in email", "sign-in alert"],
     summary: "See every browser and device signed in to your account, and sign out the ones you don't want.",
     steps: [
       "Open the user menu (your name, top right) and choose \"Signed-in devices\".",
@@ -577,6 +577,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A device you sign out can keep working for up to 15 minutes, then it has to sign in again.",
       "If you see a device you don't recognise, sign it out and change your password.",
       "The list shows the device and its last activity. It doesn't show an address or a place.",
+      "Studio owners and platform admins get an email, \"New sign-in to your TattooOS account\", when their account is signed in to on a browser and system it hasn't used before. It shows the time (Tirana time) and the browser and system, with a link to this page. There's no email for your very first sign-in or when the app keeps you signed in. If it wasn't you, sign that device out here, then change your password. You can't turn this email off.",
     ],
     relatedArticleIds: ["client-change-password"],
   },
@@ -2819,6 +2820,13 @@ export const FAQ_ITEMS: FaqItem[] = [
     roles: [Client, Artist, Owner, Admin],
     question: "Where can I see which devices are signed in to my account?",
     answer: "Open the user menu and choose \"Signed-in devices\". It lists each browser and device with when it was last active, and marks the one you're using. Sign out a single device, or \"Sign out of all other devices\" to keep only this one. Use it when you signed in on a shared or borrowed computer, lost a phone, or see a device you don't recognise (then change your password too). A device you sign out can keep working for up to 15 minutes.",
+    relatedArticleIds: ["client-signed-in-devices", "client-change-password"],
+  },
+  {
+    id: "faq-new-sign-in-email",
+    roles: [Owner, Admin],
+    question: "I got a \"New sign-in to your TattooOS account\" email. What do I do?",
+    answer: "We send it to studio owners and platform admins when their account is signed in to on a browser and system it hasn't used before. It shows when it happened (Tirana time) and the browser and system, for example \"Chrome on Windows\". It doesn't show a place. If it was you, you don't need to do anything. If it wasn't you, open \"Signed-in devices\" from the email's button or the user menu, sign that device out, then change your password. A new browser on the same computer, or an updated phone, can count as a new device too.",
     relatedArticleIds: ["client-signed-in-devices", "client-change-password"],
   },
   {

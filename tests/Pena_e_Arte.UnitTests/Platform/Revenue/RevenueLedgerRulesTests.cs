@@ -183,7 +183,7 @@ public class RevenueLedgerRulesTests
         DateTime now = DateTime.UtcNow;
         DateTime signedUp = now.AddMonths(-5);
 
-        static Subscription Sub(SubscriptionStatus status, BillingInterval interval, decimal billed, decimal? discount = null) => new()
+        static Subscription Sub(SubscriptionStatus status, BillingInterval interval, decimal billed) => new()
         {
             StudioId = Guid.NewGuid(),
             PlanId = Guid.NewGuid(),
@@ -192,14 +192,14 @@ public class RevenueLedgerRulesTests
             BilledUnitAmount = billed,
             BilledQuantity = 1,
             BilledCurrency = "eur",
-            RecurringDiscountPercent = discount,
             CreatedAt = DateTime.UtcNow.AddMonths(-5),
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
         };
 
         Subscription activeMonthly = Sub(SubscriptionStatus.Active, BillingInterval.Monthly, 59m);
         Subscription activeYearly = Sub(SubscriptionStatus.Active, BillingInterval.Yearly, 590m);       // 49.1666...
-        Subscription activeDiscounted = Sub(SubscriptionStatus.Active, BillingInterval.Monthly, 79m, discount: 33m);
+        // W9-COL: was a 33% recurring discount on 79 (the discount is out of the model); the same odd-cents amount.
+        Subscription activeOddCents = Sub(SubscriptionStatus.Active, BillingInterval.Monthly, 52.93m);
         Subscription pastDue = Sub(SubscriptionStatus.PastDue, BillingInterval.Monthly, 79m);
         Subscription suspended = Sub(SubscriptionStatus.Active, BillingInterval.Monthly, 29m);
         Subscription cancelled = Sub(SubscriptionStatus.Cancelled, BillingInterval.Monthly, 49m);
@@ -209,7 +209,7 @@ public class RevenueLedgerRulesTests
         [
             new(activeMonthly, signedUp, null, true, null),
             new(activeYearly, signedUp, null, true, null),
-            new(activeDiscounted, signedUp, null, true, null),
+            new(activeOddCents, signedUp, null, true, null),
             new(pastDue, signedUp, null, true, null),
             new(suspended, signedUp, null, false, now.AddDays(-9)),
             new(cancelled, signedUp, now.AddDays(-20), true, null),
@@ -234,7 +234,7 @@ public class RevenueLedgerRulesTests
         [
             Row(activeMonthly, RevenueEventType.New, 0m, MrrRules.MonthlyEquivalent(activeMonthly), 100),
             Row(activeYearly, RevenueEventType.New, 0m, MrrRules.MonthlyEquivalent(activeYearly), 90),
-            Row(activeDiscounted, RevenueEventType.New, 0m, MrrRules.MonthlyEquivalent(activeDiscounted), 80),
+            Row(activeOddCents, RevenueEventType.New, 0m, MrrRules.MonthlyEquivalent(activeOddCents), 80),
             Row(pastDue, RevenueEventType.New, 0m, MrrRules.MonthlyEquivalent(pastDue), 70),
             Row(pastDue, RevenueEventType.PastDue, MrrRules.MonthlyEquivalent(pastDue), MrrRules.MonthlyEquivalent(pastDue), 5),
             Row(suspended, RevenueEventType.New, 0m, MrrRules.MonthlyEquivalent(suspended), 60),

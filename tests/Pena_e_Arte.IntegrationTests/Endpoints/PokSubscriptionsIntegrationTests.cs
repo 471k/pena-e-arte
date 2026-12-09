@@ -257,22 +257,20 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
         passed.Should().BeTrue("a studio on Free is not blocked");
     }
 
-    // D16 (rulings §2): what TenantMiddleware reads. Billed on the stored POK plan row keeps access while past due, even
-    // with a Stripe id left over in an old database (history; nothing reads it since W9). A row billed at a different
-    // price (a cash plan) that only opened a POK checkout keeps the 402.
+    // D16 (rulings §2): what TenantMiddleware reads. Billed on the stored POK plan row keeps access while past due. A
+    // row billed at a different price (a cash plan) that only opened a POK checkout keeps the 402. (W9-COL: the Stripe
+    // subscription id these cases also carried is out of the model.)
     [Theory]
-    [InlineData(null, 0, true)]
-    [InlineData("sub_stripe_ended_long_ago", 0, true)]
-    [InlineData("sub_stripe_history", 3, false)]
+    [InlineData(0, true)]
+    [InlineData(3, false)]
     public async Task The_access_snapshot_keeps_access_when_past_due_and_billed_on_the_POK_plan(
-        string? stripeSubscriptionId, int billedAmountDelta, bool keepsAccess)
+        int billedAmountDelta, bool keepsAccess)
     {
         await EnsureCorePlansAsync();
         (Guid studioId, _) = await SeedActiveStudioAsync($"poksub-snap-{Guid.NewGuid():N}"[..20], pastDue: true);
         await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
         {
             Subscription sub = await seed.Subscriptions.SingleAsync(s => s.StudioId == studioId);
-            sub.StripeSubscriptionId = stripeSubscriptionId;
             sub.BilledUnitAmount += billedAmountDelta;
             await seed.SaveChangesAsync();
         }
@@ -469,7 +467,6 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
                 SubscriptionId = sub.Id,
                 StudioId = studioId,
                 SubscriptionInvoicePaymentId = Guid.NewGuid(),
-                StripeInvoiceId = string.Empty,
                 Method = RefundMethod.BankTransfer,
                 Amount = 154m,
                 Currency = "eur",
