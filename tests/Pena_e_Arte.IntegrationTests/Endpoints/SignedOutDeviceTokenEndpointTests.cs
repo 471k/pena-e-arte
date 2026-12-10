@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
@@ -14,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Pena_e_Arte.API.Endpoints;
 using Pena_e_Arte.API.Extensions;
@@ -29,6 +31,7 @@ using Pena_e_Arte.Domain.Services;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using StackExchange.Redis;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
 
@@ -187,6 +190,102 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
         (await db.AuditLogEntries.AsNoTracking().CountAsync(e => e.ActorUserId == a.UserId)).Should().Be(1);
     }
 
+    // ── SESS2: every request checks the session ───────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ASignedOutDevice_GetsA401OnItsNextCall_WithTheSameAccessToken()
+    {
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+        ClientFixture c = await SeedClientOfTwoStudiosAsync(host);
+        AuthResponse signedIn = await SignInAsync(http, c.Email);
+        (await SendAsync(http, HttpMethod.Get, "/api/v1/auth/sessions", signedIn.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.OK, "the token works while the device is signed in");
+        await SignOutAsync(http, signedIn.AccessToken);
+
+        HttpResponseMessage response = await SendAsync(http, HttpMethod.Get, "/api/v1/auth/sessions", signedIn.AccessToken);
+
+        string body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, $"the token is unexpired but its session ended; body: {body}");
+        body.Should().Contain("\"status\":401").And.Contain("Your session expired. Please sign in again.");
+        response.Headers.WwwAuthenticate.ToString().Should().Contain("invalid_token");
+    }
+
+    [Fact]
+    public async Task SigningOutOneDevice_LeavesAnotherDevicesSessionWorking()
+    {
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+        ClientFixture c = await SeedClientOfTwoStudiosAsync(host);
+        AuthResponse phone = await SignInAsync(http, c.Email);
+        AuthResponse laptop = await SignInAsync(http, c.Email);
+
+        await SignOutAsync(http, phone.AccessToken);
+
+        (await SendAsync(http, HttpMethod.Get, "/api/v1/auth/sessions", phone.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await SendAsync(http, HttpMethod.Get, "/api/v1/auth/sessions", laptop.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.OK, "only the device that signed out loses access");
+    }
+
+    [Fact]
+    public async Task EndingADeviceFromTheDevicesPage_StopsItsAccessToken_AtOnce()
+    {
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+        ClientFixture c = await SeedClientOfTwoStudiosAsync(host);
+        AuthResponse phone = await SignInAsync(http, c.Email);
+        AuthResponse laptop = await SignInAsync(http, c.Email);
+        RefreshTokens.TryParse(phone.RefreshToken, out Guid phoneSession, out _).Should().BeTrue();
+
+        (await SendAsync(http, HttpMethod.Delete, $"/api/v1/auth/sessions/{phoneSession}", laptop.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await SendAsync(http, HttpMethod.Get, "/api/v1/auth/sessions", phone.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await SendAsync(http, HttpMethod.Get, "/api/v1/auth/sessions", laptop.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task APasswordChange_StopsEveryOtherDevicesAccessToken_AndKeepsThisOne()
+    {
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+        ClientFixture c = await SeedClientOfTwoStudiosAsync(host);
+        AuthResponse phone = await SignInAsync(http, c.Email);
+        AuthResponse laptop = await SignInAsync(http, c.Email);
+
+        (await SendAsync(http, HttpMethod.Patch, "/api/v1/auth/change-password", laptop.AccessToken,
+            new ChangePasswordRequest(Password, "Password2!"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await SendAsync(http, HttpMethod.Get, "/api/v1/auth/sessions", phone.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await SendAsync(http, HttpMethod.Get, "/api/v1/auth/sessions", laptop.AccessToken))
+            .StatusCode.Should().Be(HttpStatusCode.OK, "the device the password was changed on stays signed in");
+    }
+
+    [Fact]
+    public async Task WithRedisDown_TheRequestIsAllowed_AndAWarningIsLogged()
+    {
+        // The real Redis store over a connection that is down: fail open (Decisions Log, SESS2).
+        IConnectionMultiplexer down = Substitute.For<IConnectionMultiplexer>();
+        down.IsConnected.Returns(false);
+        ListLogger<RedisSessionRevocationStore> warnings = new();
+        using IHost host = await BuildHost(services => services.AddSingleton<ISessionRevocationStore>(sp =>
+            new RedisSessionRevocationStore(down, sp.GetRequiredService<IConfiguration>(), TimeProvider.System, warnings)));
+        using HttpClient http = host.GetTestServer().CreateClient();
+        ClientFixture c = await SeedClientOfTwoStudiosAsync(host);
+        AuthResponse signedIn = await SignInAsync(http, c.Email);
+        await SignOutAsync(http, signedIn.AccessToken);
+
+        HttpResponseMessage response = await SendAsync(http, HttpMethod.Get, "/api/v1/auth/sessions", signedIn.AccessToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "Redis can't be read, so the short-lived token is allowed");
+        warnings.Entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("Session check skipped"));
+        warnings.Entries.Should().NotContain(e => e.Message.Contains(c.Email), "ids only");
+    }
+
     // ── Refresh (already refused before SESS1; pinned here end to end)────────────────────────────────────────────
 
     [Fact]
@@ -327,7 +426,7 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
         return await db.UserSessions.AsNoTracking().Where(s => s.UserId == userId).ToListAsync();
     }
 
-    private async Task<IHost> BuildHost()
+    private async Task<IHost> BuildHost(Action<IServiceCollection>? configure = null)
     {
         ISubscriptionAccessService subscriptions = Substitute.For<ISubscriptionAccessService>();
         subscriptions.IsStudioActiveAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
@@ -363,6 +462,8 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(subscriptions);
                     services.AddSingleton(Substitute.For<IPlanLimitService>());
                     services.AddSingleton(Substitute.For<IJobScheduler>());
+                    // SESS2: the revocation store (Redis in production; CI has no Redis). A test can swap it.
+                    services.AddSingleton<ISessionRevocationStore, InMemorySessionRevocationStore>();
 
                     services.AddDbContext<AppDbContext>(options => options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
@@ -389,6 +490,7 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
                     // The app's own JWT bearer setup, so the claims (and their names) are the ones production sees.
                     services.AddApiAuthentication(context.Configuration);
                     services.AddApiAuthorization();
+                    configure?.Invoke(services);
                 });
                 webBuilder.Configure(app =>
                 {
@@ -422,4 +524,18 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
 
         return host;
     }
+}
+
+/// <summary>SESS2: the revocation store for tests without Redis: the same contract, kept in this process.</summary>
+internal sealed class InMemorySessionRevocationStore : ISessionRevocationStore
+{
+    private readonly ConcurrentDictionary<Guid, bool> _revoked = new();
+
+    public Task RevokeAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct)
+    {
+        foreach (Guid id in sessionIds) _revoked[id] = true;
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> IsRevokedAsync(Guid sessionId, CancellationToken ct) => Task.FromResult(_revoked.ContainsKey(sessionId));
 }

@@ -578,7 +578,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Sign out of all other devices\" and confirm to keep only this one.",
     ],
     tips: [
-      "A device you sign out can keep working for up to 15 minutes, then it has to sign in again.",
+      "Signing out ends that device's access at once: it has to sign in again.",
       "If you see a device you don't recognise, sign it out and change your password.",
       "The list shows the device and its last activity. It doesn't show an address or a place.",
       "Studio owners and platform admins get an email, \"New sign-in to your TattooOS account\", when their account is signed in to on a browser and system it hasn't used before. It shows the time (Tirana time) and the browser and system, with a link to this page. There's no email for your very first sign-in or when the app keeps you signed in. If it wasn't you, sign that device out here, then change your password. You can't turn this email off.",
@@ -2859,7 +2859,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-signed-in-devices",
     roles: [Client, Artist, Owner, Admin],
     question: "Where can I see which devices are signed in to my account?",
-    answer: "Open the user menu and choose \"Signed-in devices\". It lists each browser and device with when it was last active, and marks the one you're using. Sign out a single device, or \"Sign out of all other devices\" to keep only this one. Use it when you signed in on a shared or borrowed computer, lost a phone, or see a device you don't recognise (then change your password too). A device you sign out can keep working for up to 15 minutes.",
+    answer: "Open the user menu and choose \"Signed-in devices\". It lists each browser and device with when it was last active, and marks the one you're using. Sign out a single device, or \"Sign out of all other devices\" to keep only this one. Use it when you signed in on a shared or borrowed computer, lost a phone, or see a device you don't recognise (then change your password too). Signing out ends that device's access at once.",
     relatedArticleIds: ["client-signed-in-devices", "client-change-password"],
   },
   {
