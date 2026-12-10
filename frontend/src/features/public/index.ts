@@ -28,4 +28,4 @@ export { EmailPreferencesPage } from "./components/EmailPreferencesPage";
 export { InstagramDataDeletionPage } from "./components/InstagramDataDeletionPage";
 export { NotFoundPage } from "./components/NotFoundPage";
 export { PublicThemeScope } from "./components/PublicThemeScope";
-export { marketingApi, useWithdrawMarketingOptInQuery } from "./marketingApi";
+export { marketingApi, useWithdrawMarketingOptInMutation } from "./marketingApi";
