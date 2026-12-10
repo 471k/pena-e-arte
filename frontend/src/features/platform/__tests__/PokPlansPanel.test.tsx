@@ -11,7 +11,9 @@ import authReducer from "@/features/auth/authSlice";
 import { billingApi } from "@/features/billing/billingApi";
 import { PokPlansPanel } from "@/features/platform/components/PokPlansPanel";
 import { ActionReceiptArea } from "@/features/platform/components/ActionReceipt";
-import type { PokPlanStatusResponse, PokPlansOverviewResponse, PokProvisionResultResponse } from "@/features/billing/billing.types";
+import type {
+  PokPlanStatusResponse, PokPlansOverviewResponse, PokProvisionPreviewResponse, PokProvisionResultResponse,
+} from "@/features/billing/billing.types";
 
 // W1 S2: the admin "POK plans" panel: states, a confirmation that names the live business, no archive.
 
@@ -36,9 +38,27 @@ const RESULT: PokProvisionResultResponse = {
   items: [], created: 11, alreadyThere: 1, failed: 0, stopped: false,
 };
 
+// HLP (RUN6): of the 11 missing, 10 would be created and 1 already exists on POK (linked, new webhook secret).
+const PREVIEW: PokProvisionPreviewResponse = {
+  toCreate: 10, toLink: 1,
+  items: [
+    ...Array.from({ length: 10 }, (_, i) => ({
+      name: `Plan ${i}`, currency: "ALL" as const, interval: "Monthly" as const, isLaunchOffer: false,
+      action: "create" as const, pokPlanIdPrefix: null,
+    })),
+    { name: "Plan 10", currency: "EUR", interval: "Yearly", isLaunchOffer: false, action: "link", pokPlanIdPrefix: "9f9f9f9f…" },
+  ],
+};
+const PREVIEW_URL = "http://localhost/api/v1/platform/pok/plans/provision-preview";
+
 let provisionCalls = 0;
+let previewCalls = 0;
 const server = setupServer(
   http.get("http://localhost/api/v1/platform/pok/plans", () => HttpResponse.json(OVERVIEW)),
+  http.get(PREVIEW_URL, () => {
+    previewCalls++;
+    return HttpResponse.json(PREVIEW);
+  }),
   http.post("http://localhost/api/v1/platform/pok/plans/provision", () => {
     provisionCalls++;
     return HttpResponse.json(RESULT);
@@ -46,7 +66,7 @@ const server = setupServer(
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { server.resetHandlers(); cleanup(); provisionCalls = 0; });
+afterEach(() => { server.resetHandlers(); cleanup(); provisionCalls = 0; previewCalls = 0; });
 afterAll(() => server.close());
 
 function renderPanel() {
@@ -84,11 +104,20 @@ describe("PokPlansPanel", () => {
     const user = userEvent.setup();
     renderPanel();
 
+    expect(previewCalls).toBe(0);
     await user.click(await screen.findByRole("button", { name: /provision missing plans/i }));
 
-    expect(screen.getByText(/11 live plans/i)).toBeInTheDocument();
+    // HLP (RUN6): only the plans really created are counted; the reused one is listed apart.
+    const counts = await screen.findByTestId("provision-preview-counts");
+    expect(counts).toHaveTextContent(/10 live plans will be created on POK business abcd1234…/i);
+    expect(counts).toHaveTextContent(/1 already exists on POK and will be linked \(each gets a new webhook secret\)/i);
+    expect(counts).not.toHaveTextContent(/11/);
+    const linked = screen.getByRole("list", { name: /plans that will be linked/i });
+    expect(within(linked).getByText(/plan 10 \(EUR\)/i)).toBeInTheDocument();
+    expect(within(linked).getByText("9f9f9f9f…")).toBeInTheDocument();
     expect(screen.getByText(/nothing is archived or deleted/i)).toBeInTheDocument();
     expect(provisionCalls).toBe(0);
+    expect(previewCalls).toBe(1);
 
     await user.click(screen.getByRole("button", { name: /yes, create them/i }));
     expect(await screen.findByText(/11 created, 1 already there/i)).toBeInTheDocument();
@@ -100,6 +129,7 @@ describe("PokPlansPanel", () => {
     renderPanel();
 
     await user.click(await screen.findByRole("button", { name: /provision missing plans/i }));
+    await screen.findByTestId("provision-preview-counts");
     await user.click(screen.getByRole("button", { name: /cancel/i }));
 
     expect(provisionCalls).toBe(0);
@@ -115,9 +145,41 @@ describe("PokPlansPanel", () => {
     renderPanel();
 
     await user.click(await screen.findByRole("button", { name: /provision missing plans/i }));
-    await user.click(screen.getByRole("button", { name: /yes, create them/i }));
+    await user.click(await screen.findByRole("button", { name: /yes, create them/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/retry days are \[2,4\]/);
+  });
+
+  it("only links when POK already has every missing plan (HLP, RUN6)", async () => {
+    server.use(http.get(PREVIEW_URL, () => HttpResponse.json({
+      toCreate: 0, toLink: 2,
+      items: [
+        { name: "Plan 0", currency: "ALL", interval: "Monthly", isLaunchOffer: false, action: "link", pokPlanIdPrefix: "11111111…" },
+        { name: "Plan 1", currency: "EUR", interval: "Monthly", isLaunchOffer: false, action: "link", pokPlanIdPrefix: "22222222…" },
+      ],
+    } satisfies PokProvisionPreviewResponse)));
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: /provision missing plans/i }));
+
+    expect(await screen.findByTestId("provision-preview-counts")).toHaveTextContent(
+      /0 live plans will be created.*2 already exist on POK and will be linked/i);
+    expect(screen.getByRole("button", { name: /^yes, link them$/i })).toBeEnabled();
+  });
+
+  it("can't confirm when POK's plan list can't be read, and says why (HLP, RUN6)", async () => {
+    server.use(http.get(PREVIEW_URL, () => HttpResponse.json(
+      { title: "POK is unavailable right now." }, { status: 503 })));
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: /provision missing plans/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/provisioning stops in that case too/i);
+    expect(screen.getByRole("button", { name: /yes, create them/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+    expect(provisionCalls).toBe(0);
   });
 
   it("has no archive or delete action", async () => {
@@ -143,8 +205,10 @@ describe("PokPlansPanel", () => {
     expect(within(table).getAllByText(/founding \(retired, kept for history\)/i)).toHaveLength(3);
     expect(within(table).queryByText(/missing/i)).not.toBeInTheDocument();
     expect(within(table).getAllByText("f0f0f0f0…")).toHaveLength(3);
-    // Nothing to provision: retired rows are not "missing".
-    expect(screen.getByRole("button", { name: /provision missing plans/i })).toBeDisabled();
+    // Nothing to provision: retired rows are not "missing". HLP (RUN6): the button says so, and POK isn't asked.
+    expect(screen.getByRole("button", { name: /^nothing to provision$/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /provision missing plans/i })).not.toBeInTheDocument();
+    expect(previewCalls).toBe(0);
   });
 
   it("badges the launch-offer plans so the admin tells them from their standard twins (W1 S5a)", async () => {

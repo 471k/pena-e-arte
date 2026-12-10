@@ -216,10 +216,6 @@ export interface RecentRefundResponse {
   /** When the row last changed: for a Failed refund, when it failed. */
   updatedAt:        string | null;
   failureReason:    string | null;
-  /** The Stripe invoice the refund was issued against (history: rows from before W9, 9 Dec 2026). */
-  invoiceReference: string;
-  /** Whether Stripe accepted the refund request. A Failed one that didn't may or may not have been made. */
-  reachedStripe:    boolean;
 }
 
 /** D07: a failed yearly-cancellation refund on the platform-wide list. */
@@ -233,8 +229,6 @@ export interface FailedSubscriptionRefundResponse {
   createdAt:        string;
   failedAt:         string;
   failureReason:    string | null;
-  invoiceReference: string;
-  reachedStripe:    boolean;
 }
 
 /** W1 S4b: the admin Refunds list. "ToPay" = owed by bank transfer, oldest first; "Paid" = marked paid in 90 days. */

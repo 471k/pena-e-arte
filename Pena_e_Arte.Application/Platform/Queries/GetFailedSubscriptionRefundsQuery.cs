@@ -44,11 +44,7 @@ public class GetFailedSubscriptionRefundsHandler(IAppDbContext db)
                 x.Refund.Rule.ToString(),
                 x.Refund.CreatedAt,
                 x.Refund.UpdatedAt ?? x.Refund.CreatedAt,
-                x.Refund.FailureReason,
-                // Invoice reference "" and reached-Stripe false: always so since W9-COL (every POK refund stored ""
-                // and no Stripe refund id). Kept for browser tabs on an older bundle.
-                string.Empty,
-                false))
+                x.Refund.FailureReason))
             .ToListAsync(ct);
 
         return new FailedSubscriptionRefundsResponse(items, total);
