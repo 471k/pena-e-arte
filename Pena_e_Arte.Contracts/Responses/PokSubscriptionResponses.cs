@@ -50,6 +50,24 @@ public record PokProvisionItemResponse(
     // W1 S5a: a launch-offer plan. Last, with a default, so existing callers are unchanged.
     bool IsLaunchOffer = false);
 
+/// <summary>GET /api/v1/platform/pok/plans/provision-preview (HLP, RUN6): what Provision would do now. <see cref="ToCreate"/>
+/// plans would be created on POK; <see cref="ToLink"/> already exist there and would be linked (each gets a new webhook
+/// secret). <see cref="Items"/> lists each missing catalogue plan with its action.</summary>
+public record PokProvisionPreviewResponse(
+    int ToCreate,
+    int ToLink,
+    List<PokProvisionPreviewItemResponse> Items);
+
+/// <summary><see cref="Action"/>: "create" or "link". <see cref="PokPlanIdPrefix"/>: the POK plan it would link (8
+/// characters), null for "create".</summary>
+public record PokProvisionPreviewItemResponse(
+    string Name,
+    string Currency,
+    string Interval,
+    bool IsLaunchOffer,
+    string Action,
+    string? PokPlanIdPrefix);
+
 /// <summary>The dunning policy read back from POK after setting it; <see cref="Mismatch"/> explains a difference.</summary>
 public record PokDunningResultResponse(
     bool Ok,

@@ -73,6 +73,32 @@ public class GetMyConductReportsAsArtistHandlerTests
         result.Should().ContainSingle(r => r.ArtistId == me.Id);
     }
 
+    // HLP (RUN6): the artist's page shows the attachments, read through this same artist-scoped query; another
+    // artist's report (and so its attachments) never comes back.
+    [Fact]
+    public async Task Handle_CarriesTheAttachmentsOfOwnReportsOnly()
+    {
+        Guid myUserId = Guid.NewGuid();
+        Artist me = await SeedArtistForUser(myUserId);
+        Artist otherArtist = await SeedArtistForUser(Guid.NewGuid());
+        const string mine = "https://cdn.example.com/conduct-reports/mine.png";
+        const string theirs = "https://cdn.example.com/conduct-reports/theirs.png";
+
+        _db.ConductReports.Add(ConductReport.ForArtist(
+            me.StudioId, me.Id, Guid.NewGuid(), Guid.NewGuid(), "Reporter",
+            ReportCategory.Other, "A report body about me, long enough to be valid.", [mine]));
+        _db.ConductReports.Add(ConductReport.ForArtist(
+            otherArtist.StudioId, otherArtist.Id, Guid.NewGuid(), Guid.NewGuid(), "Reporter",
+            ReportCategory.Other, "A report body about someone else, not me at all.", [theirs]));
+        await _db.SaveChangesAsync();
+
+        List<ConductReportResponse> result = await CreateSut(new FakeCurrentUser(myUserId, "artist"))
+            .Handle(new GetMyConductReportsAsArtistQuery(), CancellationToken.None);
+
+        result.Should().ContainSingle().Which.AttachmentUrls.Should().Equal(mine);
+        result.SelectMany(r => r.AttachmentUrls).Should().NotContain(theirs);
+    }
+
     [Fact]
     public async Task Handle_NoArtistRecordForUser_ReturnsEmpty()
     {

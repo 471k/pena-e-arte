@@ -73,11 +73,9 @@ public class CreateSubscriptionHandler(
         return Map(subscription);
     }
 
-    // StripeSubscriptionId: always null since W9. The field stays in the response for browser tabs still running a
-    // bundle from before W9 (it read a missing value as "paid by card through Stripe"); it can go after one release.
     internal static SubscriptionResponse Map(Subscription s) => new(
         s.Id, s.StudioId, s.PlanId, s.BillingInterval.ToString(),
         s.PendingPlanId, s.PendingBillingInterval?.ToString(), s.Status.ToString(),
-        s.TrialExpiresAt, s.CurrentPeriodEnd, s.GracePeriodEnd, StripeSubscriptionId: null,
+        s.TrialExpiresAt, s.CurrentPeriodEnd, s.GracePeriodEnd,
         s.CancelAtPeriodEnd, PastDueSince: s.PastDueSince);
 }

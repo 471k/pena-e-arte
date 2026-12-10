@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
-import { useGetPokPlansQuery, useProvisionPokPlansMutation } from "@/features/billing/billingApi";
+import { useGetPokPlansQuery, useGetPokProvisionPreviewQuery, useProvisionPokPlansMutation } from "@/features/billing/billingApi";
 import type { PokProvisionResultResponse } from "@/features/billing/billing.types";
 import { AUDIT_ACTIONS, makeReceipt, useReportReceipt } from "./receipts";
 
@@ -14,7 +14,9 @@ import { AUDIT_ACTIONS, makeReceipt, useReportReceipt } from "./receipts";
  * W1 S2: the POK plans of the active POK business (merchant shown by its 8-character prefix only). Lists the 12 plans
  * TattooOS sells and creates the missing ones. Safe to re-run. There is deliberately no archive button: archiving a
  * POK plan nobody subscribed to deletes it. W2: plans made earlier that are no longer sold (the founding plans) are
- * listed after them as retired, kept for history; they never count as missing.
+ * listed after them as retired, kept for history; they never count as missing. HLP (RUN6): the confirmation asks the
+ * server what the run would do (GET .../provision-preview) and counts only the plans it would really create; a plan POK
+ * already has is listed separately as linked (it gets a new webhook secret). With nothing missing the button says so.
  */
 export function PokPlansPanel() {
   const { data, isLoading, isError } = useGetPokPlansQuery();
@@ -22,6 +24,8 @@ export function PokPlansPanel() {
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<PokProvisionResultResponse | null>(null);
   const reportReceipt = useReportReceipt();
+  // Fetched only while the confirmation is open, and fresh each time it opens (POK's side can change meanwhile).
+  const preview = useGetPokProvisionPreviewQuery(undefined, { skip: !confirming, refetchOnMountOrArgChange: true });
 
   const catalogue = data?.plans.filter((p) => p.state !== "Retired") ?? [];
   const missing = catalogue.filter((p) => p.state === "Missing").length;
@@ -81,21 +85,57 @@ export function PokPlansPanel() {
               </p>
               {!confirming && (
                 <Button size="sm" disabled={missing === 0 || provisioning} onClick={() => setConfirming(true)}>
-                  Provision missing plans
+                  {missing === 0 ? "Nothing to provision" : "Provision missing plans"}
                 </Button>
               )}
             </div>
 
             {confirming && (
               <div className="rounded-md border border-warning-text/40 p-3 space-y-2 text-xs">
-                <p>
-                  This creates <strong>{missing} live plan{missing === 1 ? "" : "s"}</strong> on POK business{" "}
-                  <span className="font-mono">{data.merchantPrefix}</span>, and sets its retry policy first (days 1, 3
-                  and 7, then unpaid). Plans that already exist are skipped. Nothing is archived or deleted.
-                </p>
+                {preview.isFetching ? (
+                  <p role="status" className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                    Checking which plans POK business <span className="font-mono">{data.merchantPrefix}</span> already has…
+                  </p>
+                ) : preview.isError || !preview.data ? (
+                  <div role="alert" className="space-y-1">
+                    <p className="text-destructive-text">
+                      {extractErrorMessage(preview.error, "Couldn't read the plans already on POK.")} Provisioning stops
+                      in that case too, so nothing can be created until POK answers.
+                    </p>
+                    <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => void preview.refetch()}>
+                      Try again
+                    </Button>
+                  </div>
+                ) : preview.data.toCreate + preview.data.toLink === 0 ? (
+                  <p>Nothing to provision: every plan is already recorded.</p>
+                ) : (
+                  <>
+                    <p data-testid="provision-preview-counts">
+                      <strong>{preview.data.toCreate} live plan{preview.data.toCreate === 1 ? "" : "s"} will be created</strong>
+                      {" "}on POK business <span className="font-mono">{data.merchantPrefix}</span>
+                      {preview.data.toLink > 0 && (
+                        <>, and <strong>{preview.data.toLink} already exist{preview.data.toLink === 1 ? "s" : ""} on POK and will be linked</strong> (each gets a new webhook secret)</>
+                      )}
+                      . The retry policy is set first (days 1, 3 and 7, then unpaid). Nothing is archived or deleted.
+                    </p>
+                    {preview.data.toLink > 0 && (
+                      <ul aria-label="Plans that will be linked" className="list-disc pl-4 text-muted-foreground">
+                        {preview.data.items.filter((i) => i.action === "link").map((i) => (
+                          <li key={`${i.name}-${i.currency}-${i.interval}`}>
+                            {i.name} ({i.currency}) · POK plan <span className="font-mono">{i.pokPlanIdPrefix}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
                 <div className="flex items-center gap-2">
-                  <Button size="sm" className="h-7 px-2 text-xs" disabled={provisioning} onClick={handleProvision}>
-                    {provisioning ? <Loader2 className="h-3 w-3 animate-spin" /> : "Yes, create them"}
+                  <Button size="sm" className="h-7 px-2 text-xs"
+                          disabled={provisioning || preview.isFetching || preview.isError || !preview.data || preview.data.toCreate + preview.data.toLink === 0}
+                          onClick={handleProvision}>
+                    {provisioning ? <Loader2 className="h-3 w-3 animate-spin" />
+                      : preview.data && preview.data.toCreate === 0 && preview.data.toLink > 0 ? "Yes, link them" : "Yes, create them"}
                   </Button>
                   <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={provisioning} onClick={() => setConfirming(false)}>
                     Cancel

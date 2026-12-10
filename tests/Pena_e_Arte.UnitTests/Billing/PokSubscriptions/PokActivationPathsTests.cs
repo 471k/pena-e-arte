@@ -338,7 +338,6 @@ public class PokActivationPathsTests
         result.BillingProvider.Should().Be("None");
         result.PokCurrency.Should().Be("ALL");
         result.PokSubscriptionState.Should().Be("pending");
-        result.StripeSubscriptionId.Should().BeNull();
     }
 
     [Fact]

@@ -135,8 +135,9 @@ public class AdminSubscriptionConsequenceTests
         newest.Currency.Should().Be("usd");
         newest.FailedAt.Should().Be(new DateTime(2026, 11, 18, 9, 0, 0, DateTimeKind.Utc));
         result.Items[1].FailureReason.Should().Be("card_expired");
-        // W9-COL: the invoice reference is "" and reached-Stripe false on every row (kept for older bundles).
-        result.Items.Should().OnlyContain(i => i.InvoiceReference == string.Empty && !i.ReachedStripe);
+        // HLP2 (RUN6): the response carries no Stripe invoice reference or reached-Stripe flag any more.
+        typeof(FailedSubscriptionRefundResponse).GetProperties().Select(p => p.Name)
+            .Should().NotContain(new[] { "InvoiceReference", "ReachedStripe" });
     }
 
     [Fact]
@@ -168,7 +169,7 @@ public class AdminSubscriptionConsequenceTests
     }
 
     [Fact]
-    public async Task StudioSummary_RecentRefunds_CarryTheirOwnCurrency_AndAnEmptyInvoice()
+    public async Task StudioSummary_RecentRefunds_CarryTheirOwnCurrency_AndNoStripeFields()
     {
         // Evidence §0.3: the page rendered a hardcoded euro because the response had no currency to render.
         Guid studioId = await SeedStudio("Currency Studio");
@@ -181,10 +182,10 @@ public class AdminSubscriptionConsequenceTests
 
         RecentRefundResponse refund = summary.RecentRefunds.Should().ContainSingle().Subject;
         refund.Currency.Should().Be("usd");
-        refund.InvoiceReference.Should().BeEmpty("W9-COL: always empty; kept for older bundles");
         refund.FailureReason.Should().Be("insufficient_funds");
         refund.UpdatedAt.Should().Be(new DateTime(2026, 11, 12, 8, 0, 0, DateTimeKind.Utc));
-        refund.ReachedStripe.Should().BeFalse();
+        typeof(RecentRefundResponse).GetProperties().Select(p => p.Name)
+            .Should().NotContain(new[] { "InvoiceReference", "ReachedStripe" }, "HLP2 (RUN6) removed them");
     }
 
     // ── seeding ──────────────────────────────────────────────────────────────

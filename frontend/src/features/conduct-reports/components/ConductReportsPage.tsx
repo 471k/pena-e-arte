@@ -17,7 +17,7 @@ import {
 import { REPORT_STATUS, REPORT_CATEGORY_LABEL } from "../conductReports.types";
 import type { ConductReportResponse, ReportStatus } from "../conductReports.types";
 import { STATUS_BADGE, fmt } from "./conductReportFormat";
-import { ReportsList } from "./conductReportShared";
+import { ReportAttachments, ReportsList } from "./conductReportShared";
 
 const STATUS_BUTTONS = Object.values(REPORT_STATUS);
 
@@ -68,6 +68,9 @@ function OwnerReportCard({ report }: { report: ConductReportResponse }) {
         {expanded && (
           <div className="pt-2 space-y-3 border-t">
             <p className="text-sm text-muted-foreground whitespace-pre-wrap">{report.reason}</p>
+            {/* HLP (RUN6): the reporter's images, as on the admin inbox (A11Y3), from this studio-scoped read.
+                `?? []`: a response from before the field existed must not break the card. */}
+            <ReportAttachments urls={report.attachmentUrls ?? []} />
 
             {report.isHighSeverity ? (
               <p className="text-xs text-muted-foreground italic">
@@ -127,6 +130,8 @@ function ArtistReportCard({ report }: { report: ConductReportResponse }) {
         {expanded && (
           <div className="pt-2 space-y-2 border-t">
             <p className="text-sm text-muted-foreground whitespace-pre-wrap">{report.reason}</p>
+            {/* HLP (RUN6): the reporter's images, from the artist-scoped read (reporter identity stays redacted). */}
+            <ReportAttachments urls={report.attachmentUrls ?? []} />
             <p className="text-xs text-muted-foreground italic">
               The reporting client's identity is not shared with you.
             </p>
