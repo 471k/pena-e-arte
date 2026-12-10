@@ -84,7 +84,10 @@ internal static class ConductReportProjections
         j.Category.ToString(),
         ReportCategoryClassifier.IsHighSeverity(j.Category),
         j.Reason,
-        j.AttachmentUrls,
+        // ATT1 (RUN7, Phi 10 Dec 2026): an attachment can identify the reporter, so the artist gets no URLs,
+        // only the count. The rule lives here, not in the UI.
+        redact ? [] : j.AttachmentUrls,
+        j.AttachmentUrls.Count,
         j.Status.ToString(),
         j.ResolutionNote,
         j.ResolvedAt,
@@ -100,8 +103,9 @@ internal static class ConductReportProjections
         return joined.Select(j => Map(j, redact: false)).ToList();
     }
 
-    /// <summary>Artist caller — reporter identity always redacted, regardless of what the
-    /// underlying row carries. Never reuse ToFullResponseAsync for this caller.</summary>
+    /// <summary>Artist caller — reporter identity and attachment URLs always redacted (the
+    /// attachment count stays), regardless of what the underlying row carries. Never reuse
+    /// ToFullResponseAsync for this caller.</summary>
     public static async Task<List<ConductReportResponse>> ToRedactedResponseAsync(
         IQueryable<ConductReport> reports, IAppDbContext db, CancellationToken ct)
     {

@@ -18,7 +18,7 @@ const STANDARD_REPORT: ConductReportResponse = {
   id: "cr-1", studioId: "s1", studioName: "Ink Studio", artistId: "a1", artistName: "Maria Silva",
   appointmentId: "appt-1", appointmentDate: "2026-08-01T00:00:00.000Z",
   category: "PoorServiceQuality", isHighSeverity: false,
-  reason: "The line work was sloppy.", attachmentUrls: [],
+  reason: "The line work was sloppy.", attachmentUrls: [], attachmentCount: 0,
   status: "Open", resolutionNote: null, resolvedAt: null, createdAt: "2026-08-02T00:00:00.000Z",
   reporterUserId: "u-reporter", reporterName: "Jane Doe",
 };
