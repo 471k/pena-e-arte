@@ -50,13 +50,8 @@ try
     builder.Services.AddApiCors(builder.Configuration, builder.Environment);
     builder.Services.AddApiRateLimiting();
 
-    builder.Services.AddHealthChecks()
-        .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
-        .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
-
-    // Readiness gates whether a pod gets traffic, so it checks only this app's own dependencies (database,
-    // Redis), never an outside service (2026-10-23). W9 (9 Dec 2026): the "stripe" check, which was tagged
-    // "external" and shown on /health only, went with Stripe billing.
+    // database + Redis (tagged "ready") and, on /health only, Vault (TD11). See HealthCheckExtensions.
+    builder.Services.AddApiHealthChecks();
 
     WebApplication app = builder.Build();
 
@@ -327,15 +322,9 @@ try
 
     // Every hub, closed when its access token expires (RT4; see HubEndpointExtensions).
     app.MapAppHubs();
-    app.MapHealthChecks("/health");
-    app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
-    {
-        Predicate = _ => false
-    });
-    app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
-    {
-        Predicate = check => check.Tags.Contains("ready"),
-    });
+    // /health/live, /health/ready (the pod probes) and /health. /health is reached from outside through the frontend
+    // nginx (`location = /health`) by .github/workflows/uptime.yml (TD11), hence the per-IP public-read limit.
+    app.MapApiHealthChecks().RequireRateLimiting("public-read");
     app.MapPrometheusScrapingEndpoint();
 
     app.MapPublicEndpoints();
