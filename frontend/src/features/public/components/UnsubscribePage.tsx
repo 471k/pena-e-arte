@@ -7,7 +7,9 @@ export function UnsubscribePage() {
   useDocumentMeta({ title: "Unsubscribe — TattooOS", canonical: "/unsubscribe" });
 
   const [searchParams] = useSearchParams();
-  const token = searchParams.get("token");
+  // OPT3: the token is standard Base64. Emails sent before OPT3 put it in the link unescaped, so a "+" in it reads
+  // back as a space here; Base64 never holds a space, so turning spaces back into "+" repairs those links.
+  const token = searchParams.get("token")?.replaceAll(" ", "+") ?? null;
 
   const { isLoading, isSuccess, isError } = useWithdrawMarketingOptInQuery(token ?? "", {
     skip: !token,

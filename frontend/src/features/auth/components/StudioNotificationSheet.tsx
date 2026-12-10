@@ -10,10 +10,14 @@ import {
   useGetClientStudioNotificationPreferencesQuery,
   useUpdateClientStudioNotificationPreferencesMutation,
 } from "@/features/auth/authApi";
-import type { ClientNotificationPreferenceItem } from "@/features/auth/authApi";
+import type {
+  ClientNotificationPreferenceItem, ClientNotificationPreferencesResponse,
+} from "@/features/auth/authApi";
 
 /**
  * OPT1: the two reminder emails a client can turn off, by email only. Reminder texts are not a preference.
+ * OPT3 (10 Dec 2026): plus the studio's news and offers switch, the same opt-out the email link and one-click
+ * unsubscribe set, and the sheet reads what the link set (latest change wins), so both show the same thing.
  * OPT2 (9 Dec 2026): these are the sheet's only switches. The five older ones (created, confirmed, cancelled,
  * deposit, refund) changed nothing, because those emails are transactional and always go; they left the sheet.
  * Their stored rows are kept, and the API still accepts them from an older open tab and ignores them.
@@ -31,6 +35,12 @@ const REMINDER_EMAIL_TYPES: { value: string; label: string; description: string 
   },
 ];
 
+/** OPT3: the same label and description as the email-preferences page (EmailPreferencesPage). */
+const CAMPAIGN_SWITCH = {
+  label:       "News and offers",
+  description: "Marketing emails the studio sends to its clients, such as flash days and offers.",
+};
+
 type PreferenceMap = Record<string, boolean>;
 
 function prefKey(type: string, channel: string) {
@@ -47,11 +57,13 @@ function buildMap(items: ClientNotificationPreferenceItem[]): PreferenceMap {
 
 interface EditState {
   local: PreferenceMap;
+  /** Null when there is no campaign switch for this studio (no client record there). */
+  campaignEmails: boolean | null;
   dirty: boolean;
 }
 
-function toEditState(data: { preferences: ClientNotificationPreferenceItem[] }): EditState {
-  return { local: buildMap(data.preferences), dirty: false };
+function toEditState(data: ClientNotificationPreferencesResponse): EditState {
+  return { local: buildMap(data.preferences), campaignEmails: data.campaignEmails ?? null, dirty: false };
 }
 
 interface Props {
@@ -72,12 +84,18 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
   // finding 2). Closing the sheet drops unsaved toggles; the next open starts from what's saved.
   const [edit, setEdit] = useEditBuffer(currentData, open && currentData ? studioId : undefined, toEditState);
   const local = edit?.local ?? {};
+  const campaignEmails = edit?.campaignEmails ?? null;
   const dirty = edit?.dirty ?? false;
 
   function toggle(type: string) {
     const key = prefKey(type, "Email");
     // Unsaved preferences show as on (`?? true` below), so flip from that, not from undefined.
-    setEdit((prev) => prev && { local: { ...prev.local, [key]: !(prev.local[key] ?? true) }, dirty: true });
+    setEdit((prev) => prev && { ...prev, local: { ...prev.local, [key]: !(prev.local[key] ?? true) }, dirty: true });
+  }
+
+  function toggleCampaign() {
+    setEdit((prev) =>
+      prev && prev.campaignEmails !== null ? { ...prev, campaignEmails: !prev.campaignEmails, dirty: true } : prev);
   }
 
   async function handleSave() {
@@ -87,7 +105,7 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
       isEnabled: local[prefKey(type, "Email")] ?? true,
     }));
     try {
-      await update({ studioId, preferences }).unwrap();
+      await update({ studioId, preferences, campaignEmails: campaignEmails ?? undefined }).unwrap();
       setEdit((prev) => prev && { ...prev, dirty: false });
       toast.success("Notification preferences saved.");
       onClose();
@@ -106,7 +124,7 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
         <SheetHeader>
           <SheetTitle>Notifications — {studioName}</SheetTitle>
           <SheetDescription>
-            Choose which reminder emails this studio sends you.
+            Choose which emails this studio sends you.
           </SheetDescription>
         </SheetHeader>
 
@@ -148,6 +166,28 @@ export function StudioNotificationSheet({ studioId, studioName, open, onClose }:
                   );
                 })}
               </section>
+
+              {campaignEmails !== null && (
+                <section aria-labelledby="campaign-emails-heading" className="rounded-md border divide-y">
+                  <h3 id="campaign-emails-heading" className="px-3 py-2 text-sm font-medium text-muted-foreground bg-muted/40">
+                    Marketing emails
+                  </h3>
+                  <div className="flex items-start justify-between gap-3 px-3 py-2.5">
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-sm text-foreground">{CAMPAIGN_SWITCH.label}</p>
+                      <p id="campaign-emails-description" className="text-xs text-muted-foreground">
+                        {CAMPAIGN_SWITCH.description}
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={campaignEmails}
+                      onChange={toggleCampaign}
+                      aria-label={CAMPAIGN_SWITCH.label}
+                      aria-describedby="campaign-emails-description"
+                    />
+                  </div>
+                </section>
+              )}
 
               <p className="text-xs text-muted-foreground">
                 Booking confirmations, changes, cancellations and receipts always come by email.

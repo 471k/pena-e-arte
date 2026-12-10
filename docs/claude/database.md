@@ -210,6 +210,24 @@ first `Payment`, `GiftCard`, `PackagePurchase`, or `BoothRentCharge` row exists 
 
 ---
 
+## Client Notification Preferences: Whose Id Is `UserId` (OPT2/OPT3, 2026-12-10)
+
+- **UserId holds a Client id for clients without an account; the pair (UserId, StudioId) is unique either way.**
+  A client with an account keeps their rows under their Identity user id (`IdentityUser.Id`, `Guid.NewGuid()`); a
+  client the studio added without an account keeps them under their `clients.Id` (`TenantEntity.Id`,
+  `Guid.NewGuid()`). Both are random v4 Guids, so the two kinds never collide in practice
+  (`ClientNotificationPreferenceOwnerIdTests`). The unique index is
+  `uix_client_notification_preferences_user_studio_type_channel` (UserId, StudioId, Type, Channel).
+- The column is **not renamed** on purpose: a rename would break pods still running the old code mid-deploy.
+- `UpdatedAt` (datetime(6), OPT3): when the switch was last set, by the signed-in sheet or the email link. A client
+  with rows under both ids (set by link before they had an account) gets the latest change; on a tie the account's
+  row wins. Rows from before OPT3 carry `0001-01-01`, so the account's row wins for them, as before.
+- No tenant query filter on this table (a client holds preferences for studios that aren't their active tenant):
+  every read is keyed explicitly on the owner id and the studio id.
+- The campaign switch is not stored here: it is `clients.MarketingOptIn` on the client's row at that studio.
+
+---
+
 ## Lek Reference Columns and Exchange Rates (2026-10-26)
 
 For Albanian studios that price in EUR, clients see the lek amount next to every euro amount
