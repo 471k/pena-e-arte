@@ -251,6 +251,23 @@ export interface PokProvisionResultResponse {
   stopped:        boolean;
 }
 
+// HLP (RUN6): what "Provision missing plans" would do now. "create": a new live plan on POK; "link": POK already has
+// it, so it is recorded here and gets a new webhook secret.
+export interface PokProvisionPreviewItemResponse {
+  name:            string;
+  currency:        PokCurrency;
+  interval:        "Monthly" | "Yearly";
+  isLaunchOffer:   boolean;
+  action:          "create" | "link";
+  pokPlanIdPrefix: string | null;
+}
+
+export interface PokProvisionPreviewResponse {
+  toCreate: number;
+  toLink:   number;
+  items:    PokProvisionPreviewItemResponse[];
+}
+
 export interface CreateSubscriptionRequest {
   planId:          string;
   billingInterval: "Monthly" | "Yearly";

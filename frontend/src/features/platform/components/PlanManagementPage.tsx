@@ -269,7 +269,7 @@ export function PlanManagementPage() {
           </div>
         )}
 
-        {/* W1 S2: the POK card plans (12 since W2) of the active POK business. */}
+        {/* W1 S2: the POK card plans (24 since W1 S5a: 12 standard, 12 launch offer) of the active POK business. */}
         <PokPlansPanel />
         </ActionReceiptArea>
       </main>

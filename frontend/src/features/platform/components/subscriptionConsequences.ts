@@ -42,15 +42,13 @@ export function refundAmount(amount: number, currency: string): string {
 }
 
 /**
- * What to do about a failed refund (D07). Two different situations, so two different next actions:
- * - It reached Stripe (a refund id exists) and Stripe later reported it failed: the money went back to the platform's
- *   Stripe balance and the studio hasn't got it.
- * - The request itself failed: Stripe may or may not have made the refund (a timeout can follow a refund that went
- *   through), so the first step is to look, not to refund again.
- * Neither updates the row afterwards: there is no retry or "resolved" action yet (that is a product decision).
+ * What to do about a failed refund (D07, HLP2 in RUN6). Every Failed row is history from when TattooOS billed through
+ * Stripe (no new one since W9), and the API no longer sends an invoice reference or whether the request reached Stripe
+ * (both were always "" and false since W9-COL), so the next action is one fixed sentence that interpolates nothing.
+ * The row doesn't change afterwards: there is no retry or "resolved" action.
  */
-export function nextActionFor(reachedStripe: boolean, invoiceReference: string): string {
-  return reachedStripe
-    ? `Stripe reported this refund failed, so the money went back to the platform's Stripe balance and the studio hasn't received it. Refund it again from invoice ${invoiceReference} in Stripe, or pay the studio back another way. This entry stays as it is afterwards.`
-    : `The refund request didn't go through, so Stripe may not have made it. Check invoice ${invoiceReference} in Stripe first: if a refund is there, nothing more is needed; if not, refund it there. This entry stays as it is afterwards.`;
-}
+export const FAILED_REFUND_NEXT_ACTION =
+  "This refund didn't go through when TattooOS billed through Stripe. Check whether the studio was paid back; if not, pay them by bank transfer. This entry stays as it is afterwards.";
+
+/** Shown when a failed refund has no stored reason. */
+export const FAILED_REFUND_NO_REASON = "No reason was recorded.";

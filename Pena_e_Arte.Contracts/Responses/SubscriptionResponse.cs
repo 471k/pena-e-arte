@@ -11,9 +11,8 @@ public record SubscriptionResponse(
     DateTime? TrialExpiresAt,
     DateTime CurrentPeriodEnd,
     DateTime GracePeriodEnd,
-    // Always null since W9 (9 Dec 2026, Stripe billing removed). Kept for browser tabs on a bundle from before W9,
-    // which read a missing value as "paid by card through Stripe"; it can go after one release.
-    string? StripeSubscriptionId,
+    // W9-LEFT (RUN6, 10 Dec 2026): StripeSubscriptionId (always null since W9) is gone; a tab on an older bundle is
+    // asked to reload by REL1/REL2.
     bool CancelAtPeriodEnd = false,
     // W1 S2, set only by GET /billing/subscription: who runs card checkout: "Pok", or "None" (W9: paid plans can't
     // be bought in this environment); the currency the studio pays in by card (ALL or EUR; null = its currency

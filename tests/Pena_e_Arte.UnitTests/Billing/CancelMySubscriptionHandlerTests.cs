@@ -87,7 +87,6 @@ public class CancelMySubscriptionHandlerTests
 
         result.Status.Should().Be(SubscriptionStatus.Active.ToString());
         result.CancelAtPeriodEnd.Should().BeTrue();
-        result.StripeSubscriptionId.Should().BeNull("the response never carries a Stripe id any more");
         Subscription sub = _db.Subscriptions.Single(s => s.StudioId == _studioId);
         sub.CurrentPeriodEnd.Should().Be(periodEnd);
         _db.SubscriptionRefunds.Should().BeEmpty();
