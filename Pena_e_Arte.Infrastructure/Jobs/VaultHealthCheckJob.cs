@@ -103,7 +103,7 @@ public class VaultHealthCheckJob(
     {
         // standbyok: a standby node isn't an outage. Vault answers 200 unsealed+active,
         // 503 sealed, 501 not initialised — all without a token.
-        using HttpResponseMessage response = await http.GetAsync($"{baseUrl}/v1/sys/health?standbyok=true", ct);
+        using HttpResponseMessage response = await http.GetAsync(baseUrl + VaultHealthProbe.SysHealthPath, ct);
         string state = response.StatusCode switch
         {
             HttpStatusCode.OK => "ok",
