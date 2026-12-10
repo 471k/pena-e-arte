@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { useAppDispatch } from "@/app/hooks";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
-import { isTokenExpired } from "@/shared/utils/jwt";
+import { useHubAuth } from "@/shared/signalr/useHubAuth";
 import { platformApi } from "@/features/platform/platformApi";
 import type { LiveTrafficSnapshotResponse } from "@/features/platform/platform.types";
 
@@ -19,22 +19,22 @@ export function useLiveTrafficHub(enabled: boolean): {
   connectionState: LiveConnectionState;
   lastUpdatedAt: number | null;
 } {
-  const token    = useAppSelector((s) => s.auth.token);
+  // RT4: keyed on who is signed in; connects and reconnects with the current token (useHubAuth).
+  const { identity, accessToken } = useHubAuth();
   const dispatch = useAppDispatch();
   const [connectionState, setConnectionState] = useState<LiveConnectionState>("connecting");
   const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
 
-  const active = enabled && !!token;
+  const active = enabled && !!identity;
 
   useEffect(() => {
-    // An expired token (the app reopened after a break) is renewed by the page's first request;
-    // the new token re-runs this effect.
-    if (!active || isTokenExpired(token!)) return;
+    // An expired token (the app reopened after a break) is renewed by accessToken before connecting (RT4).
+    if (!active) return;
 
     // Direct to the local backend only for a dev browser on this machine; relative otherwise (see hubBaseUrl).
     const hubBase = hubBaseUrl();
 
-    const connection = createHubConnection(`${hubBase}/hubs/traffic`, token!);
+    const connection = createHubConnection(`${hubBase}/hubs/traffic`, accessToken);
 
     connection.onreconnecting(() => setConnectionState("reconnecting"));
     connection.onreconnected(() => setConnectionState("connected"));
@@ -54,7 +54,7 @@ export function useLiveTrafficHub(enabled: boolean): {
     return () => {
       void start.finally(() => connection.stop());
     };
-  }, [active, token, dispatch]);
+  }, [active, identity, accessToken, dispatch]);
 
   return { connectionState: active ? connectionState : "disconnected", lastUpdatedAt };
 }
