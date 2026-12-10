@@ -103,7 +103,11 @@ public class PlatformHealthEndpointTests(DatabaseFixture fixture)
         await using AppDbContext ctx = fixture.CreateDbContext(studioId);
         ctx.Studios.Add(new Studio
         {
-            Id = studioId, Name = studioName, Slug = studioId.ToString("N")[..10], CountryCode = "AL", Currency = "EUR",
+            Id = studioId,
+            Name = studioName,
+            Slug = studioId.ToString("N")[..10],
+            CountryCode = "AL",
+            Currency = "EUR",
             PokMerchantId = "merchant-health-test",
         });
         Client client = new() { StudioId = studioId, FirstName = "Health", LastName = "Secret", Email = $"{Guid.NewGuid():N}@client.test" };
@@ -115,36 +119,64 @@ public class PlatformHealthEndpointTests(DatabaseFixture fixture)
         DateTime start = DateTime.UtcNow.AddDays(3);
         Appointment appointment = new()
         {
-            StudioId = studioId, ArtistId = artist.Id, ClientId = client.Id, Date = start, EndDate = start.AddHours(1),
-            DurationMinutes = 60, Status = AppointmentStatus.Confirmed, DepositStatus = DepositStatus.Paid, DepositAmount = 30m,
+            StudioId = studioId,
+            ArtistId = artist.Id,
+            ClientId = client.Id,
+            Date = start,
+            EndDate = start.AddHours(1),
+            DurationMinutes = 60,
+            Status = AppointmentStatus.Confirmed,
+            DepositStatus = DepositStatus.Paid,
+            DepositAmount = 30m,
         };
         ctx.Appointments.Add(appointment);
         await ctx.SaveChangesAsync();
 
         ctx.Payments.Add(new Payment
         {
-            StudioId = studioId, AppointmentId = appointment.Id, ClientId = client.Id, Amount = 30m, Currency = "EUR",
-            Status = PaymentStatus.Paid, Method = ClientPaymentMethod.Card, PaidAt = DateTime.UtcNow,
+            StudioId = studioId,
+            AppointmentId = appointment.Id,
+            ClientId = client.Id,
+            Amount = 30m,
+            Currency = "EUR",
+            Status = PaymentStatus.Paid,
+            Method = ClientPaymentMethod.Card,
+            PaidAt = DateTime.UtcNow,
             CashNote = "secret@payment.test",
         });
         ctx.NotificationLogs.Add(new NotificationLog
         {
-            StudioId = studioId, Channel = NotificationChannel.Email, Subject = $"Hi secret@mail.test from {studioName}",
-            Body = "secret@mail.test", IsSuccess = false,
+            StudioId = studioId,
+            Channel = NotificationChannel.Email,
+            Subject = $"Hi secret@mail.test from {studioName}",
+            Body = "secret@mail.test",
+            IsSuccess = false,
         });
         WebhookEndpoint endpoint = new() { StudioId = studioId, Url = "https://hooks.example.test/secret@hook", EncryptedSecret = "s" };
         ctx.WebhookEndpoints.Add(endpoint);
         await ctx.SaveChangesAsync();
         ctx.WebhookDeliveries.Add(new WebhookDelivery
         {
-            StudioId = studioId, WebhookEndpointId = endpoint.Id, EventType = "appointment.created", ResourceId = appointment.Id,
-            Succeeded = false, ResponseStatusCode = 500, ErrorMessage = $"secret@webhook.test {studioName}", AttemptedAt = DateTime.UtcNow,
+            StudioId = studioId,
+            WebhookEndpointId = endpoint.Id,
+            EventType = "appointment.created",
+            ResourceId = appointment.Id,
+            Succeeded = false,
+            ResponseStatusCode = 500,
+            ErrorMessage = $"secret@webhook.test {studioName}",
+            AttemptedAt = DateTime.UtcNow,
         });
         ctx.PokSubscriptionEvents.Add(new PokSubscriptionEvent
         {
-            EventId = Guid.NewGuid().ToString("N"), EventType = "subscription.updated", PokSubscriptionId = "sub",
-            PokPlanId = "plan", EventCreatedAt = DateTime.UtcNow, ReceivedAt = DateTime.UtcNow,
-            RawBody = "{\"email\":\"secret@event.test\"}", ProcessingAttempts = 1, LastError = "failed for secret@event.test",
+            EventId = Guid.NewGuid().ToString("N"),
+            EventType = "subscription.updated",
+            PokSubscriptionId = "sub",
+            PokPlanId = "plan",
+            EventCreatedAt = DateTime.UtcNow,
+            ReceivedAt = DateTime.UtcNow,
+            RawBody = "{\"email\":\"secret@event.test\"}",
+            ProcessingAttempts = 1,
+            LastError = "failed for secret@event.test",
         });
         await ctx.SaveChangesAsync();
     }
