@@ -25,7 +25,8 @@ public class IdentityService(
     IRequestSessionContext requestSession,
     TimeProvider time,
     ILogger<IdentityService> logger,
-    IJobScheduler jobs) : IIdentityService
+    IJobScheduler jobs,
+    ISessionRevocationStore revocations) : IIdentityService
 {
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(
         string email, string password, string role, Guid? studioId, string? firstName = null)
@@ -94,7 +95,9 @@ public class IdentityService(
     {
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return;
+        List<Guid> sessionIds = await db.UserSessions.Where(s => s.UserId == userId).Select(s => s.Id).ToListAsync(ct);
         await db.UserSessions.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);
+        await revocations.RevokeAsync(sessionIds, ct); // SESS2: their access tokens stop at once
         await userManager.DeleteAsync(user);
     }
 
@@ -224,6 +227,7 @@ public class IdentityService(
                 // End the session; whoever is legitimate signs in again. Ids only, never the token or an address.
                 await db.UserSessions.Where(s => s.Id == session.Id && s.RevokedAt == null)
                     .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now));
+                await revocations.RevokeAsync([session.Id], default);
                 logger.LogWarning(
                     "Refresh token reuse: session {SessionId} of user {UserId} was ended", session.Id, session.UserId);
             }
@@ -236,6 +240,7 @@ public class IdentityService(
         {
             await db.UserSessions.Where(s => s.Id == session.Id && s.RevokedAt == null)
                 .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now));
+            await revocations.RevokeAsync([session.Id], default);
             return InvalidRefreshToken;
         }
 
@@ -333,6 +338,7 @@ public class IdentityService(
             .Where(s => s.Id == sessionId && s.UserId == userId && s.RevokedAt == null && s.ExpiresAt > now)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now), ct);
         if (ended == 0) return SessionRevokeOutcome.NotFound;
+        await revocations.RevokeAsync([sessionId], ct); // SESS2: that device's access token stops at once
 
         logger.LogInformation("User {UserId} signed out session {SessionId}", userId, sessionId);
         return SessionRevokeOutcome.Done;
@@ -369,17 +375,29 @@ public class IdentityService(
     public async Task SignOutAsync(Guid userId, Guid sessionId, CancellationToken ct)
     {
         DateTime now = time.GetUtcNow().UtcDateTime;
-        await db.UserSessions
+        int ended = await db.UserSessions
             .Where(s => s.Id == sessionId && s.UserId == userId && s.RevokedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now), ct);
+        // SESS2: this device's access token stops working at once, not at its expiry.
+        if (ended > 0)
+            await revocations.RevokeAsync([sessionId], ct);
     }
 
+    /// <summary>Ends every live session of the user (but one) and, SESS2, records them in the revocation store so their
+    /// access tokens stop at once. The ids are read first: a session started in between is ended in the database too
+    /// (its token, issued that moment, then works until it expires).</summary>
     private async Task<int> RevokeSessionsAsync(Guid userId, Guid? exceptSessionId)
     {
         DateTime now = time.GetUtcNow().UtcDateTime;
-        return await db.UserSessions
+        List<Guid> sessionIds = await db.UserSessions
+            .Where(s => s.UserId == userId && s.RevokedAt == null && (exceptSessionId == null || s.Id != exceptSessionId))
+            .Select(s => s.Id)
+            .ToListAsync();
+        int ended = await db.UserSessions
             .Where(s => s.UserId == userId && s.RevokedAt == null && (exceptSessionId == null || s.Id != exceptSessionId))
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.RevokedAt, now));
+        await revocations.RevokeAsync(sessionIds, default);
+        return ended;
     }
 
     public async Task<(bool Success, string[] Errors)> ChangePasswordAsync(
