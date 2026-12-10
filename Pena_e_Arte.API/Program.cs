@@ -9,7 +9,6 @@ using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.API.Middleware;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Infrastructure.Extensions;
-using Pena_e_Arte.Infrastructure.Hubs;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Application.Persistence;
@@ -323,12 +322,8 @@ try
         builder.Configuration["Hangfire:DashboardPath"] ?? "/hangfire",
         new DashboardOptions { Authorization = [new HangfireDashboardAuthFilter(builder.Configuration)] });
 
-    app.MapHub<ScheduleHub>("/hubs/schedule");
-    app.MapHub<DesignHub>("/hubs/design");
-    app.MapHub<NotificationHub>("/hubs/notification");
-    app.MapHub<SupportHub>("/hubs/support");
-    app.MapHub<TrafficHub>("/hubs/traffic");
-    app.MapHub<ChatHub>("/hubs/chat");
+    // Every hub, closed when its access token expires (RT4; see HubEndpointExtensions).
+    app.MapAppHubs();
     app.MapHealthChecks("/health");
     app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
     {

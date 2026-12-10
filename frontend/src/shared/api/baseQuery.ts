@@ -130,6 +130,38 @@ async function renewSession(
   }
 }
 
+/** RT4: a hub connection renews its token when it expires within this many seconds of a (re)connect. */
+export const HUB_TOKEN_RENEW_MARGIN_SECONDS = 60;
+
+/**
+ * RT4: the access token a SignalR connection sends each time it connects or reconnects: the current one from the
+ * store, renewed first when it expires within `marginSeconds`. A hub connection lasts hours, so the token it was
+ * opened with is long expired by the time the server closes it at that token's expiry and it reconnects. The renewal
+ * is the one every request uses (one at a time, across tabs); a refused renewal signs out as usual. A token without a
+ * refresh token (an impersonation token) can't be renewed and is returned as it is. Null when signed out.
+ */
+export async function freshAccessToken(
+  dispatch: BaseQueryApi["dispatch"],
+  getState: () => unknown,
+  marginSeconds: number = HUB_TOKEN_RENEW_MARGIN_SECONDS,
+): Promise<string | null> {
+  if (refreshLock) await refreshLock;
+  const { token, refreshToken } = (getState() as RootState).auth;
+  if (token && refreshToken && isTokenExpired(token, marginSeconds)) {
+    const api: BaseQueryApi = {
+      dispatch,
+      getState,
+      signal:   new AbortController().signal,
+      abort:    () => {},
+      extra:    undefined,
+      endpoint: "hubAccessToken",
+      type:     "mutation",
+    };
+    await renewSession(api, {});
+  }
+  return (getState() as RootState).auth.token;
+}
+
 export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   async (args, api, extraOptions) => {
     if (refreshLock) await refreshLock;
