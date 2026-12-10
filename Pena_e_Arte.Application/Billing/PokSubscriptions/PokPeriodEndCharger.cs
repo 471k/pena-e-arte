@@ -51,6 +51,12 @@ public sealed record PokPeriodEndRun(int Due, int Charged, int FellBack, int Wai
 /// owner is only asked to confirm the plan with a card. Each step emails the owner. Success at any step completes the
 /// row; after day 7 the studio moves to Free with the plan pending and "Confirm with your card".</item>
 /// </list>
+/// <para><b>S5B-A:</b> a charge is never made for an account that was ended or paused since it was scheduled. An end
+/// TattooOS asked POK for (an admin's cancel, a suspension) closes the row when it is applied
+/// (<see cref="PokSyncSource.EndedNow"/>), and every check under the lock, the last one immediately before POK is asked,
+/// re-reads the subscription and the studio: cancelled, suspended or gone closes the row "Skipped..." without a charge
+/// and without an email. An account ended after POK was asked (in flight) is not undone here: POK's state decides, the
+/// studio is billed on POK again, an Error is logged, and the admin's cancel on POK records the refund.</para>
 /// <para>The payment row is written by the <c>subscription.charged</c> event alone, as for every POK charge. Platform
 /// scope: no tenant query filter on these tables. Logs ids only (POK ids by prefix).</para>
 /// </summary>
@@ -72,8 +78,21 @@ public class PokPeriodEndCharger(
     public const int SettleMinutes = 5;
 
     /// <summary>A subscription that ended more than this long before <see cref="PokPeriodEndCharge.DueAt"/> did not
-    /// end at its period end (an admin's cancel, a suspension): its scheduled charge is dropped.</summary>
+    /// end at its period end (cancelled in POK Business, say): its scheduled charge is dropped. An end TattooOS asked
+    /// for (an admin's cancel, a suspension) drops it whatever the hour (S5B-A, <see cref="PokSyncSource.EndedNow"/>).</summary>
     public const int EarlyEndToleranceHours = 1;
+
+    /// <summary>S5B-A: the outcome of a charge closed because the subscription was cancelled (by an admin or the owner)
+    /// or ended now at TattooOS's request since the charge was scheduled. Never charged; no email.</summary>
+    public const string SkippedCancelled = "SkippedCancelled";
+
+    /// <summary>S5B-A: closed because the studio was suspended since the charge was scheduled.</summary>
+    public const string SkippedSuspended = "SkippedSuspended";
+
+    /// <summary>S5B-A: closed because the studio or its subscription is gone.</summary>
+    public const string SkippedDeleted = "SkippedDeleted";
+
+    private static bool IsSkipped(string code) => code is SkippedCancelled or SkippedSuspended or SkippedDeleted;
 
     /// <summary>#596 (a): the longest the studio keeps its plan after <see cref="PokPeriodEndCharge.DueAt"/> while the
     /// charge's outcome is unknown. A charge not started by then is never started, and one with no outcome by then is
@@ -216,7 +235,9 @@ public class PokPeriodEndCharger(
             case Step.Retrying: return PokPeriodEndOutcome.Retrying;
         }
 
-        PokSavedCardResult? result = prepared.Step == Step.Charge ? await ChargeAsync(chargeId, prepared) : null;
+        PokSavedCardResult? result = null;
+        if (prepared.Step == Step.Charge && (result = await ChargeAsync(chargeId, prepared)) is null)
+            return PokPeriodEndOutcome.Closed; // S5B-A: the account was ended before POK was asked
         return await SettleAsync(chargeId, prepared, result, ownCharge: true);
     }
 
@@ -266,6 +287,7 @@ public class PokPeriodEndCharger(
 
             bool held = charge.PlanKeptAt is not null;
             bool holdOver = held && now > charge.DueAt.AddHours(OverdueAfterHours);
+            string? ended = await AccountEndedAsync(row, charge.StudioId, ct);
 
             if (charge is { ChargeAttemptedAt: { } attempted, NewPokSubscriptionId: { } attemptedOn })
             {
@@ -288,7 +310,7 @@ public class PokPeriodEndCharger(
                     chargeId, charge.StudioId, OverdueAfterHours);
                 next = new Prepared(Step.Retrying, charge.StudioId, charge.PokMerchantId, attemptedOn);
             }
-            else if (Refusal(charge, row, plan, now, held) is { } stop)
+            else if (Refusal(charge, row, plan, now, held, ended) is { } stop)
             {
                 if (stop.Status == PokPeriodEndChargeStatus.Failed && held)
                 {
@@ -319,6 +341,13 @@ public class PokPeriodEndCharger(
                     {
                         fallbackCode = stop.Code;
                         next = new Prepared(Step.FellBack, charge.StudioId, charge.PokMerchantId, string.Empty);
+                    }
+                    else if (IsSkipped(stop.Code))
+                    {
+                        // S5B-A: cancelled, suspended or gone. The admin's (or owner's) action is its own notice: no
+                        // "plan ready" email, even when a kept plan ended.
+                        released = false;
+                        next = new Prepared(Step.Closed, charge.StudioId, charge.PokMerchantId, string.Empty);
                     }
                     else
                     {
@@ -364,10 +393,12 @@ public class PokPeriodEndCharger(
     /// "Failed": what was agreed can no longer be sold, or it is too late, so the owner confirms the plan (at today's
     /// price) themselves; with the plan kept (#596 (a)) this starts the retries of (b) instead of Free.</summary>
     private (PokPeriodEndChargeStatus Status, string Code)? Refusal(
-        PokPeriodEndCharge charge, Subscription? row, PokSubscriptionPlan? plan, DateTime now, bool held)
+        PokPeriodEndCharge charge, Subscription? row, PokSubscriptionPlan? plan, DateTime now, bool held, string? ended)
     {
+        if (ended is not null)
+            return (PokPeriodEndChargeStatus.Superseded, ended);
         if (row is null)
-            return (PokPeriodEndChargeStatus.Superseded, "NoSubscription");
+            return (PokPeriodEndChargeStatus.Superseded, SkippedDeleted);
         if (row.Status != SubscriptionStatus.Active)
             return (PokPeriodEndChargeStatus.Superseded, "Status" + row.Status);
         if (row.PokSubscriptionId != charge.NewPokSubscriptionId)
@@ -381,6 +412,26 @@ public class PokPeriodEndCharger(
         if (now > charge.DueAt.AddHours(OverdueAfterHours))
             return (PokPeriodEndChargeStatus.Failed, "Overdue");
         return null;
+    }
+
+    /// <summary>
+    /// S5B-A: the studio's account was ended or paused since the charge was scheduled: a "Skipped..." code, or null.
+    /// Read under the subscription lock: the subscription (cancelled by an admin or the owner, or gone) and the studio
+    /// (suspended, or gone). A suspension leaves a kept plan's subscription Active, so the studio is read too.
+    /// </summary>
+    private async Task<string?> AccountEndedAsync(Subscription? row, Guid studioId, CancellationToken ct)
+    {
+        if (row is null)
+            return SkippedDeleted;
+        bool? studioActive = await db.Studios.AsNoTracking()
+            .Where(s => s.Id == studioId)
+            .Select(s => (bool?)s.IsActive)
+            .FirstOrDefaultAsync(ct);
+        if (studioActive is null)
+            return SkippedDeleted;
+        if (studioActive == false)
+            return SkippedSuspended;
+        return row.Status is SubscriptionStatus.Active or SubscriptionStatus.PastDue ? null : SkippedCancelled;
     }
 
     /// <summary>The agreed plan row can no longer be sold at the agreed price: a code, or null.</summary>
@@ -479,14 +530,20 @@ public class PokPeriodEndCharger(
                 return ours ? PokPeriodEndOutcome.Charged : PokPeriodEndOutcome.Closed;
             }
 
-            if (subscription is not { Status: SubscriptionStatus.Active or SubscriptionStatus.PastDue })
+            string? ended = await AccountEndedAsync(subscription, studioId, ct);
+            if (subscription is null || ended is not null)
             {
-                // Suspended, cancelled by an admin, or gone: nothing to charge and nothing to move.
-                Close(row, PokPeriodEndChargeStatus.Superseded, "Status" + (subscription?.Status.ToString() ?? "None"), now);
+                ended ??= SkippedDeleted;
+                // S5B-A: suspended, cancelled (by an admin or the owner), or gone: the retries stop, nothing is charged.
+                // A suspended studio's kept plan ends (Free with the plan pending); no email, the action is its notice.
+                Close(row, PokPeriodEndChargeStatus.Superseded, ended, now);
                 await CloseStepUpAsync(row, moved: false, now, ct);
                 await db.SaveChangesAsync(ct);
+                bool moved = await sync.ReleaseHeldPlanAsync(studioId, Source, ct);
                 await claim.CommitAsync(ct);
                 Forget(row, subscription);
+                logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId} closed at retry step {Step} without a charge ({Outcome}); kept plan ended {Released}",
+                    chargeId, studioId, step, ended, moved);
                 return PokPeriodEndOutcome.Closed;
             }
 
@@ -630,7 +687,9 @@ public class PokPeriodEndCharger(
         {
             if (alreadyActive is not null)
                 return await SettleAsync(chargeId, charge, new PokSavedCardResult(PokSavedCardOutcome.Charged, alreadyActive), ownCharge: ours);
-            PokSavedCardResult result = await ChargeAsync(chargeId, charge);
+            PokSavedCardResult? result = await ChargeAsync(chargeId, charge);
+            if (result is null)
+                return PokPeriodEndOutcome.Closed; // S5B-A: the account was ended before POK was asked
             return await SettleAsync(chargeId, charge, result, ownCharge: true);
         }
 
@@ -643,7 +702,9 @@ public class PokPeriodEndCharger(
 
     // ── 2. charge ────────────────────────────────────────────────────────────────────────────────────────────
 
-    private async Task<PokSavedCardResult> ChargeAsync(Guid chargeId, Prepared prepared)
+    /// <returns>POK's answer, or null when POK was not asked because the account was ended (S5B-A): the row is closed
+    /// then.</returns>
+    private async Task<PokSavedCardResult?> ChargeAsync(Guid chargeId, Prepared prepared)
     {
         // No cancellation from here on: a stopping worker must not leave a charge half-way.
         CancellationToken none = CancellationToken.None;
@@ -658,6 +719,26 @@ public class PokPeriodEndCharger(
             logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId} changed before the charge; POK was not asked to charge",
                 chargeId, prepared.StudioId);
             return new PokSavedCardResult(PokSavedCardOutcome.CardUnavailable, null);
+        }
+
+        // S5B-A: the last look before POK is asked, under the lock that an admin's cancel and a suspension wait for. An
+        // account cancelled (by an admin or the owner), suspended or gone since the row was prepared is never charged.
+        if (await AccountEndedAsync(row, prepared.StudioId, none) is { } ended)
+        {
+            DateTime now = clock.GetUtcNow().UtcDateTime;
+            PokPeriodEndCharge open = await db.PokPeriodEndCharges.FirstAsync(c => c.Id == chargeId, none);
+            bool held = open.PlanKeptAt is not null || open.Status == PokPeriodEndChargeStatus.Retrying;
+            Close(open, PokPeriodEndChargeStatus.Superseded, ended, now);
+            await CloseStepUpAsync(open, moved: false, now, none);
+            await db.SaveChangesAsync(none);
+            bool moved = held && await sync.ReleaseHeldPlanAsync(prepared.StudioId, Source, none);
+            await claim.CommitAsync(none);
+            db.PokPeriodEndCharges.Entry(open).State = EntityState.Detached;
+            if (db.Subscriptions.Local.FirstOrDefault(s => s.StudioId == prepared.StudioId) is { } tracked)
+                db.Subscriptions.Entry(tracked).State = EntityState.Detached;
+            logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId} closed before POK was asked to charge ({Outcome}); kept plan ended {Released}",
+                chargeId, prepared.StudioId, ended, moved);
+            return null;
         }
 
         // The card's source is the studio's own earlier subscription, stored from its row on the server when the
@@ -699,7 +780,15 @@ public class PokPeriodEndCharger(
 
         if (state?.Status == PokSubscriptionSync.Active)
         {
+            // S5B-A, in flight: an account ended after POK was asked (the admin's cancel waited for the lock). POK has
+            // taken the money, so POK's state decides, as its charged event would: the studio is billed on POK again, and
+            // the admin cancels it on POK from the admin page, which records the refund owed by bank transfer.
+            Subscription? current = await db.Subscriptions.AsNoTracking().FirstOrDefaultAsync(s => s.StudioId == prepared.StudioId, none);
+            string? endedMeanwhile = await AccountEndedAsync(current, prepared.StudioId, none);
             PokSyncResult applied = await sync.ApplyAsync(prepared.StudioId, state, new PokSyncSource(Source), none);
+            if (endedMeanwhile is not null)
+                logger.LogError("POK period-end charge {ChargeId} of studio {StudioId}: charged on {PokSubscriptionPrefix} while the account was ended ({Outcome}); POK billed it, so the studio is billed on POK again ({SyncOutcome}): cancel it on the admin page, which records the refund",
+                    chargeId, prepared.StudioId, prefix, endedMeanwhile, applied.Outcome);
             if (applied.Outcome is not (PokSyncOutcome.Activated or PokSyncOutcome.AlreadyActive or PokSyncOutcome.PeriodExtended
                 or PokSyncOutcome.CancelScheduled))
             {

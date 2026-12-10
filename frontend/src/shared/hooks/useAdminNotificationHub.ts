@@ -1,25 +1,26 @@
 import { useEffect } from "react";
-import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { useAppDispatch } from "@/app/hooks";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
-import { isTokenExpired } from "@/shared/utils/jwt";
+import { useHubAuth } from "@/shared/signalr/useHubAuth";
 
 // Deliberately separate from useSignalR.ts (parameterized by studioId — an admin
 // connection has no single tenant studio to key off for this purpose). Connects only
 // /hubs/notification and does not invoke JoinStudio: the server-side conditional
 // auto-join in NotificationHub.OnConnectedAsync handles group membership for admins.
 export function useAdminNotificationHub() {
-  const token    = useAppSelector((s) => s.auth.token);
+  // RT4: keyed on who is signed in; reconnects with the current token (useHubAuth).
+  const { identity, accessToken } = useHubAuth();
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-    if (!token || isTokenExpired(token)) return;
+    if (!identity) return;
 
     // Direct to the local backend only for a dev browser on this machine; relative otherwise (see hubBaseUrl).
     const hubBase = hubBaseUrl();
 
-    const connection = createHubConnection(`${hubBase}/hubs/notification`, token!);
+    const connection = createHubConnection(`${hubBase}/hubs/notification`, accessToken);
 
     // See useSignalR.ts: a single-expression arrow handler implicitly returns
     // dispatch's return value, which SignalR tries to send back as an invocation
@@ -34,5 +35,5 @@ export function useAdminNotificationHub() {
     return () => {
       void start.finally(() => connection.stop());
     };
-  }, [token, dispatch]);
+  }, [identity, accessToken, dispatch]);
 }

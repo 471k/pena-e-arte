@@ -279,8 +279,19 @@ the layouts show a quiet "Reconnecting…" status in a corner (`ReconnectingNoti
 badge is the server's count (`GET /notifications/unread-count`: the caller's own rows, by the same visibility as
 `GET /notifications`, created after their `NotificationSeenMarker`; opening the bell or the list calls
 `POST /notifications/seen`). A push or a reconnect only invalidates `NotificationUnreadCount`, so a gap, a reload
-or a second tab cannot make the badge wrong. Not covered: the access token a connection holds is the one it was
-built with; after it expires the reconnects fail until the next token renewal rebuilds the connections.
+or a second tab cannot make the badge wrong.
+
+**Since RT4 (10 December 2026)** a connection does not outlive its access token. The token is checked once, at
+connect, so before RT4 an open connection kept receiving events for as long as the socket lived, hours after the
+token expired or the device signed out; and a reconnect sent the token captured at build, long expired. Now every hub
+is mapped with `CloseOnAuthenticationExpiration` (`HubEndpointExtensions.MapAppHubs`): the server closes a connection
+when its token expires, allowing a reconnect. `createHubConnection` takes a token *function*: `useHubAuth`'s
+`accessToken` returns the current token from the store, renewed first (`freshAccessToken` in `baseQuery.ts`, the same
+one-at-a-time, cross-tab renewal every request uses) when it expires within 60 seconds. The automatic reconnect calls
+it, connects with the fresh token, and each hook joins its groups again as after any reconnect. The hub hooks key
+their effect on `useHubAuth`'s `identity` (user, role, studio, support view), not on the token, so a renewal no longer
+tears every connection down; a studio switch, a support view or a sign-out still does. A refused renewal signs out
+as any request does (`HubTokenExpiryTests`, `useSignalR.test.tsx` "a token renewal keeps the open connections").
 
 **Rules for new code:** build a studio group name only through `StudioGroups` (a guard test fails on a literal
 `"studio:`, `"studio-artists:` or `"studio-clients:` anywhere else in the hubs or the notifier); a new studio-scoped

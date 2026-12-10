@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
-import { isTokenExpired } from "@/shared/utils/jwt";
+import { useHubAuth } from "@/shared/signalr/useHubAuth";
 import { messagingApi } from "./messagingApi";
 import type { ChatMessageResponse } from "./messaging.types";
 
@@ -13,15 +13,16 @@ import type { ChatMessageResponse } from "./messaging.types";
 // conversation the user is part of — exactly what the inbox unread badge needs regardless
 // of which (if any) thread is currently open.
 export function useChatHub() {
-  const token = useAppSelector((s) => s.auth.token);
+  // RT4: keyed on who is signed in; connects and reconnects with the current token (useHubAuth).
+  const { identity, accessToken } = useHubAuth();
   const currentUserId = useAppSelector((s) => s.auth.user?.id);
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-    if (!token || isTokenExpired(token)) return;
+    if (!identity) return;
 
     const hubBase = hubBaseUrl();
-    const connection = createHubConnection(`${hubBase}/hubs/chat`, token!);
+    const connection = createHubConnection(`${hubBase}/hubs/chat`, accessToken);
 
     // Block bodies required — see useSignalR.ts for why an implicit-return arrow breaks
     // SignalR's client (it tries to send dispatch's return value back as an invocation
@@ -54,5 +55,5 @@ export function useChatHub() {
     return () => {
       void start.finally(() => connection.stop());
     };
-  }, [token, currentUserId, dispatch]);
+  }, [identity, accessToken, currentUserId, dispatch]);
 }
