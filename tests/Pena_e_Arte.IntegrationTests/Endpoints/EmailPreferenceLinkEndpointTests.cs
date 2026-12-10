@@ -13,8 +13,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Pena_e_Arte.API.Endpoints;
 using Pena_e_Arte.API.Middleware;
+using Pena_e_Arte.Application.Auth.Commands;
+using Pena_e_Arte.Application.Auth.Queries;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
@@ -210,6 +214,102 @@ public class EmailPreferenceLinkEndpointTests(DatabaseFixture fixture)
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await http.PostAsync($"/api/v1/public/unsubscribe/{mismatched}", null)).StatusCode.Should().Be(HttpStatusCode.OK);
         await AssertUntouched(otherStudioId, clientAElsewhere.Id, userA);
+    }
+
+    // ── OPT3: the signed-in sheet and the link show the same thing ───────────────────────────────────
+
+    [Fact]
+    public async Task SignedInSheet_ShowsWhatTheLinkSet_AndTheLinkShowsWhatTheSheetSet()
+    {
+        (Guid studioId, string studioName) = await SeedStudio();
+        Guid userId = Guid.NewGuid();
+        Client client = await SeedClient(studioId, marketingOptIn: true, userId: userId);
+        // A reminder row the client set by link before they had an account, under their client id.
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            seed.ClientNotificationPreferences.Add(new ClientNotificationPreference
+            {
+                UserId = client.Id,
+                StudioId = studioId,
+                Type = NotificationType.ManualReminder,
+                Channel = NotificationChannel.Email,
+                IsEnabled = false,
+                UpdatedAt = Now.UtcDateTime.AddDays(-1),
+            });
+            await seed.SaveChangesAsync();
+        }
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+
+        // 1. By link: automatic reminders off, campaigns off.
+        (await http.PutAsJsonAsync("/api/v1/public/email-preferences",
+                new UpdateEmailPreferencesByLinkRequest(Issue(client.Id, studioId), false, false, false)))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // 2. Signed in, with another studio as the active tenant: the sheet shows the same.
+        ClientNotificationPreferencesResponse sheet = await ReadSheet(userId, studioId);
+        sheet.CampaignEmails.Should().BeFalse();
+        sheet.Preferences.Single(p => p.Type == nameof(NotificationType.AppointmentReminder)).IsEnabled.Should().BeFalse();
+        sheet.Preferences.Single(p => p.Type == nameof(NotificationType.ManualReminder)).IsEnabled.Should().BeFalse();
+
+        // 3. Signed in, the client turns everything back on: the link page shows that.
+        _clock.UtcNow = Now.AddMinutes(5);
+        await SaveSheet(userId, studioId, on: true);
+        HttpResponseMessage read = await http.PostAsJsonAsync(
+            "/api/v1/public/email-preferences/read", new EmailPreferencesLinkRequest(Issue(client.Id, studioId)));
+        (await read.Content.ReadFromJsonAsync<EmailPreferencesByLinkResponse>()).Should().Be(
+            new EmailPreferencesByLinkResponse(EmailPreferencesLinkStates.Active, studioName, true, true, true));
+    }
+
+    [Fact]
+    public async Task SignedInSheet_AfterAOneClickUnsubscribe_ShowsCampaignsOff()
+    {
+        (Guid studioId, _) = await SeedStudio();
+        Guid userId = Guid.NewGuid();
+        Client client = await SeedClient(studioId, marketingOptIn: true, userId: userId);
+        using IHost host = await BuildHost();
+        using HttpClient http = host.GetTestServer().CreateClient();
+
+        (await http.PostAsync($"/api/v1/public/unsubscribe/{Issue(client.Id, studioId)}", null))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await ReadSheet(userId, studioId)).CampaignEmails.Should().BeFalse();
+    }
+
+    private static (IIdentityService Identity, ICurrentUser User) SignedIn(Guid userId, Guid studioId)
+    {
+        IIdentityService identity = Substitute.For<IIdentityService>();
+        identity.GetTenantIdsAsync(userId, Arg.Any<CancellationToken>()).Returns((IReadOnlyList<Guid>)new List<Guid> { studioId });
+        ICurrentUser user = Substitute.For<ICurrentUser>();
+        user.UserId.Returns(userId);
+        user.Role.Returns("client");
+        return (identity, user);
+    }
+
+    private async Task<ClientNotificationPreferencesResponse> ReadSheet(Guid userId, Guid studioId)
+    {
+        (IIdentityService identity, ICurrentUser user) = SignedIn(userId, studioId);
+        CurrentTenantService tenant = new();
+        tenant.SetTenant(Guid.NewGuid()); // the client's active tenant is another studio
+        await using AppDbContext db = fixture.CreateDbContext(tenant);
+        return await new GetClientStudioNotificationPreferencesHandler(db, identity, user, tenant)
+            .Handle(new GetClientStudioNotificationPreferencesQuery(studioId), default);
+    }
+
+    private async Task SaveSheet(Guid userId, Guid studioId, bool on)
+    {
+        (IIdentityService identity, ICurrentUser user) = SignedIn(userId, studioId);
+        CurrentTenantService tenant = new();
+        tenant.SetTenant(Guid.NewGuid());
+        await using AppDbContext db = fixture.CreateDbContext(tenant);
+        List<NotificationPreferenceItem> items =
+        [
+            new(nameof(NotificationType.AppointmentReminder), nameof(NotificationChannel.Email), on),
+            new(nameof(NotificationType.ManualReminder), nameof(NotificationChannel.Email), on),
+        ];
+        await new UpdateClientStudioNotificationPreferencesHandler(
+                db, identity, user, tenant, _clock, NullLogger<UpdateClientStudioNotificationPreferencesHandler>.Instance)
+            .Handle(new UpdateClientStudioNotificationPreferencesCommand(studioId, items, on), default);
     }
 
     // ── One-click unsubscribe ─────────────────────────────────────────────────────────────────────────

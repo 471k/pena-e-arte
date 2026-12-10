@@ -31,7 +31,8 @@ public static class ClientReminderEmails
     /// <summary>
     /// True when the reminder email of <paramref name="type"/> may go to this client from this studio. No stored row
     /// means on, exactly as before OPT1. A client with an account who set it through the link while they had none
-    /// still has that row under the client id; their account's own row wins when both exist.
+    /// still has that row under the client id; OPT3: when both exist, the one changed last wins (on a tie, the
+    /// account's row, the rule before OPT3).
     /// </summary>
     public static async Task<bool> IsOnAsync(
         IAppDbContext db, Guid? clientUserId, Guid clientId, Guid studioId, NotificationType type, CancellationToken ct)
@@ -53,7 +54,7 @@ public static class ClientReminderEmails
                         && p.StudioId == studioId
                         && (p.Type == NotificationType.AppointmentReminder || p.Type == NotificationType.ManualReminder)
                         && p.Channel == NotificationChannel.Email)
-            .Select(p => new StoredPreference(p.UserId, p.Type, p.IsEnabled))
+            .Select(p => new StoredPreference(p.UserId, p.Type, p.IsEnabled, p.UpdatedAt))
             .ToListAsync(ct);
 
         Dictionary<NotificationType, bool> state = [];
@@ -63,10 +64,18 @@ public static class ClientReminderEmails
                 ? rows.FirstOrDefault(r => r.OwnerId == uid && r.Type == type)
                 : null;
             StoredPreference? clientRow = rows.FirstOrDefault(r => r.OwnerId == clientId && r.Type == type);
-            state[type] = (accountRow ?? clientRow)?.IsEnabled ?? true;
+            state[type] = Latest(accountRow, clientRow)?.IsEnabled ?? true;
         }
 
         return state;
+    }
+
+    /// <summary>OPT3: the row changed last; the account's row on a tie (and when only one exists, that one).</summary>
+    private static StoredPreference? Latest(StoredPreference? accountRow, StoredPreference? clientRow)
+    {
+        if (accountRow is null) return clientRow;
+        if (clientRow is null) return accountRow;
+        return clientRow.UpdatedAt > accountRow.UpdatedAt ? clientRow : accountRow;
     }
 
     /// <summary>
@@ -76,5 +85,5 @@ public static class ClientReminderEmails
     public static string FooterHtml(string preferencesPageUrl) =>
         $"""<p style="font-size:0.85em;color:#666">Don't want reminder emails from this studio? <a href="{WebUtility.HtmlEncode(preferencesPageUrl)}">Change your email preferences</a>.</p>""";
 
-    private sealed record StoredPreference(Guid OwnerId, NotificationType Type, bool IsEnabled);
+    private sealed record StoredPreference(Guid OwnerId, NotificationType Type, bool IsEnabled, DateTime UpdatedAt);
 }
