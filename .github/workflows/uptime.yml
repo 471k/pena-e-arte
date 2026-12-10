@@ -1,0 +1,87 @@
+name: Uptime
+
+# TD11 (10 Dec 2026): a "production down or Vault sealed" alert that doesn't depend on the cluster.
+#
+# Every alert before this ran INSIDE the cluster: VaultHealthCheckJob (Hangfire) logs VaultHealthCheckFailed, and
+# Grafana's vault-unavailable rule reads it from Loki and emails ops@. If the API, Hangfire, Loki or Grafana are down,
+# nobody is told. This workflow runs on GitHub's machines instead:
+#   - GET https://app.tattooos.co/health (the frontend nginx proxies exactly /health to the API). Anything but
+#     HTTP 200 + "Healthy", or no answer within 20 s, is a failure. A sealed or unreachable Vault makes the API answer
+#     200 "Degraded" (HealthCheckExtensions / VaultHealthCheck), so it is caught here; the pod probes and CD's rollout
+#     checks don't look at Vault and are unaffected.
+#   - Two failures in a row open one issue labelled prod-alert ("Production /health: <status>"), and GitHub emails
+#     the repo's watchers. The first Healthy check closes it with the time. All of it is in tools/uptime/check-health.sh.
+#   - No secrets: the job's own GITHUB_TOKEN (issues: write) is all it uses.
+#
+# LIMITS (also in docs/infra/vault-self-hosted-runbook.md):
+#   - GitHub runs scheduled workflows on a best-effort basis: a run can start many minutes late, or be skipped when
+#     GitHub is busy (worst at the top of the hour, hence the odd minutes). "Every 15 minutes" means "about"; an alert
+#     can take 30-45 minutes or more.
+#   - GitHub turns schedules off after 60 days without activity in the repository (it emails first). Re-enable the
+#     workflow in the Actions tab if that happens.
+#   - If GitHub Actions itself is down, nothing runs and nothing alerts.
+#   - One location, one check per run: no response-time, TLS-expiry or multi-region checks.
+#   A dedicated uptime service (1-minute checks from several regions, SMS/push) is the industry-standard upgrade;
+#   the UptimeRobot monitor in docs/infra/uptime-and-status-page.md is one, but see the note there about its URL.
+#
+# The staging dry run (first step) runs the same script against staging's /health on every run and on every PR that
+# changes this file or the script, twice in a row so the "second failure" branch is exercised too. It never creates,
+# comments on or closes an issue.
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *" # every 15 minutes, off the hour (GitHub's queue is busiest at :00)
+  workflow_dispatch: {}
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/uptime.yml"
+      - "tools/uptime/**"
+
+concurrency:
+  # Scheduled and manual runs one at a time, never cancelled (each carries the previous run's result forward).
+  group: uptime-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  health:
+    name: Production /health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/uptime
+
+      - name: Dry run against staging (tests the script; never touches issues)
+        env:
+          DRY_RUN: "1"
+        run: |
+          bash tools/uptime/check-health.sh https://staging.tattooos.co/health "$RUNNER_TEMP/staging-state"
+          bash tools/uptime/check-health.sh https://staging.tattooos.co/health "$RUNNER_TEMP/staging-state"
+
+      # The previous run's result ("ok" or "fail <status>"): the newest cache whose key starts with uptime-state-.
+      - name: Restore the previous production result
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/restore@v6
+        with:
+          path: .uptime-state
+          key: uptime-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: uptime-state-
+
+      - name: Check production
+        if: github.event_name != 'pull_request'
+        run: bash tools/uptime/check-health.sh https://app.tattooos.co/health .uptime-state/production
+
+      - name: Save this result for the next run
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with:
+          path: .uptime-state
+          key: uptime-state-${{ github.run_id }}-${{ github.run_attempt }}

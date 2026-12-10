@@ -72,6 +72,21 @@ server {
         try_files $uri =404;
     }
 
+    # The API's /health (TD11, 10 Dec 2026), for .github/workflows/uptime.yml, the watcher outside the cluster: one
+    # word (Healthy | Degraded | Unhealthy), no detail. Exact match only: /health/live and /health/ready (the pod
+    # probes) are not proxied and still fall through to the SPA. The API limits it per IP (public-read). no-store: a
+    # cached answer would hide an outage.
+    location = /health {
+        proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+
     # SignalR hubs — proxy with WebSocket upgrade support.
     location /hubs/ {
         proxy_pass http://${BACKEND_HOST}:${BACKEND_PORT};

@@ -101,6 +101,11 @@ answers read on the merchant key and create/read/update/patch on a plan secret; 
 | `data/platform/pok-merchants/{merchantId}` | read | `PokSubscriptionClient` |
 | `data/platform/pok-merchants/{merchantId}/plans/{pokPlanId}` | create, patch, read | `ProvisionPokPlansCommand`, `ReceivePokSubscriptionWebhookCommand` |
 | `auth/token/lookup-self`, `auth/token/renew-self` | the app's own token | `VaultHealthCheckJob` (Vault's built-in `default` policy) |
+| `sys/health` | read, **unauthenticated** (no token sent, so no policy capability) | `VaultHealthCheckJob` (first check), `VaultHealthProbe` (TD11: the API's `/health` and the admin Health page) |
+
+**Capability for `sys/health` (TD11, 10 Dec 2026): none.** `VaultHealthProbe` and `VaultHealthCheckJob` call it
+without a token, which Vault allows for this endpoint, so nothing is added to the policy above, and
+`VaultHealthCheckJob`'s probe-path list is unchanged.
 
 **Any new Vault call in the app needs this policy checked in the same PR**, plus the table above and
 `VaultHealthCheckJob`'s probe paths. Dev runs Vault on a root token and the unit tests fake `ISecretsProvider`, so a
@@ -163,7 +168,9 @@ Chosen approach (ADR-0002, C-8): **manual unseal + alert**, no cloud-KMS auto-un
 2. If sealed: run `vault operator unseal` three times with three of the five key shares (the step
    above). Key shares never go into chat, tickets or this repo.
 3. Confirm: `vault status` shows `Sealed false`. Within 5 minutes `VaultHealthCheckJob` stops logging
-   `VaultHealthCheckFailed` and the alert resolves on its own (15-minute window).
+   `VaultHealthCheckFailed` and the alert resolves on its own (15-minute window). Within 30 seconds
+   `https://app.tattooos.co/health` reads `Healthy` again (it read `Degraded` while sealed), and the next
+   `uptime.yml` run closes its `prod-alert` issue, if one was open.
 4. If it was unreachable rather than sealed (`unreachable (...)` in the log line): check the pod,
    its PVC and `kubectl logs -n tattooos tattooos-vault-0`.
 
@@ -185,15 +192,27 @@ the token itself (since 2026-10-21 — the production token had silently expired
   policy rewrite dropped them. Fix: see "Changing the app policy on a running Vault"; the existing token
   picks the new policy up at once.
 
-**Two blind spots (TD11, 6 Dec 2026):**
-- **Pod readiness says nothing about the seal.** The readiness probe passes on a sealed Vault
-  (`sealedcode=200`, see the comment in `k8s/base/vault-statefulset.yaml`), so `kubectl get pods` reads
-  `1/1 Running` while sealed. Always check `vault status`.
-- **The alert needs the app and Hangfire.** Its only inputs are log lines from `VaultHealthCheckJob` (a
-  Hangfire job) and from real payment requests. If Hangfire is down too (or the API pods are), a sealed
-  Vault raises nothing. After any incident that restarted the node or the API, run `vault status` by
-  hand. An alert from outside the app (Alloy's built-in blackbox exporter probing `/v1/sys/health`) is
-  specified in the 6 Dec run report §16; it is not built yet.
+**The outside alert (TD11, built 10 Dec 2026).** The alert above needs the app and Hangfire: its only inputs are log
+lines from `VaultHealthCheckJob` (a Hangfire job) and from real payment requests, read by Grafana from Loki, all inside
+the cluster. If any of those is down, a sealed Vault raises nothing there. So there is a second, outside check:
+- **The `vault` health check on `/health`** (`VaultHealthCheck` → `VaultHealthProbe`): the same unauthenticated
+  `sys/health` call as the job, 2-second timeout, answer cached 30 s in Redis. Sealed, not initialised or unreachable
+  → `/health` answers **200 `Degraded`** (one word, no detail; database down is 503 `Unhealthy`). It is **not** tagged
+  `ready`: the pod probes (`/health/live`, `/health/ready`) and CD's rollout checks don't run it, so a sealed Vault never
+  takes a pod out of service (Phi: the readiness probe stays as it is). The frontend nginx proxies exactly `/health`
+  to the API (rate-limited per IP); the probe paths are not reachable from outside.
+- **`.github/workflows/uptime.yml`** on GitHub's machines, every 15 minutes: anything but 200 `Healthy`, or no
+  answer in 20 s, is a failure; **two in a row open one GitHub issue labelled `prod-alert`** ("Production /health:
+  <status>"), which GitHub emails to the repo's watchers. A changed status adds one comment; the first `Healthy` check
+  closes it with the time. No secrets. **Limits:** GitHub may start a scheduled run late or skip it under load, so an
+  alert can take 30-45 minutes or more; GitHub turns schedules off after 60 days without repo activity (re-enable it in
+  the Actions tab); nothing runs if GitHub Actions is down. A dedicated uptime service is the industry-standard upgrade.
+- `Degraded` also means the API lost Redis (`RedisHealthCheck`), so the issue's first step is `vault status`, then
+  Redis.
+
+**Pod readiness says nothing about the seal.** Vault's own readiness probe passes on a sealed Vault
+(`sealedcode=200`, see the comment in `k8s/base/vault-statefulset.yaml`), so `kubectl get pods` reads `1/1 Running`
+while sealed. Always check `vault status` (or `/health`) after any incident that restarted the node, Vault or the API.
 
 Real payment requests that hit a dead Vault log `Secrets store unavailable`. The Grafana rule `vault-unavailable` (`k8s/observability/grafana-alerting-
 configmap.yaml`) emails ops@ when either line appears in production in the last 15 minutes.
