@@ -5,6 +5,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
+using Pena_e_Arte.Application.Platform.Commands;
+using Pena_e_Arte.Application.Platform.Queries;
+using Pena_e_Arte.Application.Studios.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Constants;
@@ -34,6 +37,7 @@ public class PokPeriodEndChargeTests
     private readonly Guid _ownerId = Guid.NewGuid();
     private readonly MovableClock _clock = new(Now);
     private readonly ListLogger<RunPokPeriodEndChargesHandler> _logs = new();
+    private readonly ListLogger<PokPeriodEndCharger> _chargerLogs = new();
 
     public PokPeriodEndChargeTests() => _owner.UserId.Returns(_ownerId);
 
@@ -76,8 +80,7 @@ public class PokPeriodEndChargeTests
         new(_bed.Db, _bed.Access, _bed.Notifications, _clock, NullLogger<PokSubscriptionSync>.Instance, _bed.SavedCard(switchOn));
 
     private PokPeriodEndCharger Charger(bool switchOn = true) => new(
-        _bed.Db, _bed.Pok, Sync(switchOn), LaunchOfferTestData.Off, _bed.Notifications, _clock,
-        NullLogger<PokPeriodEndCharger>.Instance);
+        _bed.Db, _bed.Pok, Sync(switchOn), LaunchOfferTestData.Off, _bed.Notifications, _clock, _chargerLogs);
 
     private async Task<PokPeriodEndRun?> RunAsync(bool switchOn = true)
     {
@@ -866,6 +869,231 @@ public class PokPeriodEndChargeTests
         Row().PendingPlanId.Should().Be(PokPlanCatalog.SoloPlanId);
         await Emailed(PokBillingEmails.PlanReadySubject("Solo (monthly)"));
         _logs.Entries.Should().Contain(e => e.Level == LogLevel.Warning);
+    }
+
+    // ── S5B-A: an admin's cancel or a suspension is never followed by the charge ───────────────────────────────
+
+    /// <summary>The POK-first cancel over the switched-on sync (the bed's own has no switch).</summary>
+    private PokCancellation CancellationOn() =>
+        new(_bed.Db, _bed.Pok, Sync(), _bed.Notifications, _bed.Settings, NullLogger<PokCancellation>.Instance);
+
+    /// <summary>The admin reviews and confirms a cancel (formula refund), as the admin page does.</summary>
+    private async Task AdminCancelsAsync(bool clearAfter = true, string? rule = null)
+    {
+        AdminCancellationQuoteResponse review = await new GetAdminCancellationQuoteHandler(_bed.Db, _clock)
+            .Handle(new GetAdminCancellationQuoteQuery(_bed.Studio.Id), default);
+        decimal amount = rule == "AdminFull" ? review.FullRefund : review.FormulaRefund;
+        await new CancelSubscriptionHandler(_bed.Db, _owner, _clock, CancellationOn(), NullLogger<CancelSubscriptionHandler>.Instance)
+            .Handle(new CancelSubscriptionCommand(_bed.Studio.Id, rule, rule is null ? null : "charged after the cancel",
+                new AdminCancellationConfirmation(review.Status, review.InvoiceId, amount)), default);
+        if (clearAfter)
+            _bed.Db.ChangeTracker.Clear();
+    }
+
+    private async Task SuspendsAsync()
+    {
+        await new SuspendStudioHandler(_bed.Db, _bed.Access, CancellationOn(), _bed.Jobs, NullLogger<SuspendStudioHandler>.Instance)
+            .Handle(new SuspendStudioCommand(_bed.Studio.Id), default);
+        _bed.Db.ChangeTracker.Clear();
+    }
+
+    /// <summary>POK ends the old subscription now (an admin's cancel, a suspension).</summary>
+    private void PokCancelsTheOldSubscriptionNow() =>
+        _bed.Pok.CancelSubscriptionAsync(Merchant, PokLifecycleTestBed.PokId, false, Arg.Any<CancellationToken>())
+            .Returns(PokLifecycleTestBed.Info("canceled", cycles: 1, periodEnd: PeriodEnd));
+
+    /// <summary>POK's own end at the period end, applied by its event: the plan is kept for the charge (#596 (a)).</summary>
+    private async Task PlanKeptByPoksEventAsync()
+    {
+        (await Sync().ApplyAsync(_bed.Studio.Id, PokLifecycleTestBed.Info("canceled", cycles: 1, periodEnd: PeriodEnd),
+            new PokSyncSource("PokEvent"), default)).Outcome.Should().Be(PokSyncOutcome.PlanKept);
+        _bed.Db.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task An_admin_cancel_a_minute_before_the_period_end_is_never_followed_by_a_charge()
+    {
+        await ScheduleAsync();
+        At(PeriodEnd.AddMinutes(-1));
+        PokCancelsTheOldSubscriptionNow();
+
+        await AdminCancelsAsync();
+
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded, "the cancel closes the charge, whatever the hour");
+        Charge().Outcome.Should().Be("SkippedCancelled");
+        Row().PlanId.Should().Be(_bed.FreePlanId, "the plan ends now; it is not kept for a charge");
+        AtPeriodEnd();
+        OldSubscriptionEnded();
+        PokAnswersTheCharge(PokSavedCardOutcome.Charged);
+        await RunAsync();
+        await NoNewSubscription();
+        await NeverCharged();
+    }
+
+    [Fact]
+    public async Task A_suspension_a_minute_before_the_period_end_is_never_followed_by_a_charge()
+    {
+        await ScheduleAsync();
+        At(PeriodEnd.AddMinutes(-1));
+        PokCancelsTheOldSubscriptionNow();
+
+        await SuspendsAsync();
+
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded);
+        Charge().Outcome.Should().Be("SkippedCancelled");
+        AtPeriodEnd();
+        OldSubscriptionEnded();
+        PokAnswersTheCharge(PokSavedCardOutcome.Charged);
+        await RunAsync();
+        await NoNewSubscription();
+        await NeverCharged();
+    }
+
+    [Fact]
+    public async Task POKs_event_applied_between_the_admins_cancel_and_its_own_sync_still_closes_the_charge()
+    {
+        await ScheduleAsync();
+        At(PeriodEnd.AddMinutes(-1));
+        // POK's canceled event is processed while POK is answering the admin's cancel: it keeps the plan for the charge,
+        // and the admin's own sync then finds the row moved on.
+        _bed.Pok.CancelSubscriptionAsync(Merchant, PokLifecycleTestBed.PokId, false, Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await PlanKeptByPoksEventAsync();
+                return PokLifecycleTestBed.Info("canceled", cycles: 1, periodEnd: PeriodEnd);
+            });
+
+        await AdminCancelsAsync();
+
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded);
+        Charge().Outcome.Should().Be("SkippedCancelled");
+        Row().PlanId.Should().Be(_bed.FreePlanId, "the plan kept for the charge ends with it");
+        AtPeriodEnd();
+        PokAnswersTheCharge(PokSavedCardOutcome.Charged);
+        await RunAsync();
+        await NoNewSubscription();
+        await NeverCharged();
+    }
+
+    [Fact]
+    public async Task A_suspension_while_the_plan_is_kept_for_the_charge_stops_it_and_nothing_is_charged()
+    {
+        await ScheduleAsync();
+        AtPeriodEnd();
+        await PlanKeptByPoksEventAsync();
+        await SuspendsAsync();
+        PokAnswersTheCharge(PokSavedCardOutcome.Charged);
+        _bed.Notifications.ClearReceivedCalls();
+
+        PokPeriodEndRun? run = await RunAsync();
+
+        run!.Closed.Should().Be(1);
+        await NoNewSubscription();
+        await NeverCharged();
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded);
+        Charge().Outcome.Should().Be("SkippedSuspended");
+        Row().PlanId.Should().Be(_bed.FreePlanId, "a suspended studio does not keep a paid plan for nothing");
+        _bed.Notifications.ReceivedCalls().Should().BeEmpty("the suspension is its own notice");
+    }
+
+    [Fact]
+    public async Task A_suspension_during_the_retries_stops_them_and_nothing_is_charged()
+    {
+        DateTime failedAt = await DeclinedAtThePeriodEndAsync();
+        await SuspendsAsync();
+
+        At(failedAt.AddDays(1));
+        PokPeriodEndRun? run = await RunAsync();
+        At(failedAt.AddDays(3));
+        await RunAsync();
+
+        run!.Closed.Should().Be(1);
+        await ChargeAsked(1);
+        await _bed.Pok.Received(1).CreateSubscriptionAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded);
+        Charge().Outcome.Should().Be("SkippedSuspended");
+        Charge().NextRetryAt.Should().BeNull();
+        Row().PlanId.Should().Be(_bed.FreePlanId);
+        await RetryEmailed(1);
+    }
+
+    [Fact]
+    public async Task An_admin_cancel_after_the_charge_was_prepared_but_before_POK_is_asked_is_never_charged()
+    {
+        await ScheduleAsync();
+        AtPeriodEnd();
+        await PlanKeptByPoksEventAsync();
+        // The admin's cancel lands while the job prepares the charge (the new subscription is being created).
+        _bed.Pok.CreateSubscriptionAsync(Merchant, MonthlyPokPlan, Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await AdminCancelsAsync(clearAfter: false);
+                return PokSub(NewPokId, "pending");
+            });
+        PokAnswersTheCharge(PokSavedCardOutcome.Charged);
+
+        PokPeriodEndRun? run = await RunAsync();
+
+        run!.Closed.Should().Be(1);
+        await NeverCharged();
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded);
+        Charge().Outcome.Should().Be("SkippedCancelled");
+        Row().Status.Should().Be(SubscriptionStatus.Cancelled);
+    }
+
+    [Fact]
+    public async Task An_admin_cancel_while_POK_is_already_charging_is_followed_by_the_admin_cancel_on_POK_and_its_refund()
+    {
+        await ScheduleAsync();
+        AtPeriodEnd();
+        await PlanKeptByPoksEventAsync();
+        // In flight: POK has been asked when the admin's cancel lands.
+        _bed.Pok.ConfirmWithSavedCardAsync(Merchant, NewPokId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(async _ =>
+            {
+                await AdminCancelsAsync();
+                return new PokSavedCardResult(PokSavedCardOutcome.Charged, NewSub("active"));
+            });
+
+        await RunAsync();
+
+        // POK took the money, so POK's state decides: the studio pays on the new subscription, and the job says so loudly.
+        await ChargeAsked(1);
+        Row().Status.Should().Be(SubscriptionStatus.Active);
+        Row().PokSubscriptionId.Should().Be(NewPokId);
+        (await PokBilledSubscription.TryLoadAsync(_bed.Db, _bed.Studio.Id, default))!.BilledOnPok.Should().BeTrue(
+            "the admin's next cancel takes the POK path, which records the refund");
+        _chargerLogs.Entries.Should().Contain(e => e.Level == LogLevel.Error && e.Message.Contains("while the account was ended"));
+
+        // The existing refund path: the admin cancels on POK with a full refund, owed by bank transfer.
+        SubscriptionInvoicePayment paid = _bed.SeedCharge(22m, Clock(), null, "chg-periodend");
+        _bed.Pok.CancelSubscriptionAsync(Merchant, NewPokId, false, Arg.Any<CancellationToken>())
+            .Returns(PokLifecycleTestBed.Info("canceled", cycles: 1, periodEnd: UtcNow.AddDays(41), id: NewPokId));
+        await AdminCancelsAsync(rule: "AdminFull");
+
+        await _bed.Pok.Received(1).CancelSubscriptionAsync(Merchant, NewPokId, false, Arg.Any<CancellationToken>());
+        SubscriptionRefund refund = await _bed.Db.SubscriptionRefunds.AsNoTracking().SingleAsync();
+        refund.SubscriptionInvoicePaymentId.Should().Be(paid.Id);
+        refund.Amount.Should().Be(22m);
+        refund.Method.Should().Be(RefundMethod.BankTransfer);
+        refund.Status.Should().Be(RefundStatus.Pending);
+    }
+
+    [Fact]
+    public async Task A_subscription_POK_ends_now_at_TattooOS_request_never_keeps_the_plan_for_a_charge()
+    {
+        await ScheduleAsync();
+        At(PeriodEnd.AddMinutes(-1));
+
+        PokSyncResult result = await Sync().ApplyAsync(_bed.Studio.Id,
+            PokLifecycleTestBed.Info("canceled", cycles: 1, periodEnd: PeriodEnd), new PokSyncSource("Admin", EndedNow: true), default);
+        _bed.Db.ChangeTracker.Clear();
+
+        result.Outcome.Should().Be(PokSyncOutcome.DroppedToFree);
+        Charge().Status.Should().Be(PokPeriodEndChargeStatus.Superseded);
+        Charge().Outcome.Should().Be("SkippedCancelled");
+        Charge().PlanKeptAt.Should().BeNull();
     }
 
     [Fact]
