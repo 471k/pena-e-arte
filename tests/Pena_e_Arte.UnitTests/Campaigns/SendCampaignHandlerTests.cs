@@ -43,7 +43,7 @@ public class SendCampaignHandlerTests
         return campaign;
     }
 
-    private void SeedSubscription(bool allowMarketingCampaigns, int? maxCampaignEmails = null)
+    private void SeedSubscription(bool allowMarketingCampaigns, int? maxCampaignEmails = 10_000)
     {
         Plan plan = new()
         {
@@ -124,16 +124,40 @@ public class SendCampaignHandlerTests
     }
 
     [Fact]
-    public async Task Handle_AlreadySentCampaign_ThrowsBusinessRuleViolationException()
+    public async Task Handle_AlreadySentCampaign_Is409_DuplicateItToSendAgain()
     {
+        // CMP3 (RUN6): 409 with the owner's next step, not the generic 422; nothing is queued, nothing changes.
         SeedSubscription(allowMarketingCampaigns: true);
+        SeedAudience(3);
         Campaign campaign = SeedDraftCampaign();
         campaign.Status = CampaignStatus.Sent;
+        campaign.RecipientCount = 3;
+        campaign.DeliveredCount = 3;
         await _db.SaveChangesAsync();
 
         Func<Task> act = () => CreateSut().Handle(new SendCampaignCommand(campaign.Id), default);
 
-        await act.Should().ThrowAsync<BusinessRuleViolationException>();
+        (await act.Should().ThrowAsync<ConflictException>())
+            .WithMessage("This campaign has already been sent. Duplicate it to send again.");
+        _jobs.DidNotReceiveWithAnyArgs().EnqueueCampaignSend(default);
+        Campaign stored = _db.Campaigns.Single(c => c.Id == campaign.Id);
+        stored.Status.Should().Be(CampaignStatus.Sent);
+        stored.DeliveredCount.Should().Be(3);
+    }
+
+    [Theory]
+    [InlineData(CampaignStatus.Sending)]
+    [InlineData(CampaignStatus.Failed)]
+    public async Task Handle_SendingOrFailedCampaign_StaysTheGeneric422(CampaignStatus status)
+    {
+        SeedSubscription(allowMarketingCampaigns: true);
+        Campaign campaign = SeedDraftCampaign();
+        campaign.Status = status;
+        await _db.SaveChangesAsync();
+
+        Func<Task> act = () => CreateSut().Handle(new SendCampaignCommand(campaign.Id), default);
+
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>()).WithMessage("Only a draft campaign can be sent.");
     }
 
     // ── CMP1: the plan's monthly campaign-email allowance ───────────────────────
@@ -186,17 +210,19 @@ public class SendCampaignHandlerTests
     }
 
     [Fact]
-    public async Task Handle_PlanWithNoMonthlyAllowance_IsUnlimited()
+    public async Task Handle_PlanWithNullCap_AllowsNone_FailClosed()
     {
+        // CMP3 (RUN6): null meant unlimited before; now it is 0.
         SeedSubscription(allowMarketingCampaigns: true, maxCampaignEmails: null);
-        SeedSentThisMonth(50_000);
         SeedAudience(5);
         Campaign campaign = SeedDraftCampaign();
 
-        CampaignResponse result = await CreateSut().Handle(new SendCampaignCommand(campaign.Id), default);
+        Func<Task> act = () => CreateSut().Handle(new SendCampaignCommand(campaign.Id), default);
 
-        result.Status.Should().Be(CampaignStatus.Sending.ToString());
-        _jobs.Received(1).EnqueueCampaignSend(campaign.Id);
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>())
+            .WithMessage("This campaign would send 5 emails; your plan has 0 left this month.");
+        _jobs.DidNotReceiveWithAnyArgs().EnqueueCampaignSend(default);
+        _db.Campaigns.Single(c => c.Id == campaign.Id).Status.Should().Be(CampaignStatus.Draft);
     }
 
     [Fact]
@@ -260,7 +286,7 @@ public class SendCampaignHandlerTests
     }
 
     [Fact]
-    public async Task GetCampaignEmailUsage_PlanWithNoMonthlyAllowance_HasNullLimitAndRemaining()
+    public async Task GetCampaignEmailUsage_PlanWithNullCap_IsZero_FailClosed()
     {
         SeedSubscription(allowMarketingCampaigns: true, maxCampaignEmails: null);
         SeedSentThisMonth(240);
@@ -268,6 +294,6 @@ public class SendCampaignHandlerTests
 
         CampaignEmailUsageResponse result = await sut.Handle(new GetCampaignEmailUsageQuery(), default);
 
-        result.Should().Be(new CampaignEmailUsageResponse(null, 240, null));
+        result.Should().Be(new CampaignEmailUsageResponse(0, 240, 0));
     }
 }

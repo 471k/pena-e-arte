@@ -82,6 +82,10 @@ public class CreatePlanHandler(IAppDbContext db)
 
 public class CreatePlanValidator : AbstractValidator<CreatePlanCommand>
 {
+    /// <summary>CMP3: shared with UpdatePlanValidator.</summary>
+    public const string CampaignEmailCapRequiredMessage =
+        "Set how many campaign emails a month this plan includes (0 for none). A plan with marketing campaigns needs a number.";
+
     public CreatePlanValidator()
     {
         RuleFor(x => x.Request.Name).NotEmpty().MaximumLength(100);
@@ -123,5 +127,9 @@ public class CreatePlanValidator : AbstractValidator<CreatePlanCommand>
         // 0 is valid: a plan without campaigns sends none (CMP1).
         RuleFor(x => x.Request.MaxCampaignEmailsPerMonth).GreaterThanOrEqualTo(0)
             .When(x => x.Request.MaxCampaignEmailsPerMonth is not null);
+        // CMP3: no cap means none (fail closed), so a plan with campaigns must say how many.
+        RuleFor(x => x.Request.MaxCampaignEmailsPerMonth).NotNull()
+            .When(x => x.Request.AllowMarketingCampaigns == true)
+            .WithMessage(CampaignEmailCapRequiredMessage);
     }
 }

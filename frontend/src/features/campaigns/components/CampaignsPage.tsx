@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Megaphone, Send } from "lucide-react";
+import { AlertTriangle, Copy, Megaphone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -17,21 +17,15 @@ import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { APP_LOCALE } from "@/shared/utils/formatCurrency";
 import { useGetPlansQuery, useGetSubscriptionQuery } from "@/features/billing/billingApi";
 import {
-  useGetCampaignsQuery, useGetCampaignEmailUsageQuery, useCreateCampaignMutation, useSendCampaignMutation,
+  useGetCampaignsQuery, useGetCampaignEmailUsageQuery, useCreateCampaignMutation, useDuplicateCampaignMutation,
+  useSendCampaignMutation,
 } from "@/features/campaigns/campaignsApi";
 import type { CampaignAudience, CampaignEmailUsageResponse } from "@/features/campaigns/campaigns.types";
 
 const countFormat = new Intl.NumberFormat(APP_LOCALE);
 
-/** CMP1: "N of M campaign emails used this month", or the count alone when the plan has no monthly limit. */
+/** CMP1: "N of M campaign emails used this month". CMP3: there is always a number (no "unlimited"). */
 function CampaignEmailUsageLine({ usage }: { usage: CampaignEmailUsageResponse }) {
-  if (usage.limit === null) {
-    return (
-      <p className="text-sm text-muted-foreground" data-testid="campaign-email-usage">
-        {countFormat.format(usage.used)} campaign emails sent this month. Your plan has no monthly limit.
-      </p>
-    );
-  }
   return (
     <div className="space-y-1" data-testid="campaign-email-usage">
       <p className="text-sm">
@@ -59,6 +53,7 @@ export function CampaignsPage() {
   const { data: usage } = useGetCampaignEmailUsageQuery(undefined, { skip: !allowed });
   const [createCampaign, { isLoading: creating }] = useCreateCampaignMutation();
   const [sendCampaign, { isLoading: sending }] = useSendCampaignMutation();
+  const [duplicateCampaign, { isLoading: duplicating }] = useDuplicateCampaignMutation();
 
   const [subject, setSubject] = useState("");
   const [bodyHtml, setBodyHtml] = useState("");
@@ -96,6 +91,15 @@ export function CampaignsPage() {
       // The server's own words: for the monthly allowance, "This campaign would send N emails; your plan has
       // M left this month." Kept on the page (a toast is gone before it is read).
       setSendError(extractErrorMessage(result.error, "Failed to send campaign."));
+    }
+  }
+
+  async function handleDuplicate(id: string) {
+    const result = await duplicateCampaign(id);
+    if ("data" in result) {
+      toast.success("Copied as a new draft. Review it, then send.");
+    } else {
+      toast.error(extractErrorMessage(result.error, "Failed to duplicate the campaign."));
     }
   }
 
@@ -227,6 +231,12 @@ export function CampaignsPage() {
                           </TableCell>
                           <TableCell>
                             {c.status === "Draft" ? "—" : `${c.deliveredCount}/${c.recipientCount}`}
+                            {/* CMP3: a stop between claiming and sending leaves these; they are never re-sent. */}
+                            {(c.unknownCount ?? 0) > 0 && (
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {c.unknownCount} unknown (not sent again)
+                              </p>
+                            )}
                           </TableCell>
                           <TableCell>
                             {c.status === "Draft" && (
@@ -239,6 +249,19 @@ export function CampaignsPage() {
                               >
                                 <Send className="h-3.5 w-3.5" />
                                 Send
+                              </Button>
+                            )}
+                            {(c.status === "Sent" || c.status === "Failed") && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="gap-1.5"
+                                onClick={() => void handleDuplicate(c.id)}
+                                disabled={duplicating}
+                                aria-label={`Duplicate ${c.subject}`}
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                                Duplicate
                               </Button>
                             )}
                           </TableCell>

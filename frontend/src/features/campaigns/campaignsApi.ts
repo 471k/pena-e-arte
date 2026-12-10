@@ -20,6 +20,11 @@ export const campaignsApi = createApi({
       query: (body) => ({ url: "campaigns", method: "POST", body }),
       invalidatesTags: ["Campaign"],
     }),
+    // CMP3: a new draft with the same subject, message and audience (how a sent campaign goes out again).
+    duplicateCampaign: builder.mutation<CampaignResponse, string>({
+      query: (id) => ({ url: `campaigns/${id}/duplicate`, method: "POST" }),
+      invalidatesTags: ["Campaign"],
+    }),
     sendCampaign: builder.mutation<CampaignResponse, string>({
       query: (id) => ({ url: `campaigns/${id}/send`, method: "POST" }),
       invalidatesTags: ["Campaign", "CampaignUsage"],
@@ -31,5 +36,6 @@ export const {
   useGetCampaignsQuery,
   useGetCampaignEmailUsageQuery,
   useCreateCampaignMutation,
+  useDuplicateCampaignMutation,
   useSendCampaignMutation,
 } = campaignsApi;
