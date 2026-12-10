@@ -209,8 +209,10 @@ public sealed class StripeColumnsOutOfModelMigrationTests : IAsyncLifetime
                 .SqlQueryRaw<int>("SELECT COUNT(*) AS `Value` FROM information_schema.COLUMNS " +
                                   "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = {0} AND COLUMN_NAME = {1}", table, column)
                 .SingleAsync();
-            if (exists == 0)
-                await db.Database.ExecuteSqlRawAsync($"ALTER TABLE `{table}` ADD `{column}` {definition};");
+            if (exists > 0) continue;
+            // Constant names from the list above, not input: DDL cannot take parameters.
+            string addColumn = "ALTER TABLE `" + table + "` ADD `" + column + "` " + definition + ";";
+            await db.Database.ExecuteSqlRawAsync(addColumn);
         }
     }
 
