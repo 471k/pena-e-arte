@@ -2460,7 +2460,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Once the extension is confirmed, a green receipt names the studio and the new trial end, with the time (UTC) and a link to the entry in the audit log. It stays until you dismiss it.",
       "Days can't be taken back: there's no way to shorten a trial from here.",
-      "The owner's \"trial ends in 48 hours\" reminder email goes out only for the trial end set at sign-up. Once you extend, that email is skipped and no new one is sent for the new end, so tell the owner yourself if they need a reminder.",
+      "The owner gets one \"trial ends in 48 hours\" reminder email for the trial's current end. When you extend, the reminder for the old end isn't sent; a new one goes out about 48 hours before the new end (at most an hour late), or within the hour if the new end is less than 48 hours away.",
       "If extending fails, the review stays open with your number of days and says why.",
       "Extend trial isn't offered for an active, past-due or cancelled studio, or for a studio with no subscription, because a new trial date wouldn't give any of them access back. A past-due studio gets access back when its overdue payment is paid; any of them when you record a cash payment with Activate, which also creates the missing subscription for a studio that has none. If a studio's status changed after you opened the page, TattooOS refuses the extension and says so.",
     ],

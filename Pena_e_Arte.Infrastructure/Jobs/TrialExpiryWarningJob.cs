@@ -10,12 +10,20 @@ using Pena_e_Arte.Infrastructure.Persistence;
 namespace Pena_e_Arte.Infrastructure.Jobs;
 
 /// <summary>
-/// Scheduled once per trial, 48 hours before the end (JobScheduler, at registration). The stored date wins over
-/// the schedule (28 Nov, Phi's decision): ExtendTrialHandler moves the trial end and schedules nothing, so this
-/// job can fire for an end that is no longer true. It sends only while the subscription is Trialing and its
-/// stored TrialExpiresAt is still ahead and at most WarningLead + WindowTolerance away; otherwise it logs why and
-/// sends nothing (no email, no NotificationLog, no bell). The date in the email is the subscription's, which is
-/// the one access reads (TenantMiddleware).
+/// The owner's "trial ends in 48 hours" email: exactly one per trial end, whoever sends it.
+/// <para><b>Two senders, one claim</b> (10 Dec 2026). The job is scheduled once per trial, 48 hours before the end
+/// (JobScheduler, at registration), and sends on time for a trial nobody moved. SubscriptionLifecycleSweepJob is the
+/// net behind it: every hour it sends this warning for a trial whose current end is within 48 hours and has had no
+/// warning for that end, which covers a trial an admin extended (ExtendTrialHandler moves the end and schedules
+/// nothing) and a scheduled job that never ran. Both go through <see cref="WarnAsync"/>, which claims the warning with
+/// one conditional UPDATE that sets <see cref="Subscription.TrialWarningSentFor"/> to the current end. Only the writer
+/// whose UPDATE changed the row sends, so two pods, or the job and the sweep, cannot both send for one end; a new end
+/// after an extension differs from the stored one, so it gets its own warning.</para>
+/// <para>The stored date wins over the schedule (28 Nov, Phi's decision): it sends only while the subscription is
+/// Trialing and its stored TrialExpiresAt is still ahead and inside the window (WarningLead + WindowTolerance for the
+/// job, WarningLead for the sweep); otherwise it logs why and sends nothing (no email, no NotificationLog, no bell).
+/// The date in the email is the subscription's, which is the one access reads (TenantMiddleware). A failed send keeps
+/// its claim and is not retried, as before: the failure is in the NotificationLog and the log line.</para>
 /// <para>The email says what <see cref="TrialExpiryJob"/> does at the end: the studio moves to the Free plan (W1 S3).
 /// W9 (9 Dec 2026): the read-only grace period sentence went with Stripe.</para>
 /// </summary>
@@ -27,34 +35,68 @@ public class TrialExpiryWarningJob(
     IBillingProviderSettings billing,
     ILogger<TrialExpiryWarningJob> logger)
 {
-    /// <summary>What the email promises: "expires in 48 hours".</summary>
+    /// <summary>What the email promises: "expires in 48 hours". Also the sweep's window.</summary>
     internal static readonly TimeSpan WarningLead = TimeSpan.FromHours(48);
 
     /// <summary>
-    /// Slack above WarningLead. Hangfire never runs a scheduled job early, so at the scheduled time the end is at
-    /// most 48 hours away; the hour only absorbs clock differences between the scheduling pod and this one. A trial
-    /// that was extended moves its end by at least a day (ExtendTrialValidator: 1-90 days), far outside it.
+    /// Slack above WarningLead, for the scheduled job only. Hangfire never runs a scheduled job early, so at the
+    /// scheduled time the end is at most 48 hours away; the hour only absorbs clock differences between the scheduling
+    /// pod and this one. A trial that was extended moves its end by at least a day (ExtendTrialValidator: 1-90 days),
+    /// far outside it; the sweep warns for the new end.
     /// </summary>
     internal static readonly TimeSpan WindowTolerance = TimeSpan.FromHours(1);
 
+    internal enum WarningOutcome { StudioMissing, Skipped, Sent, Failed }
+
+    internal sealed record WarningResult(WarningOutcome Outcome, string? SkipReason = null);
+
     public async Task ExecuteAsync(Guid studioId, CancellationToken ct = default)
     {
-        Studio? studio = await db.Studios.FindAsync([studioId], ct);
-        if (studio is null)
+        WarningResult result = await WarnAsync(studioId, WarningLead + WindowTolerance, ct);
+        switch (result.Outcome)
         {
-            logger.LogWarning("Studio {@StudioId} not found for trial expiry warning job", studioId);
-            return;
+            case WarningOutcome.StudioMissing:
+                logger.LogWarning("Studio {@StudioId} not found for trial expiry warning job", studioId);
+                break;
+            case WarningOutcome.Skipped:
+                logger.LogInformation("TrialExpiryWarningJob {StudioId}: skipped, {Reason}", studioId, result.SkipReason);
+                break;
+            default:
+                logger.LogInformation("TrialExpiryWarningJob {StudioId}: warning email {Outcome}",
+                    studioId, result.Outcome == WarningOutcome.Sent ? "sent" : "failed");
+                break;
         }
+    }
 
-        Subscription? subscription = await db.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
-        string? skipReason = SkipReason(subscription, clock.GetUtcNow().UtcDateTime);
-        if (skipReason is not null)
-        {
-            logger.LogInformation("TrialExpiryWarningJob {StudioId}: skipped, {Reason}", studioId, skipReason);
-            return;
-        }
+    /// <summary>
+    /// Sends the warning for the studio's current trial end if it is due: Trialing, the end ahead and at most
+    /// <paramref name="window"/> away, and no warning sent for that end yet. Claims it first (see the class summary),
+    /// so concurrent callers send at most once per end. Logs only a failed send; the caller logs the outcome.
+    /// </summary>
+    internal async Task<WarningResult> WarnAsync(Guid studioId, TimeSpan window, CancellationToken ct)
+    {
+        Studio? studio = await db.Studios.FindAsync([studioId], ct);
+        if (studio is null) return new WarningResult(WarningOutcome.StudioMissing);
+
+        // Untracked: the claim below changes the row with an UPDATE, which a tracked copy would not see.
+        Subscription? subscription = await db.Subscriptions.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        string? skipReason = SkipReason(subscription, now, window);
+        if (skipReason is not null) return new WarningResult(WarningOutcome.Skipped, skipReason);
 
         DateTime trialEnd = subscription!.TrialExpiresAt!.Value;
+
+        // The claim: one UPDATE that only one writer can make for this end. The row must still be Trialing with the
+        // same end; an admin extending it in between makes this match nothing, and the new end is warned for later.
+        Guid subscriptionId = subscription.Id;
+        int claimed = await db.Subscriptions
+            .Where(s => s.Id == subscriptionId && s.Status == SubscriptionStatus.Trialing
+                && s.TrialExpiresAt == trialEnd && s.TrialWarningSentFor != trialEnd)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.TrialWarningSentFor, (DateTime?)trialEnd), ct);
+        if (claimed == 0)
+            return new WarningResult(WarningOutcome.Skipped, $"another run already warned for trial end {trialEnd:O}");
+
         string? yearlySavingParagraph = await BuildYearlySavingParagraphAsync(ct);
 
         string subject = "Your TattooOS trial expires in 48 hours";
@@ -79,7 +121,7 @@ public class TrialExpiryWarningJob(
             Channel = NotificationChannel.Email,
             Subject = subject,
             Body = emailBody,
-            SentAt = DateTime.UtcNow,
+            SentAt = now,
             IsSuccess = success
         };
         db.NotificationLogs.Add(log);
@@ -89,17 +131,17 @@ public class TrialExpiryWarningJob(
         await realtime.NotifyStudioAsync(
             studio.Id, "NotificationReceived", ToResponse(log, studio.Name), ct);
 
-        logger.LogInformation("TrialExpiryWarningJob {StudioId}: warning email {Outcome}",
-            studioId, success ? "sent" : "failed");
+        return new WarningResult(success ? WarningOutcome.Sent : WarningOutcome.Failed);
     }
 
-    private static string? SkipReason(Subscription? subscription, DateTime now)
+    private static string? SkipReason(Subscription? subscription, DateTime now, TimeSpan window)
     {
         if (subscription is null) return "no subscription";
         if (subscription.Status != SubscriptionStatus.Trialing) return $"status is {subscription.Status}";
         if (subscription.TrialExpiresAt is not DateTime trialEnd) return "no trial end stored";
         if (trialEnd <= now) return $"trial end {trialEnd:O} has passed";
-        if (trialEnd - now > WarningLead + WindowTolerance) return $"trial end moved to {trialEnd:O}";
+        if (trialEnd - now > window) return $"trial end moved to {trialEnd:O}";
+        if (subscription.TrialWarningSentFor == trialEnd) return $"already warned for trial end {trialEnd:O}";
         return null;
     }
 

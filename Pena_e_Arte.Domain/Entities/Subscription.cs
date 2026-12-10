@@ -28,6 +28,13 @@ public class Subscription
 
     /// <summary>Null once the subscription converts to a paid plan — trial is no longer applicable.</summary>
     public DateTime? TrialExpiresAt { get; set; }
+
+    /// <summary>The trial end the owner's 48-hour warning email was sent for (TrialExpiryWarningJob). A warning is due
+    /// while this differs from <see cref="TrialExpiresAt"/>, so a trial an admin extends gets one warning for its new
+    /// end, and the scheduled job and the hourly sweep claim it atomically (only one of them sends). Null when no
+    /// warning was sent for any end.</summary>
+    public DateTime? TrialWarningSentFor { get; set; }
+
     public DateTime CurrentPeriodEnd { get; set; }
     public DateTime GracePeriodEnd { get; set; }
 

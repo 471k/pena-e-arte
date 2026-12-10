@@ -115,6 +115,27 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
             Arg.Any<CancellationToken>());
     }
 
+    // 10 Dec 2026: the warning is claimed for the trial end it names, so a second run (a Hangfire re-run, or the
+    // hourly sweep) sends nothing more for the same end.
+    [Fact]
+    public async Task ExecuteAsync_SecondRunForTheSameTrialEnd_SendsNothingMore()
+    {
+        Guid studioId = await SeedStudio("owner@twice.com");
+
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+            await CreateSut(db).ExecuteAsync(studioId);
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+            await CreateSut(db).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _logger.Messages(LogLevel.Information).Last().Should()
+            .StartWith($"TrialExpiryWarningJob {studioId}: skipped, already warned for trial end ");
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await verify.Subscriptions.AsNoTracking().SingleAsync(s => s.StudioId == studioId);
+        sub.TrialWarningSentFor.Should().Be(sub.TrialExpiresAt);
+    }
+
     private async Task RunAndExpectSkip(Guid studioId, string reason)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
