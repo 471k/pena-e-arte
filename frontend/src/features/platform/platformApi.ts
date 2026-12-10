@@ -32,13 +32,14 @@ import type {
   PokResyncResponse,
   LaunchOfferStepUpsResponse,
   LaunchOfferStepUpsQueryParams,
+  PlatformHealthResponse,
 } from "./platform.types";
 import type { SubscriptionResponse } from "@/features/billing/billing.types";
 
 export const platformApi = createApi({
   reducerPath: "platformApi",
   baseQuery,
-  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "Refunds", "PlatformStudioOptions", "AdminStudioList", "LaunchOfferStepUps"],
+  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "Refunds", "PlatformStudioOptions", "AdminStudioList", "LaunchOfferStepUps", "PlatformHealth"],
   endpoints: (builder) => ({
     getPlatformStats: builder.query<PlatformStatsResponse, void>({
       query: () => "platform/stats",
@@ -236,6 +237,11 @@ export const platformApi = createApi({
       query: () => "platform/audit-log/vocabulary",
       keepUnusedDataFor: 3600,
     }),
+    // PB5: the admin Health page. The page polls it every 60 s (pollingInterval); the server caches it 30 s.
+    getPlatformHealth: builder.query<PlatformHealthResponse, void>({
+      query: () => "platform/health",
+      providesTags: ["PlatformHealth"],
+    }),
     getLiveTrafficSnapshot: builder.query<LiveTrafficSnapshotResponse, void>({
       query: () => "platform/traffic/live",
       providesTags: ["LiveTraffic"],
@@ -303,6 +309,7 @@ export const {
   useGetAuditLogQuery,
   useGetAuditLogVocabularyQuery,
   useGetLiveTrafficSnapshotQuery,
+  useGetPlatformHealthQuery,
   useGetTrafficHistoryQuery,
   useGetTrafficBreakdownQuery,
   useStartImpersonationMutation,

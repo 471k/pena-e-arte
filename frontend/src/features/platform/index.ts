@@ -10,3 +10,4 @@ export { AdminDashboardPage }      from "./components/AdminDashboardPage";
 export { HelpInsightsPage }         from "./components/HelpInsightsPage";
 export { AuditLogPage }             from "./components/AuditLogPage";
 export { LiveTrafficPage }          from "./components/LiveTrafficPage";
+export { PlatformHealthPage }       from "./components/PlatformHealthPage";
