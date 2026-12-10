@@ -1,7 +1,7 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import { studiosApi } from "@/features/studios/studiosApi";
-import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlanChangeQuoteResponse, PokPlanChangeResponse, ChangePokPlanRequest, PokPlansOverviewResponse, PokProvisionResultResponse } from "./billing.types";
+import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlanChangeQuoteResponse, PokPlanChangeResponse, ChangePokPlanRequest, PokPlansOverviewResponse, PokProvisionPreviewResponse, PokProvisionResultResponse } from "./billing.types";
 
 export interface PlanPriceRequest {
   interval:       string;
@@ -177,6 +177,11 @@ export const billingApi = createApi({
       query: () => "platform/pok/plans",
       providesTags: ["PokPlans"],
     }),
+    // HLP (RUN6): read only; asks POK which missing plans it already has. Fetched when the confirmation opens.
+    getPokProvisionPreview: builder.query<PokProvisionPreviewResponse, void>({
+      query: () => "platform/pok/plans/provision-preview",
+      providesTags: ["PokPlans"],
+    }),
     provisionPokPlans: builder.mutation<PokProvisionResultResponse, void>({
       query: () => ({ url: "platform/pok/plans/provision", method: "POST" }),
       invalidatesTags: ["PokPlans"],
@@ -213,6 +218,7 @@ export const {
   useStopPokAutomaticChargeMutation,
   useFinalizePokCheckoutQuery,
   useGetPokPlansQuery,
+  useGetPokProvisionPreviewQuery,
   useProvisionPokPlansMutation,
   useGetAdminPlansQuery,
   useCreatePlanMutation,

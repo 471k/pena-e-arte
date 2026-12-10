@@ -13,7 +13,9 @@ import { platformApi } from "@/features/platform/platformApi";
 import { CancelSubscriptionReview } from "@/features/platform/components/CancelSubscriptionReview";
 import { ExtendTrialReview } from "@/features/platform/components/ExtendTrialReview";
 import { FailedRefundsCard, RecentRefundsList } from "@/features/platform/components/RefundInvestigation";
-import { extendedTrialEnd, nextActionFor, refundFor } from "@/features/platform/components/subscriptionConsequences";
+import {
+  extendedTrialEnd, FAILED_REFUND_NEXT_ACTION, refundFor,
+} from "@/features/platform/components/subscriptionConsequences";
 import type {
   AdminCancellationQuoteResponse,
   FailedSubscriptionRefundResponse,
@@ -303,19 +305,27 @@ describe("ExtendTrialReview", () => {
 
 const FAILED_RECENT: RecentRefundResponse = {
   amount: 99, currency: "usd", status: "Failed", createdAt: "2026-11-10T08:00:00Z", updatedAt: "2026-11-12T08:00:00Z",
-  failureReason: "insufficient_funds", invoiceReference: "in_123", reachedStripe: true,
+  failureReason: "insufficient_funds",
 };
 
 describe("RecentRefundsList", () => {
-  it("shows a failed refund's reason, when it failed, its invoice and the next action as text, in its own currency", () => {
+  it("shows a failed refund's reason, when it failed and the fixed next action as text, in its own currency", () => {
     render(<RecentRefundsList refunds={[FAILED_RECENT]} />);
 
     expect(screen.getByText(/\$99/)).toBeInTheDocument();          // not a hardcoded euro (evidence §0.3)
     expect(screen.queryByText(/€/)).not.toBeInTheDocument();
     expect(screen.getByText(/failed 12 nov 2026, 08:00 utc:/i)).toBeInTheDocument();
     expect(screen.getByText(/insufficient_funds/)).toBeInTheDocument(); // visible text, not a tooltip
-    expect(screen.getByText(/^invoice in_123$/i)).toBeInTheDocument();
-    expect(screen.getByText(/money went back to the platform's stripe balance/i)).toBeInTheDocument();
+    expect(screen.getByText(FAILED_REFUND_NEXT_ACTION)).toBeInTheDocument();
+    // HLP2 (RUN6): no invoice line and no "Stripe invoice" wording.
+    expect(screen.queryByText(/invoice/i)).not.toBeInTheDocument();
+  });
+
+  it("says 'No reason was recorded.' for a failed refund without a reason", () => {
+    render(<RecentRefundsList refunds={[{ ...FAILED_RECENT, failureReason: null }]} />);
+
+    expect(screen.getByText(/no reason was recorded\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/stripe gave no reason/i)).not.toBeInTheDocument();
   });
 
   it("renders nothing when there are no refunds", () => {
@@ -328,17 +338,17 @@ describe("FailedRefundsCard", () => {
   const ITEM: FailedSubscriptionRefundResponse = {
     id: "r1", studioId: "s9", studioName: "Ink Soul", amount: 120, currency: "eur", rule: "YearlyFormula",
     createdAt: "2026-11-01T10:00:00Z", failedAt: "2026-11-01T10:00:00Z", failureReason: null,
-    invoiceReference: "in_9", reachedStripe: false,
   };
 
-  it("lists each failure with its studio, amount, reason and next action, and says when the list is capped", async () => {
+  it("lists each failure with its studio, amount, reason and the fixed next action, and says when the list is capped", async () => {
     server.use(http.get(FAILED_URL, () => HttpResponse.json({ items: [ITEM], totalCount: 51 })));
     renderWithStore(<FailedRefundsCard />);
 
     expect(await screen.findByRole("link", { name: "Ink Soul" })).toHaveAttribute("href", "/platform/studios/s9");
     expect(screen.getByText("€120")).toBeInTheDocument();
-    expect(screen.getByText(/stripe gave no reason/i)).toBeInTheDocument();
-    expect(screen.getByText(/check invoice in_9 in stripe first/i)).toBeInTheDocument();
+    expect(screen.getByText(/no reason was recorded\./i)).toBeInTheDocument();
+    expect(screen.getByText(FAILED_REFUND_NEXT_ACTION)).toBeInTheDocument();
+    expect(screen.queryByText(/invoice/i)).not.toBeInTheDocument();
     expect(screen.getByText(/showing the newest 1 of 51 failed refunds/i)).toBeInTheDocument();
   });
 
@@ -379,8 +389,9 @@ describe("subscriptionConsequences", () => {
     expect(extendedTrialEnd(null, 1, now).toISOString()).toBe("2026-11-20T12:00:00.000Z");
   });
 
-  it("nextActionFor never tells an admin to refund again before checking, when the request itself failed", () => {
-    expect(nextActionFor(false, "in_1")).toMatch(/check invoice in_1 in stripe first: if a refund is there, nothing more is needed/i);
-    expect(nextActionFor(true, "in_1")).toMatch(/refund it again from invoice in_1/i);
+  it("the failed-refund next action is one fixed sentence: no interpolation, no 'Stripe invoice', points to a bank transfer", () => {
+    expect(FAILED_REFUND_NEXT_ACTION).toBe(
+      "This refund didn't go through when TattooOS billed through Stripe. Check whether the studio was paid back; if not, pay them by bank transfer. This entry stays as it is afterwards.");
+    expect(FAILED_REFUND_NEXT_ACTION).not.toMatch(/invoice/i);
   });
 });

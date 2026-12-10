@@ -52,6 +52,32 @@ public class GetMyStudioConductReportsHandlerTests
         result[0].ReporterName.Should().Be("Jane Doe");
     }
 
+    // HLP (RUN6): the owner's page shows the attachments, read through this same studio-scoped query.
+    [Fact]
+    public async Task Handle_CarriesTheAttachmentsOfOwnStudioReportsOnly()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid otherStudioId = Guid.NewGuid();
+        await SeedStudio(studioId);
+        await SeedStudio(otherStudioId);
+        _tenant.StudioId.Returns(studioId);
+        const string mine = "https://cdn.example.com/conduct-reports/mine.png";
+        const string theirs = "https://cdn.example.com/conduct-reports/theirs.png";
+
+        _db.ConductReports.Add(ConductReport.ForStudio(
+            studioId, Guid.NewGuid(), Guid.NewGuid(), "Jane Doe", ReportCategory.PoorServiceQuality,
+            "A report body long enough to be considered valid for this test.", [mine]));
+        _db.ConductReports.Add(ConductReport.ForStudio(
+            otherStudioId, Guid.NewGuid(), Guid.NewGuid(), "Someone Else", ReportCategory.Other,
+            "A report about a completely different studio, not this one.", [theirs]));
+        await _db.SaveChangesAsync();
+
+        List<ConductReportResponse> result = await CreateSut().Handle(new GetMyStudioConductReportsQuery(), CancellationToken.None);
+
+        result.Should().ContainSingle().Which.AttachmentUrls.Should().Equal(mine);
+        result.SelectMany(r => r.AttachmentUrls).Should().NotContain(theirs);
+    }
+
     [Fact]
     public async Task Handle_FiltersByStatus()
     {
