@@ -25,6 +25,8 @@ interface MockHub {
   closed?:       (error?: Error) => void;
   invokes:       unknown[][];
   starts:        number;
+  /** The accessTokenFactory the hook gave this connection (RT4). */
+  accessToken?:  () => string | Promise<string>;
 }
 
 const { mockOn, mockStart, mockInvoke, mockStop, eventHandlers, hubs } = vi.hoisted(() => {
@@ -49,14 +51,16 @@ vi.mock("@microsoft/signalr", () => {
   // HubConnectionBuilder is used with `new`, so the mock must be a constructor.
   function HubConnectionBuilder(this: Record<string, unknown>) {
     let path = "";
-    this.withUrl               = vi.fn((url: string) => {
+    let accessToken: (() => string | Promise<string>) | undefined;
+    this.withUrl               = vi.fn((url: string, options?: { accessTokenFactory?: () => string | Promise<string> }) => {
       path = url.slice(url.indexOf("/hubs/"));
+      accessToken = options?.accessTokenFactory;
       return this;
     });
     this.withAutomaticReconnect = vi.fn().mockReturnValue(this);
     this.configureLogging      = vi.fn().mockReturnValue(this);
     this.build                 = vi.fn(() => {
-      const hub: MockHub = { invokes: [], starts: 0 };
+      const hub: MockHub = { invokes: [], starts: 0, accessToken };
       hubs[path] = hub;
       return {
         on:             mockOn,
@@ -210,6 +214,60 @@ describe("useSignalR", () => {
     // Three hubs: schedule, design, notification
     expect(mockStart).toHaveBeenCalledTimes(3);
     expect(mockInvoke).toHaveBeenCalledWith("JoinStudio", "studio-0001");
+  });
+
+  // ── RT4: the token a connection (re)connects with ───────────────────────────
+  // The server closes a hub connection when its access token expires; the automatic reconnect asks
+  // the factory again. A renewal must not tear the connections down (they used to be rebuilt on
+  // every renewal), and the factory must give the current token, not the one from the first connect.
+
+  it("a token renewal keeps the open connections, and a reconnect then sends the renewed token", async () => {
+    renderSignalR(store, "studio-0001");
+    await act(async () => { /* flush connection start */ });
+    const opened = HUB_PATHS.map((path) => hubs[path]);
+
+    await act(async () => {
+      store.dispatch({ type: "auth/setCredentials", payload: {
+        user: { id: "u1", email: "owner@test.com" }, token: "renewed-jwt-token", refreshToken: null,
+        tenantId: "studio-0001", role: Role.Owner,
+      } });
+    });
+
+    expect(HUB_PATHS.map((path) => hubs[path])).toEqual(opened);
+    expect(mockStop).not.toHaveBeenCalled();
+    for (const path of HUB_PATHS) {
+      expect(hubs[path].starts).toBe(1);
+      await expect(Promise.resolve(hubs[path].accessToken?.())).resolves.toBe("renewed-jwt-token");
+    }
+  });
+
+  it("a reconnect after the server closed at token expiry joins the studio again", async () => {
+    renderSignalR(store, "studio-0001");
+    await act(async () => { /* flush connection start */ });
+
+    await act(async () => { forceReconnect("/hubs/schedule"); });
+
+    expect(hubs["/hubs/schedule"].invokes).toEqual([
+      ["JoinStudio", "studio-0001"],
+      ["JoinStudio", "studio-0001"],
+    ]);
+  });
+
+  it("switching studio account (a new identity) rebuilds the connections", async () => {
+    renderSignalR(store, "studio-0001");
+    await act(async () => { /* flush connection start */ });
+    const first = hubs["/hubs/schedule"];
+
+    await act(async () => {
+      store.dispatch({ type: "auth/setCredentials", payload: {
+        user: { id: "u2", email: "other@test.com" }, token: "other-jwt-token", refreshToken: null,
+        tenantId: "studio-0001", role: Role.Owner,
+      } });
+    });
+    await act(async () => { /* flush the new connections */ });
+
+    expect(hubs["/hubs/schedule"]).not.toBe(first);
+    expect(mockStop).toHaveBeenCalled();
   });
 
   // ── Re-join after a dropped connection ───────────────────────────────────────

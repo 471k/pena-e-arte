@@ -27,7 +27,7 @@ import type { IRetryPolicy } from "@microsoft/signalr";
 import { createHubConnection } from "../createHubConnection";
 
 interface HubOptions {
-  accessTokenFactory: () => string;
+  accessTokenFactory: () => string | Promise<string>;
   skipNegotiation?: boolean;
   transport?: number;
 }
@@ -45,7 +45,7 @@ describe("createHubConnection", () => {
   it("production: connects over WebSockets only and skips negotiate, so any API pod can accept it", () => {
     vi.stubEnv("PROD", true);
 
-    createHubConnection("/hubs/traffic", "tok");
+    createHubConnection("/hubs/traffic", () => "tok");
 
     const options = optionsPassedToWithUrl();
     expect(options.skipNegotiation).toBe(true);
@@ -55,7 +55,7 @@ describe("createHubConnection", () => {
   it("dev: keeps default negotiation with its fallback transports", () => {
     vi.stubEnv("PROD", false);
 
-    createHubConnection("http://localhost:5078/hubs/traffic", "tok");
+    createHubConnection("http://localhost:5078/hubs/traffic", () => "tok");
 
     const options = optionsPassedToWithUrl();
     expect(options.skipNegotiation).toBeUndefined();
@@ -63,14 +63,24 @@ describe("createHubConnection", () => {
   });
 
   it("passes the URL and supplies the access token to the hub", () => {
-    createHubConnection("/hubs/chat", "my-token");
+    createHubConnection("/hubs/chat", () => "my-token");
 
     expect(withUrl.mock.calls[0][0]).toBe("/hubs/chat");
     expect(optionsPassedToWithUrl().accessTokenFactory()).toBe("my-token");
   });
 
+  it("asks for the token on every connect, so a reconnect sends the current token, not the first one (RT4)", async () => {
+    let current = "token-at-connect";
+    createHubConnection("/hubs/schedule", () => Promise.resolve(current));
+    const factory = optionsPassedToWithUrl().accessTokenFactory;
+
+    expect(await factory()).toBe("token-at-connect");
+    current = "token-renewed-later";
+    expect(await factory()).toBe("token-renewed-later");
+  });
+
   it("enables automatic reconnect and warning-level logging, then builds", () => {
-    createHubConnection("/hubs/chat", "tok");
+    createHubConnection("/hubs/chat", () => "tok");
 
     expect(withAutomaticReconnect).toHaveBeenCalledTimes(1);
     expect(configureLogging).toHaveBeenCalledWith(1);
@@ -78,7 +88,7 @@ describe("createHubConnection", () => {
   });
 
   it("reconnects forever: the retry policy keeps answering after SignalR's default would have given up (RT3)", () => {
-    createHubConnection("/hubs/schedule", "tok");
+    createHubConnection("/hubs/schedule", () => "tok");
 
     const policy = withAutomaticReconnect.mock.calls[0][0] as IRetryPolicy;
     const afterFortyTwoSeconds: number | null = policy.nextRetryDelayInMilliseconds({
