@@ -54,9 +54,12 @@ public enum PokSyncOutcome
 /// <summary>Who is applying POK's state. <paramref name="EventId"/> (event-driven calls only) keys the revenue rows
 /// (R10); <paramref name="FailedAt"/> is the failed event's time, used as <see cref="Subscription.PastDueSince"/>.
 /// <paramref name="ScheduledChange"/> (W1 S4c): the owner's downgrade, stored as the pending plan when POK's period-end
-/// cancel is applied (only then, and in the same transaction).</summary>
+/// cancel is applied (only then, and in the same transaction). <paramref name="EndedNow"/> (S5B-A): TattooOS itself asked
+/// POK to end the subscription now (an admin's cancel, a suspension, the owner's immediate cancel), so its end is never
+/// mistaken for the period end, however close to it, and no period-end charge follows it.</summary>
 public sealed record PokSyncSource(
-    string Name, string? EventId = null, DateTime? FailedAt = null, PokScheduledChange? ScheduledChange = null);
+    string Name, string? EventId = null, DateTime? FailedAt = null, PokScheduledChange? ScheduledChange = null,
+    bool EndedNow = false);
 
 /// <summary>W1 S4c (S4-4): the plan a POK card plan moves to at its period end (a downgrade, or yearly → monthly).</summary>
 /// <param name="Charge">S4-auto / S5b: what the owner is told about the new plan's price when it differs from a plain
@@ -235,20 +238,23 @@ public class PokSubscriptionSync(
                         keptChange = await StepUpEndRequestedAsync(subscription, pok, ct);
 
                     // S4-auto: a saved-card charge scheduled for this period end. No such row exists while the switch
-                    // has always been off. A subscription that ended unpaid, or well before its period end (an admin's
-                    // cancel, a suspension), is never followed by a charge: the row is closed here. Otherwise, while
-                    // the switch is on, the job charges within minutes and sends the email that fits the outcome, so
-                    // "confirm with your card" is not sent first.
+                    // has always been off. A subscription that ended unpaid, one TattooOS asked POK to end now (an
+                    // admin's cancel, a suspension: S5B-A, however close to the period end), or one that ended well
+                    // before its period end (cancelled in POK Business) is never followed by a charge: the row is
+                    // closed here. Otherwise, while the switch is on, the job charges within minutes and sends the
+                    // email that fits the outcome, so "confirm with your card" is not sent first.
                     bool chargeFollows = false;
                     PokPeriodEndCharge? scheduledCharge = await db.PokPeriodEndCharges.FirstOrDefaultAsync(
                         c => c.StudioId == studioId && c.Status == PokPeriodEndChargeStatus.Scheduled && c.ChargeAttemptedAt == null, ct);
                     if (scheduledCharge is not null)
                     {
-                        if (keptChange is null || pok.Status != Canceled
+                        if (source.EndedNow || keptChange is null || pok.Status != Canceled
                             || now < scheduledCharge.DueAt.AddHours(-PokPeriodEndCharger.EarlyEndToleranceHours))
                         {
                             scheduledCharge.Status = PokPeriodEndChargeStatus.Superseded;
-                            scheduledCharge.Outcome = pok.Status == Canceled ? "EndedBeforePeriodEnd" : "Ended_" + pok.Status;
+                            scheduledCharge.Outcome = source.EndedNow ? PokPeriodEndCharger.SkippedCancelled
+                                : pok.Status == Canceled ? "EndedBeforePeriodEnd"
+                                : "Ended_" + pok.Status;
                             scheduledCharge.ClosedAt = now;
                         }
                         else if (savedCard?.Enabled == true)
@@ -374,6 +380,45 @@ public class PokSubscriptionSync(
         await subscriptionAccess.InvalidateCacheAsync(studioId, ct);
         logger.LogInformation("POK period-end charge: the plan kept for studio {StudioId} ended, the studio is on Free with its new plan pending ({Source})",
             studioId, sourceName);
+        return true;
+    }
+
+    /// <summary>
+    /// S5B-A: TattooOS asked POK to end <paramref name="endedPokSubscriptionId"/> now (an admin's cancel, a suspension,
+    /// the owner's immediate cancel). A period-end charge scheduled from it and not yet asked of POK is closed, never
+    /// charged, and a plan kept for it ends (Free with the new plan pending, no email: the action is its own notice).
+    /// Normally <see cref="ApplyAsync"/> has closed it already (<see cref="PokSyncSource.EndedNow"/>); this covers POK's
+    /// canceled event being applied first. A charge already asked of POK is the job's to settle. Returns whether a charge
+    /// was closed. Runs under the studio's subscription lock; ids only in the log.
+    /// </summary>
+    public async Task<bool> StopScheduledChargeAsync(Guid studioId, string endedPokSubscriptionId, string sourceName, CancellationToken ct)
+    {
+        bool released = false;
+        Guid chargeId;
+        await using (IBookingClaim claim = await db.ClaimSubscriptionAsync(studioId, ct))
+        {
+            PokPeriodEndCharge? charge = await db.PokPeriodEndCharges.FirstOrDefaultAsync(c => c.StudioId == studioId
+                && c.Status == PokPeriodEndChargeStatus.Scheduled && c.ChargeAttemptedAt == null
+                && c.SourcePokSubscriptionId == endedPokSubscriptionId, ct);
+            if (charge is null)
+                return false;
+
+            DateTime now = clock.GetUtcNow().UtcDateTime;
+            chargeId = charge.Id;
+            charge.Status = PokPeriodEndChargeStatus.Superseded;
+            charge.Outcome = PokPeriodEndCharger.SkippedCancelled;
+            charge.ClosedAt = now;
+            await db.SaveChangesAsync(ct);
+            if (charge.PlanKeptAt is not null)
+                released = await ReleaseHeldPlanAsync(studioId, sourceName, ct);
+            await claim.CommitAsync(ct);
+            db.PokPeriodEndCharges.Entry(charge).State = EntityState.Detached;
+            if (db.Subscriptions.Local.FirstOrDefault(s => s.StudioId == studioId) is { } tracked)
+                db.Subscriptions.Entry(tracked).State = EntityState.Detached;
+        }
+
+        logger.LogWarning("POK period-end charge {ChargeId} of studio {StudioId} closed without a charge: its subscription was ended now ({Source}); kept plan ended {Released}",
+            chargeId, studioId, sourceName, released);
         return true;
     }
 
