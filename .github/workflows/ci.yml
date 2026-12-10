@@ -279,6 +279,10 @@ jobs:
           # The sitemap is proxied to the API (no backend here => 502); the SPA fallback would answer 200.
           code=$(curl -s -o /dev/null -w '%{http_code}' "$B/sitemap.xml")
           [ "$code" != 200 ] || fail "/sitemap.xml was answered by the SPA (200); it must be proxied to the API"
+          # /health is proxied to the API (TD11's outside watcher reads it); the pod probes' paths are not.
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$B/health")
+          [ "$code" != 200 ] || fail "/health was answered by the SPA (200); it must be proxied to the API"
+          body_has /health/ready 'id="root"' "/health/ready must not be proxied (the SPA answers it)"
           body_has /robots.txt 'Disallow: /api/' "robots.txt content"
           # Crawler-shell routing (search-visibility Phase 5): a bot UA on /s/:slug or /artist/:slug is
           # handed to @seo_shell and proxied to the API (no backend here => not 200/SPA); an ordinary

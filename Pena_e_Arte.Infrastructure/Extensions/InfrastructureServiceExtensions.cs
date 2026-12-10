@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using MySqlConnector;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Application.Platform.Health;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
@@ -301,6 +302,11 @@ public static class InfrastructureServiceExtensions
         services.AddTransient<VaultHealthCheckJob>();
         // Polled every 5 minutes — no framework request logging, or it would log a line each run.
         services.AddHttpClient(VaultHealthCheckJob.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(5))
+            .RemoveAllLoggers();
+        // TD11: Vault's seal state for /health and the admin Health page (sys/health only, 2 s, cached 30 s in Redis).
+        // Asked by every /health request whose cache entry has expired: no request logging either.
+        services.AddScoped<IVaultHealthProbe, VaultHealthProbe>();
+        services.AddHttpClient(VaultHealthProbe.HttpClientName, client => client.Timeout = VaultHealthProbe.Timeout)
             .RemoveAllLoggers();
         services.AddTransient<SendCampaignJob>();
 
