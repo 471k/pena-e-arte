@@ -41,6 +41,12 @@ import {
   HOME_HOW_STEPS,
   HOME_STUDIOS_BULLETS,
   HOME_STUDIOS_PRICING_ACTION,
+  HOME_EYEBROW,
+  HOME_PLATE_LABEL,
+  HOME_PLATE_SERIES,
+  HOME_PLATE_CAPTION,
+  HOME_STUDIOS_DISPLAY,
+  HOME_STUDIOS_TAGLINE,
 } from "../homeCopy";
 
 const BAND_LINK: string = "text-link underline underline-offset-2";
@@ -48,6 +54,12 @@ const SECTION: string = "mt-12";
 const SECTION_HEADING: string = "text-xl font-semibold";
 // Text blocks keep a readable measure inside the wide container (D8).
 const MEASURE: string = "max-w-prose";
+// D3 (2026-12-10), from the brand master's "Before the ink" composition: the small caps line above a display
+// heading, the brand display face (scoped to this page by --font-brand-display) and the 64x3 accent rule in the
+// action violet (the logo's fixed violet stays inside the logo asset).
+const EYEBROW: string = "text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground";
+const DISPLAY: string = "font-brand-display font-bold leading-[1.06] tracking-tight";
+const ACCENT_RULE: string = "block h-[3px] w-16 bg-primary";
 
 // The hero plate (D9): the brand's engraved cartridge, converted once to WebP (480/800/1254 w; the command is in
 // the LP3 PR). Decorative: the headline carries the meaning.
@@ -80,11 +92,15 @@ export function HomePage(): ReactElement {
 
   return (
     <PublicContentLayout title={SITE_TAGLINE} description={SITE_META_DESCRIPTION} canonicalPath="/" wide>
-      {/* Hero: text and search left, the plate right from 1024px; one column (plate after the search) below. */}
-      <div className="grid items-center gap-8 lg:grid-cols-2">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-semibold tracking-tight">{HOME_HEADLINE}</h1>
-          <p className={`mt-3 text-muted-foreground ${MEASURE}`}>{HOME_SUBLINE}</p>
+      {/* Hero: the whole "Before the ink" composition (D3): one framed surface, the copy (eyebrow, display h1,
+          accent rule, subline, search) left and the plate right from 1024px; one column (plate after the search)
+          below. */}
+      <div className="grid items-stretch overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
+          <p className={EYEBROW}>{HOME_EYEBROW}</p>
+          <h1 className={`mt-4 text-[clamp(2.25rem,4.4vw,3.75rem)] ${DISPLAY}`}>{HOME_HEADLINE}</h1>
+          <span aria-hidden="true" data-testid="home-hero-rule" className={`mt-6 ${ACCENT_RULE}`} />
+          <p className={`mt-6 text-muted-foreground ${MEASURE}`}>{HOME_SUBLINE}</p>
 
           {/* S1: the search hands over to Discover through the URL (D11). No geolocation on this page. */}
           <form role="search" aria-label={HOME_SEARCH_LABEL} onSubmit={handleSearch} className="mt-6 space-y-4">
@@ -106,8 +122,15 @@ export function HomePage(): ReactElement {
           </form>
         </div>
 
-        {/* S7: the plate, on its own dark ground in both schemes (brand "Before the ink" composition, layout only). */}
-        <div className="min-w-0 rounded-lg border border-(--home-plate-border) bg-(--home-plate-bg) p-[18px]">
+        {/* S7: the plate, on its own dark ground in both schemes, as the composition frames it: a label strip
+            (decorative, hidden from assistive tech), the engraving (decorative, alt="") and the caption. */}
+        <figure aria-labelledby="home-plate-caption" className="mx-3 mb-3 flex min-w-0 flex-col justify-between gap-3 rounded-md border border-(--home-plate-border)
+                           bg-(--home-plate-bg) p-3 sm:mx-6 sm:mb-6 sm:p-[18px] lg:my-6 lg:ml-0">
+          <div aria-hidden="true" data-testid="home-plate-strip"
+               className="flex justify-between gap-3 text-[10px] uppercase tracking-[0.13em] text-(--home-plate-muted)">
+            <span>{HOME_PLATE_LABEL}</span>
+            <span className="hidden sm:inline">{HOME_PLATE_SERIES}</span>
+          </div>
           <img
             src={PLATE_SRC}
             srcSet={PLATE_SRCSET}
@@ -117,9 +140,12 @@ export function HomePage(): ReactElement {
             alt=""
             loading="eager"
             decoding="async"
-            className="block aspect-square h-auto w-full rounded-md"
+            className="block aspect-square h-auto w-full"
           />
-        </div>
+          <figcaption id="home-plate-caption" className="font-brand-display text-xl font-bold text-(--home-plate-fg) sm:text-[23px]">
+            {HOME_PLATE_CAPTION}
+          </figcaption>
+        </figure>
       </div>
 
       {/* S8: style links into Discover's style filter (D11). */}
@@ -207,9 +233,15 @@ export function HomePage(): ReactElement {
 
       {/* S6: the For studios band. */}
       <section aria-labelledby="home-for-studios" className="mt-12 border-t pt-8">
-        <h2 id="home-for-studios" className={SECTION_HEADING}>
-          {HOME_STUDIOS_HEADING}
+        {/* D3: the composition's studio-facing words live here, for studios: eyebrow, display line, rule,
+            tagline. The eyebrow stays inside the h2 (with a real space) so heading navigation still reads
+            "For studios" first. */}
+        <h2 id="home-for-studios">
+          <span className={`block ${EYEBROW}`}>{HOME_STUDIOS_HEADING}</span>{" "}
+          <span className={`mt-3 block text-4xl sm:text-5xl ${DISPLAY}`}>{HOME_STUDIOS_DISPLAY}</span>
         </h2>
+        <span aria-hidden="true" data-testid="home-studios-rule" className={`mt-5 ${ACCENT_RULE}`} />
+        <p className={`mt-5 text-lg ${MEASURE}`}>{HOME_STUDIOS_TAGLINE}</p>
         <p className={`mt-2 text-muted-foreground ${MEASURE}`}>{HOME_STUDIOS_SENTENCE}</p>
         <ul className={`mt-4 list-disc space-y-1 pl-6 ${MEASURE}`}>
           {HOME_STUDIOS_BULLETS.map((bullet) => <li key={bullet}>{bullet}</li>)}

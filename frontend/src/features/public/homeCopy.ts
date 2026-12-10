@@ -66,6 +66,25 @@ export const HOME_HOW_STEPS: readonly string[] = [
   "The studio confirms within 24 hours. If it takes deposits, you can pay yours as soon as you send the request.",
 ];
 
+// ── D3 (10 Dec 2026): the rest of the brand master's "Before the ink" composition. ──
+// Hero: the eyebrow above the h1 (the composition's own eyebrow is studio-facing, so the clients-first hero gets
+// its own line).
+// TODO(marketing): placeholder
+export const HOME_EYEBROW: string = "From idea to appointment";
+// The plate's label strip and caption, as the brand package sets them (decorative strip; the caption is read).
+// TODO(marketing): brand package wording, kept until marketing says otherwise
+export const HOME_PLATE_LABEL: string = "01 / Studio tools";
+// TODO(marketing): brand package wording
+export const HOME_PLATE_SERIES: string = "After Hours";
+// TODO(marketing): brand package wording
+export const HOME_PLATE_CAPTION: string = "The drawing is yours.";
+// The For studios band carries the composition's studio-facing words, for the audience they were written for:
+// HOME_STUDIOS_HEADING becomes the band's eyebrow, then this display line, the accent rule and the tagline.
+// TODO(marketing): brand package wording
+export const HOME_STUDIOS_DISPLAY: string = "Before the ink.";
+// TODO(marketing): brand package wording
+export const HOME_STUDIOS_TAGLINE: string = "Software for tattoo artists & studios.";
+
 // S6: the For studios band, additions
 // TODO(marketing): placeholder
 export const HOME_STUDIOS_BULLETS: readonly string[] = [
