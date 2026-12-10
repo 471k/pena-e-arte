@@ -74,7 +74,9 @@ public class GetMyStudioConductReportsHandlerTests
 
         List<ConductReportResponse> result = await CreateSut().Handle(new GetMyStudioConductReportsQuery(), CancellationToken.None);
 
-        result.Should().ContainSingle().Which.AttachmentUrls.Should().Equal(mine);
+        ConductReportResponse only = result.Should().ContainSingle().Subject;
+        only.AttachmentUrls.Should().Equal(mine);
+        only.AttachmentCount.Should().Be(1); // ATT1: the owner keeps the URLs, and the count matches them
         result.SelectMany(r => r.AttachmentUrls).Should().NotContain(theirs);
     }
 

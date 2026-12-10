@@ -18,7 +18,7 @@ const STANDARD_REPORT: ConductReportResponse = {
   id: "cr-1", studioId: "s1", studioName: "Ink Studio", artistId: "a1", artistName: "Maria Silva",
   appointmentId: "appt-1", appointmentDate: "2026-08-01T00:00:00.000Z",
   category: "PoorServiceQuality", isHighSeverity: false,
-  reason: "The line work was sloppy.", attachmentUrls: [],
+  reason: "The line work was sloppy.", attachmentUrls: [], attachmentCount: 0,
   status: "Open", resolutionNote: null, resolvedAt: null, createdAt: "2026-08-02T00:00:00.000Z",
   reporterUserId: "u-reporter", reporterName: "Jane Doe",
 };
@@ -131,7 +131,7 @@ describe("ConductReportsPage — artist view", () => {
   });
 });
 
-describe("HLP (RUN6): the reporter's attachments on the owner and artist pages", () => {
+describe("HLP (RUN6) + ATT1 (RUN7): the reporter's attachments on the owner page; only a count for the artist", () => {
   const SHOT_1 = "https://cdn.example.com/conduct-reports/shot-1.png";
   const SHOT_2 = "https://cdn.example.com/conduct-reports/shot-2.jpg";
 
@@ -158,15 +158,45 @@ describe("HLP (RUN6): the reporter's attachments on the owner and artist pages",
 
   it("the owner's opened report shows each attachment as a thumbnail that opens the full image", async () => {
     server.use(http.get("http://localhost/api/v1/studios/me/conduct-reports", () =>
-      HttpResponse.json([{ ...STANDARD_REPORT, attachmentUrls: [SHOT_1, SHOT_2] }])));
+      HttpResponse.json([{ ...STANDARD_REPORT, attachmentUrls: [SHOT_1, SHOT_2], attachmentCount: 2 }])));
     expectThumbnails(await openAndReadAttachments("owner"));
   });
 
-  it("the artist's opened report shows the attachments too, and still no reporter identity", async () => {
+  // ATT1: the server sends the artist no URLs, only the count. The card says files exist and who can see them.
+  it("the artist's opened report says how many files the client attached, with no thumbnails and no reporter identity", async () => {
+    const user = userEvent.setup();
     server.use(http.get("http://localhost/api/v1/artists/me/conduct-reports", () =>
-      HttpResponse.json([{ ...STANDARD_REPORT, attachmentUrls: [SHOT_1, SHOT_2], reporterUserId: null, reporterName: null }])));
-    expectThumbnails(await openAndReadAttachments("artist"));
+      HttpResponse.json([{ ...STANDARD_REPORT, attachmentUrls: [], attachmentCount: 2, reporterUserId: null, reporterName: null }])));
+    renderPage("artist");
+    await user.click(await screen.findByRole("button", { name: /poor service quality/i, expanded: false }));
+
+    expect(screen.getByText(
+      "The client attached 2 files. Only your studio owner and TattooOS staff can see them.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Attachments" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByText(/jane doe/i)).not.toBeInTheDocument();
+  });
+
+  it("the artist's card never renders a thumbnail, even if a response wrongly carried URLs", async () => {
+    const user = userEvent.setup();
+    server.use(http.get("http://localhost/api/v1/artists/me/conduct-reports", () =>
+      HttpResponse.json([{ ...STANDARD_REPORT, attachmentUrls: [SHOT_1], attachmentCount: 1, reporterUserId: null, reporterName: null }])));
+    renderPage("artist");
+    await user.click(await screen.findByRole("button", { name: /poor service quality/i, expanded: false }));
+
+    expect(screen.getByText(
+      "The client attached 1 file. Only your studio owner and TattooOS staff can see them.")).toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("the artist's report with no attachments says nothing about files", async () => {
+    const user = userEvent.setup();
+    renderPage("artist");
+    await user.click(await screen.findByRole("button", { name: /poor service quality/i, expanded: false }));
+
+    expect(screen.getByText("The line work was sloppy.")).toBeInTheDocument();
+    expect(screen.queryByText(/the client attached/i)).not.toBeInTheDocument();
   });
 
   it("a report with no attachments shows no attachment list", async () => {

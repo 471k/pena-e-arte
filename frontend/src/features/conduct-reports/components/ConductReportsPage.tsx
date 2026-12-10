@@ -16,7 +16,7 @@ import {
 } from "../conductReportsApi";
 import { REPORT_STATUS, REPORT_CATEGORY_LABEL } from "../conductReports.types";
 import type { ConductReportResponse, ReportStatus } from "../conductReports.types";
-import { STATUS_BADGE, fmt } from "./conductReportFormat";
+import { STATUS_BADGE, artistAttachmentNotice, fmt } from "./conductReportFormat";
 import { ReportAttachments, ReportsList } from "./conductReportShared";
 
 const STATUS_BUTTONS = Object.values(REPORT_STATUS);
@@ -130,8 +130,12 @@ function ArtistReportCard({ report }: { report: ConductReportResponse }) {
         {expanded && (
           <div className="pt-2 space-y-2 border-t">
             <p className="text-sm text-muted-foreground whitespace-pre-wrap">{report.reason}</p>
-            {/* HLP (RUN6): the reporter's images, from the artist-scoped read (reporter identity stays redacted). */}
-            <ReportAttachments urls={report.attachmentUrls ?? []} />
+            {/* ATT1 (RUN7, Phi 10 Dec 2026): an attachment can identify the reporter, so the artist sees no
+                thumbnails. The server sends no URLs on this read (attachmentUrls is always empty); the artist is
+                only told how many files exist. `?? 0`: a response from before the field existed shows nothing. */}
+            {(report.attachmentCount ?? 0) > 0 && (
+              <p className="text-sm text-muted-foreground">{artistAttachmentNotice(report.attachmentCount)}</p>
+            )}
             <p className="text-xs text-muted-foreground italic">
               The reporting client's identity is not shared with you.
             </p>
