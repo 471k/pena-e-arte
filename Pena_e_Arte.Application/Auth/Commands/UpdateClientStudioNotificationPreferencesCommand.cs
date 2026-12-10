@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -10,15 +11,21 @@ using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Auth.Commands;
 
+/// <param name="CampaignEmails">OPT3: the campaign email switch (<c>Client.MarketingOptIn</c> on the caller's client
+/// row at the studio). Null leaves it unchanged (an older open tab sends none).</param>
 public record UpdateClientStudioNotificationPreferencesCommand(
     Guid StudioId,
-    List<NotificationPreferenceItem> Preferences)
+    List<NotificationPreferenceItem> Preferences,
+    bool? CampaignEmails = null)
     : IRequest<Unit>;
 
 public class UpdateClientStudioNotificationPreferencesHandler(
     IAppDbContext db,
     IIdentityService identity,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    ICurrentTenant tenant,
+    TimeProvider clock,
+    ILogger<UpdateClientStudioNotificationPreferencesHandler> logger)
     : IRequestHandler<UpdateClientStudioNotificationPreferencesCommand, Unit>
 {
     private static readonly string[] ClientTypeNames =
@@ -51,6 +58,8 @@ public class UpdateClientStudioNotificationPreferencesHandler(
             .Where(p => p.UserId == currentUser.UserId && p.StudioId == command.StudioId)
             .ToListAsync(ct);
 
+        // OPT3: every row written is stamped, so this change wins against an older row set through the email link.
+        DateTime now = clock.GetUtcNow().UtcDateTime;
         foreach (NotificationPreferenceItem item in command.Preferences)
         {
             // Only persist client-facing types — ignore anything outside the allowed set.
@@ -72,11 +81,30 @@ public class UpdateClientStudioNotificationPreferencesHandler(
                     Type = type,
                     Channel = channel,
                     IsEnabled = item.IsEnabled,
+                    UpdatedAt = now,
                 });
             }
             else
             {
                 pref.IsEnabled = item.IsEnabled;
+                pref.UpdatedAt = now;
+            }
+        }
+
+        if (command.CampaignEmails is bool campaignEmails)
+        {
+            // The same opt-out the email link and one-click unsubscribe set.
+            Client? client = await ClientStudioRow.FindAsync(db, tenant, currentUser.UserId, command.StudioId, ct);
+            if (client is null)
+            {
+                logger.LogInformation(
+                    "Campaign email switch not saved for user {UserId} at studio {StudioId}: no client record there",
+                    currentUser.UserId, command.StudioId);
+            }
+            else if (client.MarketingOptIn != campaignEmails)
+            {
+                client.MarketingOptIn = campaignEmails;
+                client.UpdatedAt = now;
             }
         }
 

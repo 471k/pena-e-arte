@@ -57,11 +57,12 @@ public class UpdateEmailPreferencesByLinkHandler(
                         && p.Channel == NotificationChannel.Email)
             .ToListAsync(ct);
 
-        Set(stored, ownerId, link.StudioId, NotificationType.AppointmentReminder, command.AutomaticReminderEmails);
-        Set(stored, ownerId, link.StudioId, NotificationType.ManualReminder, command.StudioReminderEmails);
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        Set(stored, ownerId, link.StudioId, NotificationType.AppointmentReminder, command.AutomaticReminderEmails, now);
+        Set(stored, ownerId, link.StudioId, NotificationType.ManualReminder, command.StudioReminderEmails, now);
 
         client.MarketingOptIn = command.CampaignEmails;
-        client.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        client.UpdatedAt = now;
 
         await db.SaveChangesAsync(ct);
         logger.LogInformation(
@@ -70,12 +71,15 @@ public class UpdateEmailPreferencesByLinkHandler(
     }
 
     private void Set(
-        List<ClientNotificationPreference> stored, Guid ownerId, Guid studioId, NotificationType type, bool enabled)
+        List<ClientNotificationPreference> stored, Guid ownerId, Guid studioId, NotificationType type, bool enabled,
+        DateTime now)
     {
+        // OPT3: every save stamps UpdatedAt, so the latest change wins against a row under the client's other id.
         ClientNotificationPreference? row = stored.FirstOrDefault(p => p.Type == type);
         if (row is not null)
         {
             row.IsEnabled = enabled;
+            row.UpdatedAt = now;
             return;
         }
 
@@ -86,6 +90,7 @@ public class UpdateEmailPreferencesByLinkHandler(
             Type = type,
             Channel = NotificationChannel.Email,
             IsEnabled = enabled,
+            UpdatedAt = now,
         });
     }
 }
