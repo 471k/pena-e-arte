@@ -78,7 +78,9 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
             client.Email,
             "Flash day",
             Arg.Is<string>(b => b.StartsWith("<p>Flash day on Saturday</p>")
-                                && b.Contains("href=\"https://tattooos.co/unsubscribe?token=signed-token\"")
+                                // OPT3: the visible link is built on App:BaseUrl, not hard-coded to tattooos.co.
+                                && b.Contains("href=\"https://app.example.test/unsubscribe?token=signed-token\"")
+                                && !b.Contains("https://tattooos.co")
                                 && b.Contains($"href=\"https://app.example.test/email-preferences#t={token}\"")),
             $"https://app.example.test/api/v1/public/unsubscribe/{token}",
             Arg.Any<CancellationToken>());

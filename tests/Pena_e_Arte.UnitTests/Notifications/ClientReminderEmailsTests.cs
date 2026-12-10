@@ -1,7 +1,10 @@
+using System.Web;
 using FluentAssertions;
+using Microsoft.Extensions.Options;
 using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Infrastructure.Services.Marketing;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Notifications;
@@ -13,7 +16,9 @@ public class ClientReminderEmailsTests
     private readonly Guid _clientId = Guid.NewGuid();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    private async Task SeedAsync(Guid userId, Guid studioId, NotificationType type, NotificationChannel channel, bool enabled)
+    private async Task SeedAsync(
+        Guid userId, Guid studioId, NotificationType type, NotificationChannel channel, bool enabled,
+        DateTime updatedAt = default)
     {
         _db.ClientNotificationPreferences.Add(new ClientNotificationPreference
         {
@@ -22,6 +27,7 @@ public class ClientReminderEmailsTests
             Type = type,
             Channel = channel,
             IsEnabled = enabled,
+            UpdatedAt = updatedAt,
         });
         await _db.SaveChangesAsync();
     }
@@ -67,6 +73,38 @@ public class ClientReminderEmailsTests
 
         (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.AppointmentReminder, default))
             .Should().BeTrue("the account's own row wins");
+    }
+
+    // OPT3: the latest change wins between the account's row and the row the link stored under the client id.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task IsOnAsync_RowsUnderBothIds_TheOneChangedLastWins(bool accountOn, bool linkOn)
+    {
+        DateTime earlier = new(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc);
+        DateTime later = earlier.AddMinutes(1);
+        await SeedAsync(_userId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, accountOn, earlier);
+        await SeedAsync(_clientId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, linkOn, later);
+
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.AppointmentReminder, default))
+            .Should().Be(linkOn, "the link's row was changed after the account's");
+
+        // The client then changes it while signed in: that is now the latest.
+        await SeedAsync(_userId, _studioId, NotificationType.ManualReminder, NotificationChannel.Email, accountOn, later.AddMinutes(1));
+        await SeedAsync(_clientId, _studioId, NotificationType.ManualReminder, NotificationChannel.Email, linkOn, later);
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.ManualReminder, default))
+            .Should().Be(accountOn, "the account's row was changed after the link's");
+    }
+
+    [Fact]
+    public async Task IsOnAsync_RowsUnderBothIds_SameTime_TheAccountsRowWins()
+    {
+        // Rows from before OPT3 all carry the migration's default time: the rule before OPT3 (account wins) holds.
+        await SeedAsync(_userId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, enabled: true);
+        await SeedAsync(_clientId, _studioId, NotificationType.AppointmentReminder, NotificationChannel.Email, enabled: false);
+
+        (await ClientReminderEmails.IsOnAsync(_db, _userId, _clientId, _studioId, NotificationType.AppointmentReminder, default))
+            .Should().BeTrue();
     }
 
     [Fact]
@@ -150,6 +188,44 @@ public class ClientReminderEmailsTests
     {
         ClientPreferenceLinks.OneClickUnsubscribeUrl(baseUrl, "abc_-.def")
             .Should().Be("https://tattooos.co/api/v1/public/unsubscribe/abc_-.def");
+    }
+
+    [Theory]
+    [InlineData("https://staging.example.test")]
+    [InlineData("https://staging.example.test/")]
+    public void UnsubscribePageUrl_IsOnTheGivenBaseUrl(string baseUrl)
+    {
+        ClientPreferenceLinks.UnsubscribePageUrl(baseUrl, "abc.def")
+            .Should().Be("https://staging.example.test/unsubscribe?token=abc.def");
+    }
+
+    // OPT3: the opt-out token is standard Base64. Unescaped, a "+" reads back as a space (as UnsubscribePage's
+    // URLSearchParams does) and the link was refused as invalid.
+    [Fact]
+    public void UnsubscribePageUrl_ARealTokenWithPlusSlashOrEquals_ReadsBackExactly_AndStillVerifies()
+    {
+        MarketingOptOutSigner signer = new(Options.Create(new MarketingOptOutOptions
+        {
+            StateSigningKey = Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray()),
+        }));
+        Guid clientId;
+        string token;
+        do
+        {
+            clientId = Guid.NewGuid();
+            token = signer.Sign(clientId);
+        } while (!token.Contains('+'));
+
+        string url = ClientPreferenceLinks.UnsubscribePageUrl("https://app.example.test", token);
+        string? readBack = HttpUtility.ParseQueryString(new Uri(url).Query)["token"];
+
+        readBack.Should().Be(token);
+        signer.TryValidate(readBack!, out Guid verified).Should().BeTrue();
+        verified.Should().Be(clientId);
+
+        // What the hard-coded link did before OPT3: the "+" comes back as a space and the token no longer verifies.
+        string? unescaped = HttpUtility.ParseQueryString($"?token={token}")["token"];
+        signer.TryValidate(unescaped!, out _).Should().BeFalse();
     }
 
     [Fact]

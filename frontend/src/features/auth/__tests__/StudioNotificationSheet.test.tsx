@@ -304,4 +304,76 @@ describe("StudioNotificationSheet", () => {
     await user.click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByRole("switch", { name: "Automatic reminder emails" })).toBeInTheDocument();
   });
+
+  // ── OPT3: the campaign switch, and what the link set ────────────────────────────
+
+  function respondWith(body: object, onPut?: (body: unknown) => void) {
+    server.use(
+      http.get(
+        "http://localhost/api/v1/auth/my-studios/:studioId/notification-preferences",
+        () => HttpResponse.json(body),
+      ),
+      http.put(
+        "http://localhost/api/v1/auth/my-studios/:studioId/notification-preferences",
+        async ({ request }) => {
+          onPut?.(await request.json());
+          return HttpResponse.json(null, { status: 204 });
+        },
+      ),
+    );
+  }
+
+  it("shows the News and offers switch with the same words as the email link page, off when the link turned it off (OPT3)", async () => {
+    respondWith({
+      preferences: [
+        ...DEFAULT_PREFERENCES,
+        { type: "AppointmentReminder", channel: "Email", isEnabled: false },
+        { type: "ManualReminder",      channel: "Email", isEnabled: true },
+      ],
+      campaignEmails: false,
+    });
+    renderSheet();
+
+    const campaign = await screen.findByRole("switch", { name: "News and offers" });
+    expect(campaign).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText("Marketing emails the studio sends to its clients, such as flash days and offers."))
+      .toBeInTheDocument();
+    // A reminder turned off through the link shows off here too.
+    expect(screen.getByRole("switch", { name: "Automatic reminder emails" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getAllByRole("switch")).toHaveLength(3);
+  });
+
+  it("saves the campaign switch with the reminder emails (OPT3)", async () => {
+    let captured: unknown;
+    respondWith({ preferences: DEFAULT_PREFERENCES, campaignEmails: true }, (b) => { captured = b; });
+    const user = userEvent.setup();
+    renderSheet();
+
+    await user.click(await screen.findByRole("switch", { name: "News and offers" }));
+    expect(screen.getByRole("switch", { name: "News and offers" })).toHaveAttribute("aria-checked", "false");
+    await user.click(screen.getByRole("button", { name: /save preferences/i }));
+
+    await vi.waitFor(() => expect(captured).toBeDefined());
+    expect(captured).toEqual({
+      preferences: [
+        { type: "AppointmentReminder", channel: "Email", isEnabled: true },
+        { type: "ManualReminder",      channel: "Email", isEnabled: true },
+      ],
+      campaignEmails: false,
+    });
+  });
+
+  it("has no campaign switch, and sends none, where the user has no client record (OPT3)", async () => {
+    let captured: unknown;
+    respondWith({ preferences: DEFAULT_PREFERENCES, campaignEmails: null }, (b) => { captured = b; });
+    const user = userEvent.setup();
+    renderSheet();
+
+    await user.click(await screen.findByRole("switch", { name: "Automatic reminder emails" }));
+    expect(screen.queryByRole("switch", { name: "News and offers" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /save preferences/i }));
+
+    await vi.waitFor(() => expect(captured).toBeDefined());
+    expect(captured).not.toHaveProperty("campaignEmails");
+  });
 });

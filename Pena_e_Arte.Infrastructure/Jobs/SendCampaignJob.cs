@@ -134,7 +134,7 @@ public class SendCampaignJob(
                 try
                 {
                     string unsubscribeToken = unsubscribeSigner.Sign(client.Id);
-                    string unsubscribeUrl = $"https://tattooos.co/unsubscribe?token={unsubscribeToken}";
+                    string unsubscribeUrl = ClientPreferenceLinks.UnsubscribePageUrl(appSettings.BaseUrl, unsubscribeToken);
                     // OPT2: one token for the preference page link and the RFC 8058 one-click header.
                     string preferenceToken = preferenceLinks.Issue(client.Id, campaign.StudioId);
                     string body = campaign.BodyHtml + FooterHtml(

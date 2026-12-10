@@ -244,7 +244,7 @@ public static class AuthEndpoints
         CancellationToken ct)
     {
         await mediator.Send(
-            new UpdateClientStudioNotificationPreferencesCommand(studioId, request.Preferences), ct);
+            new UpdateClientStudioNotificationPreferencesCommand(studioId, request.Preferences, request.CampaignEmails), ct);
         return Results.NoContent();
     }
 
