@@ -51,6 +51,24 @@ public class CreatePlanValidatorTests
             new CreatePlanRequest("Free", 0, [new PlanPriceRequest("Monthly", 0m)], MaxCampaignEmailsPerMonth: campaignEmails)));
     }
 
+    // CMP3 (RUN6): a null cap now means none, so a plan with campaigns must state its cap (0 allowed).
+    [Fact]
+    public void Validate_CampaignsOn_WithoutACap_FailsOnTheCap_WithAClearMessage()
+    {
+        FluentValidation.Results.ValidationResult result = _sut.Validate(new CreatePlanCommand(new CreatePlanRequest(
+            "Studio", 17, [new PlanPriceRequest("Monthly", 49m)], AllowMarketingCampaigns: true)));
+
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "Request.MaxCampaignEmailsPerMonth")
+            .Which.ErrorMessage.Should().Be(CreatePlanValidator.CampaignEmailCapRequiredMessage);
+    }
+
+    [Fact]
+    public void Validate_CampaignsOn_WithACap_IsValid()
+    {
+        _sut.ShouldBeValid(new CreatePlanCommand(new CreatePlanRequest(
+            "Studio", 17, [new PlanPriceRequest("Monthly", 49m)], AllowMarketingCampaigns: true, MaxCampaignEmailsPerMonth: 1000)));
+    }
+
     [Fact]
     public void Validate_NegativeMaxCampaignEmailsPerMonth_FailsOnIt()
     {

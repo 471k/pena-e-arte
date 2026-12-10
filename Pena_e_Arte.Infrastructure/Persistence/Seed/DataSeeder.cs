@@ -391,6 +391,10 @@ public static class DataSeeder
 
     // Retired core tiers: the Plan row is kept (subscriptions/history may reference it),
     // every price is deactivated so it can't be bought, and a fresh DB never gets the row.
+    // CMP3 (RUN7, Phi 10 Dec 2026, form Q1 "Off"): a retired tier also has its marketing campaigns switched off with a
+    // cap of 0, so it never sends a campaign even if a studio still sits on it. Production Pro had campaigns on with a
+    // NULL cap. Only the two campaign fields are touched; everything else on the row is left as it is. Assigning the
+    // same values again is no change for EF, so a second run writes nothing.
     private static readonly Guid[] RetiredTierIds = [ProPlanId];
 
     private static async Task RetireTiersAsync(IAppDbContext db)
@@ -401,6 +405,16 @@ public static class DataSeeder
 
         foreach (PlanPrice price in retiredPrices)
             price.IsActive = false;
+
+        List<Plan> retiredPlans = await db.Plans
+            .Where(p => RetiredTierIds.Contains(p.Id))
+            .ToListAsync();
+
+        foreach (Plan plan in retiredPlans)
+        {
+            plan.AllowMarketingCampaigns = false;
+            plan.MaxCampaignEmailsPerMonth = 0;
+        }
     }
 
     // ─── Studios + Subscriptions ──────────────────────────────────────────────
