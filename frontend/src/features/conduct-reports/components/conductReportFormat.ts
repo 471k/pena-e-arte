@@ -12,6 +12,11 @@ export const STATUS_BADGE: Record<ReportStatus, string> = {
   Dismissed: "bg-muted text-muted-foreground",
 };
 
+/** ATT1 (RUN7, Phi 10 Dec 2026): what the artist is told about the files a client attached, instead of the files. */
+export function artistAttachmentNotice(count: number): string {
+  return `The client attached ${count} ${count === 1 ? "file" : "files"}. Only your studio owner and TattooOS staff can see them.`;
+}
+
 export function fmt(date: string): string {
   return new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }

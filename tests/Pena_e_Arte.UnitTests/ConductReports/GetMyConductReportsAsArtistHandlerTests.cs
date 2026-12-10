@@ -73,10 +73,10 @@ public class GetMyConductReportsAsArtistHandlerTests
         result.Should().ContainSingle(r => r.ArtistId == me.Id);
     }
 
-    // HLP (RUN6): the artist's page shows the attachments, read through this same artist-scoped query; another
-    // artist's report (and so its attachments) never comes back.
+    // ATT1 (RUN7, Phi 10 Dec 2026): an attachment can identify the reporter, so the artist-scoped read carries no
+    // attachment URLs at all, only how many files the report has. Another artist's report never comes back.
     [Fact]
-    public async Task Handle_CarriesTheAttachmentsOfOwnReportsOnly()
+    public async Task Handle_RedactsAttachmentUrls_ButCarriesTheCount_OfOwnReportsOnly()
     {
         Guid myUserId = Guid.NewGuid();
         Artist me = await SeedArtistForUser(myUserId);
@@ -86,7 +86,7 @@ public class GetMyConductReportsAsArtistHandlerTests
 
         _db.ConductReports.Add(ConductReport.ForArtist(
             me.StudioId, me.Id, Guid.NewGuid(), Guid.NewGuid(), "Reporter",
-            ReportCategory.Other, "A report body about me, long enough to be valid.", [mine]));
+            ReportCategory.Other, "A report body about me, long enough to be valid.", [mine, mine + "?2"]));
         _db.ConductReports.Add(ConductReport.ForArtist(
             otherArtist.StudioId, otherArtist.Id, Guid.NewGuid(), Guid.NewGuid(), "Reporter",
             ReportCategory.Other, "A report body about someone else, not me at all.", [theirs]));
@@ -95,8 +95,30 @@ public class GetMyConductReportsAsArtistHandlerTests
         List<ConductReportResponse> result = await CreateSut(new FakeCurrentUser(myUserId, "artist"))
             .Handle(new GetMyConductReportsAsArtistQuery(), CancellationToken.None);
 
-        result.Should().ContainSingle().Which.AttachmentUrls.Should().Equal(mine);
+        ConductReportResponse only = result.Should().ContainSingle().Subject;
+        only.AttachmentUrls.Should().BeEmpty();
+        only.AttachmentCount.Should().Be(2);
+        // A real redaction: the row does carry the URLs.
+        _db.ConductReports.Single(r => r.ArtistId == me.Id).AttachmentUrls.Should().Equal(mine, mine + "?2");
         result.SelectMany(r => r.AttachmentUrls).Should().NotContain(theirs);
+    }
+
+    [Fact]
+    public async Task Handle_ReportWithoutAttachments_HasCountZero()
+    {
+        Guid myUserId = Guid.NewGuid();
+        Artist me = await SeedArtistForUser(myUserId);
+        _db.ConductReports.Add(ConductReport.ForArtist(
+            me.StudioId, me.Id, Guid.NewGuid(), Guid.NewGuid(), "Reporter",
+            ReportCategory.Other, "A report body about me, long enough to be valid."));
+        await _db.SaveChangesAsync();
+
+        List<ConductReportResponse> result = await CreateSut(new FakeCurrentUser(myUserId, "artist"))
+            .Handle(new GetMyConductReportsAsArtistQuery(), CancellationToken.None);
+
+        ConductReportResponse only = result.Should().ContainSingle().Subject;
+        only.AttachmentUrls.Should().BeEmpty();
+        only.AttachmentCount.Should().Be(0);
     }
 
     [Fact]

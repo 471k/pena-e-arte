@@ -43,7 +43,10 @@ export interface ConductReportResponse {
   category:        ReportCategory;
   isHighSeverity:  boolean;
   reason:          string;
+  /** ATT1 (RUN7): always empty on the artist's read (the server redacts it, like the reporter's identity). */
   attachmentUrls:  string[];
+  /** ATT1 (RUN7): how many files the report has, for every caller, so the artist can be told files exist. */
+  attachmentCount: number;
   status:          ReportStatus;
   resolutionNote:  string | null;
   resolvedAt:      string | null;
