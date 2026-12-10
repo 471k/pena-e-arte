@@ -8927,9 +8927,45 @@ was not forced by load, and nobody reading this should conclude the list was slo
   external call (payment provider, email or SMS, R2/S3, any HTTP call) would hold a pool slot for the whole of that
   call. With a marker, the list below shows at a glance that no marked handler does. **Standing rule: never mark a
   handler that makes an external call.**
-- **Marked requests:**
-  - `GetPublicStudioQuery`: six reads (studio by slug, artists with portfolio, artist review totals, studio review
-    total, social links, hours). No external call. It is the page a prospective client lands on from a link.
+- **Marked requests** (the named list; `HoldsOneConnectionMarkerTests` fails if a request is marked without being
+  added there, so add it here too). Each was re-read at `f55b7986` (10 Dec) for an external call, a write, a cache
+  or a second context (`IAppDbContextFactory`); none has any. Round trips are opens without the behaviour:
+  - `GetPublicStudioQuery` (1 Dec): six reads (studio by slug, artists with portfolio, artist review totals, studio
+    review total, social links, hours). It is the page a prospective client lands on from a link.
+  - `GetOwnerExceptionsQuery` (10 Dec): **10** reads (counts and soonest items for three groups, the window's rows,
+    readiness facts, the shown unpaid deposits' payments, the studio currency). `TimeProvider` only. The owner home.
+  - `GetPublicAvailableSlotsQuery` (10 Dec): **9** reads (studio by slug, timezone, slot step, closures, hours,
+    artists when none is chosen, schedules, time off, booked), plus 3 when the guest form expects a card deposit
+    (currency, studio, credential ref). `IPaymentProvider` is read only for its `Capabilities`, which are built from
+    configuration at construction; no provider method is called. The guest booking page, re-called per date range.
+  - `CheckPublicSlotAvailabilityQuery` (10 Dec): **8** reads for any artist, 7 for one artist. Same flow.
+  - `GetMyStudioQuery` (10 Dec): **2-6** reads (studio with subscription and plan, the currency lock's four
+    short-circuit `AnyAsync`, the POK plan when the subscription has one). `/studios/me`, on almost every signed-in
+    page for every role.
+  - `GetPublicArtistQuery` (10 Dec): 4 reads (artist with portfolio, studio, review totals, social links).
+  - `GetRevenueSummaryQuery` (10 Dec): 2-4 reads (currency, collected payments, then appointment-artist map and
+    artist names when the period has payments). A log line is its only side effect.
+  - `GetStudioReviewsQuery`, `GetArtistReviewsQuery`, `GetPortfolioImageReviewsQuery` (10 Dec): 4 reads each
+    (subject, verified-booking users, newest 50, totals).
+  - `GetNearbyStudiosQuery` (10 Dec): 3 reads (candidates in the bounding box, artist counts, review totals). No
+    cache, no geo service (the visitor's position comes from the caller).
+  - `GetPublicArtistInstagramPostsQuery` (10 Dec): 3 reads (artist, studio active, stored posts). Stored rows only:
+    no Meta/Instagram call and no cache; the sync job is what talks to Meta.
+- **Never marked, with the reason** (`HoldsOneConnectionMarkerTests` also asserts these stay unmarked):
+  - `GetPortfolioFeedQuery`: a Redis MGET of view counts runs between its queries. Markable only if the view counts
+    move out of the handler.
+  - `GetSharedDesignQuery`: writes (`SaveChanges`) and uses the storage service (`IR2Service`).
+  - `GetPresignedGuestUploadUrlQuery`: object-storage presign, plan limits and a possible job enqueue.
+  - `GetVisitorGeoQuery` (GeoIP), `GetLatestEurAllRateQuery` (exchange-rate provider): external, no queries to share.
+  - One-query handlers (plans, services, deposit rule, booking artists, design catalog, reportable/reviewable
+    appointments, setup readiness, subscription) and `GetSitemapUrlsQuery` (2 reads, crawler traffic): nothing to
+    save.
+  - The subscription gate middleware: it runs before the handler, outside any hold, and calls Redis. Out of scope;
+    the merged single query proposed on 1 Dec is its own change.
+- **The connection budget is unchanged by any mark:** the behaviour opens the request's own `AppDbContext`
+  connection, which EF would open for the first query anyway, and none of the marked handlers creates a second
+  context. So a marked request still uses at most one connection at a time, and the 138 of 151 arithmetic above
+  stands. The hold lasts one handler (milliseconds of in-memory work between reads), not an external call.
 - **Not touched:** the connection string, `Connection Reset`, `SslMode`, `IAppDbContextFactory` /
   `AppDbContextRuntimeFactory` (its scopes have their own contexts, so a hold never reaches them), and the three
   existing behaviours.
@@ -8939,6 +8975,12 @@ was not forced by load, and nobody reading this should conclude the list was slo
   marked public studio query returns the same response on **1** opened connection against **6** without the
   behaviour, and the connection is closed afterwards; closed after a handler that throws. Mutation-checked: unmarking
   the query fails the 1-open assertion (6), and a no-op close fails three tests.
+  Widening (10 Dec), same file, each the same response on **1** opened connection and closed afterwards:
+  `MarkedOwnerExceptions_SameResult_OnOneOpenedConnection` (10 without), `MarkedPublicAvailableSlots_SameResult_OnOneOpenedConnection`
+  (9), `MarkedPublicSlotCheck_AnyArtist_SameResult_OnOneOpenedConnection` (8), `MarkedMyStudio_SameResult_OnOneOpenedConnection`
+  (5). `HoldsOneConnectionMarkerTests`: every named request implements the marker, the never-marked ones do not, and
+  the set of marked requests in the Application assembly equals the named list. Mutation-checked: unmarking
+  `GetMyStudioQuery` fails two unit tests and its integration test.
 - **Phase 2 result (staging, 1 Dec, 30 sequential calls each, Loki `Elapsed`, digest deltas against an equal quiet
   window, clear of the :00/:15/:30/:45 cron bursts):**
 
@@ -8952,8 +8994,10 @@ was not forced by load, and nobody reading this should conclude the list was slo
   The queries are unchanged; only the handshakes went. The unmarked control `public/plans` stayed at 14.5 ms
   (14.6 ms before). The 30 Nov figure was 76 ms and the 1 Dec 01:13 UTC one 80.8 ms: staging moves by a few ms
   between runs, so the same-session before/after pair is the comparison.
-- **Widening:** not done yet. Each further request type must be read and confirmed to make no external call while
-  holding the connection, then named in this list. Until then, the public studio page is the only marked request.
+- **Widening (Phi's go, 10 Dec):** the eleven requests from the 1 Dec candidates list are marked, after a re-read of
+  each at current main found no external call, write or cache in any of them. Any further request must get the same
+  read and be named in the list above and in `HoldsOneConnectionMarkerTests` in the same change. The saving is one
+  reset round trip (~5.5 ms Hetzner to DigitalOcean) per read after the first.
 - **Help-sync:** none. Same pages, same data, sooner. Nothing a user sees, does or is told changes.
 ## Brand master 1.0.0: eight lockups patched in the app (Phi, 30 Nov) — 2026-12-01
 

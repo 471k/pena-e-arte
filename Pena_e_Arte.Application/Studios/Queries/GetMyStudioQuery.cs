@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
+using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Application.Studios;
@@ -10,7 +11,9 @@ using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Studios.Queries;
 
-public record GetMyStudioQuery : IRequest<StudioResponse>;
+// IHoldsOneConnection: two to six read-only queries (studio, currency lock, POK plan), no external call,
+// so they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
+public record GetMyStudioQuery : IRequest<StudioResponse>, IHoldsOneConnection;
 
 public class GetMyStudioHandler(IAppDbContext db, ICurrentTenant tenant)
     : IRequestHandler<GetMyStudioQuery, StudioResponse>
