@@ -55,27 +55,30 @@ public class CampaignEmailAllowanceTests
     }
 
     [Fact]
-    public async Task GetUsage_NoSubscription_HasNoLimit()
+    public async Task GetUsage_NoSubscription_AllowsNone()
     {
         CampaignEmailUsage usage = await CreateSut().GetUsageAsync(_studioId);
 
-        usage.Limit.Should().BeNull();
-        usage.Remaining.Should().BeNull();
-        usage.Allows(1_000_000).Should().BeTrue();
+        // CMP3: fail closed.
+        usage.Limit.Should().Be(0);
+        usage.Remaining.Should().Be(0);
+        usage.Allows(1).Should().BeFalse();
     }
 
     [Fact]
-    public async Task GetUsage_PlanWithNullCap_IsUnlimited_AndStillCounts()
+    public async Task GetUsage_PlanWithNullCap_IsZero_FailClosed_AndStillCounts()
     {
         await SeedPlan(null);
         await SeedCampaign(CampaignStatus.Sent, 5000, 5000, sentAt: MidDecember.UtcDateTime.AddDays(-2));
 
         CampaignEmailUsage usage = await CreateSut().GetUsageAsync(_studioId);
 
-        usage.Limit.Should().BeNull();
+        // CMP3 (RUN6): null used to mean unlimited; now it means none.
+        usage.Limit.Should().Be(0);
         usage.Used.Should().Be(5000);
-        usage.Remaining.Should().BeNull();
-        usage.Allows(100_000).Should().BeTrue();
+        usage.Remaining.Should().Be(0);
+        usage.Allows(1).Should().BeFalse();
+        usage.Allows(0).Should().BeTrue();
     }
 
     [Fact]

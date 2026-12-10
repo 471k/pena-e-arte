@@ -950,6 +950,13 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime>("SentAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)")
+                        .HasDefaultValue("Sent");
+
                     b.Property<Guid>("StudioId")
                         .HasColumnType("char(36)");
 

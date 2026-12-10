@@ -48,6 +48,14 @@ const optionalNonNegativeInt = z.preprocess((v) => {
   return Number.isNaN(n) ? null : n;
 }, z.number().int().min(0).nullable());
 
+// CMP3 (RUN6): the campaign-email allowance has no "unlimited": a plan without a number allows none (fail closed),
+// so the editor always sends one. Empty is refused here rather than saved as 0 by surprise.
+const requiredNonNegativeInt = z.preprocess((v) => {
+  if (v === "" || v === undefined || v === null) return undefined;
+  const n = typeof v === "string" ? Number(v) : v;
+  return Number.isNaN(n) ? undefined : n;
+}, z.number({ message: "Enter a number (0 for none)." }).int().min(0));
+
 const priceSectionSchema = z.object({
   enabled:       z.boolean(),
   price:         z.number().min(0).optional(),
@@ -66,8 +74,8 @@ const schema = z.object({
   maxAppointmentsPerMonth:  optionalPositiveInt,
   // W3: the SMS allowance replaces the retired notifications cap (no longer edited or sent).
   maxSmsPerMonth:           optionalNonNegativeInt,
-  // CMP1: campaign emails a month; a campaign larger than what is left is refused whole.
-  maxCampaignEmailsPerMonth: optionalNonNegativeInt,
+  // CMP1: campaign emails a month; a campaign larger than what is left is refused whole. CMP3: always a number.
+  maxCampaignEmailsPerMonth: requiredNonNegativeInt,
   maxStorageGb:             optionalPositiveInt,
   maxLocations:             optionalPositiveInt,
   allowApiAccess:           z.boolean(),
@@ -105,7 +113,7 @@ const EMPTY_DEFAULTS: FormValues = {
   maxArtists:               null,
   maxAppointmentsPerMonth:  null,
   maxSmsPerMonth:           null,
-  maxCampaignEmailsPerMonth: null,
+  maxCampaignEmailsPerMonth: 0,
   maxStorageGb:             null,
   maxLocations:             null,
   allowApiAccess:           false,
@@ -131,7 +139,8 @@ function planToFormValues(plan: PlanResponse): FormValues {
     maxArtists:               plan.maxArtists,
     maxAppointmentsPerMonth:  plan.maxAppointmentsPerMonth,
     maxSmsPerMonth:           plan.maxSmsPerMonth ?? null,
-    maxCampaignEmailsPerMonth: plan.maxCampaignEmailsPerMonth ?? null,
+    // CMP3: a stored null allows none, so the editor shows it as 0.
+    maxCampaignEmailsPerMonth: plan.maxCampaignEmailsPerMonth ?? 0,
     maxStorageGb:             plan.maxStorageGb,
     maxLocations:             plan.maxLocations,
     allowApiAccess:           plan.allowApiAccess,
@@ -175,17 +184,19 @@ interface LimitFieldProps {
   error?:   string;
   /** Lowest allowed value; 1 for every limit except the SMS and campaign-email allowances, where 0 is valid. */
   min?:     0 | 1;
+  /** CMP3: false for the campaign-email allowance, which has no "Unlimited" (no number = none). */
+  allowUnlimited?: boolean;
 }
 
-function LimitField({ id, label, name, control, register, setValue, error, min = 1 }: LimitFieldProps) {
+function LimitField({ id, label, name, control, register, setValue, error, min = 1, allowUnlimited = true }: LimitFieldProps) {
   const value = useWatch({ control, name });
-  const unlimited = value === null || value === undefined;
+  const unlimited = allowUnlimited && (value === null || value === undefined);
 
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+        {allowUnlimited && <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
           <input
             id={`${id}-unlimited`}
             type="checkbox"
@@ -196,7 +207,7 @@ function LimitField({ id, label, name, control, register, setValue, error, min =
             }
           />
           Unlimited
-        </label>
+        </label>}
       </div>
       <Input id={id} type="number" min={String(min)} disabled={unlimited} {...register(name)} />
       {error && <p className="text-xs text-destructive-text">{error}</p>}
@@ -507,11 +518,12 @@ export function PlanEditPage() {
               </div>
               <div className="space-y-1.5">
                 <LimitField id="maxCampaignEmailsPerMonth" label="Campaign emails per month"
-                  name="maxCampaignEmailsPerMonth" min={0}
+                  name="maxCampaignEmailsPerMonth" min={0} allowUnlimited={false}
                   control={control} register={register} setValue={setValue}
                   error={errors.maxCampaignEmailsPerMonth?.message} />
                 <p className="text-[11px] text-muted-foreground">
-                  0 = none. A campaign larger than what is left this month is refused whole; nothing is half-sent.
+                  0 = none; there is no unlimited. A campaign larger than what is left this month is refused whole;
+                  nothing is half-sent.
                 </p>
               </div>
               <LimitField id="maxStorageGb" label="Storage (GB)" name="maxStorageGb"

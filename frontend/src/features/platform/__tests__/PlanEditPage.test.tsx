@@ -289,7 +289,7 @@ describe("PlanEditPage", () => {
     expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).maxCampaignEmailsPerMonth).toBe(3000);
   });
 
-  it("accepts 0 campaign emails, and sends null (unlimited) for a plan that has no value", async () => {
+  it("CMP3: a plan with no stored campaign-email value shows 0 (none), has no Unlimited box, and sends 0", async () => {
     const updateSpy = vi.fn();
     server.use(
       http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
@@ -301,15 +301,37 @@ describe("PlanEditPage", () => {
 
     const user = userEvent.setup();
     renderEditPage("/platform/plans/plan-1/edit");
-    // PLANS[0] carries no maxCampaignEmailsPerMonth (an API from before CMP1): the field starts as Unlimited.
+    // PLANS[0] carries no maxCampaignEmailsPerMonth: since CMP3 that allows none, so the field shows 0, editable.
     const campaignEmails = await screen.findByLabelText("Campaign emails per month");
-    expect(campaignEmails).toBeDisabled();
+    await waitFor(() => expect(campaignEmails).toHaveValue(0));
+    expect(campaignEmails).toBeEnabled();
+    expect(document.getElementById("maxCampaignEmailsPerMonth-unlimited")).toBeNull();
     const name = screen.getByLabelText(/^name$/i);
     await user.clear(name);
     await user.type(name, "Starter 2");
     await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
     await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
-    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).maxCampaignEmailsPerMonth).toBeNull();
+    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).maxCampaignEmailsPerMonth).toBe(0);
+  });
+
+  it("CMP3: an emptied campaign-email field is refused with a message, not saved", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        updateSpy(await request.json());
+        return HttpResponse.json(PLANS[0]);
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    const campaignEmails = await screen.findByLabelText("Campaign emails per month");
+    await waitFor(() => expect(campaignEmails).toHaveValue(0));
+    await user.clear(campaignEmails);
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    expect(await screen.findByText("Enter a number (0 for none).")).toBeInTheDocument();
+    expect(updateSpy).not.toHaveBeenCalled();
   });
 
   // CMP2: the editor used to leave allowMarketingCampaigns out of the save, which turned campaigns off for the plan.

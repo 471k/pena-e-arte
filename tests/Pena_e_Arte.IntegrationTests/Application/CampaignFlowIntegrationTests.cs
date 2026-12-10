@@ -309,23 +309,26 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
         (await RunUsage(studioId, nextMonth)).Should().Be(new CampaignEmailUsageResponse(1000, 0, 1000));
     }
 
+    // CMP3 (RUN6): a plan with campaigns on and no cap stored (null) allows none: fail closed. It meant unlimited
+    // before. The send is refused at the click (422), nothing is queued and no email goes out.
     [Fact]
-    public async Task PlanWithNoMonthlyAllowance_IsUnlimited_FromQueueToJob()
+    public async Task PlanWithNullCap_AllowsNone_SendRefusedAndNothingQueued()
     {
         Guid studioId = await SeedStudio();
         await SeedActiveSubscription(studioId, allowMarketingCampaigns: true, maxCampaignEmails: null);
-        await SeedSentCampaign(studioId, delivered: 50_000, sentAt: Now.UtcDateTime.AddDays(-1));
         await SeedClient(studioId, marketingOptIn: true);
         CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
-            "No limit", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
-        await RunSendCampaign(studioId, draft.Id, Substitute.For<IJobScheduler>());
-        INotificationService notifications = Substitute.For<INotificationService>();
+            "No cap", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        IJobScheduler jobs = Substitute.For<IJobScheduler>();
 
-        await RunJob(draft.Id, notifications, SignerStub());
+        Func<Task> send = () => RunSendCampaign(studioId, draft.Id, jobs);
 
-        await notifications.Received(1).SendCampaignEmailAsync(
-            Arg.Any<string>(), "No limit", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        (await RunUsage(studioId)).Should().Be(new CampaignEmailUsageResponse(null, 50_001, null));
+        (await send.Should().ThrowAsync<BusinessRuleViolationException>())
+            .WithMessage("This campaign would send 1 email; your plan has 0 left this month.");
+        jobs.DidNotReceiveWithAnyArgs().EnqueueCampaignSend(default);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.Campaigns.FirstAsync(c => c.Id == draft.Id)).Status.Should().Be(CampaignStatus.Draft);
+        (await RunUsage(studioId)).Should().Be(new CampaignEmailUsageResponse(0, 0, 0));
     }
 
     // ── CMP2: one record per sent client, so a re-run never emails anyone twice ──
@@ -380,9 +383,10 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
         (await RunUsage(studioId)).Should().Be(new CampaignEmailUsageResponse(4, 4, 0));
     }
 
-    // The email provider refuses one client. That client gets no record, so the next run tries only them.
+    // The email provider refuses one client. That client's row is Failed (CMP3), so the re-run of a stopped run tries
+    // only them.
     [Fact]
-    public async Task Job_SenderThrowsOnOneClient_ReRun_SendsOnlyThatClient_AndCountersAreRight()
+    public async Task Job_SenderThrowsOnOneClient_AStoppedRunsReRun_SendsOnlyThatClient_AndCountersAreRight()
     {
         Guid studioId = await SeedStudio();
         await SeedActiveSubscription(studioId, allowMarketingCampaigns: true);
@@ -401,13 +405,26 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
 
         await firstRun.Received(3).SendCampaignEmailAsync(
             Arg.Any<string>(), "Retry one", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        (await RecipientRows(studioId, draft.Id)).Select(r => r.ClientId)
+        List<CampaignRecipient> afterFirstRows = await RecipientRows(studioId, draft.Id);
+        afterFirstRows.Where(r => r.Status == CampaignRecipientStatus.Sent).Select(r => r.ClientId)
             .Should().BeEquivalentTo(new[] { first.Id, third.Id });
+        afterFirstRows.Should().ContainSingle(r => r.Status == CampaignRecipientStatus.Failed)
+            .Which.ClientId.Should().Be(refused.Id);
         await using (AppDbContext afterFirst = fixture.CreateDbContext(studioId))
         {
             Campaign c = await afterFirst.Campaigns.FirstAsync(x => x.Id == draft.Id);
             c.RecipientCount.Should().Be(3);
             c.DeliveredCount.Should().Be(2);
+        }
+
+        // CMP3: a finished (Sent) campaign is never run again, so the Failed client is retried only by the re-run of a
+        // run that stopped before it finished: the campaign is still Sending, as a crash or deploy leaves it.
+        await using (AppDbContext stop = fixture.CreateDbContext(studioId))
+        {
+            Campaign c = await stop.Campaigns.FirstAsync(x => x.Id == draft.Id);
+            c.Status = CampaignStatus.Sending;
+            c.SentAt = null;
+            await stop.SaveChangesAsync();
         }
 
         INotificationService secondRun = Substitute.For<INotificationService>();
@@ -417,13 +434,225 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
             refused.Email, "Retry one", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await secondRun.Received(1).SendCampaignEmailAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        (await RecipientRows(studioId, draft.Id)).Select(r => r.ClientId)
+        List<CampaignRecipient> finalRows = await RecipientRows(studioId, draft.Id);
+        finalRows.Select(r => r.ClientId)
             .Should().OnlyHaveUniqueItems().And.BeEquivalentTo(new[] { first.Id, refused.Id, third.Id });
+        finalRows.Should().OnlyContain(r => r.Status == CampaignRecipientStatus.Sent);
         await using AppDbContext verify = fixture.CreateDbContext(studioId);
         Campaign stored = await verify.Campaigns.FirstAsync(c => c.Id == draft.Id);
         stored.Status.Should().Be(CampaignStatus.Sent);
         stored.RecipientCount.Should().Be(3);
         stored.DeliveredCount.Should().Be(3);
+    }
+
+    // ── CMP3: claim before send, at most once ──
+
+    // The row is claimed (Sending) BEFORE the provider is called: at the moment of the call it is already there.
+    [Fact]
+    public async Task Job_ClaimsTheRowAsSending_BeforeCallingTheProvider_ThenMarksItSent()
+    {
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true);
+        Client client = await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Claim first", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await RunSendCampaign(studioId, draft.Id, Substitute.For<IJobScheduler>());
+        List<CampaignRecipientStatus> seenDuringSend = [];
+        INotificationService notifications = Substitute.For<INotificationService>();
+        notifications.When(n => n.SendCampaignEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()))
+            .Do(_ => seenDuringSend.AddRange(RecipientRows(studioId, draft.Id).GetAwaiter().GetResult().Select(r => r.Status)));
+
+        await RunJob(draft.Id, notifications, SignerStub());
+
+        seenDuringSend.Should().Equal(CampaignRecipientStatus.Sending);
+        (await RecipientRows(studioId, draft.Id)).Should().ContainSingle()
+            .Which.Should().Match<CampaignRecipient>(r => r.ClientId == client.Id && r.Status == CampaignRecipientStatus.Sent);
+    }
+
+    // A send whose record failed (or a campaign mid-send during a deploy) leaves a Sending claim. A re-run never sends
+    // it again: within the hour it is skipped, after the hour it becomes Unknown. Everyone else is sent once.
+    [Theory]
+    [InlineData(10, false)]   // a claim 10 minutes old: maybe a run still going; skipped
+    [InlineData(61, true)]    // older than an hour: Unknown at the start of the run
+    public async Task Job_ReRun_NeverResendsAClaimedClient_AndMarksTheOutcomeUnknown(int claimAgeMinutes, bool staleAtStart)
+    {
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true);
+        Client claimed = await SeedClient(studioId, marketingOptIn: true);
+        Client fresh = await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Mid deploy", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await RunSendCampaign(studioId, draft.Id, Substitute.For<IJobScheduler>());
+        DateTime claimedAt = Now.UtcDateTime.AddMinutes(-claimAgeMinutes);
+        await using (AppDbContext db = fixture.CreateDbContext(studioId))
+        {
+            db.CampaignRecipients.Add(new CampaignRecipient
+            {
+                StudioId = studioId,
+                CampaignId = draft.Id,
+                ClientId = claimed.Id,
+                Status = CampaignRecipientStatus.Sending,
+                SentAt = claimedAt,
+                CreatedAt = claimedAt,
+                UpdatedAt = claimedAt,
+            });
+            await db.SaveChangesAsync();
+        }
+        INotificationService notifications = Substitute.For<INotificationService>();
+
+        await RunJob(draft.Id, notifications, SignerStub());
+
+        await notifications.DidNotReceive().SendCampaignEmailAsync(
+            claimed.Email, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await notifications.Received(1).SendCampaignEmailAsync(
+            fresh.Email, "Mid deploy", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        List<CampaignRecipient> rows = await RecipientRows(studioId, draft.Id);
+        rows.Single(r => r.ClientId == claimed.Id).Status.Should().Be(CampaignRecipientStatus.Unknown,
+            staleAtStart ? "a claim older than an hour is Unknown" : "the run ends with no claim left as Sending");
+        rows.Single(r => r.ClientId == fresh.Id).Status.Should().Be(CampaignRecipientStatus.Sent);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        Campaign stored = await verify.Campaigns.FirstAsync(c => c.Id == draft.Id);
+        stored.Status.Should().Be(CampaignStatus.Sent);
+        stored.RecipientCount.Should().Be(2);
+        stored.DeliveredCount.Should().Be(1);
+        (await RunGetCampaigns(studioId)).Single(c => c.Id == draft.Id).UnknownCount.Should().Be(1);
+    }
+
+    // The run is stopped while the provider call is in flight: the claim stays, so the next run doesn't send it again.
+    [Fact]
+    public async Task Job_StoppedDuringTheProviderCall_ReRun_DoesNotSendThatClientAgain()
+    {
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true);
+        Client inFlight = await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "In flight", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await RunSendCampaign(studioId, draft.Id, Substitute.For<IJobScheduler>());
+        using CancellationTokenSource stop = new();
+        INotificationService firstRun = Substitute.For<INotificationService>();
+        firstRun.SendCampaignEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { stop.Cancel(); return Task.FromCanceled(stop.Token); });
+
+        Func<Task> stopped = () => RunJob(draft.Id, firstRun, SignerStub(), stop.Token);
+        await stopped.Should().ThrowAsync<OperationCanceledException>();
+        (await RecipientRows(studioId, draft.Id)).Should().ContainSingle()
+            .Which.Status.Should().Be(CampaignRecipientStatus.Sending);
+
+        INotificationService secondRun = Substitute.For<INotificationService>();
+        await RunJob(draft.Id, secondRun, SignerStub());
+
+        await secondRun.DidNotReceiveWithAnyArgs().SendCampaignEmailAsync(default!, default!, default!, default!, default);
+        (await RecipientRows(studioId, draft.Id)).Should().ContainSingle()
+            .Which.Should().Match<CampaignRecipient>(r => r.ClientId == inFlight.Id && r.Status == CampaignRecipientStatus.Unknown);
+    }
+
+    // AddCampaignRecipientStatus: a row written before CMP3 (no Status column in the insert) reads Sent, so a re-run
+    // after the deploy never sends it again.
+    [Fact]
+    public async Task CampaignRecipient_RowWithoutAStatus_ReadsSent()
+    {
+        Guid studioId = await SeedStudio();
+        Client client = await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse campaign = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Before CMP3", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await using (AppDbContext db = fixture.CreateDbContext(studioId))
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($@"
+                INSERT INTO campaign_recipients (Id, CampaignId, ClientId, SentAt, StudioId, CreatedAt, UpdatedAt)
+                VALUES ({Guid.NewGuid()}, {campaign.Id}, {client.Id}, {Now.UtcDateTime}, {studioId}, {Now.UtcDateTime}, {Now.UtcDateTime})");
+        }
+
+        (await RecipientRows(studioId, campaign.Id)).Should().ContainSingle()
+            .Which.Status.Should().Be(CampaignRecipientStatus.Sent);
+    }
+
+    // ── CMP3: a Sent campaign is never sent again ──
+
+    [Fact]
+    public async Task SendAgain_ASentCampaign_Is409_AndNothingIsQueued()
+    {
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true);
+        await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Once only", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await RunSendCampaign(studioId, draft.Id, Substitute.For<IJobScheduler>());
+        await RunJob(draft.Id, Substitute.For<INotificationService>(), SignerStub());
+        IJobScheduler jobs = Substitute.For<IJobScheduler>();
+
+        Func<Task> again = () => RunSendCampaign(studioId, draft.Id, jobs);
+
+        (await again.Should().ThrowAsync<ConflictException>())
+            .WithMessage("This campaign has already been sent. Duplicate it to send again.");
+        jobs.DidNotReceiveWithAnyArgs().EnqueueCampaignSend(default);
+    }
+
+    // A stray re-run of the job on a finished campaign (a Hangfire re-queue) sends nothing, even to new clients.
+    [Fact]
+    public async Task Job_OnASentCampaign_SendsNothing_EvenToClientsWhoJoinedSince()
+    {
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true);
+        await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse draft = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Finished", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+        await RunSendCampaign(studioId, draft.Id, Substitute.For<IJobScheduler>());
+        await RunJob(draft.Id, Substitute.For<INotificationService>(), SignerStub());
+        await SeedClient(studioId, marketingOptIn: true);
+        INotificationService rerun = Substitute.For<INotificationService>();
+
+        await RunJob(draft.Id, rerun, SignerStub());
+
+        await rerun.DidNotReceiveWithAnyArgs().SendCampaignEmailAsync(default!, default!, default!, default!, default);
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        Campaign stored = await verify.Campaigns.FirstAsync(c => c.Id == draft.Id);
+        stored.DeliveredCount.Should().Be(1);
+        stored.RecipientCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Duplicate_ASentCampaign_IsANewDraft_WithTheSameContent_ThatCanBeSent()
+    {
+        Guid studioId = await SeedStudio();
+        await SeedActiveSubscription(studioId, allowMarketingCampaigns: true);
+        await SeedClient(studioId, marketingOptIn: true);
+        CampaignResponse original = await RunCreateCampaign(studioId, new CreateCampaignRequest(
+            "Flash day", "<p>Hello</p>", nameof(CampaignAudience.ClientsWithNoRecentVisit), NoRecentVisitDays: 60));
+        await RunSendCampaign(studioId, original.Id, Substitute.For<IJobScheduler>());
+        await RunJob(original.Id, Substitute.For<INotificationService>(), SignerStub());
+
+        CampaignResponse copy;
+        await using (AppDbContext db = fixture.CreateDbContext(studioId))
+            copy = await new DuplicateCampaignHandler(db, TenantFor(studioId))
+                .Handle(new DuplicateCampaignCommand(original.Id), default);
+
+        copy.Id.Should().NotBe(original.Id);
+        copy.Status.Should().Be(nameof(CampaignStatus.Draft));
+        copy.Subject.Should().Be("Flash day");
+        copy.BodyHtml.Should().Be("<p>Hello</p>");
+        copy.Audience.Should().Be(nameof(CampaignAudience.ClientsWithNoRecentVisit));
+        copy.NoRecentVisitDays.Should().Be(60);
+        copy.RecipientCount.Should().Be(0);
+        copy.DeliveredCount.Should().Be(0);
+        copy.SentAt.Should().BeNull();
+        IJobScheduler jobs = Substitute.For<IJobScheduler>();
+        (await RunSendCampaign(studioId, copy.Id, jobs)).Status.Should().Be(nameof(CampaignStatus.Sending));
+        jobs.Received(1).EnqueueCampaignSend(copy.Id);
+    }
+
+    [Fact]
+    public async Task Duplicate_AnotherStudiosCampaign_IsNotFound()
+    {
+        Guid studioId = await SeedStudio();
+        Guid otherStudioId = await SeedStudio();
+        CampaignResponse theirs = await RunCreateCampaign(otherStudioId, new CreateCampaignRequest(
+            "Theirs", "<p>Hello</p>", nameof(CampaignAudience.AllClients)));
+
+        await using AppDbContext db = fixture.CreateDbContext(studioId);
+        Func<Task> act = () => new DuplicateCampaignHandler(db, TenantFor(studioId))
+            .Handle(new DuplicateCampaignCommand(theirs.Id), default);
+
+        await act.Should().ThrowAsync<NotFoundException>();
     }
 
     // Two runs at once both try to record the same client: the database keeps one row.
@@ -567,7 +796,7 @@ public class CampaignFlowIntegrationTests(DatabaseFixture fixture)
     }
 
     private async Task<Guid> SeedActiveSubscription(
-        Guid studioId, bool allowMarketingCampaigns, int? maxCampaignEmails = null)
+        Guid studioId, bool allowMarketingCampaigns, int? maxCampaignEmails = 10_000)
     {
         await using AppDbContext db = fixture.CreateDbContext(studioId);
         Plan plan = new()
