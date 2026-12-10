@@ -8,8 +8,11 @@
    the faces docs/03's type scale names, and no more:
      - DM Sans 400 (body), 500 (medium labels), 600 (headings). No 700 face: a font-bold
        request resolves to the 600 face; add 700 here deliberately if the scale ever names it.
-     - Bodoni Moda 700, for the TattooOS wordmark ONLY, through --font-wordmark below, whose
+     - Bodoni Moda 700, for the TattooOS wordmark, through --font-wordmark below, whose
        one consumer is shared/components/Wordmark.tsx. Never add it to --font-sans.
+       Since D3 (2026-12-10) the same face also sets the home page's two display lines through
+       --font-brand-display, whose one consumer is features/public/components/HomePage.tsx (the
+       brand master's "Before the ink" composition). Both scopes are pinned by typography.test.tsx.
    No italic faces ship; the few `italic` uses render as the browser's synthesised oblique.
    No third-party font origin, so a future Content-Security-Policy needs no font-src entry. */
 @font-face {
@@ -110,6 +113,9 @@
   /* The wordmark's own family. Exactly one consumer (shared/components/Wordmark.tsx), so
      "Bodoni is for the wordmark only" (docs/03) holds by construction and is greppable. */
   --font-wordmark: "Bodoni Moda", "Bodoni 72", Didot, Georgia, serif;
+  /* D3 (2026-12-10): the brand composition's display face, for the public home page ONLY (one
+     consumer, HomePage.tsx: the hero h1 and the For studios display line). Not for app UI. */
+  --font-brand-display: "Bodoni Moda", "Bodoni 72", Didot, Georgia, serif;
   /* Page-level content breakpoints from the After Hours four-role CSS (420 / 800 / 1100).
      Added BESIDE Tailwind's sm/md/lg, not instead of them: docs/03 says to keep the existing
      shared shell and use these as content-driven page breakpoints, so sm (640), md (768) and
@@ -286,7 +292,8 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
 /* ── Public: brand accents for the public marketing pages (LP1, 2026-12-04) ──
    PublicContentLayout (Home, Features, Pricing, FAQ, Contact, the use-case pages and the
    policy pages) sets data-theme="public" on its root div; PublicThemeScope does the same for
-   Discover, the studio and artist portfolio pages and the signed-out 404 (FU8, 2026-12-06). The brand package keeps After Hours
+   Discover, the studio and artist portfolio pages and the signed-out 404 (FU8, 2026-12-06), and for sign-in, client
+   sign-up, the payment return page and guest booking (2026-12-07). The brand package keeps After Hours
    off public surfaces (decision D3), so these pages get the brand's ACCENTS only: primary,
    ring, link and accent. Background, foreground, card, muted, border and input stay the public
    palette above (white / #09090B; the ivory canvas is a brand decision, F3).
@@ -318,6 +325,10 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
      not a control boundary (WCAG 1.4.11 does not apply to decoration). */
   --home-plate-bg: #120F15;
   --home-plate-border: #514657;
+  /* D3 (2026-12-10): the plate's own text (its label strip and caption), on --home-plate-bg in both schemes:
+     #F5F1E8 17.0:1, #C2B7CE 10.1:1. */
+  --home-plate-fg: #F5F1E8;
+  --home-plate-muted: #C2B7CE;
 }
 
 @media (prefers-color-scheme: dark) {

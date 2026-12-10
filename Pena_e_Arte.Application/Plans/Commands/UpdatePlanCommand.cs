@@ -24,7 +24,6 @@ public record UpdatePlanCommand(Guid PlanId, UpdatePlanRequest Request) : IReque
 
 public class UpdatePlanHandler(
     IAppDbContext db,
-    IStripeBillingService stripe,
     ILogger<UpdatePlanHandler> logger)
     : IRequestHandler<UpdatePlanCommand, PlanResponse>
 {
@@ -46,9 +45,12 @@ public class UpdatePlanHandler(
         plan.MaxStorageGb = req.MaxStorageGb;
         plan.MaxLocations = req.MaxLocations;
         plan.MaxSmsPerMonth = req.MaxSmsPerMonth;
+        plan.MaxCampaignEmailsPerMonth = req.MaxCampaignEmailsPerMonth;
         plan.AllowApiAccess = req.AllowApiAccess;
         plan.PrioritySupport = req.PrioritySupport;
-        plan.AllowMarketingCampaigns = req.AllowMarketingCampaigns;
+        // CMP2: the validator refuses null, so this is always the admin's value; the fallback only keeps the stored
+        // value for a caller that skips validation.
+        plan.AllowMarketingCampaigns = req.AllowMarketingCampaigns ?? plan.AllowMarketingCampaigns;
 
         List<PlanPrice> existingPrices = plan.Prices.ToList();
         List<BillingInterval> requestedIntervals = req.Prices
@@ -62,11 +64,11 @@ public class UpdatePlanHandler(
             if (existing is not null)
             {
                 // G2 — a price change is only blocked while a subscriber on it has not yet been
-                // billed-amount-snapshotted: changing PlanPrice never touches Stripe, so once
-                // every affected subscription carries its own BilledUnitAmount snapshot, an
-                // existing subscriber keeps billing at their original Stripe price regardless
-                // of what this row says afterward — only new sales read the changed row.
-                bool changesRevenue = existing.Price != pr.Price || existing.StripePriceId != pr.StripePriceId;
+                // billed-amount-snapshotted: changing PlanPrice never changes what a subscriber is
+                // charged, so once every affected subscription carries its own BilledUnitAmount
+                // snapshot, an existing subscriber keeps its amount regardless of what this row
+                // says afterward.
+                bool changesRevenue = existing.Price != pr.Price;
                 if (changesRevenue)
                 {
                     bool anyUnsnapshotted = await db.Subscriptions.AnyAsync(s =>
@@ -80,30 +82,16 @@ public class UpdatePlanHandler(
                             + "(POST /platform/subscriptions/backfill-billed-amounts) before changing it.");
                 }
 
-                // G3 — a newly-set/changed StripePriceId, or a Price edit on an already-linked
-                // row (still allowed here when subscriberCount == 0), must match Stripe's
-                // amount/interval — otherwise a zero-subscriber row could drift out of sync
-                // with Stripe and only surface as a wrong MRR once someone actually subscribes.
-                bool stripeLinkChanged = existing.StripePriceId != pr.StripePriceId;
-                bool linkedPriceEdited = existing.StripePriceId == pr.StripePriceId && existing.Price != pr.Price;
-                if (pr.StripePriceId is not null && (stripeLinkChanged || linkedPriceEdited))
-                    await CreatePlanHandler.ValidateStripePriceAsync(stripe, pr.StripePriceId, pr.Price, interval, ct);
-
                 existing.Price = pr.Price;
-                existing.StripePriceId = pr.StripePriceId;
                 existing.IsActive = pr.IsActive;
             }
             else
             {
-                if (pr.StripePriceId is not null)
-                    await CreatePlanHandler.ValidateStripePriceAsync(stripe, pr.StripePriceId, pr.Price, interval, ct);
-
                 db.PlanPrices.Add(new PlanPrice
                 {
                     PlanId = plan.Id,
                     Interval = interval,
                     Price = pr.Price,
-                    StripePriceId = pr.StripePriceId,
                     IsActive = pr.IsActive,
                 });
             }
@@ -112,7 +100,7 @@ public class UpdatePlanHandler(
         // G1 — a price interval present on the existing plan but NOT in the request would
         // normally be removed entirely (an admin turning an interval off from the editor).
         // If a studio is on it (or scheduled onto it), it is deactivated instead — removing
-        // the row would silently change reported revenue without anything changing in Stripe.
+        // the row would silently change reported revenue without any subscriber's charge changing.
         foreach (PlanPrice stale in existingPrices.Where(ep => !requestedIntervals.Contains(ep.Interval)))
         {
             int subscriberCount = await CountSubscribersAsync(db, plan.Id, stale.Interval, ct);
@@ -154,6 +142,9 @@ public class UpdatePlanValidator : AbstractValidator<UpdatePlanCommand>
         RuleFor(x => x.Request.YearlyDiscountPercent).InclusiveBetween(0, 100);
         RuleFor(x => x.Request.Prices).NotEmpty()
             .WithMessage("At least one billing interval must be provided.");
+        // CMP2: required, not defaulted. An editor that left it out turned campaigns off for the plan on every save.
+        RuleFor(x => x.Request.AllowMarketingCampaigns).NotNull()
+            .WithMessage("Marketing campaigns must be set to on or off. Reload the page and save again.");
         RuleForEach(x => x.Request.Prices).ChildRules(price =>
         {
             price.RuleFor(p => p.Interval)
@@ -185,5 +176,12 @@ public class UpdatePlanValidator : AbstractValidator<UpdatePlanCommand>
         // 0 is valid: Free sends no SMS (W3).
         RuleFor(x => x.Request.MaxSmsPerMonth).GreaterThanOrEqualTo(0)
             .When(x => x.Request.MaxSmsPerMonth is not null);
+        // 0 is valid: a plan without campaigns sends none (CMP1).
+        RuleFor(x => x.Request.MaxCampaignEmailsPerMonth).GreaterThanOrEqualTo(0)
+            .When(x => x.Request.MaxCampaignEmailsPerMonth is not null);
+        // CMP3: no cap means none (fail closed), so a plan with campaigns must say how many.
+        RuleFor(x => x.Request.MaxCampaignEmailsPerMonth).NotNull()
+            .When(x => x.Request.AllowMarketingCampaigns == true)
+            .WithMessage(CreatePlanValidator.CampaignEmailCapRequiredMessage);
     }
 }

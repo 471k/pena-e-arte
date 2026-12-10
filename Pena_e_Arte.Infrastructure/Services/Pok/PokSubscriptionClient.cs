@@ -58,6 +58,50 @@ public sealed class PokSubscriptionClient(
         return new PokCreatedPlan(RequiredString(plan, "id"), RequiredString(plan, "webhookSecret"));
     }
 
+    /// <summary>Page size for the plan list, and a cap on pages read: a merchant has a few dozen plans, so the cap
+    /// only stops a list that never ends (a countData that keeps growing) from looping.</summary>
+    internal const int PlanListPageSize = 100;
+    internal const int PlanListMaxPages = 20;
+
+    public async Task<IReadOnlyList<PokPlanInfo>> ListActivePlansAsync(string merchantId, CancellationToken ct)
+    {
+        List<PokPlanInfo> plans = [];
+        for (int page = 1; page <= PlanListMaxPages; page++)
+        {
+            JsonElement data = await SendAsync(merchantId, HttpMethod.Get,
+                $"subscription-plans?page={page}&pageSize={PlanListPageSize}&isActive=true", null, "list-plans", ct);
+
+            if (data.TryGetProperty("subscriptionPlans", out JsonElement list) && list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement p in list.EnumerateArray())
+                    plans.Add(ReadPlan(p));
+            }
+
+            int pageCount = data.TryGetProperty("countData", out JsonElement count)
+                            && count.TryGetProperty("pageCount", out JsonElement pc) && pc.TryGetInt32(out int n) ? n : 1;
+            if (page >= pageCount)
+                return plans;
+        }
+
+        logger.LogWarning("POK subscriptions {Operation}: stopped after {MaxPages} pages", "list-plans", PlanListMaxPages);
+        return plans;
+    }
+
+    internal static PokPlanInfo ReadPlan(JsonElement p) => new(
+        RequiredString(p, "id"),
+        OptionalString(p, "name") ?? string.Empty,
+        OptionalDecimal(p, "amount") ?? 0m,
+        OptionalString(p, "currencyCode") ?? string.Empty,
+        OptionalString(p, "frequency") ?? string.Empty,
+        p.TryGetProperty("totalCycles", out JsonElement tc) && tc.ValueKind == JsonValueKind.Number && tc.TryGetInt32(out int cycles)
+            ? cycles
+            : null,
+        // A plan without the flag is taken as active: the list is asked for active plans only.
+        !(p.TryGetProperty("isActive", out JsonElement active) && active.ValueKind == JsonValueKind.False),
+        p.TryGetProperty("hasSubscriptions", out JsonElement hs) && hs.ValueKind == JsonValueKind.True,
+        OptionalString(p, "webhookUrl"),
+        OptionalDate(p, "createdAt"));
+
     // The answer's body isn't needed (and may be empty when POK deletes a plan that never had a subscription).
     public async Task ArchivePlanAsync(string merchantId, string pokPlanId, CancellationToken ct) =>
         await SendCoreAsync(merchantId, HttpMethod.Patch, $"subscription-plans/{Escape(pokPlanId)}/archive", new { },
@@ -106,6 +150,111 @@ public sealed class PokSubscriptionClient(
             $"subscriptions/{Escape(pokSubscriptionId)}/cancel", new { atPeriodEnd }, "cancel-subscription", ct);
         return ReadSubscription(Required(data, "subscription"), topLevelConfirmUrl: null);
     }
+
+    // POK's serverStatusCode values for confirm-with-card (docs, Subscriptions, 25 Nov 2026).
+    private const long CardOfAnotherMerchant = 99553403;
+    private const long NoLongerPending = 99553409;
+    private const string ConfirmWithCard = "confirm-with-card";
+
+    public async Task<PokSavedCardResult> ConfirmWithSavedCardAsync(
+        string merchantId, string pokSubscriptionId, string cardSourceSubscriptionId, string externalCustomerId,
+        CancellationToken ct)
+    {
+        // 1. The card, read from the source subscription now. Anything that goes wrong here happens before POK is
+        // asked to charge, so it is "no card", never "unknown".
+        string? cardId;
+        try
+        {
+            JsonElement? source = await SendOrNullOn404Async(
+                merchantId, HttpMethod.Get, $"subscriptions/{Escape(cardSourceSubscriptionId)}", null, "get-card-source", ct);
+            cardId = source is { } data ? ReadSavedCardId(Required(data, "subscription"), externalCustomerId) : null;
+        }
+        catch (Exception ex) when (IsPokFailure(ex, ct))
+        {
+            logger.LogWarning("POK subscriptions {Operation}: the saved card could not be read ({ErrorType}); POK was not asked to charge",
+                ConfirmWithCard, ex.GetType().Name);
+            return new PokSavedCardResult(PokSavedCardOutcome.CardUnavailable, null);
+        }
+
+        if (cardId is null)
+        {
+            logger.LogWarning("POK subscriptions {Operation}: no usable saved card on the source subscription; POK was not asked to charge",
+                ConfirmWithCard);
+            return new PokSavedCardResult(PokSavedCardOutcome.CardUnavailable, null);
+        }
+
+        // 2. The charge. From here on a missing answer does not mean "not charged".
+        JsonElement? answer;
+        try
+        {
+            answer = await SendCoreAsync(merchantId, HttpMethod.Post,
+                $"subscriptions/{Escape(pokSubscriptionId)}/confirm-with-card", new { cardId }, ConfirmWithCard, allow404: false, ct);
+        }
+        catch (PokSubscriptionRequestRejectedException rejected)
+        {
+            return new PokSavedCardResult(
+                ClassifyRefusal(rejected.HttpStatus, rejected.ServerStatusCode), null, rejected.HttpStatus, rejected.ServerStatusCode);
+        }
+        catch (Exception ex) when (IsPokFailure(ex, ct))
+        {
+            logger.LogError("POK subscriptions {Operation}: no clear answer ({ErrorType}); the charge may have happened",
+                ConfirmWithCard, ex.GetType().Name);
+            return new PokSavedCardResult(PokSavedCardOutcome.Unknown, null);
+        }
+
+        // 3. Only "active" with a "succeeded" charge counts. Any other 2xx is unclear and the caller reads the state.
+        try
+        {
+            if (answer is { } body)
+            {
+                PokSubscriptionInfo subscription = ReadSubscription(Required(body, "subscription"), topLevelConfirmUrl: null);
+                string? chargeStatus = body.TryGetProperty("charge", out JsonElement charge) ? OptionalString(charge, "status") : null;
+                bool charged = subscription.Status == "active"
+                    && string.Equals(chargeStatus, "succeeded", StringComparison.OrdinalIgnoreCase);
+                if (!charged)
+                    logger.LogWarning("POK subscriptions {Operation}: HTTP 2xx but not active with a succeeded charge (status {PokStatus}, charge {ChargeStatus})",
+                        ConfirmWithCard, subscription.Status, chargeStatus);
+                return new PokSavedCardResult(charged ? PokSavedCardOutcome.Charged : PokSavedCardOutcome.Unknown, subscription);
+            }
+        }
+        catch (ServiceUnavailableException)
+        {
+            // An answer without the expected fields: fall through to "unknown".
+        }
+
+        logger.LogError("POK subscriptions {Operation}: HTTP 2xx with an unexpected body; the charge may have happened", ConfirmWithCard);
+        return new PokSavedCardResult(PokSavedCardOutcome.Unknown, null);
+    }
+
+    /// <summary>The saved card of a subscription, or null when it has none or is not this customer's (logged, no ids).</summary>
+    private string? ReadSavedCardId(JsonElement subscription, string externalCustomerId)
+    {
+        string? owner = subscription.TryGetProperty("customer", out JsonElement customer)
+            ? OptionalString(customer, "externalCustomerId")
+            : null;
+        if (!string.Equals(owner, externalCustomerId, StringComparison.OrdinalIgnoreCase))
+        {
+            // POK would accept this card for any customer of the merchant, so this check is ours to make.
+            logger.LogError("POK subscriptions {Operation}: the source subscription is not this customer's; refused", ConfirmWithCard);
+            return null;
+        }
+
+        string? cardId = OptionalString(subscription, "creditDebitCardId");
+        return string.IsNullOrWhiteSpace(cardId) ? null : cardId;
+    }
+
+    /// <summary>A 4xx on confirm-with-card. 404 and "another merchant's card": no card. 409 (another confirmation is
+    /// running) and "no longer pending" (also POK's answer to a repeat after a success): unclear. Anything else (the bank
+    /// declined, the card needs 3-D Secure, the checkout expired): refused, nothing charged.</summary>
+    internal static PokSavedCardOutcome ClassifyRefusal(int httpStatus, long? serverStatusCode) =>
+        httpStatus == (int)HttpStatusCode.NotFound || serverStatusCode == CardOfAnotherMerchant ? PokSavedCardOutcome.CardUnavailable
+        : httpStatus == (int)HttpStatusCode.Conflict || serverStatusCode == NoLongerPending ? PokSavedCardOutcome.Unknown
+        : PokSavedCardOutcome.Declined;
+
+    /// <summary>POK or the network failed (a timeout included), as opposed to the caller cancelling.</summary>
+    private static bool IsPokFailure(Exception ex, CancellationToken ct) =>
+        ex is ServiceUnavailableException or HttpRequestException or JsonException
+        || (ex is OperationCanceledException && !ct.IsCancellationRequested);
 
     public async Task<PokSubscriptionInfo> StartCardUpdateAsync(
         string merchantId, string pokSubscriptionId, int expiresAfterMinutes, CancellationToken ct)
@@ -361,6 +510,19 @@ public sealed class PokSubscriptionClient(
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
             ? v.GetString()
             : null;
+
+    /// <summary>A number, or a number sent as a string (POK sends amounts as JSON numbers in its docs).</summary>
+    internal static decimal? OptionalDecimal(JsonElement e, string name)
+    {
+        if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out JsonElement v))
+            return null;
+        if (v.ValueKind == JsonValueKind.Number && v.TryGetDecimal(out decimal number))
+            return number;
+        return v.ValueKind == JsonValueKind.String
+               && decimal.TryParse(v.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal parsed)
+            ? parsed
+            : null;
+    }
 
     internal static DateTime? OptionalDate(JsonElement e, string name) =>
         OptionalString(e, name) is { } text

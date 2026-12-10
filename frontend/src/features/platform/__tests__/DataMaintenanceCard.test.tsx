@@ -45,9 +45,10 @@ function trackRequests() {
   server.use(
     http.post(BILLED_URL, () => {
       calls.push("billed");
+      // The API still sends the two card-billed counts (always 0 since W9); the card doesn't read them.
       return HttpResponse.json({
-        cardBilledUpdated: 3,
-        cardBilledSkipped: 1,
+        cardBilledUpdated: 0,
+        cardBilledSkipped: 0,
         cashBilledSnapshots: [{ studioId: CASH_STUDIO_ID, studioName: "Ink & Iron Studio", studioSlug: "ink-and-iron-studio", price: 59 }],
       });
     }),
@@ -96,8 +97,9 @@ describe("DataMaintenanceCard", () => {
     await user.click(screen.getByRole("button", { name: /run: billed-amount snapshot/i }));
     await user.click(screen.getByRole("button", { name: /^confirm$/i }));
 
-    const result = await screen.findByText(/3 card-billed updated/);
-    expect(result).toHaveTextContent("3 card-billed updated, 1 skipped (not found in Stripe), 1 cash-billed snapshotted.");
+    const result = await screen.findByText(/1 cash-billed snapshotted/);
+    expect(result).toHaveTextContent("1 cash-billed snapshotted.");
+    expect(result).not.toHaveTextContent(/card-billed|stripe/i);
     expect(calls).toEqual(["billed"]);
     // D04: a receipt that stays, linking the run's audit entry.
     const receipt = screen.getByText(/the billed-amount backfill finished/i).closest("[role='status']") as HTMLElement;

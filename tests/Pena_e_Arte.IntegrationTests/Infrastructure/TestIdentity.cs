@@ -27,7 +27,11 @@ public static class TestIdentity
         DatabaseFixture fixture,
         IRequestSessionContext? device = null,
         TimeProvider? time = null,
-        ILogger<IdentityService>? logger = null) =>
+        ILogger<IdentityService>? logger = null,
+        IJobScheduler? jobs = null,
+        ISessionRevocationStore? revocations = null) =>
         new(users, config, fixture.CreateDbContext(Guid.Empty), device ?? new FakeRequestSession(),
-            time ?? TimeProvider.System, logger ?? NullLogger<IdentityService>.Instance);
+            time ?? TimeProvider.System, logger ?? NullLogger<IdentityService>.Instance,
+            jobs ?? NSubstitute.Substitute.For<IJobScheduler>(),
+            revocations ?? NSubstitute.Substitute.For<ISessionRevocationStore>());
 }

@@ -28,6 +28,10 @@ public interface IJobScheduler
 
     void EnqueueWebhookDelivery(Guid studioId, string eventType, Guid resourceId);
 
+    /// <summary>E9 gap 1: a client or guest upload URL was issued over the studio's storage limit. The job emails the
+    /// owner at most once per UTC day per studio (it checks for itself), so this may be called for every such upload.</summary>
+    void EnqueueStorageCapNotice(Guid studioId);
+
     /// <summary>
     /// Runs PaymentReconciliationJob within ~10 s rather than waiting for its normal schedule; a burst
     /// of triggers inside that window becomes one run (C-5 — POK sends each webhook 3 times in ~3 s).
@@ -58,4 +62,8 @@ public interface IJobScheduler
     /// <summary>W1 S4c: retry the cancel of the POK subscription an upgrade replaced (POK didn't answer at the switch).
     /// The upgrade's id only: the job reads the POK ids from its row.</summary>
     void EnqueuePokCancelReplacedSubscription(Guid upgradeId);
+
+    /// <summary>SIG1: the "New sign-in to your TattooOS account" email for one new session (owners and platform admins).
+    /// The session id only; the job decides whether the device is new and never runs twice for one session.</summary>
+    void EnqueueNewSignInEmail(Guid sessionId);
 }

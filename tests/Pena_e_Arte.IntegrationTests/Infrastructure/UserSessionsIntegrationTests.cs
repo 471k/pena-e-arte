@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Services;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
@@ -499,6 +500,99 @@ public class UserSessionsIntegrationTests(DatabaseFixture fixture)
         ok.Should().BeTrue();
         (await SessionsAsync(userId)).Should().ContainSingle();
         (await CanRenewAsync(r, refresh!)).Should().BeTrue();
+    }
+
+    // ── SESS1: a device whose session ended gets no new tokens ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task IsCallerSessionEnded_IsTrue_ForASignedOutDevice()
+    {
+        Rig r = await BuildAsync();
+        (string email, Guid userId) = await NewUserAsync(r);
+        (_, _, Guid sessionId) = await SignInAsync(r, email, "Chrome on Windows");
+        await r.Identity.SignOutAsync(userId, sessionId, default);
+
+        r.Device.SessionId = sessionId;
+        (await r.Identity.IsCallerSessionEndedAsync(userId, default)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task IsCallerSessionEnded_IsTrue_ForADeviceSignedOutFromAnotherDevice()
+    {
+        Rig r = await BuildAsync();
+        (string email, Guid userId) = await NewUserAsync(r);
+        (_, _, Guid sessionA) = await SignInAsync(r, email, "Chrome on Windows");
+        (_, _, Guid sessionB) = await SignInAsync(r, email, "Safari on iOS");
+        await r.Identity.RevokeSessionAsync(userId, sessionB, sessionA, default);
+
+        r.Device.SessionId = sessionA;
+        (await r.Identity.IsCallerSessionEndedAsync(userId, default)).Should().BeTrue("revoked from the devices page");
+        r.Device.SessionId = sessionB;
+        (await r.Identity.IsCallerSessionEndedAsync(userId, default)).Should().BeFalse("the device that did it is still in");
+    }
+
+    [Fact]
+    public async Task IsCallerSessionEnded_IsTrue_ForASessionPastItsPeriod()
+    {
+        Rig r = await BuildAsync();
+        (string email, Guid userId) = await NewUserAsync(r);
+        (_, _, Guid sessionId) = await SignInAsync(r, email, "Chrome on Windows");
+
+        r.Clock.UtcNow = r.Clock.UtcNow.AddDays(31);
+        r.Device.SessionId = sessionId;
+        (await r.Identity.IsCallerSessionEndedAsync(userId, default)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task IsCallerSessionEnded_IsTrue_ForAnotherUsersSession()
+    {
+        Rig r = await BuildAsync();
+        (_, Guid userId) = await NewUserAsync(r);
+        (string otherEmail, _) = await NewUserAsync(r);
+        (_, _, Guid otherSession) = await SignInAsync(r, otherEmail, "Firefox on Linux");
+
+        r.Device.SessionId = otherSession;
+        (await r.Identity.IsCallerSessionEndedAsync(userId, default)).Should().BeTrue("a session is only ever its own user's");
+    }
+
+    [Fact]
+    public async Task IsCallerSessionEnded_IsFalse_ForALiveSession_AndForATokenThatNamesNone()
+    {
+        Rig r = await BuildAsync();
+        (string email, Guid userId) = await NewUserAsync(r);
+        (_, _, Guid sessionId) = await SignInAsync(r, email, "Chrome on Windows");
+
+        r.Device.SessionId = sessionId;
+        (await r.Identity.IsCallerSessionEndedAsync(userId, default)).Should().BeFalse();
+        // A token from before sessions existed (or an impersonation token) names none: it works until it expires.
+        r.Device.SessionId = null;
+        (await r.Identity.IsCallerSessionEndedAsync(userId, default)).Should().BeFalse();
+        r.Log.Entries.Should().BeEmpty("nothing was refused");
+    }
+
+    [Fact]
+    public async Task SwitchingStudio_FromASignedOutDevice_IsRefused_AndWritesNothing()
+    {
+        Rig r = await BuildAsync();
+        (string email, Guid userId) = await NewUserAsync(r);
+        (_, string refresh, Guid sessionId) = await SignInAsync(r, email, "Chrome on Windows");
+        Guid studio = Guid.NewGuid();
+        await r.Identity.EnsureTenantClaimAsync(userId, studio, default);
+        await r.Identity.SignOutAsync(userId, sessionId, default);
+
+        r.Device.SessionId = sessionId;
+        Func<Task> act = () => r.Identity.IssueTokensForTenantAsync(userId, studio, default);
+
+        await act.Should().ThrowAsync<SessionEndedException>();
+        List<UserSession> sessions = await SessionsAsync(userId);
+        sessions.Should().ContainSingle("before SESS1 a second, brand-new session was started here")
+            .Which.RevokedAt.Should().NotBeNull();
+        (await r.Identity.GetActiveTenantIdAsync(userId, default)).Should().NotBe(studio, "the active studio is not changed either");
+        (await CanRenewAsync(r, refresh)).Should().BeFalse();
+
+        // Ids only.
+        string line = r.Log.Messages(LogLevel.Information).Should().ContainSingle().Subject;
+        line.Should().Contain(sessionId.ToString()).And.Contain(userId.ToString()).And.NotContain(email);
     }
 
     // ── The token from before sessions ────────────────────────────────────────────────────────────────────────────

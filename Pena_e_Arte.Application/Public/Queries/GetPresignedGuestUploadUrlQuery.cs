@@ -1,6 +1,8 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -21,7 +23,14 @@ public record GetPresignedGuestUploadUrlQuery(string StudioSlug, PresignGuestUpl
 // would have no-opped against Guid.Empty). IPlanLimitService's explicit-studioId overload
 // exists exactly for this "no ambient tenant" shape (see its doc comment: "do not force-fit
 // this overload into the IQuotaCheckedCommand pipeline") — called directly below instead.
-public class GetPresignedGuestUploadUrlHandler(IAppDbContext db, IR2Service r2, IPlanLimitService planLimits)
+// E9 gap 1 (9 Dec 2026): a guest is never refused for the studio's storage limit; over it the URL is still issued and
+// the owner is told (ClientUploadStorageCap). The 25 MB per-file limit (validator) and the guest rate limits still apply.
+public class GetPresignedGuestUploadUrlHandler(
+    IAppDbContext db,
+    IR2Service r2,
+    IPlanLimitService planLimits,
+    IJobScheduler jobs,
+    ILogger<GetPresignedGuestUploadUrlHandler> logger)
     : IRequestHandler<GetPresignedGuestUploadUrlQuery, PresignUploadResponse>
 {
     // Image types only — no application/pdf (Decision #10). A narrower subset of the existing
@@ -41,7 +50,7 @@ public class GetPresignedGuestUploadUrlHandler(IAppDbContext db, IR2Service r2, 
         Studio studio = await db.GetPublishedStudioBySlugAsync(query.StudioSlug, ct)
             ?? throw new NotFoundException(nameof(Studio), query.StudioSlug);
 
-        await planLimits.EnsureWithinLimitAsync(studio.Id, QuotaType.StorageBytes, ct);
+        await ClientUploadStorageCap.CheckAsync(planLimits, jobs, logger, studio.Id, ct);
 
         // Category is normalized to lowercase "area"/"reference" by the request; the R2 key uses
         // that lowercase form directly (validator enforces the closed set).
@@ -54,7 +63,8 @@ public class GetPresignedGuestUploadUrlHandler(IAppDbContext db, IR2Service r2, 
         string objectKey = $"appointments/guest-pending/{studio.Id}/{category}/{Guid.NewGuid():N}.{extension}";
 
         (string uploadUrl, string publicUrl) =
-            await r2.GeneratePresignedUploadUrlAsync(objectKey, query.Request.ContentType, ct);
+            await r2.GeneratePresignedUploadUrlAsync(
+                objectKey, query.Request.ContentType, query.Request.SizeBytes, ct);
         return new PresignUploadResponse(uploadUrl, publicUrl);
     }
 }

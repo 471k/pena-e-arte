@@ -12,14 +12,11 @@ public class SubscriptionRefund
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid SubscriptionId { get; set; }
     public Guid StudioId { get; set; }
+    // The refunded charge. W9-COL (9 Dec 2026): the Stripe refund and invoice ids are out of the model.
     public Guid SubscriptionInvoicePaymentId { get; set; }
-    public string? StripeRefundId { get; set; }
 
-    /// <summary>The Stripe invoice refunded; <c>""</c> on a bank-transfer row (W1 S4b: a POK charge has no Stripe invoice,
-    /// and the column stays non-null so the existing readers keep working). The charge is SubscriptionInvoicePaymentId.</summary>
-    public string StripeInvoiceId { get; set; } = string.Empty;
-
-    /// <summary>W1 S4b: Stripe (existing rows) or BankTransfer (owed by TattooOS, paid by hand).</summary>
+    /// <summary>W1 S4b: Stripe (existing rows) or BankTransfer (owed by TattooOS, paid by hand). The default stays
+    /// Stripe because the column's stored default is (no migration in W9); every writer sets BankTransfer.</summary>
     public RefundMethod Method { get; set; } = RefundMethod.Stripe;
 
     /// <summary>BankTransfer only: when an admin marked it paid, who, and the transfer's own reference (never an account

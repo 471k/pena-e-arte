@@ -19,6 +19,19 @@ public sealed record PokPlanSpec(
 /// store it in the secrets store at once and never log it.</summary>
 public sealed record PokCreatedPlan(string PokPlanId, string WebhookSecret);
 
+/// <summary>A plan as POK lists it (DUP1). Carries no webhook secret: a GET never returns one.</summary>
+public sealed record PokPlanInfo(
+    string Id,
+    string Name,
+    decimal Amount,
+    string Currency,
+    string Frequency,
+    int? TotalCycles,
+    bool IsActive,
+    bool HasSubscriptions,
+    string? WebhookUrl,
+    DateTime? CreatedAt);
+
 public sealed record PokDunningPolicy(
     string Name,
     IReadOnlyList<int> RetryIntervalsDays,
@@ -47,6 +60,32 @@ public sealed record PokSubscriptionInfo(
 /// <summary>The answer to a manual retry of a past_due renewal: POK answers 200 whether or not the bank
 /// accepted, so <see cref="Charged"/> is the outcome.</summary>
 public sealed record PokRetryChargeResult(PokSubscriptionInfo Subscription, bool Charged, string? FailureReason);
+
+/// <summary>What POK answered when asked to start a pending subscription on a saved card (S4-auto,
+/// <c>confirm-with-card</c>). Only <see cref="Charged"/> means money was taken for certain.</summary>
+public enum PokSavedCardOutcome
+{
+    /// <summary>HTTP 2xx, the subscription is <c>active</c> and its charge <c>succeeded</c>.</summary>
+    Charged,
+
+    /// <summary>POK refused and nothing was charged: the bank declined, the card can't be charged without the
+    /// customer (it never passed 3-D Secure, or it expired), or the checkout expired.</summary>
+    Declined,
+
+    /// <summary>No saved card could be used and nothing was charged: the source subscription has no card, is not
+    /// this customer's, could not be read, or POK doesn't know the card (or it belongs to another merchant).</summary>
+    CardUnavailable,
+
+    /// <summary>No clear answer: a timeout, a network error, a 5xx, "another confirmation is running", "no longer
+    /// pending", or a 2xx that doesn't say active and succeeded. The charge may have happened: read the
+    /// subscription before doing anything else, and never start another one meanwhile.</summary>
+    Unknown,
+}
+
+/// <summary>The answer to <see cref="IPokSubscriptionClient.ConfirmWithSavedCardAsync"/>. <see cref="Subscription"/>
+/// is the subscription as POK returned it (only on a 2xx); the codes are POK's, for the logs.</summary>
+public sealed record PokSavedCardResult(
+    PokSavedCardOutcome Outcome, PokSubscriptionInfo? Subscription, int? HttpStatus = null, long? ServerStatusCode = null);
 
 /// <summary>One stored POK subscription event, read back from POK's event list (catch-up after missed webhooks).</summary>
 public sealed record PokSubscriptionEventRecord(
@@ -82,6 +121,10 @@ public interface IPokSubscriptionClient
 
     Task<PokCreatedPlan> CreatePlanAsync(string merchantId, PokPlanSpec spec, CancellationToken ct);
 
+    /// <summary>Every active plan of the merchant, all pages read (DUP1: provisioning asks before it creates, so a plan
+    /// that already exists on POK is reused rather than created twice).</summary>
+    Task<IReadOnlyList<PokPlanInfo>> ListActivePlansAsync(string merchantId, CancellationToken ct);
+
     /// <summary>Stops new subscriptions on the plan; existing ones keep renewing. POK deletes a plan that
     /// never had a subscription instead.</summary>
     Task ArchivePlanAsync(string merchantId, string pokPlanId, CancellationToken ct);
@@ -108,6 +151,22 @@ public interface IPokSubscriptionClient
     /// nothing is refunded by POK.</summary>
     Task<PokSubscriptionInfo> CancelSubscriptionAsync(
         string merchantId, string pokSubscriptionId, bool atPeriodEnd, CancellationToken ct);
+
+    /// <summary>
+    /// S4-auto: starts the pending subscription <paramref name="pokSubscriptionId"/> on the card POK saved for
+    /// <paramref name="cardSourceSubscriptionId"/>, with no customer present (POK charges at once). The card id is
+    /// read here, from the source subscription at the moment of use, and never leaves the client: no caller can
+    /// pass, keep or log one. POK does not tie a saved card to a customer, so this refuses
+    /// (<see cref="PokSavedCardOutcome.CardUnavailable"/>, POK is not asked to charge) unless the source
+    /// subscription's own <c>externalCustomerId</c> equals <paramref name="externalCustomerId"/> (the studio id every
+    /// TattooOS subscription is created with).
+    /// <para>Unlike the other methods it does not throw when POK refuses or doesn't answer: every such case is an
+    /// outcome, because after the charge call a thrown error would hide whether money was taken. POK charges a
+    /// subscription once however often this is called (docs, 25 Nov 2026).</para>
+    /// </summary>
+    Task<PokSavedCardResult> ConfirmWithSavedCardAsync(
+        string merchantId, string pokSubscriptionId, string cardSourceSubscriptionId, string externalCustomerId,
+        CancellationToken ct);
 
     /// <summary>Starts a card change; the result's ConfirmUrl is POK's page for the new card.</summary>
     Task<PokSubscriptionInfo> StartCardUpdateAsync(

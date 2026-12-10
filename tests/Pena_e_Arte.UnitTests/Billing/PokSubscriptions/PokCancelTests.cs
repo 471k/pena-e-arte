@@ -28,27 +28,26 @@ namespace Pena_e_Arte.UnitTests.Billing.PokSubscriptions;
 public class PokCancelTests
 {
     private readonly PokLifecycleTestBed _bed = new();
-    private readonly IStripeBillingService _stripe = Substitute.For<IStripeBillingService>();
     private readonly ICurrentUser _user = Substitute.For<ICurrentUser>();
 
     private CancelMySubscriptionHandler OwnerCancel() => new(
-        _bed.Db, _stripe, _user, Substitute.For<ISender>(), _bed.Cancellation(), _bed.Clock, FirstMonthRefundTestData.Off, NullLogger<CancelMySubscriptionHandler>.Instance);
+        _bed.Db, _user, Substitute.For<ISender>(), _bed.Cancellation(), _bed.Clock, FirstMonthRefundTestData.Off, NullLogger<CancelMySubscriptionHandler>.Instance);
 
-    private KeepMySubscriptionHandler Keep() => new(_bed.Db, _stripe, NullLogger<KeepMySubscriptionHandler>.Instance);
+    private KeepMySubscriptionHandler Keep() => new(_bed.Db, NullLogger<KeepMySubscriptionHandler>.Instance);
 
     private CancelSubscriptionHandler AdminCancel() => new(
-        _bed.Db, _stripe, _user, _bed.Clock, _bed.Cancellation(), NullLogger<CancelSubscriptionHandler>.Instance);
+        _bed.Db, _user, _bed.Clock, _bed.Cancellation(), NullLogger<CancelSubscriptionHandler>.Instance);
 
     private GetAdminCancellationQuoteHandler AdminQuote() => new(_bed.Db, _bed.Clock);
 
     private SuspendStudioHandler Suspend() => new(
-        _bed.Db, _bed.Access, _stripe, _bed.Cancellation(), _bed.Jobs, NullLogger<SuspendStudioHandler>.Instance);
+        _bed.Db, _bed.Access, _bed.Cancellation(), _bed.Jobs, NullLogger<SuspendStudioHandler>.Instance);
 
     private async Task<CancellationQuoteResponse> OwnerQuote()
     {
         ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
         tenant.StudioId.Returns(_bed.Studio.Id);
-        CancellationQuoteResponse quote = await new GetCancellationQuoteHandler(_bed.Db, tenant, _bed.Pok, _bed.Clock, FirstMonthRefundTestData.Off)
+        CancellationQuoteResponse quote = await new GetCancellationQuoteHandler(_bed.Db, tenant, _bed.Pok, _bed.Clock, FirstMonthRefundTestData.Off, _bed.Settings)
             .Handle(new GetCancellationQuoteQuery(), default);
         _bed.Db.ChangeTracker.Clear();
         return quote;
@@ -190,7 +189,6 @@ public class PokCancelTests
         refund.Amount.Should().Be(154m);
         refund.Rule.Should().Be(RefundRule.YearlyFormula);
         refund.SubscriptionInvoicePaymentId.Should().Be(charge.Id);
-        refund.StripeInvoiceId.Should().BeEmpty();
         refund.MonthsUsed.Should().Be(3);
         refund.MonthlyReferencePrice.Should().Be(22m);
         await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail, "Your refund of 154.00 EUR",
@@ -425,6 +423,42 @@ public class PokCancelTests
         (await Row()).PlanId.Should().Be(_bed.FreePlanId);
         (await _bed.Db.Studios.AsNoTracking().SingleAsync()).IsActive.Should().BeFalse();
         _bed.Jobs.DidNotReceiveWithAnyArgs().EnqueuePokCancelOnSuspension(default);
+    }
+
+    // W9: Billing:Provider = None (a database copied from an environment that had POK). The suspension stands, POK is
+    // never called, and no retry job is enqueued: there is nothing a retry could reach.
+    [Fact]
+    public async Task Suspending_a_POK_billed_studio_in_None_mode_keeps_the_suspension_and_never_calls_POK_or_enqueues_a_job()
+    {
+        _bed.SeedBilled();
+        _bed.Settings.Provider.Returns(BillingProvider.None);
+
+        SuspendStudioResponse response = await Suspend().Handle(new SuspendStudioCommand(_bed.Studio.Id), default);
+
+        response.PokCancelPending.Should().BeFalse();
+        (await _bed.Db.Studios.AsNoTracking().SingleAsync()).IsActive.Should().BeFalse();
+        (await Row()).PokSubscriptionId.Should().Be(PokLifecycleTestBed.PokId);
+        _bed.Pok.ReceivedCalls().Should().BeEmpty();
+        _bed.Jobs.DidNotReceiveWithAnyArgs().EnqueuePokCancelOnSuspension(default);
+    }
+
+    // W9: in None mode a cancel that would call POK is refused with the one typed refusal, and nothing changes.
+    [Fact]
+    public async Task In_None_mode_the_owner_cancel_of_a_POK_plan_is_refused_and_nothing_changes()
+    {
+        _bed.SeedBilled();
+        CancellationQuoteResponse quote = await OwnerQuote();
+        _bed.Settings.Provider.Returns(BillingProvider.None);
+
+        Func<Task> act = () => OwnerCancel().Handle(new CancelMySubscriptionCommand(_bed.Studio.Id, Confirm(quote)), default);
+
+        (await act.Should().ThrowAsync<PaidPlansUnavailableException>())
+            .Which.Message.Should().Be("Paid plans can't be bought in this environment.");
+        _bed.Pok.ReceivedCalls().Should().BeEmpty();
+        Subscription row = await Row();
+        row.CancelAtPeriodEnd.Should().BeFalse();
+        row.Status.Should().Be(SubscriptionStatus.Active);
+        ChurnRows().Should().Be(0);
     }
 
     [Fact]

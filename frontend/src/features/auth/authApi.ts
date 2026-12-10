@@ -95,6 +95,9 @@ export interface ClientNotificationPreferenceItem {
 
 export interface ClientNotificationPreferencesResponse {
   preferences: ClientNotificationPreferenceItem[];
+  /** OPT3: the studio's news and offers switch (the same opt-out the email link sets). Null when the caller has no
+   *  client record at this studio (an owner or artist who is also a member). */
+  campaignEmails?: boolean | null;
 }
 
 export interface MyStudioJoinInviteResponse {
@@ -197,12 +200,12 @@ export const authApi = createApi({
     }),
     updateClientStudioNotificationPreferences: builder.mutation<
       void,
-      { studioId: string; preferences: ClientNotificationPreferenceItem[] }
+      { studioId: string; preferences: ClientNotificationPreferenceItem[]; campaignEmails?: boolean }
     >({
-      query: ({ studioId, preferences }) => ({
+      query: ({ studioId, preferences, campaignEmails }) => ({
         url:    `auth/my-studios/${studioId}/notification-preferences`,
         method: "PUT",
-        body:   { preferences },
+        body:   { preferences, campaignEmails },
       }),
       invalidatesTags: (_result, _err, { studioId }) => [
         { type: "ClientStudioNotificationPreferences", id: studioId },

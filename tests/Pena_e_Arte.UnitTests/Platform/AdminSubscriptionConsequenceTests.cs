@@ -21,13 +21,14 @@ public class AdminSubscriptionConsequenceTests
     [Fact]
     public async Task Quote_MonthlySubscription_RefundsNothing_AndSaysSo()
     {
-        Guid studioId = await SeedSubscription(SubscriptionStatus.Active, BillingInterval.Monthly, stripeId: "sub_m", billedCurrency: "eur");
+        Guid studioId = await SeedSubscription(SubscriptionStatus.Active, BillingInterval.Monthly, billedCurrency: "eur");
 
         AdminCancellationQuoteResponse quote = await Quote(studioId);
 
         quote.Status.Should().Be("Active");
         quote.BillingInterval.Should().Be("Monthly");
-        quote.BilledThroughStripe.Should().BeTrue();
+        quote.BilledThroughStripe.Should().BeFalse("W9: always false");
+        quote.Provider.Should().Be("None");
         quote.RefundApplies.Should().BeFalse();
         quote.FormulaRefund.Should().Be(0m);
         quote.FullRefund.Should().Be(0m);
@@ -36,26 +37,29 @@ public class AdminSubscriptionConsequenceTests
     }
 
     [Fact]
-    public async Task Quote_YearlyWithPaidInvoice_GivesTheFormulaAndTheFullFigure_InTheInvoiceCurrency()
+    public async Task Quote_YearlyRowNotBilledThroughPok_RefundsNothing_AndNamesNoInvoice()
     {
-        Guid studioId = await SeedSubscription(SubscriptionStatus.Active, BillingInterval.Yearly, stripeId: "sub_y", billedCurrency: "usd");
-        Guid invoiceId = await SeedInvoice(studioId, amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3, currency: "eur");
+        // W9: before, this was the Stripe yearly formula (553 of 790, or 790 in full). A POK yearly plan keeps the
+        // formula (PokCancelTests); a row that is not billed through POK has nothing to refund against.
+        Guid studioId = await SeedSubscription(SubscriptionStatus.Active, BillingInterval.Yearly, billedCurrency: "usd");
+        await SeedInvoice(studioId, amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3, currency: "eur");
 
         AdminCancellationQuoteResponse quote = await Quote(studioId);
 
-        quote.RefundApplies.Should().BeTrue();
-        quote.FormulaRefund.Should().Be(553m); // 790 - 3 x 79, the same figure CancelSubscriptionHandlerTests asserts
-        quote.MonthsUsed.Should().Be(3);
-        quote.FullRefund.Should().Be(790m);
-        quote.AmountPaid.Should().Be(790m);
-        quote.InvoiceId.Should().Be(invoiceId);
-        quote.Currency.Should().Be("eur"); // the invoice's, not the subscription's
+        quote.RefundApplies.Should().BeFalse();
+        quote.FormulaRefund.Should().Be(0m);
+        quote.MonthsUsed.Should().BeNull();
+        quote.FullRefund.Should().Be(0m);
+        quote.AmountPaid.Should().BeNull();
+        quote.InvoiceId.Should().BeNull();
+        quote.Currency.Should().Be("usd"); // the subscription's billed currency
+        quote.BilledThroughStripe.Should().BeFalse();
     }
 
     [Fact]
-    public async Task Quote_YearlyButNotStripeBilled_RefundsNothing()
+    public async Task Quote_YearlyCashPlan_RefundsNothing()
     {
-        Guid studioId = await SeedSubscription(SubscriptionStatus.Active, BillingInterval.Yearly, stripeId: null, billedCurrency: "eur");
+        Guid studioId = await SeedSubscription(SubscriptionStatus.Active, BillingInterval.Yearly, billedCurrency: "eur");
 
         AdminCancellationQuoteResponse quote = await Quote(studioId);
 
@@ -66,7 +70,7 @@ public class AdminSubscriptionConsequenceTests
     [Fact]
     public async Task Quote_NotCancellable_RefusesWithTheCommandsOwnMessage()
     {
-        Guid studioId = await SeedSubscription(SubscriptionStatus.Cancelled, BillingInterval.Monthly, stripeId: null, billedCurrency: null);
+        Guid studioId = await SeedSubscription(SubscriptionStatus.Cancelled, BillingInterval.Monthly, billedCurrency: null);
 
         Func<Task> act = () => Quote(studioId);
 
@@ -109,22 +113,21 @@ public class AdminSubscriptionConsequenceTests
     // ── D07: failed refunds across studios ───────────────────────────────────
 
     [Fact]
-    public async Task FailedRefunds_ListsOnlyFailed_NewestFailureFirst_WithStudioAndInvoice()
+    public async Task FailedRefunds_ListsOnlyFailed_NewestFailureFirst_WithStudio()
     {
         Guid a = await SeedStudio("Studio A");
         Guid b = await SeedStudio("Studio B");
-        SeedRefund(a, RefundStatus.Failed, 100m, "eur", updatedAt: new DateTime(2026, 11, 10, 9, 0, 0, DateTimeKind.Utc), reason: "card_expired", invoice: "in_older");
-        SeedRefund(b, RefundStatus.Failed, 250m, "usd", updatedAt: new DateTime(2026, 11, 18, 9, 0, 0, DateTimeKind.Utc), reason: null, invoice: "in_newer",
-            stripeRefundId: "re_newer");
-        SeedRefund(a, RefundStatus.Succeeded, 50m, "eur", updatedAt: null, reason: null, invoice: "in_ok");
-        SeedRefund(b, RefundStatus.Pending, 70m, "eur", updatedAt: null, reason: null, invoice: "in_wait");
+        SeedRefund(a, RefundStatus.Failed, 100m, "eur", updatedAt: new DateTime(2026, 11, 10, 9, 0, 0, DateTimeKind.Utc), reason: "card_expired");
+        SeedRefund(b, RefundStatus.Failed, 250m, "usd", updatedAt: new DateTime(2026, 11, 18, 9, 0, 0, DateTimeKind.Utc), reason: null);
+        SeedRefund(a, RefundStatus.Succeeded, 50m, "eur", updatedAt: null, reason: null);
+        SeedRefund(b, RefundStatus.Pending, 70m, "eur", updatedAt: null, reason: null);
         await _db.SaveChangesAsync();
 
         FailedSubscriptionRefundsResponse result = await new GetFailedSubscriptionRefundsHandler(_db)
             .Handle(new GetFailedSubscriptionRefundsQuery(), default);
 
         result.TotalCount.Should().Be(2);
-        result.Items.Select(i => i.InvoiceReference).Should().Equal("in_newer", "in_older");
+        result.Items.Select(i => i.Amount).Should().Equal(250m, 100m);
         FailedSubscriptionRefundResponse newest = result.Items[0];
         newest.StudioId.Should().Be(b);
         newest.StudioName.Should().Be("Studio B");
@@ -132,8 +135,9 @@ public class AdminSubscriptionConsequenceTests
         newest.Currency.Should().Be("usd");
         newest.FailedAt.Should().Be(new DateTime(2026, 11, 18, 9, 0, 0, DateTimeKind.Utc));
         result.Items[1].FailureReason.Should().Be("card_expired");
-        newest.ReachedStripe.Should().BeTrue();          // Stripe accepted it, then reported it failed
-        result.Items[1].ReachedStripe.Should().BeFalse(); // the request itself failed
+        // HLP2 (RUN6): the response carries no Stripe invoice reference or reached-Stripe flag any more.
+        typeof(FailedSubscriptionRefundResponse).GetProperties().Select(p => p.Name)
+            .Should().NotContain(new[] { "InvoiceReference", "ReachedStripe" });
     }
 
     [Fact]
@@ -153,7 +157,7 @@ public class AdminSubscriptionConsequenceTests
         int count = GetFailedSubscriptionRefundsQuery.Limit + 3;
         for (int i = 0; i < count; i++)
             SeedRefund(studioId, RefundStatus.Failed, 10m, "eur",
-                updatedAt: new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddHours(i), reason: "x", invoice: $"in_{i}");
+                updatedAt: new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddHours(i), reason: $"r_{i}");
         await _db.SaveChangesAsync();
 
         FailedSubscriptionRefundsResponse result = await new GetFailedSubscriptionRefundsHandler(_db)
@@ -161,16 +165,16 @@ public class AdminSubscriptionConsequenceTests
 
         result.Items.Should().HaveCount(GetFailedSubscriptionRefundsQuery.Limit);
         result.TotalCount.Should().Be(count);
-        result.Items[0].InvoiceReference.Should().Be($"in_{count - 1}");
+        result.Items[0].FailureReason.Should().Be($"r_{count - 1}");
     }
 
     [Fact]
-    public async Task StudioSummary_RecentRefunds_CarryTheirOwnCurrencyAndInvoice()
+    public async Task StudioSummary_RecentRefunds_CarryTheirOwnCurrency_AndNoStripeFields()
     {
         // Evidence §0.3: the page rendered a hardcoded euro because the response had no currency to render.
         Guid studioId = await SeedStudio("Currency Studio");
         SeedRefund(studioId, RefundStatus.Failed, 99m, "usd", updatedAt: new DateTime(2026, 11, 12, 8, 0, 0, DateTimeKind.Utc),
-            reason: "insufficient_funds", invoice: "in_usd");
+            reason: "insufficient_funds");
         await _db.SaveChangesAsync();
 
         AdminStudioSummaryResponse summary = await new GetAdminStudioSummaryHandler(_db, Substitute.For<IIdentityService>())
@@ -178,10 +182,10 @@ public class AdminSubscriptionConsequenceTests
 
         RecentRefundResponse refund = summary.RecentRefunds.Should().ContainSingle().Subject;
         refund.Currency.Should().Be("usd");
-        refund.InvoiceReference.Should().Be("in_usd");
         refund.FailureReason.Should().Be("insufficient_funds");
         refund.UpdatedAt.Should().Be(new DateTime(2026, 11, 12, 8, 0, 0, DateTimeKind.Utc));
-        refund.ReachedStripe.Should().BeFalse();
+        typeof(RecentRefundResponse).GetProperties().Select(p => p.Name)
+            .Should().NotContain(new[] { "InvoiceReference", "ReachedStripe" }, "HLP2 (RUN6) removed them");
     }
 
     // ── seeding ──────────────────────────────────────────────────────────────
@@ -198,7 +202,7 @@ public class AdminSubscriptionConsequenceTests
     }
 
     private async Task<Guid> SeedSubscription(
-        SubscriptionStatus status, BillingInterval interval, string? stripeId, string? billedCurrency)
+        SubscriptionStatus status, BillingInterval interval, string? billedCurrency)
     {
         Guid studioId = await SeedStudio($"Sub {Guid.NewGuid():N}"[..12]);
         _db.Subscriptions.Add(new Subscription
@@ -207,7 +211,6 @@ public class AdminSubscriptionConsequenceTests
             Status = status,
             BillingInterval = interval,
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
-            StripeSubscriptionId = stripeId,
             BilledCurrency = billedCurrency,
         });
         await _db.SaveChangesAsync();
@@ -223,13 +226,12 @@ public class AdminSubscriptionConsequenceTests
         {
             SubscriptionId = sub.Id,
             StudioId = studioId,
-            StripeInvoiceId = $"in_{Guid.NewGuid():N}",
+            PokChargeId = $"charge-{Guid.NewGuid():N}",
             AmountPaid = amountPaid,
             Currency = currency,
             PaidAt = DateTime.UtcNow.AddMonths(-(monthsAgo - 1)).AddDays(-15),
             PeriodStart = DateTime.UtcNow.AddMonths(-(monthsAgo - 1)).AddDays(-15),
             MonthlyReferencePrice = monthlyRef,
-            StripePaymentIntentId = $"pi_{Guid.NewGuid():N}",
         };
         _db.SubscriptionInvoicePayments.Add(invoice);
         await _db.SaveChangesAsync();
@@ -238,15 +240,12 @@ public class AdminSubscriptionConsequenceTests
     }
 
     private void SeedRefund(
-        Guid studioId, RefundStatus status, decimal amount, string currency, DateTime? updatedAt, string? reason, string invoice,
-        string? stripeRefundId = null) =>
+        Guid studioId, RefundStatus status, decimal amount, string currency, DateTime? updatedAt, string? reason) =>
         _db.SubscriptionRefunds.Add(new SubscriptionRefund
         {
             SubscriptionId = Guid.NewGuid(),
             StudioId = studioId,
             SubscriptionInvoicePaymentId = Guid.NewGuid(),
-            StripeInvoiceId = invoice,
-            StripeRefundId = stripeRefundId,
             Amount = amount,
             Currency = currency,
             Status = status,

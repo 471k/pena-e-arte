@@ -163,8 +163,8 @@ export function SignedInDevicesPage() {
         {outcome?.kind === "failed" && <p role="alert" className="text-sm text-destructive-text">{outcome.message}</p>}
 
         <p className="text-xs text-muted-foreground">
-          A device you sign out can keep working for up to 15 minutes, then it has to sign in again. Changing your
-          password signs out every other device; resetting a forgotten password signs out all of them.
+          Signing out ends that device&apos;s access at once. Changing your password signs out every other device;
+          resetting a forgotten password signs out all of them.
         </p>
       </main>
 

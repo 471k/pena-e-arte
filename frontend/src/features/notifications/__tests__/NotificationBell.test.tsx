@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
-import notificationsReducer, { setUnreadCount } from "@/features/notifications/notificationsSlice";
+import notificationsReducer from "@/features/notifications/notificationsSlice";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import type { NotificationLogResponse } from "@/features/notifications/notification.types";
@@ -29,9 +29,19 @@ const LOGS: NotificationLogResponse[] = Array.from({ length: 7 }, (_, i) => ({
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
+const UNREAD_URL = "http://localhost/api/v1/notifications/unread-count";
+const SEEN_URL   = "http://localhost/api/v1/notifications/seen";
+
 const server = setupServer(
   http.get("http://localhost/api/v1/notifications", () => HttpResponse.json(LOGS)),
+  http.get(UNREAD_URL, () => HttpResponse.json({ count: 0 })),
+  http.post(SEEN_URL, () => new HttpResponse(null, { status: 204 })),
 );
+
+/** The server's unread count for this test (RT3: the badge shows the server's number). */
+function serverUnreadCount(count: number) {
+  server.use(http.get(UNREAD_URL, () => HttpResponse.json({ count })));
+}
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
@@ -39,7 +49,7 @@ afterAll(() => server.close());
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function makeStore() {
+function makeStore(impersonation: unknown = null) {
   return configureStore({
     reducer: {
       auth:                            authReducer,
@@ -49,7 +59,7 @@ function makeStore() {
     middleware: (gd) => gd().concat(notificationsApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u1", email: "owner@test.com" }, token: "fake-token", tenantId: "s-001", role: "owner", pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: { id: "u1", email: "owner@test.com" }, token: "fake-token", tenantId: "s-001", role: "owner", pendingReferralCode: null, impersonation } as any,
     },
   });
 }
@@ -71,23 +81,24 @@ function renderBell(store = makeStore()) {
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("NotificationBell", () => {
-  it("does not show a badge when unreadCount is 0", () => {
+  it("does not show a badge when the server's unread count is 0", async () => {
+    let asked = false;
+    server.use(http.get(UNREAD_URL, () => { asked = true; return HttpResponse.json({ count: 0 }); }));
     renderBell();
+    await waitFor(() => expect(asked).toBe(true));
     expect(screen.queryByText(/^[0-9]+\+?$/)).not.toBeInTheDocument();
   });
 
-  it("shows the unread count badge when greater than 0", () => {
-    const store = makeStore();
-    store.dispatch(setUnreadCount(3));
-    renderBell(store);
-    expect(screen.getByText("3")).toBeInTheDocument();
+  it("shows the server's unread count as the badge", async () => {
+    serverUnreadCount(3);
+    renderBell();
+    expect(await screen.findByText("3")).toBeInTheDocument();
   });
 
-  it("caps the badge display at '9+' for large counts", () => {
-    const store = makeStore();
-    store.dispatch(setUnreadCount(42));
-    renderBell(store);
-    expect(screen.getByText("9+")).toBeInTheDocument();
+  it("caps the badge display at '9+' for large counts", async () => {
+    serverUnreadCount(42);
+    renderBell();
+    expect(await screen.findByText("9+")).toBeInTheDocument();
   });
 
   it("uses a plain accessible name when there are no unread notifications", () => {
@@ -95,13 +106,23 @@ describe("NotificationBell", () => {
     expect(screen.getByRole("button", { name: "View notifications" })).toBeInTheDocument();
   });
 
-  it("includes the unread count in the accessible name, not just the visual badge", () => {
-    const store = makeStore();
-    store.dispatch(setUnreadCount(4));
-    renderBell(store);
+  it("includes the unread count in the accessible name, not just the visual badge", async () => {
+    serverUnreadCount(4);
+    renderBell();
     // The visual badge text alone isn't enough — a screen reader only hears the
     // accessible name (aria-label), so the count must be embedded in it too.
-    expect(screen.getByRole("button", { name: "View notifications, 4 unread" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "View notifications, 4 unread" })).toBeInTheDocument();
+  });
+
+  it("a realtime push makes the badge read the server again (it does not count pushes)", async () => {
+    serverUnreadCount(1);
+    const store = renderBell();
+    expect(await screen.findByText("1")).toBeInTheDocument();
+
+    serverUnreadCount(2);
+    store.dispatch(notificationsApi.util.invalidateTags(["NotificationUnreadCount"]));
+
+    expect(await screen.findByText("2")).toBeInTheDocument();
   });
 
   it("accessible name is distinct from a page's own literal 'Notifications' link", () => {
@@ -158,16 +179,34 @@ describe("NotificationBell", () => {
     expect(await screen.findAllByText(/^Body \d$/)).toHaveLength(5);
   });
 
-  it("opening the panel clears the unread count", async () => {
-    const user  = userEvent.setup();
-    const store = makeStore();
-    store.dispatch(setUnreadCount(4));
-    renderBell(store);
+  it("opening the panel tells the server the notifications were seen and clears the badge", async () => {
+    let seen = 0;
+    serverUnreadCount(4);
+    server.use(http.post(SEEN_URL, () => {
+      seen += 1;
+      serverUnreadCount(0);
+      return new HttpResponse(null, { status: 204 });
+    }));
+    const user = userEvent.setup();
+    renderBell();
 
-    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(await screen.findByText("4")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /notifications/i }));
 
-    expect(store.getState().notifications.unreadCount).toBe(0);
+    await waitFor(() => expect(seen).toBe(1));
+    await waitFor(() => expect(screen.queryByText("4")).not.toBeInTheDocument());
+  });
+
+  it("does not mark the notifications seen while support staff impersonate the studio", async () => {
+    let seen = 0;
+    server.use(http.post(SEEN_URL, () => { seen += 1; return new HttpResponse(null, { status: 204 }); }));
+    const user = userEvent.setup();
+    renderBell(makeStore({ studioId: "s-001", sessionId: "imp-1" }));
+
+    await user.click(screen.getByRole("button", { name: /notifications/i }));
+    await screen.findByText("View all");
+
+    expect(seen).toBe(0);
   });
 
   it("clicking the bell again closes the panel", async () => {

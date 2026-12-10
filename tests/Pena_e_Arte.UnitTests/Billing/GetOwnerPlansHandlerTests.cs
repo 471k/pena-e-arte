@@ -15,6 +15,7 @@ namespace Pena_e_Arte.UnitTests.Billing;
 // W7 (2 Dec 2026): the owner's plan catalogue. No platform-wide subscriber count, no Stripe price ids, no retired
 // plans; IsPurchasable answers what the subscribe page used to read the Stripe id for. The JSON-level check (the
 // keys are absent on the wire) is PlanCatalogueEndpointTests.
+// W9 (9 Dec 2026): only an active free price is purchasable from its own row; a paid tier is bought at its POK price.
 public class GetOwnerPlansHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
@@ -45,6 +46,20 @@ public class GetOwnerPlansHandlerTests
     }
 
     [Fact]
+    public async Task TheCampaignEmailAllowance_IsListed()
+    {
+        Plan plan = new() { Id = Guid.NewGuid(), Name = "Studio", YearlyDiscountPercent = 0, MaxCampaignEmailsPerMonth = 1000 };
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+        _db.Plans.Add(plan);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<OwnerPlanResponse> result = await CreateSut().Handle(new GetOwnerPlansQuery(), default);
+
+        result.Single().MaxCampaignEmailsPerMonth.Should().Be(1000);
+    }
+
+    [Fact]
     public async Task ARetiredPlan_IsNotListed()
     {
         Plan retired = new() { Id = Guid.NewGuid(), Name = "Retired", YearlyDiscountPercent = 0 };
@@ -61,22 +76,20 @@ public class GetOwnerPlansHandlerTests
     }
 
     [Theory]
-    [InlineData(0, null, true, true)]                    // free: purchasable without a Stripe price
-    [InlineData(49, "price_test_linked", true, true)]    // paid and linked
-    [InlineData(49, null, true, false)]                  // paid, not linked: checkout would refuse it
-    [InlineData(49, "price_test_linked", false, false)]  // linked but switched off
-    [InlineData(0, null, false, false)]                  // free but switched off
-    public async Task IsPurchasable_IsActiveAndEitherFreeOrLinked(
-        int price, string? stripePriceId, bool isActive, bool expected)
+    [InlineData(0, true, true)]     // free: activated from this row
+    [InlineData(49, true, false)]   // paid: never from this row
+    [InlineData(49, false, false)]  // paid and switched off
+    [InlineData(0, false, false)]   // free but switched off
+    public async Task IsPurchasable_IsActiveAndFree(
+        int price, bool isActive, bool expected)
     {
         Plan plan = new() { Id = Guid.NewGuid(), Name = "Plan", YearlyDiscountPercent = 0 };
         // An active Monthly price keeps the plan listed, so the Yearly price under test can be inactive.
-        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 10m, StripePriceId = "price_test_keep" });
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 10m });
         plan.Prices.Add(new PlanPrice
         {
             Interval = BillingInterval.Yearly,
             Price = price,
-            StripePriceId = stripePriceId,
             IsActive = isActive,
         });
         _db.Plans.Add(plan);

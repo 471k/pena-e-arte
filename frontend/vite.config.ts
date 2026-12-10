@@ -2,9 +2,13 @@ import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { appVersionPlugin } from "./scripts/app-version-plugin.ts";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // appVersionPlugin: bakes the build's commit id and build id (a hash of the built files, REL2) into the bundle
+  // and writes the same two to /version.json, so an open tab can tell that a newer version is live (REL1). "" and
+  // no file without APP_COMMIT_SHA.
+  plugins: [react(), tailwindcss(), appVersionPlugin(process.env.APP_COMMIT_SHA)],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

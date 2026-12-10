@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MediatR;
 using NSubstitute;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Studios.Commands;
 using Pena_e_Arte.Application.Studios.Validators;
 using Pena_e_Arte.Contracts.Requests;
@@ -19,8 +20,12 @@ public class RegisterStudioHandlerTests
     private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
     private readonly ISender _sender = Substitute.For<ISender>();
 
+    // The handler reads its clock from TimeProvider, so trial and grace dates are exact here.
+    private static readonly DateTimeOffset Now = new(2026, 12, 8, 10, 30, 0, TimeSpan.Zero);
+
     private RegisterStudioHandler CreateSut() =>
-        new(_db, _jobs, _sender, Microsoft.Extensions.Logging.Abstractions.NullLogger<RegisterStudioHandler>.Instance);
+        new(_db, _jobs, _sender, new FixedTimeProvider(Now),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<RegisterStudioHandler>.Instance);
 
     [Fact]
     public async Task Handle_NewSlug_ReturnsStudioResponse()
@@ -89,7 +94,11 @@ public class RegisterStudioHandlerTests
     {
         StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
 
-        result.TrialExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddDays(14), TimeSpan.FromSeconds(5));
+        DateTime trialEnd = new(2026, 12, 22, 10, 30, 0, DateTimeKind.Utc);
+        result.TrialExpiresAt.Should().Be(trialEnd);
+        _db.Studios.Single().TrialExpiresAt.Should().Be(trialEnd);
+        _db.Subscriptions.Single().TrialExpiresAt.Should().Be(trialEnd);
+        _db.Subscriptions.Single().CurrentPeriodEnd.Should().Be(trialEnd);
     }
 
     [Fact]
@@ -98,7 +107,159 @@ public class RegisterStudioHandlerTests
         await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
 
         Domain.Entities.Subscription sub = _db.Subscriptions.Single();
-        sub.GracePeriodEnd.Should().BeCloseTo(DateTime.UtcNow.AddDays(21), TimeSpan.FromSeconds(5));
+        sub.GracePeriodEnd.Should().Be(new DateTime(2026, 12, 29, 10, 30, 0, DateTimeKind.Utc));
+    }
+
+    // -- REF1 (D13): +30 trial days with a valid referral code --
+
+    [Fact]
+    public async Task Handle_ValidReferralCode_TrialIs44DaysAndGraceStartsAfterIt()
+    {
+        ReferralCode code = await SeedReferralCode();
+
+        StudioResponse result = await CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+
+        // 8 Dec 2026 + 44 days = 21 Jan 2027; the grace period ends 7 days after that.
+        DateTime trialEnd = new(2027, 1, 21, 10, 30, 0, DateTimeKind.Utc);
+        DateTime graceEnd = new(2027, 1, 28, 10, 30, 0, DateTimeKind.Utc);
+        result.TrialExpiresAt.Should().Be(trialEnd);
+        Studio studio = _db.Studios.Single(s => s.Id == result.Id);
+        studio.TrialExpiresAt.Should().Be(trialEnd);
+        studio.PendingReferralCodeId.Should().Be(code.Id);
+        Domain.Entities.Subscription sub = _db.Subscriptions.Single();
+        sub.Status.Should().Be(SubscriptionStatus.Trialing);
+        sub.TrialExpiresAt.Should().Be(trialEnd);
+        sub.CurrentPeriodEnd.Should().Be(trialEnd);
+        sub.GracePeriodEnd.Should().Be(graceEnd);
+    }
+
+    [Fact]
+    public async Task Handle_ValidReferralCode_SchedulesTheTrialJobsForTheLongerTrial()
+    {
+        ReferralCode code = await SeedReferralCode();
+
+        StudioResponse result = await CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+
+        DateTimeOffset trialEnd = new(2027, 1, 21, 10, 30, 0, TimeSpan.Zero);
+        _jobs.Received(1).ScheduleTrialExpiryWarning(result.Id, trialEnd.AddHours(-48));
+        _jobs.Received(1).ScheduleTrialExpiry(result.Id, trialEnd);
+        _jobs.Received(1).ScheduleGracePeriodEnd(result.Id, trialEnd.AddDays(7));
+    }
+
+    [Fact]
+    public async Task Handle_NoReferralCode_SchedulesTheTrialJobsForTheStandardTrial()
+    {
+        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+
+        DateTimeOffset trialEnd = new(2026, 12, 22, 10, 30, 0, TimeSpan.Zero);
+        _jobs.Received(1).ScheduleTrialExpiryWarning(result.Id, trialEnd.AddHours(-48));
+        _jobs.Received(1).ScheduleTrialExpiry(result.Id, trialEnd);
+        _jobs.Received(1).ScheduleGracePeriodEnd(result.Id, trialEnd.AddDays(7));
+        _db.Studios.Single().PendingReferralCodeId.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Handle_BlankReferralCode_IsTheStandardTrial(string blank)
+    {
+        StudioResponse result = await CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { ReferralCode = blank }), default);
+
+        result.TrialExpiresAt.Should().Be(new DateTime(2026, 12, 22, 10, 30, 0, DateTimeKind.Utc));
+        _db.Subscriptions.Single().GracePeriodEnd.Should().Be(new DateTime(2026, 12, 29, 10, 30, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task Handle_UnknownReferralCode_IsRefusedAndNothingIsCreated()
+    {
+        Func<Task> act = () => CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { ReferralCode = "NOSUCHCODE" }), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>()
+            .WithMessage("Referral code is invalid or no longer active.");
+        _db.Studios.Should().BeEmpty();
+        _db.Subscriptions.Should().BeEmpty();
+        _jobs.DidNotReceiveWithAnyArgs().ScheduleTrialExpiry(default, default);
+    }
+
+    [Fact]
+    public async Task Handle_DeactivatedReferralCode_IsRefusedAndNothingIsCreated()
+    {
+        ReferralCode code = await SeedReferralCode(isActive: false);
+
+        Func<Task> act = () => CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>()
+            .WithMessage("Referral code is invalid or no longer active.");
+        _db.Studios.Should().ContainSingle("only the referring studio seeded by the test exists");
+        _db.Subscriptions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_ExpiredReferralCode_IsRefusedAndNothingIsCreated()
+    {
+        ReferralCode code = await SeedReferralCode(expiresAt: Now.UtcDateTime.AddSeconds(-1));
+
+        Func<Task> act = () => CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("Referral code has expired.");
+        _db.Studios.Should().ContainSingle("only the referring studio seeded by the test exists");
+        _db.Subscriptions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_ReferralCodeExpiringThisInstant_IsStillValidAndGetsTheLongerTrial()
+    {
+        // What makes a code valid is unchanged: it is expired only once its ExpiresAt is before now.
+        ReferralCode code = await SeedReferralCode(expiresAt: Now.UtcDateTime);
+
+        StudioResponse result = await CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+
+        result.TrialExpiresAt.Should().Be(new DateTime(2027, 1, 21, 10, 30, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public void TrialPolicy_ReferralBonus_Is30DaysOnTopOfThe14()
+    {
+        TrialPolicy.Days.Should().Be(14);
+        TrialPolicy.ReferralBonusDays.Should().Be(30);
+        TrialPolicy.DaysFor(referralCodeApplied: false).Should().Be(14);
+        TrialPolicy.DaysFor(referralCodeApplied: true).Should().Be(44);
+
+        DateTime now = new(2026, 12, 8, 10, 30, 0, DateTimeKind.Utc);
+        TrialPolicy.StartingAt(now, referralCodeApplied: false)
+            .Should().Be(new TrialPeriod(now.AddDays(14), now.AddDays(21)));
+        TrialPolicy.StartingAt(now, referralCodeApplied: true)
+            .Should().Be(new TrialPeriod(now.AddDays(44), now.AddDays(51)));
+    }
+
+    private async Task<ReferralCode> SeedReferralCode(bool isActive = true, DateTime? expiresAt = null)
+    {
+        Studio referrer = new()
+        {
+            Name = "Referring Studio",
+            Slug = "referring-studio",
+            City = "Tirana",
+            OwnerEmail = "referrer@studio.test",
+            IsActive = true,
+        };
+        ReferralCode code = new()
+        {
+            StudioId = referrer.Id,
+            Code = "REF12345",
+            IsActive = isActive,
+            ExpiresAt = expiresAt,
+        };
+        _db.Studios.Add(referrer);
+        _db.ReferralCodes.Add(code);
+        await _db.SaveChangesAsync();
+        return code;
     }
 
     [Fact]

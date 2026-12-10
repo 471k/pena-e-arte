@@ -56,7 +56,11 @@ public static class AuthenticationExtensions
                         if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
                             ctx.Token = accessToken;
                         return Task.CompletedTask;
-                    }
+                    },
+                    // SESS2: a signed-out device's still-unexpired token is refused on every request (one Redis read;
+                    // Redis down = allowed, see SessionRevocationCheck and the Decisions Log).
+                    OnTokenValidated = SessionRevocationCheck.OnTokenValidatedAsync,
+                    OnChallenge = SessionRevocationCheck.OnChallengeAsync,
                 };
             })
             // Additional scheme, never the default — only endpoints that explicitly opt in
@@ -66,4 +70,13 @@ public static class AuthenticationExtensions
 
         return services;
     }
+
+    /// <summary>
+    /// <c>UseAuthentication</c> (the default JWT scheme, unchanged) followed by
+    /// <see cref="ExternalApiAuthenticationMiddleware"/>, which sets the API key as the identity on the external API's
+    /// endpoints. Must come before <c>UseRateLimiter</c> and <c>TenantMiddleware</c>, which read
+    /// <see cref="HttpContext.User"/> (EXT1, 9 Dec 2026).
+    /// </summary>
+    public static IApplicationBuilder UseApiAuthentication(this IApplicationBuilder app) =>
+        app.UseAuthentication().UseMiddleware<ExternalApiAuthenticationMiddleware>();
 }

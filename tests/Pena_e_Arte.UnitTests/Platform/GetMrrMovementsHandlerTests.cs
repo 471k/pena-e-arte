@@ -107,4 +107,25 @@ public class GetMrrMovementsHandlerTests
         month.Reactivation.Should().Be(30m);
         month.Net.Should().Be(88m - 49m + 30m);
     }
+
+    [Fact]
+    public async Task Handle_LekSubscriptionsZeroAmountRows_ChangeNoEuroMovement()
+    {
+        // B9: movements stay euro-only. What a lek subscription leaves in the ledger today is a row with 0 before and
+        // 0 after (its churn or upgrade, recorded for the counts); the euro totals must read the same with them.
+        DateTime at = MonthStart(1).AddDays(5);
+        Add(Guid.NewGuid(), RevenueEventType.New, at, 0m, 59m);
+        Add(Guid.NewGuid(), RevenueEventType.Churn, at, 49m, 0m);
+        await _db.SaveChangesAsync();
+        MrrMovementsDataPointResponse before = (await CreateSut().Handle(new GetMrrMovementsQuery(2), default))[0];
+
+        Guid lekSubscription = Guid.NewGuid();
+        Add(lekSubscription, RevenueEventType.Expansion, at.AddDays(1), 0m, 0m);
+        Add(lekSubscription, RevenueEventType.Churn, at.AddDays(2), 0m, 0m);
+        await _db.SaveChangesAsync();
+        MrrMovementsDataPointResponse after = (await CreateSut().Handle(new GetMrrMovementsQuery(2), default))[0];
+
+        before.Should().Be(new MrrMovementsDataPointResponse(MonthStart(1).ToString("yyyy-MM"), 59m, 0m, 0m, 0m, -49m, 10m));
+        after.Should().Be(before);
+    }
 }

@@ -1,9 +1,9 @@
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Infrastructure.Persistence.Seed;
-using Pena_e_Arte.UnitTests.ConsentForms;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Infrastructure;
@@ -58,14 +58,15 @@ public class DataSeederPlanReconciliationTests
 
     // W2 (D3/D34): every limit and flag of the four tiers, and their EUR list prices in PlanPrice.
     [Theory]
-    // tier, name, branding, api, campaigns, artists, appointments, SMS a month (W3, D7), storage GB
-    [InlineData("free", "Free", false, false, false, 1, 20, 0, 1)]
-    [InlineData("solo", "Solo", true, false, false, 1, null, 50, 10)]
-    [InlineData("studio", "Studio", true, false, true, 5, null, 120, 50)]
-    [InlineData("studioPlus", "Studio Plus", true, true, true, null, null, 250, 100)]
+    // tier, name, branding, api, campaigns, artists, appointments, SMS a month (W3, D7), storage GB,
+    // campaign emails a month (CMP1, provisional)
+    [InlineData("free", "Free", false, false, false, 1, 20, 0, 1, 0)]
+    [InlineData("solo", "Solo", true, false, false, 1, null, 50, 10, 0)]
+    [InlineData("studio", "Studio", true, false, true, 5, null, 120, 50, 1000)]
+    [InlineData("studioPlus", "Studio Plus", true, true, true, null, null, 250, 100, 3000)]
     public async Task ReconcileCoreTiersAsync_EmptyDatabase_SetsW2LimitsAndFlags(
         string tier, string name, bool branding, bool api, bool campaigns,
-        int? artists, int? appointments, int sms, int storage)
+        int? artists, int? appointments, int sms, int storage, int campaignEmails)
     {
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
@@ -78,6 +79,7 @@ public class DataSeederPlanReconciliationTests
         plan.MaxArtists.Should().Be(artists);
         plan.MaxAppointmentsPerMonth.Should().Be(appointments);
         plan.MaxSmsPerMonth.Should().Be(sms);
+        plan.MaxCampaignEmailsPerMonth.Should().Be(campaignEmails);
         plan.MaxNotificationsPerMonth.Should().BeNull(); // W3: retired, not enforced
         plan.MaxStorageGb.Should().Be(storage);
         plan.MaxLocations.Should().BeNull();
@@ -187,42 +189,24 @@ public class DataSeederPlanReconciliationTests
             .Price.Should().Be(22m);
     }
 
+    // W9-COL: the Stripe-linked "keep the stored price" branch is gone with the column, so a drifted yearly row is
+    // corrected like a monthly one (replaces the two StripePriceId tests and the linked-drift warning test).
     [Fact]
-    public async Task ReconcileCoreTiersAsync_ExistingPlanPrice_DoesNotOverwriteStripePriceId()
-    {
-        _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
-        _db.PlanPrices.Add(new PlanPrice
-        {
-            PlanId = DataSeeder.SoloPlanId,
-            Interval = BillingInterval.Monthly,
-            Price = 29m,
-            StripePriceId = "price_real_stripe_id",
-        });
-        await _db.SaveChangesAsync();
-
-        await DataSeeder.ReconcileCoreTiersAsync(_db);
-
-        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Monthly)
-            .StripePriceId.Should().Be("price_real_stripe_id");
-    }
-
-    [Fact]
-    public async Task ReconcileCoreTiersAsync_ExistingYearlyPlanPrice_DoesNotOverwriteStripePriceId()
+    public async Task ReconcileCoreTiersAsync_ExistingYearlyPlanPriceDrift_CorrectsPrice()
     {
         _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
         _db.PlanPrices.Add(new PlanPrice
         {
             PlanId = DataSeeder.SoloPlanId,
             Interval = BillingInterval.Yearly,
-            Price = 290m,
-            StripePriceId = "price_real_yearly_stripe_id",
+            Price = 290m, // the pre-W2 price
         });
         await _db.SaveChangesAsync();
 
         await DataSeeder.ReconcileCoreTiersAsync(_db);
 
         _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Yearly)
-            .StripePriceId.Should().Be("price_real_yearly_stripe_id");
+            .Price.Should().Be(220m);
     }
 
     [Fact]
@@ -278,29 +262,85 @@ public class DataSeederPlanReconciliationTests
         _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.ProPlanId).IsActive.Should().BeFalse();
     }
 
+    // CMP3 (RUN7, Phi 10 Dec 2026, form Q1 "Off"): production Pro had campaigns on with a NULL cap. The reconcile
+    // switches a retired tier's campaigns off with a cap of 0 and leaves the rest of the row alone.
     [Fact]
-    public async Task ReconcileCoreTiersAsync_LinkedPriceDrift_DoesNotOverwrite_LogsWarning()
+    public async Task ReconcileCoreTiersAsync_RetiredProWithCampaignsOnAndNullCap_TurnsCampaignsOffWithZeroCap()
     {
-        // Solo Monthly's code price is 22m (W2) — seed a linked row stored at a different
-        // price (G4): the reconciler must not silently move revenue reporting out from
-        // under a price Stripe is actually charging. Production's pre-W2 29m is that case (F1).
-        _db.Plans.Add(new Plan { Id = DataSeeder.SoloPlanId, Name = "Starter" });
-        _db.PlanPrices.Add(new PlanPrice
+        _db.Plans.Add(new Plan
         {
-            PlanId = DataSeeder.SoloPlanId,
-            Interval = BillingInterval.Monthly,
-            Price = 29m,
-            StripePriceId = "price_real_stripe_id",
+            Id = DataSeeder.ProPlanId,
+            Name = "Pro",
+            YearlyDiscountPercent = 17,
+            AllowMarketingCampaigns = true,
+            MaxCampaignEmailsPerMonth = null,
+            MaxArtists = 15,
+            MaxSmsPerMonth = 500,
+            AllowApiAccess = true,
         });
         await _db.SaveChangesAsync();
 
-        CapturingLogger<DataSeederPlanReconciliationTests> logger = new();
-        await DataSeeder.ReconcileCoreTiersAsync(_db, logger);
+        await DataSeeder.ReconcileCoreTiersAsync(_db);
 
-        _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.SoloPlanId && pp.Interval == BillingInterval.Monthly)
-            .Price.Should().Be(29m); // unchanged, not corrected to code's 22m
-        logger.Entries.Should().Contain(e =>
-            e.Level == LogLevel.Warning && e.Message.Contains("linked to a Stripe price"));
+        Plan pro = _db.Plans.Single(p => p.Id == DataSeeder.ProPlanId);
+        pro.AllowMarketingCampaigns.Should().BeFalse();
+        pro.MaxCampaignEmailsPerMonth.Should().Be(0);
+        // Only the campaign fields change.
+        pro.Name.Should().Be("Pro");
+        pro.MaxArtists.Should().Be(15);
+        pro.MaxSmsPerMonth.Should().Be(500);
+        pro.AllowApiAccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReconcileCoreTiersAsync_RetiredProCampaignsOff_SecondRunChangesNothing()
+    {
+        _db.Plans.Add(new Plan
+        {
+            Id = DataSeeder.ProPlanId,
+            Name = "Pro",
+            AllowMarketingCampaigns = true,
+            MaxCampaignEmailsPerMonth = null,
+        });
+        _db.PlanPrices.Add(new PlanPrice { PlanId = DataSeeder.ProPlanId, Interval = BillingInterval.Monthly, Price = 99m, IsActive = true });
+        await _db.SaveChangesAsync();
+        await DataSeeder.ReconcileCoreTiersAsync(_db);
+
+        List<string> pendingAtSecondSave = [];
+        void Capture(object? sender, SavingChangesEventArgs e) =>
+            pendingAtSecondSave.AddRange(_db.ChangeTracker.Entries()
+                .Where(entry => entry.State != EntityState.Unchanged)
+                .Select(entry => $"{entry.Metadata.ClrType.Name}:{entry.State}"));
+        _db.SavingChanges += Capture;
+        try
+        {
+            await DataSeeder.ReconcileCoreTiersAsync(_db);
+        }
+        finally
+        {
+            _db.SavingChanges -= Capture;
+        }
+
+        pendingAtSecondSave.Should().BeEmpty();
+        Plan pro = _db.Plans.Single(p => p.Id == DataSeeder.ProPlanId);
+        pro.AllowMarketingCampaigns.Should().BeFalse();
+        pro.MaxCampaignEmailsPerMonth.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ReconcileCoreTiersAsync_RetiringProCampaigns_LeavesStudioAndStudioPlusCampaignCaps()
+    {
+        _db.Plans.Add(new Plan { Id = DataSeeder.ProPlanId, Name = "Pro", AllowMarketingCampaigns = true, MaxCampaignEmailsPerMonth = null });
+        await _db.SaveChangesAsync();
+
+        await DataSeeder.ReconcileCoreTiersAsync(_db);
+
+        Plan studio = _db.Plans.Single(p => p.Id == DataSeeder.StudioPlanId);
+        studio.AllowMarketingCampaigns.Should().BeTrue();
+        studio.MaxCampaignEmailsPerMonth.Should().Be(1000);
+        Plan studioPlus = _db.Plans.Single(p => p.Id == DataSeeder.StudioPlusPlanId);
+        studioPlus.AllowMarketingCampaigns.Should().BeTrue();
+        studioPlus.MaxCampaignEmailsPerMonth.Should().Be(3000);
     }
 
     [Fact]

@@ -73,6 +73,31 @@ function renderAt(path: string, store = makeStore()) {
 }
 
 describe("VerifyEmailPage", () => {
+  // A11Y3 (9 Dec 2026): the page had no heading at all. Each state's title is the page's one h1.
+  it("A11Y3: the loading line is the page's one h1 while the link is checked", () => {
+    server.use(
+      http.get("http://localhost/api/v1/auth/verify-email", () => new Promise<never>(() => {})),
+    );
+    renderAt("/verify-email?userId=u1&token=abc");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Verifying your email");
+  });
+
+  it("A11Y3: the success title is the page's one h1", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/auth/verify-email", () => new HttpResponse(null, { status: 204 })),
+    );
+    renderAt("/verify-email?userId=u1&token=abc");
+    expect(await screen.findByRole("heading", { level: 1, name: "Email confirmed!" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("A11Y3: the failure title is the page's one h1", () => {
+    renderAt("/verify-email");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Verification failed");
+  });
+
   it("shows success when the backend confirms the token", async () => {
     server.use(
       http.get("http://localhost/api/v1/auth/verify-email", () => new HttpResponse(null, { status: 204 })),

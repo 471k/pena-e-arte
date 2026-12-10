@@ -113,14 +113,15 @@ public class PokOwnerActionsTests
     }
 
     [Fact]
-    public async Task In_Stripe_mode_retry_does_not_exist()
+    public async Task In_None_mode_retry_is_refused_and_POK_is_never_called()
     {
         PastDue();
         AsOwner();
 
-        Func<Task> act = () => Retry(BillingProvider.Stripe).Handle(new RetryPokPaymentCommand(), default);
+        Func<Task> act = () => Retry(BillingProvider.None).Handle(new RetryPokPaymentCommand(), default);
 
-        await act.Should().ThrowAsync<NotFoundException>();
+        await act.Should().ThrowAsync<PaidPlansUnavailableException>();
+        await _bed.Pok.DidNotReceiveWithAnyArgs().RetryChargeAsync(default!, default!, default);
     }
 
     [Theory]
@@ -160,14 +161,15 @@ public class PokOwnerActionsTests
     }
 
     [Fact]
-    public async Task In_Stripe_mode_update_card_does_not_exist()
+    public async Task In_None_mode_update_card_is_refused_and_POK_is_never_called()
     {
         _bed.SeedBilled();
         AsOwner();
 
-        Func<Task> act = () => Card(BillingProvider.Stripe).Handle(new StartPokCardUpdateCommand(), default);
+        Func<Task> act = () => Card(BillingProvider.None).Handle(new StartPokCardUpdateCommand(), default);
 
-        await act.Should().ThrowAsync<NotFoundException>();
+        await act.Should().ThrowAsync<PaidPlansUnavailableException>();
+        await _bed.Pok.DidNotReceiveWithAnyArgs().StartCardUpdateAsync(default!, default!, default, default);
     }
 
     // ---- the subscription read -----------------------------------------------------------------------------------------
@@ -256,10 +258,10 @@ public class PokOwnerActionsTests
     }
 
     [Fact]
-    public async Task A_studio_that_once_paid_by_Stripe_and_is_now_billed_on_POK_reads_as_POK()
+    public async Task A_past_due_studio_billed_on_POK_reads_as_POK()
     {
-        // Rulings §2: nothing clears StripeSubscriptionId when a Stripe subscription ends.
-        _bed.SeedBilled(s => { s.Status = SubscriptionStatus.PastDue; s.PastDueSince = UtcNow.AddDays(-1); s.StripeSubscriptionId = "sub_stripe_ended"; });
+        // W9-COL: was "once paid by Stripe"; the stored Stripe subscription id is out of the model.
+        _bed.SeedBilled(s => { s.Status = SubscriptionStatus.PastDue; s.PastDueSince = UtcNow.AddDays(-1); });
         AsOwner();
 
         SubscriptionResponse response = await Read();
@@ -268,11 +270,9 @@ public class PokOwnerActionsTests
     }
 
     [Theory]
-    [InlineData(null, 22, "Pok")]
-    [InlineData("sub_stripe_ended", 22, "Pok")]     // old Stripe id, billed on the POK plan row
-    [InlineData("sub_stripe_live", 25, "Stripe")]   // Stripe bills another price; a POK checkout is only pending
-    [InlineData(null, 25, "Cash")]
-    public void BilledBy_asks_POK_first(string? stripeId, int billedAmount, string expected)
+    [InlineData(22, "Pok")]
+    [InlineData(25, "Cash")]  // W9: another price reads as cash (was "Stripe" with a stored Stripe id)
+    public void BilledBy_asks_POK_first_and_never_answers_Stripe(int billedAmount, string expected)
     {
         PokSubscriptionPlan plan = new()
         {
@@ -286,7 +286,6 @@ public class PokOwnerActionsTests
             Status = SubscriptionStatus.PastDue,
             PokSubscriptionId = PokId,
             PokSubscriptionPlanId = plan.Id,
-            StripeSubscriptionId = stripeId,
             PlanId = plan.PlanId,
             BillingInterval = BillingInterval.Monthly,
             BilledUnitAmount = billedAmount,

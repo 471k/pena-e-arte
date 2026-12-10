@@ -50,6 +50,24 @@ public record PokProvisionItemResponse(
     // W1 S5a: a launch-offer plan. Last, with a default, so existing callers are unchanged.
     bool IsLaunchOffer = false);
 
+/// <summary>GET /api/v1/platform/pok/plans/provision-preview (HLP, RUN6): what Provision would do now. <see cref="ToCreate"/>
+/// plans would be created on POK; <see cref="ToLink"/> already exist there and would be linked (each gets a new webhook
+/// secret). <see cref="Items"/> lists each missing catalogue plan with its action.</summary>
+public record PokProvisionPreviewResponse(
+    int ToCreate,
+    int ToLink,
+    List<PokProvisionPreviewItemResponse> Items);
+
+/// <summary><see cref="Action"/>: "create" or "link". <see cref="PokPlanIdPrefix"/>: the POK plan it would link (8
+/// characters), null for "create".</summary>
+public record PokProvisionPreviewItemResponse(
+    string Name,
+    string Currency,
+    string Interval,
+    bool IsLaunchOffer,
+    string Action,
+    string? PokPlanIdPrefix);
+
 /// <summary>The dunning policy read back from POK after setting it; <see cref="Mismatch"/> explains a difference.</summary>
 public record PokDunningResultResponse(
     bool Ok,
@@ -107,8 +125,17 @@ public record PokPlanChangeQuoteResponse(
     Guid? RefundChargeId,
     int? UnusedDays,
     int? DaysInPeriod,
-    int? MonthsUsed);
+    int? MonthsUsed,
+    // S4-auto: true when confirming this upgrade charges NewPrice to the card saved for the current plan, at once and
+    // without POK's page (the switch PokSubscriptions:SavedCardPlanChangeEnabled is on). Last, with a default, so
+    // existing callers are unchanged; false = POK's checkout page, as before.
+    bool SavedCardCharge = false);
 
 /// <summary>W1 S4c: an upgrade answers with POK's checkout page (<paramref name="ConfirmUrl"/>; nothing changes until it's
-/// paid); a downgrade answers with the subscription, now ending at the period end with the new plan pending.</summary>
-public record PokPlanChangeResponse(string Kind, string? ConfirmUrl, SubscriptionResponse? Subscription);
+/// paid); a downgrade answers with the subscription, now ending at the period end with the new plan pending.
+/// <para>S4-auto: <paramref name="SavedCard"/> is null unless the owner confirmed a saved-card charge. "charged": the
+/// saved card paid, the studio is on the new plan (<paramref name="Subscription"/>) and there is no page to go to.
+/// "failed": the saved card was not charged and nothing changed; <paramref name="ConfirmUrl"/> is POK's checkout page
+/// for the same change.</para></summary>
+public record PokPlanChangeResponse(
+    string Kind, string? ConfirmUrl, SubscriptionResponse? Subscription, string? SavedCard = null);

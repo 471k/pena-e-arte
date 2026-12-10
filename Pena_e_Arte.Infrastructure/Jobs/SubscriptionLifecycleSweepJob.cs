@@ -6,7 +6,6 @@ using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
-using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 
@@ -20,21 +19,26 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 ///
 /// Rules, in this order, on every Subscription row whatever Studio.IsActive says (access follows the
 /// subscription, so the counts are split by IsActive instead of filtered by it):
-/// 1. Trialing with TrialExpiresAt set and at or before now: to GracePeriod.
-/// 2. Then GracePeriod (including a row rule 1 just moved) with GracePeriodEnd at or before now: to Cancelled,
-///    through GracePeriodEndJob.CancelAtGraceEndAsync, so the churn row is the job's own logic.
+/// 1. Trialing with TrialExpiresAt set and at or before now: to the Free plan (W1 S3, D12, R14: no grace period,
+///    no churn: it never paid).
+/// 2. GracePeriod with GracePeriodEnd at or before now: to the Free plan, through
+///    GracePeriodEndJob.CancelAtGraceEndAsync, so the churn row is the job's own logic. No new grace period starts
+///    any more; this serves rows that were already in GracePeriod.
 /// 3. Trialing with TrialExpiresAt null: never changed, counted only (what it should mean is not decided).
-/// 4. W5: a cash/transfer paid plan the owner cancelled (Active or PastDue, CancelAtPeriodEnd, no Stripe or POK
+/// 4. W5: a cash/transfer paid plan the owner cancelled (Active or PastDue, CancelAtPeriodEnd, no POK
 ///    subscription, billed above zero) whose CurrentPeriodEnd is at or before now: to the Free plan, with the churn
-///    row recorded then (MRR before, 0 after), in both billing modes. Moving it clears CancelAtPeriodEnd, so a
-///    second run finds nothing.
+///    row recorded then (MRR before, 0 after). Moving it clears CancelAtPeriodEnd, so a second run finds nothing.
+/// 5. (10 Dec 2026) Trialing with TrialExpiresAt ahead and at most 48 hours away, and no 48-hour warning sent for
+///    that end (TrialWarningSentFor differs): the owner's warning email, through TrialExpiryWarningJob.WarnAsync,
+///    which claims it so the scheduled job and this sweep never both send. This is what gives an extended trial its
+///    warning for the new end. Changes no status.
 /// Every other status is untouched.
-/// W1 S3 (D12, R14): with <c>Billing:Provider = Pok</c>, rule 1 moves the trial to the Free plan instead (no grace
-/// period, so rule 2 doesn't follow, no churn: it never paid), and rule 2 moves a grace row to Free instead of
-/// Cancelled (same churn rule). Stripe mode is unchanged.
+/// W9 (9 Dec 2026): the Stripe-mode outcomes (trial to GracePeriod, grace to Cancelled) are gone; the rules above are
+/// the same in Pok and None mode.
 ///
 /// **Report-only by default** (SubscriptionLifecycleSweepOptions): it writes nothing and logs one line of counts.
-/// Apply makes the moves and logs one line per moved studio plus the same summary. A second run on the same data
+/// Apply makes the moves, sends the due trial warnings, and logs one line per moved or warned studio plus the same
+/// summary. A second run on the same data
 /// finds nothing past its date and says so, because each move changes the status the query selects on.
 ///
 /// Subscription and Studio carry no tenant query filter (AppDbContext lists none for them), so this reads across
@@ -50,16 +54,14 @@ public class SubscriptionLifecycleSweepJob(
     AppDbContext db,
     TimeProvider clock,
     IOptions<SubscriptionLifecycleSweepOptions> options,
-    IBillingProviderSettings billing,
+    TrialExpiryWarningJob trialWarnings,
     ILogger<SubscriptionLifecycleSweepJob> logger)
 {
     public async Task RunAsync(CancellationToken ct = default)
     {
         bool apply = ResolveApplyMode();
-        bool toFree = billing.Provider == BillingProvider.Pok;
         DateTime now = clock.GetUtcNow().UtcDateTime;
-        Guid? freePlanId = toFree && apply ? await FreePlanState.FindPlanIdAsync(db, ct) : null;
-        Guid? cashFreePlanId = null; // rule 4's, found on its first move (it runs in both modes)
+        Guid? freePlanId = null; // found on the first move
 
         int scanned = await db.Subscriptions.CountAsync(ct);
 
@@ -71,7 +73,7 @@ public class SubscriptionLifecycleSweepJob(
                 || (s.Status == SubscriptionStatus.GracePeriod && s.GracePeriodEnd <= now)
                 // Rule 4, the SQL form of CancellationQuotes.IsCashBilledPaidPlan plus "no POK subscription".
                 || ((s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.PastDue)
-                    && s.CancelAtPeriodEnd && s.StripeSubscriptionId == null && s.PokSubscriptionId == null
+                    && s.CancelAtPeriodEnd && s.PokSubscriptionId == null
                     && s.BilledUnitAmount > 0m && s.CurrentPeriodEnd <= now))
             .Select(s => new { Subscription = s, StudioIsActive = s.Studio.IsActive })
             .ToListAsync(ct);
@@ -95,8 +97,8 @@ public class SubscriptionLifecycleSweepJob(
                     // as for a POK plan billed in ALL (RevenueEventRecorder's recordWhenUnchanged).
                     RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
                         nameof(SubscriptionLifecycleSweepJob), stripeEventId: null, recordWhenUnchanged: true);
-                    cashFreePlanId ??= await FreePlanState.FindPlanIdAsync(db, ct);
-                    FreePlanState.Apply(subscription, cashFreePlanId.Value, now, pokSubscriptionEnded: false);
+                    freePlanId ??= await FreePlanState.FindPlanIdAsync(db, ct);
+                    FreePlanState.Apply(subscription, freePlanId.Value, now, pokSubscriptionEnded: false);
                     churnRecorded++;
                     logger.LogInformation(
                         "SubscriptionLifecycleSweepJob {StudioId}: cancelled cash plan reached its period end, moved to Free, churn recorded",
@@ -114,57 +116,94 @@ public class SubscriptionLifecycleSweepJob(
             if (subscription.Status == SubscriptionStatus.Trialing)
             {
                 trialPast.Add(row.StudioIsActive);
-                if (apply && toFree)
+                if (apply)
                 {
-                    FreePlanState.Apply(subscription, freePlanId!.Value, now, pokSubscriptionEnded: false);
-                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: trial end passed, moved to Free (Pok mode)",
+                    freePlanId ??= await FreePlanState.FindPlanIdAsync(db, ct);
+                    FreePlanState.Apply(subscription, freePlanId.Value, now, pokSubscriptionEnded: false);
+                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: trial end passed, moved to Free",
                         subscription.StudioId);
                 }
-                else if (apply)
-                {
-                    subscription.Status = SubscriptionStatus.GracePeriod;
-                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: trial end passed, moved to GracePeriod",
-                        subscription.StudioId);
-                }
+                continue; // rule 1 goes to Free, so rule 2 never follows it
             }
 
-            // Rule 2 sees the row rule 1 just moved when Apply is on; report-only predicts the same cascade. In Pok
-            // mode rule 1 goes to Free, so there is no cascade to predict.
-            bool inGrace = subscription.Status == SubscriptionStatus.GracePeriod
-                || (!apply && !toFree && subscription.Status == SubscriptionStatus.Trialing);
-            if (inGrace && subscription.GracePeriodEnd <= now)
+            // Rule 2 (only GracePeriod rows past their end are left).
+            if (subscription.Status == SubscriptionStatus.GracePeriod && subscription.GracePeriodEnd <= now)
             {
                 gracePast.Add(row.StudioIsActive);
                 if (apply)
                 {
-                    bool hadPaid = await GracePeriodEndJob.CancelAtGraceEndAsync(
-                        db, subscription, nameof(SubscriptionLifecycleSweepJob), toFree, clock, ct);
-                    if (hadPaid) churnRecorded++;
-                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: grace end passed, {Ended}, {Churn}",
-                        subscription.StudioId, toFree ? "moved to Free (Pok mode)" : "cancelled",
-                        hadPaid ? "churn recorded" : "never paid so no churn");
+                    // Saves and commits under the row lock (and with it anything this run has pending), so it cannot
+                    // end a grace period GracePeriodEndJob ended after this run read the row.
+                    GracePeriodEndJob.GraceEndOutcome result = await GracePeriodEndJob.EndGracePeriodAsync(
+                        db, subscription, nameof(SubscriptionLifecycleSweepJob), clock, ct);
+                    if (result == GracePeriodEndJob.GraceEndOutcome.EndedChurnRecorded) churnRecorded++;
+                    logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: {Outcome}",
+                        subscription.StudioId, result switch
+                        {
+                            GracePeriodEndJob.GraceEndOutcome.AlreadyMoved =>
+                                "grace end passed, but another run already ended it, nothing written",
+                            GracePeriodEndJob.GraceEndOutcome.EndedChurnRecorded =>
+                                "grace end passed, moved to Free, churn recorded",
+                            _ => "grace end passed, moved to Free, never paid so no churn",
+                        });
                 }
             }
         }
 
         if (apply) await db.SaveChangesAsync(ct);
 
-        bool nothingToMove = trialPast.Total == 0 && gracePast.Total == 0 && cashCancelPast.Total == 0;
+        // Rule 5, after the moves are saved (a trial that just moved to Free has no end left to warn about).
+        (int warningsDue, int warningsSent) = await WarnTrialsEndingSoonAsync(apply, now, ct);
+
+        bool nothingToMove = trialPast.Total == 0 && gracePast.Total == 0 && cashCancelPast.Total == 0
+            && warningsDue == 0;
         logger.LogInformation(
             "SubscriptionLifecycleSweepJob ({Mode}) scanned {Scanned} subscription(s): " +
             "{TrialPast} trial(s) past end (active studio {TrialPastActive}, inactive {TrialPastInactive}), " +
             "{GracePast} grace period(s) past end (active studio {GracePastActive}, inactive {GracePastInactive}), " +
             "{NullTrialEnd} trialing with no trial end, left alone (active studio {NullTrialEndActive}, inactive {NullTrialEndInactive}), " +
-            "{CashCancelPast} cancelled cash plan(s) past period end (active studio {CashCancelPastActive}, inactive {CashCancelPastInactive}); " +
+            "{CashCancelPast} cancelled cash plan(s) past period end (active studio {CashCancelPastActive}, inactive {CashCancelPastInactive}), " +
+            "{WarningsDue} trial(s) due a 48-hour warning ({WarningsSent} sent); " +
             "{Result}",
             apply ? "apply" : "report-only", scanned,
             trialPast.Total, trialPast.Active, trialPast.Inactive,
             gracePast.Total, gracePast.Active, gracePast.Inactive,
             nullTrialEnd.Total, nullTrialEnd.Active, nullTrialEnd.Inactive,
             cashCancelPast.Total, cashCancelPast.Active, cashCancelPast.Inactive,
+            warningsDue, warningsSent,
             nothingToMove ? "nothing to change"
                 : apply ? $"moved, {churnRecorded} churn row(s) recorded"
                 : "nothing changed (report-only)");
+    }
+
+    /// <summary>Rule 5. Report-only counts the trials due a warning and sends nothing. Apply sends each one through
+    /// the warning job's claim, so a warning the scheduled job (or another pod) sent first is not sent again.</summary>
+    private async Task<(int Due, int Sent)> WarnTrialsEndingSoonAsync(bool apply, DateTime now, CancellationToken ct)
+    {
+        DateTime warnBy = now + TrialExpiryWarningJob.WarningLead;
+        List<Guid> due = await db.Subscriptions.AsNoTracking()
+            .Where(s => s.Status == SubscriptionStatus.Trialing
+                && s.TrialExpiresAt != null && s.TrialExpiresAt > now && s.TrialExpiresAt <= warnBy
+                && s.TrialWarningSentFor != s.TrialExpiresAt)
+            .Select(s => s.StudioId)
+            .ToListAsync(ct);
+        if (!apply) return (due.Count, 0);
+
+        int sent = 0;
+        foreach (Guid studioId in due)
+        {
+            TrialExpiryWarningJob.WarningResult result =
+                await trialWarnings.WarnAsync(studioId, TrialExpiryWarningJob.WarningLead, ct);
+            if (result.Outcome == TrialExpiryWarningJob.WarningOutcome.Sent) sent++;
+            logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: 48-hour trial warning {Outcome}",
+                studioId, result.Outcome switch
+                {
+                    TrialExpiryWarningJob.WarningOutcome.Sent => "sent",
+                    TrialExpiryWarningJob.WarningOutcome.Failed => "failed",
+                    _ => $"not sent, {result.SkipReason ?? "studio not found"}",
+                });
+        }
+        return (due.Count, sent);
     }
 
     private bool ResolveApplyMode()

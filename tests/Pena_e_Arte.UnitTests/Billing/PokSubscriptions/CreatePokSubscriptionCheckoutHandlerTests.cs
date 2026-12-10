@@ -73,15 +73,20 @@ public class CreatePokSubscriptionCheckoutHandlerTests
         await _pok.Received(1).CreateSubscriptionAsync(Merchant, "pokplan-solo-eur-m", Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
+    // W9: Billing:Provider = None. One typed refusal (422, PAID_PLANS_UNAVAILABLE), before anything is read or sent.
     [Fact]
-    public async Task In_Stripe_mode_the_endpoint_does_not_exist()
+    public async Task In_None_mode_checkout_is_refused_with_the_paid_plans_sentence_and_POK_is_never_called()
     {
-        SeedFor();
+        Subscription before = SeedFor();
 
-        Func<Task> act = () => Sut(BillingProvider.Stripe).Handle(Solo(), default);
+        Func<Task> act = () => Sut(BillingProvider.None).Handle(Solo(), default);
 
-        await act.Should().ThrowAsync<NotFoundException>();
-        await _pok.DidNotReceiveWithAnyArgs().CreateSubscriptionAsync(default!, default!, default!, default, default);
+        (await act.Should().ThrowAsync<PaidPlansUnavailableException>())
+            .Which.Message.Should().Be("Paid plans can't be bought in this environment.");
+        _pok.ReceivedCalls().Should().BeEmpty();
+        Subscription after = await _db.Subscriptions.SingleAsync();
+        after.PokSubscriptionId.Should().Be(before.PokSubscriptionId);
+        after.Status.Should().Be(SubscriptionStatus.Trialing);
     }
 
     [Fact]
@@ -104,28 +109,6 @@ public class CreatePokSubscriptionCheckoutHandlerTests
         Func<Task> act = () => Sut().Handle(Solo(), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("*ALL or EUR*");
-    }
-
-    [Fact]
-    public async Task A_live_Stripe_subscription_is_refused()
-    {
-        SeedFor(shape: s => { s.Status = SubscriptionStatus.Active; s.StripeSubscriptionId = "sub_stripe"; });
-
-        Func<Task> act = () => Sut().Handle(Solo(), default);
-
-        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("*change plan*");
-    }
-
-    [Fact]
-    public async Task A_Stripe_subscription_still_retrying_a_past_due_card_is_refused()
-    {
-        // W1 S3 rulings §2 (S2 gap): Stripe keeps retrying, so a POK checkout could charge the studio twice.
-        SeedFor(shape: s => { s.Status = SubscriptionStatus.PastDue; s.StripeSubscriptionId = "sub_stripe"; });
-
-        Func<Task> act = () => Sut().Handle(Solo(), default);
-
-        await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("*still being retried*");
-        await _pok.DidNotReceiveWithAnyArgs().CreateSubscriptionAsync(default!, default!, default!, default, default);
     }
 
     [Fact]

@@ -18,12 +18,14 @@ public class GetCancellationQuoteHandlerTests
 
     public GetCancellationQuoteHandlerTests() => _tenant.StudioId.Returns(_studioId);
 
-    private GetCancellationQuoteHandler CreateSut() => new(_db, _tenant, Substitute.For<IPokSubscriptionClient>(), TimeProvider.System, FirstMonthRefundTestData.Off);
+    private GetCancellationQuoteHandler CreateSut() => new(_db, _tenant, Substitute.For<IPokSubscriptionClient>(), TimeProvider.System, FirstMonthRefundTestData.Off, TestPokCancellation.PokMode());
 
     [Fact]
-    public async Task Handle_Monthly_ReturnsZeroRefundQuote()
+    public async Task Handle_PaidMonthlyRowWithoutAPokPlan_IsACashPlan_ZeroRefund_EndingAtThePeriodEnd()
     {
-        await SeedSubscription(BillingInterval.Monthly, "sub_monthly");
+        // W9: a paid row without a POK plan is quoted as a cash plan (the Stripe id is out of the model since W9-COL).
+        Guid subId = await SeedSubscription(BillingInterval.Monthly);
+        await SetBilled(subId, 59m);
 
         CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
 
@@ -31,18 +33,17 @@ public class GetCancellationQuoteHandlerTests
         result.RefundAmount.Should().Be(0m);
         result.MonthsUsed.Should().BeNull();
         result.InvoiceId.Should().BeNull();
-        // Card-billed monthly cancels at period end, so access runs to it.
         result.AccessEndDate.Should().BeCloseTo(DateTime.UtcNow.AddDays(10), TimeSpan.FromMinutes(1));
     }
 
     [Fact]
     public async Task Handle_NoStripeNothingBilled_ReturnsZeroRefundQuote_EndingToday()
     {
-        await SeedSubscription(BillingInterval.Yearly, stripeId: null);
+        await SeedSubscription(BillingInterval.Yearly);
 
         CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
 
-        // No Stripe subscription is always reported Monthly in this system (§3 flag).
+        // A plan not billed through POK is always reported Monthly in this system (§3 flag).
         result.BillingInterval.Should().Be("Monthly");
         result.RefundAmount.Should().Be(0m);
         // Not a paid cash plan (nothing billed): the cancel ends it now, so the quote says today.
@@ -52,7 +53,7 @@ public class GetCancellationQuoteHandlerTests
     [Fact]
     public async Task Handle_CashBilledPaidPlan_ReturnsZeroRefundQuote_EndingAtThePeriodEnd()
     {
-        Guid subId = await SeedSubscription(BillingInterval.Monthly, stripeId: null);
+        Guid subId = await SeedSubscription(BillingInterval.Monthly);
         await SetBilled(subId, 59m);
 
         CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
@@ -66,7 +67,7 @@ public class GetCancellationQuoteHandlerTests
     [Fact]
     public async Task Handle_CashBilledPaidPlan_PeriodAlreadyOver_EndsToday_NotInThePast()
     {
-        Guid subId = await SeedSubscription(BillingInterval.Monthly, stripeId: null);
+        Guid subId = await SeedSubscription(BillingInterval.Monthly);
         await SetBilled(subId, 59m);
         Subscription sub = _db.Subscriptions.Single(s => s.Id == subId);
         sub.CurrentPeriodEnd = DateTime.UtcNow.AddDays(-3);
@@ -79,17 +80,19 @@ public class GetCancellationQuoteHandlerTests
     }
 
     [Fact]
-    public async Task Handle_YearlyWithSnapshottedInvoice_ReturnsFormulaQuote()
+    public async Task Handle_YearlyCashRowWithAStoredCharge_ReturnsNoRefundQuote()
     {
-        const string stripeId = "sub_yearly_quote";
-        Guid subId = await SeedSubscription(BillingInterval.Yearly, stripeId);
+        // W9: before, this was the Stripe yearly formula quote (790 paid, 3 months used at 79, so 553 back through
+        // Stripe). Nothing refunds through Stripe any more: the quote is the cash one, and it names no invoice.
+        // W9-COL: the row's Stripe ids are out of the model; the stored charge is a charge row.
+        Guid subId = await SeedSubscription(BillingInterval.Yearly);
         Guid invoiceId = Guid.NewGuid();
         _db.SubscriptionInvoicePayments.Add(new SubscriptionInvoicePayment
         {
             Id = invoiceId,
             SubscriptionId = subId,
             StudioId = _studioId,
-            StripeInvoiceId = "in_1",
+            PokChargeId = "charge-yearly-quote",
             AmountPaid = 790m,
             Currency = "eur",
             // MonthsUsed is 3 on any day, month-end clamping included: see
@@ -97,30 +100,21 @@ public class GetCancellationQuoteHandlerTests
             PaidAt = DateTime.UtcNow.AddMonths(-2).AddDays(-15),
             PeriodStart = DateTime.UtcNow.AddMonths(-2).AddDays(-15),
             MonthlyReferencePrice = 79m,
-            StripePaymentIntentId = "pi_1",
         });
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
 
-        CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
-
-        result.BillingInterval.Should().Be("Yearly");
-        result.MonthsUsed.Should().Be(3);
-        result.RefundAmount.Should().Be(553m);
-        result.AmountPaid.Should().Be(790m);
-        result.InvoiceId.Should().Be(invoiceId, "the cancel request sends it back so the server can tell the quote is still the same");
-    }
-
-    [Fact]
-    public async Task Handle_YearlyWithNoInvoice_ReturnsZeroRefundQuote()
-    {
-        await SeedSubscription(BillingInterval.Yearly, "sub_yearly_noinvoice");
+        await SetBilled(subId, 790m);
 
         CancellationQuoteResponse result = await CreateSut().Handle(new GetCancellationQuoteQuery(), default);
 
-        result.BillingInterval.Should().Be("Yearly");
-        result.RefundAmount.Should().Be(0m);
+        result.BillingInterval.Should().Be("Monthly");
         result.MonthsUsed.Should().BeNull();
+        result.RefundAmount.Should().Be(0m);
+        result.AmountPaid.Should().BeNull();
+        result.InvoiceId.Should().BeNull();
+        result.InvoiceId.Should().NotBe(invoiceId);
+        result.AccessEndDate.Should().BeCloseTo(DateTime.UtcNow.AddDays(10), TimeSpan.FromMinutes(1));
     }
 
     [Fact]
@@ -141,14 +135,13 @@ public class GetCancellationQuoteHandlerTests
         _db.ChangeTracker.Clear();
     }
 
-    private async Task<Guid> SeedSubscription(BillingInterval interval, string? stripeId)
+    private async Task<Guid> SeedSubscription(BillingInterval interval)
     {
         Subscription sub = new()
         {
             StudioId = _studioId,
             Status = SubscriptionStatus.Active,
             BillingInterval = interval,
-            StripeSubscriptionId = stripeId,
             TrialExpiresAt = null,
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
             GracePeriodEnd = DateTime.UtcNow.AddDays(-13),

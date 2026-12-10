@@ -13,6 +13,10 @@ import { billingApi } from "@/features/billing/billingApi";
 import { SubscribePage } from "@/features/billing/components/SubscribePage";
 import type { SubscriptionResponse, OwnerPlanResponse } from "@/features/billing/billing.types";
 
+// The subscribe page for a studio that isn't on a POK card plan: cycle toggle, plan cards, the Free plan, the cash
+// cases, and Billing:Provider = None (W9). A paid plan's price is its POK price (pokPrices), here in EUR; the POK
+// checkout itself is in SubscribePage.pok.test.tsx. W9 (9 Dec 2026) removed the Stripe checkout and change-plan cases.
+
 // ── Seed data ──────────────────────────────────────────────────────────────────
 
 // Starter offers Monthly only — used to prove a tier without a Yearly price stays
@@ -34,12 +38,12 @@ const PLAN_STARTER: OwnerPlanResponse = {
   prioritySupport:          false,
   allowMarketingCampaigns: false,
   prices: [
-    { id: "price-starter-m", interval: "Monthly", price: 29, isActive: true, isPurchasable: true },
+    { id: "price-starter-m", interval: "Monthly", price: 29, isActive: true, isPurchasable: false },
   ],
+  pokPrices: [{ interval: "Monthly", amount: 29, currency: "EUR" }],
 };
 
-// Premium offers both intervals — used for the per-month breakdown and the
-// same-tier interval-only switch.
+// Premium offers both intervals: used for the per-month breakdown.
 const PLAN_PREMIUM: OwnerPlanResponse = {
   id:                    "plan-premium",
   name:                  "Premium",
@@ -57,15 +61,19 @@ const PLAN_PREMIUM: OwnerPlanResponse = {
   prioritySupport:          false,
   allowMarketingCampaigns: false,
   prices: [
-    { id: "price-premium-m", interval: "Monthly", price: 49, isActive: true, isPurchasable: true },
-    { id: "price-premium-y", interval: "Yearly", price: 490, isActive: true, isPurchasable: true },
+    { id: "price-premium-m", interval: "Monthly", price: 49, isActive: true, isPurchasable: false },
+    { id: "price-premium-y", interval: "Yearly", price: 490, isActive: true, isPurchasable: false },
+  ],
+  pokPrices: [
+    { interval: "Monthly", amount: 49, currency: "EUR" },
+    { interval: "Yearly", amount: 490, currency: "EUR" },
   ],
 };
 
-// Growth offers a Yearly PlanPrice row, but it's unlinked to Stripe yet, so the server marks it
-// isPurchasable: false (the owner never sees the Stripe id, W7) — must render disabled with the
-// "not available" text, distinct from Starter's case above where the Yearly row is missing entirely.
-const PLAN_GROWTH_UNLINKED_YEARLY: OwnerPlanResponse = {
+// Growth has a Yearly list price, but no POK plan is on sale for it yet, so the server sends no Yearly
+// POK price: must render disabled with the "not available" text, distinct from Starter's case above
+// where the Yearly row is missing entirely.
+const PLAN_GROWTH_NO_YEARLY_POK_PLAN: OwnerPlanResponse = {
   id:                    "plan-growth",
   name:                  "Growth",
   yearlyDiscountPercent: 17,
@@ -82,9 +90,10 @@ const PLAN_GROWTH_UNLINKED_YEARLY: OwnerPlanResponse = {
   prioritySupport:          false,
   allowMarketingCampaigns: true,
   prices: [
-    { id: "price-growth-m", interval: "Monthly", price: 59, isActive: true, isPurchasable: true },
+    { id: "price-growth-m", interval: "Monthly", price: 59, isActive: true, isPurchasable: false },
     { id: "price-growth-y", interval: "Yearly", price: 590, isActive: true, isPurchasable: false },
   ],
+  pokPrices: [{ interval: "Monthly", amount: 59, currency: "EUR" }],
 };
 
 const PLANS: OwnerPlanResponse[] = [PLAN_STARTER, PLAN_PREMIUM];
@@ -121,10 +130,9 @@ const BASE_SUB: SubscriptionResponse = {
   trialExpiresAt:         new Date(Date.now() + 7 * 86_400_000).toISOString(),
   currentPeriodEnd:       new Date(Date.now() + 30 * 86_400_000).toISOString(),
   gracePeriodEnd:         new Date(Date.now() + 7 * 86_400_000).toISOString(),
-  stripeSubscriptionId:   null,
   cancelAtPeriodEnd:      false,
-  billingProvider:        "Stripe",
-  pokCurrency:            null,
+  billingProvider:        "Pok",
+  pokCurrency:            "EUR",
   pokSubscriptionState:   null,
   pastDueSince:           null,
   pokBilled:              false,
@@ -132,43 +140,11 @@ const BASE_SUB: SubscriptionResponse = {
 
 const SUB_TRIALING: SubscriptionResponse = { ...BASE_SUB, status: "Trialing" };
 
-const SUB_ACTIVE_CARD: SubscriptionResponse = {
-  ...BASE_SUB,
-  status:               "Active",
-  planId:               "plan-starter",
-  billingInterval:      "Monthly",
-  stripeSubscriptionId: "sub_stripe_xxx",
-};
-
-const SUB_ACTIVE_CARD_PREMIUM_MONTHLY: SubscriptionResponse = {
-  ...BASE_SUB,
-  status:               "Active",
-  planId:               "plan-premium",
-  billingInterval:      "Monthly",
-  stripeSubscriptionId: "sub_stripe_premium",
-};
-
-const SUB_ACTIVE_CARD_PREMIUM_YEARLY: SubscriptionResponse = {
-  ...BASE_SUB,
-  status:               "Active",
-  planId:               "plan-premium",
-  billingInterval:      "Yearly",
-  stripeSubscriptionId: "sub_stripe_premium",
-  currentPeriodEnd:     "2027-03-15T00:00:00.000Z",
-};
-
 const SUB_ACTIVE_CASH: SubscriptionResponse = {
   ...BASE_SUB,
   status:               "Active",
   planId:               "plan-starter",
   billingInterval:      "Monthly",
-  stripeSubscriptionId: null,
-};
-
-const SUB_ACTIVE_PENDING: SubscriptionResponse = {
-  ...SUB_ACTIVE_CARD,
-  pendingPlanId:          "plan-premium",
-  pendingBillingInterval: "Monthly",
 };
 
 const SUB_ACTIVE_FREE: SubscriptionResponse = {
@@ -176,7 +152,6 @@ const SUB_ACTIVE_FREE: SubscriptionResponse = {
   status:               "Active",
   planId:               "plan-free",
   billingInterval:      "Monthly",
-  stripeSubscriptionId: null,
 };
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
@@ -272,7 +247,7 @@ describe("SubscribePage", () => {
   it("Yearly toggle button shows a badge computed from real prices (D7)", async () => {
     renderPage();
     await screen.findByRole("button", { name: /^monthly/i });
-    // Only Premium (49/490) has a purchasable Yearly price; 588 - 490 = 98, 98/49 = 2.
+    // Only Premium (49/490) has a Yearly price; 588 - 490 = 98, 98/49 = 2.
     expect(screen.getByRole("button", { name: /^yearly/i })).toHaveTextContent(/2 months free/i);
   });
 
@@ -349,14 +324,14 @@ describe("SubscribePage", () => {
     await screen.findByText("Premium");
 
     expect(screen.queryByText("Selected")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /continue to checkout/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /continue to secure payment/i })).toBeDisabled();
   });
 
   // --- Plan selection ---
 
   it("submit button is disabled before any plan is selected", async () => {
     renderPage();
-    const button = await screen.findByRole("button", { name: /continue to checkout/i });
+    const button = await screen.findByRole("button", { name: /continue to secure payment/i });
     expect(button).toBeDisabled();
   });
 
@@ -367,7 +342,7 @@ describe("SubscribePage", () => {
 
     await user.click(screen.getByRole("button", { name: /starter/i }));
 
-    expect(screen.getByRole("button", { name: /continue to checkout/i })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: /continue to secure payment/i })).not.toBeDisabled();
   });
 
   it("shows the Selected indicator on the chosen plan card", async () => {
@@ -402,260 +377,6 @@ describe("SubscribePage", () => {
     expect(screen.getByTestId("billing-page")).toBeInTheDocument();
   });
 
-  // --- Trialing user → Stripe Checkout flow ---
-
-  it("renders the Continue to checkout button for Trialing users", async () => {
-    renderPage();
-    expect(await screen.findByRole("button", { name: /continue to checkout/i })).toBeInTheDocument();
-  });
-
-  it("calls createCheckout with the selected planId and billingInterval", async () => {
-    const checkoutSpy = vi.fn();
-    server.use(
-      http.post(
-        "http://localhost/api/v1/billing/subscription/checkout",
-        async ({ request }) => {
-          const body = await request.json();
-          checkoutSpy(body);
-          return HttpResponse.json({ url: "https://checkout.stripe.com/test" });
-        },
-      ),
-    );
-
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByText("Starter");
-
-    await user.click(screen.getByRole("button", { name: /starter/i }));
-    await user.click(screen.getByRole("button", { name: /continue to checkout/i }));
-
-    await waitFor(() =>
-      expect(checkoutSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ planId: "plan-starter", billingInterval: "Monthly" }),
-      ),
-    );
-  });
-
-  it("shows the server error message when createCheckout fails with a message", async () => {
-    server.use(
-      http.post(
-        "http://localhost/api/v1/billing/subscription/checkout",
-        () =>
-          HttpResponse.json({ message: "Checkout unavailable." }, { status: 500 }),
-      ),
-    );
-
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByText("Starter");
-
-    await user.click(screen.getByRole("button", { name: /starter/i }));
-    await user.click(screen.getByRole("button", { name: /continue to checkout/i }));
-
-    expect(await screen.findByText("Checkout unavailable.")).toBeInTheDocument();
-  });
-
-  it("shows a generic error when createCheckout fails without a message body", async () => {
-    server.use(
-      http.post(
-        "http://localhost/api/v1/billing/subscription/checkout",
-        () => HttpResponse.json({}, { status: 500 }),
-      ),
-    );
-
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByText("Starter");
-
-    await user.click(screen.getByRole("button", { name: /starter/i }));
-    await user.click(screen.getByRole("button", { name: /continue to checkout/i }));
-
-    expect(await screen.findByText(/could not start checkout/i)).toBeInTheDocument();
-  });
-
-  // --- Card-billed active user → changePlan flow ---
-
-  it("renders the Change Plan header for card-billed active users", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    expect(await screen.findByText("Change Plan")).toBeInTheDocument();
-  });
-
-  it("shows the Switch plan button for card-billed active users", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    expect(await screen.findByRole("button", { name: /switch plan/i })).toBeInTheDocument();
-  });
-
-  it("marks the current plan+interval card as disabled for card-billed active users", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    await screen.findByText("Current plan");
-    // Starter/Monthly is the current plan+interval → disabled
-    expect(screen.getByRole("button", { name: /starter/i })).toBeDisabled();
-  });
-
-  it("shows the change-plan contextual description for card-billed active users", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-    );
-    renderPage();
-    expect(await screen.findByText(/upgrades apply immediately/i)).toBeInTheDocument();
-  });
-
-  it("calls changePlan with the selected planId and billingInterval, and navigates to /billing", async () => {
-    const changeSpy = vi.fn();
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-      http.put(
-        "http://localhost/api/v1/billing/subscription/plan",
-        async ({ request }) => {
-          const body = await request.json();
-          changeSpy(body);
-          return HttpResponse.json({ ...SUB_ACTIVE_CARD, planId: "plan-premium", pendingPlanId: null });
-        },
-      ),
-    );
-
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByText("Premium");
-
-    await user.click(screen.getByRole("button", { name: /premium/i }));
-    await user.click(screen.getByRole("button", { name: /switch plan/i }));
-
-    await waitFor(() =>
-      expect(changeSpy).toHaveBeenCalledWith({ planId: "plan-premium", billingInterval: "Monthly" }),
-    );
-    await screen.findByTestId("billing-page");
-  });
-
-  it("allows switching the same tier from Monthly to Yearly (interval-only switch)", async () => {
-    const changeSpy = vi.fn();
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD_PREMIUM_MONTHLY),
-      ),
-      http.put(
-        "http://localhost/api/v1/billing/subscription/plan",
-        async ({ request }) => {
-          const body = await request.json();
-          changeSpy(body);
-          return HttpResponse.json({
-            ...SUB_ACTIVE_CARD_PREMIUM_MONTHLY,
-            pendingPlanId: "plan-premium",
-            pendingBillingInterval: "Yearly",
-          });
-        },
-      ),
-    );
-
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByRole("button", { name: /^monthly/i });
-
-    // On Monthly cycle, Premium is the current plan+interval → disabled. Switch to
-    // Yearly to select the SAME tier under the other interval.
-    await user.click(screen.getByRole("button", { name: /^yearly/i }));
-    await screen.findByText("Premium");
-    expect(screen.getByRole("button", { name: /premium/i })).not.toBeDisabled();
-
-    await user.click(screen.getByRole("button", { name: /premium/i }));
-    await user.click(screen.getByRole("button", { name: /switch plan/i }));
-
-    await waitFor(() =>
-      expect(changeSpy).toHaveBeenCalledWith({ planId: "plan-premium", billingInterval: "Yearly" }),
-    );
-  });
-
-  it("D7: a card-billed Yearly studio sees a deferred-until note on Monthly cards", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD_PREMIUM_YEARLY),
-      ),
-    );
-    renderPage();
-
-    // Default cycle is Monthly — the note should already be showing (on every Monthly card).
-    await screen.findByText("Premium");
-    expect(screen.getAllByText(/starts when your paid year ends on/i).length).toBeGreaterThan(0);
-  });
-
-  it("D7: the deferred-until note is not shown on Yearly cards", async () => {
-    const user = userEvent.setup();
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD_PREMIUM_YEARLY),
-      ),
-    );
-    renderPage();
-    await screen.findByRole("button", { name: /^monthly/i });
-
-    await user.click(screen.getByRole("button", { name: /^yearly/i }));
-    await screen.findByText("Premium");
-
-    expect(screen.queryByText(/starts when your paid year ends on/i)).not.toBeInTheDocument();
-  });
-
-  it("shows the server error message when changePlan fails", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-      http.put(
-        "http://localhost/api/v1/billing/subscription/plan",
-        () =>
-          HttpResponse.json({ message: "Plan switch failed." }, { status: 400 }),
-      ),
-    );
-
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByText("Premium");
-
-    await user.click(screen.getByRole("button", { name: /premium/i }));
-    await user.click(screen.getByRole("button", { name: /switch plan/i }));
-
-    expect(await screen.findByText("Plan switch failed.")).toBeInTheDocument();
-  });
-
-  it("shows a generic error when changePlan fails without a message", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
-      ),
-      http.put(
-        "http://localhost/api/v1/billing/subscription/plan",
-        () => HttpResponse.json({}, { status: 400 }),
-      ),
-    );
-
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByText("Premium");
-
-    await user.click(screen.getByRole("button", { name: /premium/i }));
-    await user.click(screen.getByRole("button", { name: /switch plan/i }));
-
-    expect(await screen.findByText(/failed to change plan/i)).toBeInTheDocument();
-  });
-
   // --- Cash-billed active user ---
 
   it("renders the Set up card billing header for cash-billed active users", async () => {
@@ -668,7 +389,7 @@ describe("SubscribePage", () => {
     expect(await screen.findByText("Set up card billing")).toBeInTheDocument();
   });
 
-  it("shows the checkout flow (not changePlan) for cash-billed active users", async () => {
+  it("offers the POK card checkout to cash-billed active users", async () => {
     server.use(
       http.get("http://localhost/api/v1/billing/subscription", () =>
         HttpResponse.json(SUB_ACTIVE_CASH),
@@ -676,8 +397,9 @@ describe("SubscribePage", () => {
     );
     renderPage();
     await screen.findByText("Set up card billing");
-    expect(screen.getByRole("button", { name: /continue to checkout/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue to secure payment/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /switch plan/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /continue to checkout/i })).not.toBeInTheDocument();
   });
 
   it("shows the cash switch contextual description for cash-billed active users", async () => {
@@ -688,30 +410,6 @@ describe("SubscribePage", () => {
     );
     renderPage();
     expect(await screen.findByText(/switch from cash to automatic card billing/i)).toBeInTheDocument();
-  });
-
-  // --- Pending plan change gate ---
-
-  it("shows the pending-change warning card when pendingPlanId is set", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_PENDING),
-      ),
-    );
-    renderPage();
-    expect(await screen.findByText(/plan change is already scheduled/i)).toBeInTheDocument();
-  });
-
-  it("hides plan cards and submit button when there is a pending change", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_PENDING),
-      ),
-    );
-    renderPage();
-    await screen.findByText(/plan change is already scheduled/i);
-    expect(screen.queryByRole("button", { name: /starter/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /switch plan/i })).not.toBeInTheDocument();
   });
 
   // --- Cash info section ---
@@ -725,11 +423,11 @@ describe("SubscribePage", () => {
   it("hides the cash payment info section when Active", async () => {
     server.use(
       http.get("http://localhost/api/v1/billing/subscription", () =>
-        HttpResponse.json(SUB_ACTIVE_CARD),
+        HttpResponse.json(SUB_ACTIVE_CASH),
       ),
     );
     renderPage();
-    await screen.findByText("Change Plan");
+    await screen.findByText("Set up card billing");
     expect(screen.queryByText(/prefer to pay cash/i)).not.toBeInTheDocument();
   });
 
@@ -824,12 +522,12 @@ describe("SubscribePage", () => {
     expect(await screen.findByText("Upgrade from Free")).toBeInTheDocument();
   });
 
-  // --- Unlinked yearly prices (D4) & Free-in-Yearly-view (D5) ---
+  // --- A cycle with no POK plan (D4) & Free-in-Yearly-view (D5) ---
 
-  it("a paid tier whose Yearly price has no linked Stripe price renders disabled with the unavailable text", async () => {
+  it("a paid tier with no POK plan for the Yearly cycle renders disabled with the unavailable text", async () => {
     server.use(
       http.get("http://localhost/api/v1/billing/plans", () =>
-        HttpResponse.json([...PLANS, PLAN_GROWTH_UNLINKED_YEARLY]),
+        HttpResponse.json([...PLANS, PLAN_GROWTH_NO_YEARLY_POK_PLAN]),
       ),
     );
     const user = userEvent.setup();
@@ -889,6 +587,74 @@ describe("SubscribePage", () => {
       expect(subscribeSpy).toHaveBeenCalledWith({ planId: "plan-free", billingInterval: "Monthly" }),
     );
     await screen.findByTestId("billing-page");
+  });
+
+  // --- Billing:Provider = None (W9): staging and local have no paid checkout ---
+
+  describe("where paid plans can't be bought (Billing:Provider = None)", () => {
+    const SUB_NONE: SubscriptionResponse = { ...BASE_SUB, billingProvider: "None" };
+
+    function useNoneMode(sub: SubscriptionResponse = SUB_NONE) {
+      server.use(
+        http.get("http://localhost/api/v1/billing/plans", () => HttpResponse.json([...PLANS, FREE_PLAN])),
+        http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(sub)),
+      );
+    }
+
+    it("says so, lists the paid plans with their prices, and lets none of them be selected", async () => {
+      useNoneMode();
+      renderPage();
+
+      const notice = await screen.findByTestId("paid-plans-unavailable");
+      expect(notice).toHaveTextContent("Paid plans can't be bought in this environment.");
+      const starter = await screen.findByRole("button", { name: /starter/i });
+      expect(starter).toHaveTextContent("€29");
+      expect(starter).toBeDisabled();
+      expect(screen.getByRole("button", { name: /premium/i })).toBeDisabled();
+      expect(screen.queryByText(/POK's secure page/i)).not.toBeInTheDocument();
+    });
+
+    it("still activates the Free plan", async () => {
+      const subscribeSpy = vi.fn();
+      useNoneMode();
+      server.use(
+        http.post("http://localhost/api/v1/billing/subscription", async ({ request }) => {
+          subscribeSpy(await request.json());
+          return HttpResponse.json({ ...SUB_ACTIVE_FREE, billingProvider: "None" });
+        }),
+      );
+      const user = userEvent.setup();
+      renderPage();
+
+      const free = await screen.findByRole("button", { name: /^free/i });
+      expect(free).not.toBeDisabled();
+      expect(screen.getByTestId("paid-plans-unavailable")).toHaveTextContent(/the free plan can still be activated/i);
+      await user.click(free);
+      await user.click(screen.getByRole("button", { name: /activate free plan/i }));
+
+      await waitFor(() =>
+        expect(subscribeSpy).toHaveBeenCalledWith({ planId: "plan-free", billingInterval: "Monthly" }),
+      );
+      await screen.findByTestId("billing-page");
+    });
+
+    it("doesn't ask for an ALL or EUR currency first: nothing is paid by card here", async () => {
+      useNoneMode({ ...SUB_NONE, pokCurrency: null });
+      renderPage();
+
+      await screen.findByTestId("paid-plans-unavailable");
+      expect(await screen.findByRole("button", { name: /^free/i })).not.toBeDisabled();
+      expect(screen.queryByText(/must be ALL or EUR/i)).not.toBeInTheDocument();
+    });
+
+    it("an Active studio isn't told it can activate Free (the server would refuse it)", async () => {
+      useNoneMode({ ...SUB_ACTIVE_CASH, billingProvider: "None" });
+      renderPage();
+
+      const notice = await screen.findByTestId("paid-plans-unavailable");
+      expect(notice).toHaveTextContent("Paid plans can't be bought in this environment.");
+      expect(notice).not.toHaveTextContent(/free plan can still/i);
+    });
   });
 
   // --- Retired plans (D1) ---

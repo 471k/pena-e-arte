@@ -54,6 +54,7 @@ public interface IAppDbContext
     DbSet<ClientReferralRedemption> ClientReferralRedemptions { get; }
     DbSet<ClientReferralReward> ClientReferralRewards { get; }
     DbSet<Campaign> Campaigns { get; }
+    DbSet<CampaignRecipient> CampaignRecipients { get; }
     DbSet<ImpersonationSession> ImpersonationSessions { get; }
 
     // Admin-level
@@ -67,6 +68,8 @@ public interface IAppDbContext
     DbSet<PokSubscriptionPlan> PokSubscriptionPlans { get; }
     DbSet<PokSubscriptionEvent> PokSubscriptionEvents { get; }
     DbSet<PokUpgrade> PokUpgrades { get; }
+    DbSet<PokPeriodEndCharge> PokPeriodEndCharges { get; }
+    DbSet<LaunchOfferStepUp> LaunchOfferStepUps { get; }
     DbSet<UserSession> UserSessions { get; }
     DbSet<ReferralCode> ReferralCodes { get; }
     DbSet<ReferralRedemption> ReferralRedemptions { get; }
@@ -97,6 +100,9 @@ public interface IAppDbContext
 
     // Onboarding tour completion — per-user, cross-tenant, no tenant filter needed
     DbSet<UserOnboardingState> UserOnboardingStates { get; }
+
+    // When a user last opened their notifications at a studio (RT3) — per-user, no tenant filter; read by own UserId
+    DbSet<NotificationSeenMarker> NotificationSeenMarkers { get; }
 
     // Structured audit log — no tenant filter (StudioId nullable, platform-wide actions allowed)
     DbSet<AuditLogEntry> AuditLogEntries { get; }

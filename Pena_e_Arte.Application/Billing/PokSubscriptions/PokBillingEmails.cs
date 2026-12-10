@@ -5,6 +5,7 @@ using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Money;
 
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
@@ -68,6 +69,148 @@ public static class PokBillingEmails
               "an account in your studio's own name, within 14 days of the cancellation. ") +
         "Our support team will contact you for the account to send it to. Please don't send bank details by email " +
         "before we contact you.",
+        BillingUrl, "Open Billing");
+
+    /// <summary>S4-auto: an upgrade was charged to the saved card. No POK page was shown, so this is the owner's record
+    /// of the charge: the plan, the amount and the day.</summary>
+    public static string SavedCardChargedSubject(string newPlan) => $"Your plan is now {newPlan}";
+
+    /// <param name="chargedOn">The day of the charge, already a date in the studio's time zone (<see cref="FormatDateIn"/>).</param>
+    public static string SavedCardChargedBody(string studioName, string newPlan, string amount, string chargedOn) => Wrap(
+        $"Your plan is now {Encode(newPlan)}",
+        studioName,
+        $"You changed your plan on the Billing page. On {Encode(chargedOn)} we charged {Encode(amount)} to the card " +
+        $"saved for your previous plan, and {Encode(newPlan)} started at once. Your previous plan has stopped. If a " +
+        "refund is owed for its unused part, a separate email says how much.",
+        BillingUrl, "Open Billing");
+
+    // ── S4-auto: a plan paid with the saved card at the period end ──────────────────────────────────────────
+
+    /// <summary>The change was scheduled: the amount and the date, before anything is charged.</summary>
+    public static string ScheduledChargeSubject(string newPlan, DateTime endsOn, PokChargeNotice notice) =>
+        notice.Kind == PokPeriodEndChargeKind.StepUp
+            ? $"Your {newPlan} plan moves to the standard price on {FormatDate(endsOn)}"
+            : PlanChangeScheduledSubject(newPlan, endsOn);
+
+    public static string ScheduledChargeBody(
+        string studioName, string currentPlan, string newPlan, DateTime endsOn, PokChargeNotice notice)
+    {
+        string amount = Encode(MoneyText.Format(notice.Amount, notice.Currency));
+        string day = FormatDate(endsOn);
+        string plan = Encode(newPlan);
+        const string stop = "You can stop the automatic charge on the Billing page before that date. If you stop it, your " +
+            "studio moves to the Free plan and Billing asks you to confirm the plan with your card. If the card can't be " +
+            "charged, you keep your current plan while we try again for up to a week. Your data stays.";
+        string paragraph = (notice.Kind, notice.Automatic) switch
+        {
+            (PokPeriodEndChargeKind.StepUp, true) =>
+                $"The launch offer has ended. Your plan at the offer price ends on {day}, and you keep everything on it " +
+                $"until then. On that date we charge the standard price of {amount} to the card saved for your plan, and " +
+                $"{plan} continues. {stop}",
+            (PokPeriodEndChargeKind.StepUp, false) =>
+                $"The launch offer has ended. Your plan at the offer price ends on {day}, and you keep everything on it " +
+                "until then. POK can't move a card plan to another price, so on that date your studio moves to the Free " +
+                $"plan and Billing asks you to confirm {plan} at the standard price of {amount} with your card. Your data stays.",
+            _ =>
+                $"Your {Encode(currentPlan)} plan won't renew: it ends on {day}, and you keep everything on it until then. " +
+                $"On that date we charge {amount} to the card saved for your current plan, and {plan} starts. {stop}",
+        };
+        return Wrap(
+            notice.Kind == PokPeriodEndChargeKind.StepUp
+                ? $"Your {plan} plan moves to the standard price on {day}"
+                : $"Your plan changes to {plan} on {day}",
+            studioName, paragraph, BillingUrl, "Open Billing");
+    }
+
+    public static string ScheduledChargeReminderSubject(string newPlan, DateTime endsOn, bool tomorrow) =>
+        tomorrow
+            ? $"Tomorrow, {FormatDate(endsOn)}: we charge your saved card for {newPlan}"
+            : $"In a week, {FormatDate(endsOn)}: we charge your saved card for {newPlan}";
+
+    /// <param name="amount">Already formatted with its currency (<see cref="MoneyText.Format"/>).</param>
+    public static string ScheduledChargeReminderBody(string studioName, string newPlan, DateTime endsOn, string amount) => Wrap(
+        $"We charge your saved card on {FormatDate(endsOn)}",
+        studioName,
+        $"Your current plan ends on {FormatDate(endsOn)}. On that date we charge {Encode(amount)} to your saved card, " +
+        $"and {Encode(newPlan)} starts. You can stop the automatic charge on the Billing page before that date. If you " +
+        "stop it, your studio moves to the Free plan until you confirm the plan with your card. If the card can't be " +
+        "charged, you keep your current plan while we try again for up to a week. Your data stays.",
+        BillingUrl, "Open Billing");
+
+    public static string PeriodEndChargedSubject(string newPlan) => $"We charged your saved card for {newPlan}";
+
+    /// <param name="chargedOn">The day of the charge, already a date in the studio's time zone (<see cref="FormatDateIn"/>).</param>
+    public static string PeriodEndChargedBody(string studioName, string newPlan, string amount, string chargedOn) => Wrap(
+        $"Your {Encode(newPlan)} plan is active",
+        studioName,
+        $"As scheduled, on {Encode(chargedOn)} we charged {Encode(amount)} to your saved card. Your {Encode(newPlan)} " +
+        "plan is active.",
+        BillingUrl, "Open Billing");
+
+    public static string PeriodEndChargeFailedSubject(string newPlan) => $"Confirm your {newPlan} plan with your card";
+
+    /// <param name="outcome">The row's outcome code: why the card was not charged (never a POK message).</param>
+    public static string PeriodEndChargeFailedBody(string studioName, string newPlan, string amount, string? outcome) => Wrap(
+        $"Confirm your {Encode(newPlan)} plan with your card",
+        studioName,
+        (outcome switch
+        {
+            "PriceChanged" or "OfferEnded" =>
+                $"We did not charge your saved card for {Encode(newPlan)}, because its price has changed since you confirmed it. ",
+            "Overdue" =>
+                $"We did not charge your saved card for {Encode(newPlan)}, because the charge could not run on the day your previous plan ended. ",
+            "RetriesFailed" =>
+                $"We tried to charge {Encode(amount)} to your saved card for {Encode(newPlan)} several times over a week, and the card was not charged. ",
+            _ => $"We tried to charge {Encode(amount)} to your saved card for {Encode(newPlan)}, and the card was not charged. ",
+        }) +
+        "Your previous plan has ended, so your studio is on the Free plan for now. Confirm " +
+        $"{Encode(newPlan)} with your card on Billing to start it. Your data stays.",
+        BillingUrl, "Confirm with your card");
+
+    /// <summary>#596 (b): a period-end charge failed and the studio keeps its plan until <paramref name="keptUntil"/>.
+    /// Sent when the retries begin and after each one that fails. Same subject as the failure email.</summary>
+    /// <param name="outcome">The row's outcome code: why the card was not charged (never a POK message).</param>
+    /// <param name="nextTry">The day the card is tried again, a date in the studio's time zone; null when it is not tried
+    /// again (the price changed: only the owner can confirm it).</param>
+    /// <param name="keptUntil">The last day of the kept plan, a date in the studio's time zone.</param>
+    public static string PeriodEndChargeRetryBody(
+        string studioName, string newPlan, string amount, string? outcome, string? nextTry, string keptUntil) => Wrap(
+        $"Confirm your {Encode(newPlan)} plan with your card",
+        studioName,
+        (outcome switch
+        {
+            "PriceChanged" or "OfferEnded" =>
+                $"We did not charge your saved card for {Encode(newPlan)}, because its price has changed since you confirmed it. ",
+            _ => $"We tried to charge {Encode(amount)} to your saved card for {Encode(newPlan)}, and the card was not charged. ",
+        }) +
+        $"You keep your current plan until {Encode(keptUntil)}. " +
+        (nextTry is null ? string.Empty : $"We try your card again on {Encode(nextTry)}. ") +
+        $"You can also confirm {Encode(newPlan)} with your card on Billing now. If it isn't paid by " +
+        $"{Encode(keptUntil)}, your studio moves to the Free plan. Your data stays.",
+        BillingUrl, "Confirm with your card");
+
+    // ── S5b: the step-up after the launch offer ─────────────────────────────────────────────────────────────
+
+    public const string LaunchOfferStepUpNoticeSubject = "Your launch offer price ends";
+
+    // TODO(legal L14): placeholder text. Legal writes the final notice. It states only what the code guarantees: the
+    // plan, the standard price and its currency, the date from which a renewal costs that price, and how to cancel
+    // before then. {plan}, {amount}, {period} and {date} are filled in by LaunchOfferStepUpNoticeBody.
+    public const string LaunchOfferStepUpNoticeText =
+        "The launch offer has ended. Your {plan} plan stays at the offer price for now. From your first renewal on or " +
+        "after {date}, it costs the standard price of {amount} per {period}. If you don't want to continue at that " +
+        "price, cancel your plan on the Billing page before that renewal; you keep it until the end of the period you paid for.";
+
+    /// <param name="notBeforeDay">The earliest day of the move, already a date in Europe/Tirane (<see cref="FormatDateIn"/>).</param>
+    public static string LaunchOfferStepUpNoticeBody(
+        string studioName, string plan, string amount, BillingInterval interval, string notBeforeDay) => Wrap(
+        "Your launch offer price ends",
+        studioName,
+        LaunchOfferStepUpNoticeText
+            .Replace("{plan}", Encode(plan), StringComparison.Ordinal)
+            .Replace("{amount}", Encode(amount), StringComparison.Ordinal)
+            .Replace("{period}", interval == BillingInterval.Yearly ? "year" : "month", StringComparison.Ordinal)
+            .Replace("{date}", Encode(notBeforeDay), StringComparison.Ordinal),
         BillingUrl, "Open Billing");
 
     /// <summary>W1 S4c (S4-4): "Studio (monthly)", the plan a scheduled change moves to.</summary>

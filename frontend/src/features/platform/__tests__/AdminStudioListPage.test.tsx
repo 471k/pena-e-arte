@@ -16,6 +16,7 @@ import type { StudioResponse } from "@/features/studios/studiosApi";
 import type { AdminStudioListItem, AdminStudioListResponse, PlatformSubscriptionResponse } from "@/features/platform/platform.types";
 import type { PlanResponse } from "@/features/billing/billing.types";
 import { toast } from "sonner";
+import { handOverSearch, resetSearchHandoff, type SearchHandoffState } from "@/features/search/quickSearchHandoff";
 
 // ── Seed data ──────────────────────────────────────────────────────────────────
 
@@ -104,7 +105,7 @@ const PLANS: PlanResponse[] = [
     prioritySupport:          false,
     allowMarketingCampaigns: false,
     prices: [
-      { id: "price-1-m", interval: "Monthly", price: 29, stripePriceId: null, isActive: true },
+      { id: "price-1-m", interval: "Monthly", price: 29, isActive: true },
     ],
   },
 ];
@@ -241,11 +242,11 @@ function DetailProbe() {
   return <output data-testid="detail">{`${location.pathname}|${listSearch}`}</output>;
 }
 
-function renderPage(search = "") {
+function renderPage(search = "", state: SearchHandoffState | null = null) {
   const store = makeStore();
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={[`/platform/studios${search}`]}>
+      <MemoryRouter initialEntries={[{ pathname: "/platform/studios", search, state }]}>
         <Routes>
           <Route path="/platform/studios" element={<><AdminStudioListPage /><LocationProbe /></>} />
           <Route path="/platform/studios/:studioId" element={<DetailProbe />} />
@@ -539,7 +540,7 @@ describe("AdminStudioListPage", () => {
     await user.click(within(row).getByRole("button", { name: /cancel subscription/i }));
     const review = within(row).getByRole("region", { name: /^cancel subscription$/i });
     expect(await within(review).findByText(/cancelled immediately, not at the end of the period/i)).toBeInTheDocument();
-    expect(within(review).getByText(/no refund: only a yearly plan paid through stripe has one/i)).toBeInTheDocument();
+    expect(within(review).getByText(/no refund: only a card plan paid through pok has one/i)).toBeInTheDocument();
     // The list row offers the same review as the detail page; with nothing to refund, no refund rule is offered.
     expect(within(review).queryByRole("radio")).not.toBeInTheDocument();
 
@@ -937,6 +938,28 @@ describe("AdminStudioListPage", () => {
       // The search goes to the API, but the page's own URL never carries it (C08), and it returned to page 1.
       expect(screen.getByTestId("location")).not.toHaveTextContent(/ink|page=/);
       expect(listRequests.at(-1)!.searchParams.has("page")).toBe(false);
+    });
+
+    it("opened from the quick search's See all row: starts on the handed-over text, which is never in the page URL", async () => {
+      renderPage("", handOverSearch("/platform/studios", "trialing"));
+
+      expect(screen.getByLabelText("Search studios by name or slug")).toHaveValue("trialing");
+      await waitFor(() => expect(listRequests.at(-1)!.searchParams.get("search")).toBe("trialing"));
+      await waitFor(() => expect(screen.queryByText("Ink Soul")).not.toBeInTheDocument());
+      expect(screen.getByText("Trialing Studio")).toBeInTheDocument();
+      // The count shows it is a filtered view of the whole list.
+      expect(screen.getByText(`1 of ${DEFAULT_STUDIOS.length}`)).toBeInTheDocument();
+      expect(screen.getByTestId("location").textContent).toBe("");
+      resetSearchHandoff();
+    });
+
+    it("a handover meant for another list, or none, leaves the search box empty", async () => {
+      renderPage("", handOverSearch("/clients", "ink"));
+
+      expect(screen.getByLabelText("Search studios by name or slug")).toHaveValue("");
+      expect(await screen.findByText("Trialing Studio")).toBeInTheDocument();
+      expect(screen.getByText("Ink Soul")).toBeInTheDocument();
+      resetSearchHandoff();
     });
 
     it("debounces the search: typing a word is one search request, not one per keystroke", async () => {

@@ -13,13 +13,14 @@ using Pena_e_Arte.Domain.Interfaces;
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
 /// <summary>
-/// POST /api/v1/billing/subscription/pok-checkout (OwnerOnly, W1 S2; 404 unless <c>Billing:Provider = Pok</c>).
+/// POST /api/v1/billing/subscription/pok-checkout (OwnerOnly, W1 S2; refused with
+/// <see cref="PaidPlansUnavailableException"/> unless <c>Billing:Provider = Pok</c>).
 /// Creates the POK subscription for the plan the owner picked and returns POK's own checkout page. The POK
 /// subscription is created only now (when the owner clicks pay), because its first period starts at creation.
 /// The studio is NOT activated here: activation happens on the return page or from POK's webhook
 /// (<see cref="PokActivation"/>). <c>Status</c> is left alone, so a trial keeps its trial until payment.
-/// <para>Refusals, in order: not a paid plan; studio currency not ALL or EUR (ruling B); a live Stripe subscription
-/// (use change plan); a paid period still running (an activated POK subscription: change plan; cash: it would pay
+/// <para>Refusals, in order: not a paid plan; studio currency not ALL or EUR (ruling B);
+/// a paid period still running (an activated POK subscription: change plan; cash: it would pay
 /// twice for the overlap); the plan not provisioned on the active merchant. Founding plans are never offered here (ruling D: eligibility is S5).</para>
 /// <para>W1 S5a: while the launch offer is open (<see cref="ILaunchOffer"/>) and an active offer row exists for the plan,
 /// interval and currency on the active merchant, that row is sold (the price the subscribe page shows); otherwise the
@@ -65,8 +66,7 @@ public class CreatePokSubscriptionCheckoutHandler(
 
     public async Task<PokCheckoutResponse> Handle(CreatePokSubscriptionCheckoutCommand command, CancellationToken ct)
     {
-        if (settings.Provider != BillingProvider.Pok)
-            throw new NotFoundException("POK checkout", "disabled");
+        PaidPlans.EnsureAvailable(settings);
         string merchant = settings.ActiveMerchantId
             ?? throw new BusinessRuleViolationException("Card payment isn't available right now. Please try again later.");
 
@@ -87,15 +87,7 @@ public class CreatePokSubscriptionCheckoutHandler(
             ?? throw new BusinessRuleViolationException(
                 "Set your studio's currency to ALL or EUR in Studio settings before paying by card.");
 
-        // 3. A live Stripe subscription changes plan instead (S4).
-        if (subscription is { Status: SubscriptionStatus.Active, StripeSubscriptionId: not null })
-            throw new BusinessRuleViolationException("Your studio already has a card subscription. Use change plan instead.");
-        // W1 S3 rulings §2: Stripe is still retrying a past-due card, so a POK checkout could charge twice.
-        if (subscription is { Status: SubscriptionStatus.PastDue, StripeSubscriptionId: not null })
-            throw new BusinessRuleViolationException(
-                "Your card payment through our previous provider is still being retried, so paying here could charge you twice. Try again once those retries have ended, or contact support.");
-
-        // 4. A paid period still running. Free (amount 0) passes: upgrading from Free is the normal case. A stored
+        // 3. A paid period still running. Free (amount 0) passes: upgrading from Free is the normal case. A stored
         // POK id alone means nothing (a pending checkout stores it too), so the paid period is the marker: an
         // activated POK subscription has one (change plan instead), and so has cash (POK charges at checkout, so
         // the overlap would be paid twice).
@@ -105,7 +97,7 @@ public class CreatePokSubscriptionCheckoutHandler(
                 ? "Your studio already has a card subscription. Use change plan instead."
                 : $"Your paid period runs until {subscription.CurrentPeriodEnd:d MMM yyyy}. You can switch to card payment from that date.");
 
-        // 5. The plan must be provisioned on the active merchant (never a founding plan here). W1 S5a: the launch-offer
+        // 4. The plan must be provisioned on the active merchant (never a founding plan here). W1 S5a: the launch-offer
         // row while the offer is open and one exists, else the standard row; never an offer row for a missing standard
         // one. The oldest row wins if a duplicate ever exists (the one provisioned first, as the public plans read it).
         PokSubscriptionPlan plan = await PokPlanChanges.SellableRowAsync(

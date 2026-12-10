@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchPages, pagesOf } from "../quickSearchItems";
+import { matchPages, pagesOf, rowsOf, seeAllRow } from "../quickSearchItems";
 import { buildArtistSections } from "@/layouts/artistNavSections";
 import { flattenNavItems } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
@@ -65,5 +65,41 @@ describe("matchPages", () => {
   it("shows five at most", () => {
     const many = Array.from({ length: 9 }, (_, i) => ({ label: `Report ${i}`, href: `/r/${i}` }));
     expect(matchPages(many, "report")).toHaveLength(5);
+  });
+});
+
+describe("seeAllRow", () => {
+  it("there is no row while the group already shows every match (five or fewer)", () => {
+    expect(seeAllRow("clients", 0, { type: "list", to: "/clients" })).toBeNull();
+    expect(seeAllRow("clients", 5, { type: "list", to: "/clients" })).toBeNull();
+  });
+
+  it("from six matches on, the row names the real total and what is counted", () => {
+    expect(seeAllRow("clients", 6, { type: "list", to: "/clients" })).toEqual({
+      key: "see-all-clients", primary: "See all 6 clients", action: { type: "list", to: "/clients" }, total: 6, noun: "clients",
+    });
+    expect(seeAllRow("studios", 12, { type: "list", to: "/platform/studios" })?.primary).toBe("See all 12 studios");
+    expect(seeAllRow("help", 9, { type: "help-search" })?.primary).toBe("See all 9 help articles");
+  });
+
+  it("an unknown total gives no row: an API from before the count existed never shows a guessed number", () => {
+    expect(seeAllRow("clients", undefined, { type: "list", to: "/clients" })).toBeNull();
+  });
+
+  it("upcoming appointments and pages have no list to open, whatever the number", () => {
+    expect(seeAllRow("appointments", 40, { type: "list", to: "/schedule" })).toBeNull();
+    expect(seeAllRow("pages", 40, { type: "list", to: "/" })).toBeNull();
+  });
+});
+
+describe("rowsOf", () => {
+  const item = { key: "client-1", primary: "Ana Kola", action: { type: "navigate" as const, to: "/clients/1" } };
+
+  it("is the group's results, then its See all row when it has one", () => {
+    const seeAll = seeAllRow("clients", 12, { type: "list", to: "/clients" });
+
+    expect(rowsOf({ id: "clients", label: "Clients", items: [item], seeAll }).map((r) => r.key)).toEqual(["client-1", "see-all-clients"]);
+    expect(rowsOf({ id: "clients", label: "Clients", items: [item], seeAll: null })).toEqual([item]);
+    expect(rowsOf({ id: "pages", label: "Pages", items: [item] })).toEqual([item]);
   });
 });

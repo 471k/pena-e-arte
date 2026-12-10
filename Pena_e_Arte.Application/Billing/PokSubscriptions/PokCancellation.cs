@@ -36,6 +36,7 @@ public class PokCancellation(
     IPokSubscriptionClient pok,
     PokSubscriptionSync sync,
     INotificationService notifications,
+    IBillingProviderSettings settings,
     ILogger<PokCancellation> logger)
 {
     public const string RejectedByPok =
@@ -51,6 +52,9 @@ public class PokCancellation(
         PokBilledSubscription billed, bool atPeriodEnd, string source, CancellationToken ct,
         PokScheduledChange? scheduledChange = null)
     {
+        // W9: nothing reaches POK with Billing:Provider = None (the one typed refusal, before anything changes).
+        PaidPlans.EnsureAvailable(settings);
+
         Guid studioId = billed.Subscription.StudioId;
         string prefix = PokIds.Prefix(billed.PokSubscriptionId);
 
@@ -81,7 +85,14 @@ public class PokCancellation(
             }
         }
 
-        PokSyncResult result = await sync.ApplyAsync(studioId, info, new PokSyncSource(source, ScheduledChange: scheduledChange), ct);
+        // S5B-A: an end asked for now (an admin's cancel, a suspension, the owner's immediate cancel) is never taken for
+        // the period end, so no period-end charge follows it. POK's own canceled event can be applied first (it can't
+        // tell who asked, and keeps the plan for the charge) and the sync below then finds the row moved on: the
+        // charge scheduled from this subscription is closed either way.
+        PokSyncResult result = await sync.ApplyAsync(studioId, info,
+            new PokSyncSource(source, ScheduledChange: scheduledChange, EndedNow: !atPeriodEnd), ct);
+        if (!atPeriodEnd)
+            await sync.StopScheduledChargeAsync(studioId, billed.PokSubscriptionId, source, ct);
         logger.LogInformation("POK cancel of {PokSubscriptionPrefix} for studio {StudioId} ({Source}, at period end {AtPeriodEnd}): POK {PokStatus}, {Outcome}",
             prefix, studioId, source, atPeriodEnd, info.Status, result.Outcome);
         return new PokCancelResult(info, result);
@@ -107,7 +118,6 @@ public class PokCancellation(
             SubscriptionId = owed.SubscriptionId,
             StudioId = owed.StudioId,
             SubscriptionInvoicePaymentId = owed.Charge.Id,
-            StripeInvoiceId = string.Empty,
             Method = RefundMethod.BankTransfer,
             Amount = owed.Amount,
             Currency = owed.Charge.Currency,

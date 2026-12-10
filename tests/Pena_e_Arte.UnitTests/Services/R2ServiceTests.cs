@@ -75,6 +75,74 @@ public class R2ServiceTests
             r.BucketName == "test-bucket" && r.Key == "consent/s1/f.pdf" && r.Verb == HttpVerb.GET));
     }
 
+    // The upload size limit (7 Dec 2026). A real client, not the substitute: what matters is what the AWS SDK
+    // really signs, and signing needs no network. The headers a signed URL holds its user to are listed in the
+    // URL itself (X-Amz-SignedHeaders); storage rebuilds the signature from the request it receives, so a signed
+    // content-length means a body of any other size is refused.
+    private static async Task<string[]> SignedHeadersOfAnUploadUrl(bool bindUploadSize, long? sizeBytes = 1234)
+    {
+        using AmazonS3Client real = new(
+            new Amazon.Runtime.BasicAWSCredentials("test-access-key", "test-secret-key"),
+            Pena_e_Arte.Infrastructure.Extensions.InfrastructureServiceExtensions.CreateR2S3Config("testaccount"));
+        R2Service sut = new(real, Options.Create(new R2Options
+        {
+            BucketName = "test-bucket",
+            PublicUrl = NewAddress,
+            BindUploadSize = bindUploadSize,
+        }));
+
+        (string uploadUrl, string publicUrl) =
+            await sut.GeneratePresignedUploadUrlAsync("s1/portfolio/a.jpg", "image/jpeg", sizeBytes, default);
+
+        publicUrl.Should().Be("https://media.example.com/s1/portfolio/a.jpg");
+        string signedHeaders = System.Web.HttpUtility.ParseQueryString(new Uri(uploadUrl).Query)["X-Amz-SignedHeaders"]!;
+        return signedHeaders.Split(';');
+    }
+
+    [Fact]
+    public async Task UploadUrl_WithBindUploadSizeOn_SignsTheDeclaredLength_SoStorageRefusesAnyOtherSize()
+    {
+        string[] signed = await SignedHeadersOfAnUploadUrl(bindUploadSize: true);
+
+        signed.Should().BeEquivalentTo("content-length", "content-type", "host");
+    }
+
+    [Fact]
+    public async Task UploadUrl_WithBindUploadSizeOff_IsSignedAsBefore()
+    {
+        string[] signed = await SignedHeadersOfAnUploadUrl(bindUploadSize: false);
+
+        signed.Should().BeEquivalentTo("content-type", "host");
+    }
+
+    [Fact]
+    public async Task UploadUrl_WithBindUploadSizeOn_AndNoDeclaredSize_IsRefused_AndTellsThePersonToReload()
+    {
+        // An unsigned length would let any size through, so no size means no URL. Only a browser tab still
+        // running the app from before sizes were sent can ask without one.
+        Func<Task> act = () => SignedHeadersOfAnUploadUrl(bindUploadSize: true, sizeBytes: null);
+
+        // The exact type matters: it is what gives the answer its CLIENT_RELOAD_REQUIRED code (REL1). It is still a
+        // BusinessRuleViolationException, so the status (422) and the sentence are unchanged.
+        (await act.Should().ThrowExactlyAsync<Pena_e_Arte.Domain.Exceptions.ClientReloadRequiredException>())
+            .WithMessage("Please reload this page, then choose the file again.")
+            .Which.Should().BeAssignableTo<Pena_e_Arte.Domain.Exceptions.BusinessRuleViolationException>();
+    }
+
+    [Fact]
+    public async Task UploadUrl_WithBindUploadSizeOff_AndNoDeclaredSize_StillWorks_SoAnOpenTabKeepsUploading()
+    {
+        string[] signed = await SignedHeadersOfAnUploadUrl(bindUploadSize: false, sizeBytes: null);
+
+        signed.Should().BeEquivalentTo("content-type", "host");
+    }
+
+    [Fact]
+    public void BindUploadSize_IsOffUnlessConfigured()
+    {
+        new R2Options().BindUploadSize.Should().BeFalse();
+    }
+
     [Fact]
     public async Task UploadAsync_SendsUnsignedPayload_BecauseR2RejectsStreamingSignatures()
     {

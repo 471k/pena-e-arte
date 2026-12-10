@@ -32,7 +32,7 @@ independently-maintained manifest sets that can silently drift apart.
 | Database | DigitalOcean `pena_e_arte_prod` | DigitalOcean `pena_e_arte_staging` — same cluster, second database + scoped user |
 | Redis | own instance, `tattooos` namespace | own instance, `tattooos-staging` namespace — namespace isolation alone gives this for free |
 | R2 bucket | production bucket | separate `pena-e-arte-staging` bucket + scoped token |
-| Stripe | live-mode keys (Flow B billing; blocked on Albania — see the Decisions Log) | test-mode keys, reused from local dev — not newly generated |
+| Platform billing (Flow B) | POK Subscriptions, `Billing__Provider: "Pok"` | none: `Billing__Provider: "None"` (no Vault, no POK platform key). Paid plans can't be bought on staging; Stripe billing was removed in W9 (9 Dec 2026), and the Stripe secrets CD still writes are read by nothing |
 | Observability | same shared Prometheus/Loki/Tempo/Alloy/Grafana, `environment="production"` | same shared stack, `environment="staging"` — **not** a duplicated stack |
 | Vault | `tattooos-vault` StatefulSet, `tattooos` namespace | **none** — deliberately excluded, see below |
 | JWT signing key | shared (`JWT_SECRET_KEY`) | shared — safe because `Jwt:Issuer`/`Jwt:Audience` differ (`tattoos-prod` vs. `tattoos-staging`) and the databases are separate, so a token from one environment doesn't validate in the other |
@@ -83,10 +83,10 @@ correctly pointed at `staging.tattooos.co`.
 ## The frontend build-twice problem
 
 The API reads config at runtime — one image works in both namespaces, just pointed at
-different Secrets/ConfigMaps. The frontend does not: `VITE_STRIPE_PUBLISHABLE_KEY`,
-`VITE_GOOGLE_CLIENT_ID`, `VITE_APPLE_CLIENT_ID`, and `VITE_PUBLIC_URL` are Vite build-time
+different Secrets/ConfigMaps. The frontend does not: `VITE_GOOGLE_CLIENT_ID`,
+`VITE_APPLE_CLIENT_ID`, and `VITE_PUBLIC_URL` are Vite build-time
 values baked into the static JS bundle. Reusing production's frontend image on staging would
-silently serve production's live Stripe key and public URL to `staging.tattooos.co` visitors.
+silently serve production's public URL to `staging.tattooos.co` visitors.
 `.github/workflows/cd.yml`'s `build-and-push-frontend-staging` job builds a second,
 distinctly-tagged image (`ghcr.io/471k/tattooos-frontend:staging-<sha>`) with staging's own
 build-args — same class of fix already applied for the `ci.yml`-placeholder version of this
@@ -170,10 +170,9 @@ None of this is created by any Claude Code session — see
    `pena-e-arte-prod-db` cluster → `STAGING_DB_CONNECTION_STRING` GitHub secret.
 3. Cloudflare R2: a second bucket `pena-e-arte-staging` + scoped token →
    `STAGING_R2_*` GitHub secrets.
-4. Stripe test-mode webhook endpoint, `/api/v1/webhooks/stripe/billing` only (not `/connect` —
-   that route is orphaned Flow-A-Connect-era code, nothing can trigger it anymore) →
-   `STAGING_STRIPE_WEBHOOK_SECRET_BILLING`. The test-mode key pair itself is reused from local
-   dev, not regenerated → `STAGING_STRIPE_SECRET_KEY`/`STAGING_STRIPE_PUBLISHABLE_KEY`.
+4. Stripe: nothing to set up any more (W9, 9 Dec 2026). `/api/v1/webhooks/stripe/billing` was removed
+   with Stripe billing; `/connect` is orphaned Flow-A-Connect-era code that nothing can trigger. The
+   `STAGING_STRIPE_*` GitHub secrets left `cd.yml` with W9-SEC (9 Dec 2026); Phi deletes them.
 5. Google/Apple OAuth: add `https://staging.tattooos.co` as an additional authorized origin/
    redirect URI on the **existing** OAuth clients (no new clients).
 6. cert-manager installed on the cluster, Vault initialized/unsealed, and the remaining

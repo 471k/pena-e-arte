@@ -17,6 +17,8 @@ public record GetRevenueRetentionQuery : IRequest<RevenueRetentionResponse>;
 /// Reactivation are excluded, and so is any expansion/contraction/churn by a subscription that
 /// itself only started in that month (it isn't part of the "existing customers" the rate is
 /// measured against).
+/// <para>Euro only (B9, 8 Dec 2026), for the same reason as <see cref="GetMrrMovementsHandler"/>: the ledger records
+/// euro amounts. A lek subscription is in neither the start MRR nor the movements; the tiles say so.</para>
 /// </summary>
 public class GetRevenueRetentionHandler(IAppDbContext db)
     : IRequestHandler<GetRevenueRetentionQuery, RevenueRetentionResponse>

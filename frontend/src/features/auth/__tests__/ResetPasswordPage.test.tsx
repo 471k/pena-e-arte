@@ -51,6 +51,15 @@ function renderPage(search = "?email=owner%40test.com&token=tok123") {
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("ResetPasswordPage", () => {
+  it.each([
+    ["with a reset link", "?email=owner%40test.com&token=tok123"],
+    ["without a token", "?email=owner%40test.com"],
+  ])("A11Y3: the card title is the page's one h1 (%s)", (_label, search) => {
+    renderPage(search);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Reset your password");
+  });
+
   it("renders the reset-password form", () => {
     renderPage();
     expect(screen.getByRole("heading", { name: /reset your password/i })).toBeInTheDocument();

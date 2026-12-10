@@ -27,4 +27,6 @@ public record PlanResponse(
     // see architecture.md Decisions Log, "Plan currency — one source of truth".
     string Currency,
     // W3 (D7): SMS per calendar month; null = unlimited, 0 = none.
-    int? MaxSmsPerMonth = null);
+    int? MaxSmsPerMonth = null,
+    // CMP1: campaign emails per calendar month; null = unlimited, 0 = none.
+    int? MaxCampaignEmailsPerMonth = null);

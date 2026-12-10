@@ -277,7 +277,7 @@ public static class DataSeeder
         Guid Id, string Name, int YearlyDiscountPercent, bool AllowBrandingRemoval,
         bool AllowApiAccess, bool PrioritySupport, bool AllowMarketingCampaigns,
         int? MaxArtists, int? MaxAppointmentsPerMonth, int? MaxNotificationsPerMonth,
-        int? MaxStorageGb, int? MaxLocations, TierPrice[] Prices, int? MaxSmsPerMonth);
+        int? MaxStorageGb, int? MaxLocations, TierPrice[] Prices, int? MaxSmsPerMonth, int? MaxCampaignEmailsPerMonth);
 
     // ─── Core tiers (always reconciled) ─────────────────────────────────────────
     //
@@ -308,29 +308,34 @@ public static class DataSeeder
     // W2 (2026-12-05): renamed in place by fixed id (Starter → Solo, Growth → Studio, Premium → Studio Plus) with the
     // Legal & Finance limits (D3/D34). Every limit is equal or looser than before, so no studio gets tighter limits.
     // PlanPrice holds the EUR list prices (22 / 49 / 99, yearly 10 ×) because PlanPrice has no currency column and is
-    // read as MrrRules.PlatformCurrency ("eur") by MRR, manual cash activation and the Stripe path. The lek prices
-    // live in PokPlanCatalog, and the public catalogue shows them in POK mode (architecture.md, "W2 plan catalogue").
+    // read as MrrRules.PlatformCurrency ("eur") by MRR and manual cash activation. The lek prices
+    // live in PokPlanCatalog, and the public catalogue shows them (architecture.md, "W2 plan catalogue").
     public static async Task ReconcileCoreTiersAsync(IAppDbContext db, ILogger? logger = null)
     {
         CoreTier[] tiers =
         [
             // W3 (D7): SMS allowance 0 / 50 / 120 / 250 a month, then email; the retired notifications cap is null.
+            // CMP1 (8 Dec 2026): campaign emails a month 0 / 0 / 1,000 / 3,000. PROVISIONAL: the two paid figures
+            // wait for Finance and for the email provider plan. Free and Solo have no campaigns, so 0 changes nothing.
             // Free: 1 artist, 20 appointments a month (D8/W4: never refuses a client), 1 GB, no SMS.
             new CoreTier(FreePlanId, "Free", 0, false, false, false, false,
                 1, 20, null, 1, null,
-                [new TierPrice(BillingInterval.Monthly, 0m)], MaxSmsPerMonth: 0),
+                [new TierPrice(BillingInterval.Monthly, 0m)], MaxSmsPerMonth: 0, MaxCampaignEmailsPerMonth: 0),
             // Solo: one artist, unlimited appointments, branding removal included (D3).
             new CoreTier(SoloPlanId, "Solo", 17, true, false, false, false,
                 1, null, null, 10, null,
-                [new TierPrice(BillingInterval.Monthly, 22m), new TierPrice(BillingInterval.Yearly, 220m)], MaxSmsPerMonth: 50),
+                [new TierPrice(BillingInterval.Monthly, 22m), new TierPrice(BillingInterval.Yearly, 220m)], MaxSmsPerMonth: 50,
+                MaxCampaignEmailsPerMonth: 0),
             // Studio: up to 5 artists; marketing campaigns from here up (P1 #10).
             new CoreTier(StudioPlanId, "Studio", 17, true, false, false, true,
                 5, null, null, 50, null,
-                [new TierPrice(BillingInterval.Monthly, 49m), new TierPrice(BillingInterval.Yearly, 490m)], MaxSmsPerMonth: 120),
+                [new TierPrice(BillingInterval.Monthly, 49m), new TierPrice(BillingInterval.Yearly, 490m)], MaxSmsPerMonth: 120,
+                MaxCampaignEmailsPerMonth: 1000),
             // Studio Plus: unlimited artists, API and webhooks.
             new CoreTier(StudioPlusPlanId, "Studio Plus", 17, true, true, false, true,
                 null, null, null, 100, null,
-                [new TierPrice(BillingInterval.Monthly, 99m), new TierPrice(BillingInterval.Yearly, 990m)], MaxSmsPerMonth: 250),
+                [new TierPrice(BillingInterval.Monthly, 99m), new TierPrice(BillingInterval.Yearly, 990m)], MaxSmsPerMonth: 250,
+                MaxCampaignEmailsPerMonth: 3000),
         ];
 
         foreach (CoreTier tier in tiers)
@@ -354,6 +359,7 @@ public static class DataSeeder
             plan.MaxStorageGb = tier.MaxStorageGb;
             plan.MaxLocations = tier.MaxLocations;
             plan.MaxSmsPerMonth = tier.MaxSmsPerMonth;
+            plan.MaxCampaignEmailsPerMonth = tier.MaxCampaignEmailsPerMonth;
 
             foreach (TierPrice tp in tier.Prices)
             {
@@ -367,24 +373,13 @@ public static class DataSeeder
                         PlanId = tier.Id,
                         Interval = tp.Interval,
                         Price = tp.Price,
-                        // StripePriceId intentionally left null — populated by
-                        // StripeDemoSeeder or an admin, never reconciled here (matches
-                        // the established precedent from the pre-PlanPrice reconciler).
                     });
-                }
-                else if (price.StripePriceId is not null && price.Price != tp.Price)
-                {
-                    // G4 — a linked price is account-specific; overwriting it here would
-                    // silently change reported revenue without changing what Stripe bills.
-                    logger?.LogWarning(
-                        "Core tier {PlanName} {Interval} is linked to a Stripe price; code price "
-                        + "{CodePrice} ≠ stored {StoredPrice}. Not changed — create a new Stripe "
-                        + "price and relink it in Plan management.",
-                        tier.Name, tp.Interval, tp.Price, price.Price);
                 }
                 else
                 {
-                    price.Price = tp.Price; // reconcile price only — StripePriceId untouched
+                    // W9-COL: the G4 "linked to a Stripe price keeps its stored price" branch is gone with the
+                    // column (no row anywhere carried one).
+                    price.Price = tp.Price; // reconcile price only
                 }
             }
         }
@@ -396,6 +391,10 @@ public static class DataSeeder
 
     // Retired core tiers: the Plan row is kept (subscriptions/history may reference it),
     // every price is deactivated so it can't be bought, and a fresh DB never gets the row.
+    // CMP3 (RUN7, Phi 10 Dec 2026, form Q1 "Off"): a retired tier also has its marketing campaigns switched off with a
+    // cap of 0, so it never sends a campaign even if a studio still sits on it. Production Pro had campaigns on with a
+    // NULL cap. Only the two campaign fields are touched; everything else on the row is left as it is. Assigning the
+    // same values again is no change for EF, so a second run writes nothing.
     private static readonly Guid[] RetiredTierIds = [ProPlanId];
 
     private static async Task RetireTiersAsync(IAppDbContext db)
@@ -406,6 +405,16 @@ public static class DataSeeder
 
         foreach (PlanPrice price in retiredPrices)
             price.IsActive = false;
+
+        List<Plan> retiredPlans = await db.Plans
+            .Where(p => RetiredTierIds.Contains(p.Id))
+            .ToListAsync();
+
+        foreach (Plan plan in retiredPlans)
+        {
+            plan.AllowMarketingCampaigns = false;
+            plan.MaxCampaignEmailsPerMonth = 0;
+        }
     }
 
     // ─── Studios + Subscriptions ──────────────────────────────────────────────
@@ -445,9 +454,7 @@ public static class DataSeeder
             TrialExpiresAt = null,
             CurrentPeriodEnd = now.AddDays(14),
             GracePeriodEnd = now.AddDays(21),
-            // Null = cash-billed semantics: there is no real Stripe subscription behind
-            // seed data, and a fake id breaks plan switching / webhook reconciliation.
-            StripeSubscriptionId = null
+            // Cash-billed semantics: there is no provider subscription behind seed data.
         });
 
         // Studio 2: trialing, 10 days left

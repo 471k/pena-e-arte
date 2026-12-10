@@ -1,5 +1,4 @@
 using Pena_e_Arte.Domain.Constants;
-using System.Globalization;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -18,6 +17,8 @@ public class ManualReminderJob(
     AppDbContext db,
     IRealtimeNotifier realtime,
     ISmsAllowance smsAllowance,
+    IAppSettings appSettings,
+    IClientPreferenceLinkTokens preferenceLinks,
     ILogger<ManualReminderJob> logger)
 {
     public async Task SendAsync(Guid manualReminderId, CancellationToken ct = default)
@@ -89,7 +90,7 @@ public class ManualReminderJob(
         string studioName = studio?.Name ?? "your studio";
 
         string message = BuildMessage(reminder, studioName, studio?.Timezone);
-        string body = $"{message} Reply STOP to opt out.";
+        string body = SmsTemplates.WithOptOutNotice(message);
 
         // Claimed and durably persisted before the send itself — if the process dies or the
         // post-send save below fails, the guard above prevents a retry from sending twice.
@@ -100,9 +101,35 @@ public class ManualReminderJob(
         // there's a client email; with none, nothing is sent and the reminder shows "SMS allowance used" (PlanLimit).
         if (!await smsAllowance.CanSendAsync(reminder.StudioId, ct))
         {
+            // OPT1: the email in place of the SMS is a manual reminder email, which the client may have turned off
+            // for this studio. Then nothing is sent and the reminder says so ("Not sent: the client turned off
+            // reminder emails"), rather than Sent. With no email address there was no email to skip: as before.
+            if (reminder.Client is not null
+                && !string.IsNullOrWhiteSpace(reminder.Client.Email)
+                && !await ClientReminderEmails.IsOnAsync(
+                    db, reminder.Client.UserId, reminder.Client.Id, reminder.StudioId, NotificationType.ManualReminder, ct))
+            {
+                reminder.Status = ManualReminderStatus.Failed;
+                reminder.FailureReason = ManualReminderFailureReason.ClientEmailOptOut;
+                reminder.SentAt = reminder.SendAttemptedAt;
+                reminder.UpdatedAt = reminder.SendAttemptedAt.Value;
+                await db.SaveChangesAsync(ct);
+                logger.LogInformation(
+                    "ManualReminderJob {ManualReminderId}: SMS allowance used and the client turned manual reminder emails off for studio {StudioId}, nothing sent",
+                    manualReminderId, reminder.StudioId);
+                return;
+            }
+
+            // OPT2: a reminder to a client carries their signed email-preferences link, account or not. A reminder to
+            // someone who isn't a client (an external contact) has no preferences to link to.
+            string footer = reminder.Client is not null
+                ? ClientReminderEmails.FooterHtml(ClientPreferenceLinks.PageUrl(
+                    appSettings.BaseUrl, preferenceLinks.Issue(reminder.Client.Id, reminder.StudioId)))
+                : string.Empty;
             SmsFallbackResult fallback = await smsAllowance.FallBackAsync(new SmsFallback(
                 reminder.StudioId, "ManualReminder", AlreadyEmailed: false, reminder.Client?.Email,
-                $"Reminder from {studioName}", $"<p>{WebUtility.HtmlEncode(message)}</p>",
+                $"Reminder from {studioName}",
+                $"<p>{WebUtility.HtmlEncode(message)}</p>{footer}",
                 reminder.ClientId,
                 reminder.ClientId is not null ? NotificationRecipientType.Client : NotificationRecipientType.ExternalContact,
                 reminder.AppointmentId), ct);
@@ -173,13 +200,12 @@ public class ManualReminderJob(
         // automatic SMS carries — required on every outbound SMS this app sends, not just automatic
         // ones, regardless of whether the artist used the default template or wrote their own text.
         // (An email sent in place of the SMS, W3, carries the message without it.)
-        return !string.IsNullOrWhiteSpace(reminder.Message)
-            ? reminder.Message
-            : reminder.Appointment is not null
-                ? $"Hi {reminder.RecipientName}, reminder from {studioName} — your appointment is " +
-                  TimezoneUtils.ToStudioLocalForRules(reminder.Appointment.Date, timezone)
-                      .ToString("ddd dd MMM 'at' HH:mm", CultureInfo.InvariantCulture) + "."
-                : $"Hi {reminder.RecipientName}, this is a reminder from {studioName}.";
+        if (!string.IsNullOrWhiteSpace(reminder.Message)) return reminder.Message;
+
+        DateTime? localAppointmentDate = reminder.Appointment is not null
+            ? TimezoneUtils.ToStudioLocalForRules(reminder.Appointment.Date, timezone)
+            : null;
+        return SmsTemplates.ManualReminderDefaultText(reminder.RecipientName, studioName, localAppointmentDate);
     }
 
     private async Task<bool> TrySendSmsAsync(ManualReminder reminder, string body, CancellationToken ct)

@@ -79,7 +79,6 @@ const SUBSCRIPTION_ACTIVE = {
   trialExpiresAt:       "2099-01-01T00:00:00Z",
   currentPeriodEnd:     "2099-02-01T00:00:00Z",
   gracePeriodEnd:       "2099-02-08T00:00:00Z",
-  stripeSubscriptionId: null,
 };
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
@@ -94,6 +93,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/notifications", () =>
     HttpResponse.json([]),
   ),
+  http.get("http://localhost/api/v1/notifications/unread-count", () => HttpResponse.json({ count: 0 })),
   // Onboarding tour: complete by default so it doesn't interfere with unrelated assertions.
   http.get("http://localhost/api/v1/onboarding/tour-status", () =>
     HttpResponse.json({ hasCompletedTour: true }),

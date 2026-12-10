@@ -75,6 +75,23 @@ public class StartImpersonationHandlerTests
     }
 
     [Fact]
+    public async Task Handle_AdminSessionEnded_Throws401_AndStartsNoSession()
+    {
+        // SESS1: an admin device that signed out still holds a valid access token for a few minutes.
+        Guid studioId = await SeedStudioAsync("Signed Out");
+        StubIdentitySuccess("token");
+        _identity.IsCallerSessionEndedAsync(_currentUser.UserId, Arg.Any<CancellationToken>()).Returns(true);
+
+        Func<Task> act = () => CreateSut().Handle(
+            new StartImpersonationCommand(studioId, new StartImpersonationRequest("Support ticket")), default);
+
+        await act.Should().ThrowAsync<SessionEndedException>()
+            .WithMessage(SessionEndedException.SessionEndedMessage);
+        _db.ImpersonationSessions.Should().BeEmpty();
+        await _identity.DidNotReceiveWithAnyArgs().IssueImpersonationTokenAsync(default, default, default, default);
+    }
+
+    [Fact]
     public async Task Handle_IdentityServiceFails_ThrowsBusinessRuleViolationException()
     {
         Guid studioId = await SeedStudioAsync("Failing Studio");

@@ -18,12 +18,14 @@ namespace Pena_e_Arte.IntegrationTests.Application;
 [Collection("Database")]
 public class BillingHandlerIntegrationTests(DatabaseFixture fixture)
 {
-    // ── CreateSubscription ───────────────────────────────────────────────────────
+    // ── CreateSubscription (W9: activates the Free plan only; a paid plan is bought through POK checkout) ──────
 
-    [Fact]
-    public async Task CreateSubscription_TrialingStudio_ActivatesSubscriptionInDatabase()
+    [Theory]
+    [InlineData(SubscriptionStatus.Trialing)]
+    [InlineData(SubscriptionStatus.GracePeriod)]
+    public async Task CreateSubscription_FreePlan_ActivatesSubscriptionInDatabase(SubscriptionStatus status)
     {
-        (Guid studioId, Guid planId) = await SeedStudioWithPlan(SubscriptionStatus.Trialing);
+        (Guid studioId, Guid planId) = await SeedStudioWithPlan(status, priceMonthly: 0m);
 
         await RunCreateHandler(studioId, planId);
 
@@ -35,17 +37,22 @@ public class BillingHandlerIntegrationTests(DatabaseFixture fixture)
         sub.PlanId.Should().Be(planId);
     }
 
-    [Fact]
-    public async Task CreateSubscription_GracePeriodStudio_ActivatesSubscriptionInDatabase()
+    // Before W9 a paid price with no Stripe link was activated for a month with nothing paid.
+    [Theory]
+    [InlineData(SubscriptionStatus.Trialing)]
+    [InlineData(SubscriptionStatus.GracePeriod)]
+    public async Task CreateSubscription_PaidPlan_IsRefused_AndTheRowIsUnchanged(SubscriptionStatus status)
     {
-        (Guid studioId, Guid planId) = await SeedStudioWithPlan(SubscriptionStatus.GracePeriod);
+        (Guid studioId, Guid planId) = await SeedStudioWithPlan(status);
 
-        await RunCreateHandler(studioId, planId);
+        Func<Task> act = () => RunCreateHandler(studioId, planId);
 
+        await act.Should().ThrowAsync<BusinessRuleViolationException>()
+            .WithMessage(CreateSubscriptionHandler.PaidPlanMessage);
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
-        Subscription? sub = await verify.Subscriptions.FirstOrDefaultAsync(s => s.StudioId == studioId);
-
-        sub!.Status.Should().Be(SubscriptionStatus.Active);
+        Subscription sub = await verify.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+        sub.Status.Should().Be(status);
+        sub.PlanId.Should().Be(planId);
     }
 
     [Fact]
@@ -81,43 +88,19 @@ public class BillingHandlerIntegrationTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task CreateSubscription_SetsCurrentPeriodEnd()
-    {
-        (Guid studioId, Guid planId) = await SeedStudioWithPlan(SubscriptionStatus.Trialing);
-
-        SubscriptionResponse result = await RunCreateHandler(studioId, planId);
-
-        result.CurrentPeriodEnd.Should().BeCloseTo(DateTime.UtcNow.AddMonths(1), TimeSpan.FromSeconds(5));
-    }
-
-    [Fact]
-    public async Task CreateSubscription_FreePlan_ActivatesWithFarFuturePeriodEndAndNoStripeCall()
+    public async Task CreateSubscription_FreePlan_ActivatesWithFarFuturePeriodEnd()
     {
         Guid planId = await SeedPlan(priceMonthly: 0m);
         Guid studioId = await SeedStudioWithSubscription(SubscriptionStatus.Trialing, planId);
 
-        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        ICurrentTenant tenant = TenantFor(studioId);
-        IStripeBillingService billing = Substitute.For<IStripeBillingService>();
-        IStripeDiscountService discounts = Substitute.For<IStripeDiscountService>();
-        IReferralRewardService rewardService = Substitute.For<IReferralRewardService>();
-        CreateSubscriptionHandler handler = new(db, tenant, billing, discounts, rewardService,
-            NSubstitute.Substitute.For<MediatR.ISender>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateSubscriptionHandler>.Instance);
-
-        SubscriptionResponse result = await handler.Handle(
-            new CreateSubscriptionCommand(new CreateSubscriptionRequest(planId, "Monthly")), default);
+        SubscriptionResponse result = await RunCreateHandler(studioId, planId);
 
         result.Status.Should().Be(SubscriptionStatus.Active.ToString());
         result.CurrentPeriodEnd.Should().BeAfter(DateTime.UtcNow.AddYears(49));
-        result.StripeSubscriptionId.Should().BeNull();
-
-        await billing.DidNotReceiveWithAnyArgs().CreateCustomerAsync(default!, default);
-        await billing.DidNotReceiveWithAnyArgs().CreateSubscriptionAsync(default!, default!, default, default);
 
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
         Subscription sub = await verify.Subscriptions.SingleAsync(s => s.StudioId == studioId);
         sub.CurrentPeriodEnd.Should().BeAfter(DateTime.UtcNow.AddYears(49));
-        sub.StripeSubscriptionId.Should().BeNull();
     }
 
     // ── GetSubscription ──────────────────────────────────────────────────────────
@@ -157,9 +140,9 @@ public class BillingHandlerIntegrationTests(DatabaseFixture fixture)
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
 
-    private async Task<(Guid StudioId, Guid PlanId)> SeedStudioWithPlan(SubscriptionStatus status)
+    private async Task<(Guid StudioId, Guid PlanId)> SeedStudioWithPlan(SubscriptionStatus status, decimal priceMonthly = 49m)
     {
-        Guid planId = await SeedPlan();
+        Guid planId = await SeedPlan(priceMonthly);
         Guid studioId = await SeedStudioWithSubscription(status, planId);
         return (studioId, planId);
     }
@@ -213,15 +196,7 @@ public class BillingHandlerIntegrationTests(DatabaseFixture fixture)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         ICurrentTenant tenant = TenantFor(studioId);
-        IStripeBillingService billing = Substitute.For<IStripeBillingService>();
-        billing.CreateCustomerAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-               .Returns("cus_test");
-        billing.CreateSubscriptionAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-               .Returns(("sub_test", DateTime.UtcNow.AddMonths(1)));
-        IStripeDiscountService discounts = Substitute.For<IStripeDiscountService>();
-        IReferralRewardService rewardService = Substitute.For<IReferralRewardService>();
-        CreateSubscriptionHandler handler = new(db, tenant, billing, discounts, rewardService,
-            NSubstitute.Substitute.For<MediatR.ISender>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateSubscriptionHandler>.Instance);
+        CreateSubscriptionHandler handler = new(db, tenant);
         return await handler.Handle(new CreateSubscriptionCommand(new CreateSubscriptionRequest(planId, "Monthly")), default);
     }
 

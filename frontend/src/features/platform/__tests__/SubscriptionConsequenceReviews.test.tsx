@@ -13,7 +13,9 @@ import { platformApi } from "@/features/platform/platformApi";
 import { CancelSubscriptionReview } from "@/features/platform/components/CancelSubscriptionReview";
 import { ExtendTrialReview } from "@/features/platform/components/ExtendTrialReview";
 import { FailedRefundsCard, RecentRefundsList } from "@/features/platform/components/RefundInvestigation";
-import { extendedTrialEnd, nextActionFor, refundFor } from "@/features/platform/components/subscriptionConsequences";
+import {
+  extendedTrialEnd, FAILED_REFUND_NEXT_ACTION, refundFor,
+} from "@/features/platform/components/subscriptionConsequences";
 import type {
   AdminCancellationQuoteResponse,
   FailedSubscriptionRefundResponse,
@@ -30,15 +32,23 @@ const CANCEL_URL = "http://localhost/api/v1/platform/subscriptions/:studioId/can
 const TRIAL_URL  = "http://localhost/api/v1/platform/subscriptions/:studioId/trial";
 const FAILED_URL = "http://localhost/api/v1/platform/refunds/failed";
 
+// A yearly card plan billed through POK, with a charge to refund against (W9: before, a Stripe yearly plan).
 const YEARLY: AdminCancellationQuoteResponse = {
-  status: "Active", planName: "Pro", billingInterval: "Yearly", billedThroughStripe: true, refundApplies: true,
+  status: "Active", planName: "Pro", billingInterval: "Yearly", refundApplies: true,
   currency: "eur", formulaRefund: 553, fullRefund: 790, monthsUsed: 3, amountPaid: 790, invoiceId: "inv-1",
-  provider: "Stripe",
+  provider: "Pok",
+};
+
+// A plan that isn't billed by card through POK (cash, transfer, Free, a trial): nothing to refund, under any rule.
+const NOT_CARD_BILLED: AdminCancellationQuoteResponse = {
+  status: "Active", planName: "Pro", billingInterval: "Monthly", refundApplies: false,
+  currency: "eur", formulaRefund: 0, fullRefund: 0, monthsUsed: null, amountPaid: null, invoiceId: null,
+  provider: "None",
 };
 
 // W1 S4a: a monthly plan billed by card through POK.
 const POK_MONTHLY: AdminCancellationQuoteResponse = {
-  status: "Active", planName: "Solo", billingInterval: "Monthly", billedThroughStripe: false, refundApplies: false,
+  status: "Active", planName: "Solo", billingInterval: "Monthly", refundApplies: false,
   currency: "all", formulaRefund: 0, fullRefund: 0, monthsUsed: null, amountPaid: null, invoiceId: null, provider: "Pok",
 };
 
@@ -96,13 +106,26 @@ describe("CancelSubscriptionReview", () => {
   it("states who, what happens and what can't be undone, in the refund's currency", async () => {
     const { review } = renderCancel();
 
-    expect(await within(review()).findByText(/the pro \(yearly, now active\) is cancelled immediately/i)).toBeInTheDocument();
+    expect(await within(review()).findByText(/the pro \(yearly, now active\) is cancelled on pok immediately/i)).toBeInTheDocument();
     expect(within(review()).getByText(/for ink soul/i)).toBeInTheDocument();
-    expect(within(review()).getByText(/loses access straight away/i)).toBeInTheDocument();
-    expect(within(review()).getByText(/its stripe subscription is cancelled too/i)).toBeInTheDocument();
-    expect(within(review()).getByText(/a refund can't be recalled once it's sent to stripe/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/moves to the free plan straight away/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/the cancellation can't be reversed/i)).toBeInTheDocument();
     expect(within(review()).getByRole("radio", { name: /use the formula: €553/i })).toBeChecked();
     expect(within(review()).getByRole("radio", { name: /full refund: €790/i })).toBeInTheDocument();
+  });
+
+  // W9: no Stripe subscription to cancel and no refund to a card; the review never says either.
+  it("a plan not billed by card through POK: the studio loses access, nothing is refunded, and no rule is offered", async () => {
+    quote = NOT_CARD_BILLED;
+    const { review } = renderCancel();
+
+    expect(await within(review()).findByText(/the pro \(monthly, now active\) is cancelled immediately/i)).toBeInTheDocument();
+    expect(within(review()).getByText(/loses access straight away/i)).toBeInTheDocument();
+    expect(within(review()).getByText("No refund: only a card plan paid through POK has one.")).toBeInTheDocument();
+    expect(within(review()).queryByRole("radio")).not.toBeInTheDocument();
+    expect(within(review()).queryByText(/stripe/i)).not.toBeInTheDocument();
+    expect(within(review()).queryByText(/can't be recalled/i)).not.toBeInTheDocument();
+    expect(within(review()).queryByText(/within 14 days/i)).not.toBeInTheDocument();
   });
 
   it("an override needs a reason, and the cancel sends back the amount for the rule chosen", async () => {
@@ -161,15 +184,6 @@ describe("CancelSubscriptionReview", () => {
     expect(within(review()).getByRole("button", { name: /^cancel subscription$/i })).toBeDisabled();
   });
 
-  it("with nothing to refund, offers no refund rule and says why there is no refund", async () => {
-    quote = { ...YEARLY, billingInterval: "Monthly", refundApplies: false, formulaRefund: 0, fullRefund: 0, invoiceId: null, amountPaid: null, monthsUsed: null };
-    const { review } = renderCancel();
-
-    expect(await within(review()).findByText(/no refund: only a yearly plan paid through stripe has one/i)).toBeInTheDocument();
-    expect(within(review()).queryByRole("radio")).not.toBeInTheDocument();
-    expect(within(review()).queryByText(/can't be recalled/i)).not.toBeInTheDocument();
-  });
-
   it("a POK card plan: cancelled now on POK, moved to Free, and POK refunds nothing (W1 S4a)", async () => {
     quote = POK_MONTHLY;
     const { review } = renderCancel();
@@ -181,7 +195,7 @@ describe("CancelSubscriptionReview", () => {
     expect(within(review()).queryByRole("radio")).not.toBeInTheDocument();
   });
 
-  it("a POK yearly plan: the formula refund is owed by bank transfer, never 'sent to Stripe' (W1 S4b)", async () => {
+  it("a POK yearly plan: the formula refund is owed by bank transfer, never sent to a card (W1 S4b)", async () => {
     quote = POK_YEARLY;
     const { review } = renderCancel();
 
@@ -237,7 +251,8 @@ describe("ExtendTrialReview", () => {
     const review = renderExtend("Trialing", "2026-11-25T09:00:00Z");
 
     expect(within(review()).getByText(/the trial ends 2 dec 2026, 09:00 utc instead of 25 nov 2026, 09:00 utc\./i)).toBeInTheDocument();
-    expect(within(review()).getByText(/grace period .* ends 7 days later, 9 dec 2026, 09:00 utc/i)).toBeInTheDocument();
+    expect(within(review()).getByText("If the trial ends without a paid plan, the studio moves to the Free plan.")).toBeInTheDocument();
+    expect(within(review()).queryByText(/grace period/i)).not.toBeInTheDocument();
   });
 
   it("an ended trial is counted from now and gives the studio access again", () => {
@@ -290,19 +305,27 @@ describe("ExtendTrialReview", () => {
 
 const FAILED_RECENT: RecentRefundResponse = {
   amount: 99, currency: "usd", status: "Failed", createdAt: "2026-11-10T08:00:00Z", updatedAt: "2026-11-12T08:00:00Z",
-  failureReason: "insufficient_funds", invoiceReference: "in_123", reachedStripe: true,
+  failureReason: "insufficient_funds",
 };
 
 describe("RecentRefundsList", () => {
-  it("shows a failed refund's reason, when it failed, its invoice and the next action as text, in its own currency", () => {
+  it("shows a failed refund's reason, when it failed and the fixed next action as text, in its own currency", () => {
     render(<RecentRefundsList refunds={[FAILED_RECENT]} />);
 
     expect(screen.getByText(/\$99/)).toBeInTheDocument();          // not a hardcoded euro (evidence §0.3)
     expect(screen.queryByText(/€/)).not.toBeInTheDocument();
     expect(screen.getByText(/failed 12 nov 2026, 08:00 utc:/i)).toBeInTheDocument();
     expect(screen.getByText(/insufficient_funds/)).toBeInTheDocument(); // visible text, not a tooltip
-    expect(screen.getByText(/^invoice in_123$/i)).toBeInTheDocument();
-    expect(screen.getByText(/money went back to the platform's stripe balance/i)).toBeInTheDocument();
+    expect(screen.getByText(FAILED_REFUND_NEXT_ACTION)).toBeInTheDocument();
+    // HLP2 (RUN6): no invoice line and no "Stripe invoice" wording.
+    expect(screen.queryByText(/invoice/i)).not.toBeInTheDocument();
+  });
+
+  it("says 'No reason was recorded.' for a failed refund without a reason", () => {
+    render(<RecentRefundsList refunds={[{ ...FAILED_RECENT, failureReason: null }]} />);
+
+    expect(screen.getByText(/no reason was recorded\./i)).toBeInTheDocument();
+    expect(screen.queryByText(/stripe gave no reason/i)).not.toBeInTheDocument();
   });
 
   it("renders nothing when there are no refunds", () => {
@@ -315,17 +338,17 @@ describe("FailedRefundsCard", () => {
   const ITEM: FailedSubscriptionRefundResponse = {
     id: "r1", studioId: "s9", studioName: "Ink Soul", amount: 120, currency: "eur", rule: "YearlyFormula",
     createdAt: "2026-11-01T10:00:00Z", failedAt: "2026-11-01T10:00:00Z", failureReason: null,
-    invoiceReference: "in_9", reachedStripe: false,
   };
 
-  it("lists each failure with its studio, amount, reason and next action, and says when the list is capped", async () => {
+  it("lists each failure with its studio, amount, reason and the fixed next action, and says when the list is capped", async () => {
     server.use(http.get(FAILED_URL, () => HttpResponse.json({ items: [ITEM], totalCount: 51 })));
     renderWithStore(<FailedRefundsCard />);
 
     expect(await screen.findByRole("link", { name: "Ink Soul" })).toHaveAttribute("href", "/platform/studios/s9");
     expect(screen.getByText("€120")).toBeInTheDocument();
-    expect(screen.getByText(/stripe gave no reason/i)).toBeInTheDocument();
-    expect(screen.getByText(/check invoice in_9 in stripe first/i)).toBeInTheDocument();
+    expect(screen.getByText(/no reason was recorded\./i)).toBeInTheDocument();
+    expect(screen.getByText(FAILED_REFUND_NEXT_ACTION)).toBeInTheDocument();
+    expect(screen.queryByText(/invoice/i)).not.toBeInTheDocument();
     expect(screen.getByText(/showing the newest 1 of 51 failed refunds/i)).toBeInTheDocument();
   });
 
@@ -366,8 +389,9 @@ describe("subscriptionConsequences", () => {
     expect(extendedTrialEnd(null, 1, now).toISOString()).toBe("2026-11-20T12:00:00.000Z");
   });
 
-  it("nextActionFor never tells an admin to refund again before checking, when the request itself failed", () => {
-    expect(nextActionFor(false, "in_1")).toMatch(/check invoice in_1 in stripe first: if a refund is there, nothing more is needed/i);
-    expect(nextActionFor(true, "in_1")).toMatch(/refund it again from invoice in_1/i);
+  it("the failed-refund next action is one fixed sentence: no interpolation, no 'Stripe invoice', points to a bank transfer", () => {
+    expect(FAILED_REFUND_NEXT_ACTION).toBe(
+      "This refund didn't go through when TattooOS billed through Stripe. Check whether the studio was paid back; if not, pay them by bank transfer. This entry stays as it is afterwards.");
+    expect(FAILED_REFUND_NEXT_ACTION).not.toMatch(/invoice/i);
   });
 });

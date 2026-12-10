@@ -2,7 +2,6 @@
 # see tests/Pena_e_Arte.UnitTests/Architecture/ClockReadRatchetTests.cs and backend.md, "Clocks".
 # Format: count<TAB>repo-relative path. A file not listed is allowed 0.
 1	Pena_e_Arte.API/Authentication/ApiKeyAuthenticationHandler.cs
-1	Pena_e_Arte.API/Endpoints/BillingEndpoints.cs
 1	Pena_e_Arte.API/Endpoints/PublicEndpoints.cs
 1	Pena_e_Arte.API/Middleware/TenantMiddleware.cs
 1	Pena_e_Arte.Application/Appointments/Commands/ArtistBookingNotifier.cs
@@ -35,15 +34,11 @@
 1	Pena_e_Arte.Application/Auth/Commands/RegisterUserCommand.cs
 2	Pena_e_Arte.Application/Billing/Commands/ActivateSubscriptionManuallyCommand.cs
 1	Pena_e_Arte.Application/Billing/Commands/CancelMySubscriptionCommand.cs
-2	Pena_e_Arte.Application/Billing/Commands/CreateSubscriptionCheckoutCommand.cs
-3	Pena_e_Arte.Application/Billing/Commands/CreateSubscriptionCommand.cs
-1	Pena_e_Arte.Application/Billing/Commands/HandleRefundUpdatedCommand.cs
-1	Pena_e_Arte.Application/Billing/Commands/HandleSubscriptionUpdatedCommand.cs
+1	Pena_e_Arte.Application/Billing/Commands/CreateSubscriptionCommand.cs
 1	Pena_e_Arte.Application/Billing/Commands/SendSubscriptionCancelledNotificationCommand.cs
 1	Pena_e_Arte.Application/Billing/Queries/GetCancellationQuoteQuery.cs
 2	Pena_e_Arte.Application/BoothRent/Commands/MarkBoothRentChargeSettledCommand.cs
 1	Pena_e_Arte.Application/BoothRent/Commands/UpdateBoothRentScheduleCommand.cs
-1	Pena_e_Arte.Application/Campaigns/CampaignAudienceExtensions.cs
 1	Pena_e_Arte.Application/Clients/Commands/ArchiveClientCommand.cs
 1	Pena_e_Arte.Application/Clients/Commands/DeleteTattooRecordCommand.cs
 1	Pena_e_Arte.Application/Clients/Commands/RequestDataErasureCommand.cs
@@ -133,7 +128,6 @@
 1	Pena_e_Arte.Application/Social/Commands/UpdateSocialHandleCommand.cs
 3	Pena_e_Arte.Application/Social/Commands/VerifySocialBioCodeCommand.cs
 1	Pena_e_Arte.Application/Studios/Commands/DeleteStudioClosureCommand.cs
-2	Pena_e_Arte.Application/Studios/Commands/RegisterStudioCommand.cs
 1	Pena_e_Arte.Application/Studios/Commands/SendStudioRegisteredNotificationCommand.cs
 1	Pena_e_Arte.Application/Studios/Commands/UpdateStudioSlugCommand.cs
 2	Pena_e_Arte.Application/Studios/Commands/UpsertStudioHoursCommand.cs
@@ -190,13 +184,10 @@
 2	Pena_e_Arte.Infrastructure/Jobs/PastDueReminderJob.cs
 2	Pena_e_Arte.Infrastructure/Jobs/PaymentReconciliationJob.cs
 4	Pena_e_Arte.Infrastructure/Jobs/RetentionPurgeJob.cs
-1	Pena_e_Arte.Infrastructure/Jobs/SendCampaignJob.cs
 2	Pena_e_Arte.Infrastructure/Jobs/TrafficRollupJob.cs
-1	Pena_e_Arte.Infrastructure/Jobs/TrialExpiryWarningJob.cs
 2	Pena_e_Arte.Infrastructure/Jobs/WaitlistNotificationExpiryJob.cs
 4	Pena_e_Arte.Infrastructure/Jobs/WebhookDeliveryJob.cs
 5	Pena_e_Arte.Infrastructure/Persistence/Seed/DataSeeder.cs
-1	Pena_e_Arte.Infrastructure/Persistence/Seed/StripeDemoSeeder.cs
 1	Pena_e_Arte.Infrastructure/Services/InstagramService.cs
 1	Pena_e_Arte.Infrastructure/Services/JobScheduler.cs
 1	Pena_e_Arte.Infrastructure/Services/ManualReminderQuotaService.cs
@@ -208,6 +199,4 @@
 1	Pena_e_Arte.Infrastructure/Services/Social/TikTokSocialOAuthProvider.cs
 1	Pena_e_Arte.Infrastructure/Services/Social/XSocialOAuthProvider.cs
 1	Pena_e_Arte.Infrastructure/Services/Social/YouTubeSocialOAuthProvider.cs
-3	Pena_e_Arte.Infrastructure/Services/StripeBillingService.cs
-1	Pena_e_Arte.Infrastructure/Services/StripeInvoiceMapper.cs
 2	Pena_e_Arte.Infrastructure/Services/TrafficPresenceService.cs

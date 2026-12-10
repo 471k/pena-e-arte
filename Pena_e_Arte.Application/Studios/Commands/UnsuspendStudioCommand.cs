@@ -1,7 +1,6 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Domain.Constants;
@@ -21,9 +20,7 @@ public record UnsuspendStudioCommand(Guid StudioId) : IRequest, IAuditableComman
 
 public class UnsuspendStudioHandler(
     IAppDbContext db,
-    ISubscriptionAccessService subscriptionAccess,
-    IStripeBillingService stripe,
-    ILogger<UnsuspendStudioHandler> logger)
+    ISubscriptionAccessService subscriptionAccess)
     : IRequestHandler<UnsuspendStudioCommand>
 {
     public async Task Handle(UnsuspendStudioCommand command, CancellationToken ct)
@@ -51,24 +48,6 @@ public class UnsuspendStudioHandler(
 
         await db.SaveChangesAsync(ct);
         await subscriptionAccess.InvalidateCacheAsync(command.StudioId, ct);
-
-        // D6 — resume billing at the next normal renewal date; the suspended time is not
-        // credited back. Best-effort, same pattern as CancelSubscriptionHandler.
-        string? stripeSubscriptionId = studio.Subscription?.StripeSubscriptionId;
-        if (stripeSubscriptionId is not null && studio.Subscription!.Status != SubscriptionStatus.Cancelled)
-        {
-            try
-            {
-                await stripe.ResumeCollectionAsync(stripeSubscriptionId, ct);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex,
-                    "Failed to resume Stripe collection for subscription {StripeSubscriptionId} "
-                    + "(studio {StudioId}) — manual Stripe action required",
-                    stripeSubscriptionId, studio.Id);
-            }
-        }
     }
 }
 

@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -25,8 +26,9 @@ namespace Pena_e_Arte.IntegrationTests.Application;
 [Collection("Database")]
 public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
 {
+    // E9 gap 1 (9 Dec 2026): over the cap a guest still gets the upload URL (never block a client); the owner is told.
     [Fact]
-    public async Task StudioOverStorageQuota_AfterReconciliation_PresignThrowsPlanLimitExceeded()
+    public async Task StudioOverStorageQuota_AfterReconciliation_GuestPresignStillSucceeds_AndTheOwnerNoticeIsEnqueued()
     {
         Guid studioId = await SeedStudio();
         Guid planId = await SeedPlanWithStorageLimit(studioId, maxStorageGb: 1);
@@ -44,13 +46,20 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
 
         await using AppDbContext handlerDb = fixture.CreateDbContext(Guid.Empty);
         PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), new UnlimitedSmsAllowance(), NullLogger<PlanLimitService>.Instance);
-        GetPresignedGuestUploadUrlHandler handler = new(handlerDb, r2, planLimits);
+        IJobScheduler jobs = Substitute.For<IJobScheduler>();
+        r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
+          .Returns(("upload-url", "public-url"));
+        GetPresignedGuestUploadUrlHandler handler = new(handlerDb, r2, planLimits, jobs, NullLogger<GetPresignedGuestUploadUrlHandler>.Instance);
 
-        Func<Task> act = () => handler.Handle(
-            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area")),
+        PresignUploadResponse result = await handler.Handle(
+            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)),
             default);
 
-        await act.Should().ThrowAsync<PlanLimitExceededException>();
+        result.UploadUrl.Should().Be("upload-url");
+        jobs.Received(1).EnqueueStorageCapNotice(studioId);
+        // The same studio's staff are still refused (the plain check the staff routes use).
+        Func<Task> staff = () => planLimits.EnsureWithinLimitAsync(studioId, QuotaType.StorageBytes, default);
+        await staff.Should().ThrowAsync<PlanLimitExceededException>();
         _ = planId;
     }
 
@@ -63,7 +72,7 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
         IR2Service r2 = Substitute.For<IR2Service>();
         r2.ListByPrefixAsync($"{studioId}/", Arg.Any<CancellationToken>())
           .Returns([new R2ObjectInfo($"{studioId}/small.png", DateTime.UtcNow, 1024)]);
-        r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
           .Returns(("upload-url", "public-url"));
 
         await using AppDbContext reconcileDb = fixture.CreateDbContext(Guid.Empty);
@@ -74,13 +83,44 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
 
         await using AppDbContext handlerDb = fixture.CreateDbContext(Guid.Empty);
         PlanLimitService planLimits = new(handlerDb, TenantFor(studioId), Substitute.For<IDistributedCache>(), new UnlimitedSmsAllowance(), NullLogger<PlanLimitService>.Instance);
-        GetPresignedGuestUploadUrlHandler handler = new(handlerDb, r2, planLimits);
+        GetPresignedGuestUploadUrlHandler handler = new(handlerDb, r2, planLimits, Substitute.For<IJobScheduler>(), NullLogger<GetPresignedGuestUploadUrlHandler>.Instance);
 
         PresignUploadResponse result = await handler.Handle(
-            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area")),
+            new GetPresignedGuestUploadUrlQuery(studio.Slug, new PresignGuestUploadRequest("image/png", "area", 1024)),
             default);
 
         result.UploadUrl.Should().Be("upload-url");
+    }
+
+    // E9 gap 1: the owner notice through the real tenant filter (the job sets the studio as tenant): once per UTC day
+    // per studio, and one studio's notice never stops another's.
+    [Fact]
+    public async Task StorageCapNoticeJob_EmailsEachOwnerOncePerDay()
+    {
+        Guid studioA = await SeedStudio();
+        Guid studioB = await SeedStudio();
+        string ownerA = (await SeedGuestStudio(studioA)).OwnerEmail;
+        string ownerB = (await SeedGuestStudio(studioB)).OwnerEmail;
+        INotificationService notifications = Substitute.For<INotificationService>();
+        IAppSettings settings = Substitute.For<IAppSettings>();
+        settings.BaseUrl.Returns("https://app.example.test");
+
+        async Task RunAsync(Guid studioId)
+        {
+            CurrentTenantService tenant = new();
+            await using AppDbContext db = fixture.CreateDbContext(tenant);
+            await new StorageCapNoticeJob(db, notifications, settings, tenant, TimeProvider.System,
+                NullLogger<StorageCapNoticeJob>.Instance).SendAsync(studioId);
+        }
+
+        await RunAsync(studioA);
+        await RunAsync(studioA);
+        await RunAsync(studioB);
+
+        await notifications.Received(1).SendEmailAsync(ownerA, StorageCapNoticeJob.Subject, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await notifications.Received(1).SendEmailAsync(ownerB, StorageCapNoticeJob.Subject, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await using AppDbContext verify = fixture.CreateDbContext(studioA);
+        (await verify.NotificationLogs.CountAsync(n => n.Subject == StorageCapNoticeJob.Subject)).Should().Be(1);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────

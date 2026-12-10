@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AlertCircle, AlertTriangle, CheckCircle, FileVideo, ImageUp, Loader2, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle, ImageUp, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/shared/components/ui/select";
 import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
+import { FILE_TOO_LARGE_MESSAGE, isTooLarge } from "@/shared/uploads/uploadLimits";
 import { cn } from "@/shared/utils/cn";
 import { formatVisitDate } from "@/shared/utils/visitDate";
 import { generateUuid } from "@/shared/utils/uuid";
@@ -54,20 +55,23 @@ const MAX_ATTACHMENTS = 3;
 // have touched FeedbackDialog.tsx too, widening this feature's diff for a UI block that isn't
 // otherwise changing. FeedbackDialog.tsx remains the source of truth for this pattern; keep
 // the two in sync by hand if the upload UX changes.
+//
+// What the picker offers, the check below and the file extension all come from this one list. It is the image
+// types the upload endpoint takes (GetPresignedUploadUrlValidator.cs). The endpoint also takes PDF, not offered
+// here, as in FeedbackDialog: each picked file is previewed as an image. Video was listed here until 8 Dec 2026
+// and the endpoint has never taken it, so a picked video always failed to upload (VID1).
 const ACCEPTED_TYPES: Record<string, string> = {
-  "image/jpeg":      "jpg",
-  "image/png":       "png",
-  "image/webp":      "webp",
-  "video/mp4":       "mp4",
-  "video/webm":      "webm",
-  "video/quicktime": "mov",
+  "image/jpeg": "jpg",
+  "image/png":  "png",
+  "image/webp": "webp",
 };
+const ACCEPT_ATTRIBUTE = Object.keys(ACCEPTED_TYPES).join(",");
+const WRONG_TYPE_MESSAGE = "Only JPEG, PNG or WebP images are accepted.";
 
 interface Attachment {
   id:         string;
-  kind:       "image" | "video";
   fileName:   string;
-  previewUrl: string | null;
+  previewUrl: string;
   status:     "uploading" | "done" | "error";
   publicUrl:  string | null;
 }
@@ -150,26 +154,28 @@ export function ConductReportDialog({ open, onOpenChange, target }: ConductRepor
       setAttachmentError(`You can attach up to ${MAX_ATTACHMENTS} files.`);
     }
 
-    const toUpload: { file: File; id: string; kind: "image" | "video"; ext: string }[] = [];
+    const toUpload: { file: File; id: string; ext: string }[] = [];
     for (const file of picked.slice(0, Math.max(room, 0))) {
       const ext = ACCEPTED_TYPES[file.type];
       if (!ext) {
-        setAttachmentError("Only JPEG/PNG/WebP images or MP4/WebM/MOV videos are accepted.");
+        setAttachmentError(WRONG_TYPE_MESSAGE);
         continue;
       }
-      const kind = file.type.startsWith("video/") ? "video" : "image";
-      toUpload.push({ file, id: generateUuid(), kind, ext });
+      if (isTooLarge(file)) {
+        setAttachmentError(FILE_TOO_LARGE_MESSAGE);
+        continue;
+      }
+      toUpload.push({ file, id: generateUuid(), ext });
     }
 
     if (toUpload.length === 0) return;
 
     setAttachments((prev) => [
       ...prev,
-      ...toUpload.map(({ id, kind, file }) => ({
+      ...toUpload.map(({ id, file }) => ({
         id,
-        kind,
         fileName: file.name,
-        previewUrl: kind === "image" ? URL.createObjectURL(file) : null,
+        previewUrl: URL.createObjectURL(file),
         status: "uploading" as const,
         publicUrl: null,
       })),
@@ -377,13 +383,13 @@ export function ConductReportDialog({ open, onOpenChange, target }: ConductRepor
                 )}
               >
                 <ImageUp className="h-5 w-5" aria-hidden="true" />
-                <span>Add a screenshot or short video (up to {MAX_ATTACHMENTS})</span>
+                <span>Add a screenshot or photo (up to {MAX_ATTACHMENTS})</span>
               </div>
               <input
                 ref={fileRef}
                 id="report-attachments"
                 type="file"
-                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+                accept={ACCEPT_ATTRIBUTE}
                 multiple
                 className="sr-only"
                 onChange={(e) => { void handlePickFiles(e.target.files); e.target.value = ""; }}
@@ -399,11 +405,7 @@ export function ConductReportDialog({ open, onOpenChange, target }: ConductRepor
                       key={a.id}
                       className="flex items-center gap-2 rounded-md border border-border/40 bg-muted/30 px-2 py-1.5"
                     >
-                      {a.kind === "image" && a.previewUrl ? (
-                        <img src={a.previewUrl} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
-                      ) : (
-                        <FileVideo className="h-8 w-8 p-1.5 rounded bg-muted shrink-0" aria-hidden="true" />
-                      )}
+                      <img src={a.previewUrl} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
                       <span className="text-xs truncate flex-1">{a.fileName}</span>
                       {a.status === "uploading" && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0" aria-hidden="true" />

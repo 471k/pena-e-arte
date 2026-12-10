@@ -105,10 +105,64 @@ public class Studio  // NOT a TenantEntity — admin-owned
     public bool     IsPublished      { get; set; }  // gates studio-directory listing only — see architecture.md
     public DateTime? ClosedAt        { get; set; }  // set when its owner accepted a StudioJoinInvite to join elsewhere
     public DateTime TrialExpiresAt   { get; set; }  // CreatedAt + 14 days
-    public string?  StripeCustomerId { get; set; }  // Stripe Billing (SaaS subscription)
     public DateTime CreatedAt        { get; init; } = DateTime.UtcNow;
 }
 ```
+
+---
+
+## Stripe Columns Dropped (W9-COL, 2026-12-09)
+
+Stripe billing went in W9. The nine Stripe columns it left behind are gone, in two steps, so no pod ever ran against a
+schema it did not expect. None of these exists any more, in the model or the database:
+
+| Dropped column | Was |
+|---|---|
+| `studios.StripeCustomerId` | `Studio.StripeCustomerId` |
+| `subscriptions.StripeSubscriptionId` (+ index `ix_subscriptions_stripe_id`) | `Subscription.StripeSubscriptionId` |
+| `subscriptions.RecurringDiscountPercent` | `Subscription.RecurringDiscountPercent` |
+| `plan_prices.StripePriceId` | `PlanPrice.StripePriceId` |
+| `referral_redemptions.ReferrerRewardCouponId` | `ReferralRedemption.ReferrerRewardCouponId` |
+| `subscription_invoice_payments.StripeInvoiceId` (+ unique index `ix_subscription_invoice_payments_stripe_invoice_id`) | `SubscriptionInvoicePayment.StripeInvoiceId` |
+| `subscription_invoice_payments.StripePaymentIntentId` | `SubscriptionInvoicePayment.StripePaymentIntentId` |
+| `subscription_refunds.StripeRefundId` | `SubscriptionRefund.StripeRefundId` |
+| `subscription_refunds.StripeInvoiceId` | `SubscriptionRefund.StripeInvoiceId` |
+
+- **Step 3a (`RemoveStripeColumnsFromModel`):** the properties and their configuration are gone, so EF neither reads
+  nor writes the columns. The columns and indexes stay in the database. The migration only makes
+  `subscription_refunds.StripeInvoiceId` nullable: it was `NOT NULL` with no default, and an INSERT that omits it is
+  refused in strict mode. The other eight were already nullable. `StripeColumnsOutOfModelMigrationTests` runs the new
+  model against that schema.
+- **Step 3b (`DropStripeColumns`):** drops the two indexes and the nine columns. Merged only after 3a was deployed and
+  verified, so no running pod mapped them. Its `Down` re-creates the nine columns nullable and empty, with their old
+  types and both indexes (the invoice one still unique).
+- **Kept:** `subscription_revenue_events.StripeEventId` (the revenue ledger's duplicate check; a rename would break pods
+  mid-rollout) and `Payment.ProviderReference`.
+
+### Decisions Log
+
+| Decision | Detail |
+|---|---|
+| Drop the nine Stripe columns (2026-12-09, PR #606) | Phi's go of 9 Dec (form answer 4). Counted read-only first: production had 1 studio and 1 subscription, and all nine columns were empty (0 non-empty values on test and on real studios; `RecurringDiscountPercent` null everywhere). Recovery: `DropStripeColumns`' `Down` restores the columns empty; the values come back only from DigitalOcean's backups, which is why the counts were read before the drop. |
+
+---
+
+## Period-End Charge Retries and the Step-Up's End Request (#596, 2026-12-09)
+
+One additive migration, `AddPokPeriodEndChargeRetriesAndStepUpEndRequest`. Both tables are platform scope (StudioId
+column, no tenant query filter), so nothing here needs `IgnoreQueryFilters()`.
+
+| Table.column | Type | Meaning |
+|---|---|---|
+| `pok_period_end_charges.PlanKeptAt` | datetime, null | When the studio was kept on its plan at the period end, waiting for the charge (#596 (a)). |
+| `pok_period_end_charges.FailedAt` | datetime, null | When the charge failed; the retry days 1, 3 and 7 count from here (#596 (b)). |
+| `pok_period_end_charges.RetryCount` | int, not null, default 0 | Retry steps done (0 to 3). |
+| `pok_period_end_charges.NextRetryAt` | datetime, null | When the job next looks at a `Retrying` row (a step day, or 5 minutes after an attempt to read it). |
+| `launch_offer_step_ups.EndRequestedAt` | datetime, null | Committed just before POK is asked to end the offer subscription, so POK's later flag is read as the step-up if the save after POK's answer failed (#596 (e)). |
+
+`pok_period_end_charges.Status` (varchar(20), the enum name) gains the value `Retrying`; no column change. The job's
+due query (`Status = 'Scheduled' AND DueAt <= now`, or `Status = 'Retrying' AND NextRetryAt <= now`) uses the existing
+`(Status, DueAt)` index for its first half; the second half reads few rows (only open retries) and needs no index.
 
 ---
 
@@ -153,6 +207,24 @@ first `Payment`, `GiftCard`, `PackagePurchase`, or `BoothRentCharge` row exists 
   (price settings, no currency column).
 - `artists.PayArrangement` varchar(32), null = use the studio default. `studios.PayModelReviewedAt` has the same
   semantics as `HoursReviewedAt`; it was backfilled to null for every studio.
+
+---
+
+## Client Notification Preferences: Whose Id Is `UserId` (OPT2/OPT3, 2026-12-10)
+
+- **UserId holds a Client id for clients without an account; the pair (UserId, StudioId) is unique either way.**
+  A client with an account keeps their rows under their Identity user id (`IdentityUser.Id`, `Guid.NewGuid()`); a
+  client the studio added without an account keeps them under their `clients.Id` (`TenantEntity.Id`,
+  `Guid.NewGuid()`). Both are random v4 Guids, so the two kinds never collide in practice
+  (`ClientNotificationPreferenceOwnerIdTests`). The unique index is
+  `uix_client_notification_preferences_user_studio_type_channel` (UserId, StudioId, Type, Channel).
+- The column is **not renamed** on purpose: a rename would break pods still running the old code mid-deploy.
+- `UpdatedAt` (datetime(6), OPT3): when the switch was last set, by the signed-in sheet or the email link. A client
+  with rows under both ids (set by link before they had an account) gets the latest change; on a tie the account's
+  row wins. Rows from before OPT3 carry `0001-01-01`, so the account's row wins for them, as before.
+- No tenant query filter on this table (a client holds preferences for studios that aren't their active tenant):
+  every read is keyed explicitly on the owner id and the studio id.
+- The campaign switch is not stored here: it is `clients.MarketingOptIn` on the client's row at that studio.
 
 ---
 
@@ -300,6 +372,8 @@ dotnet ef database update \
   --project Pena_e_Arte.Infrastructure \
   --startup-project Pena_e_Arte.API
 ```
+
+`NoPendingModelChangesTests` (integration project, no server needed) fails when the model has changes no migration covers, for example after a bad snapshot merge between two migration PRs. Production's `MigrateAsync` throws `PendingModelChangesWarning` in that case, so without the test the first sign would be a failed deploy.
 
 **Zero-downtime migration order for breaking changes:**
 1. Add new nullable column → migrate

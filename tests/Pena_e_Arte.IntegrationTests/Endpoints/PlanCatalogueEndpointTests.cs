@@ -38,6 +38,8 @@ namespace Pena_e_Arte.IntegrationTests.Endpoints;
 // platform-wide were on each plan (Subscription has no tenant filter) and every price's Stripe price id.
 // Checked on the SERIALISED response through the real pipeline against real MySQL, as #371 did for adminNote:
 // the keys must be absent from the JSON, not merely null. The admin's full view moved to GET /platform/plans.
+// W9 (9 Dec 2026): Stripe billing is removed. No response carries a Stripe price id any more, the admin's
+// included, and a stored id (history in an old database) never reaches the JSON.
 // Same host setup as FeedbackSubmitterEndpointTests, with both endpoint groups mapped.
 [Collection("Database")]
 public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
@@ -67,11 +69,12 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
             PropertyNames(price).Should().Contain("isPurchasable");
             PropertyNames(price).Should().NotContain(n => n.Equals("stripePriceId", StringComparison.OrdinalIgnoreCase));
         }
-        raw.Should().NotContain(seeded.StripePriceId);
     }
 
+    // W9: only an active free price is activated from its own row. A paid price is bought at its POK price, so
+    // a stored Stripe price id makes no row purchasable any more.
     [Fact]
-    public async Task Owner_BillingPlans_IsPurchasable_ForFreeLinkedUnlinkedAndInactivePrices()
+    public async Task Owner_BillingPlans_IsPurchasable_OnlyForTheActiveFreePrice()
     {
         Seeded seeded = await SeedCatalogueAsync();
 
@@ -90,9 +93,9 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
         purchasable.Should().BeEquivalentTo(new Dictionary<Guid, bool>
         {
             [seeded.FreePriceId] = true,          // free
-            [seeded.LinkedPriceId] = true,        // paid and linked
-            [seeded.UnlinkedPaidPriceId] = false, // paid, not linked: checkout would refuse it
-            [seeded.InactivePriceId] = false,     // linked but switched off
+            [seeded.LinkedPriceId] = false,       // paid: bought at its POK price, whatever id is stored on the row
+            [seeded.UnlinkedPaidPriceId] = false, // paid
+            [seeded.InactivePriceId] = false,     // switched off
         });
     }
 
@@ -111,7 +114,7 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task Admin_PlatformPlans_ReturnsCountsAndStripeIds_RetiredPlansIncluded()
+    public async Task Admin_PlatformPlans_ReturnsCounts_RetiredPlansIncluded_AndNoStripePriceIdKey()
     {
         Seeded seeded = await SeedCatalogueAsync();
 
@@ -120,15 +123,16 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
         HttpResponseMessage response = await SendAsync(client, "/api/v1/platform/plans", BuildToken("admin", tenantId: null));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        string raw = await response.Content.ReadAsStringAsync();
+        using JsonDocument doc = JsonDocument.Parse(raw);
         List<JsonElement> ours = Ours(doc, seeded);
 
         ours.Select(p => p.GetProperty("id").GetGuid()).Should().BeEquivalentTo([seeded.OnSalePlanId, seeded.RetiredPlanId]);
         JsonElement onSale = ours.Single(p => p.GetProperty("id").GetGuid() == seeded.OnSalePlanId);
         onSale.GetProperty("subscriberCount").GetInt32().Should().Be(1);
-        onSale.GetProperty("prices").EnumerateArray()
-            .Single(p => p.GetProperty("id").GetGuid() == seeded.LinkedPriceId)
-            .GetProperty("stripePriceId").GetString().Should().Be(seeded.StripePriceId);
+        JsonElement linked = onSale.GetProperty("prices").EnumerateArray()
+            .Single(p => p.GetProperty("id").GetGuid() == seeded.LinkedPriceId);
+        PropertyNames(linked).Should().NotContain(n => n.Equals("stripePriceId", StringComparison.OrdinalIgnoreCase));
         ours.Single(p => p.GetProperty("id").GetGuid() == seeded.RetiredPlanId)
             .GetProperty("subscriberCount").GetInt32().Should().Be(0);
     }
@@ -137,20 +141,19 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
 
     private sealed record Seeded(
         Guid StudioId, Guid OnSalePlanId, Guid RetiredPlanId, Guid FreePlanId,
-        Guid LinkedPriceId, Guid UnlinkedPaidPriceId, Guid FreePriceId, Guid InactivePriceId, string StripePriceId);
+        Guid LinkedPriceId, Guid UnlinkedPaidPriceId, Guid FreePriceId, Guid InactivePriceId);
 
     /// <summary>
-    /// One plan on sale (Monthly linked, Yearly unlinked and paid), one retired plan (no active price), one free
-    /// plan (Monthly free, Yearly linked but switched off), and one studio subscribed to the plan on sale. Names and the Stripe
-    /// id are unique per call, because the catalogue is platform-wide and shared with other tests.
+    /// One plan on sale (Monthly and Yearly, both paid), one retired plan (no active price), one free plan (Monthly
+    /// free, Yearly switched off), and one studio subscribed to the plan on sale. (W9-COL: the Stripe price id is out of
+    /// the model; the "linked" names are from before.) Names are unique per call, because the catalogue is platform-wide and shared with other tests.
     /// </summary>
     private async Task<Seeded> SeedCatalogueAsync()
     {
         string tag = Guid.NewGuid().ToString("N")[..10];
-        string stripePriceId = $"price_test_{tag}";
         Guid studioId = Guid.NewGuid();
 
-        PlanPrice linked = new() { Interval = BillingInterval.Monthly, Price = 49m, StripePriceId = stripePriceId };
+        PlanPrice linked = new() { Interval = BillingInterval.Monthly, Price = 49m };
         PlanPrice unlinkedPaid = new() { Interval = BillingInterval.Yearly, Price = 490m };
         Plan onSale = new() { Name = $"OnSale-{tag}" };
         onSale.Prices.Add(linked);
@@ -162,7 +165,7 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
         // One row per plan and interval (ux_plan_prices_plan_id_interval), so the switched-off price is the free
         // plan's Yearly row: linked, but not on sale.
         PlanPrice freeMonthly = new() { Interval = BillingInterval.Monthly, Price = 0m };
-        PlanPrice inactive = new() { Interval = BillingInterval.Yearly, Price = 590m, StripePriceId = $"{stripePriceId}_old", IsActive = false };
+        PlanPrice inactive = new() { Interval = BillingInterval.Yearly, Price = 590m, IsActive = false };
         Plan free = new() { Name = $"Free-{tag}" };
         free.Prices.Add(freeMonthly);
         free.Prices.Add(inactive);
@@ -180,7 +183,43 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
         });
         await db.SaveChangesAsync();
 
-        return new Seeded(studioId, onSale.Id, retired.Id, free.Id, linked.Id, unlinkedPaid.Id, freeMonthly.Id, inactive.Id, stripePriceId);
+        return new Seeded(studioId, onSale.Id, retired.Id, free.Id, linked.Id, unlinkedPaid.Id, freeMonthly.Id, inactive.Id);
+    }
+
+    // ── W9: Billing:Provider = None shows the catalogue's list prices and never an offer ──
+
+    [Fact]
+    public async Task Owner_BillingPlans_InNoneMode_CarryTheListPrices_AndNeverAnOffer()
+    {
+        Seeded seeded = await SeedCatalogueAsync();
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+        {
+            Studio studio = await db.Studios.SingleAsync(s => s.Id == seeded.StudioId);
+            studio.Currency = "ALL";
+            await db.SaveChangesAsync();
+        }
+        IBillingProviderSettings none = Substitute.For<IBillingProviderSettings>();
+        none.Provider.Returns(BillingProvider.None);
+        none.ActiveMerchantId.Returns((string?)null);
+        string openOffer = DateTime.UtcNow.AddDays(5).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+
+        using IHost host = await BuildHost(none, openOffer);
+        using HttpClient client = host.GetTestServer().CreateClient();
+        HttpResponseMessage response = await SendAsync(client, "/api/v1/billing/plans", BuildToken("owner", seeded.StudioId));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        List<JsonElement> all = doc.RootElement.EnumerateArray().ToList();
+        all.Should().OnlyContain(p => p.GetProperty("pokOffer").ValueKind == JsonValueKind.Null);
+        // The seeded plan is not a catalogue tier, so it has no list price; a catalogue tier present in this database has.
+        Ours(doc, seeded).Single().GetProperty("pokPrices").GetArrayLength().Should().Be(0);
+        HashSet<Guid> catalogueTiers = PokPlansOnSale.ListPrices("ALL").Select(p => p.PlanId).ToHashSet();
+        foreach (JsonElement tier in all.Where(p => catalogueTiers.Contains(p.GetProperty("id").GetGuid())))
+        {
+            Guid tierId = tier.GetProperty("id").GetGuid();
+            tier.GetProperty("pokPrices").EnumerateArray().Select(p => p.GetProperty("amount").GetDecimal())
+                .Should().BeEquivalentTo(PokPlansOnSale.ListPrices("ALL").Where(p => p.PlanId == tierId).Select(p => p.Amount));
+        }
     }
 
     // ── W1 S5a: the launch offer on the owner's plan read, POK mode, end in the future / past / absent ──
@@ -284,7 +323,7 @@ public class PlanCatalogueEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(subscriptions);
                     services.AddSingleton(Substitute.For<IIdentityService>());
                     services.AddSingleton(Substitute.For<IPlanLimitService>());
-                    // W1 S2: the owner plan read asks which billing provider runs (default Stripe: no POK prices).
+                    // W1 S2: the owner plan read asks which billing provider runs (default here: None).
                     services.AddSingleton(billing ?? Substitute.For<IBillingProviderSettings>());
                     // W1 S5a: the owner plan read asks whether the launch offer is open (no end configured: never).
                     services.AddSingleton<ILaunchOffer>(new LaunchOffer(Options.Create(new LaunchOfferSettings { EndsAtUtc = launchOfferEndsAtUtc })));

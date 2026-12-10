@@ -174,7 +174,7 @@ export function LoginPage() {
           <Card className="dark:bg-zinc-900/80 dark:border-zinc-700/60 shadow-lg
                    dark:shadow-[0_8px_32px_rgba(255,255,255,0.05)]">
             <CardHeader>
-              <CardTitle>Sign in</CardTitle>
+              <CardTitle as="h1">Sign in</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
@@ -220,7 +220,7 @@ export function LoginPage() {
                         type="checkbox"
                         checked={remember}
                         onChange={(e) => setRemember(e.target.checked)}
-                        className="h-4 w-4 rounded border-input accent-violet-600 cursor-pointer"
+                        className="h-4 w-4 rounded border-input accent-primary cursor-pointer"
                         aria-label="Remember me on this device"
                       />
                       <span className="text-xs text-foreground/70">Remember me</span>
@@ -244,7 +244,7 @@ export function LoginPage() {
 
                 <Button
                   type="submit"
-                  className="w-full bg-violet-600 hover:bg-violet-700 text-white border-0 focus-visible:ring-violet-500"
+                  className="w-full border-0"
                   disabled={isLoading}
                 >
                   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -260,7 +260,7 @@ export function LoginPage() {
                 Don't have an account?{" "}
                 <Link
                   to={clientRegisterUrl}
-                  className="underline underline-offset-4 text-violet-700 dark:text-violet-400 hover:text-violet-800 dark:hover:text-violet-300 py-2 inline-block"
+                  className="underline underline-offset-4 text-link hover:text-foreground py-2 inline-block"
                 >
                   Sign up
                 </Link>

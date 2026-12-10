@@ -138,16 +138,14 @@ export function DataMaintenanceCard() {
           <BackfillStep
             step={1}
             title="Billed-amount snapshot"
-            description="Records what each existing subscription is actually billed (card-billed from Stripe, cash-billed from the plan's monthly price) so MRR stops using the live price list."
+            description="Records what each existing subscription without a billed amount is billed (from the plan's monthly price) so MRR stops using the live price list. A POK card plan already carries its billed amount."
             running={billedRunning}
             onRun={handleBilled}
           >
             {billedResult && (
               <div className="space-y-1.5">
                 <ResultLine>
-                  {billedResult.cardBilledUpdated} card-billed updated
-                  {billedResult.cardBilledSkipped > 0 && `, ${billedResult.cardBilledSkipped} skipped (not found in Stripe)`}
-                  {`, ${billedResult.cashBilledSnapshots.length} cash-billed snapshotted`}.
+                  {`${billedResult.cashBilledSnapshots.length} cash-billed snapshotted`}.
                 </ResultLine>
                 {billedResult.cashBilledSnapshots.length > 0 && (
                   <div className="rounded-md border p-2">

@@ -155,10 +155,12 @@ services:
       Jwt__Issuer: ${JWT_ISSUER:-tattoos-dev}
       Jwt__Audience: ${JWT_AUDIENCE:-tattoos-dev}
       Jwt__SecretKey: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env (min 32 chars)}
-      Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
-      Stripe__PublishableKey: ${STRIPE_PUBLISHABLE_KEY:-}
-      Stripe__WebhookSecretBilling: ${STRIPE_WEBHOOK_SECRET_BILLING:-}
+      # Only the old Connect webhook still reads a Stripe key (W9, 9 Dec 2026: Stripe billing was removed).
       Stripe__WebhookSecretConnect: ${STRIPE_WEBHOOK_SECRET_CONNECT:-}
+      # Who runs the owner's paid checkout: "Pok" or "None". "None" (the local default): no paid checkout, a trial
+      # ends on the Free plan. "Pok" needs Vault with the POK platform key and PokSubscriptions__ActiveMerchantId;
+      # without them the API refuses to start and names what is missing.
+      Billing__Provider: ${BILLING_PROVIDER:-None}
       Pok__BaseUrl: ${POK_BASE_URL:-https://api-staging.pokpay.io}
       Pok__WebhookCallbackBaseUrl: ${POK_WEBHOOK_CALLBACK_BASE_URL:-}
       # Card-deposit kill switch (C-13). On for the local stack (POK staging); production and
@@ -237,7 +239,6 @@ services:
       context: .
       dockerfile: frontend/Dockerfile
       args:
-        VITE_STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
         VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-support@tattooos.co}
         VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
         VITE_APPLE_CLIENT_ID: ${VITE_APPLE_CLIENT_ID:-}

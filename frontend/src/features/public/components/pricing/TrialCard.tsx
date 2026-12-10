@@ -20,7 +20,7 @@ interface TrialCardProps {
   offer?: string | null;
   /** The countdown's text (phase 5), only alongside `offer`. Plain text, no aria-live: a minute ticker read out would be noise. */
   offerCountdown?: string | null;
-  /** The P16 price line for the active billing provider (trialPriceLine), above the button. */
+  /** The P16 price line (TRIAL_PRICE_LINE), above the button. */
   priceLine: string;
 }
 

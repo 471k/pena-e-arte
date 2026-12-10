@@ -40,17 +40,25 @@ const optionalPositiveInt = z.preprocess((v) => {
   return Number.isNaN(n) ? null : n;
 }, z.number().int().positive().nullable());
 
-// Same, but 0 is allowed: the SMS allowance (W3), where Free's 0 means "no SMS, email only".
+// Same, but 0 is allowed: the SMS allowance (W3), where Free's 0 means "no SMS, email only", and the
+// campaign-email allowance (CMP1), where 0 means "no campaign emails".
 const optionalNonNegativeInt = z.preprocess((v) => {
   if (v === "" || v === undefined || v === null) return null;
   const n = typeof v === "string" ? Number(v) : v;
   return Number.isNaN(n) ? null : n;
 }, z.number().int().min(0).nullable());
 
+// CMP3 (RUN6): the campaign-email allowance has no "unlimited": a plan without a number allows none (fail closed),
+// so the editor always sends one. Empty is refused here rather than saved as 0 by surprise.
+const requiredNonNegativeInt = z.preprocess((v) => {
+  if (v === "" || v === undefined || v === null) return undefined;
+  const n = typeof v === "string" ? Number(v) : v;
+  return Number.isNaN(n) ? undefined : n;
+}, z.number({ message: "Enter a number (0 for none)." }).int().min(0));
+
 const priceSectionSchema = z.object({
   enabled:       z.boolean(),
   price:         z.number().min(0).optional(),
-  stripePriceId: z.string().max(200).optional().nullable(),
 });
 
 const schema = z.object({
@@ -66,10 +74,14 @@ const schema = z.object({
   maxAppointmentsPerMonth:  optionalPositiveInt,
   // W3: the SMS allowance replaces the retired notifications cap (no longer edited or sent).
   maxSmsPerMonth:           optionalNonNegativeInt,
+  // CMP1: campaign emails a month; a campaign larger than what is left is refused whole. CMP3: always a number.
+  maxCampaignEmailsPerMonth: requiredNonNegativeInt,
   maxStorageGb:             optionalPositiveInt,
   maxLocations:             optionalPositiveInt,
   allowApiAccess:           z.boolean(),
   prioritySupport:          z.boolean(),
+  // CMP2: always sent; the API refuses an update without it.
+  allowMarketingCampaigns:  z.boolean(),
 }).refine((v) => v.monthly.enabled || v.yearly.enabled, {
   message: "At least one billing interval must be enabled.",
   path: ["monthly"],
@@ -88,21 +100,25 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
-type LimitFieldName = "maxArtists" | "maxAppointmentsPerMonth" | "maxSmsPerMonth" | "maxStorageGb" | "maxLocations";
+type LimitFieldName =
+  | "maxArtists" | "maxAppointmentsPerMonth" | "maxSmsPerMonth" | "maxCampaignEmailsPerMonth"
+  | "maxStorageGb" | "maxLocations";
 
 const EMPTY_DEFAULTS: FormValues = {
   name:                     "",
   monthsFreeOnYearly:       2,
-  monthly:                  { enabled: true, price: undefined, stripePriceId: null },
-  yearly:                   { enabled: false, price: undefined, stripePriceId: null },
+  monthly:                  { enabled: true, price: undefined },
+  yearly:                   { enabled: false, price: undefined },
   allowBrandingRemoval:     false,
   maxArtists:               null,
   maxAppointmentsPerMonth:  null,
   maxSmsPerMonth:           null,
+  maxCampaignEmailsPerMonth: 0,
   maxStorageGb:             null,
   maxLocations:             null,
   allowApiAccess:           false,
   prioritySupport:          false,
+  allowMarketingCampaigns:  false,
 };
 
 function planToFormValues(plan: PlanResponse): FormValues {
@@ -114,31 +130,32 @@ function planToFormValues(plan: PlanResponse): FormValues {
     monthly: {
       enabled:       monthly !== undefined,
       price:         monthly?.price,
-      stripePriceId: monthly?.stripePriceId ?? null,
     },
     yearly: {
       enabled:       yearly !== undefined,
       price:         yearly?.price,
-      stripePriceId: yearly?.stripePriceId ?? null,
     },
     allowBrandingRemoval:     plan.allowBrandingRemoval,
     maxArtists:               plan.maxArtists,
     maxAppointmentsPerMonth:  plan.maxAppointmentsPerMonth,
     maxSmsPerMonth:           plan.maxSmsPerMonth ?? null,
+    // CMP3: a stored null allows none, so the editor shows it as 0.
+    maxCampaignEmailsPerMonth: plan.maxCampaignEmailsPerMonth ?? 0,
     maxStorageGb:             plan.maxStorageGb,
     maxLocations:             plan.maxLocations,
     allowApiAccess:           plan.allowApiAccess,
     prioritySupport:          plan.prioritySupport,
+    allowMarketingCampaigns:  plan.allowMarketingCampaigns,
   };
 }
 
 function toPrices(values: FormValues): PlanPriceRequest[] {
   const prices: PlanPriceRequest[] = [];
   if (values.monthly.enabled) {
-    prices.push({ interval: "Monthly", price: values.monthly.price ?? 0, stripePriceId: values.monthly.stripePriceId });
+    prices.push({ interval: "Monthly", price: values.monthly.price ?? 0 });
   }
   if (values.yearly.enabled) {
-    prices.push({ interval: "Yearly", price: values.yearly.price ?? 0, stripePriceId: values.yearly.stripePriceId });
+    prices.push({ interval: "Yearly", price: values.yearly.price ?? 0 });
   }
   return prices;
 }
@@ -165,19 +182,21 @@ interface LimitFieldProps {
   register: UseFormRegister<FormValues>;
   setValue: UseFormSetValue<FormValues>;
   error?:   string;
-  /** Lowest allowed value; 1 for every limit except the SMS allowance, where 0 is valid. */
+  /** Lowest allowed value; 1 for every limit except the SMS and campaign-email allowances, where 0 is valid. */
   min?:     0 | 1;
+  /** CMP3: false for the campaign-email allowance, which has no "Unlimited" (no number = none). */
+  allowUnlimited?: boolean;
 }
 
-function LimitField({ id, label, name, control, register, setValue, error, min = 1 }: LimitFieldProps) {
+function LimitField({ id, label, name, control, register, setValue, error, min = 1, allowUnlimited = true }: LimitFieldProps) {
   const value = useWatch({ control, name });
-  const unlimited = value === null || value === undefined;
+  const unlimited = allowUnlimited && (value === null || value === undefined);
 
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+        {allowUnlimited && <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
           <input
             id={`${id}-unlimited`}
             type="checkbox"
@@ -188,7 +207,7 @@ function LimitField({ id, label, name, control, register, setValue, error, min =
             }
           />
           Unlimited
-        </label>
+        </label>}
       </div>
       <Input id={id} type="number" min={String(min)} disabled={unlimited} {...register(name)} />
       {error && <p className="text-xs text-destructive-text">{error}</p>}
@@ -253,6 +272,7 @@ export function PlanEditPage() {
   const watchedMonthsFree     = useWatch({ control, name: "monthsFreeOnYearly" });
   const watchedBranding       = useWatch({ control, name: "allowBrandingRemoval" });
   const watchedApiAccess      = useWatch({ control, name: "allowApiAccess" });
+  const watchedCampaigns      = useWatch({ control, name: "allowMarketingCampaigns" });
 
   const paidMonths = watchedMonthsFree !== undefined ? 12 - watchedMonthsFree : null;
   const suggestedYearly =
@@ -272,10 +292,12 @@ export function PlanEditPage() {
       maxArtists:               values.maxArtists,
       maxAppointmentsPerMonth:  values.maxAppointmentsPerMonth,
       maxSmsPerMonth:           values.maxSmsPerMonth,
+      maxCampaignEmailsPerMonth: values.maxCampaignEmailsPerMonth,
       maxStorageGb:             values.maxStorageGb,
       maxLocations:             values.maxLocations,
       allowApiAccess:           values.allowApiAccess,
       prioritySupport:          values.prioritySupport,
+      allowMarketingCampaigns:  values.allowMarketingCampaigns,
     };
 
     let savedReceipt: ActionReceipt;
@@ -403,11 +425,6 @@ export function PlanEditPage() {
                         {...register("monthly.price", { valueAsNumber: true })} />
                       {errors.monthly?.price && <p className="text-xs text-destructive-text">{errors.monthly.price.message}</p>}
                     </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="monthlyStripePriceId" className="text-xs text-muted-foreground">Stripe Monthly Price ID</Label>
-                      <Input id="monthlyStripePriceId" placeholder="price_…" className="text-xs font-mono"
-                        {...register("monthly.stripePriceId")} />
-                    </div>
                   </div>
                 )}
               </div>
@@ -436,11 +453,6 @@ export function PlanEditPage() {
                         </p>
                       )}
                       {errors.yearly?.price && <p className="text-xs text-destructive-text">{errors.yearly.price.message}</p>}
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="yearlyStripePriceId" className="text-xs text-muted-foreground">Stripe Yearly Price ID</Label>
-                      <Input id="yearlyStripePriceId" placeholder="price_…" className="text-xs font-mono"
-                        {...register("yearly.stripePriceId")} />
                     </div>
                   </div>
                 )}
@@ -472,6 +484,14 @@ export function PlanEditPage() {
                 />
                 <Label>API access &amp; webhooks</Label>
               </div>
+              <div className="flex items-center gap-2">
+                <ToggleSwitch
+                  checked={watchedCampaigns}
+                  onChange={() => setValue("allowMarketingCampaigns", !watchedCampaigns, { shouldDirty: true })}
+                  aria-label="Marketing campaigns"
+                />
+                <Label>Marketing campaigns</Label>
+              </div>
               {/* prioritySupport toggle intentionally hidden — no support-priority routing
                   is implemented, unlike allowApiAccess above (real, enforced feature). */}
             </CardContent>
@@ -494,6 +514,16 @@ export function PlanEditPage() {
                   error={errors.maxSmsPerMonth?.message} />
                 <p className="text-[11px] text-muted-foreground">
                   0 = no SMS. When used up, messages go by email instead; nothing is blocked.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <LimitField id="maxCampaignEmailsPerMonth" label="Campaign emails per month"
+                  name="maxCampaignEmailsPerMonth" min={0} allowUnlimited={false}
+                  control={control} register={register} setValue={setValue}
+                  error={errors.maxCampaignEmailsPerMonth?.message} />
+                <p className="text-[11px] text-muted-foreground">
+                  0 = none; there is no unlimited. A campaign larger than what is left this month is refused whole;
+                  nothing is half-sent.
                 </p>
               </div>
               <LimitField id="maxStorageGb" label="Storage (GB)" name="maxStorageGb"

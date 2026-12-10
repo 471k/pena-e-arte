@@ -15,28 +15,63 @@
 set -e
 
 SCAN="git --staged --redact"
+IMAGE="ghcr.io/gitleaks/gitleaks:latest"
 
-REPO_ROOT="$(git rev-parse --show-toplevel)"
+# Docker scan, in the main clone and in a git worktree alike. git runs here, on the host, where it
+# knows the worktree and the index this commit uses, and the container is given only the text to
+# scan: the added lines of the staged diff, on stdin. No path of this machine reaches the container.
+# Why not mount the repo and run `gitleaks git --staged` inside the container:
+#  - in a worktree, .git is a FILE that points at the main clone's git dir by a host path the
+#    container cannot see: the scan says "not a git repository", scans 0 bytes and passes (HOOK1,
+#    seen 15 Nov 2026);
+#  - in the main clone, `git commit -a` and `git commit <path>` stage into a temporary index named by
+#    GIT_INDEX_FILE, a host path the container never sees: the container's git read the real index
+#    and missed the commit's changes (HOOK2, 9 Dec 2026). Host git honours GIT_INDEX_FILE.
+scan_staged_additions_in_docker() {
+    DIFF="$(mktemp)"
+    trap 'rm -f "$DIFF"' EXIT
+    # A simple command, not the left side of a pipe: if git cannot make the diff, `set -e` stops here.
+    git diff --cached -U0 --no-ext-diff --no-color > "$DIFF"
+
+    # Added lines only (the "+++ b/<file>" headers come along, harmless), as `gitleaks git` does:
+    # taking a secret OUT must not be refused. The JSON report goes to stdout, the log to stderr.
+    if REPORT="$(grep '^+' "$DIFF" | docker run --rm -i "$IMAGE" stdin --redact --no-banner \
+            --report-format json --report-path -)"; then
+        return 0
+    fi
+
+    # Refused (a finding), or the scan could not run (Docker stopped, image missing): no commit
+    # either way. The report numbers lines of the stream it was given; name the file and line.
+    FOUND="$(printf '%s\n' "$REPORT" | awk '
+        FNR == NR {
+            if ($1 == "\"RuleID\":") { rule = $2; gsub(/[",]/, "", rule) }
+            if ($1 == "\"StartLine\":") { at[$2 + 0] = rule }
+            next
+        }
+        /^diff --git / { in_hunk = 0 }
+        /^@@ /         { split($3, pos, ","); line = substr(pos[1], 2) - 1; in_hunk = 1 }
+        /^\+/ {
+            sent++
+            if (in_hunk) { line++ } else { file = substr($0, 5); sub(/^b\//, "", file); sub(/\t$/, "", file) }
+            if (sent in at) { printf "  %s:%d (%s)\n", file, line, at[sent] }
+        }
+    ' - "$DIFF")"
+    if [ -n "$FOUND" ]; then
+        echo "pre-commit: commit refused. gitleaks findings in the staged changes (file:line, rule):" >&2
+        echo "$FOUND" >&2
+    else
+        echo "pre-commit: commit refused. The gitleaks scan did not pass (see its lines above)." >&2
+        echo "(Refusing to skip the secret scan.)" >&2
+    fi
+    return 1
+}
 
 if command -v gitleaks >/dev/null 2>&1; then
+    # A local binary runs `git diff --staged` on this host as a child process, which inherits this
+    # hook's environment, GIT_INDEX_FILE included: it sees the index this commit uses.
     gitleaks $SCAN
 elif command -v docker >/dev/null 2>&1; then
-    # In a git worktree, .git is a FILE pointing at the main clone's git dir by a host path the
-    # container can't see, so the scan below finds nothing staged and passes having scanned 0 bytes.
-    # Say so, so a green hook here is not read as evidence (CONTRIBUTING.md, seen 15 Nov 2026).
-    if [ -f "$REPO_ROOT/.git" ]; then
-        echo "pre-commit: WARNING - this is a git worktree; the Docker gitleaks scan cannot see its" >&2
-        echo "git dir and will scan 0 bytes. Install a local gitleaks binary, or rely on CI gitleaks." >&2
-    fi
-    # MSYS_NO_PATHCONV stops Git-Bash-on-Windows mangling the container path (/repo ->
-    # C:/Program Files/Git/repo); harmless on Linux/macOS. GIT_CONFIG_* injects
-    # safe.directory so the container's git trusts the bind-mounted repo (root vs host uid).
-    MSYS_NO_PATHCONV=1 docker run --rm \
-        -e GIT_CONFIG_COUNT=1 \
-        -e GIT_CONFIG_KEY_0=safe.directory \
-        -e GIT_CONFIG_VALUE_0=/repo \
-        -v "$REPO_ROOT:/repo" -w /repo \
-        ghcr.io/gitleaks/gitleaks:latest $SCAN
+    scan_staged_additions_in_docker
 else
     echo "pre-commit: neither 'gitleaks' nor 'docker' is available — cannot scan staged" >&2
     echo "changes for secrets. Install gitleaks (https://github.com/gitleaks/gitleaks) or" >&2

@@ -20,8 +20,33 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
 
     private readonly ListLogger<TrialExpiryWarningJob> _logger = new();
 
-    private TrialExpiryWarningJob CreateSut(AppDbContext db, TimeProvider? clock = null) =>
-        new(_notifications, db, _realtime, clock ?? TimeProvider.System, _logger);
+    // The POK merchant this class's yearly POK plans are provisioned on; its own, so other classes' rows never count.
+    private readonly string _merchant = $"merchant-tw-{Guid.NewGuid():N}";
+
+    private TrialExpiryWarningJob CreateSut(
+        AppDbContext db, TimeProvider? clock = null, IBillingProviderSettings? billing = null) =>
+        new(_notifications, db, _realtime, clock ?? TimeProvider.System, billing ?? BillingModes.Pok(_merchant), _logger);
+
+    // ── The email says what happens at the end: Free (W1 S3; W9: the only outcome, in Pok and None mode) ──────────
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExecuteAsync_SaysTheStudioMovesToFree_NeverReadOnlyGrace(bool pokMode)
+    {
+        DateTime trialEnd = DateTime.UtcNow.AddHours(47);
+        Guid studioId = await SeedStudio("owner@pokmode.com", trialEnd: trialEnd, studioTrialEnd: trialEnd);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db, billing: pokMode ? BillingModes.Pok(_merchant) : BillingModes.None()).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            "owner@pokmode.com", "Your TattooOS trial expires in 48 hours",
+            Arg.Is<string>(body =>
+                body.Contains("your studio moves to the Free plan. Nothing is billed and your data stays.")
+                && !body.Contains("grace period") && !body.Contains("read-only") && !body.Contains("suspended")),
+            Arg.Any<CancellationToken>());
+    }
 
     // ── Stored date and status win over the schedule (28 Nov) ────────────────────
 
@@ -88,6 +113,27 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
             Arg.Any<string>(), Arg.Any<string>(),
             Arg.Is<string>(body => body.Contains($"{trialEnd:dddd, dd MMMM yyyy} at 14:30 UTC")),
             Arg.Any<CancellationToken>());
+    }
+
+    // 10 Dec 2026: the warning is claimed for the trial end it names, so a second run (a Hangfire re-run, or the
+    // hourly sweep) sends nothing more for the same end.
+    [Fact]
+    public async Task ExecuteAsync_SecondRunForTheSameTrialEnd_SendsNothingMore()
+    {
+        Guid studioId = await SeedStudio("owner@twice.com");
+
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+            await CreateSut(db).ExecuteAsync(studioId);
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+            await CreateSut(db).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _logger.Messages(LogLevel.Information).Last().Should()
+            .StartWith($"TrialExpiryWarningJob {studioId}: skipped, already warned for trial end ");
+        await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
+        Subscription sub = await verify.Subscriptions.AsNoTracking().SingleAsync(s => s.StudioId == studioId);
+        sub.TrialWarningSentFor.Should().Be(sub.TrialExpiresAt);
     }
 
     private async Task RunAndExpectSkip(Guid studioId, string reason)
@@ -222,6 +268,23 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
             Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task ExecuteAsync_EmailBody_NamesNoTrialLength()
+    {
+        // REF1: a studio that registered with a referral code has a 44-day trial, and an admin can extend any
+        // trial, so the email must not call it a "14-day" trial.
+        Guid studioId = await SeedStudio("owner@length.com");
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Is<string>(body => body.Contains("Your free trial of") && !body.Contains("14-day") && !body.Contains("44-day")),
+            Arg.Any<CancellationToken>());
+    }
+
     // ── Yearly saving paragraph (D7, §7.4) ───────────────────────────────────────
 
     [Fact]
@@ -246,9 +309,9 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
     public async Task ExecuteAsync_OnlySomePaidTiersHavePurchasableYearly_NamesThem()
     {
         await ResetPlansAsync();
-        // Starter has an unlinked Yearly row (StripePriceId null — not purchasable, D4);
-        // Premium's is linked. Matches the real current-catalogue state (Batch 3 pending).
-        await SeedPlan("Starter", 29m, yearlyPrice: 290m, yearlyStripePriceId: null);
+        // Starter has a Yearly row with no yearly POK plan on sale (not purchasable, D4);
+        // Premium's yearly POK plan is on sale.
+        await SeedPlan("Starter", 29m, yearlyPrice: 290m, yearlySoldOnPok: false);
         await SeedPurchasableTier("Premium", 79m, 790m);
         Guid studioId = await SeedStudio("owner@some-yearly.com");
 
@@ -265,11 +328,29 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
     public async Task ExecuteAsync_NoPurchasableYearlyPrice_OmitsParagraph()
     {
         await ResetPlansAsync();
-        await SeedPlan("Starter", 29m, yearlyPrice: null, yearlyStripePriceId: null);
+        await SeedPlan("Starter", 29m, yearlyPrice: null, yearlySoldOnPok: false);
         Guid studioId = await SeedStudio("owner@no-yearly.com");
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         await CreateSut(db).ExecuteAsync(studioId);
+
+        await _notifications.Received(1).SendEmailAsync(
+            Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Is<string>(body => !body.Contains("months free") && !body.Contains("Yearly billing is available")),
+            Arg.Any<CancellationToken>());
+    }
+
+    // W9: with Billing:Provider = None nothing can be bought, so the email never advertises yearly billing, even when
+    // the yearly POK plans exist in the table.
+    [Fact]
+    public async Task ExecuteAsync_NoneMode_OmitsTheYearlyParagraph()
+    {
+        await ResetPlansAsync();
+        await SeedPurchasableTier("Premium", 79m, 790m);
+        Guid studioId = await SeedStudio("owner@none-mode.com");
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateSut(db, billing: BillingModes.None()).ExecuteAsync(studioId);
 
         await _notifications.Received(1).SendEmailAsync(
             Arg.Any<string>(), Arg.Any<string>(),
@@ -292,29 +373,33 @@ public class TrialExpiryWarningJobTests(DatabaseFixture fixture)
     }
 
     private Task SeedPurchasableTier(string name, decimal monthlyPrice, decimal yearlyPrice) =>
-        SeedPlan(name, monthlyPrice, yearlyPrice, yearlyStripePriceId: $"price_{name.ToLowerInvariant()}_yearly");
+        SeedPlan(name, monthlyPrice, yearlyPrice, yearlySoldOnPok: true);
 
+    /// <summary>A tier with its Monthly (and optionally Yearly) price. <paramref name="yearlySoldOnPok"/>: a yearly POK
+    /// plan is on sale for it on this class's merchant, which is what makes its yearly price purchasable (W9).</summary>
     private async Task SeedPlan(
-        string name, decimal monthlyPrice, decimal? yearlyPrice, string? yearlyStripePriceId)
+        string name, decimal monthlyPrice, decimal? yearlyPrice, bool yearlySoldOnPok)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         Plan plan = new() { Name = name };
-        plan.Prices.Add(new PlanPrice
-        {
-            Interval = BillingInterval.Monthly,
-            Price = monthlyPrice,
-            StripePriceId = $"price_{name.ToLowerInvariant()}_monthly",
-        });
+        plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = monthlyPrice });
         if (yearlyPrice is decimal yp)
+            plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Yearly, Price = yp });
+        db.Plans.Add(plan);
+        if (yearlySoldOnPok && yearlyPrice is decimal sold)
         {
-            plan.Prices.Add(new PlanPrice
+            db.PokSubscriptionPlans.Add(new PokSubscriptionPlan
             {
-                Interval = BillingInterval.Yearly,
-                Price = yp,
-                StripePriceId = yearlyStripePriceId,
+                PlanId = plan.Id,
+                BillingInterval = BillingInterval.Yearly,
+                Currency = "ALL",
+                Amount = sold,
+                PokMerchantId = _merchant,
+                PokPlanId = $"pokplan-{Guid.NewGuid():N}",
+                WebhookSecretPath = "platform/pok-merchants/test",
+                CreatedAt = DateTime.UtcNow,
             });
         }
-        db.Plans.Add(plan);
         await db.SaveChangesAsync();
     }
 

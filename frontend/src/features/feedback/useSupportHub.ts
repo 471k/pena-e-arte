@@ -2,22 +2,23 @@ import { useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
-import { isTokenExpired } from "@/shared/utils/jwt";
+import { useHubAuth } from "@/shared/signalr/useHubAuth";
 import { feedbackApi } from "./feedbackApi";
 import type { FeedbackMessageResponse } from "./feedback.types";
 
 // Unlike useSignalR (always-on for the whole layout, joins a studio group), this only
 // connects while a SupportTicketThread is mounted, and joins a ticket group instead.
 export function useSupportHub(feedbackReportId: string | null) {
-  const token         = useAppSelector((s) => s.auth.token);
+  // RT4: keyed on who is signed in; connects and reconnects with the current token (useHubAuth).
+  const { identity, accessToken } = useHubAuth();
   const currentUserId = useAppSelector((s) => s.auth.user?.id);
   const dispatch      = useAppDispatch();
 
   useEffect(() => {
-    if (!feedbackReportId || !token || isTokenExpired(token)) return;
+    if (!feedbackReportId || !identity) return;
 
     const hubBase = hubBaseUrl();
-    const conn = createHubConnection(`${hubBase}/hubs/support`, token!);
+    const conn = createHubConnection(`${hubBase}/hubs/support`, accessToken);
 
     // Block body required — see useSignalR.ts for why an implicit-return arrow breaks
     // SignalR's client (it tries to send dispatch's return value back as an invocation result).
@@ -42,5 +43,5 @@ export function useSupportHub(feedbackReportId: string | null) {
     return () => {
       void start.finally(() => conn.stop());
     };
-  }, [feedbackReportId, token, currentUserId, dispatch]);
+  }, [feedbackReportId, identity, accessToken, currentUserId, dispatch]);
 }

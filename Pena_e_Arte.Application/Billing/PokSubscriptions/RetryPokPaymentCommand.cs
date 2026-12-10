@@ -10,7 +10,7 @@ using Pena_e_Arte.Domain.Interfaces;
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
 /// <summary>
-/// POST /api/v1/billing/subscription/pok-retry (OwnerOnly, W1 S3 R13; 404 unless <c>Billing:Provider = Pok</c>). Charges
+/// POST /api/v1/billing/subscription/pok-retry (OwnerOnly, W1 S3 R13; refused unless <c>Billing:Provider = Pok</c>). Charges
 /// the caller's past-due POK subscription now. POK uses up one of its scheduled retries for it (docs, Failed renewals),
 /// which the Billing page says before the owner confirms. Allowed only while PastDue on POK; otherwise 409.
 /// <para>POK answers 200 whether or not the bank accepted. Its state is then applied at once through
@@ -39,8 +39,7 @@ public class RetryPokPaymentHandler(
 
     public async Task<PokRetryPaymentResponse> Handle(RetryPokPaymentCommand command, CancellationToken ct)
     {
-        if (settings.Provider != BillingProvider.Pok)
-            throw new NotFoundException("POK payment retry", "disabled");
+        PaidPlans.EnsureAvailable(settings);
 
         PokBilledSubscription billed = await PokBilledSubscription.LoadAsync(db, tenant.StudioId, ct);
         if (!billed.BilledOnPok || billed.Subscription.Status != SubscriptionStatus.PastDue)

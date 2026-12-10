@@ -109,9 +109,11 @@ describe("SupportTicketThread", () => {
     );
   });
 
-  it("renders a video icon (not an <img>) for video attachments", () => {
+  // A11Y3 (9 Dec 2026): the video branch is gone (no video can be attached since VID1). Every attachment is an
+  // image thumbnail, whatever its file name says.
+  it("has no video branch: every attachment renders as an image thumbnail", () => {
     renderThread(true, { ...REPORT, attachmentUrls: ["https://cdn.example.com/clip.mp4"] });
-    expect(screen.queryByAltText("Feedback attachment")).not.toBeInTheDocument();
+    expect(screen.getByAltText("Feedback attachment")).toHaveAttribute("src", "https://cdn.example.com/clip.mp4");
     expect(screen.getByRole("link")).toHaveAttribute("href", "https://cdn.example.com/clip.mp4");
   });
 

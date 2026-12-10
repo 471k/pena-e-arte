@@ -15,31 +15,30 @@ public class CancelPlanChangeHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
-    private readonly IStripeBillingService _billing = Substitute.For<IStripeBillingService>();
     private readonly Guid _studioId = Guid.NewGuid();
 
     public CancelPlanChangeHandlerTests() =>
         _tenant.StudioId.Returns(_studioId);
 
     private CancelPlanChangeHandler CreateSut() =>
-        new(_db, _tenant, _billing, NullLogger<CancelPlanChangeHandler>.Instance);
+        new(_db, _tenant, NullLogger<CancelPlanChangeHandler>.Instance);
 
+    // W9: only the stored pending plan is cleared; there is no provider schedule to release.
     [Fact]
-    public async Task Handle_PendingChange_ClearsPendingPlanAndReleasesSchedule()
+    public async Task Handle_PendingChange_ClearsPendingPlan()
     {
-        await SeedSubscription(pendingPlanId: Guid.NewGuid(), stripeSubId: "sub_123");
+        await SeedSubscription(pendingPlanId: Guid.NewGuid());
 
         SubscriptionResponse result = await CreateSut().Handle(new CancelPlanChangeCommand(), default);
 
         result.PendingPlanId.Should().BeNull();
         _db.Subscriptions.Single(s => s.StudioId == _studioId).PendingPlanId.Should().BeNull();
-        await _billing.Received(1).CancelScheduledPriceChangeAsync("sub_123", Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_PendingChange_ClearsPendingBillingInterval()
     {
-        await SeedSubscription(pendingPlanId: Guid.NewGuid(), stripeSubId: "sub_123", pendingBillingInterval: BillingInterval.Yearly);
+        await SeedSubscription(pendingPlanId: Guid.NewGuid(), pendingBillingInterval: BillingInterval.Yearly);
 
         SubscriptionResponse result = await CreateSut().Handle(new CancelPlanChangeCommand(), default);
 
@@ -50,7 +49,7 @@ public class CancelPlanChangeHandlerTests
     [Fact]
     public async Task Handle_NoPendingChange_ThrowsBusinessRuleViolation()
     {
-        await SeedSubscription(pendingPlanId: null, stripeSubId: "sub_123");
+        await SeedSubscription(pendingPlanId: null);
 
         Func<Task> act = () => CreateSut().Handle(new CancelPlanChangeCommand(), default);
 
@@ -67,7 +66,7 @@ public class CancelPlanChangeHandlerTests
     }
 
     private async Task SeedSubscription(
-        Guid? pendingPlanId, string? stripeSubId, BillingInterval? pendingBillingInterval = null)
+        Guid? pendingPlanId, BillingInterval? pendingBillingInterval = null)
     {
         _db.Subscriptions.Add(new Subscription
         {
@@ -75,7 +74,6 @@ public class CancelPlanChangeHandlerTests
             PendingPlanId = pendingPlanId,
             PendingBillingInterval = pendingBillingInterval,
             Status = SubscriptionStatus.Active,
-            StripeSubscriptionId = stripeSubId,
             TrialExpiresAt = DateTime.UtcNow.AddDays(-20),
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(10),
             GracePeriodEnd = DateTime.UtcNow.AddDays(-13),

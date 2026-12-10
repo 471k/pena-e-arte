@@ -21,18 +21,24 @@ public class Subscription
 
     public SubscriptionStatus Status { get; set; }
 
-    /// <summary>True when Stripe will cancel this subscription at CurrentPeriodEnd instead of
-    /// renewing it — Status stays "Active" until then, so this is the only signal that the
-    /// subscription is actually ending. Mirrors Stripe's subscription.cancel_at_period_end.</summary>
+    /// <summary>True when this subscription ends at CurrentPeriodEnd instead of renewing (POK cancels it then, or a
+    /// cash plan's paid period runs out) — Status stays "Active" until then, so this is the only signal that the
+    /// subscription is actually ending.</summary>
     public bool CancelAtPeriodEnd { get; set; }
 
     /// <summary>Null once the subscription converts to a paid plan — trial is no longer applicable.</summary>
     public DateTime? TrialExpiresAt { get; set; }
+
+    /// <summary>The trial end the owner's 48-hour warning email was sent for (TrialExpiryWarningJob). A warning is due
+    /// while this differs from <see cref="TrialExpiresAt"/>, so a trial an admin extends gets one warning for its new
+    /// end, and the scheduled job and the hourly sweep claim it atomically (only one of them sends). Null when no
+    /// warning was sent for any end.</summary>
+    public DateTime? TrialWarningSentFor { get; set; }
+
     public DateTime CurrentPeriodEnd { get; set; }
     public DateTime GracePeriodEnd { get; set; }
-    public string? StripeSubscriptionId { get; set; }
 
-    /// <summary>POK's subscription id when this studio is billed through POK (W1). Null on Stripe-billed,
+    /// <summary>POK's subscription id when this studio is billed through POK (W1). Null on
     /// trial-only and cash-billed subscriptions.</summary>
     public string? PokSubscriptionId { get; set; }
 
@@ -58,19 +64,14 @@ public class Subscription
     /// Does not affect the TenantMiddleware PastDue request block — only the reminder emails.</summary>
     public bool DunningExcludedManually { get; set; }
 
-    /// <summary>What this subscription is actually billed, snapshotted from Stripe (or the
-    /// cash-billed Monthly PlanPrice) at create/checkout/webhook time. Null until a billing
+    /// <summary>What this subscription is actually billed, snapshotted from the POK plan (or the
+    /// cash-billed Monthly PlanPrice) at activation time. Null until a billing
     /// event populates it or the backfill command runs — MrrRules.MonthlyEquivalent falls back
     /// to the live PlanPrice lookup while null. See architecture.md Decisions Log, "Subscription
     /// billed-amount snapshot".</summary>
     public decimal? BilledUnitAmount { get; set; }
     public int? BilledQuantity { get; set; }
     public string? BilledCurrency { get; set; }
-
-    /// <summary>Percent off from a `forever`-duration Stripe coupon only. Null for `once`/
-    /// `repeating` coupons — those are temporary and must never reduce MRR (contracted
-    /// revenue).</summary>
-    public decimal? RecurringDiscountPercent { get; set; }
 
     public Studio Studio { get; set; } = null!;
     public Plan? Plan { get; set; }

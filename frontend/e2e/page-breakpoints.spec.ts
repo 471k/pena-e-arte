@@ -71,6 +71,74 @@ test("AdminStudioDetail: Actions stack under the details below 1100, and sit bes
   }
 });
 
+// B9 (8 Dec 2026): the MRR card says what its figure holds now that plans are billed in euros and in lek. Its note
+// is the longest text on the smallest card, so each state is checked where it has the least room: the note must show
+// whole, inside its card, with no sideways scroll. With lek, the trend's currency switch must fit its header too.
+test("Admin dashboard: the MRR card's currency note shows whole at phone and desktop widths, in every state", async ({ page }) => {
+  const STATS = {
+    totalStudios: 128, activeSubscriptions: 96, trialStudios: 14, gracePeriodStudios: 3, pastDueStudios: 5, cancelledStudios: 7,
+    suspendedStudios: 3, mrr: 4321.5, mrrGrowthPercent: 4.2, trialConversionRate: 0.61, newStudiosThisMonth: 9, payingStudios: 96,
+    atRiskMrr: 210, scheduledChurnMrr: 99, pausedMrr: 45, discountsThisMonth: 120, refundsThisMonth: 2,
+  };
+  const LEK = { mrr: 86000, mrrGrowthPercent: 7.5, payingStudios: 43, atRiskMrr: 4000, scheduledChurnMrr: 2000, pausedMrr: 6000 };
+  const TOTAL = { mrr: 5194.86, mrrGrowthPercent: 4.8, payingStudios: 139, rate: 98.47, rateDate: "2026-12-07", rateSource: "BoA-Fix", rateIsStale: true };
+  const STATES = [
+    { name: "nothing in lek", stats: STATS, lekTrend: false,
+      note: /^Counts subscriptions billed in euros and in lek\. None is billed in lek right now\.$/ },
+    { name: "lek with a stored rate", stats: { ...STATS, lek: LEK, euroTotal: TOTAL }, lekTrend: true,
+      note: /in euros \+ ALL\s86,000 in lek\. Lek converted at the Bank of Albania rate of 7 Dec 2026: 1 EUR = 98\.47 ALL\. That rate is more than 7 days old\.$/ },
+    { name: "lek with no stored rate", stats: { ...STATS, lek: LEK, euroTotal: null }, lekTrend: true,
+      note: /^No euro total: no Bank of Albania rate is stored\. Lek is shown as billed, not converted\.$/ },
+  ];
+
+  await as(page, ADMIN_TOKEN, 320);
+  // The dashboard's own lists: the catch-all's bare `[]` has no `items`, which the refunds card reads.
+  await page.route(/\/api\/v1\/platform\/refunds(\?.*)?$/, (r) => r.fulfill(json({ items: [], totalCount: 0 })));
+
+  for (const state of STATES) {
+    await page.route("**/api/v1/platform/stats", (r) => r.fulfill(json(state.stats)));
+    await page.route("**/api/v1/platform/mrr-history*", (r) => r.fulfill(json(state.lekTrend
+      ? [
+          { month: "2026-10", mrr: 4100, isEstimated: false, mrrLek: 0 },
+          { month: "2026-11", mrr: 4200, isEstimated: false, mrrLek: 80000 },
+          { month: "2026-12", mrr: 4321.5, isEstimated: false, mrrLek: 86000 },
+        ]
+      : [])));
+
+    for (const width of [320, 390, 1280]) {
+      const where = `${state.name} at ${width}`;
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/platform");
+
+      const note = page.getByText(state.note);
+      await expect(note, `note, ${where}`).toBeVisible();
+      const n = (await note.boundingBox())!;
+      expect(n.x, `left edge, ${where}`).toBeGreaterThanOrEqual(0);
+      expect(n.x + n.width, `right edge, ${where}`).toBeLessThanOrEqual(width);
+      expect(await note.evaluate((el) => el.scrollWidth - el.clientWidth), `clipped, ${where}`).toBeLessThanOrEqual(0);
+
+      if (state.lekTrend) {
+        const currencySwitch = page.getByRole("group", { name: "Currency shown in the MRR trend" });
+        await expect(currencySwitch, `currency switch, ${where}`).toBeVisible();
+        const s = (await currencySwitch.boundingBox())!;
+        expect(s.x, `switch left edge, ${where}`).toBeGreaterThanOrEqual(0);
+        expect(s.x + s.width, `switch right edge, ${where}`).toBeLessThanOrEqual(width);
+      }
+      if (state.stats === STATES[2].stats) {
+        // No rate: the lek figure stands beside the euro one, inside the card.
+        const lekFigure = page.getByText(/^\+ ALL\s86,000$/);
+        await expect(lekFigure, `lek figure, ${where}`).toBeVisible();
+        const f = (await lekFigure.boundingBox())!;
+        expect(f.x + f.width, `lek figure right edge, ${where}`).toBeLessThanOrEqual(width);
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        `sideways scroll, ${where}`,
+      ).toBeLessThanOrEqual(0);
+    }
+  }
+});
+
 test("Messages: one pane at a time below 800, list and thread side by side from 800", async ({ page }) => {
   for (const [width, split] of [[799, false], [800, true]] as const) {
     if (width === 799) await as(page, OWNER_TOKEN, width); else await page.setViewportSize({ width, height: 900 });

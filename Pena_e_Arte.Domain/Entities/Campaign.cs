@@ -26,4 +26,8 @@ public class Campaign : TenantEntity
     public DateTime? SentAt { get; set; }
     public int RecipientCount { get; set; }
     public int DeliveredCount { get; set; }
+
+    /// <summary>Why a campaign with Status Failed was not sent, in words the owner reads (CMP1: the plan's
+    /// monthly campaign-email allowance was too small when the job ran). Null otherwise, and on older rows.</summary>
+    public string? FailureReason { get; set; }
 }

@@ -13,10 +13,15 @@ using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Platform;
 
+/// <summary>
+/// The admin cancel of a subscription that is NOT billed through POK (the POK path is in PokCancelTests). W9 (9 Dec
+/// 2026): there is no Stripe call and no refund on this path any more. Such a row is cancelled like a cash plan (the
+/// Stripe ids are out of the model since W9-COL).
+/// </summary>
 public class CancelSubscriptionHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
-    private readonly IStripeBillingService _stripe = Substitute.For<IStripeBillingService>();
+    private readonly IPokSubscriptionClient _pok = Substitute.For<IPokSubscriptionClient>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
 
     public CancelSubscriptionHandlerTests()
@@ -25,7 +30,7 @@ public class CancelSubscriptionHandlerTests
     }
 
     private CancelSubscriptionHandler CreateSut() =>
-        new(_db, _stripe, _currentUser, TimeProvider.System, TestPokCancellation.Create(_db), NullLogger<CancelSubscriptionHandler>.Instance);
+        new(_db, _currentUser, TimeProvider.System, TestPokCancellation.Create(_db, _pok), NullLogger<CancelSubscriptionHandler>.Instance);
 
     [Theory]
     [InlineData(SubscriptionStatus.Active)]
@@ -34,7 +39,7 @@ public class CancelSubscriptionHandlerTests
     [InlineData(SubscriptionStatus.GracePeriod)]
     public async Task Handle_CancellableStatus_SetsStatusToCancelled(SubscriptionStatus status)
     {
-        Guid studioId = await SeedStudio(status, stripeId: null);
+        Guid studioId = await SeedStudio(status);
 
         await CreateSut().Handle(await Confirmed(studioId), default);
 
@@ -45,48 +50,50 @@ public class CancelSubscriptionHandlerTests
     [Theory]
     [InlineData(SubscriptionStatus.Active)]
     [InlineData(SubscriptionStatus.PastDue)]
-    public async Task Handle_WithStripeSubscriptionId_CallsStripeCancellation(SubscriptionStatus status)
+    public async Task Handle_ActiveOrPastDueRow_CancelsTheRow_AndCallsNoProvider(SubscriptionStatus status)
     {
-        const string stripeId = "sub_test_123";
-        Guid studioId = await SeedStudio(status, stripeId: stripeId);
+        // W9-COL: was "with a stored Stripe subscription id"; that id is out of the model.
+        Guid studioId = await SeedStudio(status);
 
         await CreateSut().Handle(await Confirmed(studioId), default);
 
-        await _stripe.Received(1).CancelSubscriptionAsync(stripeId, Arg.Any<CancellationToken>());
+        _db.Subscriptions.Single(s => s.StudioId == studioId).Status.Should().Be(SubscriptionStatus.Cancelled);
+        _pok.ReceivedCalls().Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task Handle_WithoutStripeSubscriptionId_DoesNotCallStripe()
+    // W9: a yearly row not billed through POK, with a stored charge (a Stripe invoice before W9-COL). Before, the yearly formula (or the admin's override) refunded it
+    // through Stripe. Now nothing is refunded under any rule, no refund row is written, and the review says so.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("AdminFull")]
+    [InlineData("AdminNone")]
+    public async Task Handle_YearlyCashRowWithAStoredCharge_NoRefundUnderAnyRule_NoRefundRow(string? overrideRule)
     {
-        Guid studioId = await SeedStudio(SubscriptionStatus.Active, stripeId: null);
+        (Guid studioId, Guid subId) = await SeedYearlyStudioWithInvoice("sub_w9_history", amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3);
+        AdminCancellationQuoteResponse review = await new GetAdminCancellationQuoteHandler(_db, TimeProvider.System)
+            .Handle(new GetAdminCancellationQuoteQuery(studioId), default);
+        _db.ChangeTracker.Clear();
+        CancelSubscriptionCommand command = await Confirmed(studioId, overrideRule, overrideRule is null ? null : "Goodwill");
 
-        await CreateSut().Handle(await Confirmed(studioId), default);
+        await CreateSut().Handle(command, default);
 
-        await _stripe.DidNotReceive().CancelSubscriptionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Handle_StripeCallFails_DoesNotThrow_AndLocalRecordIsStillCancelled()
-    {
-        const string stripeId = "sub_fail_456";
-        Guid studioId = await SeedStudio(SubscriptionStatus.Active, stripeId: stripeId);
-
-        _stripe.CancelSubscriptionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-               .ThrowsAsync(new Exception("Stripe timeout"));
-
-        CancelSubscriptionCommand command = await Confirmed(studioId);
-        Func<Task> act = () => CreateSut().Handle(command, default);
-
-        await act.Should().NotThrowAsync();
-        _db.Subscriptions.Single(s => s.StudioId == studioId)
-            .Status.Should().Be(SubscriptionStatus.Cancelled);
+        review.RefundApplies.Should().BeFalse();
+        review.FormulaRefund.Should().Be(0m);
+        review.FullRefund.Should().Be(0m);
+        review.InvoiceId.Should().BeNull();
+        review.BilledThroughStripe.Should().BeFalse();
+        review.Provider.Should().Be("None");
+        _db.Subscriptions.Single(s => s.Id == subId).Status.Should().Be(SubscriptionStatus.Cancelled);
+        _db.SubscriptionRefunds.Should().BeEmpty();
+        command.ComputedRefundAmount.Should().BeNull();
+        _pok.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
     public async Task Handle_ClearsPendingPlanId()
     {
         Guid planId = Guid.NewGuid();
-        Guid studioId = await SeedStudio(SubscriptionStatus.Active, stripeId: null, pendingPlanId: planId);
+        Guid studioId = await SeedStudio(SubscriptionStatus.Active, pendingPlanId: planId);
 
         await CreateSut().Handle(await Confirmed(studioId), default);
 
@@ -126,7 +133,7 @@ public class CancelSubscriptionHandlerTests
     [InlineData(SubscriptionStatus.Cancelled)]
     public async Task Handle_AlreadyCancelledStatus_ThrowsBusinessRuleViolation(SubscriptionStatus status)
     {
-        Guid studioId = await SeedStudio(status, stripeId: null);
+        Guid studioId = await SeedStudio(status);
 
         CancelSubscriptionCommand command = await Confirmed(studioId);
         Func<Task> act = () => CreateSut().Handle(command, default);
@@ -137,56 +144,10 @@ public class CancelSubscriptionHandlerTests
     // --- §2.5 admin refund override ---
 
     [Fact]
-    public async Task Handle_YearlyWithInvoice_NoOverride_UsesFormula()
-    {
-        const string stripeId = "sub_yearly_formula";
-        (Guid studioId, Guid subId) = await SeedYearlyStudioWithInvoice(stripeId, amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3);
-
-        await CreateSut().Handle(await Confirmed(studioId), default);
-
-        SubscriptionRefund refund = _db.SubscriptionRefunds.Single(r => r.SubscriptionId == subId);
-        refund.Rule.Should().Be(RefundRule.YearlyFormula);
-        refund.Amount.Should().Be(553m); // 790 - 3*79
-    }
-
-    [Fact]
-    public async Task Handle_YearlyWithInvoice_AdminFull_RefundsFullAmountPaid_RegardlessOfMonthsUsed()
-    {
-        const string stripeId = "sub_yearly_full";
-        (Guid studioId, Guid subId) = await SeedYearlyStudioWithInvoice(stripeId, amountPaid: 790m, monthlyRef: 79m, monthsAgo: 11);
-
-        await CreateSut().Handle(
-            await Confirmed(studioId, "AdminFull", "Goodwill"), default);
-
-        SubscriptionRefund refund = _db.SubscriptionRefunds.Single(r => r.SubscriptionId == subId);
-        refund.Rule.Should().Be(RefundRule.AdminFull);
-        refund.Amount.Should().Be(790m);
-        refund.AdminReason.Should().Be("Goodwill");
-    }
-
-    [Fact]
-    public async Task Handle_YearlyWithInvoice_AdminNone_RecordsZeroAmountSucceededRow_NoStripeRefundCall()
-    {
-        const string stripeId = "sub_yearly_none";
-        (Guid studioId, Guid subId) = await SeedYearlyStudioWithInvoice(stripeId, amountPaid: 790m, monthlyRef: 79m, monthsAgo: 1);
-
-        await CreateSut().Handle(
-            await Confirmed(studioId, "AdminNone", "Policy violation"), default);
-
-        SubscriptionRefund refund = _db.SubscriptionRefunds.Single(r => r.SubscriptionId == subId);
-        refund.Rule.Should().Be(RefundRule.AdminNone);
-        refund.Amount.Should().Be(0m);
-        refund.Status.Should().Be(RefundStatus.Succeeded);
-        await _stripe.DidNotReceive().RefundAsync(
-            Arg.Any<string>(), Arg.Any<long>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
     public async Task Handle_TrialingWithNoInvoice_OverrideIsNoOp_NoRefundRowCreated()
     {
-        // §3 flag — Trialing/GracePeriod never have a paid yearly invoice, so Override must
-        // not create a SubscriptionRefund row (not even a zero one) when there's nothing to
-        // refund against.
+        // §3 flag: nothing to refund against, so Override must not create a SubscriptionRefund
+        // row (not even a zero one).
         Guid studioId = Guid.NewGuid();
         _db.Studios.Add(new Studio
         {
@@ -202,7 +163,6 @@ public class CancelSubscriptionHandlerTests
             BillingInterval = BillingInterval.Yearly,
             TrialExpiresAt = DateTime.UtcNow.AddDays(7),
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
-            StripeSubscriptionId = "sub_trialing_yearly",
         });
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
@@ -246,8 +206,8 @@ public class CancelSubscriptionHandlerTests
     {
         (Guid studioId, Guid subId) = await SeedYearlyStudioWithInvoice("sub_stale", amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3);
         CancelSubscriptionCommand reviewed = await Confirmed(studioId);
-        // The admin saw 553 but a month boundary (say) has passed: the server now computes 474.
-        CancelSubscriptionCommand stale = reviewed with { Confirmed = reviewed.Confirmed! with { RefundAmount = 474m } };
+        // An admin tab from before W9 reviewed a Stripe formula refund of 553; the server now refunds nothing here.
+        CancelSubscriptionCommand stale = reviewed with { Confirmed = reviewed.Confirmed! with { RefundAmount = 553m } };
 
         Func<Task> act = () => CreateSut().Handle(stale, default);
 
@@ -256,16 +216,14 @@ public class CancelSubscriptionHandlerTests
         _db.Subscriptions.Single(s => s.Id == subId).Status.Should().Be(SubscriptionStatus.Active);
         _db.SubscriptionRefunds.Should().BeEmpty();
         _db.SubscriptionRevenueEvents.Should().BeEmpty();
-        await _stripe.DidNotReceive().CancelSubscriptionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _stripe.DidNotReceive().RefundAsync(
-            Arg.Any<string>(), Arg.Any<long>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _pok.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]
     public async Task Handle_StatusChangedSinceTheQuote_Refuses()
     {
         // Reviewed while Trialing (nothing to refund, nothing billed); the studio has since activated.
-        Guid studioId = await SeedStudio(SubscriptionStatus.Active, stripeId: "sub_status_moved");
+        Guid studioId = await SeedStudio(SubscriptionStatus.Active);
         CancelSubscriptionCommand reviewed = await Confirmed(studioId);
         CancelSubscriptionCommand stale = reviewed with { Confirmed = reviewed.Confirmed! with { Status = "Trialing" } };
 
@@ -273,27 +231,12 @@ public class CancelSubscriptionHandlerTests
 
         await act.Should().ThrowAsync<CancellationQuoteChangedException>();
         _db.Subscriptions.Single(s => s.StudioId == studioId).Status.Should().Be(SubscriptionStatus.Active);
-        await _stripe.DidNotReceive().CancelSubscriptionAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Handle_RuleChangedWithoutAFreshReview_Refuses()
-    {
-        // Reviewed the formula (553), then sent "full" with the formula's figure: the amount for the rule sent is 790.
-        (Guid studioId, _) = await SeedYearlyStudioWithInvoice("sub_rule_swap", amountPaid: 790m, monthlyRef: 79m, monthsAgo: 3);
-        CancelSubscriptionCommand reviewed = await Confirmed(studioId);
-        CancelSubscriptionCommand swapped = reviewed with { Override = "AdminFull", OverrideReason = "Goodwill" };
-
-        Func<Task> act = () => CreateSut().Handle(swapped, default);
-
-        await act.Should().ThrowAsync<CancellationQuoteChangedException>();
-        _db.SubscriptionRefunds.Should().BeEmpty();
     }
 
     [Fact]
     public async Task Handle_NoConfirmation_Refuses()
     {
-        Guid studioId = await SeedStudio(SubscriptionStatus.Active, stripeId: null);
+        Guid studioId = await SeedStudio(SubscriptionStatus.Active);
 
         Func<Task> act = () => CreateSut().Handle(new CancelSubscriptionCommand(studioId), default);
 
@@ -307,7 +250,7 @@ public class CancelSubscriptionHandlerTests
     [InlineData("YearlyFormula")]
     public async Task Handle_OverrideThatIsNotAnAdminRule_RefusesBeforeComparing(string overrideRule)
     {
-        Guid studioId = await SeedStudio(SubscriptionStatus.Active, stripeId: null);
+        Guid studioId = await SeedStudio(SubscriptionStatus.Active);
         CancelSubscriptionCommand command = (await Confirmed(studioId)) with { Override = overrideRule, OverrideReason = "x" };
 
         Func<Task> act = () => CreateSut().Handle(command, default);
@@ -316,7 +259,7 @@ public class CancelSubscriptionHandlerTests
     }
 
     private async Task<(Guid StudioId, Guid SubscriptionId)> SeedYearlyStudioWithInvoice(
-        string stripeId, decimal amountPaid, decimal monthlyRef, int monthsAgo)
+        string chargeKey, decimal amountPaid, decimal monthlyRef, int monthsAgo)
     {
         Guid studioId = Guid.NewGuid();
         _db.Studios.Add(new Studio
@@ -333,7 +276,6 @@ public class CancelSubscriptionHandlerTests
             BillingInterval = BillingInterval.Yearly,
             TrialExpiresAt = null,
             CurrentPeriodEnd = DateTime.UtcNow.AddMonths(12 - monthsAgo),
-            StripeSubscriptionId = stripeId,
         };
         _db.Subscriptions.Add(sub);
         await _db.SaveChangesAsync();
@@ -342,7 +284,7 @@ public class CancelSubscriptionHandlerTests
         {
             SubscriptionId = sub.Id,
             StudioId = studioId,
-            StripeInvoiceId = $"in_{stripeId}",
+            PokChargeId = $"charge-{chargeKey}",
             AmountPaid = amountPaid,
             Currency = "eur",
             // MonthsUsed is N (N = monthsAgo, at least 1) on any day. The old "AddMonths(-N) plus
@@ -354,7 +296,6 @@ public class CancelSubscriptionHandlerTests
             PaidAt = DateTime.UtcNow.AddMonths(-(monthsAgo - 1)).AddDays(-15),
             PeriodStart = DateTime.UtcNow.AddMonths(-(monthsAgo - 1)).AddDays(-15),
             MonthlyReferencePrice = monthlyRef,
-            StripePaymentIntentId = $"pi_{stripeId}",
         });
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
@@ -363,7 +304,6 @@ public class CancelSubscriptionHandlerTests
 
     private async Task<Guid> SeedStudio(
         SubscriptionStatus status,
-        string? stripeId,
         Guid? pendingPlanId = null)
     {
         Guid studioId = Guid.NewGuid();
@@ -380,7 +320,6 @@ public class CancelSubscriptionHandlerTests
             Status = status,
             TrialExpiresAt = DateTime.UtcNow.AddDays(7),
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
-            StripeSubscriptionId = stripeId,
             PendingPlanId = pendingPlanId,
         });
         await _db.SaveChangesAsync();
@@ -405,7 +344,7 @@ public class CancelSubscriptionHandlerTests
     [InlineData(SubscriptionStatus.PastDue)]
     public async Task Handle_BillingMonthlySubscription_WritesChurnToZero(SubscriptionStatus status)
     {
-        Guid studioId = await SeedStudio(status, stripeId: null);
+        Guid studioId = await SeedStudio(status);
         await SetBilled(studioId, 59m);
 
         await CreateSut().Handle(await Confirmed(studioId), default);
@@ -422,7 +361,7 @@ public class CancelSubscriptionHandlerTests
     [InlineData(SubscriptionStatus.GracePeriod)]
     public async Task Handle_SubscriptionThatNeverBilled_WritesNoChurn(SubscriptionStatus status)
     {
-        Guid studioId = await SeedStudio(status, stripeId: null);
+        Guid studioId = await SeedStudio(status);
         await SetBilled(studioId, 59m);
 
         await CreateSut().Handle(await Confirmed(studioId), default);
@@ -431,7 +370,7 @@ public class CancelSubscriptionHandlerTests
     }
 
     [Fact]
-    public async Task Handle_YearlyCancelledWithRefund_WritesChurnOfMonthlyEquivalent()
+    public async Task Handle_YearlyCancelled_WritesChurnOfMonthlyEquivalent()
     {
         (Guid studioId, _) = await SeedYearlyStudioWithInvoice("sub_yr_ledger", 590m, 59m, monthsAgo: 3);
         await SetBilled(studioId, 590m);
@@ -444,18 +383,4 @@ public class CancelSubscriptionHandlerTests
         ledgerEvent.MrrAfter.Should().Be(0m);
     }
 
-    [Fact]
-    public async Task Handle_CancelThenStripeDeletedEcho_WritesExactlyOneChurn()
-    {
-        Guid studioId = await SeedStudio(SubscriptionStatus.Active, stripeId: "sub_echo");
-        await SetBilled(studioId, 59m);
-
-        await CreateSut().Handle(await Confirmed(studioId), default);
-        _db.ChangeTracker.Clear();
-        await new Pena_e_Arte.Application.Billing.Commands.HandleSubscriptionDeletedHandler(_db).Handle(
-            new Pena_e_Arte.Application.Billing.Commands.HandleSubscriptionDeletedCommand("sub_echo", "evt_echo"),
-            default);
-
-        _db.SubscriptionRevenueEvents.Count().Should().Be(1);
-    }
 }

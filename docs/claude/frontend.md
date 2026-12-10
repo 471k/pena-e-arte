@@ -271,11 +271,22 @@ export function useSignalR(studioId: string) {
       dispatch(appointmentsApi.util.invalidateTags(["Appointment"]));
     });
 
+    // A group belongs to the connection. After a reconnect the new connection is in no group:
+    // join again, then refetch what the missed events would have refreshed.
+    connection.onreconnected(() => {
+      void connection.invoke("JoinStudio", studioId).catch(() => {}).then(() => {
+        dispatch(appointmentsApi.util.invalidateTags(["Appointment"]));
+      });
+    });
+
     connection.start().then(() => connection.invoke("JoinStudio", studioId));
     return () => { connection.stop(); };
   }, [studioId, token]);
 }
 ```
+
+A handler never reads the event's payload: the server sends each role a different one (see "Who hears a studio's
+events" in `architecture.md`). It invalidates tags, and the API read returns what that person may see.
 
 ---
 
@@ -307,14 +318,15 @@ If a card hold exists and is still unpaid, the API releases it at POK first.
 
 ```
 VITE_CONTACT_EMAIL            — Platform contact email (SuspensionBanner, SubscribePage, BillingPage, CurrencySettingsCard)
-VITE_STRIPE_PUBLISHABLE_KEY   — still passed as a build arg (docker-compose.yml, frontend/Dockerfile, cd.yml; placeholder
-                                in frontend/.env.example) but read by no
-                                frontend code: Flow B redirects to server-created Stripe Checkout and billing-portal
-                                URLs. Vestigial; Flow A has no publishable key (POK's widget needs only the order id).
+(VITE_STRIPE_PUBLISHABLE_KEY was removed with W9-SEC, 9 Dec 2026: nothing read it. Flow B pays on POK's secure page;
+ Flow A has no publishable key, POK's widget needs only the order id.)
 ```
 
 Both go in `.env.local` (gitignored). A `.env.example` with placeholder values is committed.
 Do NOT add `VITE_PAYPAL_CLIENT_ID` — PayPal is not used.
+
+`APP_COMMIT_SHA` is not one of these: it is a build-only variable (a `frontend/Dockerfile` build arg set by
+`cd.yml`), read by `vite.config.ts`, never by app code. See "New-version check" below.
 
 **`CashDepositConfirmButton`** (`features/payments/components/CashDepositConfirmButton.tsx`)
 is the owner/artist-facing button shown in the dashboard for `CashPending` payments.
@@ -357,6 +369,37 @@ and on every money record's own response (`PaymentResponse`, `GiftCardResponse`,
   controlled transition, silently resetting the field — confirmed as a real bug in
   `RegisterStudioPage.tsx`'s currency picker, not just a test artifact. A country/currency field
   that's *never* empty at mount (has a real default from the first render) doesn't need the guard.
+
+---
+
+## New-version check (REL1, 2026-12-08)
+
+`features/app-version/` tells an open tab that a newer build is live and offers a reload.
+
+```
+scripts/app-version-plugin.ts          Vite plugin: APP_COMMIT_SHA -> __APP_COMMIT__ in the bundle AND /version.json
+features/app-version/buildCommit.ts    buildCommit(): the bundle's own commit, "" when there is none
+features/app-version/appVersionApi.ts  RTK Query, own base query on the app's origin; getLiveVersion
+features/app-version/appVersionSlice.ts  liveCommit + reloadRequiredByApi; selectUpdateAvailable
+features/app-version/reloadRequired.ts   CLIENT_RELOAD_REQUIRED; withReloadPrompt(baseQuery)
+features/app-version/components/AppUpdateBar.tsx  the bar; mounted once in main.tsx
+```
+
+Rules:
+
+- **Never reload for the person.** The only `window.location.reload()` is the bar's Reload button. No timer,
+  no route change, no "the form looks empty" guess.
+- **Unknown is never "different".** No commit in the bundle (dev, tests), a failed check, a 404 or a body
+  that is not a version file all mean "show nothing".
+- **The check stays outside `shared/api/baseQuery`.** It must not send the session's headers, and a failure
+  must never reach the sign-out or banner logic there.
+- **A new base query wraps itself in `withReloadPrompt`** (as `publicApi` and `savedImagesApi` do), so an API
+  answer with `code: "CLIENT_RELOAD_REQUIRED"` shows the bar from there too. `shared/api/baseQuery` does it inline.
+- **`store.ts` carries `appVersion` and `appVersionApi` over its sign-out and studio-switch wipes.** Keep that
+  if the wipes change: the bar never remounts, and RTK Query stops polling a query whose cache entry was wiped.
+- **A new request field still starts optional** (architecture.md's checklist). The bar asks; it does not reload.
+- In tests, stand in for a deployed build with `vi.mock("../buildCommit")`; jsdom's `location.reload` cannot be
+  spied on, so stub `location` (`vi.stubGlobal`), as `AppUpdateBar.test.tsx` does.
 
 ---
 

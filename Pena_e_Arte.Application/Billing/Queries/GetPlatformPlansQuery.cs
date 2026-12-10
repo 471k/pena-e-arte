@@ -12,8 +12,8 @@ namespace Pena_e_Arte.Application.Billing.Queries;
 
 /// <summary>
 /// GET /api/v1/platform/plans (AdminOnly): every plan, retired ones included (no active price), with the
-/// platform-wide subscriber count and each price's Stripe price id, for the admin's plan screens. Owners read
-/// <see cref="GetOwnerPlansQuery"/> instead, which has neither (W7, 2 Dec 2026).
+/// platform-wide subscriber count, for the admin's plan screens. Owners read
+/// <see cref="GetOwnerPlansQuery"/> instead, which has no count (W7, 2 Dec 2026).
 /// </summary>
 public record GetPlatformPlansQuery : IRequest<List<PlanResponse>>;
 
@@ -46,11 +46,12 @@ public class GetPlatformPlansHandler(IAppDbContext db, ILogger<GetPlatformPlansH
                 p.PrioritySupport,
                 p.AllowMarketingCampaigns,
                 p.Prices.Select(pp => new PlanPriceResponse(
-                    pp.Id, pp.Interval.ToString(), pp.Price, pp.StripePriceId, pp.IsActive)).ToList(),
+                    pp.Id, pp.Interval.ToString(), pp.Price, pp.IsActive)).ToList(),
                 null,
                 null,
                 MrrRules.PlatformCurrency.ToUpperInvariant(),
-                p.MaxSmsPerMonth))
+                p.MaxSmsPerMonth,
+                p.MaxCampaignEmailsPerMonth))
             .ToListAsync(ct);
 
         // D7 — the yearly saving is computed here, from the materialised active

@@ -38,7 +38,7 @@ Pena_e_Arte.Infrastructure/
 │   ├── Configurations/     IEntityTypeConfiguration per entity
 │   └── Migrations/
 ├── Services/
-│   ├── Stripe*/            Stripe Billing + aggregator card payment (no Connect)
+│   ├── Pok/                POK: client card deposits and platform subscriptions (Stripe billing removed in W9)
 │   ├── MailKit/            email templates
 │   └── *.cs                Twilio, R2, Hangfire, Identity, etc.
 ├── Hubs/                   SignalR hubs
@@ -156,7 +156,10 @@ options.AddPolicy("AdminOnly",       p => p.RequireRole("admin"));
 ## Tenant Middleware
 
 Runs before authorization. Extracts and validates `tenant_id` from JWT claim.
-Sets `ICurrentTenant` in DI scope.
+Sets `ICurrentTenant` in DI scope. On the external API (`ExternalApiAccess` policy) the
+claim comes from the API key: `UseApiAuthentication()` sets the key as `HttpContext.User`
+before this middleware runs. Never call `UseAuthentication()` on its own in Program.cs or a
+test host that maps the external API.
 
 ```csharp
 // Middleware/TenantMiddleware.cs
@@ -175,25 +178,23 @@ public class TenantMiddleware
 
 ## SignalR Hubs
 
-One hub per domain. Clients join groups by `studioId`.
+One hub per domain. Connections join a studio's group through the one shared `JoinStudio`, which decides the
+group from the caller's role (see "Who hears a studio's events" in `architecture.md`): the owner gets every
+payload, the studio's artists get the payload of the events their screens use and never a notification row, the
+studio's clients get event names only, everyone else is refused.
 
 ```csharp
-// Infrastructure/Hubs/ScheduleHub.cs
+// Infrastructure/Hubs/ScheduleHub.cs: a studio-scoped hub inherits JoinStudio/LeaveStudio, never declares its own
 [Authorize]
-public class ScheduleHub : Hub
-{
-    public async Task JoinStudio(string studioId) =>
-        await Groups.AddToGroupAsync(Context.ConnectionId, $"studio:{studioId}");
-
-    public async Task LeaveStudio(string studioId) =>
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"studio:{studioId}");
-}
+public class ScheduleHub(ILogger<ScheduleHub> logger) : StudioGroupHub(logger);
 ```
 
-Push from anywhere via `IHubContext<ScheduleHub>`:
+Push from the Application layer through `IRealtimeNotifier`, never through `IHubContext` directly and never with a
+hand-built group name (a guard test fails on a literal `"studio:` outside `StudioGroups`):
 ```csharp
-await _hub.Clients.Group($"studio:{studioId}")
-    .SendAsync("AppointmentCreated", response, ct);
+await realtime.NotifyStudioAsync(studioId, "AppointmentCreated", response, ct);
+// owners: the payload; artists: the payload if the event is in ArtistPayloadEvents, else the name;
+// the studio's clients: the event name only
 ```
 
 ---
@@ -211,6 +212,11 @@ public class SlotAlreadyBookedException()
 ```
 
 ExceptionMiddleware maps exception types to HTTP status codes centrally.
+
+A request shape only an older build of the app still sends (a tab opened before a deploy) is refused with
+`ClientReloadRequiredException`, not a plain `BusinessRuleViolationException`: same 422 and sentence, plus
+`code: "CLIENT_RELOAD_REQUIRED"`, which makes the app show its "TattooOS has been updated" bar. A new field
+on an existing request still starts optional; this is for the later step that makes it required.
 
 ---
 

@@ -539,6 +539,54 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     }
   });
 
+  // D29 step 1 (8 Dec 2026): the cancel-and-export line under the plans, shown only while the API says so. Contrast in
+  // both schemes, the link's name as a browser computes it, and the manual section the link opens.
+  test("/pricing with the cancel-and-export line (fixture) has no violations, and its link's target exists", async ({ page }) => {
+    await mockApiFallback(page);
+    const plan = (name: string, monthly: number, show: boolean) => ({
+      name, currency: "ALL", prices: monthly === 0 ? [{ interval: "Monthly", price: 0 }] : [{ interval: "Monthly", price: monthly }, { interval: "Yearly", price: monthly * 10 }],
+      yearlyMonthsFree: monthly === 0 ? null : 2, allowBrandingRemoval: monthly > 2000, allowMarketingCampaigns: monthly > 2000, allowApiAccess: monthly > 4500,
+      maxArtists: 1, maxAppointmentsPerMonth: monthly === 0 ? 20 : null, maxNotificationsPerMonth: 150, maxStorageGb: 5, maxLocations: null,
+      trialEndsOnFree: true, showCancelExportLine: show,
+    });
+    let show = false;
+    await page.route("**/api/v1/public/plans", (route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([plan("Free", 0, show), plan("Solo", 2000, show), plan("Studio", 4500, show), plan("Studio Plus", 9000, show)]),
+    }));
+
+    // Setting off: no line.
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 2, name: "Studio Plus" })).toBeVisible();
+    await expect(page.getByTestId("pricing-cancel-export-line")).toHaveCount(0);
+
+    // Setting on.
+    show = true;
+    await page.goto("/pricing");
+    await expect(page.getByRole("heading", { level: 2, name: "Studio Plus" })).toBeVisible();
+    const line = page.getByTestId("pricing-cancel-export-line");
+    await expect(line).toBeVisible();
+    await expect(line).toContainText("No contract. Cancel in the app any time. Export your clients, appointments and payments");
+    const link = line.getByRole("link", { name: "Export your clients, appointments and payments (opens in a new tab)", exact: true });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("target", "_blank");
+    await page.waitForLoadState("networkidle");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+
+    // The link's target: the served manual, with the section the hash names.
+    const href = await link.getAttribute("href");
+    expect(href).toBe("/user-manual/index.html#owner-data-export");
+    const manual = await page.request.get(href!.split("#")[0]);
+    expect(manual.ok()).toBe(true);
+    expect(await manual.text()).toContain(`<section id="${href!.split("#")[1]}"`);
+    // Following it opens the manual at that section, in a new tab.
+    const [opened] = await Promise.all([page.context().waitForEvent("page"), link.click()]);
+    await opened.waitForLoadState("domcontentloaded");
+    expect(new URL(opened.url()).pathname + new URL(opened.url()).hash).toBe(href);
+    await expect(opened.locator("#owner-data-export h2")).toContainText("Take your data with you");
+    await opened.close();
+  });
+
   // LP2 phase 3: the dormant launch offer, switched on by a fixture (the real API sends no offer). The struck price,
   // the "-N%" badge and the strip must pass contrast in both schemes before any offer is ever turned on.
   test("/pricing with a live launch offer (fixture) has no violations", async ({ page }) => {
@@ -562,17 +610,21 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 
-  // FU8 (6 Dec 2026): /s/<slug> now carries the public accent scope too (PublicThemeScope), like the marketing pages;
-  // /login and the embed (it renders inside other sites) stay unscoped. The page palette is the unscoped one on all.
+  // FU8 (6 Dec 2026): /s/<slug> now carries the public accent scope too (PublicThemeScope), like the marketing pages.
+  // 7 Dec 2026: so do /login, /client-register, /payment-result and the guest booking page, whose raw violet classes
+  // became tokens (outside a scope the tokens are near-black, so their brand buttons would have turned black).
+  // The embed (it renders inside other sites) stays unscoped. The page palette is the unscoped one on all.
   test("public pages outside the four layouts keep the unscoped palette", async ({ page, context }) => {
     await mockApiFallback(page);
     // LP3: the studio pages get a real studio, so the checks below run on the real page, not on React Router's
     // error page (which the fallback's `[]` produced).
     await mockPublicStudio(page);
     const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
-    const accentScoped = ["/", "/features", "/pricing", "/faq", "/contact", "/s/tinta-alma"];
+    // /client-register, /payment-result and guest booking are checked in "Public pages inside PublicThemeScope" below:
+    // three more pages here ran this test past its 30 s (seen 7 Dec, light scheme).
+    const accentScoped = ["/login", "/", "/features", "/pricing", "/faq", "/contact", "/s/tinta-alma"];
     const studioPages = ["/s/tinta-alma", "/embed/tinta-alma"];
-    for (const path of ["/login", ...accentScoped, ...studioPages]) {
+    for (const path of [...accentScoped, ...studioPages]) {
       // LP3: /embed/tinta-alma gets a fresh page (a new page in the same context keeps the colour scheme). The loop's
       // flake: on that navigation the Vite dev server sometimes leaves the app unmounted. Seen 2 in 8 runs on
       // 5 Dec, with or without a fresh page: one navigation, dozens of route-module requests ERR_ABORTED, the load
@@ -639,7 +691,13 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
   };
   const body = (value: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
 
-  for (const path of ["/discover", "/s/tinta-alma", "/artist/rafaela-costa", "/no-such-page"]) {
+  // 7 Dec 2026: sign-in, client sign-up, the payment return page and guest booking joined the scope when their raw
+  // violet classes became tokens (outside a scope the tokens are near-black: their brand buttons would have turned black).
+  const SCOPED_PAGES = [
+    "/discover", "/s/tinta-alma", "/artist/rafaela-costa", "/no-such-page",
+    "/login", "/client-register", "/payment-result", "/book?studio=tinta-alma",
+  ];
+  for (const path of SCOPED_PAGES) {
     test(`${path} is inside the public accent scope and has no contrast violations`, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
       await mockApiFallback(page);
@@ -648,14 +706,64 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       await page.route("**/api/v1/public/studios/tinta-alma/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
       await page.route("**/api/v1/public/artists/rafaela-costa", (route) => route.fulfill(body(ARTIST_FIXTURE)));
       await page.route("**/api/v1/public/artists/rafaela-costa/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
+      await page.route("**/api/v1/public/studios/*/booking/artists", (route) => route.fulfill(body([
+        { id: ARTIST_FIXTURE.artistId, firstName: "Rafaela", lastName: "Costa", specializations: ["fineline"], hourlyRate: 80, avatarUrl: null },
+      ])));
       await page.goto(path);
-      // Discover shows its h1 only to a signed-out visitor with no location yet, so wait for its tabs instead.
-      await expect(page.locator("h1, [role='tablist']").first()).toBeVisible();
+      // Discover's h1 is visually hidden once a location is known, so wait for its tabs instead.
+      // Sign-in and client sign-up have an h1 since 8 Dec 2026 (A11Y2); the form stays in the list as a fallback.
+      await expect(page.locator("h1, [role='tablist'], form").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
       await expect(page.locator('[data-theme="public"]')).toHaveCount(1);
       await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(0);
       await waitForToastsToSettle(page);
       const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+      expect(results.violations, violationSummary(results.violations)).toEqual([]);
+    });
+  }
+
+  // Discover had no h1 once a location was known (every visitor after the first second, and every signed-in
+  // one). axe's "page-has-heading-one" is a best-practice rule outside the WCAG tags the other scans use, so it
+  // is asked for by name here, with the count asserted directly as well.
+  test("/discover has exactly one h1 once the location is known", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockApiFallback(page);
+    await mockHomeRows(page, 3);
+    await page.goto("/discover");
+    await expect(page.locator("[role='tablist']").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Discover tattoo artists and studios");
+    await waitForToastsToSettle(page);
+    const results = await new AxeBuilder({ page }).withRules(["page-has-heading-one"]).analyze();
+    expect(results.violations, violationSummary(results.violations)).toEqual([]);
+  });
+
+  // A11Y2 (8 Dec 2026): sign-in and client sign-up had no h1 at all (their card title was an h3). One test per
+  // page, not a loop inside one test: a loop shares one 30 s budget. The h1 is waited for before axe runs.
+  // A11Y3 (9 Dec 2026): the other auth pages joined. The two email-link pages open without a link here, so their
+  // h1 is the failure title; the reset page without a token keeps its card title.
+  const ONE_H1_PAGES = [
+    ["/login", "Sign in"],
+    ["/client-register", "Create your account"],
+    ["/register", "Register your studio"],
+    ["/forgot-password", "Reset password"],
+    ["/reset-password", "Reset your password"],
+    ["/verify-email", "Verification failed"],
+    ["/confirm-change-email", "Confirmation failed"],
+  ] as const;
+  for (const [path, title] of ONE_H1_PAGES) {
+    test(`${path} has exactly one h1, its page title`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+      await mockApiFallback(page);
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+      await page.waitForLoadState("networkidle");
+
+      await expect(page.locator("h1")).toHaveCount(1);
+      await waitForToastsToSettle(page);
+      const results = await new AxeBuilder({ page }).withRules(["page-has-heading-one"]).analyze();
       expect(results.violations, violationSummary(results.violations)).toEqual([]);
     });
   }

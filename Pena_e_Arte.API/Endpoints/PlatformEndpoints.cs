@@ -20,12 +20,14 @@ public static class PlatformEndpoints
             .RequireAuthorization("AdminOnly");
 
         group.MapGet("stats", GetStats);
-        // W7: the admin's plan catalogue, retired plans included, with subscriber counts and Stripe price ids.
+        // W7: the admin's plan catalogue, retired plans included, with subscriber counts.
         // Owners read GET /api/v1/billing/plans, which has neither.
         group.MapGet("plans", GetPlans);
         // W1 S2: the POK plans of the active merchant (prefixes only) and the run that creates the missing ones.
         group.MapGet("pok/plans", GetPokPlans);
         group.MapPost("pok/plans/provision", ProvisionPokPlans).RequireRateLimiting("billing");
+        // HLP (RUN6): what Provision would create and what it would link, for the confirmation (reads POK, writes nothing).
+        group.MapGet("pok/plans/provision-preview", GetPokProvisionPreview).RequireRateLimiting("billing");
         group.MapGet("studios/{studioId:guid}/summary", GetStudioSummary);
         // D08: the studio dropdowns' options (id, name, active), never the wide studio rows.
         group.MapGet("studios/options", GetStudioOptions);
@@ -49,6 +51,8 @@ public static class PlatformEndpoints
         // W1 S4b: refunds owed by bank transfer ("ToPay") and paid in the last 90 days ("Paid"); mark one paid.
         group.MapGet("refunds", GetRefunds);
         group.MapPost("refunds/{refundId:guid}/mark-paid", MarkRefundPaid);
+        // #596 (d): the launch-offer step-up list (read-only), optionally one state, paged.
+        group.MapGet("launch-offer/step-ups", GetLaunchOfferStepUps);
         group.MapGet("referral-codes", GetReferralCodes);
         group.MapPatch("referral-codes/{id:guid}/deactivate", DeactivateReferralCode);
         group.MapPost("studios/{studioId:guid}/referral-codes", GenerateReferralCodeForStudio);
@@ -84,6 +88,14 @@ public static class PlatformEndpoints
         CancellationToken ct)
     {
         PokPlansOverviewResponse result = await mediator.Send(new GetPokPlansOverviewQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetPokProvisionPreview(
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PokProvisionPreviewResponse result = await mediator.Send(new GetPokProvisionPreviewQuery(), ct);
         return Results.Ok(result);
     }
 
@@ -285,6 +297,17 @@ public static class PlatformEndpoints
     {
         await mediator.Send(new MarkRefundPaidCommand(refundId, request.Reference ?? string.Empty), ct);
         return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetLaunchOfferStepUps(
+        ISender mediator,
+        CancellationToken ct,
+        string? state = null,
+        int page = 1,
+        int pageSize = 20)
+    {
+        LaunchOfferStepUpsResponse result = await mediator.Send(new GetLaunchOfferStepUpsQuery(state, page, pageSize), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> GetFailedRefunds(

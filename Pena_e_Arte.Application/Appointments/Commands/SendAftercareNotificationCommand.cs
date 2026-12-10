@@ -77,9 +77,7 @@ public class SendAftercareNotificationHandler(
             RecordAttempt(appointment, NotificationChannel.Email, subject, body, emailSent);
         }
 
-        string smsBody =
-            $"Hi {appointment.Client.FirstName}, thanks for your session at {studio.Name}! " +
-            "Keep it covered 2–4h, wash gently, moisturise twice daily, avoid sun/water for 2 weeks.";
+        string smsBody = SmsTemplates.Aftercare(appointment.Client.FirstName, studio.Name);
 
         bool smsEnabled = await prefs.IsEnabledAsync(
             studio.Id, NotificationType.Aftercare, NotificationChannel.Sms, ct);

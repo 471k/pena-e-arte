@@ -33,7 +33,7 @@ const PLANS: PlanResponse[] = [
     prioritySupport:          false,
     allowMarketingCampaigns: false,
     prices: [
-      { id: "price-1-m", interval: "Monthly", price: 29, stripePriceId: "price_monthly_starter", isActive: true },
+      { id: "price-1-m", interval: "Monthly", price: 29, isActive: true },
     ],
   },
 ];
@@ -95,7 +95,6 @@ describe("PlanEditPage", () => {
     // 17% round-trips to 2 months free: round(17 / 100 * 12) = 2.
     expect(screen.getByLabelText(/months free on yearly/i)).toHaveValue(2);
     expect(screen.getByLabelText("Monthly price (€)")).toHaveValue(29);
-    expect(screen.getByLabelText(/stripe monthly price id/i)).toHaveValue("price_monthly_starter");
     expect(screen.getByLabelText("Artists")).toHaveValue(5);
   });
 
@@ -170,23 +169,23 @@ describe("PlanEditPage", () => {
     expect(screen.queryByText("Plans list")).not.toBeInTheDocument();
   });
 
-  it("hides Stripe price ID inputs when the corresponding price toggle is off", async () => {
+  it("hides a price input while its toggle is off, and never asks for a Stripe price id (W9)", async () => {
     renderEditPage("/platform/plans/new");
 
     await screen.findByLabelText(/^name$/i);
-    expect(screen.getByLabelText(/stripe monthly price id/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Monthly price (€)")).toBeInTheDocument();
     expect(screen.queryByLabelText("Yearly price (€)")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/stripe yearly price id/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/stripe/i)).not.toBeInTheDocument();
   });
 
-  it("enabling the Yearly toggle reveals the Yearly price and Stripe ID fields", async () => {
+  it("enabling the Yearly toggle reveals the Yearly price field", async () => {
     const user = userEvent.setup();
     renderEditPage("/platform/plans/new");
 
     await user.click(await screen.findByRole("switch", { name: /^yearly price$/i }));
 
     expect(screen.getByLabelText("Yearly price (€)")).toBeInTheDocument();
-    expect(screen.getByLabelText(/stripe yearly price id/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/stripe/i)).not.toBeInTheDocument();
   });
 
   it("suggests the yearly price from months-free and sends yearlyDiscountPercent on submit", async () => {
@@ -262,6 +261,125 @@ describe("PlanEditPage", () => {
     const sent = updateSpy.mock.calls[0][0] as Record<string, unknown>;
     expect(sent.maxSmsPerMonth).toBe(0);
     expect(sent).not.toHaveProperty("maxNotificationsPerMonth");
+  });
+
+  // CMP1: the campaign-email allowance sits next to the SMS allowance; it loads, edits and is sent back.
+  it("round-trips the campaign-email allowance: loads the plan's value and sends the edited one", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.get("http://localhost/api/v1/platform/plans", () =>
+        HttpResponse.json([{ ...PLANS[0], maxCampaignEmailsPerMonth: 1000 }])),
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    const campaignEmails = await screen.findByLabelText("Campaign emails per month");
+    await waitFor(() => expect(campaignEmails).toHaveValue(1000));
+
+    await user.clear(campaignEmails);
+    await user.type(campaignEmails, "3000");
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).maxCampaignEmailsPerMonth).toBe(3000);
+  });
+
+  it("CMP3: a plan with no stored campaign-email value shows 0 (none), has no Unlimited box, and sends 0", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    // PLANS[0] carries no maxCampaignEmailsPerMonth: since CMP3 that allows none, so the field shows 0, editable.
+    const campaignEmails = await screen.findByLabelText("Campaign emails per month");
+    await waitFor(() => expect(campaignEmails).toHaveValue(0));
+    expect(campaignEmails).toBeEnabled();
+    expect(document.getElementById("maxCampaignEmailsPerMonth-unlimited")).toBeNull();
+    const name = screen.getByLabelText(/^name$/i);
+    await user.clear(name);
+    await user.type(name, "Starter 2");
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).maxCampaignEmailsPerMonth).toBe(0);
+  });
+
+  it("CMP3: an emptied campaign-email field is refused with a message, not saved", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        updateSpy(await request.json());
+        return HttpResponse.json(PLANS[0]);
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    const campaignEmails = await screen.findByLabelText("Campaign emails per month");
+    await waitFor(() => expect(campaignEmails).toHaveValue(0));
+    await user.clear(campaignEmails);
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    expect(await screen.findByText("Enter a number (0 for none).")).toBeInTheDocument();
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  // CMP2: the editor used to leave allowMarketingCampaigns out of the save, which turned campaigns off for the plan.
+  it("sends the plan's stored allowMarketingCampaigns on save, even when the admin doesn't touch it", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.get("http://localhost/api/v1/platform/plans", () =>
+        HttpResponse.json([{ ...PLANS[0], allowMarketingCampaigns: true }])),
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    const toggle = await screen.findByRole("switch", { name: /^marketing campaigns$/i });
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).allowMarketingCampaigns).toBe(true);
+  });
+
+  it("turning the Marketing campaigns switch off sends false", async () => {
+    const updateSpy = vi.fn();
+    server.use(
+      http.get("http://localhost/api/v1/platform/plans", () =>
+        HttpResponse.json([{ ...PLANS[0], allowMarketingCampaigns: true }])),
+      http.put("http://localhost/api/v1/billing/plans/plan-1", async ({ request }) => {
+        const body = await request.json();
+        updateSpy(body);
+        return HttpResponse.json({ ...PLANS[0], ...(body as object) });
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderEditPage("/platform/plans/plan-1/edit");
+    const toggle = await screen.findByRole("switch", { name: /^marketing campaigns$/i });
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "true"));
+
+    await user.click(toggle);
+    await user.click(screen.getAllByRole("button", { name: /^save$/i })[0]);
+
+    await waitFor(() => expect(updateSpy).toHaveBeenCalledOnce());
+    expect((updateSpy.mock.calls[0][0] as Record<string, unknown>).allowMarketingCampaigns).toBe(false);
   });
 
   it("shows a 404-style state for an unknown planId", async () => {

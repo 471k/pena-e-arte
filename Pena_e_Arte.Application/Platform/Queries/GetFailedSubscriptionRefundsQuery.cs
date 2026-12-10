@@ -44,9 +44,7 @@ public class GetFailedSubscriptionRefundsHandler(IAppDbContext db)
                 x.Refund.Rule.ToString(),
                 x.Refund.CreatedAt,
                 x.Refund.UpdatedAt ?? x.Refund.CreatedAt,
-                x.Refund.FailureReason,
-                x.Refund.StripeInvoiceId,
-                x.Refund.StripeRefundId != null))
+                x.Refund.FailureReason))
             .ToListAsync(ct);
 
         return new FailedSubscriptionRefundsResponse(items, total);

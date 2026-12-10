@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { generateUuid } from "@/shared/utils/uuid";
 import type { CategorizedImage } from "@/features/appointments/components/CategorizedImagesField";
+import { FILE_TOO_LARGE_MESSAGE, isTooLarge } from "@/shared/uploads/uploadLimits";
 
 // Exported so callers building an R2 object key (which needs the file extension) share this
 // exact mapping instead of redeclaring their own copy — BookAppointmentForm.tsx and
@@ -60,9 +61,16 @@ export function useCategorizedImageUpload({ maxImages, upload }: UseCategorizedI
     }
 
     const accepted = picked.slice(0, Math.max(room, 0)).filter((file) => {
-      if (ACCEPTED_IMAGE_TYPES[file.type]) return true;
-      setError("Only JPEG, PNG, and WebP images are accepted.");
-      return false;
+      if (!ACCEPTED_IMAGE_TYPES[file.type]) {
+        setError("Only JPEG, PNG, and WebP images are accepted.");
+        return false;
+      }
+      // Left out with a reason, like a wrong type: an image that could only fail is never shown as "uploading".
+      if (isTooLarge(file)) {
+        setError(FILE_TOO_LARGE_MESSAGE);
+        return false;
+      }
+      return true;
     });
 
     const entries = accepted.map((file) => ({

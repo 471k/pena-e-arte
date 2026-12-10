@@ -14,11 +14,13 @@ namespace Pena_e_Arte.Application.Billing.Queries;
 
 /// <summary>
 /// GET /api/v1/billing/plans (OwnerOnly): the plans on sale, in the owner's shape (<see cref="OwnerPlanResponse"/>:
-/// no platform-wide subscriber count, no Stripe price ids; W7, 2 Dec 2026). Retired plans are never listed. The
-/// admin's full view, with counts, ids and retired plans, is <see cref="GetPlatformPlansQuery"/>.
-/// W1 S5a: in Pok mode, <see cref="OwnerPlanResponse.PokPrices"/> are the standard POK prices and
+/// no platform-wide subscriber count; W7, 2 Dec 2026). Retired plans are never listed. The
+/// admin's full view, with counts and retired plans, is <see cref="GetPlatformPlansQuery"/>.
+/// W1 S5a: <see cref="OwnerPlanResponse.PokPrices"/> are the standard POK prices and
 /// <see cref="OwnerPlanResponse.PokOffer"/> the launch offer, set only while it is open on a tier with an active offer plan
 /// in the studio's currency (the same row checkout then sells).
+/// W9: with <c>Billing:Provider = None</c> the prices are the catalogue's list prices and there is never an offer
+/// (<see cref="PokPlansOnSale"/>); the subscribe page shows them and says paid plans can't be bought here.
 /// </summary>
 public record GetOwnerPlansQuery : IRequest<List<OwnerPlanResponse>>;
 
@@ -48,8 +50,6 @@ public class GetOwnerPlansHandler(
             .ToListAsync(ct);
 
         List<OwnerPlanResponse> responses = plans.Select(ToResponse).ToList();
-        if (billing.Provider != BillingProvider.Pok)
-            return responses;
 
         // W1 S2: POK prices for the studio's own currency (ruling B), active merchant only, never founding (ruling D).
         // PokSubscriptionPlan and Studio carry no tenant query filter; the studio is the caller's own.
@@ -58,11 +58,9 @@ public class GetOwnerPlansHandler(
             .Select(s => s.Currency)
             .FirstOrDefaultAsync(ct);
         string? currency = PokCurrencies.ForStudio(studioCurrency);
-        List<PokSubscriptionPlan> rows = currency is null || billing.ActiveMerchantId is not { } merchant
+        List<PokSubscriptionPlan> rows = currency is null
             ? []
-            : await db.PokSubscriptionPlans.AsNoTracking()
-                .Where(p => p.PokMerchantId == merchant && p.Currency == currency && !p.IsFounding && p.IsActive)
-                .ToListAsync(ct);
+            : await PokPlansOnSale.LoadAsync(db, billing, currency, ct);
         List<PokSubscriptionPlan> pokPlans = rows.Where(p => !p.IsLaunchOffer).ToList();
         DateTime? offerEndsAtUtc = launchOffer.IsOpen(clock.GetUtcNow().UtcDateTime) ? launchOffer.EndsAtUtc : null;
         List<PokSubscriptionPlan> offerPlans = offerEndsAtUtc is null ? [] : rows.Where(p => p.IsLaunchOffer).ToList();
@@ -91,11 +89,12 @@ public class GetOwnerPlansHandler(
             .ToList();
 
     /// <summary>
-    /// The subscribe page offers a price only when this is true: it is on sale, and either free or linked to a
-    /// Stripe price (checkout refuses an unlinked paid price: "This plan is not available for online checkout").
+    /// True for the one price the owner activates directly from this row: an active free price (the Free plan). A
+    /// paid tier is bought at its POK price (<see cref="OwnerPlanResponse.PokPrices"/>), never at this row, so a paid
+    /// row is never purchasable here (W9; before, a Stripe-linked paid row was).
     /// </summary>
     public static bool IsPurchasable(PlanPrice price) =>
-        price.IsActive && (price.Price == 0 || price.StripePriceId is not null);
+        price.IsActive && price.Price == 0;
 
     private OwnerPlanResponse ToResponse(Plan plan)
     {
@@ -122,6 +121,7 @@ public class GetOwnerPlansHandler(
             savingAmount,
             monthsFree,
             MrrRules.PlatformCurrency.ToUpperInvariant(),
-            MaxSmsPerMonth: plan.MaxSmsPerMonth);
+            MaxSmsPerMonth: plan.MaxSmsPerMonth,
+            MaxCampaignEmailsPerMonth: plan.MaxCampaignEmailsPerMonth);
     }
 }

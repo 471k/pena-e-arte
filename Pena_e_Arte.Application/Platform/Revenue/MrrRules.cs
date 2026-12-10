@@ -19,19 +19,38 @@ public sealed record SubscriptionRevenueInput(
     DateTime? SuspendedAt);
 
 /// <summary>
+/// The currency a revenue figure is counted in (B9, 8 Dec 2026). A subscription counts in exactly one of them, the
+/// one it is billed in, and its amount is never moved to the other here: adding lek to euros as if they were euros
+/// is the bug this type exists to rule out. Converting a lek total for display is <see cref="MrrEuroTotal"/>'s job.
+/// </summary>
+public enum MrrCurrency
+{
+    /// <summary>Euro: cash/transfer and POK plans priced in EUR. Also what the revenue ledger records.</summary>
+    Eur,
+
+    /// <summary>Albanian lek (ALL): POK plans priced in lek.</summary>
+    Lek,
+}
+
+/// <summary>
 /// The one definition of MRR — see architecture.md Decisions Log, "One MRR definition
 /// (2026-09-23)". Pure and DB-free so both GetPlatformStatsHandler (a single point in time)
 /// and GetMrrHistoryHandler (many points in time) agree by construction.
 /// </summary>
 public static class MrrRules
 {
-    /// <summary>The one currency this platform bills in. StripeDemoSeeder and every
-    /// cash-billed snapshot use this; a subscription billed in any other currency is
-    /// excluded from MRR (R7 — never converted) rather than silently misreported.</summary>
+    /// <summary>The platform's reporting currency, and the only one the revenue ledger records. Every cash-billed
+    /// snapshot uses this. A subscription billed in lek counts in the lek figures
+    /// (<see cref="MrrCurrency.Lek"/>), never in the euro ones; one billed in any other currency counts in neither
+    /// (R7 — never converted here) and is reported as uncounted rather than silently misreported.</summary>
     public const string PlatformCurrency = "eur";
 
+    /// <summary>ISO 4217 code of the Albanian lek, in the lower case <c>Subscription.BilledCurrency</c> is stored in.</summary>
+    public const string LekCurrency = "all";
+
     /// <summary>
-    /// Reads the billed-amount snapshot first (what Stripe/cash actually charges this
+    /// The <b>euro</b> monthly equivalent, and what every revenue-ledger writer records: 0 for a subscription billed
+    /// in another currency. Reads the billed-amount snapshot first (what POK/cash actually charges this
     /// subscription) — see architecture.md Decisions Log, "Subscription billed-amount
     /// snapshot". Falls back to the live PlanPrice list only pre-snapshot (before Batch 2b's
     /// backfill, or a missed snapshot write).
@@ -43,14 +62,42 @@ public static class MrrRules
             if (s.BilledCurrency is string currency && currency != PlatformCurrency)
                 return 0m;
 
-            decimal discountFactor = 1m - (s.RecurringDiscountPercent ?? 0m) / 100m;
-            decimal monthlyAmount = billed * (s.BilledQuantity ?? 1) * discountFactor;
-            return s.BillingInterval == BillingInterval.Monthly ? monthlyAmount : monthlyAmount / 12m;
+            return BilledMonthly(s, billed);
         }
 
         return s.Plan?.Prices.FirstOrDefault(pp => pp.Interval == s.BillingInterval) is PlanPrice pp
             ? MonthlyEquivalentOf(pp.Price, pp.Interval)
             : 0m;
+    }
+
+    /// <summary>
+    /// The monthly equivalent in <paramref name="currency"/>: the amount for a subscription billed in it, 0 for any
+    /// other. Euro is exactly <see cref="MonthlyEquivalent(Subscription)"/>. Lek reads the billed-amount snapshot
+    /// only (the amount POK charges, so a launch-offer subscriber counts at the offer price) with the same
+    /// arithmetic: unit amount x quantity, a yearly amount divided by 12. There is no price-list
+    /// fallback for lek: the PlanPrice list is in euros.
+    /// </summary>
+    public static decimal MonthlyEquivalent(Subscription s, MrrCurrency currency) =>
+        currency switch
+        {
+            MrrCurrency.Lek => s.BilledUnitAmount is decimal billed && IsBilledInLek(s) ? BilledMonthly(s, billed) : 0m,
+            _ => MonthlyEquivalent(s),
+        };
+
+    /// <summary>True when the billed-amount snapshot says lek, in any letter case.</summary>
+    public static bool IsBilledInLek(Subscription s) =>
+        string.Equals(s.BilledCurrency, LekCurrency, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when the snapshot names a currency that is neither euro nor lek: such a subscription is in no
+    /// revenue figure. None exists today (plans are priced in EUR or ALL); the dashboard says so if one ever does.</summary>
+    public static bool IsBilledInUncountedCurrency(Subscription s) =>
+        s.BilledCurrency is string currency && currency != PlatformCurrency && !IsBilledInLek(s);
+
+    private static decimal BilledMonthly(Subscription s, decimal billed)
+    {
+        // No discount factor since W9-COL: POK has no coupons, and the stored Stripe percent is out of the model.
+        decimal monthlyAmount = billed * (s.BilledQuantity ?? 1);
+        return s.BillingInterval == BillingInterval.Monthly ? monthlyAmount : monthlyAmount / 12m;
     }
 
     /// <summary>
@@ -105,36 +152,42 @@ public static class MrrRules
         return start <= t && (end is null || end > t);
     }
 
-    public static decimal MrrAt(IEnumerable<SubscriptionRevenueInput> inputs, DateTime t, DateTime now) =>
-        inputs.Where(i => BillingAt(i, t, now)).Sum(i => MonthlyEquivalent(i.Subscription));
+    // Every total below counts ONE currency (euro unless the caller asks for lek): the same subscriptions pass the
+    // same status rules either way, and each contributes only in the currency it is billed in.
+
+    public static decimal MrrAt(
+        IEnumerable<SubscriptionRevenueInput> inputs, DateTime t, DateTime now, MrrCurrency currency = MrrCurrency.Eur) =>
+        inputs.Where(i => BillingAt(i, t, now)).Sum(i => MonthlyEquivalent(i.Subscription, currency));
 
     /// <summary>PastDue, now — not in headline MRR, reported on its own line.</summary>
-    public static decimal AtRiskMrr(IEnumerable<SubscriptionRevenueInput> inputs) =>
+    public static decimal AtRiskMrr(IEnumerable<SubscriptionRevenueInput> inputs, MrrCurrency currency = MrrCurrency.Eur) =>
         inputs
             .Where(i => i.Subscription.Status == SubscriptionStatus.PastDue && i.StudioIsActive)
-            .Sum(i => MonthlyEquivalent(i.Subscription));
+            .Sum(i => MonthlyEquivalent(i.Subscription, currency));
 
     /// <summary>Active + CancelAtPeriodEnd, now — still counted in headline MRR (D1), also reported separately.</summary>
-    public static decimal ScheduledChurnMrr(IEnumerable<SubscriptionRevenueInput> inputs) =>
+    public static decimal ScheduledChurnMrr(
+        IEnumerable<SubscriptionRevenueInput> inputs, MrrCurrency currency = MrrCurrency.Eur) =>
         inputs
             .Where(i => i.Subscription.Status == SubscriptionStatus.Active
                         && i.Subscription.CancelAtPeriodEnd
                         && i.StudioIsActive)
-            .Sum(i => MonthlyEquivalent(i.Subscription));
+            .Sum(i => MonthlyEquivalent(i.Subscription, currency));
 
     /// <summary>Active or PastDue, studio suspended (D6) — excluded from headline MRR, reported on its own line.</summary>
-    public static decimal PausedMrr(IEnumerable<SubscriptionRevenueInput> inputs) =>
+    public static decimal PausedMrr(IEnumerable<SubscriptionRevenueInput> inputs, MrrCurrency currency = MrrCurrency.Eur) =>
         inputs
             .Where(i => i.Subscription.Status is SubscriptionStatus.Active or SubscriptionStatus.PastDue
                         && !i.StudioIsActive)
-            .Sum(i => MonthlyEquivalent(i.Subscription));
+            .Sum(i => MonthlyEquivalent(i.Subscription, currency));
 
-    /// <summary>Active, not suspended, monthly-equivalent above zero — the ARPA denominator (D4).</summary>
-    public static int PayingStudios(IEnumerable<SubscriptionRevenueInput> inputs) =>
+    /// <summary>Active, not suspended, monthly-equivalent above zero — the ARPA denominator (D4). A studio has one
+    /// subscription in one currency, so the euro and lek counts never overlap and may be added.</summary>
+    public static int PayingStudios(IEnumerable<SubscriptionRevenueInput> inputs, MrrCurrency currency = MrrCurrency.Eur) =>
         inputs.Count(i =>
             i.Subscription.Status == SubscriptionStatus.Active
             && i.StudioIsActive
-            && MonthlyEquivalent(i.Subscription) > 0);
+            && MonthlyEquivalent(i.Subscription, currency) > 0);
 
     public static DateTime EndOfMonth(DateTime monthStart) => monthStart.AddMonths(1).AddTicks(-1);
 

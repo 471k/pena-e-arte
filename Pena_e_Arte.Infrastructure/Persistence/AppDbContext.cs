@@ -64,6 +64,7 @@ public class AppDbContext(
     public DbSet<ClientReferralRedemption> ClientReferralRedemptions => Set<ClientReferralRedemption>();
     public DbSet<ClientReferralReward> ClientReferralRewards => Set<ClientReferralReward>();
     public DbSet<Campaign> Campaigns => Set<Campaign>();
+    public DbSet<CampaignRecipient> CampaignRecipients => Set<CampaignRecipient>();
     public DbSet<ImpersonationSession> ImpersonationSessions => Set<ImpersonationSession>();
 
     // --- Admin-level (no tenant filter) ---
@@ -77,6 +78,8 @@ public class AppDbContext(
     public DbSet<PokSubscriptionPlan> PokSubscriptionPlans => Set<PokSubscriptionPlan>();
     public DbSet<PokSubscriptionEvent> PokSubscriptionEvents => Set<PokSubscriptionEvent>();
     public DbSet<PokUpgrade> PokUpgrades => Set<PokUpgrade>();
+    public DbSet<PokPeriodEndCharge> PokPeriodEndCharges => Set<PokPeriodEndCharge>();
+    public DbSet<LaunchOfferStepUp> LaunchOfferStepUps => Set<LaunchOfferStepUp>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();
@@ -112,6 +115,9 @@ public class AppDbContext(
 
     // --- Onboarding tour completion (no tenant filter — per-user, cross-tenant) ---
     public DbSet<UserOnboardingState> UserOnboardingStates => Set<UserOnboardingState>();
+
+    // --- Notifications last opened (RT3; no tenant filter — per-user, read by the caller's own UserId) ---
+    public DbSet<NotificationSeenMarker> NotificationSeenMarkers => Set<NotificationSeenMarker>();
 
     // --- Structured audit log (no tenant filter — StudioId nullable, platform-wide actions allowed) ---
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
@@ -316,6 +322,7 @@ public class AppDbContext(
         builder.Entity<ClientReferralRedemption>().HasQueryFilter(r => r.StudioId == tenant.StudioId && r.DeletedAt == null);
         builder.Entity<ClientReferralReward>().HasQueryFilter(r => r.StudioId == tenant.StudioId && r.DeletedAt == null);
         builder.Entity<Campaign>().HasQueryFilter(c => c.StudioId == tenant.StudioId && c.DeletedAt == null);
+        builder.Entity<CampaignRecipient>().HasQueryFilter(r => r.StudioId == tenant.StudioId && r.DeletedAt == null);
         // StudioId is the TARGET studio being impersonated, not the platform — see
         // ImpersonationSession's doc comment. Filtered like every other TenantEntity so
         // GetMyStudioAuditLog-style owner reads work unmodified; the admin's own commands
@@ -425,6 +432,15 @@ public class AppDbContext(
 
             // No HasQueryFilter — state belongs to the user, not a studio.
             entity.HasIndex(u => new { u.UserId, u.Role }).IsUnique();
+        });
+
+        builder.Entity<NotificationSeenMarker>(entity =>
+        {
+            entity.HasKey(m => m.Id);
+
+            // No HasQueryFilter — the marker belongs to the user (same shape as UserOnboardingState). One per
+            // (user, studio); an admin's platform-wide list uses Guid.Empty as the studio.
+            entity.HasIndex(m => new { m.UserId, m.StudioId }).IsUnique();
         });
 
         builder.Entity<AuditLogEntry>(entity =>

@@ -19,6 +19,7 @@ public class RegisterStudioHandler(
     IAppDbContext db,
     IJobScheduler jobs,
     ISender sender,
+    TimeProvider clock,
     ILogger<RegisterStudioHandler> logger)
     : IRequestHandler<RegisterStudioCommand, StudioResponse>
 {
@@ -41,6 +42,8 @@ public class RegisterStudioHandler(
             throw new DuplicateNiptException();
         }
 
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+
         // Validate referral code if provided
         Guid? pendingReferralCodeId = null;
         if (!string.IsNullOrWhiteSpace(req.ReferralCode))
@@ -51,7 +54,7 @@ public class RegisterStudioHandler(
             if (referralCode is null)
                 throw new BusinessRuleViolationException("Referral code is invalid or no longer active.");
 
-            if (referralCode.ExpiresAt.HasValue && referralCode.ExpiresAt < DateTime.UtcNow)
+            if (referralCode.ExpiresAt.HasValue && referralCode.ExpiresAt < now)
                 throw new BusinessRuleViolationException("Referral code has expired.");
 
             pendingReferralCodeId = referralCode.Id;
@@ -59,9 +62,9 @@ public class RegisterStudioHandler(
                 referralCode.Id);
         }
 
-        DateTime now = DateTime.UtcNow;
-        DateTime trialEnd = now.AddDays(TrialPolicy.Days);
-        DateTime graceEnd = trialEnd.AddDays(TrialPolicy.GraceDays);
+        // REF1 (D13): a valid referral code gives the new studio TrialPolicy.ReferralBonusDays more trial days, and the
+        // grace period starts after that longer trial. An invalid or expired code never gets here (refused above).
+        (DateTime trialEnd, DateTime graceEnd) = TrialPolicy.StartingAt(now, referralCodeApplied: pendingReferralCodeId is not null);
 
         string countryCode = req.CountryCode!.Trim().ToUpperInvariant();
         string currency = req.Currency?.ToUpperInvariant() ?? StudioCurrencies.DefaultFor(countryCode);

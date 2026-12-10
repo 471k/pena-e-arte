@@ -9,7 +9,6 @@ using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.API.Middleware;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Infrastructure.Extensions;
-using Pena_e_Arte.Infrastructure.Hubs;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Application.Persistence;
@@ -48,19 +47,13 @@ try
     builder.Services.AddApiCors(builder.Configuration, builder.Environment);
     builder.Services.AddApiRateLimiting();
 
-    Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder healthChecksBuilder = builder.Services.AddHealthChecks()
+    builder.Services.AddHealthChecks()
         .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
         .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
 
-    // Skip registering the Stripe check entirely when no key is configured, rather than
-    // letting it report Unhealthy — Cash deposits are a fully independent code path, so an
-    // unconfigured Stripe key should not block pod readiness / the whole deployment.
-    // Tagged "external", NOT "ready" (2026-10-23): readiness gates whether a pod gets traffic, so it
-    // checks only this app's own dependencies (database, Redis). A Stripe call on every 5-second probe
-    // made a Stripe slowdown or outage take every API pod out of service (only platform billing uses
-    // Stripe), and its network round-trip could exceed the probe timeout. It still shows on /health.
-    if (!string.IsNullOrWhiteSpace(builder.Configuration["Stripe:SecretKey"]))
-        healthChecksBuilder.AddCheck<StripeHealthCheck>("stripe", tags: ["external"]);
+    // Readiness gates whether a pod gets traffic, so it checks only this app's own dependencies (database,
+    // Redis), never an outside service (2026-10-23). W9 (9 Dec 2026): the "stripe" check, which was tagged
+    // "external" and shown on /health only, went with Stripe billing.
 
     WebApplication app = builder.Build();
 
@@ -135,11 +128,6 @@ try
     if (builder.Configuration.GetValue<bool>("Seeding:Enabled"))
         await DataSeeder.SeedAsync(app.Services);
 
-    // Self-guarded: only provisions Stripe objects when Stripe:SecretKey is a
-    // sk_test_ key, so it's inert against a live production key regardless of
-    // Seeding:Enabled.
-    await StripeDemoSeeder.SeedAsync(app.Services, app.Configuration);
-
     if (isOneTimeSetupRun)
     {
         using IServiceScope jobScope = app.Services.CreateScope();
@@ -202,12 +190,26 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Hourly(minute: 17)); // off :00 and :30, where every daily job above starts
 
-        // W1 S3: POK subscription catch-up (missed webhooks, from POK's event list) and the stale-period check. Runs
-        // whatever Billing:Provider says, and does nothing while no POK merchant is configured or used.
+        // W1 S3: POK subscription catch-up (missed webhooks, from POK's event list) and the stale-period check. Does
+        // nothing while no POK merchant is configured or used. W9: registered in both modes, and with
+        // Billing:Provider = None each run does nothing and logs one Information line (PokJobSwitch).
         recurringJobs.AddOrUpdate<PokSubscriptionReconciliationJob>(
             "pok-subscription-reconciliation",
             j => j.RunAsync(CancellationToken.None),
             Cron.Hourly(minute: 41)); // off the sweep's :17 and the :00/:30 starts
+
+        // S4-auto: saved-card charges due at a POK period end. Does nothing (one log line) while
+        // PokSubscriptions:SavedCardPlanChangeEnabled is off.
+        recurringJobs.AddOrUpdate<PokPeriodEndChargeJob>(
+            "pok-period-end-charges",
+            j => j.RunAsync(CancellationToken.None),
+            "4,19,34,49 * * * *"); // every 15 minutes, off the :00/:30 starts
+
+        // S5b: the step-up after the launch offer. Does nothing (one log line) while LaunchOffer:StepUpEnabled is off.
+        recurringJobs.AddOrUpdate<LaunchOfferStepUpJob>(
+            "launch-offer-step-up",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Hourly(minute: 53));
 
         recurringJobs.AddOrUpdate<R2ExportJob>(
             "r2-export",
@@ -309,7 +311,9 @@ try
     // populated on HttpContext.User until authentication middleware runs — verified empirically,
     // since the "auth"/"public-write"/"public-read" policies (IP-keyed, unaffected by this order)
     // predate that requirement. Moving it does not change those three policies' behavior.
-    app.UseAuthentication();
+    // UseApiAuthentication = UseAuthentication (JWT, unchanged) + the API key as the identity on the external API's
+    // endpoints, so the rate limiter and TenantMiddleware below see the key's studio (EXT1, 9 Dec 2026).
+    app.UseApiAuthentication();
     app.UseRateLimiter();
     app.UseMiddleware<TenantMiddleware>();
     app.UseAuthorization();
@@ -318,12 +322,8 @@ try
         builder.Configuration["Hangfire:DashboardPath"] ?? "/hangfire",
         new DashboardOptions { Authorization = [new HangfireDashboardAuthFilter(builder.Configuration)] });
 
-    app.MapHub<ScheduleHub>("/hubs/schedule");
-    app.MapHub<DesignHub>("/hubs/design");
-    app.MapHub<NotificationHub>("/hubs/notification");
-    app.MapHub<SupportHub>("/hubs/support");
-    app.MapHub<TrafficHub>("/hubs/traffic");
-    app.MapHub<ChatHub>("/hubs/chat");
+    // Every hub, closed when its access token expires (RT4; see HubEndpointExtensions).
+    app.MapAppHubs();
     app.MapHealthChecks("/health");
     app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
     {
@@ -364,6 +364,7 @@ try
     app.MapClientReferralEndpoints();
     app.MapCampaignEndpoints();
     app.MapMarketingEndpoints();
+    app.MapEmailPreferenceLinkEndpoints();
     app.MapPlatformEndpoints();
     app.MapFeedbackEndpoints();
     app.MapReviewEndpoints();

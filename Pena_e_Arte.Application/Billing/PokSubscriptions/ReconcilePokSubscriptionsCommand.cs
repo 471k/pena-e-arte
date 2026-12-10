@@ -33,7 +33,7 @@ public sealed record PokReconciliationSummary(
 /// <see cref="StaleAfterHours"/> hours ago (POK's billing run can be hours late) are read from POK and applied
 /// (<see cref="PokSubscriptionSync"/>). POK not knowing one is logged as an error for the admin; nothing changes.</item>
 /// </list>
-/// Runs whenever any merchant is known, whatever <c>Billing:Provider</c> says (subscriptions outlive a switch back).
+/// Runs whenever any merchant is known. W9: the job that sends this skips it when <c>Billing:Provider</c> is None.
 /// Platform scope: <see cref="Subscription"/> and <see cref="PokSubscriptionEvent"/> carry no tenant query filter.
 /// </summary>
 public record ReconcilePokSubscriptionsCommand : IRequest<PokReconciliationSummary>;

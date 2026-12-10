@@ -5,7 +5,8 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import uiReducer from "@/features/ui/uiSlice";
-import { baseQuery } from "../baseQuery";
+import appVersionReducer from "@/features/app-version/appVersionSlice";
+import { baseQuery, freshAccessToken, HUB_TOKEN_RENEW_MARGIN_SECONDS } from "../baseQuery";
 
 const server = setupServer(
   http.get("http://localhost/api/v1/ok", () => HttpResponse.json({ hello: "world" })),
@@ -24,6 +25,15 @@ const server = setupServer(
   http.get("http://localhost/api/v1/other-403", () =>
     HttpResponse.json({ message: "Some other forbidden error." }, { status: 403 }),
   ),
+  http.get("http://localhost/api/v1/reload-required", () =>
+    HttpResponse.json(
+      { status: 422, code: "CLIENT_RELOAD_REQUIRED", message: "Please reload this page, then choose the file again." },
+      { status: 422 },
+    ),
+  ),
+  http.get("http://localhost/api/v1/other-422", () =>
+    HttpResponse.json({ status: 422, message: "This file is too large. Files can be up to 25 MB." }, { status: 422 }),
+  ),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -32,7 +42,7 @@ afterAll(() => server.close());
 
 function makeStore() {
   return configureStore({
-    reducer: { auth: authReducer, ui: uiReducer },
+    reducer: { auth: authReducer, ui: uiReducer, appVersion: appVersionReducer },
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: null, token: "fake-token", tenantId: null, role: null, refreshToken: null } as any,
@@ -98,6 +108,29 @@ describe("baseQuery", () => {
     expect(store.getState().ui.studioSuspended).toBe(false);
     expect(store.getState().ui.planLimitError).toBeNull();
   });
+
+  // REL1: the "TattooOS has been updated" bar reads appVersion.reloadRequiredByApi.
+  it("422 CLIENT_RELOAD_REQUIRED turns the reload prompt on and still returns the API's answer", async () => {
+    const store = makeStore();
+    const result = await baseQuery("reload-required", makeFakeApi(store), {});
+
+    expect(store.getState().appVersion.reloadRequiredByApi).toBe(true);
+    expect(result.error).toMatchObject({
+      status: 422, data: { message: "Please reload this page, then choose the file again." },
+    });
+    // Not a session matter and not a subscription matter: no other banner, nobody signed out.
+    expect(store.getState().ui.sessionExpired).toBe(false);
+    expect(store.getState().ui.readOnlyError).toBeNull();
+    expect(store.getState().auth.token).toBe("fake-token");
+  });
+
+  it("an ordinary 422 does not turn the reload prompt on", async () => {
+    const store = makeStore();
+    await baseQuery("other-422", makeFakeApi(store), {});
+    await baseQuery("ok", makeFakeApi(store), {});
+
+    expect(store.getState().appVersion.reloadRequiredByApi).toBe(false);
+  });
 });
 
 // ── Session renewal ───────────────────────────────────────────────────────────
@@ -138,7 +171,7 @@ function useRenewalHandlers(refreshAccepts: string | null) {
 
 function makeSignedInStore(token: string, refreshToken: string) {
   return configureStore({
-    reducer: { auth: authReducer, ui: uiReducer },
+    reducer: { auth: authReducer, ui: uiReducer, appVersion: appVersionReducer },
     preloadedState: {
       auth: {
         user: { id: "user-0001", email: "owner@test.com", tenantId: "studio-0001", role: "owner" },
@@ -287,5 +320,83 @@ describe("baseQuery — session renewal", () => {
 
     expect(result.data).toEqual({ ok: true });
     expect(refreshCalls).toBe(1);
+  });
+});
+
+// ── RT4: the token a hub connection (re)connects with ─────────────────────────
+
+describe("freshAccessToken (RT4)", () => {
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("renews a token that expires within the margin, so a reconnect never sends an expired one", async () => {
+    useRenewalHandlers("rt-old");
+    const expiringSoon = jwt(HUB_TOKEN_RENEW_MARGIN_SECONDS - 30);
+    localStorage.setItem("auth_token", expiringSoon);
+    localStorage.setItem("auth_refresh_token", "rt-old");
+    const store = makeSignedInStore(expiringSoon, "rt-old");
+
+    const token = await freshAccessToken(store.dispatch, store.getState);
+
+    expect(token).toBe(RENEWED);
+    expect(refreshCalls).toBe(1);
+    expect(store.getState().auth.token).toBe(RENEWED);
+  });
+
+  it("returns the current token as it is while it is good for longer than the margin", async () => {
+    useRenewalHandlers("rt-old");
+    const good = jwt(600);
+    const store = makeSignedInStore(good, "rt-old");
+
+    expect(await freshAccessToken(store.dispatch, store.getState)).toBe(good);
+    expect(refreshCalls).toBe(0);
+  });
+
+  it("returns the token renewed since the connection was opened, not the one it was opened with", async () => {
+    useRenewalHandlers("rt-old");
+    const store = makeSignedInStore(jwt(600), "rt-old");
+    const renewedMeanwhile = jwt(900, "user-0001-later");
+    store.dispatch({ type: "auth/setCredentials", payload: {
+      token: renewedMeanwhile, refreshToken: "rt-2", tenantId: "studio-0001", role: "owner",
+      user: { id: "user-0001", email: "owner@test.com" }, remember: true,
+    } });
+
+    expect(await freshAccessToken(store.dispatch, store.getState)).toBe(renewedMeanwhile);
+    expect(refreshCalls).toBe(0);
+  });
+
+  it("several connections reconnecting at once renew only once", async () => {
+    useRenewalHandlers("rt-old");
+    localStorage.setItem("auth_token", EXPIRED);
+    localStorage.setItem("auth_refresh_token", "rt-old");
+    const store = makeSignedInStore(EXPIRED, "rt-old");
+
+    const tokens = await Promise.all([
+      freshAccessToken(store.dispatch, store.getState),
+      freshAccessToken(store.dispatch, store.getState),
+      freshAccessToken(store.dispatch, store.getState),
+    ]);
+
+    expect(tokens).toEqual([RENEWED, RENEWED, RENEWED]);
+    expect(refreshCalls).toBe(1);
+  });
+
+  it("a refused renewal signs out and returns no token", async () => {
+    useRenewalHandlers("another-token");
+    localStorage.setItem("auth_token", EXPIRED);
+    localStorage.setItem("auth_refresh_token", "rt-old");
+    const store = makeSignedInStore(EXPIRED, "rt-old");
+
+    expect(await freshAccessToken(store.dispatch, store.getState)).toBeNull();
+    expect(store.getState().ui.sessionExpired).toBe(true);
+  });
+
+  it("a token without a refresh token (a support view) is returned as it is", async () => {
+    useRenewalHandlers("rt-old");
+    const store = makeSignedInStore(EXPIRED, "");
+    expect(await freshAccessToken(store.dispatch, store.getState)).toBe(EXPIRED);
+    expect(refreshCalls).toBe(0);
   });
 });

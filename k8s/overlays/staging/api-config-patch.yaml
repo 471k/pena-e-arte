@@ -32,10 +32,14 @@ data:
   # secret step), so no studio can store POK keys here (blockers doc C-1). Turn them on only once it has one.
   Pok__BaseUrl: "https://api-staging.pokpay.io"
   Pok__WebhookCallbackBaseUrl: "https://staging.tattooos.co"
-  # W1 S2: who runs the owner checkout. Stays Stripe until Phi's go (prompt 12, step 4). The POK merchant id
-  # is NOT here (public repo): it lives in the tattooos-api-secrets Secret as PokSubscriptions__ActiveMerchantId.
-  # POK URLs derive from Pok__WebhookCallbackBaseUrl and App__BaseUrl unless PokSubscriptions__*Url is set.
-  Billing__Provider: "Stripe"
+  # Who runs the owner's paid checkout: "Pok" or "None" (W9, 9 Dec 2026: Stripe billing was removed, and any other
+  # value, "Stripe" included, stops the API at startup). Staging runs "None": it has no Vault, no POK platform key
+  # and no PokSubscriptions__ActiveMerchantId, so "Pok" could not start here. With "None" the app runs as usual and a
+  # trial ends on the Free plan; starting a paid checkout or a plan change answers "Paid plans can't be bought in this
+  # environment.", and the jobs that talk to POK Subscriptions do nothing. To turn paid plans on here: give staging a
+  # Vault with the POK platform key, add PokSubscriptions__ActiveMerchantId to the tattooos-api-secrets Secret (never
+  # in this file: public repo), provision the POK plans from the admin Plans page, then set this to "Pok".
+  Billing__Provider: "None"
   Payments__CardDepositsEnabled: "false"
   # Saved cards (backlog C-9): on; only takes effect while card deposits are on.
   Payments__SavedCardsEnabled: "true"
@@ -48,11 +52,22 @@ data:
   # as 1 unreferenced again rather than move it. Switch back to "Quarantine" only after that run is read.
   OrphanedObjectSweep__Mode: "ReportOnly"
   # Subscription lifecycle sweep (#488): staging only, after one clean report-only run (28 Nov 22:17 UTC: 5 scanned,
-  # 4 trials past both dates, all active studios). Moves past-date Trialing -> GracePeriod -> Cancelled.
+  # 4 trials past both dates, all active studios). W9: a trial past its end moves to the Free plan (so does a stored
+  # GracePeriod row past its end, and a cancelled cash plan past its paid period).
   # Production stays report-only (no value = ReportOnly) until Phi says otherwise.
   SubscriptionLifecycleSweep__Mode: "Apply"
+  # Pricing page (D29 step 1): show "No contract. Cancel in the app any time. Export your clients, appointments and
+  # payments." under the plans on /pricing, as production's overlay does. On because cancelling in the app works on
+  # POK, verified 8 Dec 2026. To hide the line: set "false" or remove this line (no value = off).
+  Pricing__ShowCancelExportLine: "true"
   # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.
   # Staging shares production's DO cluster (max_connections 151), so this is sized with production's value and the
   # Hangfire cap in code (DatabasePoolCaps); docs/claude/architecture.md, "Every connection pool has a real cap";
   # MaxConnectionsBudgetTests checks the sum. Change it together with the other numbers.
   Database__AppMaxPoolSize: "7"
+  # Upload size limit (7 Dec 2026): sign the declared file size into every upload URL, so R2 accepts a body of
+  # exactly that length (R2Options.BindUploadSize). Staging first: one real upload here proves R2 and the browser
+  # agree before production depends on it. With it on, a request that states no size is refused (422, "Please
+  # reload this page"). Checked here on 8 Dec 2026 (curl and a real browser); production's overlay has the same
+  # line since then.
+  CloudflareR2__BindUploadSize: "true"

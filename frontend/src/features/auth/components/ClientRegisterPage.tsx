@@ -150,7 +150,7 @@ export function ClientRegisterPage() {
 
           <Card className="dark:bg-zinc-900/80 dark:border-zinc-800 shadow-lg dark:shadow-black/60">
             <CardHeader>
-              <CardTitle>Create your account</CardTitle>
+              <CardTitle as="h1">Create your account</CardTitle>
               <CardDescription>Free client account — book, track, and manage your appointments.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -236,7 +236,7 @@ export function ClientRegisterPage() {
 
                 <Button
                   type="submit"
-                  className="w-full bg-violet-600 hover:bg-violet-700 text-white border-0 focus-visible:ring-violet-500"
+                  className="w-full border-0"
                   disabled={isLoading}
                 >
                   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

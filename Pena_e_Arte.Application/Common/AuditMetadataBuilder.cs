@@ -48,8 +48,6 @@ public static class AuditMetadataBuilder
         // Backfill run counts only — no studio ids, no amounts (rule #3).
         BackfillSubscriptionBilledAmountsCommand c => new Dictionary<string, object?>
         {
-            ["cardBilledUpdated"] = c.CardBilledUpdated,
-            ["cardBilledSkipped"] = c.CardBilledSkipped,
             ["cashBilledSnapshotted"] = c.CashBilledSnapshotted,
         },
         // W1 S4b: amount and currency only; the transfer reference stays out of the audit log.
@@ -59,14 +57,7 @@ public static class AuditMetadataBuilder
             ["currency"] = c.PaidCurrency,
         },
         // W1 S4c: the change confirmed (plan, interval, price, refund), never a POK id.
-        Billing.PokSubscriptions.ChangePokPlanCommand c => new Dictionary<string, object?>
-        {
-            ["kind"] = c.Request.Kind,
-            ["planId"] = c.Request.PlanId,
-            ["interval"] = c.Request.BillingInterval,
-            ["newPrice"] = c.Request.NewPrice,
-            ["refundAmount"] = c.Request.RefundAmount,
-        },
+        Billing.PokSubscriptions.ChangePokPlanCommand c => PokPlanChange(c),
         // W1 S3: the outcome only (an enum name), never a POK id.
         Billing.PokSubscriptions.ResyncPokSubscriptionCommand c => new Dictionary<string, object?> { ["outcome"] = c.Outcome },
         RerunOwnerMonthlyReportsCommand c => new Dictionary<string, object?>
@@ -160,6 +151,22 @@ public static class AuditMetadataBuilder
         },
         _ => new Dictionary<string, object?>(),
     });
+
+    private static Dictionary<string, object?> PokPlanChange(Billing.PokSubscriptions.ChangePokPlanCommand c)
+    {
+        Dictionary<string, object?> data = new()
+        {
+            ["kind"] = c.Request.Kind,
+            ["planId"] = c.Request.PlanId,
+            ["interval"] = c.Request.BillingInterval,
+            ["newPrice"] = c.Request.NewPrice,
+            ["refundAmount"] = c.Request.RefundAmount,
+        };
+        // S4-auto: "charged" or "failed", only when the saved card was asked for (the entry is unchanged otherwise).
+        if (c.SavedCardResult is { } savedCard)
+            data["savedCard"] = savedCard;
+        return data;
+    }
 
     private static string Serialize(Dictionary<string, object?> data) => JsonSerializer.Serialize(data);
 }

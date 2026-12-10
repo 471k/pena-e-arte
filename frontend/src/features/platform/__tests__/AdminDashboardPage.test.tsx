@@ -215,6 +215,157 @@ describe("AdminDashboardPage", () => {
     expect(await screen.findByText(/\+12\.5% vs last month/i)).toBeInTheDocument();
   });
 
+  // B9 (8 Dec 2026): MRR counts lek subscriptions. The card's standing note says what the figure holds, in every
+  // state, and the old "EUR subscriptions only" sentence is gone from it.
+  describe("MRR in lek", () => {
+    const LEK: NonNullable<PlatformStatsResponse["lek"]> = {
+      mrr: 4500, mrrGrowthPercent: 0, payingStudios: 2, atRiskMrr: 0, scheduledChurnMrr: 0, pausedMrr: 0,
+    };
+    const EURO_TOTAL: NonNullable<PlatformStatsResponse["euroTotal"]> = {
+      mrr: 437, mrrGrowthPercent: 10, payingStudios: 10, rate: 100, rateDate: "2026-12-07", rateSource: "BoA-Fix", rateIsStale: false,
+    };
+    const NO_LEK: NonNullable<PlatformStatsResponse["lek"]> = {
+      mrr: 0, mrrGrowthPercent: null, payingStudios: 0, atRiskMrr: 0, scheduledChurnMrr: 0, pausedMrr: 0,
+    };
+
+    function serveStats(stats: PlatformStatsResponse): void {
+      server.use(http.get("http://localhost/api/v1/platform/stats", () => HttpResponse.json(stats)));
+    }
+
+    /** The text column of a KPI card, found by its label. */
+    async function card(label: string): Promise<HTMLElement> {
+      const title = await screen.findByText(label, { selector: "p" });
+      return title.parentElement as HTMLElement;
+    }
+
+    it("with nothing billed in lek the card reads as before and says both currencies are counted", async () => {
+      serveStats({ ...STATS, lek: NO_LEK, euroTotal: { ...EURO_TOTAL, mrr: 392, payingStudios: 8 } });
+      renderPage();
+
+      const mrr = await card("MRR");
+      expect(within(mrr).getByText("€392")).toBeInTheDocument();
+      expect(within(mrr).getByText(/\+12\.5% vs last month/)).toBeInTheDocument();
+      expect(within(mrr).getByText(
+        "Counts subscriptions billed in euros and in lek. None is billed in lek right now.",
+      )).toBeInTheDocument();
+      expect(screen.queryByText(/EUR subscriptions only/)).toBeNull();
+      expect(screen.queryByText(/Bank of Albania/)).toBeNull(); // nothing was converted, so no rate is shown
+      expect(within(await card("ARPA")).getByText("€49")).toBeInTheDocument();
+    });
+
+    it("an answer from the older API (no lek fields) still renders the euro figures", async () => {
+      renderPage(); // STATS has no lek, euroTotal or uncounted field
+      const mrr = await card("MRR");
+      expect(within(mrr).getByText("€392")).toBeInTheDocument();
+      expect(within(mrr).getByText(/^Counts subscriptions billed in euros and in lek\./)).toBeInTheDocument();
+    });
+
+    it("with lek and a stored rate the headline is the euro total, with both parts, the rate and its date", async () => {
+      serveStats({ ...STATS, lek: LEK, euroTotal: EURO_TOTAL });
+      renderPage();
+
+      const mrr = await card("MRR");
+      expect(within(mrr).getByText("€437")).toBeInTheDocument(); // 392 + 4,500 / 100
+      expect(within(mrr).getByText(/\+10\.0% vs last month/)).toBeInTheDocument(); // the total's growth
+      expect(within(mrr).getByText(
+        "€392 in euros + ALL 4,500 in lek. Lek converted at the Bank of Albania rate of 7 Dec 2026: 1 EUR = 100 ALL.",
+      )).toBeInTheDocument();
+
+      const arpa = await card("ARPA");
+      expect(within(arpa).getByText("€43.70")).toBeInTheDocument(); // 437 / 10 paying studios
+      expect(within(arpa).getByText("Euro total: lek converted at the 7 Dec 2026 rate.")).toBeInTheDocument();
+    });
+
+    it("a stale rate still converts and the card says the rate is old", async () => {
+      serveStats({ ...STATS, lek: LEK, euroTotal: { ...EURO_TOTAL, rateDate: "2026-11-20", rateIsStale: true } });
+      renderPage();
+
+      expect(within(await card("MRR")).getByText(
+        /Bank of Albania rate of 20 Nov 2026: 1 EUR = 100 ALL\. That rate is more than 7 days old\./,
+      )).toBeInTheDocument();
+    });
+
+    it("with lek and no stored rate nothing is converted: both figures show and the card says why", async () => {
+      serveStats({ ...STATS, lek: LEK, euroTotal: null });
+      renderPage();
+
+      const mrr = await card("MRR");
+      expect(within(mrr).getByText("€392")).toBeInTheDocument();
+      expect(within(mrr).getByText("+ ALL 4,500")).toBeInTheDocument();
+      expect(within(mrr).getByText(
+        "No euro total: no Bank of Albania rate is stored. Lek is shown as billed, not converted.",
+      )).toBeInTheDocument();
+      expect(within(mrr).getByText(/Euro: \+12\.5% · Lek: \+0\.0%/)).toBeInTheDocument();
+
+      const arpa = await card("ARPA");
+      expect(within(arpa).getByText("€49")).toBeInTheDocument();
+      expect(within(arpa).getByText("ALL 2,250 in lek")).toBeInTheDocument();
+      expect(within(arpa).getByText("MRR ÷ paying studios, per currency")).toBeInTheDocument();
+    });
+
+    it("a rate of zero from the server is treated as no rate, never divided by", async () => {
+      serveStats({ ...STATS, lek: LEK, euroTotal: { ...EURO_TOTAL, rate: 0 } });
+      renderPage();
+
+      const mrr = await card("MRR");
+      expect(within(mrr).getByText("+ ALL 4,500")).toBeInTheDocument();
+      expect(within(mrr).getByText(/^No euro total/)).toBeInTheDocument();
+    });
+
+    it("a platform billed only in lek shows its MRR, not an unexplained zero", async () => {
+      serveStats({
+        ...STATS, mrr: 0, mrrGrowthPercent: null, payingStudios: 0,
+        lek: LEK, euroTotal: { ...EURO_TOTAL, mrr: 45, mrrGrowthPercent: 0, payingStudios: 2 },
+      });
+      renderPage();
+
+      const mrr = await card("MRR");
+      expect(within(mrr).getByText("€45")).toBeInTheDocument();
+      expect(within(mrr).getByText(/^€0 in euros \+ ALL 4,500 in lek\./)).toBeInTheDocument();
+      expect(within(await card("ARPA")).getByText("€22.50")).toBeInTheDocument();
+    });
+
+    it("at-risk, paused and cancelling amounts show per currency and are never added together", async () => {
+      serveStats({
+        ...STATS, pastDueStudios: 2, suspendedStudios: 1, atRiskMrr: 79, pausedMrr: 0, scheduledChurnMrr: 49,
+        lek: { ...LEK, atRiskMrr: 5000, pausedMrr: 9000, scheduledChurnMrr: 3500 },
+        euroTotal: EURO_TOTAL,
+      });
+      renderPage();
+
+      expect(await screen.findByText("€79 + ALL 5,000 MRR at risk")).toBeInTheDocument();
+      expect(screen.getByText("ALL 9,000 MRR paused")).toBeInTheDocument();
+      expect(within(await card("MRR")).getByText(/€49 \+ ALL 3,500 cancelling at period end/)).toBeInTheDocument();
+    });
+
+    it("lek amounts show as whole lek", async () => {
+      serveStats({ ...STATS, lek: { ...LEK, mrr: 1666.67, payingStudios: 1 }, euroTotal: null });
+      renderPage();
+
+      expect(within(await card("MRR")).getByText("+ ALL 1,667")).toBeInTheDocument();
+    });
+
+    it("says how many subscriptions are in a currency that is not counted", async () => {
+      serveStats({ ...STATS, lek: NO_LEK, euroTotal: null, uncountedCurrencySubscriptions: 2 });
+      renderPage();
+
+      expect(within(await card("MRR")).getByText(
+        /2 subscriptions billed in another currency are not counted\./,
+      )).toBeInTheDocument();
+    });
+
+    it("the ledger figures say they count euro subscriptions only: both retention tiles and the movements chart", async () => {
+      renderPage();
+
+      const note = "Counts euro subscriptions only. Lek subscriptions are not counted here yet.";
+      expect(within(await card("Gross Revenue Retention")).getByText(note)).toBeInTheDocument();
+      expect(within(await card("Net Revenue Retention")).getByText(note)).toBeInTheDocument();
+      // And under the movements chart, here in its empty state.
+      await screen.findByText(/No revenue movements recorded yet/);
+      expect(screen.getAllByText(note)).toHaveLength(3);
+    });
+  });
+
   it("shows 'No MRR last month' when mrrGrowthPercent is null", async () => {
     server.use(
       http.get("http://localhost/api/v1/platform/stats", () =>

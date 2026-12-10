@@ -28,7 +28,7 @@ namespace Pena_e_Arte.IntegrationTests.Application;
 /// tests pin it. Three parts:
 /// <list type="number">
 /// <item><b>Inventory:</b> every production file that sends an email or SMS (a source scan for
-/// <c>.SendEmailAsync(</c> / <c>.SendSmsAsync(</c>) must be listed below, either with the behavioural case that
+/// <c>.SendEmailAsync(</c> / <c>.SendCampaignEmailAsync(</c> / <c>.SendSmsAsync(</c>) must be listed below, either with the behavioural case that
 /// covers it or with the reason it carries no booking or client-record content. A new sender fails until it is
 /// classified.</item>
 /// <item><b>Source scan:</b> no sender, and not the email renderer, names a health field.</item>
@@ -81,6 +81,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Auth/Commands/RegisterUserCommand.cs"] = "account email: verification link only",
         ["Pena_e_Arte.Application/Auth/Commands/RequestChangeEmailCommand.cs"] = "account email: confirmation link only",
         ["Pena_e_Arte.Application/Auth/Commands/ResendVerificationEmailCommand.cs"] = "account email: verification link only",
+        ["Pena_e_Arte.Application/Auth/Sessions/SendNewSignInEmailCommand.cs"] = "account security email: sign-in time, browser/system label and the devices link only",
         ["Pena_e_Arte.Application/Billing/Commands/SendSubscriptionCancelledNotificationCommand.cs"] = "studio billing email to the owner",
         ["Pena_e_Arte.Application/Billing/PokSubscriptions/PokBillingEmails.cs"] = "studio billing email to the owner",
         ["Pena_e_Arte.Infrastructure/Jobs/PastDueReminderJob.cs"] = "studio billing email to the owner",
@@ -91,6 +92,8 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Studios/Commands/SendStudioRegisteredNotificationCommand.cs"] = "admin notice of a new studio",
         ["Pena_e_Arte.Infrastructure/Services/BookingCapNotifier.cs"] =
             "W4 studio plan email to the owner: the month's booking count, the cap and the billing link only",
+        ["Pena_e_Arte.Infrastructure/Jobs/StorageCapNoticeJob.cs"] =
+            "E9 studio plan email to the owner: the storage-limit notice, the studio name and the billing link only",
         ["Pena_e_Arte.Infrastructure/Services/SmsAllowance.cs"] =
             "W3 email-instead relay: sends only the subject and body a covered sender built (its case checks them), plus a fixed subject suffix",
         ["Pena_e_Arte.Application/Studios/StudioJoinInvites/InviteSoloArtistToJoinCommand.cs"] = "staff invite: studio name and link",
@@ -101,11 +104,13 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Designs/Commands/SendDesignReviewNotificationCommand.cs"] = "design approval to the artist: design title and the client's design comments; no booking or client-record fields",
     };
 
-    /// <summary>Not senders, but every email body is built here, so the source scan covers them too.</summary>
+    /// <summary>Not senders, but every email body and every SMS text is built here, so the source scan covers
+    /// them too.</summary>
     private static readonly string[] RendererFiles =
     [
         "Pena_e_Arte.Domain/Interfaces/IEmailRenderer.cs",
         "Pena_e_Arte.Infrastructure/Services/MailKit/EmailRenderer.cs",
+        "Pena_e_Arte.Application/Notifications/SmsTemplates.cs",
     ];
 
     private static readonly string[] ProductionProjects =
@@ -192,6 +197,8 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         appSettings.BaseUrl.Returns("https://app.tattooos.co");
         IWaitlistClaimTokens claimTokens = Substitute.For<IWaitlistClaimTokens>();
         claimTokens.Mint(Arg.Any<Waitlist>()).Returns("claim-token");
+        IClientPreferenceLinkTokens preferenceLinks = Substitute.For<IClientPreferenceLinkTokens>();
+        preferenceLinks.Issue(Arg.Any<Guid>(), Arg.Any<Guid>()).Returns("preference-token");
         EmailRenderer renderer = new();
 
         await using (AppDbContext db = fixture.CreateDbContext(s.StudioId))
@@ -229,9 +236,10 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
                     NullLogger<SendConsentFormSignedNotificationHandler>.Instance)
                     .Handle(new SendConsentFormSignedNotificationCommand(s.ConsentFormId), default),
                 "AppointmentReminder" => new AppointmentReminderJob(sent, db, realtime,
-                    new UnlimitedSmsAllowance(), NullLogger<AppointmentReminderJob>.Instance)
+                    new UnlimitedSmsAllowance(), appSettings, preferenceLinks, NullLogger<AppointmentReminderJob>.Instance)
                     .SendReminderAsync(s.AppointmentId, "48h"),
-                "ManualReminder" => new ManualReminderJob(sent, db, realtime, new UnlimitedSmsAllowance(), NullLogger<ManualReminderJob>.Instance)
+                "ManualReminder" => new ManualReminderJob(sent, db, realtime, new UnlimitedSmsAllowance(), appSettings, preferenceLinks,
+                    NullLogger<ManualReminderJob>.Instance)
                     .SendAsync(s.ManualReminderId),
                 "DepositHoldLost" => new DepositHoldLostNotificationJob(db, renderer, sent, prefs, realtime, appSettings,
                     NullLogger<DepositHoldLostNotificationJob>.Instance)
@@ -529,6 +537,13 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
             return Task.CompletedTask;
         }
 
+        public Task SendCampaignEmailAsync(
+            string to, string subject, string body, string oneClickUnsubscribeUrl, CancellationToken ct = default)
+        {
+            Messages.Add(new SentMessage("email", to, subject, body));
+            return Task.CompletedTask;
+        }
+
         public Task SendSmsAsync(string to, string body, CancellationToken ct = default)
         {
             Messages.Add(new SentMessage("sms", to, null, body));
@@ -549,6 +564,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
             {
                 string text = File.ReadAllText(Path.Combine(root, f));
                 return text.Contains(".SendEmailAsync(", StringComparison.Ordinal)
+                       || text.Contains(".SendCampaignEmailAsync(", StringComparison.Ordinal)
                        || text.Contains(".SendSmsAsync(", StringComparison.Ordinal);
             })
             .OrderBy(f => f, StringComparer.Ordinal)

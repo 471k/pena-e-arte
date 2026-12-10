@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Notifications;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -15,24 +16,30 @@ public record GetClientStudioNotificationPreferencesQuery(Guid StudioId)
 public class GetClientStudioNotificationPreferencesHandler(
     IAppDbContext db,
     IIdentityService identity,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    ICurrentTenant tenant)
     : IRequestHandler<GetClientStudioNotificationPreferencesQuery, ClientNotificationPreferencesResponse>
 {
-    // Only the notification types actually sent to clients — excludes owner-facing
-    // types like IntakeFormSubmitted, ConsentFormSigned, DesignReviewed.
-    private static readonly NotificationType[] ClientTypes =
-    [
-        NotificationType.AppointmentCreated,
-        NotificationType.AppointmentConfirmed,
-        NotificationType.AppointmentCancelled,
-        NotificationType.DepositCaptured,
-        NotificationType.PaymentRefunded,
-    ];
-
     // InApp notices (e.g. an admin generating a referral code) have no email/SMS
     // equivalent and aren't opted out of — only these two are toggleable.
     private static readonly NotificationChannel[] PreferenceChannels =
         [NotificationChannel.Email, NotificationChannel.Sms];
+
+    private static readonly NotificationChannel[] EmailOnly = [NotificationChannel.Email];
+
+    // Only the notification types actually sent to clients — excludes owner-facing
+    // types like IntakeFormSubmitted, ConsentFormSigned, DesignReviewed. The two reminder
+    // emails (OPT1) are Email only: the reminder SMS is not a client preference.
+    private static readonly (NotificationType Type, NotificationChannel[] Channels)[] ClientTypes =
+    [
+        (NotificationType.AppointmentCreated, PreferenceChannels),
+        (NotificationType.AppointmentConfirmed, PreferenceChannels),
+        (NotificationType.AppointmentCancelled, PreferenceChannels),
+        (NotificationType.DepositCaptured, PreferenceChannels),
+        (NotificationType.PaymentRefunded, PreferenceChannels),
+        (NotificationType.AppointmentReminder, EmailOnly),
+        (NotificationType.ManualReminder, EmailOnly),
+    ];
 
     public async Task<ClientNotificationPreferencesResponse> Handle(
         GetClientStudioNotificationPreferencesQuery query, CancellationToken ct)
@@ -46,17 +53,24 @@ public class GetClientStudioNotificationPreferencesHandler(
             .Where(p => p.UserId == currentUser.UserId && p.StudioId == query.StudioId)
             .ToListAsync(ct);
 
+        // OPT3: the sheet shows what the email link shows. The two reminder emails are read the way the reminder jobs
+        // and the link page read them (a row the client set by link before they had an account counts; the latest
+        // change wins), and the campaign switch is the Client row's MarketingOptIn.
+        Client? client = await ClientStudioRow.FindAsync(db, tenant, currentUser.UserId, query.StudioId, ct);
+        IReadOnlyDictionary<NotificationType, bool> reminders = await ClientReminderEmails.ReadAsync(
+            db, currentUser.UserId, client?.Id ?? currentUser.UserId, query.StudioId, ct);
+
         List<NotificationPreferenceItem> items = [];
-        foreach (NotificationType type in ClientTypes)
-            foreach (NotificationChannel channel in PreferenceChannels)
+        foreach ((NotificationType type, NotificationChannel[] channels) in ClientTypes)
+            foreach (NotificationChannel channel in channels)
             {
-                bool isEnabled = saved
-                    .FirstOrDefault(p => p.Type == type && p.Channel == channel)
-                    ?.IsEnabled ?? true;
+                bool isEnabled = reminders.TryGetValue(type, out bool reminderOn) && channel == NotificationChannel.Email
+                    ? reminderOn
+                    : saved.FirstOrDefault(p => p.Type == type && p.Channel == channel)?.IsEnabled ?? true;
 
                 items.Add(new NotificationPreferenceItem(type.ToString(), channel.ToString(), isEnabled));
             }
 
-        return new ClientNotificationPreferencesResponse(items);
+        return new ClientNotificationPreferencesResponse(items, client?.MarketingOptIn);
     }
 }

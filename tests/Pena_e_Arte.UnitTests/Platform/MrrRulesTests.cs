@@ -290,14 +290,13 @@ public class MrrRulesTests
     }
 
     [Fact]
-    public void BilledUnitAmountSet_NoRecurringDiscount_FullAmountCounted()
+    public void BilledUnitAmountSet_FullAmountCounted()
     {
         Subscription sub = new()
         {
             BillingInterval = BillingInterval.Monthly,
             BilledUnitAmount = 79m,
             BilledCurrency = "eur",
-            RecurringDiscountPercent = null,
         };
 
         MrrRules.MonthlyEquivalent(sub).Should().Be(79m);
@@ -344,7 +343,6 @@ public class MrrRulesTests
             BillingInterval = BillingInterval.Monthly,
             Status = SubscriptionStatus.Active,
             CancelAtPeriodEnd = true,
-            StripeSubscriptionId = null,
             BilledUnitAmount = 79m,
             BilledQuantity = 1,
             BilledCurrency = MrrRules.PlatformCurrency,
@@ -365,5 +363,150 @@ public class MrrRulesTests
         MrrRules.MrrAt([input], periodEnd, periodEnd).Should().Be(0m);
         MrrRules.ScheduledChurnMrr([input]).Should().Be(0m);
         MrrRules.PayingStudios([input]).Should().Be(0);
+    }
+
+    // --- B9 (8 Dec 2026): MRR in lek ---
+
+    private static Subscription Billed(
+        string? currency, BillingInterval interval, decimal? billed,
+        SubscriptionStatus status = SubscriptionStatus.Active, bool cancelAtPeriodEnd = false)
+    {
+        Plan plan = PremiumPlan();
+        return new Subscription
+        {
+            PlanId = plan.Id,
+            Plan = plan,
+            BillingInterval = interval,
+            Status = status,
+            CancelAtPeriodEnd = cancelAtPeriodEnd,
+            BilledUnitAmount = billed,
+            BilledQuantity = 1,
+            BilledCurrency = currency,
+            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            CurrentPeriodEnd = Now.AddDays(10),
+        };
+    }
+
+    private static SubscriptionRevenueInput Input(Subscription subscription, bool studioIsActive = true) =>
+        new(subscription, new DateTime(2026, 1, 15, 0, 0, 0, DateTimeKind.Utc), null, studioIsActive, null);
+
+    [Fact]
+    public void LekMonthly_CountsItsBilledAmountInLek_AndNothingInEuro()
+    {
+        Subscription sub = Billed("all", BillingInterval.Monthly, 2_000m);
+
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Lek).Should().Be(2_000m);
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Eur).Should().Be(0m);
+        MrrRules.MonthlyEquivalent(sub).Should().Be(0m, "the ledger writers call this one: the ledger stays in euros");
+    }
+
+    [Fact]
+    public void LekYearly_CountsATwelfthInLek()
+    {
+        Subscription sub = Billed("all", BillingInterval.Yearly, 30_000m);
+
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Lek).Should().Be(2_500m);
+    }
+
+    [Fact]
+    public void Lek_UsesQuantity_LikeEuro()
+    {
+        // W9-COL: the recurring-discount case is gone with Subscription.RecurringDiscountPercent (no discount factor).
+        Subscription sub = Billed("all", BillingInterval.Monthly, 2_000m);
+        sub.BilledQuantity = 3;
+
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Lek).Should().Be(6_000m);
+    }
+
+    [Fact]
+    public void LekLaunchOffer_CountsTheBilledAmount_NeverAPlanListPrice()
+    {
+        // The plan's list price is 79 (euros). POK bills the offer price in lek; that is the MRR.
+        Subscription sub = Billed("all", BillingInterval.Monthly, 1_450m);
+
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Lek).Should().Be(1_450m);
+    }
+
+    [Theory]
+    [InlineData("all")]
+    [InlineData("ALL")]
+    [InlineData("All")]
+    public void LekSnapshot_IsRecognisedInAnyLetterCase(string stored)
+    {
+        Subscription sub = Billed(stored, BillingInterval.Monthly, 2_000m);
+
+        MrrRules.IsBilledInLek(sub).Should().BeTrue();
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Lek).Should().Be(2_000m);
+        MrrRules.MonthlyEquivalent(sub).Should().Be(0m);
+        MrrRules.IsBilledInUncountedCurrency(sub).Should().BeFalse();
+    }
+
+    [Fact]
+    public void LekWithoutABilledAmount_CountsNothingInLek_ThereIsNoLekPriceList()
+    {
+        Subscription sub = Billed("all", BillingInterval.Monthly, billed: null);
+
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Lek).Should().Be(0m);
+    }
+
+    [Fact]
+    public void EuroSubscription_ReadsTheSameThroughBothOverloads_AndNothingInLek()
+    {
+        Subscription snapshot = Billed("eur", BillingInterval.Yearly, 790m);
+        Subscription preSnapshot = Billed(currency: null, BillingInterval.Monthly, billed: null); // PlanPrice fallback: 79
+
+        MrrRules.MonthlyEquivalent(snapshot, MrrCurrency.Eur).Should().Be(790m / 12m).And.Be(MrrRules.MonthlyEquivalent(snapshot));
+        MrrRules.MonthlyEquivalent(preSnapshot, MrrCurrency.Eur).Should().Be(79m).And.Be(MrrRules.MonthlyEquivalent(preSnapshot));
+        MrrRules.MonthlyEquivalent(snapshot, MrrCurrency.Lek).Should().Be(0m);
+        MrrRules.MonthlyEquivalent(preSnapshot, MrrCurrency.Lek).Should().Be(0m);
+        MrrRules.IsBilledInUncountedCurrency(snapshot).Should().BeFalse();
+        MrrRules.IsBilledInUncountedCurrency(preSnapshot).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AnotherCurrency_CountsInNeitherFigure_AndIsFlaggedUncounted()
+    {
+        Subscription sub = Billed("usd", BillingInterval.Monthly, 79m);
+
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Eur).Should().Be(0m);
+        MrrRules.MonthlyEquivalent(sub, MrrCurrency.Lek).Should().Be(0m);
+        MrrRules.IsBilledInUncountedCurrency(sub).Should().BeTrue();
+    }
+
+    [Fact]
+    public void MixedCurrencies_EveryTotalIsPerCurrency_LekIsNeverAddedToEuro()
+    {
+        SubscriptionRevenueInput[] inputs =
+        [
+            Input(Billed("eur", BillingInterval.Monthly, 79m)),
+            Input(Billed("all", BillingInterval.Monthly, 2_000m)),
+            Input(Billed("all", BillingInterval.Yearly, 30_000m, cancelAtPeriodEnd: true)), // 2,500 a month, still counts
+            Input(Billed("eur", BillingInterval.Monthly, 49m, status: SubscriptionStatus.PastDue)),
+            Input(Billed("all", BillingInterval.Monthly, 5_000m, status: SubscriptionStatus.PastDue)),
+            Input(Billed("eur", BillingInterval.Monthly, 29m), studioIsActive: false),
+            Input(Billed("all", BillingInterval.Monthly, 9_000m), studioIsActive: false),
+            Input(Billed("all", BillingInterval.Monthly, 0m)), // a zero row: no MRR, not a paying studio
+        ];
+
+        MrrRules.MrrAt(inputs, Now, Now).Should().Be(79m);
+        MrrRules.MrrAt(inputs, Now, Now, MrrCurrency.Lek).Should().Be(4_500m);
+        MrrRules.ScheduledChurnMrr(inputs).Should().Be(0m);
+        MrrRules.ScheduledChurnMrr(inputs, MrrCurrency.Lek).Should().Be(2_500m);
+        MrrRules.AtRiskMrr(inputs).Should().Be(49m);
+        MrrRules.AtRiskMrr(inputs, MrrCurrency.Lek).Should().Be(5_000m);
+        MrrRules.PausedMrr(inputs).Should().Be(29m);
+        MrrRules.PausedMrr(inputs, MrrCurrency.Lek).Should().Be(9_000m);
+        MrrRules.PayingStudios(inputs).Should().Be(1);
+        MrrRules.PayingStudios(inputs, MrrCurrency.Lek).Should().Be(2);
+    }
+
+    [Fact]
+    public void LekHistory_IsReconstructedFromTheSameBillingWindow_AsEuro()
+    {
+        SubscriptionRevenueInput input = Input(Billed("all", BillingInterval.Monthly, 2_000m)); // trial ended 15 Jan
+
+        MrrRules.MrrAt([input], EndOfMonth(2025, 12), Now, MrrCurrency.Lek).Should().Be(0m);
+        MrrRules.MrrAt([input], EndOfMonth(2026, 1), Now, MrrCurrency.Lek).Should().Be(2_000m);
+        MrrRules.MrrAt([input], EndOfMonth(2026, 1), Now).Should().Be(0m);
     }
 }

@@ -17,8 +17,10 @@ configure({ asyncUtilTimeout: 3000 });
 vi.mock("@microsoft/signalr", () => {
   const noop = () => {};
   const connection = {
-    on:            noop,
-    onreconnected: noop,
+    on:             noop,
+    onreconnected:  noop,
+    onreconnecting: noop,
+    onclose:        noop,
     start:         () => Promise.resolve(),
     stop:          () => Promise.resolve(),
     invoke:        () => Promise.resolve(),

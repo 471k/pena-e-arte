@@ -8,6 +8,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Label } from "@/shared/components/ui/label";
 import { cn } from "@/shared/utils/cn";
 import { usePresignUploadMutation } from "@/shared/api/filesApi";
+import { FILE_TOO_LARGE_MESSAGE, MAX_UPLOAD_MB, isTooLarge } from "@/shared/uploads/uploadLimits";
 import { useUploadRevisionMutation } from "../designsApi";
 
 const ACCEPTED_TYPES: Record<string, string> = {
@@ -72,6 +73,11 @@ export function UploadRevisionPage() {
       setFile(null);
       return;
     }
+    if (picked && isTooLarge(picked)) {
+      setFileError(FILE_TOO_LARGE_MESSAGE);
+      setFile(null);
+      return;
+    }
     setFile(picked);
   }
 
@@ -90,7 +96,7 @@ export function UploadRevisionPage() {
 
       // Step 1 — get presigned URL
       setStep("presigning");
-      const presignResult = await presign({ objectKey, contentType: file.type });
+      const presignResult = await presign({ objectKey, contentType: file.type, sizeBytes: file.size });
       if ("error" in presignResult) throw new Error("presign");
 
       // Step 2 — PUT file directly to R2 (no auth header)
@@ -164,7 +170,7 @@ export function UploadRevisionPage() {
               {file ? (
                 <span className="font-medium text-foreground">{file.name}</span>
               ) : (
-                <span>Click to select — JPEG, PNG, or WebP</span>
+                <span>Click to select — JPEG, PNG, or WebP, up to {MAX_UPLOAD_MB} MB</span>
               )}
             </div>
             <input

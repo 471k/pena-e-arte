@@ -19,6 +19,40 @@ export interface PlatformStatsResponse {
   /** W1 S4b: refunds owed by bank transfer, not yet marked paid, and the oldest one's age in days (null when none). */
   refundsOwedCount?:      number;
   refundsOwedOldestDays?: number | null;
+  /**
+   * B9 (8 Dec 2026), MRR in lek. Every money figure above is a EURO figure (subscriptions billed in EUR). The three
+   * fields below are optional because a page loaded during a deploy can still be answered by the older API.
+   */
+  lek?:       LekRevenue | null;
+  /** Null when no usable Bank of Albania rate is stored: then nothing is converted. */
+  euroTotal?: EuroTotalRevenue | null;
+  /** Subscriptions billed in a currency that is neither EUR nor ALL: in no figure. */
+  uncountedCurrencySubscriptions?: number;
+}
+
+/** Revenue of subscriptions billed in lek (ALL), in lek, never converted. Same rules as the euro figures. */
+export interface LekRevenue {
+  mrr:               number;
+  mrrGrowthPercent:  number | null;
+  payingStudios:     number;
+  atRiskMrr:         number;
+  scheduledChurnMrr: number;
+  pausedMrr:         number;
+}
+
+/** Euro MRR plus lek MRR converted at one stored rate. The rate and its date always travel with the figure. */
+export interface EuroTotalRevenue {
+  mrr:              number;
+  /** Both months converted at this same rate. */
+  mrrGrowthPercent: number | null;
+  payingStudios:    number;
+  /** Lek per one euro. */
+  rate:             number;
+  /** "yyyy-MM-dd", the date the Bank of Albania states for the rate. */
+  rateDate:         string;
+  rateSource:       string;
+  /** True when the rate is more than 7 days old. */
+  rateIsStale:      boolean;
 }
 
 export type SubscriptionStatus =
@@ -89,9 +123,9 @@ export interface PlatformSubscriptionResponse {
   cancelAtPeriodEnd: boolean;
   pastDueSince?:   string | null;
   dunningExcludedManually?: boolean;
-  // W1 S3: who bills the plan ("Pok", "Stripe", "Cash"; null = nothing billed: Free, a trial, ended), the POK
+  // W1 S3: who bills the plan ("Pok", "Cash"; null = nothing billed: Free, a trial, ended), the POK
   // subscription id's first 8 characters, and its state as the owner sees it (see PokSubscriptionState).
-  billedBy?:              "Pok" | "Stripe" | "Cash" | null;
+  billedBy?:              "Pok" | "Cash" | null;
   pokSubscriptionPrefix?: string | null;
   pokState?:              "pending" | "active" | "past_due" | "cancelling" | null;
 }
@@ -128,6 +162,9 @@ export interface MrrDataPoint {
   mrr:         number;
   /** True when the month predates the revenue ledger and was reconstructed from current state. */
   isEstimated: boolean;
+  /** B9: lek MRR, in lek. Always reconstructed from current state (the ledger records euros only). Optional:
+   * the older API does not send it. */
+  mrrLek?:     number;
 }
 
 export interface MrrMovementsDataPoint {
@@ -151,8 +188,6 @@ export interface CashBilledSnapshot {
 }
 
 export interface BackfillBilledAmountsResponse {
-  cardBilledUpdated:   number;
-  cardBilledSkipped:   number;
   /** Cash-billed subscriptions snapshotted from their plan's Monthly price — listed for review. */
   cashBilledSnapshots: CashBilledSnapshot[];
 }
@@ -181,10 +216,6 @@ export interface RecentRefundResponse {
   /** When the row last changed: for a Failed refund, when it failed. */
   updatedAt:        string | null;
   failureReason:    string | null;
-  /** The Stripe invoice the refund was issued against. */
-  invoiceReference: string;
-  /** Whether Stripe accepted the refund request. A Failed one that didn't may or may not have been made. */
-  reachedStripe:    boolean;
 }
 
 /** D07: a failed yearly-cancellation refund on the platform-wide list. */
@@ -198,8 +229,6 @@ export interface FailedSubscriptionRefundResponse {
   createdAt:        string;
   failedAt:         string;
   failureReason:    string | null;
-  invoiceReference: string;
-  reachedStripe:    boolean;
 }
 
 /** W1 S4b: the admin Refunds list. "ToPay" = owed by bank transfer, oldest first; "Paid" = marked paid in 90 days. */
@@ -227,6 +256,38 @@ export interface SubscriptionRefundsResponse {
   totalCount: number;
 }
 
+/** #596 (d): the state of a studio in the launch-offer step-up (enum names from the server). */
+export type LaunchOfferStepUpState = "Pending" | "Notified" | "Scheduled" | "Moved" | "FellBack" | "Skipped";
+
+/** #596 (d): one studio on the admin step-up list. Dates are UTC ISO; null until set. */
+export interface LaunchOfferStepUpListItem {
+  id:             string;
+  studioId:       string;
+  studioName:     string;
+  planName:       string;
+  interval:       string;
+  state:          LaunchOfferStepUpState;
+  noticeSentAt:   string | null;
+  earliestMove:   string | null;
+  dueAt:          string | null;
+  standardAmount: number;
+  currency:       string;
+  outcome:        string | null;
+}
+
+export interface LaunchOfferStepUpsResponse {
+  items:      LaunchOfferStepUpListItem[];
+  totalCount: number;
+  page:       number;
+  pageSize:   number;
+}
+
+export interface LaunchOfferStepUpsQueryParams {
+  state?:   LaunchOfferStepUpState;
+  page:     number;
+  pageSize: number;
+}
+
 export interface FailedSubscriptionRefundsResponse {
   items:      FailedSubscriptionRefundResponse[];
   /** All failed refunds; items holds at most the newest 50. */
@@ -234,14 +295,13 @@ export interface FailedSubscriptionRefundsResponse {
 }
 
 /**
- * D03: what an admin cancellation will do. Admin cancellation is immediate. refundApplies is true only for a Yearly,
- * Stripe-billed subscription with a paid invoice; otherwise every rule refunds nothing.
+ * D03: what an admin cancellation will do. Admin cancellation is immediate. refundApplies is true only for a card
+ * plan billed through POK with a charge to refund against; otherwise every rule refunds nothing.
  */
 export interface AdminCancellationQuoteResponse {
   status:              string;
   planName:            string | null;
   billingInterval:     "Monthly" | "Yearly";
-  billedThroughStripe: boolean;
   refundApplies:       boolean;
   currency:            string | null;
   formulaRefund:       number;
@@ -250,7 +310,7 @@ export interface AdminCancellationQuoteResponse {
   amountPaid:          number | null;
   invoiceId:           string | null;
   /** W1 S4a: who bills the plan. "Pok": cancelled now on POK, which refunds nothing automatically. */
-  provider:            "Pok" | "Stripe" | "None";
+  provider:            "Pok" | "None";
 }
 
 export type CancelRefundChoice = "formula" | "AdminFull" | "AdminNone";

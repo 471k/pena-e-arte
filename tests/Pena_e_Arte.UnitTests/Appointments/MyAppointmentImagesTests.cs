@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Pena_e_Arte.Application.Appointments.ClientImages;
@@ -32,6 +33,7 @@ public class MyAppointmentImagesTests
     private readonly IR2Service _r2 = Substitute.For<IR2Service>();
     private readonly IPlanLimitService _planLimits = Substitute.For<IPlanLimitService>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
+    private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
     private readonly ListLogger<AddMyAppointmentImagesHandler> _logger = new();
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _studioId = Guid.NewGuid();
@@ -43,7 +45,7 @@ public class MyAppointmentImagesTests
         _r2.IsR2Url(Arg.Any<string>()).Returns(call => call.Arg<string>().StartsWith(Cdn, StringComparison.Ordinal));
         _r2.TryGetObjectKey(Arg.Any<string>()).Returns(call =>
             call.Arg<string>().StartsWith(Cdn, StringComparison.Ordinal) ? call.Arg<string>()[Cdn.Length..] : null);
-        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(call => ($"https://upload.test/{call.ArgAt<string>(0)}", $"{Cdn}{call.ArgAt<string>(0)}"));
         _db.Studios.Add(new Studio
         {
@@ -58,8 +60,9 @@ public class MyAppointmentImagesTests
     }
 
     private Task<PresignUploadResponse> Presign(Guid id, string contentType = "image/jpeg") =>
-        new GetMyAppointmentImageUploadUrlHandler(_db, _currentUser, _r2, _planLimits, new FixedTimeProvider(Now))
-            .Handle(new GetMyAppointmentImageUploadUrlQuery(id, new PresignMyAppointmentImageRequest(contentType)), default);
+        new GetMyAppointmentImageUploadUrlHandler(_db, _currentUser, _r2, _planLimits, new FixedTimeProvider(Now), _jobs,
+                NullLogger<GetMyAppointmentImageUploadUrlHandler>.Instance)
+            .Handle(new GetMyAppointmentImageUploadUrlQuery(id, new PresignMyAppointmentImageRequest(contentType, 1024)), default);
 
     private Task<IReadOnlyList<AppointmentAttachmentResponse>> Attach(Guid id, params string[] urls) =>
         new AddMyAppointmentImagesHandler(_db, _currentUser, _r2, _realtime, new FixedTimeProvider(Now), _logger)
@@ -93,7 +96,7 @@ public class MyAppointmentImagesTests
 
         await presign.Should().ThrowAsync<NotFoundException>();
         await attach.Should().ThrowAsync<NotFoundException>();
-        await _r2.DidNotReceiveWithAnyArgs().GeneratePresignedUploadUrlAsync(default!, default!, default);
+        await _r2.DidNotReceiveWithAnyArgs().GeneratePresignedUploadUrlAsync(default!, default!, default, default);
         (await _db.AppointmentAttachments.CountAsync()).Should().Be(0);
         (await _db.NotificationLogs.CountAsync()).Should().Be(0);
     }
@@ -133,10 +136,23 @@ public class MyAppointmentImagesTests
     }
 
     [Fact]
-    public void TheRequest_CarriesNothingButTheContentType()
+    public void TheRequest_CarriesNothingButTheContentTypeAndTheFileSize()
     {
         // The general presign request has an ObjectKey the caller fills in; this one must never grow one.
-        typeof(PresignMyAppointmentImageRequest).GetProperties().Select(p => p.Name).Should().Equal("ContentType");
+        // SizeBytes (7 Dec 2026) says how big the image is; it decides nothing about where it is stored.
+        typeof(PresignMyAppointmentImageRequest).GetProperties().Select(p => p.Name)
+            .Should().Equal("ContentType", "SizeBytes");
+    }
+
+    [Fact]
+    public async Task UploadUrl_IsSignedForTheSizeTheClientDeclared()
+    {
+        Guid id = await SeedAppointment(await SeedClient(_userId), Now.UtcDateTime.AddHours(1));
+
+        await Presign(id);
+
+        await _r2.Received(1).GeneratePresignedUploadUrlAsync(
+            Arg.Any<string>(), "image/jpeg", 1024L, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -148,9 +164,9 @@ public class MyAppointmentImagesTests
     {
         GetMyAppointmentImageUploadUrlValidator validator = new();
 
-        validator.Validate(new GetMyAppointmentImageUploadUrlQuery(Guid.NewGuid(), new PresignMyAppointmentImageRequest(contentType)))
+        validator.Validate(new GetMyAppointmentImageUploadUrlQuery(Guid.NewGuid(), new PresignMyAppointmentImageRequest(contentType, 1024)))
             .IsValid.Should().BeFalse();
-        validator.Validate(new GetMyAppointmentImageUploadUrlQuery(Guid.NewGuid(), new PresignMyAppointmentImageRequest("image/webp")))
+        validator.Validate(new GetMyAppointmentImageUploadUrlQuery(Guid.NewGuid(), new PresignMyAppointmentImageRequest("image/webp", 1024)))
             .IsValid.Should().BeTrue();
     }
 
@@ -164,7 +180,7 @@ public class MyAppointmentImagesTests
         Func<Task> act = () => Presign(id);
 
         (await act.Should().ThrowAsync<BusinessRuleViolationException>()).WithMessage("*already has 6 reference images*");
-        await _r2.DidNotReceiveWithAnyArgs().GeneratePresignedUploadUrlAsync(default!, default!, default);
+        await _r2.DidNotReceiveWithAnyArgs().GeneratePresignedUploadUrlAsync(default!, default!, default, default);
     }
 
     [Fact]
@@ -178,6 +194,30 @@ public class MyAppointmentImagesTests
         Func<Task> act = () => Presign(theirs);
 
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    // E9 gap 1 (9 Dec 2026): a client is never refused for the studio's storage limit; the owner is told instead.
+    [Fact]
+    public async Task OverTheStorageLimit_TheClientStillGetsTheUploadUrl_AndTheOwnerNoticeIsEnqueued()
+    {
+        _planLimits.EnsureWithinLimitAsync(_studioId, QuotaType.StorageBytes, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new PlanLimitExceededException("This studio's plan allows up to 1 GB of storage. Upgrade the plan to continue."));
+        Guid id = await SeedAppointment(await SeedClient(_userId), Now.UtcDateTime.AddDays(5));
+
+        PresignUploadResponse result = await Presign(id);
+
+        result.PublicUrl.Should().StartWith($"{Cdn}{MyAppointmentImageRules.KeyPrefix(_studioId, id)}");
+        _jobs.Received(1).EnqueueStorageCapNotice(_studioId);
+    }
+
+    [Fact]
+    public async Task UnderTheStorageLimit_NoOwnerNoticeIsEnqueued()
+    {
+        Guid id = await SeedAppointment(await SeedClient(_userId), Now.UtcDateTime.AddDays(5));
+
+        await Presign(id);
+
+        _jobs.DidNotReceiveWithAnyArgs().EnqueueStorageCapNotice(default);
     }
 
     // ── Attaching ────────────────────────────────────────────────────────────────────────────────────────────────────

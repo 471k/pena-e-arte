@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Clients;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -13,7 +14,8 @@ namespace Pena_e_Arte.Application.Search;
 /// <summary>
 /// PB4: the staff quick search (Ctrl K), GET /api/v1/search?q= (ArtistAndAbove). Finds the studio's clients and
 /// upcoming appointments by a client's name (clients also by email and phone), at most
-/// <see cref="MaxPerGroup"/> of each.
+/// <see cref="MaxPerGroup"/> of each. For clients it also says how many match in all, so the search can offer
+/// "See all N clients", which opens the client list with the same text.
 ///
 /// It shows nobody anything they can't already open, and mirrors the two lists it shortcuts:
 /// clients as GET /clients does (the whole studio's, archived ones left out); appointments as GET /appointments
@@ -27,9 +29,6 @@ public record QuickSearchQuery(string Q) : IRequest<QuickSearchResponse>
     public const int MinLength = 2;
     public const int MaxLength = 64;
     public const int MaxPerGroup = 5;
-
-    /// <summary>A phone number is matched only from this many digits on: one or two digits match almost any.</summary>
-    public const int MinPhoneDigits = 3;
 }
 
 public class QuickSearchHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider time)
@@ -40,26 +39,30 @@ public class QuickSearchHandler(IAppDbContext db, ICurrentUser currentUser, Time
     public async Task<QuickSearchResponse> Handle(QuickSearchQuery query, CancellationToken ct)
     {
         string search = query.Q.Trim().ToLower();
-        string digits = new(search.Where(char.IsAsciiDigit).ToArray());
-        bool byPhone = digits.Length >= QuickSearchQuery.MinPhoneDigits;
 
-        List<ClientRow> clients = await db.Clients
+        // The same people GET /clients?search= finds (ClientSearch), archived ones left out as on that list.
+        IQueryable<Client> matching = db.Clients
             .Where(c => c.ArchivedAt == null)
-            .Where(c =>
-                (c.FirstName + " " + c.LastName).ToLower().Contains(search) ||
-                c.Email.ToLower().Contains(search) ||
-                (byPhone && c.Phone != null && c.Phone.Replace(" ", "").Replace("-", "").Contains(digits)))
+            .WhereMatches(search);
+
+        List<ClientRow> clients = await matching
             .OrderBy(c => c.LastName).ThenBy(c => c.FirstName).ThenBy(c => c.Id)
             .Take(QuickSearchQuery.MaxPerGroup)
             .Select(c => new ClientRow(c.Id, c.FirstName, c.LastName, c.Email, c.Phone))
             .ToListAsync(ct);
+
+        // A page that is not full is every match, so only a full one costs a second query.
+        int clientTotal = clients.Count < QuickSearchQuery.MaxPerGroup
+            ? clients.Count
+            : await matching.CountAsync(ct);
 
         return new QuickSearchResponse(
             clients
                 .Select(c => new QuickSearchClientResponse(
                     c.Id, $"{c.FirstName} {c.LastName}".Trim(), ContactMask.PhoneLast4(c.Phone), ContactMask.Email(c.Email)))
                 .ToList(),
-            await UpcomingAppointmentsAsync(search, ct));
+            await UpcomingAppointmentsAsync(search, ct),
+            clientTotal);
     }
 
     private async Task<List<QuickSearchAppointmentResponse>> UpcomingAppointmentsAsync(string search, CancellationToken ct)
