@@ -32,7 +32,16 @@ import {
   HOME_HOW_STEPS,
   HOME_STUDIOS_BULLETS,
   HOME_STUDIOS_PRICING_ACTION,
+  HOME_EYEBROW,
+  HOME_PLATE_LABEL,
+  HOME_PLATE_SERIES,
+  HOME_PLATE_CAPTION,
+  HOME_STUDIOS_DISPLAY,
+  HOME_STUDIOS_TAGLINE,
 } from "@/features/public/homeCopy";
+
+// D3 (10 Dec 2026): the For studios h2 now holds its eyebrow and the display line, separated by a real space.
+const STUDIOS_H2: string = `${HOME_STUDIOS_HEADING} ${HOME_STUDIOS_DISPLAY}`;
 
 // The public home page (LP1 clients first, LP3 fuller page, 6 Dec 2026). Signed-in users never reach it
 // (IndexRedirect, router.test.tsx). The studios row and the latest-work strip read the public API: loading,
@@ -181,6 +190,33 @@ describe("HomePage: hero and search (LP3 S1)", () => {
     expect(plate?.getAttribute("srcset")).toMatch(/480w.*800w.*1254w/);
   });
 
+  it("frames the plate as the brand composition does: a hidden label strip, the engraving and a read caption (D3)", async () => {
+    renderHome();
+    await settled();
+    const figure = screen.getByRole("figure");
+    expect(within(figure).getByText(HOME_PLATE_CAPTION).tagName).toBe("FIGCAPTION");
+    expect(figure.querySelector('img[src="/images/home/engraved-plate-800.webp"]')).not.toBeNull();
+    const strip = screen.getByTestId("home-plate-strip");
+    expect(strip).toHaveAttribute("aria-hidden", "true");
+    expect(strip).toHaveTextContent(HOME_PLATE_LABEL);
+    expect(strip).toHaveTextContent(HOME_PLATE_SERIES);
+    // The caption names the figure, so the plate is announced once, by its words, not as an unnamed image.
+    expect(figure).toHaveAccessibleName(HOME_PLATE_CAPTION);
+  });
+
+  it("sets the hero as the composition: eyebrow, display h1 in the brand display face, then the accent rule (D3)", async () => {
+    renderHome();
+    await settled();
+    const h1 = screen.getByRole("heading", { level: 1, name: HOME_HEADLINE });
+    expect(h1.className).toContain("font-brand-display");
+    const eyebrow = screen.getByText(HOME_EYEBROW);
+    expect(eyebrow.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const rule = screen.getByTestId("home-hero-rule");
+    expect(rule).toHaveAttribute("aria-hidden", "true");
+    expect(rule.className).toContain("bg-primary");
+    expect(h1.compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("never asks the browser for the visitor's location", async () => {
     const getCurrentPosition = vi.fn();
     const watchPosition = vi.fn();
@@ -298,7 +334,7 @@ describe("HomePage: how booking works and the For studios band (LP3 S4, S6)", ()
   it("has a For studios band: h2, sentence, 3 bullets, See how it works, See pricing and the nav", async () => {
     renderHome();
     await settled();
-    const section = screen.getByRole("heading", { level: 2, name: HOME_STUDIOS_HEADING }).closest("section")!;
+    const section = screen.getByRole("heading", { level: 2, name: STUDIOS_H2 }).closest("section")!;
     expect(within(section).getByText(HOME_STUDIOS_SENTENCE)).toBeInTheDocument();
     expect(within(section).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...HOME_STUDIOS_BULLETS]);
     expect(within(section).getByRole("link", { name: HOME_STUDIOS_ACTION })).toHaveAttribute("href", "/features");
@@ -311,6 +347,16 @@ describe("HomePage: how booking works and the For studios band (LP3 S4, S6)", ()
     expect(within(nav).getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/faq");
   });
 
+  it("carries the composition's studio-facing words in the band: eyebrow first, display line, rule, tagline (D3)", async () => {
+    renderHome();
+    await settled();
+    const h2 = screen.getByRole("heading", { level: 2, name: STUDIOS_H2 });
+    expect(within(h2).getByText(HOME_STUDIOS_DISPLAY).className).toContain("font-brand-display");
+    const section = h2.closest("section")!;
+    expect(within(section).getByTestId("home-studios-rule")).toHaveAttribute("aria-hidden", "true");
+    expect(within(section).getByText(HOME_STUDIOS_TAGLINE)).toBeInTheDocument();
+  });
+
   it("orders its sections h1, then one h2 each, in the spec's order", async () => {
     studios = [1, 2, 3].map(studio);
     photos = Array.from({ length: 12 }, (_, i) => photo(i));
@@ -320,7 +366,7 @@ describe("HomePage: how booking works and the For studios band (LP3 S4, S6)", ()
     const headings = Array.from(document.querySelectorAll("main h1, main h2")).map((h) => `${h.tagName}:${h.textContent}`);
     expect(headings).toEqual([
       `H1:${HOME_HEADLINE}`, `H2:${HOME_STYLES_HEADING}`, `H2:${HOME_NEARBY_HEADING}`,
-      `H2:${HOME_LATEST_HEADING}`, `H2:${HOME_HOW_HEADING}`, `H2:${HOME_STUDIOS_HEADING}`,
+      `H2:${HOME_LATEST_HEADING}`, `H2:${HOME_HOW_HEADING}`, `H2:${STUDIOS_H2}`,
     ]);
   });
 
