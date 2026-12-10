@@ -4348,6 +4348,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime?>("TrialExpiresAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("TrialWarningSentFor")
+                        .HasColumnType("datetime(6)");
+
                     b.HasKey("Id")
                         .HasName("pk_subscriptions");
 

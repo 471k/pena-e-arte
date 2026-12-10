@@ -187,8 +187,38 @@ public sealed class StripeColumnsOutOfModelMigrationTests : IAsyncLifetime
         Guid StudioId, Guid SubscriptionId, Guid PlanPriceId, Guid RedemptionId, Guid PaymentId, Guid RefundId);
 
     /// <summary>Every write goes through EF with the current model, the way the API writes after the 3a deploy.</summary>
+    /// <summary>
+    /// Columns that migrations AFTER this window add to the tables the seed writes. This test seeds through today's
+    /// model on a database migrated only to the window, so without them every INSERT would name a column the window's
+    /// schema does not have yet (a mismatch that never existed in the real rollout). Each one is added as its own
+    /// migration adds it; the Stripe columns this test is about are untouched. Add a line here when a later migration
+    /// adds a column to studios, plans, plan_prices, subscriptions, referral_codes, referral_redemptions,
+    /// subscription_invoice_payments or subscription_refunds.
+    /// </summary>
+    private static readonly (string Table, string Column, string Definition)[] ColumnsAddedLater =
+    [
+        ("subscriptions", "TrialWarningSentFor", "datetime(6) NULL"), // 20261210015218_AddSubscriptionTrialWarningSentFor
+    ];
+
+    private async Task AddColumnsAddedLaterAsync()
+    {
+        await using AppDbContext db = CreateContext();
+        foreach ((string table, string column, string definition) in ColumnsAddedLater)
+        {
+            int exists = await db.Database
+                .SqlQueryRaw<int>("SELECT COUNT(*) AS `Value` FROM information_schema.COLUMNS " +
+                                  "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = {0} AND COLUMN_NAME = {1}", table, column)
+                .SingleAsync();
+            if (exists > 0) continue;
+            // Constant names from the list above, not input: DDL cannot take parameters.
+            string addColumn = "ALTER TABLE `" + table + "` ADD `" + column + "` " + definition + ";";
+            await db.Database.ExecuteSqlRawAsync(addColumn);
+        }
+    }
+
     private async Task<Seeded> SeedThroughEfAsync()
     {
+        await AddColumnsAddedLaterAsync();
         string tag = Guid.NewGuid().ToString("N")[..8];
         await using AppDbContext db = CreateContext();
 

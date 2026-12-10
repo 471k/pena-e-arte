@@ -3,11 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Platform.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
@@ -36,6 +38,9 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
     private readonly ListLogger<SubscriptionLifecycleSweepJob> _sweepLogger = new();
     private readonly ListLogger<TrialExpiryJob> _trialLogger = new();
     private readonly ListLogger<GracePeriodEndJob> _graceLogger = new();
+    private readonly ListLogger<TrialExpiryWarningJob> _warningLogger = new();
+    private readonly INotificationService _notifications = Substitute.For<INotificationService>();
+    private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
 
     private DateTime Day(int n) => _day10.AddDays(n - 10);
 
@@ -189,7 +194,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             "0 trial(s) past end (active studio 0, inactive 0), " +
             "0 grace period(s) past end (active studio 0, inactive 0), " +
             "1 trialing with no trial end, left alone (active studio 1, inactive 0), " +
-            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0); nothing to change");
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), 0 trial(s) due a 48-hour warning (0 sent); nothing to change");
     }
 
     // ── Report-only (the default) ──────────────────────────────────────────────
@@ -221,7 +226,9 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             // W9: a trial past both dates counts once, as a trial (it goes straight to Free, no grace period follows).
             "1 grace period(s) past end (active studio 1, inactive 0), " +
             "1 trialing with no trial end, left alone (active studio 0, inactive 1), " +
-            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0); " +
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), " +
+            // trialFuture ends exactly 48 hours after Day(10): due its 48-hour warning, which report-only does not send.
+            "1 trial(s) due a 48-hour warning (0 sent); " +
             "nothing changed (report-only)");
     }
 
@@ -262,7 +269,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             "0 trial(s) past end (active studio 0, inactive 0), " +
             "0 grace period(s) past end (active studio 0, inactive 0), " +
             "0 trialing with no trial end, left alone (active studio 0, inactive 0), " +
-            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0); nothing to change");
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), 0 trial(s) due a 48-hour warning (0 sent); nothing to change");
     }
 
     // ── W5: a cancelled cash/transfer plan moves to Free at its period end ─────
@@ -311,7 +318,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
         (await verify.SubscriptionRevenueEvents.CountAsync(e => e.StudioId == studioId)).Should().Be(1);
         _sweepLogger.Messages(LogLevel.Information).Last().Should().EndWith(
-            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0); nothing to change");
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), 0 trial(s) due a 48-hour warning (0 sent); nothing to change");
     }
 
     [Fact]
@@ -369,18 +376,262 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         sub.CancelAtPeriodEnd.Should().BeTrue();
         sub.BilledUnitAmount.Should().Be(59m);
         _sweepLogger.Messages(LogLevel.Information).Should().ContainSingle().Which.Should().EndWith(
-            "1 cancelled cash plan(s) past period end (active studio 0, inactive 1); nothing changed (report-only)");
+            "1 cancelled cash plan(s) past period end (active studio 0, inactive 1), 0 trial(s) due a 48-hour warning (0 sent); nothing changed (report-only)");
+    }
+
+    // ── Fix 1 (10 Dec 2026): one grace-period end, one churn row, whichever writer wins ───────────────────────
+
+    // The sweep read the row while it was still in GracePeriod; the old one-shot job then ended it; the sweep acts on
+    // its stale copy two minutes later. Two minutes is past the ledger's 60-second same-movement window, so PB8's key
+    // alone would write a second churn row here (it follows the first one). Under the row lock the sweep re-reads the
+    // row, sees it on Free, and writes nothing.
+    [Fact]
+    public async Task GraceJobEndsTheGracePeriod_ASweepActingOnItsEarlierRead_WritesNoSecondChurn()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.GracePeriod, trialEnd: Day(2), graceEnd: Day(9),
+            billedUnitAmount: 59m, withPaidInvoice: true);
+        await using AppDbContext sweepContext = fixture.CreateDbContext(Guid.Empty);
+        Subscription readBySweep = await sweepContext.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+
+        await RunGracePeriodEndJobAsync(studioId, Day(9).AddMinutes(1));
+        GracePeriodEndJob.GraceEndOutcome sweepResult = await GracePeriodEndJob.EndGracePeriodAsync(
+            sweepContext, readBySweep, nameof(SubscriptionLifecycleSweepJob), new TestClock(Day(9).AddMinutes(3)),
+            CancellationToken.None);
+
+        sweepResult.Should().Be(GracePeriodEndJob.GraceEndOutcome.AlreadyMoved);
+        await ShouldBeOnFreeAsync(studioId);
+        SubscriptionRevenueEvent churn = (await ChurnRowsAsync(studioId)).Should().ContainSingle().Subject;
+        churn.Source.Should().Be(nameof(GracePeriodEndJob));
+        churn.MrrBefore.Should().Be(59m);
+    }
+
+    // The other order: the sweep wins, and the old job acts on a read it made before the sweep committed.
+    [Fact]
+    public async Task SweepEndsTheGracePeriod_AGraceJobActingOnItsEarlierRead_WritesNoSecondChurn()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.GracePeriod, trialEnd: Day(2), graceEnd: Day(9),
+            billedUnitAmount: 59m, withPaidInvoice: true);
+        await using AppDbContext jobContext = fixture.CreateDbContext(Guid.Empty);
+        Subscription readByJob = await jobContext.Subscriptions.SingleAsync(s => s.StudioId == studioId);
+
+        await RunSweepAsync("Apply", Day(9).AddMinutes(1));
+        GracePeriodEndJob.GraceEndOutcome jobResult = await GracePeriodEndJob.EndGracePeriodAsync(
+            jobContext, readByJob, nameof(GracePeriodEndJob), new TestClock(Day(9).AddMinutes(3)), CancellationToken.None);
+
+        jobResult.Should().Be(GracePeriodEndJob.GraceEndOutcome.AlreadyMoved);
+        await ShouldBeOnFreeAsync(studioId);
+        (await ChurnRowsAsync(studioId)).Should().ContainSingle().Which.Source.Should().Be(nameof(SubscriptionLifecycleSweepJob));
+    }
+
+    // Both at the same moment, for real: the job and the sweep run concurrently on separate connections.
+    [Fact]
+    public async Task GraceJobAndSweep_EndingTheSameGracePeriodAtOnce_WriteOneChurnRow()
+    {
+        for (int round = 0; round < 5; round++)
+        {
+            Guid studioId = await SeedAsync(SubscriptionStatus.GracePeriod, trialEnd: Day(2), graceEnd: Day(9),
+                billedUnitAmount: 59m, withPaidInvoice: true);
+
+            await Task.WhenAll(
+                RunGracePeriodEndJobAsync(studioId, Day(9).AddMinutes(1)),
+                RunSweepAsync("Apply", Day(9).AddMinutes(1)));
+
+            await ShouldBeOnFreeAsync(studioId);
+            (await ChurnRowsAsync(studioId)).Should().ContainSingle($"round {round}");
+        }
+    }
+
+    // ── Fix 2 (10 Dec 2026): one 48-hour warning for the trial's CURRENT end ─────────────────────────────────
+
+    [Fact]
+    public async Task ExtendedTrial_GetsOneWarningForItsNewEnd_48HoursBeforeIt()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(14), graceEnd: Day(21));
+        await ExtendAsync(studioId, days: 30); // trial end day 44, no job scheduled for it
+
+        await RunWarningJobAsync(studioId, Day(12)); // the job scheduled at registration, for the old end
+        await RunSweepAsync("Apply", Day(42).AddHours(-1)); // the new end is 49 hours away: not yet
+        WarningEmailsSent().Should().BeEmpty();
+
+        await RunSweepAsync("Apply", Day(42).AddMinutes(17));
+        await RunSweepAsync("Apply", Day(42).AddHours(1).AddMinutes(17));
+        await RunSweepAsync("Apply", Day(43).AddMinutes(17));
+
+        WarningEmailsSent().Should().ContainSingle().Which.Should().Contain(EndAsWritten(Day(44)));
+        Subscription sub = await LoadAsync(studioId);
+        sub.TrialWarningSentFor.Should().Be(sub.TrialExpiresAt);
+        _sweepLogger.Messages(LogLevel.Information).Should().Contain(
+            $"SubscriptionLifecycleSweepJob {studioId}: 48-hour trial warning sent");
+    }
+
+    [Fact]
+    public async Task NormalTrial_TheScheduledJobWarns_LaterSweepsSendNothingMore()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(14), graceEnd: Day(21));
+
+        await RunWarningJobAsync(studioId, Day(12));
+        await RunSweepAsync("Apply", Day(12).AddMinutes(17));
+        await RunSweepAsync("Apply", Day(13).AddMinutes(17));
+
+        WarningEmailsSent().Should().ContainSingle().Which.Should().Contain(EndAsWritten(Day(14)));
+        _sweepLogger.Messages(LogLevel.Information).Last().Should().Contain("0 trial(s) due a 48-hour warning (0 sent)");
+    }
+
+    // The scheduled job ran late (after the sweep had already sent): it sees the claim and sends nothing.
+    [Fact]
+    public async Task NormalTrial_SweepWarnsFirst_TheLateScheduledJobSendsNothing()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(14), graceEnd: Day(21));
+
+        await RunSweepAsync("Apply", Day(12).AddMinutes(17));
+        await RunWarningJobAsync(studioId, Day(12).AddMinutes(40));
+
+        WarningEmailsSent().Should().ContainSingle();
+        _warningLogger.Messages(LogLevel.Information).Should().ContainSingle().Which.Should()
+            .StartWith($"TrialExpiryWarningJob {studioId}: skipped, already warned for trial end ");
+    }
+
+    // Warned for the old end, then extended by one day while inside the window: the new end is already less than
+    // 48 hours away, so it gets its own warning at the next sweep, and only one.
+    [Fact]
+    public async Task TrialExtendedInsideTheWindow_GetsAWarningForTheNewEnd_AtTheNextSweep()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(11), graceEnd: Day(18));
+        await RunWarningJobAsync(studioId, Day(9)); // 48 hours before the end set at sign-up
+        await ExtendAsync(studioId, days: 1); // trial end day 12, 48 hours from now at most
+
+        await RunSweepAsync("Apply", Day(10).AddMinutes(17));
+        await RunSweepAsync("Apply", Day(10).AddHours(1).AddMinutes(17));
+
+        List<string> sent = WarningEmailsSent();
+        sent.Should().HaveCount(2);
+        sent[0].Should().Contain(EndAsWritten(Day(11)));
+        sent[1].Should().Contain(EndAsWritten(Day(12)));
+    }
+
+    [Fact]
+    public async Task NoWarning_ForAStudioThatIsNoLongerTrialing()
+    {
+        // A trial end inside the window left on each row, to be sure only the status keeps them out.
+        foreach (SubscriptionStatus status in new[]
+            { SubscriptionStatus.Active, SubscriptionStatus.Cancelled, SubscriptionStatus.PastDue, SubscriptionStatus.GracePeriod })
+            await SeedAsync(status, trialEnd: Day(11), graceEnd: Day(18));
+
+        await RunSweepAsync("Apply", Day(10));
+
+        WarningEmailsSent().Should().BeEmpty();
+        _sweepLogger.Messages(LogLevel.Information).Last().Should().Contain("0 trial(s) due a 48-hour warning (0 sent)");
+    }
+
+    [Fact]
+    public async Task ReportOnly_CountsTheTrialDueAWarning_SendsNothing()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(11), graceEnd: Day(18));
+
+        await RunSweepAsync(mode: null, Day(10));
+
+        WarningEmailsSent().Should().BeEmpty();
+        (await LoadAsync(studioId)).TrialWarningSentFor.Should().BeNull();
+        _sweepLogger.Messages(LogLevel.Information).Should().ContainSingle()
+            .Which.Should().EndWith("1 trial(s) due a 48-hour warning (0 sent); nothing changed (report-only)");
+    }
+
+    // Two pods: two sweeps and the scheduled job at the same moment send one warning between them.
+    [Fact]
+    public async Task TwoSweepsAndTheScheduledJob_AtOnce_SendOneWarning()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(12), graceEnd: Day(19));
+
+        await Task.WhenAll(
+            RunSweepAsync("Apply", Day(10).AddMinutes(1)),
+            RunSweepAsync("Apply", Day(10).AddMinutes(1)),
+            RunWarningJobAsync(studioId, Day(10).AddMinutes(1)));
+
+        WarningEmailsSent().Should().ContainSingle();
+        await using AppDbContext verify = fixture.CreateDbContext(studioId);
+        (await verify.NotificationLogs.CountAsync(n => n.Subject == "Your TattooOS trial expires in 48 hours"))
+            .Should().Be(1);
+    }
+
+    // The migration's backfill: a trial whose warning went out for its CURRENT end before the marker existed is
+    // marked, so the first sweep after deploy does not send it again; a trial extended since its warning is not, so
+    // it gets one for the new end.
+    [Fact]
+    public async Task MigrationBackfill_MarksOnlyTrialsAlreadyWarnedForTheirCurrentEnd()
+    {
+        Guid warned = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(11), graceEnd: Day(18));
+        Guid extended = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(11), graceEnd: Day(18));
+        Guid neverWarned = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(11), graceEnd: Day(18));
+        await AddLegacyWarningLogAsync(warned, sentAt: Day(9)); // 48 hours before its end
+        await AddLegacyWarningLogAsync(extended, sentAt: Day(8)); // 48 hours before the end it had before a 1-day extension
+
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+            await db.Database.ExecuteSqlRawAsync(
+                Pena_e_Arte.Infrastructure.Migrations.AddSubscriptionTrialWarningSentFor.BackfillSql);
+
+        (await LoadAsync(warned)).TrialWarningSentFor.Should().Be((await LoadAsync(warned)).TrialExpiresAt);
+        (await LoadAsync(extended)).TrialWarningSentFor.Should().BeNull();
+        (await LoadAsync(neverWarned)).TrialWarningSentFor.Should().BeNull();
+
+        await RunSweepAsync("Apply", Day(10));
+        WarningEmailsSent().Should().HaveCount(2); // extended and neverWarned; warned is not warned again
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
 
+    private async Task AddLegacyWarningLogAsync(Guid studioId, DateTime sentAt)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(studioId);
+        db.NotificationLogs.Add(new NotificationLog
+        {
+            StudioId = studioId,
+            RecipientId = studioId,
+            RecipientType = NotificationRecipientType.Studio,
+            Channel = NotificationChannel.Email,
+            Subject = "Your TattooOS trial expires in 48 hours",
+            Body = "<p>legacy</p>",
+            SentAt = sentAt,
+            IsSuccess = true,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<List<SubscriptionRevenueEvent>> ChurnRowsAsync(Guid studioId)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        return await db.SubscriptionRevenueEvents.AsNoTracking()
+            .Where(e => e.StudioId == studioId && e.Type == RevenueEventType.Churn).ToListAsync();
+    }
+
     private async Task RunSweepAsync(string? mode, DateTime at)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        SubscriptionLifecycleSweepJob sweep = new(db, new TestClock(at),
-            Options.Create(new SubscriptionLifecycleSweepOptions { Mode = mode }), _sweepLogger);
+        TestClock clock = new(at);
+        SubscriptionLifecycleSweepJob sweep = new(db, clock,
+            Options.Create(new SubscriptionLifecycleSweepOptions { Mode = mode }), CreateWarningJob(db, clock),
+            _sweepLogger);
         await sweep.RunAsync();
     }
+
+    private TrialExpiryWarningJob CreateWarningJob(AppDbContext db, TimeProvider clock) =>
+        new(_notifications, db, _realtime, clock, BillingModes.None(), _warningLogger);
+
+    /// <summary>The scheduled one-shot warning job (JobScheduler, at registration), run at <paramref name="at"/>.</summary>
+    private async Task RunWarningJobAsync(Guid studioId, DateTime at)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        await CreateWarningJob(db, new TestClock(at)).ExecuteAsync(studioId);
+    }
+
+    /// <summary>The 48-hour warnings sent so far, as the trial end each one names.</summary>
+    private List<string> WarningEmailsSent() =>
+        _notifications.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(INotificationService.SendEmailAsync)
+                && (string)c.GetArguments()[1]! == "Your TattooOS trial expires in 48 hours")
+            .Select(c => (string)c.GetArguments()[2]!)
+            .ToList();
+
+    private static string EndAsWritten(DateTime trialEnd) => $"{trialEnd:dddd, dd MMMM yyyy 'at' HH:mm} UTC";
 
     private async Task ShouldBeOnFreeAsync(Guid studioId)
     {
