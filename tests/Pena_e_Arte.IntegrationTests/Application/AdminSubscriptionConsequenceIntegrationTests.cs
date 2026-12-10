@@ -62,9 +62,6 @@ public class AdminSubscriptionConsequenceIntegrationTests(DatabaseFixture fixtur
             i.StudioName.Should().Be($"Refund Studio {tag}");
             i.Currency.Should().Be("eur");
             i.Rule.Should().Be("YearlyFormula");
-            // W9-COL: always "" and false (the Stripe columns are out of the model); kept for older bundles.
-            i.InvoiceReference.Should().BeEmpty();
-            i.ReachedStripe.Should().BeFalse();
         });
         result.TotalCount.Should().BeGreaterThanOrEqualTo(2);
     }

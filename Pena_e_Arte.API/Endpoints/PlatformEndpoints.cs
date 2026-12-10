@@ -26,6 +26,8 @@ public static class PlatformEndpoints
         // W1 S2: the POK plans of the active merchant (prefixes only) and the run that creates the missing ones.
         group.MapGet("pok/plans", GetPokPlans);
         group.MapPost("pok/plans/provision", ProvisionPokPlans).RequireRateLimiting("billing");
+        // HLP (RUN6): what Provision would create and what it would link, for the confirmation (reads POK, writes nothing).
+        group.MapGet("pok/plans/provision-preview", GetPokProvisionPreview).RequireRateLimiting("billing");
         group.MapGet("studios/{studioId:guid}/summary", GetStudioSummary);
         // D08: the studio dropdowns' options (id, name, active), never the wide studio rows.
         group.MapGet("studios/options", GetStudioOptions);
@@ -86,6 +88,14 @@ public static class PlatformEndpoints
         CancellationToken ct)
     {
         PokPlansOverviewResponse result = await mediator.Send(new GetPokPlansOverviewQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetPokProvisionPreview(
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PokProvisionPreviewResponse result = await mediator.Send(new GetPokProvisionPreviewQuery(), ct);
         return Results.Ok(result);
     }
 

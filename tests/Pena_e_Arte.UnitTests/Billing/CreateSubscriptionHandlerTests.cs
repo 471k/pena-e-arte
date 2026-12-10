@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using NSubstitute;
 using Pena_e_Arte.Application.Billing.Commands;
@@ -46,7 +47,8 @@ public class CreateSubscriptionHandlerTests
 
         result.Status.Should().Be(SubscriptionStatus.Active.ToString());
         result.PlanId.Should().Be(planId);
-        result.StripeSubscriptionId.Should().BeNull();
+        // W9-LEFT (RUN6): the response no longer carries any Stripe field.
+        JsonSerializer.Serialize(result).Should().NotContainEquivalentOf("stripe");
         Subscription stored = _db.Subscriptions.Single(s => s.StudioId == _studioId);
         stored.Status.Should().Be(SubscriptionStatus.Active);
         stored.PlanId.Should().Be(planId);

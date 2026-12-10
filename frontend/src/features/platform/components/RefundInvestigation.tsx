@@ -11,7 +11,9 @@ import {
 } from "@/features/platform/platformApi";
 import type { RecentRefundResponse, RefundTab, SubscriptionRefundListItem } from "@/features/platform/platform.types";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
-import { formatUtc, nextActionFor, refundAmount, refundsToPaySummary } from "./subscriptionConsequences";
+import {
+  FAILED_REFUND_NEXT_ACTION, FAILED_REFUND_NO_REASON, formatUtc, refundAmount, refundsToPaySummary,
+} from "./subscriptionConsequences";
 import { describeLoadError } from "./describeLoadError";
 import { AUDIT_ACTIONS } from "./receipts";
 
@@ -22,8 +24,8 @@ const STATUS_PILL: Record<RecentRefundResponse["status"], string> = {
 };
 
 /**
- * The studio page's recent refunds (A6 + D07). A failed one shows its reason, when it failed, the invoice and the next
- * action as text: the reason used to be a hover-only tooltip, out of reach by keyboard or touch.
+ * The studio page's recent refunds (A6 + D07). A failed one shows its reason, when it failed and the next action as
+ * text: the reason used to be a hover-only tooltip, out of reach by keyboard or touch.
  */
 export function RecentRefundsList({ refunds }: { refunds: RecentRefundResponse[] }) {
   if (refunds.length === 0) return null;
@@ -32,7 +34,7 @@ export function RecentRefundsList({ refunds }: { refunds: RecentRefundResponse[]
       <p className="text-[11px] text-muted-foreground font-medium uppercase">Recent refunds</p>
       <ul className="space-y-2">
         {refunds.map((refund, i) => (
-          <li key={`${refund.invoiceReference}-${i}`} className="text-xs space-y-1">
+          <li key={`${refund.createdAt}-${i}`} className="text-xs space-y-1">
             <div className="flex items-center justify-between gap-2">
               <span className="tabular-nums">
                 {refundAmount(refund.amount, refund.currency)} · {formatUtc(refund.createdAt)}
@@ -45,10 +47,9 @@ export function RecentRefundsList({ refunds }: { refunds: RecentRefundResponse[]
               <div className="rounded-md border border-destructive/30 px-2 py-1.5 space-y-0.5">
                 <p>
                   <span className="font-medium">Failed {formatUtc(refund.updatedAt ?? refund.createdAt)}:</span>{" "}
-                  {refund.failureReason ?? "Stripe gave no reason."}
+                  {refund.failureReason ?? FAILED_REFUND_NO_REASON}
                 </p>
-                <p className="text-muted-foreground">Invoice {refund.invoiceReference}</p>
-                <p className="text-muted-foreground">{nextActionFor(refund.reachedStripe, refund.invoiceReference)}</p>
+                <p className="text-muted-foreground">{FAILED_REFUND_NEXT_ACTION}</p>
               </div>
             )}
           </li>
@@ -59,8 +60,8 @@ export function RecentRefundsList({ refunds }: { refunds: RecentRefundResponse[]
 }
 
 /**
- * Failed refunds across every studio (D07): what failed, when, against which invoice, for which studio, why, and what
- * to do next. Before this, finding a failure meant already knowing which studio's page to open.
+ * Failed refunds across every studio (D07): what failed, when, for which studio, why, and what to do next. Before
+ * this, finding a failure meant already knowing which studio's page to open.
  */
 export function FailedRefundsCard() {
   return (
@@ -116,12 +117,10 @@ function FailedRefundsList() {
                     <span className="tabular-nums font-medium">{refundAmount(refund.amount, refund.currency)}</span>
                   </div>
                   <p>
-                    Failed {formatUtc(refund.failedAt)}: {refund.failureReason ?? "Stripe gave no reason."}
+                    Failed {formatUtc(refund.failedAt)}: {refund.failureReason ?? FAILED_REFUND_NO_REASON}
                   </p>
-                  <p className="text-muted-foreground">
-                    Invoice {refund.invoiceReference} · issued {formatUtc(refund.createdAt)}
-                  </p>
-                  <p className="text-muted-foreground">{nextActionFor(refund.reachedStripe, refund.invoiceReference)}</p>
+                  <p className="text-muted-foreground">Issued {formatUtc(refund.createdAt)}</p>
+                  <p className="text-muted-foreground">{FAILED_REFUND_NEXT_ACTION}</p>
                 </li>
               ))}
             </ul>

@@ -131,6 +131,54 @@ describe("ConductReportsPage — artist view", () => {
   });
 });
 
+describe("HLP (RUN6): the reporter's attachments on the owner and artist pages", () => {
+  const SHOT_1 = "https://cdn.example.com/conduct-reports/shot-1.png";
+  const SHOT_2 = "https://cdn.example.com/conduct-reports/shot-2.jpg";
+
+  async function openAndReadAttachments(role: "owner" | "artist") {
+    const user = userEvent.setup();
+    renderPage(role);
+    const toggle = await screen.findByRole("button", { name: /poor service quality/i, expanded: false });
+    expect(screen.queryByRole("list", { name: "Attachments" })).not.toBeInTheDocument();
+    await user.click(toggle);
+    return screen.getByRole("list", { name: "Attachments" });
+  }
+
+  function expectThumbnails(list: HTMLElement) {
+    const images = within(list).getAllByRole("img");
+    expect(images.map((img) => img.getAttribute("src"))).toEqual([SHOT_1, SHOT_2]);
+    expect(images[0]).toHaveAccessibleName("Report attachment 1 of 2");
+    const links = within(list).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([SHOT_1, SHOT_2]);
+    for (const link of links) {
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noreferrer");
+    }
+  }
+
+  it("the owner's opened report shows each attachment as a thumbnail that opens the full image", async () => {
+    server.use(http.get("http://localhost/api/v1/studios/me/conduct-reports", () =>
+      HttpResponse.json([{ ...STANDARD_REPORT, attachmentUrls: [SHOT_1, SHOT_2] }])));
+    expectThumbnails(await openAndReadAttachments("owner"));
+  });
+
+  it("the artist's opened report shows the attachments too, and still no reporter identity", async () => {
+    server.use(http.get("http://localhost/api/v1/artists/me/conduct-reports", () =>
+      HttpResponse.json([{ ...STANDARD_REPORT, attachmentUrls: [SHOT_1, SHOT_2], reporterUserId: null, reporterName: null }])));
+    expectThumbnails(await openAndReadAttachments("artist"));
+    expect(screen.queryByText(/jane doe/i)).not.toBeInTheDocument();
+  });
+
+  it("a report with no attachments shows no attachment list", async () => {
+    const user = userEvent.setup();
+    renderPage("owner");
+    await user.click(await screen.findByRole("button", { name: /poor service quality/i, expanded: false }));
+
+    expect(screen.getByText("The line work was sloppy.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Attachments" })).not.toBeInTheDocument();
+  });
+});
+
 describe("ConductReportsPage — owner viewing via their own artist-mode nav", () => {
   it("renders the artist (redacted, no controls) view when ?artistId= is present", async () => {
     renderPage("owner", "/conduct-reports?artistId=my-own-artist-id");
