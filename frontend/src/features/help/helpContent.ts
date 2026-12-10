@@ -2093,6 +2093,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Save draft\" to save it without sending.",
       "When ready, click \"Send\" next to a draft — it fans out in the background and the send history shows delivered/total counts as it progresses.",
       "Above the send history, read \"N of M campaign emails used this month\" to see how many your plan has left before you send.",
+      "To send a campaign again, click \"Duplicate\" next to it (sent or failed). That makes a new draft with the same subject, message and audience; review it and click \"Send\".",
     ],
     tips: [
       "Only clients who've opted in to marketing email ever receive a campaign — this is separate from appointment reminders and booking confirmations, which every client still gets.",
@@ -2103,8 +2104,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Your plan includes a number of campaign emails a month. Studio: 1,000 campaign emails a month; Studio Plus: 3,000.",
       "If a campaign is larger than what is left this month, it is not sent at all. No client gets it, and it is never half-sent. The page says \"This campaign would send N emails; your plan has M left this month.\" The campaign stays a draft: you can send it next month, or upgrade your plan and send it then.",
       "The count starts again on the 1st of each month, UTC. It counts the campaign emails that were sent, plus a campaign that is sending right now.",
-      "A campaign is checked again just before it starts sending. If your plan no longer has enough left by then (for example your plan changed), the campaign shows \"Failed\" with the same message under it, and nothing was sent. To send it later, save it again as a new draft.",
-      "If sending stops halfway, sending again only reaches the clients who didn't get it.",
+      "A campaign is checked again just before it starts sending. If your plan no longer has enough left by then (for example your plan changed), the campaign shows \"Failed\" with the same message under it, and nothing was sent. To send it later, click \"Duplicate\" and send the copy.",
+      "A campaign that was sent can't be sent again: the page says \"This campaign has already been sent. Duplicate it to send again.\" Duplicate it instead, so only the clients in the audience now get the new copy.",
+      "If sending stops halfway, the rest is sent once and nobody gets the campaign twice. A campaign email is never sent twice: if sending stopped at the exact moment one was going out, it isn't sent again, and the send history shows it as \"unknown (not sent again)\".",
+      "Your plan's monthly number is always a number: a plan without one includes no campaign emails.",
     ],
   },
   {
@@ -2391,7 +2394,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Enter the plan Name and how many months free yearly billing should give (used to suggest a yearly price).",
       "Turn on Monthly price and/or Yearly price, entering the price for each.",
       "Toggle feature flags: Allow branding removal, API access & webhooks, Marketing campaigns.",
-      "Set usage limits (Artists, Appointments/mo, SMS per month, Campaign emails per month, Storage) or check \"Unlimited\". SMS per month can be 0 (no texts; messages go by email). Campaign emails per month can be 0 (none).",
+      "Set usage limits (Artists, Appointments/mo, SMS per month, Campaign emails per month, Storage) or check \"Unlimited\". SMS per month can be 0 (no texts; messages go by email). Campaign emails per month always needs a number (0 for none): it has no \"Unlimited\", and a plan with Marketing campaigns on can't be saved without it.",
       "Click Save.",
     ],
     tips: [
@@ -2399,7 +2402,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A plan must be either fully free (all prices €0) or fully paid — you can't mix a free interval with a paid one.",
       "Locations isn't enforced yet — multi-location isn't built.",
       "SMS per month never blocks anything: when a studio uses its allowance, messages go by email instead. Appointments/mo never refuses a client's booking request either; it stops only appointments the studio's staff create, and the owner is asked to upgrade.",
-      "Campaign emails per month does refuse: a campaign larger than what the studio has left this month (UTC) is not sent at all, and the owner sees how many it would send and how many are left. It only applies to a plan that includes marketing campaigns.",
+      "Campaign emails per month does refuse: a campaign larger than what the studio has left this month (UTC) is not sent at all, and the owner sees how many it would send and how many are left. It only applies to a plan that includes marketing campaigns. A plan with no number stored allows none.",
       "Marketing campaigns lets studios on this plan send campaigns. The switch shows the plan's current setting and is saved with the rest of the form.",
       "A price that studios are subscribed to can't be changed or deleted until every subscriber on it has been billing-amount-snapshotted (this happens automatically as each one's subscription is created, checked out, or updated). Once snapshotted, the price can be changed — existing subscribers keep their own billed price (grandfathered), and only new sign-ups see the new amount.",
     ],

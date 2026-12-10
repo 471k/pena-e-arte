@@ -179,5 +179,9 @@ public class UpdatePlanValidator : AbstractValidator<UpdatePlanCommand>
         // 0 is valid: a plan without campaigns sends none (CMP1).
         RuleFor(x => x.Request.MaxCampaignEmailsPerMonth).GreaterThanOrEqualTo(0)
             .When(x => x.Request.MaxCampaignEmailsPerMonth is not null);
+        // CMP3: no cap means none (fail closed), so a plan with campaigns must say how many.
+        RuleFor(x => x.Request.MaxCampaignEmailsPerMonth).NotNull()
+            .When(x => x.Request.AllowMarketingCampaigns == true)
+            .WithMessage(CreatePlanValidator.CampaignEmailCapRequiredMessage);
     }
 }

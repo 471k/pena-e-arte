@@ -24,8 +24,8 @@ public class CampaignEmailAllowance(
             throw new InvalidOperationException(
                 "CampaignEmailAllowance reads Campaigns through the tenant filter: set the studio as the current tenant first.");
 
-        // No subscription or no plan: nothing to apply here. The feature gate has already refused the send.
-        int? limit = await db.Subscriptions
+        // CMP3: a null cap, or no subscription or plan, is 0 (fail closed). The feature gate is checked first anyway.
+        int? cap = await db.Subscriptions
             .AsNoTracking()
             .Where(s => s.StudioId == studioId)
             .Select(s => s.Plan != null ? s.Plan.MaxCampaignEmailsPerMonth : null)
@@ -44,6 +44,6 @@ public class CampaignEmailAllowance(
                         && (c.SentAt ?? c.UpdatedAt) >= monthStart)
             .SumAsync(c => c.Status == CampaignStatus.Sending ? c.RecipientCount : c.DeliveredCount, ct);
 
-        return new CampaignEmailUsage(limit, Math.Max(0, used));
+        return new CampaignEmailUsage(cap ?? 0, Math.Max(0, used));
     }
 }

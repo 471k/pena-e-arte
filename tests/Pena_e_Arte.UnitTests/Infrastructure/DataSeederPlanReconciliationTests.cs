@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Infrastructure.Persistence.Seed;
@@ -258,6 +260,87 @@ public class DataSeederPlanReconciliationTests
 
         _db.PlanPrices.Count(pp => pp.PlanId == DataSeeder.ProPlanId).Should().Be(1);
         _db.PlanPrices.Single(pp => pp.PlanId == DataSeeder.ProPlanId).IsActive.Should().BeFalse();
+    }
+
+    // CMP3 (RUN7, Phi 10 Dec 2026, form Q1 "Off"): production Pro had campaigns on with a NULL cap. The reconcile
+    // switches a retired tier's campaigns off with a cap of 0 and leaves the rest of the row alone.
+    [Fact]
+    public async Task ReconcileCoreTiersAsync_RetiredProWithCampaignsOnAndNullCap_TurnsCampaignsOffWithZeroCap()
+    {
+        _db.Plans.Add(new Plan
+        {
+            Id = DataSeeder.ProPlanId,
+            Name = "Pro",
+            YearlyDiscountPercent = 17,
+            AllowMarketingCampaigns = true,
+            MaxCampaignEmailsPerMonth = null,
+            MaxArtists = 15,
+            MaxSmsPerMonth = 500,
+            AllowApiAccess = true,
+        });
+        await _db.SaveChangesAsync();
+
+        await DataSeeder.ReconcileCoreTiersAsync(_db);
+
+        Plan pro = _db.Plans.Single(p => p.Id == DataSeeder.ProPlanId);
+        pro.AllowMarketingCampaigns.Should().BeFalse();
+        pro.MaxCampaignEmailsPerMonth.Should().Be(0);
+        // Only the campaign fields change.
+        pro.Name.Should().Be("Pro");
+        pro.MaxArtists.Should().Be(15);
+        pro.MaxSmsPerMonth.Should().Be(500);
+        pro.AllowApiAccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ReconcileCoreTiersAsync_RetiredProCampaignsOff_SecondRunChangesNothing()
+    {
+        _db.Plans.Add(new Plan
+        {
+            Id = DataSeeder.ProPlanId,
+            Name = "Pro",
+            AllowMarketingCampaigns = true,
+            MaxCampaignEmailsPerMonth = null,
+        });
+        _db.PlanPrices.Add(new PlanPrice { PlanId = DataSeeder.ProPlanId, Interval = BillingInterval.Monthly, Price = 99m, IsActive = true });
+        await _db.SaveChangesAsync();
+        await DataSeeder.ReconcileCoreTiersAsync(_db);
+
+        List<string> pendingAtSecondSave = [];
+        void Capture(object? sender, SavingChangesEventArgs e) =>
+            pendingAtSecondSave.AddRange(_db.ChangeTracker.Entries()
+                .Where(entry => entry.State != EntityState.Unchanged)
+                .Select(entry => $"{entry.Metadata.ClrType.Name}:{entry.State}"));
+        _db.SavingChanges += Capture;
+        try
+        {
+            await DataSeeder.ReconcileCoreTiersAsync(_db);
+        }
+        finally
+        {
+            _db.SavingChanges -= Capture;
+        }
+
+        pendingAtSecondSave.Should().BeEmpty();
+        Plan pro = _db.Plans.Single(p => p.Id == DataSeeder.ProPlanId);
+        pro.AllowMarketingCampaigns.Should().BeFalse();
+        pro.MaxCampaignEmailsPerMonth.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ReconcileCoreTiersAsync_RetiringProCampaigns_LeavesStudioAndStudioPlusCampaignCaps()
+    {
+        _db.Plans.Add(new Plan { Id = DataSeeder.ProPlanId, Name = "Pro", AllowMarketingCampaigns = true, MaxCampaignEmailsPerMonth = null });
+        await _db.SaveChangesAsync();
+
+        await DataSeeder.ReconcileCoreTiersAsync(_db);
+
+        Plan studio = _db.Plans.Single(p => p.Id == DataSeeder.StudioPlanId);
+        studio.AllowMarketingCampaigns.Should().BeTrue();
+        studio.MaxCampaignEmailsPerMonth.Should().Be(1000);
+        Plan studioPlus = _db.Plans.Single(p => p.Id == DataSeeder.StudioPlusPlanId);
+        studioPlus.AllowMarketingCampaigns.Should().BeTrue();
+        studioPlus.MaxCampaignEmailsPerMonth.Should().Be(3000);
     }
 
     [Fact]
