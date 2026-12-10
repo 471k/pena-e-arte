@@ -92,6 +92,43 @@ public class ConductReportEndpointAuthorizationTests(DatabaseFixture fixture)
         body![0].ReporterName.Should().Be("Jane Real Reporter");
     }
 
+    // ATT1 (RUN7, Phi 10 Dec 2026): an attachment can identify the reporter. Over the real HTTP JSON, the artist
+    // read has "attachmentUrls": [] and the count; the owner read of the same report keeps the URLs.
+    [Fact]
+    public async Task ArtistRead_HasNoAttachmentUrls_OnlyTheCount_OwnerReadKeepsThem()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid artistUserId = Guid.NewGuid();
+        string[] urls =
+        [
+            "https://media.example.test/conduct-reports/pending/s1/a.png",
+            "https://media.example.test/conduct-reports/pending/s1/b.png",
+        ];
+        (_, Guid reportId) = await SeedArtistAndReportAsync(studioId, artistUserId, ReportCategory.Harassment, urls);
+
+        using IHost host = await BuildHost();
+        using TestServer server = host.GetTestServer();
+        using HttpClient client = server.CreateClient();
+
+        HttpRequestMessage artistRequest = new(HttpMethod.Get, "/api/v1/artists/me/conduct-reports");
+        artistRequest.Headers.Add("Authorization", $"Bearer {BuildToken(studioId, artistUserId, "artist")}");
+        HttpResponseMessage artistResponse = await client.SendAsync(artistRequest);
+        string artistJson = await artistResponse.Content.ReadAsStringAsync();
+        artistResponse.StatusCode.Should().Be(HttpStatusCode.OK, artistJson);
+        artistJson.Should().Contain("\"attachmentUrls\":[]");
+        artistJson.Should().Contain("\"attachmentCount\":2");
+        artistJson.Should().NotContain("conduct-reports/pending");
+
+        HttpRequestMessage ownerRequest = new(HttpMethod.Get, "/api/v1/studios/me/conduct-reports");
+        ownerRequest.Headers.Add("Authorization", $"Bearer {BuildToken(studioId, Guid.NewGuid(), "owner")}");
+        HttpResponseMessage ownerResponse = await client.SendAsync(ownerRequest);
+        ownerResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        List<ConductReportResponse>? ownerBody = await ownerResponse.Content.ReadFromJsonAsync<List<ConductReportResponse>>();
+        ConductReportResponse ownerView = ownerBody.Should().ContainSingle(r => r.Id == reportId).Subject;
+        ownerView.AttachmentUrls.Should().Equal(urls);
+        ownerView.AttachmentCount.Should().Be(2);
+    }
+
     [Fact]
     public async Task UpdateStatus_OwnerOnHighSeverity_Returns403_AdminCanThenResolve_AndAuditRowIsWritten()
     {
@@ -122,7 +159,7 @@ public class ConductReportEndpointAuthorizationTests(DatabaseFixture fixture)
     }
 
     private async Task<(Guid artistId, Guid reportId)> SeedArtistAndReportAsync(
-        Guid studioId, Guid artistUserId, ReportCategory category)
+        Guid studioId, Guid artistUserId, ReportCategory category, IReadOnlyList<string>? attachmentUrls = null)
     {
         await using AppDbContext db = fixture.CreateDbContext(studioId);
         Studio studio = new()
@@ -148,7 +185,7 @@ public class ConductReportEndpointAuthorizationTests(DatabaseFixture fixture)
 
         ConductReport report = ConductReport.ForArtist(
             studioId, artist.Id, Guid.NewGuid(), Guid.NewGuid(), "Jane Real Reporter",
-            category, "A detailed report body describing the incident in the reporter's own words.");
+            category, "A detailed report body describing the incident in the reporter's own words.", attachmentUrls);
         db.ConductReports.Add(report);
         await db.SaveChangesAsync();
 

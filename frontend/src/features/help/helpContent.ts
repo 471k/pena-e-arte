@@ -326,7 +326,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Turning off reminder emails doesn't stop reminder texts. Booking confirmations, changes, cancellations and receipts always come by email.",
       "Each reminder email and each studio news email has a \"Change your email preferences\" link at the bottom. It opens a page for that studio where you can turn off the two reminder emails and the studio's news and offers. You don't need to sign in or have an account. The link works for 90 days; after that, use the link in a newer email from the studio.",
       "Signed in or through the link, you see the same switches with the same settings: a change you made through the link (for example unsubscribing from news) shows here when you sign in, and the other way round. If you changed a switch both ways, the latest change counts.",
-      "The \"Unsubscribe from marketing emails\" link in a news email always works, even after 90 days.",
+      "The \"Unsubscribe from marketing emails\" link in a news email always works, even after 90 days. It opens a page that asks \"Stop marketing emails from this studio?\": click \"Confirm unsubscribe\" to stop them. Booking emails aren't affected.",
       "Your choice counts for one studio only. Set it for each studio you book with.",
     ],
   },
@@ -2097,7 +2097,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Only clients who've opted in to marketing email ever receive a campaign — this is separate from appointment reminders and booking confirmations, which every client still gets.",
-      "Every campaign email has an unsubscribe link automatically; a client who clicks it won't receive future campaigns.",
+      "Every campaign email has an unsubscribe link automatically; a client who clicks it and confirms won't receive future campaigns. The page asks \"Stop marketing emails from this studio?\" and unsubscribes only when the client clicks \"Confirm unsubscribe\", so an email scanner that opens links can't unsubscribe anyone.",
       "Every campaign email also tells the client's email app how to unsubscribe in one click (the Unsubscribe button Gmail and Yahoo show next to the sender). It turns campaigns off for that client at your studio, the same as the link.",
       "Every campaign email also has a \"Change your email preferences\" link. The client can turn campaigns and reminder emails off or back on there, without signing in.",
       "Campaigns are included on the Studio and Studio Plus plans — not Free or Solo.",
@@ -2720,7 +2720,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Open Conduct Reports from the nav.",
       "Click a report card to expand it and read the full description and category.",
-      "Images the client attached show under the description. Click one to open the full image in a new tab.",
+      "Images the client attached show under the description. Click one to open the full image in a new tab. The artist the report is about doesn't see them: their page only says how many files the client attached.",
       "For a Standard-severity report (poor service, other), set its status to Open, Reviewing, Resolved, or Dismissed.",
       "A High-severity report (scam, sexual misconduct, unsafe hygiene, harassment, discrimination) shows as escalated instead — only TattooOS platform staff can close it, though you can still read it in full, including who filed it.",
     ],
@@ -2736,9 +2736,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Open Conduct Reports from the nav. The page itself is headed \"Reports About Me\" — it lists only the reports filed about you.",
       "Click a report card to expand it and read the full description.",
-      "Images the client attached show under the description. Click one to open the full image in a new tab.",
+      "If the client attached files, the card says so: \"The client attached N file(s). Only your studio owner and TattooOS staff can see them.\"",
     ],
-    tips: ["The reporting client's name, email, and account are never shown to you — only the studio owner and TattooOS platform staff can see who filed a report."],
+    tips: ["The reporting client's name, email, and account are never shown to you — only the studio owner and TattooOS platform staff can see who filed a report. Attachments are the same: like the reporter's name, they are shown only to the owner and TattooOS staff."],
   },
   {
     id: "admin-conduct-reports",
