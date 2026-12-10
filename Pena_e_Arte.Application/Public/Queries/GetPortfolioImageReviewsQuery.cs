@@ -1,12 +1,15 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses.Public;
 using Pena_e_Arte.Domain.Enums;
 
 namespace Pena_e_Arte.Application.Public.Queries;
 
-public record GetPortfolioImageReviewsQuery(Guid ImageId) : IRequest<ReviewListResponse>;
+// IHoldsOneConnection: four read-only queries, no external call,
+// so they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
+public record GetPortfolioImageReviewsQuery(Guid ImageId) : IRequest<ReviewListResponse>, IHoldsOneConnection;
 
 public class GetPortfolioImageReviewsHandler(IAppDbContext db)
     : IRequestHandler<GetPortfolioImageReviewsQuery, ReviewListResponse>
