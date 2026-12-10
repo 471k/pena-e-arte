@@ -1,12 +1,15 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 
 namespace Pena_e_Arte.Application.Public.Queries;
 
-public record GetPublicArtistInstagramPostsQuery(string Slug) : IRequest<List<InstagramPostResponse>>;
+// IHoldsOneConnection: three read-only queries of stored posts, no Meta/Instagram call and no cache,
+// so they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
+public record GetPublicArtistInstagramPostsQuery(string Slug) : IRequest<List<InstagramPostResponse>>, IHoldsOneConnection;
 
 public class GetPublicArtistInstagramPostsHandler(IAppDbContext db)
     : IRequestHandler<GetPublicArtistInstagramPostsQuery, List<InstagramPostResponse>>
