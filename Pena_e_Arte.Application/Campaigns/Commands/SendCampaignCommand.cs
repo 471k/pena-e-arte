@@ -13,6 +13,9 @@ namespace Pena_e_Arte.Application.Campaigns.Commands;
 
 public record SendCampaignCommand(Guid CampaignId) : IRequest<CampaignResponse>, IAuditableCommand
 {
+    /// <summary>CMP3 (RUN6): a Sent campaign is never sent again (409); the owner duplicates it.</summary>
+    public const string AlreadySentMessage = "This campaign has already been sent. Duplicate it to send again.";
+
     public string AuditAction => AuditActions.CampaignSent;
     public string AuditTargetType => AuditTargetTypes.Campaign;
     public Guid AuditTargetId => CampaignId;
@@ -32,6 +35,8 @@ public class SendCampaignHandler(
             .FirstOrDefaultAsync(c => c.Id == command.CampaignId, ct)
             ?? throw new NotFoundException(nameof(Campaign), command.CampaignId);
 
+        if (campaign.Status == CampaignStatus.Sent)
+            throw new ConflictException(SendCampaignCommand.AlreadySentMessage);
         if (campaign.Status != CampaignStatus.Draft)
             throw new BusinessRuleViolationException("Only a draft campaign can be sent.");
 
@@ -54,7 +59,7 @@ public class SendCampaignHandler(
         CampaignEmailUsage usage = await allowance.GetUsageAsync(tenant.StudioId, campaign.Id, ct);
         if (!usage.Allows(audience.Count))
             throw new BusinessRuleViolationException(
-                CampaignEmailUsage.RefusalMessage(audience.Count, usage.Remaining ?? 0));
+                CampaignEmailUsage.RefusalMessage(audience.Count, usage.Remaining));
 
         campaign.Status = CampaignStatus.Sending;
         campaign.RecipientCount = audience.Count;
