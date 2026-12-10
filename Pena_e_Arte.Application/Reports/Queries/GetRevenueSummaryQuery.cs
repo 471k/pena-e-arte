@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Payments;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
@@ -16,8 +17,10 @@ namespace Pena_e_Arte.Application.Reports.Queries;
 /// period. Standard tenant-scoped read — Payment/Appointment are TenantEntity, the
 /// global query filter already scopes this to the caller's studio; no IgnoreQueryFilters().
 /// </summary>
+// IHoldsOneConnection: two to four read-only queries, no external call (a log line only),
+// so they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
 public record GetRevenueSummaryQuery(DateTime? From = null, DateTime? To = null)
-    : IRequest<RevenueSummaryResponse>;
+    : IRequest<RevenueSummaryResponse>, IHoldsOneConnection;
 
 public class GetRevenueSummaryHandler(IAppDbContext db, ICurrentTenant tenant, ILogger<GetRevenueSummaryHandler> logger)
     : IRequestHandler<GetRevenueSummaryQuery, RevenueSummaryResponse>

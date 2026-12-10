@@ -1,13 +1,16 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses.Public;
 using Pena_e_Arte.Domain.Entities;
 
 namespace Pena_e_Arte.Application.Public.Queries;
 
+// IHoldsOneConnection: three read-only queries, no external call and no cache,
+// so they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
 public record GetNearbyStudiosQuery(double Lat, double Lng, double RadiusKm)
-    : IRequest<List<NearbyStudioResponse>>;
+    : IRequest<List<NearbyStudioResponse>>, IHoldsOneConnection;
 
 public class GetNearbyStudiosHandler(IAppDbContext db)
     : IRequestHandler<GetNearbyStudiosQuery, List<NearbyStudioResponse>>

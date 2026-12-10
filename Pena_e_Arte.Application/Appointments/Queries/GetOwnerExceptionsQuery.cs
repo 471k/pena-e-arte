@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Payments;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
@@ -11,6 +12,8 @@ using Pena_e_Arte.Domain.Services;
 
 namespace Pena_e_Arte.Application.Appointments.Queries;
 
+// IHoldsOneConnection: ten read-only queries, no external call (TimeProvider only),
+// so they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
 /// <summary>
 /// GET /dashboard/exceptions (OwnerOnly): what needs the owner, for the owner's home (E05a, O01).
 /// Every source already existed; this composes them with real counts instead of the dashboard counting
@@ -33,7 +36,7 @@ namespace Pena_e_Arte.Application.Appointments.Queries;
 /// group, one read of the window's rows, one readiness read via AppointmentReadinessReader, one read of
 /// the shown unpaid deposits' payments and one of the studio's currency). The integration suite asserts it.
 /// </summary>
-public record GetOwnerExceptionsQuery : IRequest<OwnerExceptionsResponse>;
+public record GetOwnerExceptionsQuery : IRequest<OwnerExceptionsResponse>, IHoldsOneConnection;
 
 public class GetOwnerExceptionsValidator : AbstractValidator<GetOwnerExceptionsQuery>
 {
