@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
-import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { useAppDispatch } from "@/app/hooks";
 import { createHubConnection } from "@/shared/signalr/createHubConnection";
 import { hubBaseUrl } from "@/shared/signalr/hubBaseUrl";
 import { keepConnected, type KeptConnection } from "@/shared/signalr/keepConnected";
@@ -10,7 +10,7 @@ import { designsApi } from "@/features/designs/designsApi";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { paymentsApi } from "@/features/payments/paymentsApi";
 import { remindersApi } from "@/features/reminders/remindersApi";
-import { isTokenExpired } from "@/shared/utils/jwt";
+import { useHubAuth } from "@/shared/signalr/useHubAuth";
 
 /** How long a studio hub may be down before the quiet "Reconnecting…" notice shows (RT3). */
 export const RECONNECTING_NOTICE_DELAY_MS = 10_000;
@@ -79,18 +79,20 @@ function trackOutage(report: (longOutage: boolean) => void) {
  * disconnected for 10 seconds or more, for the layout's quiet "Reconnecting…" notice.
  */
 export function useSignalR(studioId: string | null | undefined): { reconnecting: boolean } {
-  const token    = useAppSelector((s) => s.auth.token);
+  // RT4: keyed on who is signed in, not on the token: a renewal keeps the connections, which reconnect with the
+  // current token (useHubAuth) when the server closes them at their token's expiry, and join the studio again.
+  const { identity, accessToken } = useHubAuth();
   const dispatch = useAppDispatch();
   const [longOutage, setLongOutage] = useState(false);
 
   useEffect(() => {
-    if (!studioId || !token || isTokenExpired(token)) return;
+    if (!studioId || !identity) return;
 
     // Direct to the local backend only for a dev browser on this machine; relative otherwise (see hubBaseUrl).
     const hubBase = hubBaseUrl();
 
     function buildConnection(path: string) {
-      return createHubConnection(`${hubBase}${path}`, token!);
+      return createHubConnection(`${hubBase}${path}`, accessToken);
     }
 
     // The server decides what each connection hears from its role (StudioGroups.ResolveAudience):
@@ -176,7 +178,7 @@ export function useSignalR(studioId: string | null | undefined): { reconnecting:
       void designHub.stop();
       void notifHub.stop();
     };
-  }, [studioId, token, dispatch]);
+  }, [studioId, identity, accessToken, dispatch]);
 
-  return { reconnecting: longOutage && !!studioId && !!token };
+  return { reconnecting: longOutage && !!studioId && !!identity };
 }
