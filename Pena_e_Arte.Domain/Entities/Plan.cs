@@ -42,7 +42,8 @@ public class Plan
     /// verification".</summary>
     public bool AllowMarketingCampaigns { get; set; } = false;
 
-    /// <summary>Campaign emails a studio may send per calendar month (UTC); null = unlimited. A campaign larger
+    /// <summary>Campaign emails a studio may send per calendar month (UTC). CMP3 (RUN6): null = none (fail closed;
+    /// it meant unlimited before), and the plan validators require a value when campaigns are on. A campaign larger
     /// than what is left is refused whole, before any email goes out (CMP1, ICampaignEmailAllowance). Only read
     /// when <see cref="AllowMarketingCampaigns"/> is true: that gate is checked first, so 0 on a plan without
     /// campaigns changes nothing.</summary>

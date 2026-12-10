@@ -94,13 +94,13 @@ describe("CampaignsPage: monthly campaign-email allowance", () => {
     expect(line).toHaveTextContent("The count starts again on the 1st of each month (UTC).");
   });
 
-  it("says the plan has no monthly limit, and shows no 'of M', when the limit is null", async () => {
-    useHandlers({ usage: { limit: null, used: 1200, remaining: null } });
+  it("CMP3: a plan with an allowance of 0 says '0 of 0', never 'no monthly limit'", async () => {
+    useHandlers({ usage: { limit: 0, used: 0, remaining: 0 } });
     renderPage();
 
     const line = await screen.findByTestId("campaign-email-usage");
-    expect(line).toHaveTextContent("1,200 campaign emails sent this month. Your plan has no monthly limit.");
-    expect(line).not.toHaveTextContent(/ of /);
+    expect(line).toHaveTextContent("0 of 0 campaign emails used this month");
+    expect(line).not.toHaveTextContent(/no monthly limit/i);
   });
 
   it("does not ask for usage, and shows no usage line, on a plan without campaigns", async () => {
@@ -165,5 +165,52 @@ describe("CampaignsPage: monthly campaign-email allowance", () => {
     expect(await screen.findByText("Failed")).toBeInTheDocument();
     expect(screen.getByText(reason)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /send/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("CampaignsPage: CMP3, a sent campaign is duplicated, never sent again", () => {
+  it("a Sent campaign has Duplicate and no Send; Duplicate makes a new draft", async () => {
+    let duplicated = 0;
+    useHandlers({ campaigns: [campaign({ status: "Sent", recipientCount: 5, deliveredCount: 5 })] });
+    server.use(http.post(`${API}/campaigns/c-1/duplicate`, () => {
+      duplicated++;
+      return HttpResponse.json(campaign({ id: "c-2" }));
+    }));
+    const user = userEvent.setup();
+    renderPage();
+
+    const duplicate = await screen.findByRole("button", { name: "Duplicate Spring flash day" });
+    expect(screen.queryByRole("button", { name: /^send$/i })).not.toBeInTheDocument();
+    await user.click(duplicate);
+
+    await waitFor(() => expect(duplicated).toBe(1));
+  });
+
+  it("a Draft has Send and no Duplicate", async () => {
+    useHandlers({ campaigns: [campaign({})] });
+    renderPage();
+
+    expect(await screen.findByRole("button", { name: /^send$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /duplicate/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the server's 409 when a sent campaign is sent from an old tab", async () => {
+    const message = "This campaign has already been sent. Duplicate it to send again.";
+    useHandlers({ campaigns: [campaign({})] });
+    server.use(http.post(`${API}/campaigns/c-1/send`, () => HttpResponse.json({ message }, { status: 409 })));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /^send$/i }));
+
+    expect(within(await screen.findByRole("alert")).getByText(message)).toBeInTheDocument();
+  });
+
+  it("shows how many emails have an unknown outcome", async () => {
+    useHandlers({ campaigns: [campaign({ status: "Sent", recipientCount: 5, deliveredCount: 4, unknownCount: 1 })] });
+    renderPage();
+
+    expect(await screen.findByText(/^4\/5/)).toBeInTheDocument();
+    expect(screen.getByText("1 unknown (not sent again)")).toBeInTheDocument();
   });
 });

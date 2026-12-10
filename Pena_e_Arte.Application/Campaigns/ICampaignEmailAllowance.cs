@@ -5,7 +5,9 @@ namespace Pena_e_Arte.Application.Campaigns;
 /// its plan leaves. SendCampaignHandler asks before it queues a campaign (422 when too large) and SendCampaignJob
 /// asks again before the first email, because time passes between the two. A campaign larger than what is left is
 /// refused whole: never half-sent.
-/// <para>Allowance: the plan's <c>MaxCampaignEmailsPerMonth</c> (null = unlimited). The feature gate
+/// <para>Allowance: the plan's <c>MaxCampaignEmailsPerMonth</c>. CMP3 (RUN6): null, or no subscription or plan,
+/// means 0 (fail closed; null meant unlimited before). The plan validators require a value when campaigns are on.
+/// The feature gate
 /// (<c>Plan.AllowMarketingCampaigns</c>) is the caller's first check and is not repeated here.</para>
 /// <para>Used = what the campaigns themselves record (campaign emails write no NotificationLog row): the
 /// DeliveredCount of every campaign that finished this month, plus the RecipientCount of every campaign that is
@@ -22,15 +24,16 @@ public interface ICampaignEmailAllowance
     Task<CampaignEmailUsage> GetUsageAsync(Guid studioId, Guid? excludeCampaignId = null, CancellationToken ct = default);
 }
 
-/// <summary><paramref name="Limit"/> null = no monthly limit. <paramref name="Used"/> is never negative.</summary>
-public sealed record CampaignEmailUsage(int? Limit, int Used)
+/// <summary><paramref name="Limit"/> is always a number (CMP3: there is no "unlimited"). <paramref name="Used"/> is
+/// never negative.</summary>
+public sealed record CampaignEmailUsage(int Limit, int Used)
 {
-    /// <summary>Emails left this month; null when the plan has no limit. Never below zero.</summary>
-    public int? Remaining => Limit is int max ? Math.Max(0, max - Used) : null;
+    /// <summary>Emails left this month. Never below zero.</summary>
+    public int Remaining => Math.Max(0, Limit - Used);
 
     /// <summary>True when a campaign of <paramref name="emails"/> emails fits in what is left (exactly at the
     /// limit still fits).</summary>
-    public bool Allows(int emails) => Remaining is not int left || emails <= left;
+    public bool Allows(int emails) => emails <= Remaining;
 
     /// <summary>The owner's message when a campaign does not fit. Counts only: no names, no addresses.</summary>
     public static string RefusalMessage(int emails, int remaining) =>
