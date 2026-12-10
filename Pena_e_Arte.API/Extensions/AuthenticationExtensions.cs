@@ -56,7 +56,11 @@ public static class AuthenticationExtensions
                         if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
                             ctx.Token = accessToken;
                         return Task.CompletedTask;
-                    }
+                    },
+                    // SESS2: a signed-out device's still-unexpired token is refused on every request (one Redis read;
+                    // Redis down = allowed, see SessionRevocationCheck and the Decisions Log).
+                    OnTokenValidated = SessionRevocationCheck.OnTokenValidatedAsync,
+                    OnChallenge = SessionRevocationCheck.OnChallengeAsync,
                 };
             })
             // Additional scheme, never the default — only endpoints that explicitly opt in

@@ -206,6 +206,8 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<ICurrentTenant, CurrentTenantService>();
         services.AddScoped<ICurrentUser, CurrentUserService>();
         services.AddScoped<IRequestSessionContext, RequestSessionContext>();
+        // SESS2: ended sessions, checked on every request by the JWT bearer handler (Redis; fails open).
+        services.AddSingleton<ISessionRevocationStore, RedisSessionRevocationStore>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IRealtimeNotifier, RealtimeNotifier>();
         services.AddScoped<IJobScheduler, JobScheduler>();
