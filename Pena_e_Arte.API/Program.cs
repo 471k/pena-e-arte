@@ -6,6 +6,7 @@ using Pena_e_Arte.Infrastructure.Jobs;
 using Microsoft.AspNetCore.Identity;
 using Pena_e_Arte.API.Endpoints;
 using Pena_e_Arte.API.Extensions;
+using Pena_e_Arte.Application.Platform.Health;
 using Pena_e_Arte.API.Middleware;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Infrastructure.Extensions;
@@ -40,6 +41,8 @@ try
     builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
     // Last, so it wraps only the handler: one open connection for requests marked IHoldsOneConnection.
     builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(OneConnectionBehavior<,>));
+    // PB5: the admin Health page's Core tile runs the registered health checks (database, Redis, Vault) in process.
+    builder.Services.AddScoped<ICoreHealthChecks, CoreHealthChecks>();
 
     builder.Services.AddApiAuthentication(builder.Configuration);
     builder.Services.AddApiAuthorization();
@@ -47,13 +50,8 @@ try
     builder.Services.AddApiCors(builder.Configuration, builder.Environment);
     builder.Services.AddApiRateLimiting();
 
-    builder.Services.AddHealthChecks()
-        .AddCheck<RedisHealthCheck>("redis", tags: ["ready"])
-        .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
-
-    // Readiness gates whether a pod gets traffic, so it checks only this app's own dependencies (database,
-    // Redis), never an outside service (2026-10-23). W9 (9 Dec 2026): the "stripe" check, which was tagged
-    // "external" and shown on /health only, went with Stripe billing.
+    // database + Redis (tagged "ready") and, on /health only, Vault (TD11). See HealthCheckExtensions.
+    builder.Services.AddApiHealthChecks();
 
     WebApplication app = builder.Build();
 
@@ -324,15 +322,9 @@ try
 
     // Every hub, closed when its access token expires (RT4; see HubEndpointExtensions).
     app.MapAppHubs();
-    app.MapHealthChecks("/health");
-    app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
-    {
-        Predicate = _ => false
-    });
-    app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
-    {
-        Predicate = check => check.Tags.Contains("ready"),
-    });
+    // /health/live, /health/ready (the pod probes) and /health. /health is reached from outside through the frontend
+    // nginx (`location = /health`) by .github/workflows/uptime.yml (TD11), hence the per-IP public-read limit.
+    app.MapApiHealthChecks().RequireRateLimiting("public-read");
     app.MapPrometheusScrapingEndpoint();
 
     app.MapPublicEndpoints();

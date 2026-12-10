@@ -55,3 +55,17 @@ step by step in-session, screenshots confirmed at each step rather than assumed)
   domain — both left at UptimeRobot's free-tier defaults per the recommendation above.
 
 Nothing else in this repo depends on either existing — this is external, standalone monitoring.
+
+## Correction, 10 Dec 2026 (TD11): what that monitor really sees
+
+`app.tattooos.co` reaches the cluster through the **frontend nginx**, which proxies only `/api/`, `/hubs/`,
+`/hangfire`, `/sitemap.xml` and (since TD11) exactly `/health` to the API (`frontend/nginx.conf.template`). So
+`https://app.tattooos.co/health/live` is answered by the SPA's `index.html` with HTTP 200 (checked 10 Dec 2026:
+`text/html`), not by the API: the UptimeRobot monitor above proves that the frontend pod, the node and Cloudflare are
+up, but not that the API is. The "verified 2026-09-05" 200 above was that page.
+
+Since TD11, `https://app.tattooos.co/health` is the API's own answer (`Healthy`, or `Degraded` when Vault is sealed or
+Redis is lost, or 503 `Unhealthy` without the database), and `.github/workflows/uptime.yml` watches it from outside
+the cluster (see `docs/infra/vault-self-hosted-runbook.md`, "The outside alert"). Pointing the UptimeRobot monitor at
+`/health` with a keyword check for `Healthy` would make it watch the API as well: a manual step in the UptimeRobot
+dashboard (Phi), not done here.

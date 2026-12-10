@@ -485,3 +485,48 @@ export interface ImpersonationSessionPageResponse {
   page:       number;
   pageSize:   number;
 }
+
+// ── PB5: admin Health page (GET /api/v1/platform/health) ─────────────────────
+// Counts, times and fixed words only: the server never sends names, emails, studio names, job arguments or messages.
+
+export type HealthState = "ok" | "warn" | "fail";
+
+export type HealthSectionKey = "core" | "jobs" | "subscriptions" | "deposits" | "webhooks" | "messages";
+
+/** One line of a tile: a count, a UTC time or a short fixed word; the other two are null. */
+export interface HealthFigure {
+  label: string;
+  count: number | null;
+  atUtc: string | null;
+  text:  string | null;
+}
+
+export interface HealthSection {
+  key:     HealthSectionKey;
+  title:   string;
+  state:   HealthState;
+  reason:  string;
+  figures: HealthFigure[];
+}
+
+export interface HealthJobFailure {
+  jobType:       string;
+  failedAtUtc:   string | null;
+  exceptionType: string;
+}
+
+export interface HealthRecurringJob {
+  id:           string;
+  lastRunState: string | null;
+  lastRunAtUtc: string | null;
+  nextRunAtUtc: string | null;
+  state:        "ok" | "warn";
+  reason:       string | null;
+}
+
+export interface PlatformHealthResponse {
+  generatedAtUtc:    string;
+  sections:          HealthSection[];
+  recentJobFailures: HealthJobFailure[];
+  recurringJobs:     HealthRecurringJob[];
+}

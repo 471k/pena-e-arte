@@ -24,9 +24,9 @@ export const marketingApi = createApi({
   baseQuery,
   tagTypes: ["EmailPreferencesByLink"],
   endpoints: (builder) => ({
-    // POST under the hood, modeled as a query so UnsubscribePage can fetch on mount via
-    // the auto-fetching query hook instead of a useEffect-triggered mutation call.
-    withdrawMarketingOptIn: builder.query<null, string>({
+    // UNSUB1 (RUN7): a mutation, run only when the person clicks "Confirm unsubscribe" on UnsubscribePage. It used
+    // to be a query that ran on page load, so a mail scanner opening the link unsubscribed the client.
+    withdrawMarketingOptIn: builder.mutation<null, string>({
       query: (token) => ({ url: `marketing/unsubscribe?token=${encodeURIComponent(token)}`, method: "POST" }),
     }),
     // OPT2: the page's read. POST so the token travels in the body: it reaches the page in the URL fragment,
@@ -43,7 +43,7 @@ export const marketingApi = createApi({
 });
 
 export const {
-  useWithdrawMarketingOptInQuery,
+  useWithdrawMarketingOptInMutation,
   useGetEmailPreferencesByLinkQuery,
   useUpdateEmailPreferencesByLinkMutation,
 } = marketingApi;
