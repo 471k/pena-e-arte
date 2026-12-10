@@ -314,6 +314,8 @@ public static class InfrastructureServiceExtensions
         services.TryAddSingleton(TimeProvider.System);
         services.AddHttpClient(BankOfAlbaniaRateFetcher.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15));
         services.AddTransient<BankOfAlbaniaRateFetcher>();
+        // PB5: the admin Health page reads Hangfire's monitoring API (counts, failure types, recurring jobs). Read-only.
+        services.AddScoped<IBackgroundJobMonitor, HangfireJobMonitor>();
         services.AddScoped<IExchangeRateProvider, ExchangeRateProvider>();
         services.AddScoped<IReferenceAmountSnapshotter, ReferenceAmountSnapshotter>();
         services.AddTransient<ExchangeRateFetchJob>();

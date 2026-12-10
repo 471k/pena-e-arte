@@ -40,6 +40,7 @@ import {
   HelpInsightsPage,
   AuditLogPage,
   LiveTrafficPage,
+  PlatformHealthPage,
 } from "@/features/platform";
 import { FeedbackInboxPage } from "@/features/feedback";
 import { PublicThemeScope, StudioPortfolioPage, ArtistPortfolioPage, SharedDesignPage, EmbedPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, ClientTermsPage, RefundPolicyPage, ContactPage, UnsubscribePage, EmailPreferencesPage, InstagramDataDeletionPage, NotFoundPage, FeaturesPage, PricingPage, UseCaseBookingPage, UseCaseDepositsPage, UseCaseConsentFormsPage, FaqPage } from "@/features/public";
@@ -290,6 +291,7 @@ export const routes = [
                 children: [
                   { index: true,               element: <ErrorBoundary><AdminDashboardPage /></ErrorBoundary> },
                   { path: "traffic",           element: <ErrorBoundary><LiveTrafficPage /></ErrorBoundary> },
+                  { path: "health",            element: <ErrorBoundary><PlatformHealthPage /></ErrorBoundary> },
                   { path: "studios",           element: <ErrorBoundary><AdminStudioListPage /></ErrorBoundary> },
                   { path: "studios/:studioId", element: <ErrorBoundary><AdminStudioDetailPage /></ErrorBoundary> },
                   {

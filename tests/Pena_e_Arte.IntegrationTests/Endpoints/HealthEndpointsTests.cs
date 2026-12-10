@@ -85,6 +85,23 @@ public class HealthEndpointsTests(DatabaseFixture fixture)
         await probe.Received(1).GetStateAsync(Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(VaultHealthState.Sealed, "Degraded", "Vault is sealed")]
+    [InlineData(VaultHealthState.NotConfigured, "Healthy", "No Vault configured")]
+    public async Task TheAdminHealthPagesCoreChecks_AreTheSameThree_IncludingVault(
+        VaultHealthState vault, string vaultStatus, string vaultDescription)
+    {
+        using IHost host = await BuildHost(vault);
+        using IServiceScope scope = host.Services.CreateScope();
+        CoreHealthChecks core = ActivatorUtilities.CreateInstance<CoreHealthChecks>(scope.ServiceProvider);
+
+        IReadOnlyList<CoreCheckResult> checks = await core.RunAsync();
+
+        checks.Select(c => c.Name).Should().BeEquivalentTo(PlatformHealthRules.CoreChecks);
+        checks.Single(c => c.Name == "vault").Should().Be(new CoreCheckResult("vault", vaultStatus, vaultDescription));
+        PlatformHealthRules.Core(checks).State.Should().Be(vault == VaultHealthState.Sealed ? "fail" : "ok");
+    }
+
     private Task<IHost> BuildHost(VaultHealthState vault)
     {
         IVaultHealthProbe probe = Substitute.For<IVaultHealthProbe>();

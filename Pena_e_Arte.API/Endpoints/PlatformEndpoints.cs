@@ -68,11 +68,22 @@ public static class PlatformEndpoints
         group.MapGet("traffic/live", GetLiveTrafficSnapshot);
         group.MapGet("traffic/history", GetTrafficHistory);
         group.MapGet("traffic/breakdown", GetTrafficBreakdown);
+        // PB5: the admin Health page (counts only, cached 30 s). Limited per IP like the public reads, because an uncached
+        // call runs a dozen counts and Hangfire's monitoring reads; the page polls every 60 s.
+        group.MapGet("health", GetPlatformHealth).RequireRateLimiting("public-read");
 
         // Support Impersonation — see docs/claude/architecture.md Decisions Log.
         group.MapPost("studios/{studioId:guid}/impersonate", StartImpersonation);
         group.MapPost("impersonation-sessions/{sessionId:guid}/end", EndImpersonationSession);
         group.MapGet("impersonation-sessions", GetImpersonationSessions);
+    }
+
+    private static async Task<IResult> GetPlatformHealth(
+        ISender mediator,
+        CancellationToken ct)
+    {
+        PlatformHealthResponse result = await mediator.Send(new GetPlatformHealthQuery(), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> GetStats(
