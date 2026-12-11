@@ -229,6 +229,28 @@ interface PokCardActionsProps {
   onChangePlan:      () => void;
 }
 
+// RUN8 YRCX1 (Phi, 10 Dec 2026; Terms §8(b)): a yearly card plan set to end (cancelled on POK's page) can still be
+// ended now in TattooOS, with the formula refund. The sentence is the "ends on" email's, with the live quote; it and
+// the button are left out when there is nothing to refund (from month 10), as in the email.
+function YearlyCancelNow({ currency, onCancel }: { currency: string | null | undefined; onCancel: () => void }) {
+  const { currentData: quote } = useGetCancellationQuoteQuery(undefined, { refetchOnMountOrArgChange: true });
+  if (!quote || quote.billingInterval !== "Yearly" || quote.refundAmount <= 0) return null;
+  const refund = formatCurrency(quote.refundAmount, (currency ?? PLATFORM_CURRENCY).toUpperCase());
+  return (
+    <div className="space-y-2 pt-1" data-testid="pok-yearly-cancel-now">
+      <p className="text-sm text-muted-foreground">
+        Changed your mind about waiting? Cancel in TattooOS instead: your plan ends today and we refund {refund} by
+        bank transfer.
+      </p>
+      <Button size="sm" variant="ghost" className="gap-1.5 text-destructive-text hover:text-destructive-text"
+              onClick={onCancel}>
+        <XCircle className="h-3.5 w-3.5" />
+        Cancel plan
+      </Button>
+    </div>
+  );
+}
+
 function PokCardActions({ pastDue, cancelAtPeriodEnd, onCancel, onChangePlan }: PokCardActionsProps) {
   const [startCardUpdate, { isLoading: openingCardPage }] = useStartPokCardUpdateMutation();
   const [retryPayment, { isLoading: retrying }] = useRetryPokPaymentMutation();
@@ -855,6 +877,9 @@ export function BillingPage() {
                 studio moves to the Free plan. You keep everything until then. A card plan that's set to end can't be
                 restarted before it ends: after that date, choose a plan again here.
               </p>
+              {sub.billingInterval === "Yearly" && (
+                <YearlyCancelNow currency={sub.pokBilledCurrency} onCancel={() => setCancelDialogOpen(true)} />
+              )}
             </CardContent>
           </Card>
         )}
