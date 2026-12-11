@@ -553,4 +553,186 @@ public class PokCancelTests
 
         (await Row()).PokNextRetryAt.Should().BeNull();
     }
+
+    // ---- RUN8 YRCX1: a yearly plan cancelled on POK's page, then cancelled in TattooOS ----
+
+    private static bool IsCancellationScheduled(string subject) => subject.Contains(" plan ends on ");
+
+    /// <summary>The owner cancels on POK's page: POK says the subscription ends at the period end.</summary>
+    private async Task CancelledOnPoksPage()
+    {
+        _bed.PokSays(PokLifecycleTestBed.Info("active", cancelAtPeriodEnd: true));
+        await _bed.RunAsync(_bed.StoreEvent(ProcessPokSubscriptionEventHandler.CancellationScheduledEvent));
+        (await Row()).CancelAtPeriodEnd.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task YRCX1_a_yearly_plan_ending_after_POKs_page_is_ended_in_TattooOS_without_calling_POK_with_the_formula_refund()
+    {
+        _bed.SeedBilled(yearly: true);
+        SubscriptionInvoicePayment charge = _bed.SeedCharge(220m, UtcNow.AddMonths(-2).AddDays(-5), 22m);
+        await CancelledOnPoksPage();
+        CancellationQuoteResponse quote = await OwnerQuote();
+
+        CancelMySubscriptionCommand command = new(_bed.Studio.Id, Confirm(quote));
+        await OwnerCancel().Handle(command, default);
+
+        quote.RefundAmount.Should().Be(154m, "where the owner cancelled doesn't change the refund (Terms §8(b))");
+        await _bed.Pok.DidNotReceiveWithAnyArgs().CancelSubscriptionAsync(default!, default!, default, default);
+        Subscription row = await Row();
+        row.PlanId.Should().Be(_bed.FreePlanId, "the plan ends now, not at the year's end");
+        row.PokSubscriptionId.Should().BeNull();
+        ChurnRows().Should().Be(1);
+        SubscriptionRefund refund = await _bed.Db.SubscriptionRefunds.AsNoTracking().SingleAsync();
+        refund.Amount.Should().Be(154m);
+        refund.Rule.Should().Be(RefundRule.YearlyFormula);
+        refund.Method.Should().Be(RefundMethod.BankTransfer);
+        refund.Status.Should().Be(RefundStatus.Pending);
+        refund.SubscriptionInvoicePaymentId.Should().Be(charge.Id);
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail, "Your refund of 154.00 EUR",
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+            PokBillingEmails.NowOnFreeSubject, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        command.AuditAction.Should().Be(AuditActions.SubscriptionCancelledByOwner, "the contract ends now");
+        command.ComputedRefundAmount.Should().Be(154m);
+        command.ComputedMonthsUsed.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task YRCX1_a_scheduled_period_end_charge_is_closed_as_cancelled_when_TattooOS_ends_the_plan()
+    {
+        Subscription billed = _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(220m, UtcNow.AddMonths(-2).AddDays(-5), 22m);
+        PokPeriodEndCharge scheduled = new()
+        {
+            SubscriptionId = billed.Id,
+            StudioId = _bed.Studio.Id,
+            Kind = PokPeriodEndChargeKind.Downgrade,
+            PokMerchantId = billed.PokMerchantId!,
+            SourcePokSubscriptionId = billed.PokSubscriptionId!,
+            PokSubscriptionPlanId = _bed.SoloEurMonthly.Id,
+            Amount = 22m,
+            Currency = "eur",
+            DueAt = billed.CurrentPeriodEnd,
+        };
+        _bed.Db.PokPeriodEndCharges.Add(scheduled);
+        await _bed.Db.SaveChangesAsync();
+        await CancelledOnPoksPage();
+        CancellationQuoteResponse quote = await OwnerQuote();
+
+        await OwnerCancel().Handle(new CancelMySubscriptionCommand(_bed.Studio.Id, Confirm(quote)), default);
+
+        PokPeriodEndCharge closed = await _bed.Db.PokPeriodEndCharges.AsNoTracking().SingleAsync(c => c.Id == scheduled.Id);
+        closed.Status.Should().Be(PokPeriodEndChargeStatus.Superseded, "no charge follows a plan TattooOS ended");
+        closed.Outcome.Should().Be(PokPeriodEndCharger.SkippedCancelled, "TattooOS ended it now (S5B-A), not POK early");
+    }
+
+    [Fact]
+    public async Task YRCX1_POKs_canceled_event_at_the_years_end_then_changes_nothing()
+    {
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(220m, UtcNow.AddMonths(-2).AddDays(-5), 22m);
+        await CancelledOnPoksPage();
+        await OwnerCancel().Handle(new CancelMySubscriptionCommand(_bed.Studio.Id, Confirm(await OwnerQuote())), default);
+        _bed.Notifications.ClearReceivedCalls();
+
+        PokSubscriptionInfo canceled = PokLifecycleTestBed.Info("canceled", cancelAtPeriodEnd: true);
+        _bed.PokSays(canceled);
+        await _bed.RunAsync(_bed.StoreEvent(ProcessPokSubscriptionEventHandler.CanceledEvent, status: "canceled"));
+
+        ChurnRows().Should().Be(1, "POK's canceled event finds the studio already moved");
+        (await _bed.Db.SubscriptionRefunds.CountAsync()).Should().Be(1);
+        (await Row()).PlanId.Should().Be(_bed.FreePlanId);
+        await _bed.Notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task YRCX1_a_monthly_plan_already_ending_is_still_refused_as_already_ending()
+    {
+        _bed.SeedBilled();
+        await CancelledOnPoksPage();
+
+        Func<Task> act = () => OwnerCancel().Handle(new CancelMySubscriptionCommand(_bed.Studio.Id,
+            new CancelMySubscriptionRequest("Monthly", 0m, null, null, null)), default);
+
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("This plan is already set to end on *");
+        await _bed.Pok.DidNotReceiveWithAnyArgs().CancelSubscriptionAsync(default!, default!, default, default);
+        (await Row()).PlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+        (await _bed.Db.SubscriptionRefunds.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task YRCX1_a_row_that_moved_on_meanwhile_is_not_ended_again_and_records_no_refund()
+    {
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(220m, UtcNow.AddMonths(-2).AddDays(-5), 22m);
+        await CancelledOnPoksPage();
+        _bed.Db.ChangeTracker.Clear();
+        PokBilledSubscription billed = await PokBilledSubscription.LoadAsync(_bed.Db, _bed.Studio.Id, default);
+        // POK's own canceled event wins the race: the row is on Free before this request ends it.
+        _bed.PokSays(PokLifecycleTestBed.Info("canceled", cancelAtPeriodEnd: true));
+        await _bed.RunAsync(_bed.StoreEvent(ProcessPokSubscriptionEventHandler.CanceledEvent, status: "canceled"));
+
+        bool ended = await _bed.Cancellation().EndAlreadyEndingAsync(billed, "test", UtcNow, default);
+
+        ended.Should().BeFalse();
+        ChurnRows().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task YRCX1_only_a_subscription_already_set_to_end_is_ended_without_POK()
+    {
+        _bed.SeedBilled(yearly: true);
+        PokBilledSubscription billed = await PokBilledSubscription.LoadAsync(_bed.Db, _bed.Studio.Id, default);
+
+        Func<Task> act = () => _bed.Cancellation().EndAlreadyEndingAsync(billed, "test", UtcNow, default);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        (await Row()).PlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+    }
+
+    [Fact]
+    public async Task YRCX1_the_ends_on_email_of_a_yearly_plan_offers_cancelling_now_with_todays_refund()
+    {
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(220m, UtcNow.AddMonths(-2).AddDays(-5), 22m);
+
+        await CancelledOnPoksPage();
+
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+            Arg.Is<string>(s => IsCancellationScheduled(s)),
+            Arg.Is<string>(b => b.Contains(
+                "Changed your mind about waiting? Cancel in TattooOS instead: your plan ends today and we refund " +
+                "154.00 EUR by bank transfer (Settings → Billing).")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]   // yearly from month 10: the refund is 0
+    [InlineData(false)]  // monthly: no refund to offer
+    public async Task YRCX1_the_ends_on_email_leaves_the_sentence_out_with_nothing_to_refund(bool yearly)
+    {
+        _bed.SeedBilled(yearly: yearly);
+        _bed.SeedCharge(yearly ? 220m : 22m, UtcNow.AddMonths(-9).AddDays(-5), 22m);
+
+        await CancelledOnPoksPage();
+
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+            Arg.Is<string>(s => IsCancellationScheduled(s)),
+            Arg.Is<string>(b => !b.Contains("Changed your mind")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void YRCX1_the_ends_on_date_is_the_studios_day_like_the_payment_received_email()
+    {
+        DateTime lateEvening = new(2026, 12, 31, 23, 30, 0, DateTimeKind.Utc);
+
+        PokBillingEmails.CancellationScheduledSubject("Solo", lateEvening, "Europe/Tirane")
+            .Should().Be("Your Solo plan ends on 1 January 2027");
+        PokBillingEmails.CancellationScheduledBody("Studio", "Solo", lateEvening, "Europe/Tirane")
+            .Should().Contain("Your plan ends on 1 January 2027.");
+        PokBillingEmails.PaymentReceivedBody("Studio", "1.00 EUR", null, "1 December 2026", null,
+                PokBillingEmails.FormatDateIn(lateEvening, "Europe/Tirane"))
+            .Should().Contain("Your plan ends on 1 January 2027");
+    }
 }

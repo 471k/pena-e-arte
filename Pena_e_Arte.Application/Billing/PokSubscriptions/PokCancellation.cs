@@ -99,6 +99,34 @@ public class PokCancellation(
     }
 
     /// <summary>
+    /// RUN8 YRCX1 (Phi, 10 Dec 2026): ends at once, in TattooOS only, a POK subscription that is already set to end at its
+    /// period end (the owner cancelled on POK's page, or a change is scheduled). <b>POK is not called</b>: a subscription
+    /// set to end is never charged again, and whether POK accepts an immediate cancel on one is untested. The row is moved
+    /// exactly as POK's <c>canceled</c> answer moves it (the same <see cref="PokSubscriptionSync.ApplyAsync"/>, ended now:
+    /// Free at once, one churn row, the "now on Free" email, any scheduled period-end charge closed). That clears the
+    /// stored POK id, so POK's own <c>canceled</c> event at the period end finds the row moved and changes nothing.
+    /// </summary>
+    /// <returns>True when the studio moved to Free; false when the row had already moved on (nothing changed).</returns>
+    public async Task<bool> EndAlreadyEndingAsync(PokBilledSubscription billed, string source, DateTime now, CancellationToken ct)
+    {
+        Subscription row = billed.Subscription;
+        if (!row.CancelAtPeriodEnd)
+            throw new InvalidOperationException("Only a POK subscription already set to end is ended without calling POK.");
+
+        Guid studioId = row.StudioId;
+        // What POK will say at the period end, said now: canceled, at least one paid cycle (the plan was activated).
+        PokSubscriptionInfo endedNow = new(
+            billed.PokSubscriptionId, PlanId: string.Empty, PokSubscriptionSync.Canceled, ExternalCustomerId: null,
+            CurrentPeriodStart: null, row.CurrentPeriodEnd, NextChargeAt: null, TrialEndAt: null, CyclesCompleted: 1,
+            CancelAtPeriodEnd: true, CanceledAt: now, EndedAt: now, ConfirmUrl: null);
+        PokSyncResult result = await sync.ApplyAsync(studioId, endedNow, new PokSyncSource(source, EndedNow: true), ct);
+        await sync.StopScheduledChargeAsync(studioId, billed.PokSubscriptionId, source, ct);
+        logger.LogInformation("POK subscription {PokSubscriptionPrefix} of studio {StudioId} was already ending; ended now in TattooOS without calling POK ({Source}): {Outcome}",
+            PokIds.Prefix(billed.PokSubscriptionId), studioId, source, result.Outcome);
+        return result.Outcome == PokSyncOutcome.DroppedToFree;
+    }
+
+    /// <summary>
     /// W1 S4b: records a refund owed by bank transfer (Method BankTransfer; Pending = owed, or Succeeded at once when the
     /// amount is 0, the admin's recorded "no refund") and, when money is owed, emails the owner the amount (Terms §8(g)).
     /// Called after POK accepted the cancel. Idempotent per charge: a charge already refunded (a retried request) records

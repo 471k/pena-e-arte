@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -421,6 +421,50 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     expect(await screen.findByTestId("pok-cancelling")).toHaveTextContent(/can't be restarted before it ends/i);
     expect(screen.queryByRole("button", { name: /cancel plan/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /keep my plan/i })).not.toBeInTheDocument();
+  });
+
+  // ── RUN8 YRCX1: a yearly plan cancelled on POK's page can still end now in TattooOS ──
+
+  const YEARLY_ENDING: SubscriptionResponse = { ...POK_ACTIVE, billingInterval: "Yearly", cancelAtPeriodEnd: true,
+    pokSubscriptionState: "cancelling", pokBilledAmount: 22000, pokBilledCurrency: "ALL" };
+  const YEARLY_QUOTE = { billingInterval: "Yearly", refundAmount: 15400, monthsUsed: 3, accessEndDate: "2026-12-11T10:00:00Z",
+    amountPaid: 22000, monthlyReferencePrice: 2200, invoiceId: "c-1" };
+
+  it("YRCX1: a yearly plan set to end offers ending it today with the live refund, and the cancel sends that quote", async () => {
+    subscription = YEARLY_ENDING;
+    let posted: unknown = null;
+    server.use(
+      http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(YEARLY_QUOTE)),
+      http.post(`${API}/billing/subscription/cancel`, async ({ request }) => {
+        posted = await request.json();
+        return HttpResponse.json({ ...POK_ACTIVE, planId: "plan-free", pokBilled: false });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    const note = await screen.findByTestId("pok-yearly-cancel-now");
+    expect(note).toHaveTextContent(
+      /^Changed your mind about waiting\? Cancel in TattooOS instead: your plan ends today and we refund .*15,?400.* by bank transfer\./);
+    await user.click(within(note).getByRole("button", { name: /^cancel plan$/i }));
+    await screen.findByRole("alertdialog");
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)).toBeEnabled());
+    await user.click(screen.getAllByRole("button", { name: /^cancel plan$/i }).at(-1)!);
+
+    await waitFor(() => expect(posted).toMatchObject({ billingInterval: "Yearly", refundAmount: 15400, monthsUsed: 3, invoiceId: "c-1" }));
+  });
+
+  it("YRCX1: with nothing left to refund (from month 10) the sentence and the button are left out", async () => {
+    subscription = YEARLY_ENDING;
+    server.use(http.get(`${API}/billing/subscription/cancel/quote`, () =>
+      HttpResponse.json({ ...YEARLY_QUOTE, refundAmount: 0, monthsUsed: 10 })));
+    renderPage();
+
+    expect(await screen.findByTestId("pok-cancelling")).toHaveTextContent(/can't be restarted before it ends/i);
+    // Give the quote time to arrive, then check nothing appeared.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByTestId("pok-yearly-cancel-now")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /cancel plan/i })).not.toBeInTheDocument();
   });
 
   it("a cash studio with a card switch waiting keeps its cash card (S2), not the POK actions", async () => {
