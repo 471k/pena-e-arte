@@ -566,7 +566,8 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Studio Plus" })).toBeVisible();
     const line = page.getByTestId("pricing-cancel-export-line");
     await expect(line).toBeVisible();
-    await expect(line).toContainText("No contract. Cancel in the app any time. Export your clients, appointments and payments");
+    await expect(line).toContainText("Cancel in the app any time. Export your clients, appointments and payments");
+    await expect(line).not.toContainText("No contract");
     const link = line.getByRole("link", { name: "Export your clients, appointments and payments (opens in a new tab)", exact: true });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("target", "_blank");

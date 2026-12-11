@@ -1531,7 +1531,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "To switch to a different POK account, click \"Reconnect / change account\" and enter the new credentials — this replaces the old ones.",
       "Card deposits settle directly to your own merchant account — TattooOS never takes a commission or fee from any client deposit, card or cash, now or in the future. POK charges you its own card fee; \"Where card deposit money goes\" explains when, how much refunds cost, and where to see every figure.",
       "The card also reminds you that refunds are paid out of your POK Balance: an automatic withdrawal in POK that empties the Balance can leave it negative when a refund lands afterwards.",
-      "Keep automatic withdrawal turned off in POK Business for now and withdraw by hand, so a refund never meets an empty Balance. This advice stands until POK confirms how refunds work with automatic withdrawal.",
+      "For now, turn off automatic withdrawal in POK Business and move money to your bank by hand. That way there's always Balance left to cover a refund. We'll update this once POK confirms how refunds and automatic withdrawal work together.",
       "POK takes card deposits in ALL and EUR — the two currencies a studio can choose. A studio set up earlier in another currency shows Cash only even after you connect, until it switches to ALL or EUR.",
       "Lost your Key Secret? POK only shows it once. Create a new API key in POK, reconnect here with the new values, then delete the old key in POK.",
       "To stop taking card deposits, click \"Disconnect POK\" on the same card and confirm. Clients then pay deposits in cash, and your keys are deleted from TattooOS. Delete the API key in POK Business too (E-payments → API Keys).",
@@ -1566,7 +1566,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     warnings: [
       "Refunds are paid out of your POK Balance. An automatic withdrawal that empties the Balance can leave it negative when a refund lands afterwards.",
-      "Keep automatic withdrawal turned off in POK Business for now and withdraw by hand, so a refund never meets an empty Balance. This advice stands until POK confirms how refunds work with automatic withdrawal.",
+      "For now, turn off automatic withdrawal in POK Business and move money to your bank by hand. That way there's always Balance left to cover a refund. We'll update this once POK confirms how refunds and automatic withdrawal work together.",
       "POK refuses to refund a card payment more than 55 days old. TattooOS keeps card deposits inside that window: no card deposit is taken more than 50 days before its appointment, and a booking with a card deposit can't be moved more than 50 days past that payment. If a refund is still due on an older payment, TattooOS says so instead of trying: pay the client back another way (cash or bank transfer). For now such a booking can't be cancelled in TattooOS (cancelling says so and changes nothing); use Send feedback so it can be closed.",
     ],
     tips: [
@@ -1830,15 +1830,16 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Get your referral code",
     keywords: ["invite a studio", "referral link", "free month", "44 days", "longer trial", "trial with a referral code"],
-    summary: "Get a unique referral link and code to share with other tattoo studios — when a new studio signs up and subscribes, both of you get a free month.",
+    summary: "Share your link with other studios. A studio that signs up with your code gets 44 days free instead of 14.",
     steps: [
       "Go to Studio Settings and open \"Referral programme\".",
       "If you don't have a code yet, click \"Generate referral code\".",
       "Click the copy icon to copy your referral link and share it.",
-      "Track studios that used your code and rewards earned in the stats shown below.",
+      "\"Studios that joined\" below counts the studios that signed up with your code.",
     ],
     tips: [
       "A studio that signs up with your referral code gets 44 days free instead of 14. Its trial starts when it registers and ends the same way as any other trial.",
+      "Launch offer: The launch offer ends on 7 January, before your trial does. To get the launch price, choose a plan by then. Choosing a plan ends your trial.",
       "The code has to be active when the studio registers. A code that is deactivated or past its expiry date is refused with a message.",
     ],
     relatedArticleIds: ["owner-billing"],
@@ -2870,7 +2871,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-referral-reward",
     roles: [Owner],
     question: "What do I get for referring another studio?",
-    answer: "When a studio you referred signs up with your code and becomes a paying subscriber, you both get a free month added to your subscription.",
+    answer: "Right now the reward goes to the studio you invite: 44 days free instead of 14. There's no reward for the studio that shares the code.",
     relatedArticleIds: ["owner-referral"],
   },
   {
