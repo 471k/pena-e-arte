@@ -50,8 +50,8 @@ public class ActivateSubscriptionManuallyHandler(
         PlanPrice? monthlyPrice = plan.Prices.FirstOrDefault(pp => pp.Interval == BillingInterval.Monthly);
 
         bool isNewSubscriptionRow = studio.Subscription is null;
-        decimal mrrBefore = studio.Subscription is null
-            ? 0m
+        MrrAmount mrrBefore = studio.Subscription is null
+            ? MrrAmount.None
             : RevenueEventRecorder.MrrBeforeActivation(studio.Subscription);
 
         if (studio.Subscription is null)
@@ -91,7 +91,7 @@ public class ActivateSubscriptionManuallyHandler(
 
         // A Subscription row that didn't exist a moment ago cannot have prior ledger rows.
         await RevenueEventRecorder.RecordActivationAsync(
-            db, studio.Subscription, mrrBefore, MrrRules.MonthlyEquivalent(studio.Subscription),
+            db, studio.Subscription, mrrBefore, MrrRules.Billed(studio.Subscription),
             nameof(ActivateSubscriptionManuallyHandler), ct, knownNew: isNewSubscriptionRow);
 
         // Note is deliberately not logged — free text could contain PII (Rule #3).

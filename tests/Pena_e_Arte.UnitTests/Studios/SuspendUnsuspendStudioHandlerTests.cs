@@ -79,12 +79,12 @@ public class SuspendUnsuspendStudioHandlerTests
 
     // ── Revenue ledger ────────────────────────────────────────────────────
 
-    private async Task SetBilled(Guid studioId, decimal amount)
+    private async Task SetBilled(Guid studioId, decimal amount, string currency = "eur")
     {
         Subscription sub = _db.Subscriptions.Single(s => s.StudioId == studioId);
         sub.BilledUnitAmount = amount;
         sub.BilledQuantity = 1;
-        sub.BilledCurrency = "eur";
+        sub.BilledCurrency = currency;
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
     }
@@ -118,6 +118,20 @@ public class SuspendUnsuspendStudioHandlerTests
         await CreateUnsuspendSut().Handle(new UnsuspendStudioCommand(studio.Id), default);
 
         LedgerTypesInOrder().Should().Equal(RevenueEventType.Paused, RevenueEventType.Resumed);
+    }
+
+    [Fact]
+    public async Task SuspendThenUnsuspend_AStudioPayingInLek_WritesBothInLek()
+    {
+        Studio studio = await SeedStudioAsync(isActive: true);
+        await SetBilled(studio.Id, 4_000m, "all");
+
+        await CreateSuspendSut().Handle(new SuspendStudioCommand(studio.Id), default);
+        _db.ChangeTracker.Clear();
+        await CreateUnsuspendSut().Handle(new UnsuspendStudioCommand(studio.Id), default);
+
+        LedgerTypesInOrder().Should().Equal(RevenueEventType.Paused, RevenueEventType.Resumed);
+        _db.SubscriptionRevenueEvents.Should().OnlyContain(e => e.Currency == "all" && e.MrrBefore == 4_000m && e.MrrAfter == 4_000m);
     }
 
     [Fact]

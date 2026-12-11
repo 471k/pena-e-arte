@@ -4543,6 +4543,13 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)")
+                        .HasDefaultValue("eur");
+
                     b.Property<string>("IdempotencyKey")
                         .HasMaxLength(128)
                         .HasColumnType("varchar(128)");
@@ -4564,6 +4571,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
                     b.Property<Guid?>("PlanId")
                         .HasColumnType("char(36)");
+
+                    b.Property<string>("PreviousCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
 
                     b.Property<string>("Source")
                         .IsRequired()

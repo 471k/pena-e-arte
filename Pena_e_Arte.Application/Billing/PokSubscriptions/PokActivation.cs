@@ -69,7 +69,7 @@ public static class PokActivation
         if (IsActivated(subscription, plan, now))
             return new PokActivationResult(PokActivationOutcome.AlreadyActive, subscription);
 
-        decimal mrrBefore = RevenueEventRecorder.MrrBeforeActivation(subscription);
+        MrrAmount mrrBefore = RevenueEventRecorder.MrrBeforeActivation(subscription);
 
         subscription.PlanId = plan.PlanId;
         subscription.BillingInterval = plan.BillingInterval;
@@ -84,7 +84,7 @@ public static class PokActivation
         subscription.PendingBillingInterval = null;
 
         await RevenueEventRecorder.RecordActivationAsync(
-            db, subscription, mrrBefore, MrrRules.MonthlyEquivalent(subscription), source, ct);
+            db, subscription, mrrBefore, MrrRules.Billed(subscription), source, ct);
 
         await db.SaveChangesAsync(ct);
         await claim.CommitAsync(ct);

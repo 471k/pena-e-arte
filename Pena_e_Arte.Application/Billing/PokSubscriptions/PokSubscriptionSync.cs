@@ -175,7 +175,7 @@ public class PokSubscriptionSync(
 
                 case Active when subscription.Status == SubscriptionStatus.PastDue:
                     // R4: the failed renewal was paid (POK retry, the owner's retry, or POK's portal).
-                    decimal recoveredMrr = MrrRules.MonthlyEquivalent(subscription);
+                    MrrAmount recoveredMrr = MrrRules.Billed(subscription);
                     subscription.Status = SubscriptionStatus.Active;
                     subscription.PastDueSince = null;
                     subscription.PokNextRetryAt = null; // S4-8: nothing left to retry
@@ -201,7 +201,7 @@ public class PokSubscriptionSync(
 
                 case PastDueStatus when activated && subscription.Status == SubscriptionStatus.Active:
                     // R3: access is kept for a POK-billed studio (TenantMiddleware, KeepsAccessWhenPastDue).
-                    decimal pastDueMrr = MrrRules.MonthlyEquivalent(subscription);
+                    MrrAmount pastDueMrr = MrrRules.Billed(subscription);
                     subscription.Status = SubscriptionStatus.PastDue;
                     subscription.PastDueSince ??= source.FailedAt ?? now;
                     email = SyncCancelAtPeriodEnd(subscription, pok, source);
@@ -290,10 +290,10 @@ public class PokSubscriptionSync(
                     }
 
                     Guid freePlanId = await FreePlanState.FindPlanIdAsync(db, ct);
-                    decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
-                    // Recorded before the move, so the churn row names the plan the studio left. Always written: an
-                    // ALL plan has MRR 0 before and after (EUR-only MrrRules until S5) and the churn must still count.
-                    RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+                    MrrAmount mrrBefore = MrrRules.Billed(subscription);
+                    // Recorded before the move, so the churn row names the plan the studio left. Always written: a
+                    // plan in a currency that isn't counted reads 0 before and after, and its end must still be recorded.
+                    RevenueEventRecorder.Record(db, subscription, mrrBefore, MrrAmount.None, RevenueEventType.Churn,
                         source.Name, LedgerKey(source), now, recordWhenUnchanged: true);
                     FreePlanState.Apply(subscription, freePlanId, now, pokSubscriptionEnded: true);
                     if (keptChange is not null)
@@ -365,10 +365,10 @@ public class PokSubscriptionSync(
 
             DateTime now = clock.GetUtcNow().UtcDateTime;
             Guid freePlanId = await FreePlanState.FindPlanIdAsync(db, ct);
-            decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
+            MrrAmount mrrBefore = MrrRules.Billed(subscription);
             Guid? pendingPlan = subscription.PendingPlanId;
             BillingInterval? pendingInterval = subscription.PendingBillingInterval;
-            RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+            RevenueEventRecorder.Record(db, subscription, mrrBefore, MrrAmount.None, RevenueEventType.Churn,
                 sourceName, null, now, recordWhenUnchanged: true);
             FreePlanState.Apply(subscription, freePlanId, now, pokSubscriptionEnded: false);
             subscription.PendingPlanId = pendingPlan;

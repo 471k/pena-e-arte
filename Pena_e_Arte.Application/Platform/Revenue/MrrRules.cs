@@ -25,7 +25,7 @@ public sealed record SubscriptionRevenueInput(
 /// </summary>
 public enum MrrCurrency
 {
-    /// <summary>Euro: cash/transfer and POK plans priced in EUR. Also what the revenue ledger records.</summary>
+    /// <summary>Euro: cash/transfer and POK plans priced in EUR.</summary>
     Eur,
 
     /// <summary>Albanian lek (ALL): POK plans priced in lek.</summary>
@@ -39,7 +39,7 @@ public enum MrrCurrency
 /// </summary>
 public static class MrrRules
 {
-    /// <summary>The platform's reporting currency, and the only one the revenue ledger records. Every cash-billed
+    /// <summary>The platform's reporting currency. Every cash-billed
     /// snapshot uses this. A subscription billed in lek counts in the lek figures
     /// (<see cref="MrrCurrency.Lek"/>), never in the euro ones; one billed in any other currency counts in neither
     /// (R7 — never converted here) and is reported as uncounted rather than silently misreported.</summary>
@@ -49,8 +49,8 @@ public static class MrrRules
     public const string LekCurrency = "all";
 
     /// <summary>
-    /// The <b>euro</b> monthly equivalent, and what every revenue-ledger writer records: 0 for a subscription billed
-    /// in another currency. Reads the billed-amount snapshot first (what POK/cash actually charges this
+    /// The <b>euro</b> monthly equivalent: 0 for a subscription billed
+    /// in another currency. Revenue-ledger writers use <see cref="Billed"/>, which keeps the currency. Reads the billed-amount snapshot first (what POK/cash actually charges this
     /// subscription) — see architecture.md Decisions Log, "Subscription billed-amount
     /// snapshot". Falls back to the live PlanPrice list only pre-snapshot (before Batch 2b's
     /// backfill, or a missed snapshot write).
@@ -83,6 +83,16 @@ public static class MrrRules
             MrrCurrency.Lek => s.BilledUnitAmount is decimal billed && IsBilledInLek(s) ? BilledMonthly(s, billed) : 0m,
             _ => MonthlyEquivalent(s),
         };
+
+    /// <summary>The monthly equivalent in the currency the subscription is billed in: what the revenue ledger records
+    /// (MRR2). Zero euros for a currency that is neither euro nor lek.</summary>
+    public static MrrAmount Billed(Subscription s) =>
+        IsBilledInLek(s)
+            ? MrrAmount.Lek(MonthlyEquivalent(s, MrrCurrency.Lek))
+            : MrrAmount.Eur(MonthlyEquivalent(s));
+
+    /// <summary>The code a currency is stored under in <c>Subscription.BilledCurrency</c> and in the revenue ledger.</summary>
+    public static string CodeOf(MrrCurrency currency) => currency == MrrCurrency.Lek ? LekCurrency : PlatformCurrency;
 
     /// <summary>True when the billed-amount snapshot says lek, in any letter case.</summary>
     public static bool IsBilledInLek(Subscription s) =>

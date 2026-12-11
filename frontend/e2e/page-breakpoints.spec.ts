@@ -73,7 +73,7 @@ test("AdminStudioDetail: Actions stack under the details below 1100, and sit bes
 
 // B9 (8 Dec 2026): the MRR card says what its figure holds now that plans are billed in euros and in lek. Its note
 // is the longest text on the smallest card, so each state is checked where it has the least room: the note must show
-// whole, inside its card, with no sideways scroll. With lek, the trend's currency switch must fit its header too.
+// whole, inside its card, with no sideways scroll. With lek, each chart's currency switch must fit its header too.
 test("Admin dashboard: the MRR card's currency note shows whole at phone and desktop widths, in every state", async ({ page }) => {
   const STATS = {
     totalStudios: 128, activeSubscriptions: 96, trialStudios: 14, gracePeriodStudios: 3, pastDueStudios: 5, cancelledStudios: 7,
@@ -104,6 +104,14 @@ test("Admin dashboard: the MRR card's currency note shows whole at phone and des
           { month: "2026-12", mrr: 4321.5, isEstimated: false, mrrLek: 86000 },
         ]
       : [])));
+    await page.route("**/api/v1/platform/mrr-movements*", (r) => r.fulfill(json(state.lekTrend
+      ? [
+          { month: "2026-11", new: 59, expansion: 20, reactivation: 0, contraction: -10, churn: -49, net: 20, currencyChange: 0,
+            lek: { new: 80000, expansion: 0, reactivation: 0, contraction: 0, churn: 0, net: 80000, currencyChange: 0 } },
+          { month: "2026-12", new: 59, expansion: 0, reactivation: 0, contraction: 0, churn: 0, net: 10, currencyChange: -49,
+            lek: { new: 4000, expansion: 0, reactivation: 0, contraction: 0, churn: -2000, net: 6000, currencyChange: 4000 } },
+        ]
+      : [])));
 
     // One page load per state, then resize (narrow to wide). A load per width was nine in one test, and from about the
     // seventh Chromium drops some of the dev server's module requests (net::ERR_ABORTED, roughly 640 routed requests
@@ -125,11 +133,13 @@ test("Admin dashboard: the MRR card's currency note shows whole at phone and des
       expect(await note.evaluate((el) => el.scrollWidth - el.clientWidth), `clipped, ${where}`).toBeLessThanOrEqual(0);
 
       if (state.lekTrend) {
-        const currencySwitch = page.getByRole("group", { name: "Currency shown in the MRR trend" });
-        await expect(currencySwitch, `currency switch, ${where}`).toBeVisible();
-        const s = (await currencySwitch.boundingBox())!;
-        expect(s.x, `switch left edge, ${where}`).toBeGreaterThanOrEqual(0);
-        expect(s.x + s.width, `switch right edge, ${where}`).toBeLessThanOrEqual(width);
+        for (const chart of ["MRR trend", "MRR movements"]) {
+          const currencySwitch = page.getByRole("group", { name: `Currency shown in the ${chart}` });
+          await expect(currencySwitch, `${chart} switch, ${where}`).toBeVisible();
+          const s = (await currencySwitch.boundingBox())!;
+          expect(s.x, `${chart} switch left edge, ${where}`).toBeGreaterThanOrEqual(0);
+          expect(s.x + s.width, `${chart} switch right edge, ${where}`).toBeLessThanOrEqual(width);
+        }
       }
       if (state.stats === STATES[2].stats) {
         // No rate: the lek figure stands beside the euro one, inside the card.

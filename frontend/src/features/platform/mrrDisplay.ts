@@ -1,5 +1,5 @@
 import { APP_LOCALE, formatCurrency } from "@/shared/utils/formatCurrency";
-import type { EuroTotalRevenue, LekRevenue, PlatformStatsResponse } from "./platform.types";
+import type { EuroTotalRevenue, LekRevenue, PlatformStatsResponse, RevenueRetentionResponse } from "./platform.types";
 
 /**
  * What the admin dashboard says about revenue once subscriptions are billed in two currencies (B9, 8 Dec 2026).
@@ -11,21 +11,22 @@ import type { EuroTotalRevenue, LekRevenue, PlatformStatsResponse } from "./plat
  *  - With no stored rate there is no total: the card shows the euro figure and the lek figure side by side and says
  *    why. It never shows a total worked out with 0 or with a guessed rate.
  *  - The smaller figures (at risk, paused, cancelling at period end) are shown per currency, not converted.
- *  - The figures read from the revenue ledger (MRR movements, gross and net revenue retention) count euro
- *    subscriptions only: the ledger records euro amounts. Those places say so with LEDGER_EURO_ONLY_NOTE.
+ *  - The two retention tiles are one percentage over euro and lek studios together, lek converted at that same rate
+ *    (MRR2, 11 Dec 2026). With lek and no stored rate there is no percentage, and the tiles say why.
+ *  - The charts (MRR trend, MRR movements) show one currency at a time and convert nothing.
  *
  * The same sentences are in Help ("admin-dashboard") and the manual; change all three together.
  */
 
-/** On the MRR movements chart and the two retention tiles, always. */
-export const LEDGER_EURO_ONLY_NOTE = "Counts euro subscriptions only. Lek subscriptions are not counted here yet.";
-
-/** On the MRR card when nothing is billed in lek. */
+/** On the MRR card when nothing is billed in lek, and on the retention tiles when no lek was converted. */
 export const MRR_BOTH_CURRENCIES_NOTE = "Counts subscriptions billed in euros and in lek.";
 
 /** On the MRR card when lek exists and no usable rate is stored. */
 export const MRR_NO_RATE_NOTE =
   "No euro total: no Bank of Albania rate is stored. Lek is shown as billed, not converted.";
+
+/** On the retention tiles when lek can't be converted. */
+export const RETENTION_NO_RATE_NOTE = "No percentage: no Bank of Albania rate is stored to convert lek with.";
 
 export function formatEuro(amount: number): string {
   return formatCurrency(amount, "EUR");
@@ -77,6 +78,14 @@ function usableTotal(stats: PlatformStatsResponse): EuroTotalRevenue | null {
     typeof total.mrr === "number" && Number.isFinite(total.mrr) &&
     typeof total.rateDate === "string" && total.rateDate.length > 0;
   return ok ? total : null;
+}
+
+/** The note under both retention tiles: what the percentage counts. */
+export function retentionNote(retention: RevenueRetentionResponse | undefined): string {
+  if (retention?.rateMissing) return RETENTION_NO_RATE_NOTE;
+  if (!retention?.lekRateDate) return MRR_BOTH_CURRENCIES_NOTE;
+  const stale = retention.lekRateIsStale ? " That rate is more than 7 days old." : "";
+  return `Lek converted at the Bank of Albania rate of ${formatRateDate(retention.lekRateDate)}.${stale}`;
 }
 
 function growthText(percent: number | null): string {

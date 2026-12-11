@@ -15,7 +15,7 @@ namespace Pena_e_Arte.Infrastructure.Persistence;
 /// <see cref="AppDbContext"/> when it saves, so none of the write sites changes and none can forget:
 /// <list type="number">
 /// <item><b>Before the save</b>, each new ledger row is compared with the row it follows (the subscription's latest).
-/// If that row is the same movement by the ledger's own rule (same type and amounts, at most 60 seconds apart:
+/// If that row is the same movement by the ledger's own rule (same type, amounts and currency, at most 60 seconds apart:
 /// <see cref="RevenueLedgerRules.IsSameMovement"/>), the new row is dropped: its writer acted on state another writer
 /// had already changed. Otherwise the row gets its key (<see cref="RevenueEventRecorder.IdempotencyKeyFor"/>).</item>
 /// <item><b>If the save is refused</b> by the unique index on that key, another writer saved the same movement in
@@ -31,7 +31,9 @@ internal static partial class RevenueLedgerIdempotency
 
     private const int DuplicateKeyError = 1062;
 
-    private sealed record Latest(Guid Id, RevenueEventType Type, decimal MrrBefore, decimal MrrAfter, DateTime OccurredAt);
+    private sealed record Latest(Guid Id, LedgerMovement Movement);
+
+    private static Latest? From(SubscriptionRevenueEvent? e) => e is null ? null : new(e.Id, LedgerMovement.Of(e));
 
     public static async Task PrepareAsync(AppDbContext db, CancellationToken ct)
     {
@@ -40,7 +42,7 @@ internal static partial class RevenueLedgerIdempotency
 
         Dictionary<Guid, Latest?> latest = [];
         foreach (Guid subscriptionId in rows.Select(r => r.Entity.SubscriptionId).Distinct())
-            latest[subscriptionId] = await LatestQuery(db, subscriptionId).FirstOrDefaultAsync(ct);
+            latest[subscriptionId] = From(await LatestQuery(db, subscriptionId).FirstOrDefaultAsync(ct));
 
         Apply(db, rows, latest);
     }
@@ -52,7 +54,7 @@ internal static partial class RevenueLedgerIdempotency
 
         Dictionary<Guid, Latest?> latest = [];
         foreach (Guid subscriptionId in rows.Select(r => r.Entity.SubscriptionId).Distinct())
-            latest[subscriptionId] = LatestQuery(db, subscriptionId).FirstOrDefault();
+            latest[subscriptionId] = From(LatestQuery(db, subscriptionId).FirstOrDefault());
 
         Apply(db, rows, latest);
     }
@@ -86,11 +88,10 @@ internal static partial class RevenueLedgerIdempotency
             .ToList();
 
     // The same "latest" as RevenueLedgerRules and RevenueEventRecorder.LatestTypeAsync: OccurredAt, then CreatedAt.
-    private static IQueryable<Latest> LatestQuery(AppDbContext db, Guid subscriptionId) =>
+    private static IQueryable<SubscriptionRevenueEvent> LatestQuery(AppDbContext db, Guid subscriptionId) =>
         db.SubscriptionRevenueEvents.AsNoTracking()
             .Where(e => e.SubscriptionId == subscriptionId)
-            .OrderByDescending(e => e.OccurredAt).ThenByDescending(e => e.CreatedAt)
-            .Select(e => new Latest(e.Id, e.Type, e.MrrBefore, e.MrrAfter, e.OccurredAt));
+            .OrderByDescending(e => e.OccurredAt).ThenByDescending(e => e.CreatedAt);
 
     private static void Apply(
         AppDbContext db, List<EntityEntry<SubscriptionRevenueEvent>> rows, Dictionary<Guid, Latest?> latest)
@@ -103,14 +104,14 @@ internal static partial class RevenueLedgerIdempotency
             Latest? follows = latest[e.SubscriptionId];
 
             if (follows is not null
-                && RevenueLedgerRules.IsSameMovement(follows.Type, follows.MrrBefore, follows.MrrAfter, follows.OccurredAt, e))
+                && RevenueLedgerRules.IsSameMovement(follows.Movement, LedgerMovement.Of(e)))
             {
                 Drop(db, row, "the ledger's latest row is the same movement");
                 continue;
             }
 
             e.IdempotencyKey = RevenueEventRecorder.IdempotencyKeyFor(e, follows?.Id);
-            latest[e.SubscriptionId] = new Latest(e.Id, e.Type, e.MrrBefore, e.MrrAfter, e.OccurredAt);
+            latest[e.SubscriptionId] = From(e);
         }
     }
 

@@ -31,9 +31,9 @@ public class RevenueLedgerIdempotencyIntegrationTests(DatabaseFixture fixture)
         Subscription seenByFirst = await first.Subscriptions.SingleAsync(s => s.Id == subscriptionId);
         Subscription seenBySecond = await second.Subscriptions.SingleAsync(s => s.Id == subscriptionId);
 
-        RevenueEventRecorder.Record(first, seenByFirst, 29m, 0m, RevenueEventType.Churn, GraceJob, stripeEventId: null);
+        RevenueEventRecorder.Record(first, seenByFirst, MrrAmount.Eur(29m), MrrAmount.Eur(0m), RevenueEventType.Churn, GraceJob, stripeEventId: null);
         await first.SaveChangesAsync();
-        RevenueEventRecorder.Record(second, seenBySecond, 29m, 0m, RevenueEventType.Churn, Sweep, stripeEventId: null);
+        RevenueEventRecorder.Record(second, seenBySecond, MrrAmount.Eur(29m), MrrAmount.Eur(0m), RevenueEventType.Churn, Sweep, stripeEventId: null);
         await second.SaveChangesAsync();
 
         List<SubscriptionRevenueEvent> churns = await ChurnsAsync(subscriptionId);
@@ -56,14 +56,14 @@ public class RevenueLedgerIdempotencyIntegrationTests(DatabaseFixture fixture)
         (await second.SubscriptionRevenueEvents.CountAsync(e => e.SubscriptionId == subscriptionId)).Should().Be(1);
 
         Subscription seenByFirst = await first.Subscriptions.SingleAsync(s => s.Id == subscriptionId);
-        RevenueEventRecorder.Record(first, seenByFirst, 29m, 0m, RevenueEventType.Churn, GraceJob, stripeEventId: null);
+        RevenueEventRecorder.Record(first, seenByFirst, MrrAmount.Eur(29m), MrrAmount.Eur(0m), RevenueEventType.Churn, GraceJob, stripeEventId: null);
         await first.SaveChangesAsync();
 
         // Proof that only the index can stop the second row: the second writer still sees one ledger row.
         (await second.SubscriptionRevenueEvents.AsNoTracking().CountAsync(e => e.SubscriptionId == subscriptionId))
             .Should().Be(1, "the second writer's view predates the first writer's save");
 
-        RevenueEventRecorder.Record(second, seenBySecond, 29m, 0m, RevenueEventType.Churn, Sweep, stripeEventId: null);
+        RevenueEventRecorder.Record(second, seenBySecond, MrrAmount.Eur(29m), MrrAmount.Eur(0m), RevenueEventType.Churn, Sweep, stripeEventId: null);
         seenBySecond.CurrentPeriodEnd = newPeriodEnd;
         Func<Task> save = async () =>
         {
@@ -90,7 +90,7 @@ public class RevenueLedgerIdempotencyIntegrationTests(DatabaseFixture fixture)
         {
             await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
             Subscription subscription = await db.Subscriptions.SingleAsync(s => s.Id == subscriptionId);
-            RevenueEventRecorder.Record(db, subscription, 49m, 0m, RevenueEventType.Churn, $"writer-{i}", stripeEventId: null);
+            RevenueEventRecorder.Record(db, subscription, MrrAmount.Eur(49m), MrrAmount.Eur(0m), RevenueEventType.Churn, $"writer-{i}", stripeEventId: null);
             allReady.SignalAndWait(TimeSpan.FromSeconds(30));
             await db.SaveChangesAsync();
         })).ToArray();
@@ -145,9 +145,9 @@ public class RevenueLedgerIdempotencyIntegrationTests(DatabaseFixture fixture)
         Subscription seenByFirst = await first.Subscriptions.SingleAsync(s => s.Id == subscriptionId);
         Subscription seenBySecond = await second.Subscriptions.SingleAsync(s => s.Id == subscriptionId);
 
-        RevenueEventRecorder.Record(first, seenByFirst, 10m, 20m, RevenueEventType.Expansion, "a", null, t.AddSeconds(1));
+        RevenueEventRecorder.Record(first, seenByFirst, MrrAmount.Eur(10m), MrrAmount.Eur(20m), RevenueEventType.Expansion, "a", null, t.AddSeconds(1));
         await first.SaveChangesAsync();
-        RevenueEventRecorder.Record(second, seenBySecond, 10m, 40m, RevenueEventType.Expansion, "b", null, t.AddSeconds(2));
+        RevenueEventRecorder.Record(second, seenBySecond, MrrAmount.Eur(10m), MrrAmount.Eur(40m), RevenueEventType.Expansion, "b", null, t.AddSeconds(2));
         await second.SaveChangesAsync();
 
         (await RowsAsync(subscriptionId)).Count(r => r.Type == RevenueEventType.Expansion).Should().Be(2);
@@ -163,8 +163,8 @@ public class RevenueLedgerIdempotencyIntegrationTests(DatabaseFixture fixture)
         {
             Subscription subscription = await db.Subscriptions.SingleAsync(s => s.Id == subscriptionId);
             // Added in the wrong order on purpose: the backfill's order must not matter, the ledger order does.
-            RevenueEventRecorder.Record(db, subscription, 29m, 0m, RevenueEventType.Churn, "backfill", null, t.AddDays(40));
-            RevenueEventRecorder.Record(db, subscription, 0m, 29m, RevenueEventType.New, "backfill", null, t);
+            RevenueEventRecorder.Record(db, subscription, MrrAmount.Eur(29m), MrrAmount.Eur(0m), RevenueEventType.Churn, "backfill", null, t.AddDays(40));
+            RevenueEventRecorder.Record(db, subscription, MrrAmount.Eur(0m), MrrAmount.Eur(29m), RevenueEventType.New, "backfill", null, t);
             await db.SaveChangesAsync();
         }
 
@@ -250,7 +250,7 @@ public class RevenueLedgerIdempotencyIntegrationTests(DatabaseFixture fixture)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         Subscription subscription = await db.Subscriptions.SingleAsync(s => s.Id == subscriptionId);
-        RevenueEventRecorder.Record(db, subscription, before, after, type, source, stripeEventId: null, occurredAt);
+        RevenueEventRecorder.Record(db, subscription, MrrAmount.Eur(before), MrrAmount.Eur(after), type, source, stripeEventId: null, occurredAt);
         await db.SaveChangesAsync();
     }
 

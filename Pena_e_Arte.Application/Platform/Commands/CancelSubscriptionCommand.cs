@@ -95,7 +95,7 @@ public class CancelSubscriptionHandler(
         // Captured before any mutation — the contract fields survive the cancel, so this is the
         // MRR the Churn row removes. Only a subscription that was actually billing churns.
         SubscriptionStatus previousStatus = subscription.Status;
-        decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
+        MrrAmount mrrBefore = MrrRules.Billed(subscription);
 
         subscription.Status = SubscriptionStatus.Cancelled;
         subscription.PendingPlanId = null;
@@ -104,7 +104,7 @@ public class CancelSubscriptionHandler(
         // row at all, not even a zero one, and the audit metadata carries no refund.
 
         if (previousStatus is SubscriptionStatus.Active or SubscriptionStatus.PastDue)
-            RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+            RevenueEventRecorder.Record(db, subscription, mrrBefore, MrrAmount.None, RevenueEventType.Churn,
                 nameof(CancelSubscriptionHandler), stripeEventId: null);
 
         logger.LogInformation(

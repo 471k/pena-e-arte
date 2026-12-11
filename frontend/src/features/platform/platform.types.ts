@@ -162,13 +162,14 @@ export interface MrrDataPoint {
   mrr:         number;
   /** True when the month predates the revenue ledger and was reconstructed from current state. */
   isEstimated: boolean;
-  /** B9: lek MRR, in lek. Always reconstructed from current state (the ledger records euros only). Optional:
-   * the older API does not send it. */
+  /** B9: lek MRR, in lek, never converted. Optional: an older API does not send it. */
   mrrLek?:     number;
+  /** MRR2: isEstimated, for the lek figure. Optional for the same reason. */
+  isLekEstimated?: boolean;
 }
 
-export interface MrrMovementsDataPoint {
-  month:        string;
+/** One month's movements in one currency. */
+export interface MrrMovementAmounts {
   new:          number;
   expansion:    number;
   reactivation: number;
@@ -176,7 +177,17 @@ export interface MrrMovementsDataPoint {
   contraction:  number;
   /** Negative. */
   churn:        number;
+  /** MRR2: studios moving between euros and lek. Negative in the currency they left. Part of net. Optional: an
+   * older API does not send it. */
+  currencyChange?: number;
   net:          number;
+}
+
+/** The amounts beside the month are euros. */
+export interface MrrMovementsDataPoint extends MrrMovementAmounts {
+  month: string;
+  /** MRR2: the same amounts in lek, never converted. Optional: an older API does not send it. */
+  lek?:  MrrMovementAmounts;
 }
 
 export interface CashBilledSnapshot {
@@ -202,9 +213,17 @@ export interface RevenueRetentionResponse {
   /** Fractions (0.95 = 95%) for the last COMPLETED month; null when there was no MRR at its start. */
   grossRevenueRetention: number | null;
   netRevenueRetention:   number | null;
+  /** In euros, lek included at lekRate. */
   startMrr:              number;
   /** First instant (UTC, ISO 8601) of the month the rates cover. */
   periodStart:           string;
+  /** MRR2: the Bank of Albania rate (lek per euro) lek was converted at and its date (yyyy-MM-dd). Null when no lek was
+   * converted. All four are optional: an older API does not send them. */
+  lekRate?:              number | null;
+  lekRateDate?:          string | null;
+  lekRateIsStale?:       boolean;
+  /** There is lek and no stored rate, so there are no percentages. */
+  rateMissing?:          boolean;
 }
 
 export interface RecentRefundResponse {

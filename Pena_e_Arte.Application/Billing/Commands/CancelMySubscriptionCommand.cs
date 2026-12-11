@@ -80,7 +80,7 @@ public class CancelMySubscriptionHandler(
                 $"A subscription with status '{subscription.Status}' cannot be cancelled this way.");
 
         DateTime now = DateTime.UtcNow;
-        decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
+        MrrAmount mrrBefore = MrrRules.Billed(subscription);
 
         // O07: the quote this cancellation would honour, built exactly as the owner's quote was, and
         // compared BEFORE anything changes. A mismatch is a disagreement about money: stop and re-ask.
@@ -111,7 +111,7 @@ public class CancelMySubscriptionHandler(
             subscription.Status = SubscriptionStatus.Cancelled;
             subscription.CurrentPeriodEnd = now;
             // No provider event will ever churn this one later, so it is recorded here.
-            RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+            RevenueEventRecorder.Record(db, subscription, mrrBefore, MrrAmount.None, RevenueEventType.Churn,
                 nameof(CancelMySubscriptionHandler), stripeEventId: null);
         }
 

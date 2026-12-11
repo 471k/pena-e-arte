@@ -354,15 +354,31 @@ describe("AdminDashboardPage", () => {
       )).toBeInTheDocument();
     });
 
-    it("the ledger figures say they count euro subscriptions only: both retention tiles and the movements chart", async () => {
+    // MRR2 (11 Dec 2026): one percentage over euro and lek studios.
+    it("both retention tiles name the rate lek was converted at", async () => {
+      server.use(http.get("http://localhost/api/v1/platform/revenue-retention", () => HttpResponse.json({
+        grossRevenueRetention: 0.9474, netRevenueRetention: 1.0526, startMrr: 209, periodStart: "2026-08-01T00:00:00Z",
+        lekRate: 96.37, lekRateDate: "2026-12-07", lekRateIsStale: false, rateMissing: false,
+      })));
       renderPage();
 
-      const note = "Counts euro subscriptions only. Lek subscriptions are not counted here yet.";
-      expect(within(await card("Gross Revenue Retention")).getByText(note)).toBeInTheDocument();
+      const note = "Lek converted at the Bank of Albania rate of 7 Dec 2026.";
+      expect(await within(await card("Gross Revenue Retention")).findByText(note)).toBeInTheDocument();
       expect(within(await card("Net Revenue Retention")).getByText(note)).toBeInTheDocument();
-      // And under the movements chart, here in its empty state.
-      await screen.findByText(/No revenue movements recorded yet/);
-      expect(screen.getAllByText(note)).toHaveLength(3);
+    });
+
+    it("with lek and no stored rate both retention tiles are a dash that says why", async () => {
+      server.use(http.get("http://localhost/api/v1/platform/revenue-retention", () => HttpResponse.json({
+        grossRevenueRetention: null, netRevenueRetention: null, startMrr: 100, periodStart: "2026-08-01T00:00:00Z",
+        lekRate: null, lekRateDate: null, lekRateIsStale: false, rateMissing: true,
+      })));
+      renderPage();
+
+      for (const label of ["Gross Revenue Retention", "Net Revenue Retention"]) {
+        const tile = await card(label);
+        expect(await within(tile).findByText(/no Bank of Albania rate is stored/)).toBeInTheDocument();
+        expect(within(tile).getByText("—")).toBeInTheDocument();
+      }
     });
   });
 

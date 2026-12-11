@@ -48,9 +48,9 @@ public class SuspendStudioHandler(
         // transaction as the IsActive flip below.
         if (subscription is { Status: SubscriptionStatus.Active } activeSubscription)
         {
-            decimal mrr = MrrRules.MonthlyEquivalent(activeSubscription);
+            MrrAmount mrr = MrrRules.Billed(activeSubscription);
             RevenueEventType? latestType = await RevenueEventRecorder.LatestTypeAsync(db, activeSubscription.Id, ct);
-            if (mrr > 0m && latestType != RevenueEventType.Paused)
+            if (mrr.Amount > 0m && latestType != RevenueEventType.Paused)
                 RevenueEventRecorder.Record(db, activeSubscription, mrr, mrr, RevenueEventType.Paused,
                     nameof(SuspendStudioHandler), stripeEventId: null);
         }

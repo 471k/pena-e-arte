@@ -111,9 +111,25 @@ describe("MrrChart currencies", () => {
     expect(within(chart).getByText("4.0k")).toBeInTheDocument();
     expect(within(chart).getByText("2.0k")).toBeInTheDocument();
     expect(within(chart).queryByText(/€/)).toBeNull();
-    // The ledger records euros only, so all three lek points are hollow, recorded euro months or not.
+    // These points don't say whether lek was recorded (an older API), so all three are estimates, whatever the euro
+    // ones are.
     expect(chart.querySelectorAll('circle[data-estimated="true"]')).toHaveLength(3);
-    expect(screen.getByText(/^Lek figures are estimated from current subscriptions\. Plan changes aren't reflected\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Hollow points and dashed lines are estimated from current subscriptions/)).toBeInTheDocument();
+  });
+
+  it("lek points recorded in the ledger are solid, each currency by its own history", async () => {
+    serveHistory([
+      { month: "2026-11", mrr: 200, isEstimated: false, mrrLek: 2000, isLekEstimated: true },
+      { month: "2026-12", mrr: 400, isEstimated: false, mrrLek: 4000, isLekEstimated: false },
+    ]);
+    renderChart();
+
+    expect(await screen.findByText(/^All figures recorded\./)).toBeInTheDocument(); // euros
+    await userEvent.setup().click(screen.getByRole("button", { name: "Lek" }));
+
+    const chart = screen.getByRole("img", { name: "MRR trend in lek" });
+    expect(chart.querySelectorAll('circle[data-estimated="true"]')).toHaveLength(1);
+    expect(screen.getByText(/^Hollow points and dashed lines are estimated/)).toBeInTheDocument();
   });
 
   it("opens on lek when lek is all there is, instead of an empty euro chart", async () => {

@@ -3,6 +3,8 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { useGetMrrHistoryQuery } from "../platformApi";
 import type { MrrDataPoint } from "../platform.types";
+import { chartButtonClass } from "../chartButtonClass";
+import { CurrencySwitch, type RevenueCurrency } from "./CurrencySwitch";
 
 const W      = 480;
 const H      = 130;
@@ -27,7 +29,7 @@ function yAt(val: number, max: number) {
  * amounts in different currencies) and there is no second axis: the chart shows ONE currency at a time and a switch
  * above it picks which. The switch appears only when some month has lek.
  */
-type TrendCurrency = "EUR" | "ALL";
+type TrendCurrency = RevenueCurrency;
 
 interface TrendPoint {
   month:       string;
@@ -35,10 +37,11 @@ interface TrendPoint {
   isEstimated: boolean;
 }
 
-/** The lek series is always an estimate: the revenue ledger records euro amounts only. */
+/** Lek has been recorded since 11 Dec 2026, euros for longer, so each says for itself which months are estimates. An
+ *  older API doesn't say about lek: then it is an estimate, as it always was in that version. */
 function seriesFor(data: MrrDataPoint[], currency: TrendCurrency): TrendPoint[] {
   return currency === "ALL"
-    ? data.map((d) => ({ month: d.month, value: d.mrrLek ?? 0, isEstimated: true }))
+    ? data.map((d) => ({ month: d.month, value: d.mrrLek ?? 0, isEstimated: d.isLekEstimated ?? true }))
     : data.map((d) => ({ month: d.month, value: d.mrr, isEstimated: d.isEstimated }));
 }
 
@@ -219,19 +222,6 @@ function Chart({ data, currency, activeTooltip, onHover }: ChartProps) {
   );
 }
 
-const CURRENCY_CHOICES: { code: TrendCurrency; label: string }[] = [
-  { code: "EUR", label: "Euro" },
-  { code: "ALL", label: "Lek" },
-];
-
-function switchButtonClass(active: boolean) {
-  return `text-[11px] px-2 py-0.5 rounded transition-colors ${
-    active
-      ? "bg-primary text-primary-foreground"
-      : "text-muted-foreground hover:text-foreground hover:bg-muted"
-  }`;
-}
-
 export function MrrChart() {
   const [months, setMonths]   = useState<3 | 6 | 12>(3);
   const [tooltip, setTooltip] = useState<TooltipData | null>(null);
@@ -252,26 +242,18 @@ export function MrrChart() {
           <CardTitle className="text-sm">MRR trend</CardTitle>
           <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
             {hasLek && (
-              <div role="group" aria-label="Currency shown in the MRR trend" className="flex items-center gap-1">
-                {CURRENCY_CHOICES.map(({ code, label }) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => { setPicked(code); setTooltip(null); }}
-                    aria-pressed={currency === code}
-                    className={switchButtonClass(currency === code)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <CurrencySwitch
+                label="Currency shown in the MRR trend"
+                value={currency}
+                onChange={(code) => { setPicked(code); setTooltip(null); }}
+              />
             )}
             <div className="flex items-center gap-1">
               {([3, 6, 12] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setMonths(m)}
-                  className={switchButtonClass(months === m)}
+                  className={chartButtonClass(months === m)}
                 >
                   {m}m
                 </button>
@@ -295,11 +277,9 @@ export function MrrChart() {
           <>
             <Chart data={series} currency={currency} activeTooltip={tooltip} onHover={setTooltip} />
             <p className="text-xs text-muted-foreground mt-1">
-              {currency === "ALL"
-                ? "Lek figures are estimated from current subscriptions. Plan changes aren't reflected."
-                : series.some((d) => d.isEstimated)
-                  ? "Hollow points and dashed lines are estimated from current subscriptions — plan changes aren't reflected. Solid points are recorded."
-                  : "All figures recorded."}
+              {series.some((d) => d.isEstimated)
+                ? "Hollow points and dashed lines are estimated from current subscriptions — plan changes aren't reflected. Solid points are recorded."
+                : "All figures recorded."}
               {hasLek && " Euros and lek are charted apart. The MRR card's euro total is not charted."}
             </p>
           </>

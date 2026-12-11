@@ -405,8 +405,8 @@ public class GetMrrHistoryHandlerTests
     [Fact]
     public async Task Handle_RecordedEuroHistory_ReadsExactlyAsBefore_WithALekSubscriptionBesideIt()
     {
-        // The ledger rows below have the shape every row in production has: euro amounts, no currency. A lek
-        // subscription, and the zero-amount rows its churn leaves in the ledger, must not move a single euro figure.
+        // A lek subscription, and the zero-amount rows one left in the ledger before MRR2, must not move a single euro
+        // figure, nor make the lek figure count as recorded.
         Studio euroStudio = SeedStudio(trialExpiresAt: MonthStart(6));
         Studio lekStudio = SeedStudio(trialExpiresAt: MonthStart(6));
         Plan plan = new() { Name = "Studio" };
@@ -444,7 +444,7 @@ public class GetMrrHistoryHandlerTests
 
         Subscription lek = AddLekSubscription(lekStudio, plan, BillingInterval.Monthly, 2_000m, MonthStart(2));
         await _db.SaveChangesAsync();
-        // What the writers record for a lek subscription today: a row with 0 before and 0 after.
+        // What the writers recorded for a lek subscription before MRR2: a euro row with 0 before and 0 after.
         _db.SubscriptionRevenueEvents.Add(new SubscriptionRevenueEvent
         {
             SubscriptionId = lek.Id,
@@ -465,6 +465,75 @@ public class GetMrrHistoryHandlerTests
         after.Select(p => p.Mrr).Should().Equal(before.Select(p => p.Mrr));
         after.Select(p => p.IsEstimated).Should().Equal(before.Select(p => p.IsEstimated));
         after.Select(p => p.MrrLek).Should().Equal(0m, 2_000m, 2_000m, 2_000m);
+        after.Should().OnlyContain(p => p.IsLekEstimated);
         before.Should().OnlyContain(p => p.MrrLek == 0m);
+    }
+
+    // ── MRR2 (11 Dec 2026): lek in the ledger ────────────────────────────
+
+    private static SubscriptionRevenueEvent LedgerRow(
+        Subscription s, RevenueEventType type, DateTime at, decimal before, decimal after, string currency, string? previous = null) =>
+        new()
+        {
+            SubscriptionId = s.Id,
+            StudioId = s.StudioId,
+            OccurredAt = at,
+            Type = type,
+            MrrBefore = before,
+            MrrAfter = after,
+            Currency = currency,
+            PreviousCurrency = previous,
+            Source = "seed",
+            StripeEventId = Guid.NewGuid().ToString(),
+        };
+
+    [Fact]
+    public async Task Handle_LekIsReadFromTheLedgerFromItsOwnFirstRow_AndEstimatedBeforeIt()
+    {
+        Plan plan = new() { Name = "Studio" };
+        _db.Plans.Add(plan);
+        Studio studio = SeedStudio(trialExpiresAt: MonthStart(6));
+        await _db.SaveChangesAsync();
+        // Billed 4,000 now; it paid 400 until this month. The reconstruction can't know that, the ledger does.
+        Subscription lek = AddLekSubscription(studio, plan, BillingInterval.Monthly, 4_000m, MonthStart(3));
+        Guid euro = Guid.NewGuid();
+        _db.SubscriptionRevenueEvents.AddRange(
+            new SubscriptionRevenueEvent
+            {
+                SubscriptionId = euro, StudioId = Guid.NewGuid(), OccurredAt = MonthStart(2).AddDays(1),
+                Type = RevenueEventType.New, MrrAfter = 59m, Source = "seed", StripeEventId = "eur-new",
+            },
+            LedgerRow(lek, RevenueEventType.New, MonthStart(1).AddDays(1), 0m, 400m, "all"),
+            LedgerRow(lek, RevenueEventType.Expansion, MonthStart(0), 400m, 4_000m, "all"));
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<MrrDataPointResponse> result = await CreateSut().Handle(new GetMrrHistoryQuery(4), default);
+
+        result.Select(p => p.Mrr).Should().Equal(0m, 59m, 59m, 59m);
+        result.Select(p => p.IsEstimated).Should().Equal(true, false, false, false);
+        result.Select(p => p.MrrLek).Should().Equal(4_000m, 4_000m, 400m, 4_000m);
+        result.Select(p => p.IsLekEstimated).Should().Equal(true, true, false, false);
+    }
+
+    [Fact]
+    public async Task Handle_AStudioThatMovedFromEurosToLek_LeavesTheEuroFigureAndEntersTheLekOne()
+    {
+        Plan plan = new() { Name = "Studio" };
+        _db.Plans.Add(plan);
+        Studio studio = SeedStudio(trialExpiresAt: MonthStart(6));
+        await _db.SaveChangesAsync();
+        Subscription sub = AddLekSubscription(studio, plan, BillingInterval.Monthly, 4_000m, MonthStart(3));
+        _db.SubscriptionRevenueEvents.AddRange(
+            LedgerRow(sub, RevenueEventType.New, MonthStart(2).AddDays(1), 0m, 49m, "eur"),
+            LedgerRow(sub, RevenueEventType.CurrencyChange, MonthStart(1).AddDays(1), 49m, 4_000m, "all", "eur"));
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        List<MrrDataPointResponse> result = await CreateSut().Handle(new GetMrrHistoryQuery(3), default);
+
+        result.Select(p => p.Mrr).Should().Equal(49m, 0m, 0m);
+        result.Skip(1).Select(p => p.MrrLek).Should().Equal(4_000m, 4_000m);
+        result.Skip(1).Should().OnlyContain(p => !p.IsEstimated && !p.IsLekEstimated);
     }
 }
