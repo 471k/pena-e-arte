@@ -751,11 +751,24 @@ describe("BillingPage", () => {
     await screen.findByText("Usage during your trial");
 
     expect(screen.queryByText("Plan usage")).not.toBeInTheDocument();
-    expect(screen.getByText("During your trial you can send up to 120 SMS a month; everything else is unlimited."))
+    // RUN8 Phase 9: 120 for the whole trial, not a month.
+    expect(screen.getByText("During your trial you can send up to 120 SMS; everything else is unlimited."))
       .toBeInTheDocument();
     expect(screen.getByText("31 / 120")).toBeInTheDocument();
+    expect(screen.getByText("SMS")).toBeInTheDocument();
+    expect(screen.queryByText("SMS this month")).not.toBeInTheDocument();
     expect(screen.getByText("2 · Unlimited")).toBeInTheDocument();
     expect(screen.queryByTestId("booking-cap-callout")).not.toBeInTheDocument();
+  });
+
+  it("RUN8 Phase 9: a trial's used-up SMS allowance lasts for the rest of the trial, not until the 1st", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/usage", () =>
+      HttpResponse.json({ ...TRIAL_USAGE, smsPerMonth: { current: 120, max: 120 } })));
+    renderPage();
+
+    expect(await screen.findByText("Allowance used: messages go by email for the rest of your trial. Nothing is blocked."))
+      .toBeInTheDocument();
+    expect(screen.queryByText(/until the 1st of next month/)).not.toBeInTheDocument();
   });
 
   it("during the trial, a used-up SMS allowance says messages go by email", async () => {

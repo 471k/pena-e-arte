@@ -410,7 +410,8 @@ describe("PricingPage: dormant launch offer (LP2 phase 3)", () => {
     const solo = card("Solo");
     const struck = solo.querySelector("s");
     expect(struck).not.toBeNull();
-    expect(struck!.textContent).toMatch(/was\s*ALL\s2,000/);
+    // RUN8 Phase 10: read out as the standard price (never charged), not as a former "was" price.
+    expect(struck!.textContent?.replace(/\u00a0/g, " ")).toBe("Standard price ALL 2,000");
     expect(within(solo).getByText(/ALL\s333/)).toBeInTheDocument();
     expect(within(solo).queryByText(/ALL\s400\b/)).not.toBeInTheDocument(); // 20% of 2,000: never computed
     expect(within(solo).getByRole("link", { name: /choose solo.*-80%/i })).toHaveAttribute("href", "/register");
@@ -422,6 +423,26 @@ describe("PricingPage: dormant launch offer (LP2 phase 3)", () => {
     renderPage();
     expect(screen.getByText("Launch offer: 80% off, last day 31 January 2099")).toBeInTheDocument();
     expect(screen.getByText(/after 31 January 2099/i)).toBeInTheDocument();
+  });
+
+  it("RUN8 Phase 10: under the offer price, until when it runs and the plan's own standard price after that", () => {
+    loaded([FREE, { ...SOLO, offer: offerFor(FUTURE, [{ interval: "Monthly", price: 333 }, { interval: "Yearly", price: 3333 }]) }, STUDIO]);
+    renderPage();
+    expect(within(card("Solo")).getByTestId("offer-standard-price").textContent?.replace(/\u00a0/g, " "))
+      .toBe("Launch offer until 31 January 2099 · standard price ALL 2,000 a month after that");
+    expect(within(card("Studio")).queryByTestId("offer-standard-price")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: /annual/i }));
+    expect(within(card("Solo")).getByTestId("offer-standard-price").textContent?.replace(/\u00a0/g, " "))
+      .toBe("Launch offer until 31 January 2099 · standard price ALL 20,000 a year after that");
+  });
+
+  it("RUN8 Phase 10: once the offer has ended, only the standard price: no struck amount and no offer line", () => {
+    loaded([FREE, { ...SOLO, offer: offerFor(PAST, [{ interval: "Monthly", price: 333 }]) }]);
+    renderPage();
+    expect(within(card("Solo")).queryByTestId("offer-standard-price")).not.toBeInTheDocument();
+    expect(card("Solo").querySelector("s")).toBeNull();
+    expect(within(card("Solo")).getByText(/ALL\s2,000/)).toBeInTheDocument();
   });
 
   it("on Annual, an offer with no yearly price leaves the plain yearly price", () => {

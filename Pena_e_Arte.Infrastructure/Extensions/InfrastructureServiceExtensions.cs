@@ -187,6 +187,7 @@ public static class InfrastructureServiceExtensions
         // The sweep sends the 48-hour trial warning through it (rule 5); Hangfire also runs it as a scheduled job.
         services.AddTransient<TrialExpiryWarningJob>();
         services.AddTransient<PokSubscriptionReconciliationJob>();
+        services.AddTransient<PlatformAlertsJob>();
         services.AddTransient<PokPeriodEndChargeJob>();
         services.AddTransient<LaunchOfferStepUpJob>();
 

@@ -6,7 +6,7 @@ namespace Pena_e_Arte.UnitTests.Helpers;
 public sealed class UnlimitedSmsAllowance : ISmsAllowance
 {
     public Task<bool> CanSendAsync(Guid studioId, CancellationToken ct = default) => Task.FromResult(true);
-    public Task<int> CountSentThisMonthAsync(Guid studioId, CancellationToken ct = default) => Task.FromResult(0);
+    public Task<int> CountSentInPeriodAsync(Guid studioId, CancellationToken ct = default) => Task.FromResult(0);
     public Task InvalidateSmsUsageAsync(Guid studioId, CancellationToken ct = default) => Task.CompletedTask;
     public Task<SmsFallbackResult> FallBackAsync(SmsFallback fallback, CancellationToken ct = default) =>
         throw new InvalidOperationException("An unlimited allowance never falls back.");

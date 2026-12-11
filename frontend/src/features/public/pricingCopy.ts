@@ -223,6 +223,16 @@ export function offerAfterEnd(lastDay: string): string {
   return `After ${lastDay}, the standard price applies. If you subscribed during the offer, you'll hear from us at least one month before your price changes.`;
 }
 // TODO(marketing): placeholder (visually hidden context for a struck price)
-export const PRICE_WAS: string = "was";
+// RUN8 Phase 10 (Legal & Finance §7 §8, L14 Q2): the standard price has never been charged, so the struck amount is
+// read out as the standard price, never as a former ("was") price.
+// TODO(marketing): Phi asked marketing to check this wording (10 Dec).
+export const PRICE_WAS: string = "Standard price";
+
+// RUN8 Phase 10: under each plan's price while the launch offer runs. `lastDay` is offerLastDay() ("7 January 2027",
+// the server's LaunchOffer:EndsAtUtc); `standardPrice` is the plan's own catalogue price, formatted.
+// TODO(marketing): Phi asked marketing to check this wording (10 Dec).
+export function offerStandardPriceLine(lastDay: string, standardPrice: string, yearly: boolean): string {
+  return `Launch offer until ${lastDay} · standard price ${standardPrice} ${yearly ? "a year" : "a month"} after that`;
+}
 // TODO(marketing): placeholder
 export const PRICE_NOW: string = "now";
