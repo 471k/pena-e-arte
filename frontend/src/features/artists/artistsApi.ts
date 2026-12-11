@@ -200,6 +200,19 @@ export const artistsApi = createApi({
     getInstagramStatus: builder.query<InstagramConnectionStatus, string>({
       query: (artistId) => `artists/${artistId}/instagram/status`,
       providesTags: (_result, _err, artistId) => [{ type: "Artist", id: `${artistId}-instagram` }],
+      // The import after connecting (RUN9) writes the posts and lastSyncedAt in one save. When a
+      // poll sees lastSyncedAt arrive, fetch the posts once more so the grid shows them at once.
+      async onQueryStarted(artistId, { dispatch, queryFulfilled, getCacheEntry }) {
+        const before = getCacheEntry().data;
+        try {
+          const { data } = await queryFulfilled;
+          if (before?.isConnected && before.lastSyncedAt === null && data.lastSyncedAt !== null) {
+            dispatch(artistsApi.util.invalidateTags([{ type: "Artist", id: `${artistId}-instagram-posts` }]));
+          }
+        } catch {
+          // A failed poll changes nothing; the next poll tries again.
+        }
+      },
     }),
     getInstagramPosts: builder.query<InstagramPostItem[], { artistId: string; page?: number }>({
       query: ({ artistId, page = 1 }) => `artists/${artistId}/instagram/posts?page=${page}`,
