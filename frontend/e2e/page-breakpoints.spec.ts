@@ -105,10 +105,17 @@ test("Admin dashboard: the MRR card's currency note shows whole at phone and des
         ]
       : [])));
 
+    // One page load per state, then resize (narrow to wide). A load per width was nine in one test, and from about the
+    // seventh Chromium drops some of the dev server's module requests (net::ERR_ABORTED, roughly 640 routed requests
+    // a load), which leaves a blank page: the failure then blames the note. Measured 11 Dec 2026 on main.
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto("/platform");
+
     for (const width of [320, 390, 1280]) {
       const where = `${state.name} at ${width}`;
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/platform");
+      // Two frames: the charts take their new size from a ResizeObserver, after the resize itself.
+      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
       const note = page.getByText(state.note);
       await expect(note, `note, ${where}`).toBeVisible();
