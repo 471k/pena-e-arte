@@ -564,7 +564,7 @@ public class LaunchOfferStepUpTests
             PokBillingEmails.ScheduledChargeSubject("Solo (monthly)", LaterRenewal,
                 new PokChargeNotice(PokPeriodEndChargeKind.StepUp, 22m, "EUR", false)),
             Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await NoEmailWithSubject(PokBillingEmails.CancellationScheduledSubject("Solo", LaterRenewal));
+        await NoEmailWithSubject(PokBillingEmails.CancellationScheduledSubject("Solo", LaterRenewal, _bed.Studio.Timezone));
 
         // The next run finishes the step-up without asking POK again.
         await RunAsync();

@@ -27,6 +27,10 @@ public sealed record PokBilledSubscription(Subscription Subscription, bool Bille
         $"A card plan that's set to end can't be restarted before it ends. After {PokBillingEmails.FormatDate(endsOn)}, " +
         "choose a plan again on Billing.";
 
+    /// <summary>RUN8 YRCX1: the plan was already ended (by POK's own event) while the owner was cancelling it.</summary>
+    public const string AlreadyEnded =
+        "This plan has already ended, so nothing was changed. Refresh the Billing page to see your plan.";
+
     public static string AlreadyEnding(DateTime endsOn) =>
         $"This plan is already set to end on {PokBillingEmails.FormatDate(endsOn)}.";
 
