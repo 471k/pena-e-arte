@@ -53,6 +53,30 @@ public static class PokBillingEmails
         "data stays, and you can choose a plan again on Billing from that date.",
         BillingUrl, "Open Billing");
 
+    /// <summary>Phi, 11 Dec 2026: the owner's confirmation of one card payment, first or renewal. POK's own receipt to a
+    /// subscriber has never arrived (staging 3 Dec, production 11 Dec), so without this the owner hears nothing.</summary>
+    /// <param name="amount">Already formatted with its currency (<see cref="MoneyText.Format"/>).</param>
+    /// <param name="plan">"Solo (monthly)" (<see cref="PlanLabel"/>); null when POK's plan is not one of ours.</param>
+    public static string PaymentReceivedSubject(string amount, string? plan) =>
+        $"Payment received: {amount} for TattooOS{(plan is null ? "" : $" {plan}")}";
+
+    /// <param name="paidOn">The day of the charge, a date in the studio's time zone (<see cref="FormatDateIn"/>).</param>
+    /// <param name="renewsOn">The day of the next charge, when the plan renews; null when it doesn't or isn't known.</param>
+    /// <param name="endsOn">The day a plan set to end stops; null when it isn't.</param>
+    // TODO(legal): the "not a tax invoice" wording mirrors the PDF payment receipt's; Legal confirms it with L20.
+    public static string PaymentReceivedBody(
+        string studioName, string amount, string? plan, string paidOn, string? renewsOn, string? endsOn) => Wrap(
+        "Payment received",
+        studioName,
+        $"Thank you. On {Encode(paidOn)} we received your card payment of {Encode(amount)} for " +
+        (plan is null ? "your TattooOS plan. " : $"TattooOS {Encode(plan)}. ") +
+        (endsOn is not null ? $"Your plan ends on {Encode(endsOn)} and won't renew. "
+            : renewsOn is not null ? $"Your plan renews on {Encode(renewsOn)}, and the same card is charged then. You can " +
+              "change or cancel your plan on the Billing page. "
+            : string.Empty) +
+        "This email confirms your payment. It isn't a tax invoice.",
+        BillingUrl, "Open Billing");
+
     /// <summary>W1 S4b (Terms §8(f)-(g)): the refund TattooOS owes after a card plan was cancelled, repeated in this email.
     /// No bank details are asked for here or stored in the app: support contacts the owner (§0.3 item 1).</summary>
     public static string RefundOwedSubject(string amount) => $"Your refund of {amount}";

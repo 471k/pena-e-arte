@@ -250,6 +250,20 @@ public class PokPlanChangeTests
     }
 
     [Fact]
+    public async Task An_upgrades_payment_is_confirmed_by_email_with_the_new_plan()
+    {
+        await StartUpgradeAsync();
+        _bed.PokSays(NewSub("active"));
+
+        await _bed.RunAsync(_bed.StoreEvent(ProcessPokSubscriptionEventHandler.ChargedEvent,
+            rawBody: PokLifecycleTestBed.ChargedBody("chg-upgrade-1", 49m), pokPlanId: "pokplan-studio-eur-m", pokSubscriptionId: NewPokId));
+
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
+            "Payment received: 49.00 EUR for TattooOS Studio (monthly)",
+            Arg.Is<string>(b => b.Contains("Your plan renews on 3 January 2027")), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Paying_the_new_plan_switches_the_studio_records_the_refund_owed_and_cancels_the_old_subscription()
     {
         await StartUpgradeAsync();
