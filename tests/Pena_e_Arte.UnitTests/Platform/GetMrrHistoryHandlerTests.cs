@@ -500,8 +500,13 @@ public class GetMrrHistoryHandlerTests
         _db.SubscriptionRevenueEvents.AddRange(
             new SubscriptionRevenueEvent
             {
-                SubscriptionId = euro, StudioId = Guid.NewGuid(), OccurredAt = MonthStart(2).AddDays(1),
-                Type = RevenueEventType.New, MrrAfter = 59m, Source = "seed", StripeEventId = "eur-new",
+                SubscriptionId = euro,
+                StudioId = Guid.NewGuid(),
+                OccurredAt = MonthStart(2).AddDays(1),
+                Type = RevenueEventType.New,
+                MrrAfter = 59m,
+                Source = "seed",
+                StripeEventId = "eur-new",
             },
             LedgerRow(lek, RevenueEventType.New, MonthStart(1).AddDays(1), 0m, 400m, "all"),
             LedgerRow(lek, RevenueEventType.Expansion, MonthStart(0), 400m, 4_000m, "all"));
