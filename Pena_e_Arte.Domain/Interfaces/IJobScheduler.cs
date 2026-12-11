@@ -26,6 +26,12 @@ public interface IJobScheduler
     void EnqueueNewMessageEmail(Guid chatMessageId);
     void EnqueueCampaignSend(Guid campaignId);
 
+    /// <summary>
+    /// Imports one artist's Instagram posts in the background right after they connect,
+    /// instead of waiting for the nightly sync (RUN9 IG-NOW).
+    /// </summary>
+    void EnqueueInstagramSync(Guid artistId);
+
     void EnqueueWebhookDelivery(Guid studioId, string eventType, Guid resourceId);
 
     /// <summary>E9 gap 1: a client or guest upload URL was issued over the studio's storage limit. The job emails the

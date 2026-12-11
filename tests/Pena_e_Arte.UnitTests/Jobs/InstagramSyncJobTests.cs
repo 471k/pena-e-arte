@@ -195,4 +195,176 @@ public class InstagramSyncJobTests
         _db.InstagramPosts.Should().BeEmpty();
         _db.InstagramConnections.Single(c => c.ArtistId == _artistId).LastSyncedAt.Should().BeNull();
     }
+
+    // ── RUN9 IG-URL: every sync refreshes the expiring links and removes deleted posts ──
+
+    private async Task SeedPost(string mediaId, bool isVisible = true, Guid? artistId = null)
+    {
+        _db.InstagramPosts.Add(new InstagramPost
+        {
+            StudioId = _studioId,
+            ArtistId = artistId ?? _artistId,
+            InstagramMediaId = mediaId,
+            MediaUrl = $"https://img/{mediaId}-old.jpg?oe=OLD",
+            ThumbnailUrl = null,
+            Caption = "old caption",
+            MediaType = "IMAGE",
+            PostedAt = new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc),
+            IsVisible = isVisible,
+        });
+        await _db.SaveChangesAsync();
+    }
+
+    private void MediaReturns(params InstagramMediaItem[] items)
+    {
+        _encryptor.Decrypt("encrypted-token").Returns("plain-token");
+        _instagram.GetMediaAsync("plain-token", Arg.Any<CancellationToken>()).Returns(items.ToList());
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_KnownPost_GetsTheNewLinkAndDetails()
+    {
+        await SeedConnection();
+        await SeedPost("media-1");
+        DateTime postedAt = new(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc);
+        MediaReturns(new InstagramMediaItem(
+            "media-1", "CAROUSEL_ALBUM", "https://img/media-1-new.jpg?oe=NEW", "https://img/thumb.jpg", "new caption", postedAt));
+
+        await CreateSut().ExecuteAsync();
+
+        InstagramPost post = _db.InstagramPosts.Single();
+        post.MediaUrl.Should().Be("https://img/media-1-new.jpg?oe=NEW");
+        post.ThumbnailUrl.Should().Be("https://img/thumb.jpg");
+        post.Caption.Should().Be("new caption");
+        post.MediaType.Should().Be("CAROUSEL_ALBUM");
+        post.PostedAt.Should().Be(postedAt);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_HiddenPost_StaysHiddenAfterTheRefresh()
+    {
+        await SeedConnection();
+        await SeedPost("media-hidden", isVisible: false);
+        MediaReturns(new InstagramMediaItem("media-hidden", "IMAGE", "https://img/new.jpg", null, null, DateTime.UtcNow));
+
+        await CreateSut().ExecuteAsync();
+
+        InstagramPost post = _db.InstagramPosts.Single();
+        post.MediaUrl.Should().Be("https://img/new.jpg");
+        post.IsVisible.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PostMissingFromTheFetch_IsRemoved_AndNewOnesAreAdded()
+    {
+        await SeedConnection();
+        await SeedPost("media-kept");
+        await SeedPost("media-deleted-on-instagram");
+        MediaReturns(
+            new InstagramMediaItem("media-kept", "IMAGE", "https://img/kept.jpg", null, null, DateTime.UtcNow),
+            new InstagramMediaItem("media-new", "IMAGE", "https://img/new.jpg", null, null, DateTime.UtcNow));
+
+        await CreateSut().ExecuteAsync();
+
+        _db.InstagramPosts.Select(p => p.InstagramMediaId).Should()
+            .BeEquivalentTo(["media-kept", "media-new"]);
+        _db.InstagramPosts.Single(p => p.InstagramMediaId == "media-new").IsVisible.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_EmptyCompleteFetch_RemovesEveryPost()
+    {
+        // A successful fetch with nothing in it means the artist has no photo posts left.
+        await SeedConnection();
+        await SeedPost("media-1");
+        MediaReturns();
+
+        await CreateSut().ExecuteAsync();
+
+        _db.InstagramPosts.Should().BeEmpty();
+        _db.InstagramConnections.Single().LastSyncedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_FetchThrows_NothingIsRemovedOrChanged()
+    {
+        await SeedConnection();
+        await SeedPost("media-1");
+        _encryptor.Decrypt("encrypted-token").Returns("plain-token");
+        _instagram.GetMediaAsync("plain-token", Arg.Any<CancellationToken>())
+            .Returns<List<InstagramMediaItem>>(_ => throw new HttpRequestException("page 2 failed"));
+
+        await CreateSut().ExecuteAsync();
+
+        InstagramPost post = _db.InstagramPosts.Single();
+        post.MediaUrl.Should().Be("https://img/media-1-old.jpg?oe=OLD");
+        _db.InstagramConnections.Single().LastSyncedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_OnlyTouchesThatArtistsPosts()
+    {
+        await SeedConnection();
+        Guid otherArtist = Guid.NewGuid();
+        await SeedPost("media-other-artist", artistId: otherArtist);
+        MediaReturns(new InstagramMediaItem("media-1", "IMAGE", "https://img/1.jpg", null, null, DateTime.UtcNow));
+
+        await CreateSut().ExecuteAsync();
+
+        _db.InstagramPosts.Should().Contain(p => p.InstagramMediaId == "media-other-artist");
+        _db.InstagramPosts.Should().Contain(p => p.InstagramMediaId == "media-1");
+    }
+
+    // ── RUN9 IG-NOW: the import enqueued when an artist connects ──
+
+    [Fact]
+    public async Task SyncArtistAsync_ActiveConnection_ImportsThatArtistsPosts()
+    {
+        await SeedConnection();
+        MediaReturns(new InstagramMediaItem("media-1", "IMAGE", "https://img/1.jpg", null, null, DateTime.UtcNow));
+
+        await CreateSut().SyncArtistAsync(_artistId);
+
+        _db.InstagramPosts.Should().ContainSingle(p => p.InstagramMediaId == "media-1" && p.ArtistId == _artistId);
+        _db.InstagramConnections.Single().LastSyncedAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task SyncArtistAsync_NoConnection_LogsAndReturnsWithoutCallingInstagram()
+    {
+        await SeedStudio(_studioId);
+
+        await CreateSut().SyncArtistAsync(_artistId);
+
+        await _instagram.DidNotReceive().GetMediaAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _logger.Received().Log(
+            LogLevel.Information, Arg.Any<EventId>(), Arg.Any<object>(), Arg.Any<Exception?>(),
+            Arg.Any<Func<object, Exception?, string>>());
+    }
+
+    [Fact]
+    public async Task SyncArtistAsync_InactiveConnection_DoesNothing()
+    {
+        await SeedConnection(isActive: false);
+
+        await CreateSut().SyncArtistAsync(_artistId);
+
+        await _instagram.DidNotReceive().GetMediaAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncArtistAsync_FetchThrows_IsCaughtAndLoggedLikeTheNightlyRun()
+    {
+        await SeedConnection();
+        _encryptor.Decrypt("encrypted-token").Returns("plain-token");
+        _instagram.GetMediaAsync("plain-token", Arg.Any<CancellationToken>())
+            .Returns<List<InstagramMediaItem>>(_ => throw new HttpRequestException("down"));
+
+        Func<Task> act = () => CreateSut().SyncArtistAsync(_artistId);
+
+        await act.Should().NotThrowAsync();
+        _logger.Received().Log(
+            LogLevel.Error, Arg.Any<EventId>(), Arg.Any<object>(), Arg.Any<Exception?>(),
+            Arg.Any<Func<object, Exception?, string>>());
+    }
 }

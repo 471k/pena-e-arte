@@ -17,9 +17,10 @@ public class ExchangeInstagramCodeCommandTests
     private readonly ITokenEncryptor _encryptor = Substitute.For<ITokenEncryptor>();
     private readonly ILogger<ExchangeInstagramCodeHandler> _logger =
         Substitute.For<ILogger<ExchangeInstagramCodeHandler>>();
+    private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    private ExchangeInstagramCodeHandler CreateSut() => new(_db, _instagram, _encryptor, _logger);
+    private ExchangeInstagramCodeHandler CreateSut() => new(_db, _instagram, _encryptor, _jobs, _logger);
 
     private async Task<Guid> SeedArtist()
     {
@@ -139,5 +140,33 @@ public class ExchangeInstagramCodeCommandTests
             new ExchangeInstagramCodeCommand(Guid.NewGuid(), "auth-code"), default);
 
         await act.Should().ThrowAsync<NotFoundException>();
+        _jobs.DidNotReceiveWithAnyArgs().EnqueueInstagramSync(default);
+    }
+
+    // RUN9 IG-NOW: the import starts right after connecting, as a background job.
+    [Fact]
+    public async Task Handle_SuccessfulExchange_EnqueuesExactlyOneImportForThatArtist()
+    {
+        Guid artistId = await SeedArtist();
+        MockExchange();
+
+        await CreateSut().Handle(new ExchangeInstagramCodeCommand(artistId, "auth-code"), default);
+
+        _jobs.Received(1).EnqueueInstagramSync(artistId);
+        _jobs.ReceivedWithAnyArgs(1).EnqueueInstagramSync(default);
+    }
+
+    [Fact]
+    public async Task Handle_ExchangeThrows_EnqueuesNoImport()
+    {
+        Guid artistId = await SeedArtist();
+        _instagram.ExchangeCodeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns<InstagramTokenResponse>(_ => throw new HttpRequestException("bad code"));
+
+        Func<Task> act = () => CreateSut().Handle(new ExchangeInstagramCodeCommand(artistId, "auth-code"), default);
+
+        await act.Should().ThrowAsync<HttpRequestException>();
+        _jobs.DidNotReceiveWithAnyArgs().EnqueueInstagramSync(default);
+        _db.InstagramConnections.Should().BeEmpty();
     }
 }
