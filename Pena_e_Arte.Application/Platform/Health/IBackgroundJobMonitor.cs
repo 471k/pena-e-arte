@@ -13,7 +13,9 @@ public record RecurringJobInfo(
     DateTime? CreatedAtUtc);
 
 /// <param name="FailedSince">Jobs that failed at or after the asked time, counted over at most
-/// <see cref="IBackgroundJobMonitor.MaxFailuresRead"/> failed jobs (<paramref name="FailedSinceCapped"/> then true).</param>
+/// <see cref="IBackgroundJobMonitor.MaxFailuresRead"/> failed jobs.</param>
+/// <param name="FailedSinceCapped">True when that read was full and its oldest failure is still inside the window, so
+/// <paramref name="FailedSince"/> is a lower bound ("500+"), not an exact count.</param>
 /// <param name="Servers">Job servers with a recent heartbeat. 0 = nothing runs background jobs.</param>
 public record BackgroundJobSnapshot(
     int FailedSince,

@@ -62,7 +62,7 @@ public static class PlatformHealthRules
                 continue;
             }
             figures.Add(Text(label, check.Status));
-            if (check.Status != "Healthy") problems.Add(CoreProblem(name, check));
+            if (check.Status != "Healthy") problems.Add($"{label}: {check.Status}. {CoreProblem(name, check)}");
         }
 
         if (problems.Count > 0) return Section("core", "Core", Fail, string.Join(" ", problems), figures);
@@ -81,10 +81,13 @@ public static class PlatformHealthRules
         _ => name,
     };
 
+    /// <summary>What a check that isn't Healthy means. The tile names the check and its status first (RUN8 Phase 12:
+    /// "Degraded" alone could be Vault or Redis), e.g. "Vault: Degraded. Vault is sealed: ...". Only the checks' own
+    /// names, statuses and Vault's fixed description ("Vault is sealed"): never a secret or a connection string.</summary>
     private static string CoreProblem(string name, CoreCheckResult check) => name switch
     {
-        "database" => "The database doesn't answer: almost nothing works.",
-        "redis" => "Redis doesn't answer: sign-ins, bookings and rate limits are affected.",
+        "database" => "The database doesn't answer properly: almost nothing works.",
+        "redis" => "Sign-ins, bookings and rate limits are affected.",
         "vault" => $"{check.Description ?? "Vault is not healthy"}: every POK card payment fails until it is fixed.",
         _ => $"{name} is {check.Status}.",
     };
@@ -96,7 +99,10 @@ public static class PlatformHealthRules
         int late = recurring.Count(r => r.State == Warn);
         List<HealthFigureResponse> figures =
         [
-            Count(snapshot.FailedSinceCapped ? $"Failed (24 h, first {IBackgroundJobMonitor.MaxFailuresRead} read)" : "Failed (24 h)", snapshot.FailedSince),
+            // RUN8 Phase 12: a capped read is a lower bound, so it says "500+", never a number that looks exact.
+            snapshot.FailedSinceCapped
+                ? Text("Failed (24 h)", $"{snapshot.FailedSince}+")
+                : Count("Failed (24 h)", snapshot.FailedSince),
             Count("Processing", snapshot.Processing),
             Count("Enqueued", snapshot.Enqueued),
             Count("Scheduled", snapshot.Scheduled),
@@ -110,7 +116,8 @@ public static class PlatformHealthRules
             return Section("jobs", "Background jobs", Fail, $"{late} recurring jobs are late or failed: the job server may be stuck.", figures);
 
         List<string> problems = [];
-        if (snapshot.FailedSince > 0) problems.Add($"{Plural(snapshot.FailedSince, "job")} failed in the last 24 hours.");
+        if (snapshot.FailedSinceCapped) problems.Add($"At least {snapshot.FailedSince} jobs failed in the last 24 hours.");
+        else if (snapshot.FailedSince > 0) problems.Add($"{Plural(snapshot.FailedSince, "job")} failed in the last 24 hours.");
         if (late > 0) problems.Add($"{Plural(late, "recurring job")} {(late == 1 ? "is" : "are")} late or failed.");
         return problems.Count > 0
             ? Section("jobs", "Background jobs", Warn, string.Join(" ", problems), figures)

@@ -635,6 +635,9 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
       <SlotAvailabilityIndicator
         checking={debouncedCheck !== null && checkingSlot}
         status={debouncedCheck !== null ? slotStatus : undefined}
+        limitNote={latestStart && pickedIso && isAfterLatestStart(new Date(pickedIso), latestStart)
+          ? slotLimitNote(latestStart, "booking", zone)
+          : null}
       />
 
       </BookingSection>

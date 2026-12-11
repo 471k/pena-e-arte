@@ -39,7 +39,7 @@ public class HangfireJobMonitor(JobStorage storage) : IBackgroundJobMonitor
 
         return new BackgroundJobSnapshot(
             failedSince,
-            failed.Count >= IBackgroundJobMonitor.MaxFailuresRead,
+            CountIsCapped(failed.Count, failures.LastOrDefault()?.FailedAtUtc, failedSinceUtc),
             ToInt(stats.Processing),
             ToInt(stats.Enqueued),
             ToInt(stats.Scheduled),
@@ -49,6 +49,15 @@ public class HangfireJobMonitor(JobStorage storage) : IBackgroundJobMonitor
     }
 
     /// <summary>"SendCampaignJob.RunAsync"; the job's type and method only, never its arguments.</summary>
+    /// <summary>
+    /// RUN8 Phase 12: the 24-hour count is only a lower bound when the read was full (<see
+    /// cref="IBackgroundJobMonitor.MaxFailuresRead"/> failures) and even the oldest one read is still inside the window:
+    /// older failures past the read may be inside it too. When the oldest read is older than the window, every failure
+    /// inside it was read and the count is exact.
+    /// </summary>
+    internal static bool CountIsCapped(int read, DateTime? oldestReadUtc, DateTime failedSinceUtc) =>
+        read >= IBackgroundJobMonitor.MaxFailuresRead && (oldestReadUtc is null || oldestReadUtc.Value >= failedSinceUtc);
+
     internal static string JobType(FailedJobDto? dto)
     {
         if (dto?.Job is null) return dto?.LoadException is null ? "Unknown job" : "Unknown job (type not found)";
