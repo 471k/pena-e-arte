@@ -53,6 +53,11 @@ public static class PokBillingEmails
         "data stays, and you can choose a plan again on Billing from that date.",
         BillingUrl, "Open Billing");
 
+    /// <summary>What a card payment for TattooOS is called on the payer's bank statement: the seller's registered name at
+    /// POK, with no mention of TattooOS (read off the statement of the real payment of 11 Dec 2026). Change it if the POK
+    /// business that bills subscriptions ever changes.</summary>
+    public const string BankStatementName = "ALI KREKU TIRANA ALB";
+
     /// <summary>Phi, 11 Dec 2026: the owner's confirmation of one card payment, first or renewal. POK's own receipt to a
     /// subscriber has never arrived (staging 3 Dec, production 11 Dec), so without this the owner hears nothing.</summary>
     /// <param name="amount">Already formatted with its currency (<see cref="MoneyText.Format"/>).</param>
@@ -74,6 +79,7 @@ public static class PokBillingEmails
             : renewsOn is not null ? $"Your plan renews on {Encode(renewsOn)}, and the same card is charged then. You can " +
               "change or cancel your plan on the Billing page. "
             : string.Empty) +
+        $"TattooOS payments are made to Ali Kreku, so on your bank statement this payment appears as {BankStatementName}. " +
         "This email confirms your payment. It isn't a tax invoice.",
         BillingUrl, "Open Billing");
 

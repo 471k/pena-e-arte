@@ -45,6 +45,7 @@ public class PokPaymentReceivedEmailTests
         subject.Should().Be("Payment received: 400.00 ALL for TattooOS Solo (monthly)");
         body.Should().Contain("On 3 December 2026 we received your card payment of 400.00 ALL for TattooOS Solo (monthly).")
             .And.Contain("Your plan renews on 11 January 2027, and the same card is charged then.")
+            .And.Contain("TattooOS payments are made to Ali Kreku, so on your bank statement this payment appears as ALI KREKU TIRANA ALB.")
             .And.Contain("It isn't a tax invoice.")
             .And.NotContain("won't renew");
         NotificationLog log = await _bed.Db.NotificationLogs.SingleAsync();

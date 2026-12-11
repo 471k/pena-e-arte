@@ -1926,7 +1926,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Cancel plan\" in the message to confirm, or \"Keep my plan\" (\"Don't cancel\" for a plan paid by card through POK) to back out.",
     ],
     tips: [
-      "Paying by card through POK? After each payment, your first one and every renewal, we email your studio's owner address: the amount, the plan and the next payment date. It confirms the payment; it isn't a tax invoice. No email? Check your spam folder.",
+      "Paying by card through POK? After each payment, your first one and every renewal, we email your studio's owner address: the amount, the plan and the next payment date. It confirms the payment; it isn't a tax invoice. On your bank statement the payment appears as ALI KREKU TIRANA ALB: that's TattooOS. No email? Check your spam folder.",
       "Before you cancel, you can download your clients, appointments and payments as CSV files. \"Take your data with you\" says where each export is and what it leaves out.",
       "\"Cancel plan\" in the message only becomes available once that's been worked out. If it can't be (for example you're offline), the message says so and offers \"Try again\"; your plan stays as it is.",
       "What you confirm is exactly what happens. If the amount changes while the message is open (for example a new month of your yearly plan starts), nothing is cancelled: the message shows the new amount and you confirm again if you still want to.",
@@ -2023,7 +2023,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "After paying, the page you come back to may say \"We couldn't find that payment\". That happens when the link belongs to another studio's account or an old checkout: open Billing to see your own plan.",
       "Opened an old payment link again, for a plan you already pay by card? The page says \"Your plan is already set up\": open Billing to see where your plan stands.",
       "Paying cash for a period that hasn't ended yet? You can switch to card payment from the day it ends.",
-      "After each card payment, your first one and every renewal, we email your studio's owner address: the amount, the plan and the next payment date. It confirms the payment; it isn't a tax invoice.",
+      "After each card payment, your first one and every renewal, we email your studio's owner address: the amount, the plan and the next payment date. It confirms the payment; it isn't a tax invoice. On your bank statement the payment appears as ALI KREKU TIRANA ALB: that's TattooOS.",
       "Manage your card subscription on Billing. POK may also email you a link to its own page for it: cancelling there ends your plan at the end of the period you've paid for; then your studio moves to the Free plan.",
       "When your trial ends without a paid plan, your studio moves to the Free plan straight away and nothing is charged. You can choose a paid plan at any time.",
       "If the page says \"Paid plans can't be bought in this environment.\", you're on a test copy of TattooOS: the paid plans are listed but can't be selected. The Free plan can still be activated.",
