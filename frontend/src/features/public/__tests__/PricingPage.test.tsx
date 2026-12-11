@@ -514,7 +514,7 @@ describe("PricingPage: launch-offer countdown (LP2 phase 5)", () => {
     renderPage();
     expect(
       screen.getByText(
-        "After 15 January 2027, the standard price applies. If you subscribed during the offer, you'll hear from us at least one month before your price changes.",
+        "After 15 January 2027, the standard price applies. If you subscribed during the offer, you'll hear from us at least 30 days before your price changes.",
       ),
     ).toBeInTheDocument();
   });

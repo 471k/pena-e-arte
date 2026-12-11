@@ -4,6 +4,7 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
 import { toast } from "sonner";
 import {
+  artistsApi,
   useGetInstagramStatusQuery,
   useGetInstagramPostsQuery,
   useLazyGetInstagramConnectUrlQuery,
@@ -14,6 +15,10 @@ import { useGetSocialLinksQuery } from "@/features/social/socialApi";
 import { ConnectionRow, type ConnectionRowAction } from "@/features/social/components/ConnectionRow";
 import { ConfirmDisconnectDialog } from "@/features/social/components/ConfirmDisconnectDialog";
 import { SOCIAL_LINK_ICON } from "@/shared/utils/socialPlatforms";
+
+/** How often the tab checks for the first import after connecting, and when it stops waiting (RUN9). */
+const IMPORT_POLL_MS = 3_000;
+const IMPORT_GIVE_UP_MS = 60_000;
 
 function formatSyncedAt(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", {
@@ -32,6 +37,9 @@ interface InstagramTabProps {
   isSelf?: boolean;
   /** Used in third-person copy when an owner views someone else's profile. */
   firstName?: string;
+  /** Overridable for tests only. */
+  importPollMs?: number;
+  importGiveUpMs?: number;
 }
 
 /**
@@ -41,8 +49,19 @@ interface InstagramTabProps {
  */
 export function InstagramTab({
   artistId, canConnect, canManagePosts, isSelf = false, firstName = "the artist",
+  importPollMs = IMPORT_POLL_MS, importGiveUpMs = IMPORT_GIVE_UP_MS,
 }: InstagramTabProps) {
-  const { data: status, isLoading: statusLoading } = useGetInstagramStatusQuery(artistId);
+  // Connected but never synced = the import enqueued on connect hasn't finished yet. Poll until
+  // lastSyncedAt arrives or a minute has passed. Captured once at mount and compared with each
+  // response's timestamp, so no clock is read while rendering (same pattern as PokReturnPage).
+  const [startedAt] = useState(() => Date.now());
+  const last = artistsApi.endpoints.getInstagramStatus.useQueryState(artistId);
+  const awaitingImport = last.data?.isConnected === true && last.data.lastSyncedAt === null;
+  const importTimedOut =
+    last.fulfilledTimeStamp !== undefined && last.fulfilledTimeStamp - startedAt >= importGiveUpMs;
+  const pollingInterval = awaitingImport && !importTimedOut ? importPollMs : 0;
+
+  const { data: status, isLoading: statusLoading } = useGetInstagramStatusQuery(artistId, { pollingInterval });
 
   const { data: socialLinks = [] } = useGetSocialLinksQuery(
     { subjectType: "Artist", subjectId: artistId },
@@ -52,7 +71,14 @@ export function InstagramTab({
     socialLinks.find((l) => l.platform === "Instagram")?.isVerified ?? false;
 
   const { data: posts = [], isLoading: postsLoading } =
-    useGetInstagramPostsQuery({ artistId }, { skip: !status?.isConnected });
+    useGetInstagramPostsQuery({ artistId }, { skip: !status?.isConnected, pollingInterval });
+
+  // Instagram's image links are signed and expire; a tile whose image fails to load is hidden
+  // rather than shown broken. Keyed by post AND link, so a refreshed link gets a fresh try.
+  const [failedImages, setFailedImages] = useState<ReadonlySet<string>>(() => new Set());
+  const imageKey = (post: { id: string; mediaUrl: string | null; thumbnailUrl: string | null }) =>
+    `${post.id}|${post.mediaUrl ?? post.thumbnailUrl ?? ""}`;
+  const shownPosts = posts.filter((post) => !failedImages.has(imageKey(post)));
 
   const [fetchConnectUrl] = useLazyGetInstagramConnectUrlQuery();
   const [toggleVisibility] = useToggleInstagramPostVisibilityMutation();
@@ -144,15 +170,20 @@ export function InstagramTab({
           )}
 
           {!postsLoading && posts.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-8">
-              No posts synced yet. The nightly job will run automatically.
+            <p className="text-sm text-muted-foreground text-center py-8" aria-live="polite">
+              {!awaitingImport
+                ? "No photo posts found on this Instagram account. Videos and Reels aren't shown."
+                : importTimedOut
+                  ? "Your posts haven't arrived yet. They'll appear after the next nightly import."
+                  : "Importing your Instagram posts… this usually takes under a minute."}
             </p>
           )}
 
-          {!postsLoading && posts.length > 0 && (
+          {!postsLoading && shownPosts.length > 0 && (
             <div className="grid grid-cols-3 gap-2">
-              {posts.map((post) => {
+              {shownPosts.map((post) => {
                 const imgSrc = post.mediaUrl ?? post.thumbnailUrl ?? "";
+                const key = imageKey(post);
                 return (
                   <div key={post.id} className="relative group">
                     <img
@@ -163,6 +194,7 @@ export function InstagramTab({
                         !post.isVisible && "opacity-40",
                       )}
                       loading="lazy"
+                      onError={() => setFailedImages((prev) => new Set(prev).add(key))}
                     />
                     {canManagePosts && (
                       <button

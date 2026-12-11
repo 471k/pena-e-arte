@@ -236,7 +236,7 @@ public class InstagramMetaCallbackEndpointTests(DatabaseFixture fixture)
         (await response.Content.ReadAsStringAsync()).Should().Contain("confirmation_code");
     }
 
-    private async Task<IHost> BuildHost()
+    private async Task<IHost> BuildHost(Action<IServiceCollection>? extraServices = null)
     {
         IAppSettings appSettings = Substitute.For<IAppSettings>();
         appSettings.BaseUrl.Returns(BaseUrl);
@@ -283,6 +283,8 @@ public class InstagramMetaCallbackEndpointTests(DatabaseFixture fixture)
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(PlanLimitBehavior<,>));
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
+                    // Registered last, so a test's own fakes win over the defaults above.
+                    extraServices?.Invoke(services);
                 });
                 webBuilder.Configure(app =>
                 {
@@ -296,5 +298,104 @@ public class InstagramMetaCallbackEndpointTests(DatabaseFixture fixture)
             });
 
         return await builder.StartAsync();
+    }
+
+    // RUN9 IG-NOW: the connect callback's success path, end to end (real route, real MediatR pipeline,
+    // real database), leaves exactly one import job for the artist. The scheduler is a fake: what is
+    // proven here is that the handler asks for the import, not Hangfire itself.
+    [Fact]
+    public async Task ConnectCallback_Success_SavesTheConnectionAndEnqueuesOneImport()
+    {
+        Guid studioId = Guid.NewGuid();
+        Guid artistId = Guid.NewGuid();
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            seed.Artists.Add(new Artist
+            {
+                Id = artistId,
+                StudioId = studioId,
+                FirstName = "Meta",
+                LastName = "Connect",
+                Email = $"{Guid.NewGuid():N}@meta.test",
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        IInstagramStateSigner signer = Substitute.For<IInstagramStateSigner>();
+        signer.TryValidate("signed-state", out Arg.Any<Guid>()).Returns(call =>
+        {
+            call[1] = artistId;
+            return true;
+        });
+        string igUser = $"ig-{Guid.NewGuid():N}";
+        IInstagramService instagram = Substitute.For<IInstagramService>();
+        instagram.ExchangeCodeAsync("the-code", Arg.Any<CancellationToken>())
+            .Returns(new InstagramTokenResponse("plain-token", "bearer", 5_184_000, igUser));
+        instagram.GetUsernameAsync("plain-token", Arg.Any<CancellationToken>()).Returns(igUser);
+        ITokenEncryptor encryptor = Substitute.For<ITokenEncryptor>();
+        encryptor.Encrypt(Arg.Any<string>()).Returns("encrypted-token");
+        IJobScheduler jobs = Substitute.For<IJobScheduler>();
+
+        using IHost host = await BuildHost(services =>
+        {
+            services.AddSingleton(signer);
+            services.AddSingleton(instagram);
+            services.AddSingleton(encryptor);
+            services.AddSingleton(jobs);
+        });
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync("/api/v1/instagram/callback?code=the-code&state=signed-state");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.ToString().Should().Be($"{BaseUrl}/artists/{artistId}?instagram=connected");
+        jobs.Received(1).EnqueueInstagramSync(artistId);
+        jobs.ReceivedWithAnyArgs(1).EnqueueInstagramSync(default);
+
+        await using AppDbContext check = fixture.CreateDbContext(Guid.Empty);
+        (await check.InstagramConnections.CountAsync(c => c.ArtistId == artistId && c.IsActive)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ConnectCallback_ExchangeFails_RedirectsWithErrorAndEnqueuesNothing()
+    {
+        Guid artistId = Guid.NewGuid();
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            seed.Artists.Add(new Artist
+            {
+                Id = artistId,
+                StudioId = Guid.NewGuid(),
+                FirstName = "Meta",
+                LastName = "Connect",
+                Email = $"{Guid.NewGuid():N}@meta.test",
+            });
+            await seed.SaveChangesAsync();
+        }
+
+        IInstagramStateSigner signer = Substitute.For<IInstagramStateSigner>();
+        signer.TryValidate("signed-state", out Arg.Any<Guid>()).Returns(call =>
+        {
+            call[1] = artistId;
+            return true;
+        });
+        IInstagramService instagram = Substitute.For<IInstagramService>();
+        instagram.ExchangeCodeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns<InstagramTokenResponse>(_ => throw new HttpRequestException("code already used"));
+        IJobScheduler jobs = Substitute.For<IJobScheduler>();
+
+        using IHost host = await BuildHost(services =>
+        {
+            services.AddSingleton(signer);
+            services.AddSingleton(instagram);
+            services.AddSingleton(Substitute.For<ITokenEncryptor>());
+            services.AddSingleton(jobs);
+        });
+        using HttpClient client = host.GetTestServer().CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync("/api/v1/instagram/callback?code=used&state=signed-state");
+
+        response.Headers.Location!.ToString().Should().Be($"{BaseUrl}/artists/{artistId}?instagram=error");
+        jobs.DidNotReceiveWithAnyArgs().EnqueueInstagramSync(default);
     }
 }

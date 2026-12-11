@@ -14,6 +14,7 @@ public class ExchangeInstagramCodeHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly IInstagramService _instagram = Substitute.For<IInstagramService>();
     private readonly ITokenEncryptor _encryptor = Substitute.For<ITokenEncryptor>();
+    private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
     private readonly Guid _studioId = Guid.NewGuid();
     private readonly Artist _artist;
 
@@ -37,7 +38,7 @@ public class ExchangeInstagramCodeHandlerTests
     }
 
     private ExchangeInstagramCodeHandler CreateSut() =>
-        new(_db, _instagram, _encryptor, NullLogger<ExchangeInstagramCodeHandler>.Instance);
+        new(_db, _instagram, _encryptor, _jobs, NullLogger<ExchangeInstagramCodeHandler>.Instance);
 
     [Fact]
     public async Task Handle_NewConnection_WritesBothInstagramConnectionAndSocialAccountLink()
