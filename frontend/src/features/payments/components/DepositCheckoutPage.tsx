@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { GuestCheckoutForm } from "@nebula-ltd/pok-payments-js/react";
-import type { PaymentErrorResponse } from "@nebula-ltd/pok-payments-js";
 import { CreditCard, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
@@ -15,6 +13,7 @@ import {
   useConfirmCardPaymentMutation,
 } from "../paymentsApi";
 import { PaymentStatus } from "../payment.types";
+import { PokCardForm } from "./PokCardForm";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 
 // Spec D6: POK's own card page shows euros only; this is the line our page adds right before paying.
@@ -104,11 +103,11 @@ function CheckoutForm({
       {(lekReferenceApplies(studio.countryCode, currency) || frozen.referenceAmount != null) && (
         <p className="text-sm text-muted-foreground">{CARD_CHARGED_IN_EUR_TEXT}</p>
       )}
-      <GuestCheckoutForm
+      <PokCardForm
         orderId={orderId}
+        pokEnvironment={pokEnvironment}
         onSuccess={() => void handleSuccess()}
-        onError={(error: PaymentErrorResponse) => setErrorMsg(error.message ?? "Payment failed. Please try again.")}
-        options={{ env: pokEnvironment, locale: "en", countrySelect: "modal" }}
+        onError={(error) => setErrorMsg(error.message ?? "Payment failed. Please try again.")}
       />
       {errorMsg && (
         <div className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/5 px-3 py-2">

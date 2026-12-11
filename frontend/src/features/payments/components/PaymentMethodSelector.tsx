@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GuestCheckoutForm, usePOK } from "@nebula-ltd/pok-payments-js/react";
+import { usePOK } from "@nebula-ltd/pok-payments-js/react";
 import type { PaymentErrorResponse } from "@nebula-ltd/pok-payments-js";
 import { AlertCircle, Banknote, CheckCircle2, CreditCard, Loader2, Star } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
@@ -20,6 +20,7 @@ import {
   type PayWithSavedCardDeviceDataCollection,
   type PayWithSavedCardSetupResponse,
 } from "@/features/payments/payment.types";
+import { PokCardForm } from "@/features/payments/components/PokCardForm";
 import { describeCardPaymentError } from "@/features/payments/cardPaymentError";
 import { useGetSavedPaymentMethodsQuery } from "@/features/saved-payment-methods/savedPaymentMethodsApi";
 import type { SavedPaymentMethodResponse } from "@/features/saved-payment-methods/savedPaymentMethod.types";
@@ -135,12 +136,12 @@ function CardCheckoutForm({
 
   return (
     <div className="space-y-3">
-      <GuestCheckoutForm
+      <PokCardForm
         key={attempt}
         orderId={orderId}
+        pokEnvironment={pokEnvironment}
         onSuccess={() => void handleSuccess()}
         onError={handleError}
-        options={{ env: pokEnvironment, locale: "en", countrySelect: "modal" }}
       />
       <p className="text-xs text-center text-muted-foreground">
         Your card is charged now. If you cancel, the studio's cancellation policy decides how much is refunded.
