@@ -324,6 +324,21 @@ describe("BillingPage, plan billed by card through POK (W1 S3)", () => {
     expect(posted).toMatchObject({ billingInterval: "Monthly", refundAmount: 2000, invoiceId: "c-1" });
   });
 
+  it("RUN8 HN4-FIX (dormant): a yearly first-payment quote says it applies within 30 days of the first payment", async () => {
+    subscription = { ...POK_ACTIVE, billingInterval: "Yearly", pokBilledAmount: 20000, pokBilledCurrency: "ALL" };
+    const firstYearQuote = { ...QUOTE, billingInterval: "Yearly", refundAmount: 20000, amountPaid: 20000, invoiceId: "c-1", rule: "FirstMonth" };
+    server.use(http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(firstYearQuote)));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /cancel plan/i }));
+
+    const dialog = await screen.findByRole("alertdialog");
+    await waitFor(() => expect(dialog).toHaveTextContent(
+      /As you're cancelling your first yearly plan within 30 days of the first payment, you get all of it back\./));
+    expect(dialog).not.toHaveTextContent(/first paid year/);
+  });
+
   it("POK not answering: the cancel says nothing was changed", async () => {
     server.use(
       http.get(`${API}/billing/subscription/cancel/quote`, () => HttpResponse.json(QUOTE)),

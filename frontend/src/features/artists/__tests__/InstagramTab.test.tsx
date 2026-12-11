@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
-import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
@@ -307,5 +307,112 @@ describe("InstagramTab", () => {
     await waitFor(() => expect(disconnectCalled).toBe(true));
     expect(confirmSpy).not.toHaveBeenCalled();
     confirmSpy.mockRestore();
+  });
+});
+
+// RUN9 IG-NOW: right after connecting, the tab waits for the import enqueued on connect.
+describe("InstagramTab — the import after connecting", () => {
+  const WAITING_STATUS: InstagramConnectionStatus = {
+    isConnected: true, username: "ink_artist", lastSyncedAt: null, postCount: 0,
+  };
+  const SYNCED_STATUS: InstagramConnectionStatus = {
+    isConnected: true, username: "ink_artist", lastSyncedAt: "2026-12-12T10:00:00Z", postCount: 3,
+  };
+
+  // Short intervals instead of fake timers: MSW answers on real timers, and the same behaviour is
+  // proven (polling stops once lastSyncedAt arrives, or after the give-up time).
+  function renderWaiting(pollMs: number, giveUpMs: number) {
+    const store = makeStore();
+    render(
+      <Provider store={store}>
+        <ul>
+          <InstagramTab
+            artistId={ARTIST_ID} canConnect canManagePosts isSelf
+            importPollMs={pollMs} importGiveUpMs={giveUpMs}
+          />
+        </ul>
+      </Provider>,
+    );
+  }
+
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("shows 'Importing…' while waiting, then the posts, and stops polling once lastSyncedAt is set", async () => {
+    let statusCalls = 0;
+    let synced = false;
+    server.use(
+      http.get(`http://localhost/api/v1/artists/${ARTIST_ID}/instagram/status`, () => {
+        statusCalls++;
+        if (statusCalls >= 3) synced = true;
+        return HttpResponse.json(synced ? SYNCED_STATUS : WAITING_STATUS);
+      }),
+      http.get(`http://localhost/api/v1/artists/${ARTIST_ID}/instagram/posts`, () =>
+        HttpResponse.json(synced ? POSTS : []),
+      ),
+    );
+    renderWaiting(40, 10_000);
+
+    expect(await screen.findByText("Importing your Instagram posts… this usually takes under a minute.")).toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(3));
+    expect(screen.queryByText(/importing your instagram posts/i)).not.toBeInTheDocument();
+
+    const callsWhenSynced = statusCalls;
+    await pause(250);
+    expect(statusCalls).toBe(callsWhenSynced);
+  });
+
+  it("after the give-up time with nothing imported, says the posts will come with the nightly import and stops polling", async () => {
+    let statusCalls = 0;
+    server.use(
+      http.get(`http://localhost/api/v1/artists/${ARTIST_ID}/instagram/status`, () => {
+        statusCalls++;
+        return HttpResponse.json(WAITING_STATUS);
+      }),
+      http.get(`http://localhost/api/v1/artists/${ARTIST_ID}/instagram/posts`, () => HttpResponse.json([])),
+    );
+    renderWaiting(30, 200);
+
+    expect(await screen.findByText(
+      "Your posts haven't arrived yet. They'll appear after the next nightly import.",
+      undefined,
+      { timeout: 3_000 },
+    )).toBeInTheDocument();
+
+    const callsAtGiveUp = statusCalls;
+    await pause(250);
+    expect(statusCalls).toBe(callsAtGiveUp);
+  });
+
+  it("synced with no photo posts: says videos and Reels aren't shown", async () => {
+    server.use(
+      http.get(`http://localhost/api/v1/artists/${ARTIST_ID}/instagram/status`, () =>
+        HttpResponse.json({ ...SYNCED_STATUS, postCount: 0 }),
+      ),
+      http.get(`http://localhost/api/v1/artists/${ARTIST_ID}/instagram/posts`, () => HttpResponse.json([])),
+    );
+    renderWaiting(40, 10_000);
+
+    expect(await screen.findByText(
+      "No photo posts found on this Instagram account. Videos and Reels aren't shown.",
+    )).toBeInTheDocument();
+    expect(screen.queryByText(/nightly job will run/i)).not.toBeInTheDocument();
+  });
+});
+
+// RUN9 IG-URL: Instagram's image links expire; a tile whose image fails is hidden, not shown broken.
+describe("InstagramTab — failed images", () => {
+  it("hides a tile whose image fails to load and keeps the others", async () => {
+    server.use(
+      http.get(`http://localhost/api/v1/artists/${ARTIST_ID}/instagram/status`, () =>
+        HttpResponse.json(CONNECTED_STATUS),
+      ),
+    );
+    renderTab();
+
+    await waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(3));
+    fireEvent.error(screen.getAllByRole("img")[0]);
+
+    await waitFor(() => expect(screen.getAllByRole("img")).toHaveLength(2));
   });
 });

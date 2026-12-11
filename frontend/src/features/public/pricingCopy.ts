@@ -220,7 +220,7 @@ export function offerBadge(percentOff: number): string {
 // least one month's notice to studios that subscribed during it. Shown only while the offer shows. `lastDay` is the
 // same date as the strip's, so the two never disagree.
 export function offerAfterEnd(lastDay: string): string {
-  return `After ${lastDay}, the standard price applies. If you subscribed during the offer, you'll hear from us at least one month before your price changes.`;
+  return `After ${lastDay}, the standard price applies. If you subscribed during the offer, you'll hear from us at least 30 days before your price changes.`;
 }
 // TODO(marketing): placeholder (visually hidden context for a struck price)
 export const PRICE_WAS: string = "was";

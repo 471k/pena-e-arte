@@ -140,7 +140,8 @@ public class CancelMySubscriptionHandler(
         Subscription row = billed.Subscription;
         // W1 S4d (dormant): the first paid period comes back in full and the plan ends now, monthly or yearly.
         if (firstMonth.Enabled && !row.CancelAtPeriodEnd
-            && await CancellationQuotes.FirstMonthChargeAsync(db, row.StudioId, ct) is { } first
+            && await CancellationQuotes.FirstMonthChargeAsync(
+                db, row.StudioId, row.BillingInterval, clock.GetUtcNow().UtcDateTime, ct) is { } first
             && first.SubscriptionId == row.Id)
         {
             return await CancelFirstMonthOnPokAsync(command, billed, first, ct);

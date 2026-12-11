@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
-  AtSign,
   ChevronLeft,
   Images,
   Sparkles,
@@ -10,6 +9,7 @@ import {
 } from "lucide-react";
 import { Button }   from "@/shared/components/ui/button";
 import { QuickBookBar } from "./QuickBookBar";
+import { PublicInstagramSection } from "./PublicInstagramSection";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import {
   Dialog,
@@ -766,28 +766,7 @@ export function ArtistPortfolioPage() {
               </section>
             )}
 
-            {instagramPosts.length > 0 && (
-              <section aria-labelledby="instagram-heading" className="space-y-3">
-                <h2
-                  id="instagram-heading"
-                  className="text-sm font-semibold flex items-center gap-2 text-muted-foreground"
-                >
-                  <AtSign className="h-4 w-4" aria-hidden="true" />
-                  Instagram
-                </h2>
-                <div className="grid grid-cols-2 gap-2 page-md:grid-cols-3">
-                  {instagramPosts.map((post) => (
-                    <img
-                      key={post.id}
-                      src={post.mediaUrl ?? post.thumbnailUrl ?? ""}
-                      alt={post.caption?.slice(0, 80) ?? "Portfolio photo"}
-                      className="aspect-square w-full object-cover rounded-md"
-                      loading="lazy"
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+            <PublicInstagramSection posts={instagramPosts} />
 
             <div ref={reviewsRef}>
               <ReviewSection slug={artist.slug} target="artist" token={token} />

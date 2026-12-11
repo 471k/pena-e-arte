@@ -22,6 +22,7 @@ public class ExchangeInstagramCodeHandler(
     IAppDbContext db,
     IInstagramService instagram,
     ITokenEncryptor encryptor,
+    IJobScheduler jobs,
     ILogger<ExchangeInstagramCodeHandler> logger) : IRequestHandler<ExchangeInstagramCodeCommand, Unit>
 {
     public async Task<Unit> Handle(ExchangeInstagramCodeCommand request, CancellationToken ct)
@@ -119,6 +120,10 @@ public class ExchangeInstagramCodeHandler(
             metadata: "{\"platform\":\"Instagram\"}"));
 
         await db.SaveChangesAsync(ct);
+
+        // Import the posts now, in the background (not inside this OAuth redirect), so the
+        // artist sees them within a minute rather than after the nightly sync.
+        jobs.EnqueueInstagramSync(request.ArtistId);
 
         logger.LogInformation(
             "Instagram connected for artist {ArtistId} in studio {StudioId}", request.ArtistId, studioId);

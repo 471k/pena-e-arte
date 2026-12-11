@@ -142,7 +142,10 @@ function CancelSubscriptionDialog({ open, onOpenChange, isYearly, isPok, pokCurr
       return "Checking your refund eligibility…";
     }
     if (firstMonth) {
-      return `Your plan ends today and your studio moves to the Free plan. As this is your first paid ${isYearly ? "year" : "month"}, you get all of it back. ${refundOwedSentence(pokMoney(quote.refundAmount))}`;
+      // RUN8 HN4-FIX: a yearly plan qualifies only within 30 days of the first payment (the server decides; this says why).
+      return isYearly
+        ? `Your plan ends today and your studio moves to the Free plan. As you're cancelling your first yearly plan within 30 days of the first payment, you get all of it back. ${refundOwedSentence(pokMoney(quote.refundAmount))}`
+        : `Your plan ends today and your studio moves to the Free plan. As this is your first paid month, you get all of it back. ${refundOwedSentence(pokMoney(quote.refundAmount))}`;
     }
     if (pokYearly) {
       return quote.refundAmount > 0

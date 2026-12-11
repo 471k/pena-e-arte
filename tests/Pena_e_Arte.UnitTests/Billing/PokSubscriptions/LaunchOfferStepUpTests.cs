@@ -276,18 +276,32 @@ public class LaunchOfferStepUpTests
         await OfferSubscriptionNotTouched();
     }
 
+    // RUN8 S5B-30: the later of one calendar month in Tirane and 30 whole days (Terms §6, "at least 30 days").
     [Theory]
-    [InlineData("2026-12-03T12:00:00Z", "2027-01-03T12:00:00Z")] // same day and local time next month (CET)
-    [InlineData("2027-01-31T10:00:00Z", "2027-03-01T10:00:00Z")] // no 31 February: the 1st of the month after
-    [InlineData("2027-03-15T10:00:00Z", "2027-04-15T09:00:00Z")] // 11:00 CET, then 11:00 CEST
+    [InlineData("2026-12-03T12:00:00Z", "2027-01-03T12:00:00Z")] // same day and local time next month (CET): 31 days
+    [InlineData("2027-03-15T10:00:00Z", "2027-04-15T09:00:00Z")] // 11:00 CET, then 11:00 CEST (31 days)
     [InlineData("2026-12-31T23:30:00Z", "2027-01-31T23:30:00Z")] // 1 Jan 00:30 in Tirane, so 1 Feb 00:30 there
-    public void The_minimum_notice_is_one_calendar_month_in_Tirane(string noticeUtc, string expectedUtc)
+    // Finance's done-when (10 Dec), notices at 10:00 Tirane (09:00 UTC in winter):
+    [InlineData("2027-02-01T09:00:00Z", "2027-03-03T09:00:00Z")] // 1 Feb → 3 Mar 10:00, not 1 Mar (28 days)
+    [InlineData("2027-01-31T09:00:00Z", "2027-03-02T09:00:00Z")] // 31 Jan → 2 Mar, not 1 Mar (29 days)
+    [InlineData("2027-01-08T09:00:00Z", "2027-02-08T09:00:00Z")] // 8 Jan → 8 Feb: the calendar month is longer
+    // Across the spring change (28 Mar 2027): 28 Feb 10:00 CET + 30 × 24 h = 30 Mar 09:00 UTC (11:00 CEST).
+    [InlineData("2027-02-28T09:00:00Z", "2027-03-30T09:00:00Z")]
+    public void The_minimum_notice_is_the_later_of_one_calendar_month_in_Tirane_and_30_days(string noticeUtc, string expectedUtc)
     {
         DateTime notice = DateTime.Parse(noticeUtc, null, System.Globalization.DateTimeStyles.AdjustToUniversal);
         DateTime expected = DateTime.Parse(expectedUtc, null, System.Globalization.DateTimeStyles.AdjustToUniversal);
 
         LaunchOfferStepUpRules.EarliestMove(notice).Should().Be(expected);
-        LaunchOfferStepUpRules.EarliestMove(notice).Should().BeOnOrAfter(notice.AddDays(28));
+        LaunchOfferStepUpRules.EarliestMove(notice).Should().BeOnOrAfter(notice.AddDays(30));
+    }
+
+    [Fact]
+    public void Every_notice_in_a_year_gets_at_least_30_days_and_at_least_a_calendar_month()
+    {
+        // Every hour of 2027 (both clock changes, every month end): never under 30 × 24 hours.
+        for (DateTime notice = new(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc); notice.Year == 2027; notice = notice.AddHours(1))
+            LaunchOfferStepUpRules.EarliestMove(notice).Should().BeOnOrAfter(notice.AddDays(30));
     }
 
     // ── the move (saved-card route off: the spec's "no" route) ───────────────────────────────────────────────
