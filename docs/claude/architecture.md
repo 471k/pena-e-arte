@@ -1656,10 +1656,13 @@ Flow:
   1. Owner calls GenerateReferralCodeCommand → creates ReferralCode, returns Code
   2. New studio signs up with ?ref=CODE in registration URL
   3. CreateStudioCommand checks for valid ReferralCode, stores in session/temp
-  4. Since W9 (9 Dec 2026) nothing more happens: the Stripe coupon (one free month) went with
-     Stripe billing, POK has no coupon, and no ReferralRedemption row is written. The pending
-     code is stored at registration and cleared when the studio chooses the Free plan. What the
-     reward should be is open (Q22).
+  4. Since W9 (9 Dec 2026) there is no coupon: the Stripe coupon (one free month) went with
+     Stripe billing and POK has none. The referred studio's benefit is the longer trial (44 days
+     instead of 14). RUN8 Phase 3 (REF2, 11 Dec 2026): registering with a valid code writes one
+     ReferralRedemption row again (DiscountApplied false, no reward), so the owner's "Studios that
+     joined" counts it; W9 to 11 Dec wrote none and is not backfilled. The pending code is stored
+     at registration and cleared when the studio chooses the Free plan. What the referrer's reward
+     should be is open (Q22).
 ```
 
 ### Client Portable Profiles (Cross-Tenant)

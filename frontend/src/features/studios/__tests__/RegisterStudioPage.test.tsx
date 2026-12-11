@@ -13,6 +13,14 @@ import { studiosApi } from "@/features/studios/studiosApi";
 import { RegisterStudioPage } from "@/features/studios/components/RegisterStudioPage";
 import type { LocationPickerValue } from "@/shared/components/ui/location-picker";
 import { registrationTimezoneId } from "@/shared/utils/timezones";
+import { toast } from "sonner";
+import type { PublicPlanResponse } from "@/features/public/publicApi";
+import { offerLastDayShort } from "@/features/billing/utils/launchOffer";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+// RUN8 REF2: the public plans list the referral notice reads for the launch offer's end (anonymous, already public).
+let mockPublicPlans: PublicPlanResponse[] | undefined = undefined;
 
 // ── Mock LocationPicker ────────────────────────────────────────────────────────
 // LocationPicker uses Leaflet and real map tiles — not viable in jsdom.
@@ -108,6 +116,7 @@ vi.mock("@/features/public/publicApi", async (importOriginal) => {
   return {
     ...actual,
     useGetCountryDefaultCurrencyQuery: (code: string) => stableGetCountryDefaultCurrencyResult(code),
+    useGetPublicPlansQuery: () => ({ data: mockPublicPlans }),
     useGetVisitorGeoQuery: () => {
       const [data, setData] = React.useState<MockVisitorGeo | undefined>(undefined);
       React.useEffect(() => {
@@ -180,6 +189,8 @@ afterEach(() => {
   mockGetCountryDefaultCurrency.mockClear();
   mockVisitorGeo = NO_VISITOR_GEO;
   capturedOnResolved = null;
+  mockPublicPlans = undefined;
+  vi.mocked(toast.success).mockClear();
 });
 afterAll(() => server.close());
 
@@ -501,6 +512,68 @@ describe("RegisterStudioPage — step 2", () => {
     expect(store.getState().auth.token).toBeTruthy();
     // A missing refresh token here silently breaks silent-refresh on access-token expiry.
     expect(store.getState().auth.refreshToken).toBe("fake-refresh-token");
+  });
+
+  // ── RUN8 REF2: the referral notice on the sign-up page ──
+
+  const DAY = 86_400_000;
+  function plansWithOfferEnding(endsAtUtc: string): PublicPlanResponse[] {
+    return [{
+      name: "Solo", currency: "ALL", prices: [{ interval: "Monthly", price: 2000 }], yearlyMonthsFree: null,
+      allowBrandingRemoval: false, allowMarketingCampaigns: false, allowApiAccess: false, maxArtists: 1,
+      maxAppointmentsPerMonth: null, maxNotificationsPerMonth: null, maxStorageGb: null, maxLocations: null,
+      offer: { percentOff: 80, endsAtUtc, prices: [{ interval: "Monthly", price: 400 }] },
+    } as PublicPlanResponse];
+  }
+
+  it("with a referral code in the link: says the code was added and, unchecked, what it gives if valid", () => {
+    renderPage("/register?ref=PROMO50");
+
+    const notice = screen.getByTestId("referral-signup-notice");
+    expect(notice).toHaveTextContent("Referral code added. If it's valid, your trial is 44 days instead of 14.");
+    // Nothing checks the code before registering, so the page never claims it was applied.
+    expect(notice).not.toHaveTextContent(/Referral code applied/);
+    expect(screen.queryByTestId("referral-signup-offer-line")).not.toBeInTheDocument();
+  });
+
+  it("without a referral code: no notice", () => {
+    renderPage("/register");
+
+    expect(screen.queryByTestId("referral-signup-notice")).not.toBeInTheDocument();
+  });
+
+  it("while the launch offer runs: the offer line, with the offer's last day from the server", () => {
+    const endsAtUtc = new Date(Date.now() + 10 * DAY).toISOString();
+    mockPublicPlans = plansWithOfferEnding(endsAtUtc);
+    renderPage("/register?ref=PROMO50");
+
+    expect(screen.getByTestId("referral-signup-offer-line")).toHaveTextContent(
+      `The launch offer ends on ${offerLastDayShort(endsAtUtc)}, before your trial does. To get the launch price, choose a plan by then. Choosing a plan ends your trial.`,
+    );
+  });
+
+  it("after the launch offer has ended: no offer line", () => {
+    mockPublicPlans = plansWithOfferEnding(new Date(Date.now() - 60_000).toISOString());
+    renderPage("/register?ref=PROMO50");
+
+    expect(screen.getByTestId("referral-signup-notice")).toBeInTheDocument();
+    expect(screen.queryByTestId("referral-signup-offer-line")).not.toBeInTheDocument();
+  });
+
+  it("after registering with a code: states the real trial length from the response", async () => {
+    server.use(http.post("http://localhost/api/v1/studios", () =>
+      HttpResponse.json({ ...STUDIO_RESPONSE, trialExpiresAt: new Date(Date.now() + 44 * DAY).toISOString() }, { status: 201 })));
+    const user = userEvent.setup({ delay: null });
+    renderPage("/register?ref=PROMO50");
+
+    await advanceToStep2(user);
+    await fill(user, screen.getByLabelText(/^email$/i), "owner@test.com");
+    await fill(user, screen.getByLabelText(/^password$/i), "ValidPass1!");
+    await fill(user, screen.getByLabelText(/confirm password/i), "ValidPass1!");
+    await user.click(screen.getByRole("button", { name: /register/i }));
+
+    await screen.findByTestId("dashboard");
+    expect(toast.success).toHaveBeenCalledWith("Referral code applied: your trial is 44 days.");
   });
 
   it("clears the pending referral code after successful registration", async () => {
