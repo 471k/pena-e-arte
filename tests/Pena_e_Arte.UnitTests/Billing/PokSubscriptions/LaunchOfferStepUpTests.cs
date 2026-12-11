@@ -38,9 +38,13 @@ public class LaunchOfferStepUpTests
     /// <summary>A renewal after the notice is a month old (13 Jan 2027), and a moment within a week of it.</summary>
     private static DateTime LaterRenewal => UtcNow.AddDays(41);
 
-    private void Seed(Action<Subscription>? shape = null, bool onOffer = true)
+    /// <param name="lek">RUN8 Phase 8: Solo monthly at the lek offer price, 400 ALL, stepping up to the lek standard row
+    /// (2,000 ALL, "pokplan-solo-all-m", seeded by the bed).</param>
+    private void Seed(Action<Subscription>? shape = null, bool onOffer = true, bool lek = false)
     {
-        _offer = PlanRow(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "EUR", 4.4m, "pokplan-solo-eur-offer");
+        _offer = lek
+            ? PlanRow(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "ALL", 400m, "pokplan-solo-all-offer")
+            : PlanRow(PokPlanCatalog.SoloPlanId, BillingInterval.Monthly, "EUR", 4.4m, "pokplan-solo-eur-offer");
         _offer.IsLaunchOffer = true;
         _bed.Db.PokSubscriptionPlans.Add(_offer);
         _bed.SeedBilled(s =>
@@ -48,7 +52,8 @@ public class LaunchOfferStepUpTests
             if (onOffer)
             {
                 s.PokSubscriptionPlanId = _offer.Id;
-                s.BilledUnitAmount = 4.4m;
+                s.BilledUnitAmount = _offer.Amount;
+                if (lek) s.BilledCurrency = "all";
             }
 
             shape?.Invoke(s);
@@ -438,14 +443,14 @@ public class LaunchOfferStepUpTests
         _bed.Db, _bed.Pok, Sync(savedCard: true), LaunchOfferTestData.EndingAt(UtcNow.AddDays(-1)), _bed.Notifications, _clock,
         NullLogger<PokPeriodEndCharger>.Instance);
 
-    private async Task AtTheRenewalWithTheSavedCardAsync(PokSavedCardOutcome outcome)
+    private async Task AtTheRenewalWithTheSavedCardAsync(PokSavedCardOutcome outcome, bool lek = false)
     {
-        Seed();
+        Seed(lek: lek);
         await NoticeThenNearTheLaterRenewalAsync();
         await RunAsync(savedCard: true);
         _clock.Now = new DateTimeOffset(LaterRenewal.AddMinutes(2), TimeSpan.Zero);
         _bed.PokSays(PokLifecycleTestBed.Info("canceled", cycles: 2, periodEnd: LaterRenewal));
-        _bed.Pok.CreateSubscriptionAsync(Merchant, "pokplan-solo-eur-m", StudioRef, Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _bed.Pok.CreateSubscriptionAsync(Merchant, lek ? "pokplan-solo-all-m" : "pokplan-solo-eur-m", StudioRef, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(PokSub(NewPokId, "pending"));
         _bed.Pok.ConfirmWithSavedCardAsync(Merchant, NewPokId, PokLifecycleTestBed.PokId, StudioRef, Arg.Any<CancellationToken>())
             .Returns(new PokSavedCardResult(outcome, outcome == PokSavedCardOutcome.Charged
@@ -473,6 +478,79 @@ public class LaunchOfferStepUpTests
         StepUp().Outcome.Should().Be("SavedCard");
         await _bed.Pok.Received(1).ConfirmWithSavedCardAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    // ── RUN8 Phase 8: the step-up in the revenue ledger (MRR2 remainder) ──────────────────────────────────────
+
+    private List<SubscriptionRevenueEvent> Ledger() => _bed.Db.SubscriptionRevenueEvents.AsNoTracking()
+        .OrderBy(e => e.OccurredAt).ThenBy(e => e.CreatedAt).ToList();
+
+    [Fact]
+    public async Task A_lek_step_up_on_the_saved_card_is_one_Expansion_in_lek_400_to_2000_when_the_standard_price_is_charged()
+    {
+        await AtTheRenewalWithTheSavedCardAsync(PokSavedCardOutcome.Charged, lek: true);
+
+        Row().BilledUnitAmount.Should().Be(2_000m);
+        Ledger().Should().ContainSingle().Which.Should().BeEquivalentTo(new
+        {
+            Type = RevenueEventType.Expansion,
+            Currency = "all",
+            PreviousCurrency = (string?)null,
+            MrrBefore = 400m,
+            MrrAfter = 2_000m,
+        }, "the studio kept its plan until the charge, so this is an upgrade, never Churn + New");
+    }
+
+    [Fact]
+    public async Task A_euro_step_up_on_the_saved_card_is_unchanged_one_Expansion_in_euros()
+    {
+        await AtTheRenewalWithTheSavedCardAsync(PokSavedCardOutcome.Charged);
+
+        Ledger().Should().ContainSingle().Which.Should().BeEquivalentTo(new
+        {
+            Type = RevenueEventType.Expansion,
+            Currency = "eur",
+            MrrBefore = 4.4m,
+            MrrAfter = 22m,
+        });
+    }
+
+    [Fact]
+    public async Task A_lek_step_up_by_Confirm_with_your_card_is_Churn_at_the_renewal_then_Reactivation_when_confirmed()
+    {
+        Seed(lek: true);
+        await NoticeThenNearTheLaterRenewalAsync();
+        await RunAsync();
+        _clock.Now = new DateTimeOffset(LaterRenewal.AddMinutes(5), TimeSpan.Zero);
+        await Sync().ApplyAsync(_bed.Studio.Id, PokLifecycleTestBed.Info("canceled", cycles: 2, periodEnd: LaterRenewal),
+            new PokSyncSource("PokEvent"), default);
+        _bed.Db.ChangeTracker.Clear();
+        Row().PlanId.Should().Be(_bed.FreePlanId, "between the renewal and the confirmation the studio pays nothing");
+
+        // The owner confirms the standard price with the card: the checkout stores the new POK subscription, which POK
+        // then reports active after the first charge.
+        PokSubscriptionPlan standardAll = _bed.Db.PokSubscriptionPlans.AsNoTracking().Single(p => p.PokPlanId == "pokplan-solo-all-m");
+        Shape(s =>
+        {
+            s.PokSubscriptionId = "poksub-confirmed";
+            s.PokSubscriptionPlanId = standardAll.Id;
+            s.PokMerchantId = Merchant;
+        });
+        _clock.Now = new DateTimeOffset(LaterRenewal.AddDays(1), TimeSpan.Zero);
+        await Sync().ApplyAsync(_bed.Studio.Id,
+            PokLifecycleTestBed.Info("active", cycles: 1, periodEnd: LaterRenewal.AddDays(1).AddMonths(1), id: "poksub-confirmed"),
+            new PokSyncSource("PokEvent"), default);
+        _bed.Db.ChangeTracker.Clear();
+
+        Row().BilledUnitAmount.Should().Be(2_000m);
+        // Matched by type, not by order: the activation's row takes the wall clock (RecordActivationAsync passes no time),
+        // which in this test is earlier than the churn's test-clock date. In production both are the same clock.
+        List<SubscriptionRevenueEvent> ledger = Ledger();
+        ledger.Should().HaveCount(2);
+        ledger.Single(e => e.Type == RevenueEventType.Churn).Should().BeEquivalentTo(
+            new { Currency = "all", MrrBefore = 400m, MrrAfter = 0m });
+        ledger.Single(e => e.Type == RevenueEventType.Reactivation).Should().BeEquivalentTo(
+            new { Currency = "all", MrrBefore = 0m, MrrAfter = 2_000m });
     }
 
     [Fact]

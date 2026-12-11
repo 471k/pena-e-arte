@@ -25,4 +25,13 @@ public static class MrrEuroTotal
 
     /// <summary>The euro part plus the converted lek part.</summary>
     public static decimal Of(decimal euro, decimal lek, decimal lekPerEuro) => euro + LekToEuro(lek, lekPerEuro);
+
+    /// <summary>RUN8 Phase 7 (Finance, 10 Dec 2026): euros to lek at <paramref name="lekPerEuro"/>, rounded once to two
+    /// places, a half away from zero. Convert the euro total itself; never add up converted parts.</summary>
+    public static decimal EuroToLek(decimal euro, decimal lekPerEuro) =>
+        Math.Round(euro * lekPerEuro, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>RUN8 Phase 7: the lek total, the dashboard's headline: the lek part as it is, plus the euro part
+    /// converted at the same one rate (2,000 ALL + €22 at 89.40 = 3,966.80 ALL).</summary>
+    public static decimal LekOf(decimal euro, decimal lek, decimal lekPerEuro) => lek + EuroToLek(euro, lekPerEuro);
 }

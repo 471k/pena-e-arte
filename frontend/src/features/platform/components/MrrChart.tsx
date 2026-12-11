@@ -280,7 +280,7 @@ export function MrrChart() {
               {series.some((d) => d.isEstimated)
                 ? "Hollow points and dashed lines are estimated from current subscriptions — plan changes aren't reflected. Solid points are recorded."
                 : "All figures recorded."}
-              {hasLek && " Euros and lek are charted apart. The MRR card's euro total is not charted."}
+              {hasLek && " Euros and lek are charted apart. The MRR card's lek and euro totals are not charted."}
             </p>
           </>
         )}
