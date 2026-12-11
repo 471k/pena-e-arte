@@ -16,7 +16,7 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// every event). Events can be duplicated and out of order (POK docs, Respond and retries), so for every event that can
 /// change state this GETs the subscription and lets <see cref="PokSubscriptionSync"/> apply POK's current state (R1,
 /// R2); the event body only says that something happened. Event-specific side effects use the event's own data: a
-/// <c>charged</c> event records its payment (R11), <c>card_expiring</c> emails the owner, a customer's
+/// <c>charged</c> event records its payment (R11) and emails the owner a confirmation, <c>card_expiring</c> emails the owner, a customer's
 /// <c>cancellation_scheduled</c> writes an audit entry (R9).
 /// <para>Every run counts in <see cref="PokSubscriptionEvent.ProcessingAttempts"/>; a failed run leaves the exception
 /// TYPE (and POK's status code) in <see cref="PokSubscriptionEvent.LastError"/>, never a message, and rethrows so
@@ -224,8 +224,12 @@ public class ProcessPokSubscriptionEventHandler(
         string chargeOutcome = string.Empty;
         if (isCharge)
         {
+            PokEventBody body = PokEventBody.Parse(stored.RawBody);
             PokChargeOutcome recorded = await PokChargeRecorder.RecordAsync(
-                db, upgrade.SubscriptionId, upgrade.StudioId, stored, PokEventBody.Parse(stored.RawBody), pok.Environment, logger, ct);
+                db, upgrade.SubscriptionId, upgrade.StudioId, stored, body, pok.Environment, logger, ct);
+            if (recorded == PokChargeOutcome.Recorded)
+                await PokPaymentReceivedEmail.SendAsync(db, notifications, upgrade.StudioId, stored, body, pokSubscription,
+                    paysTheCurrentPlan: true, clock.GetUtcNow().UtcDateTime, logger, ct);
             chargeOutcome = $", charge: {recorded}";
         }
 
@@ -253,6 +257,9 @@ public class ProcessPokSubscriptionEventHandler(
 
         PokChargeOutcome outcome = await PokChargeRecorder.RecordAsync(
             db, owner.Value.SubscriptionId, owner.Value.StudioId, stored, body, pok.Environment, logger, ct);
+        if (outcome == PokChargeOutcome.Recorded)
+            await PokPaymentReceivedEmail.SendAsync(db, notifications, owner.Value.StudioId, stored, body, pokSubscription,
+                paysTheCurrentPlan: row is not null, clock.GetUtcNow().UtcDateTime, logger, ct);
         return $", charge: {outcome}";
     }
 
