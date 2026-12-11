@@ -15,6 +15,10 @@ public class SubscriptionRevenueEventConfiguration : IEntityTypeConfiguration<Su
         builder.Property(e => e.Interval).HasConversion<string>().HasMaxLength(32);
         builder.Property(e => e.MrrBefore).HasPrecision(10, 2);
         builder.Property(e => e.MrrAfter).HasPrecision(10, 2);
+        // The default is for rows written without it: those older than the column, and those an older app version
+        // writes while a deploy is under way. Every one of them is in euros.
+        builder.Property(e => e.Currency).HasMaxLength(3).IsRequired().HasDefaultValue("eur");
+        builder.Property(e => e.PreviousCurrency).HasMaxLength(3);
         builder.Property(e => e.Source).HasMaxLength(100).IsRequired();
         builder.Property(e => e.StripeEventId).HasMaxLength(255);
         builder.Property(e => e.IdempotencyKey).HasMaxLength(128);

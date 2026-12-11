@@ -2,8 +2,10 @@ import { useState } from "react";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { useGetMrrMovementsQuery } from "../platformApi";
-import type { MrrMovementsDataPoint } from "../platform.types";
-import { LEDGER_EURO_ONLY_NOTE } from "../mrrDisplay";
+import type { MrrMovementAmounts, MrrMovementsDataPoint } from "../platform.types";
+import { formatLek } from "../mrrDisplay";
+import { chartButtonClass } from "../chartButtonClass";
+import { CurrencySwitch, type RevenueCurrency } from "./CurrencySwitch";
 
 const W      = 480;
 const H      = 150;
@@ -24,15 +26,42 @@ const SEGMENTS = [
   { key: "churn",        label: "Churn",        cls: "fill-red-700 dark:fill-red-600",         swatch: "bg-red-700 dark:bg-red-600" },
 ] as const;
 
-function fmtEuro(val: number) {
-  const abs = Math.abs(val);
-  const sign = val < 0 ? "-" : "";
-  if (abs >= 1000) return `${sign}€${(abs / 1000).toFixed(1)}k`;
-  return `${sign}€${Math.round(abs)}`;
+// MRR2 (11 Dec 2026): a studio moving between euros and lek. Down in the currency it left, up in the one it joined, and
+// grey because it is neither a gain nor a loss. In the legend only when there is one to see.
+const CURRENCY_CHANGE = {
+  key: "currencyChange", label: "Currency change", cls: "fill-slate-500 dark:fill-slate-400", swatch: "bg-slate-500 dark:bg-slate-400",
+} as const;
+
+const ALL_SEGMENTS = [...SEGMENTS, CURRENCY_CHANGE];
+
+/** One month's movements in the currency shown. */
+interface MovementPoint extends Required<MrrMovementAmounts> {
+  month: string;
 }
 
-function fmtEuroExact(val: number) {
-  return `${val < 0 ? "-" : ""}€${Math.abs(val).toFixed(2)}`;
+const NO_MOVEMENT: MrrMovementAmounts = { new: 0, expansion: 0, reactivation: 0, contraction: 0, churn: 0, net: 0 };
+
+/** The lek amounts are missing only from an older API: then there are none to show. */
+function seriesFor(data: MrrMovementsDataPoint[], currency: RevenueCurrency): MovementPoint[] {
+  return data.map((d) => {
+    const amounts = currency === "EUR" ? d : d.lek ?? NO_MOVEMENT;
+    return { ...amounts, currencyChange: amounts.currencyChange ?? 0, month: d.month };
+  });
+}
+
+/** Axis labels. The lek ones carry no code: the axis label beside them says ALL. */
+function fmtAxis(val: number, currency: RevenueCurrency) {
+  const abs = Math.abs(val);
+  const sign = val < 0 ? "-" : "";
+  const unit = currency === "EUR" ? "€" : "";
+  if (abs >= 1000) return `${sign}${unit}${(abs / 1000).toFixed(1)}k`;
+  return `${sign}${unit}${Math.round(abs)}`;
+}
+
+/** The tooltip names the currency itself: it is read away from the axis. */
+function fmtExact(val: number, currency: RevenueCurrency) {
+  const sign = val < 0 ? "-" : "";
+  return sign + (currency === "EUR" ? `€${Math.abs(val).toFixed(2)}` : formatLek(Math.abs(val)));
 }
 
 function fmtMonth(iso: string) {
@@ -40,16 +69,16 @@ function fmtMonth(iso: string) {
   return new Date(year, month - 1, 1).toLocaleString("en-GB", { month: "short" });
 }
 
-function hasAnyMovement(data: MrrMovementsDataPoint[]): boolean {
-  return data.some(
-    (d) => d.new !== 0 || d.expansion !== 0 || d.reactivation !== 0 || d.contraction !== 0 || d.churn !== 0,
-  );
+function hasAnyMovement(data: MovementPoint[]): boolean {
+  return data.some((d) => ALL_SEGMENTS.some((seg) => d[seg.key] !== 0));
 }
 
-function Chart({ data }: { data: MrrMovementsDataPoint[] }) {
+function Chart({ data, currency }: { data: MovementPoint[]; currency: RevenueCurrency }) {
   const n = data.length;
-  const positives = data.map((d) => d.new + d.expansion + d.reactivation);
-  const negatives = data.map((d) => Math.abs(d.contraction + d.churn));
+  const sumOf = (d: MovementPoint, sign: 1 | -1) =>
+    ALL_SEGMENTS.reduce((sum, seg) => sum + Math.max(d[seg.key] * sign, 0), 0);
+  const positives = data.map((d) => sumOf(d, 1));
+  const negatives = data.map((d) => sumOf(d, -1));
   const netExtent = data.map((d) => d.net);
 
   // The scale must contain every stack AND the net line, which can sit outside both.
@@ -59,6 +88,9 @@ function Chart({ data }: { data: MrrMovementsDataPoint[] }) {
 
   const zeroY  = PAD_T + (maxUp / span) * PH;
   const scale  = PH / span;
+  // A small loss beside a large gain (or the other way round) puts the zero line against an end of the scale: its label
+  // would be drawn over that end's label.
+  const zeroHasRoom = zeroY - PAD_T > 12 && (maxDown === 0 || PAD_T + PH - zeroY > 12);
   const slotW  = PW / n;
   const barW   = Math.min(slotW * 0.55, 36);
   const xMid   = (i: number) => PAD_L + slotW * i + slotW / 2;
@@ -66,27 +98,34 @@ function Chart({ data }: { data: MrrMovementsDataPoint[] }) {
   const netPoints = data.map((d, i) => `${xMid(i)},${zeroY - d.net * scale}`).join(" ");
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" aria-label="MRR movements by month" role="img">
-      {/* y-axis EUR label */}
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      width="100%"
+      aria-label={currency === "ALL" ? "MRR movements by month in lek" : "MRR movements by month"}
+      role="img"
+    >
+      {/* y-axis currency label */}
       <text
         x={10} y={PAD_T + PH / 2} textAnchor="middle" fontSize={8}
         fill="currentColor" fillOpacity={0.4}
         transform={`rotate(-90, 10, ${PAD_T + PH / 2})`}
       >
-        EUR
+        {currency}
       </text>
 
       {/* zero baseline + top/bottom scale labels */}
       <line x1={PAD_L} y1={zeroY} x2={W - PAD_R} y2={zeroY} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1} />
-      <text x={PAD_L - 6} y={zeroY} dominantBaseline="middle" textAnchor="end" fontSize={9} fill="currentColor" fillOpacity={0.5}>
-        €0
-      </text>
+      {zeroHasRoom && (
+        <text x={PAD_L - 6} y={zeroY} dominantBaseline="middle" textAnchor="end" fontSize={9} fill="currentColor" fillOpacity={0.5}>
+          {fmtAxis(0, currency)}
+        </text>
+      )}
       <text x={PAD_L - 6} y={PAD_T} dominantBaseline="middle" textAnchor="end" fontSize={9} fill="currentColor" fillOpacity={0.5}>
-        {fmtEuro(maxUp)}
+        {fmtAxis(maxUp, currency)}
       </text>
       {maxDown > 0 && (
         <text x={PAD_L - 6} y={PAD_T + PH} dominantBaseline="middle" textAnchor="end" fontSize={9} fill="currentColor" fillOpacity={0.5}>
-          {fmtEuro(-maxDown)}
+          {fmtAxis(-maxDown, currency)}
         </text>
       )}
 
@@ -96,7 +135,7 @@ function Chart({ data }: { data: MrrMovementsDataPoint[] }) {
         let down = zeroY;
         const rects: { key: string; cls: string; y: number; h: number }[] = [];
 
-        for (const seg of SEGMENTS) {
+        for (const seg of ALL_SEGMENTS) {
           const value = d[seg.key];
           if (value === 0) continue;
           const h = Math.abs(value) * scale;
@@ -112,9 +151,11 @@ function Chart({ data }: { data: MrrMovementsDataPoint[] }) {
         return (
           <g key={d.month}>
             <title>
-              {`${d.month} — New ${fmtEuroExact(d.new)}, Expansion ${fmtEuroExact(d.expansion)}, ` +
-                `Reactivation ${fmtEuroExact(d.reactivation)}, Contraction ${fmtEuroExact(d.contraction)}, ` +
-                `Churn ${fmtEuroExact(d.churn)}, Net ${fmtEuroExact(d.net)}`}
+              {`${d.month} — ` + [
+                ...SEGMENTS,
+                ...(d.currencyChange !== 0 ? [CURRENCY_CHANGE] : []),
+                { key: "net", label: "Net" } as const,
+              ].map((seg) => `${seg.label} ${fmtExact(d[seg.key], currency)}`).join(", ")}
             </title>
             {rects.map((r) => (
               <rect key={r.key} x={x} y={r.y} width={barW} height={r.h} className={r.cls} />
@@ -150,28 +191,38 @@ function Chart({ data }: { data: MrrMovementsDataPoint[] }) {
 
 export function MrrMovementsChart() {
   const [months, setMonths] = useState<3 | 6 | 12>(6);
+  // Null until the admin picks: the view is then derived from the data (below), as in the MRR trend.
+  const [picked, setPicked] = useState<RevenueCurrency | null>(null);
   const { data, isLoading, isError } = useGetMrrMovementsQuery(months);
+
+  const hasEuro = hasAnyMovement(seriesFor(data ?? [], "EUR"));
+  const hasLek  = hasAnyMovement(seriesFor(data ?? [], "ALL"));
+  // With lek and no euro movements, opening on an empty euro chart would hide everything there is to see.
+  const currency: RevenueCurrency = !hasLek ? "EUR" : picked ?? (hasEuro ? "EUR" : "ALL");
+  const series   = seriesFor(data ?? [], currency);
+  const legend   = series.some((d) => d.currencyChange !== 0) ? ALL_SEGMENTS : SEGMENTS;
 
   return (
     <Card>
       <CardHeader className="pb-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <CardTitle className="text-sm">MRR movements</CardTitle>
-          <div className="flex items-center gap-1">
-            {([3, 6, 12] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMonths(m)}
-                aria-pressed={months === m}
-                className={`text-[11px] px-2 py-0.5 rounded transition-colors ${
-                  months === m
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                }`}
-              >
-                {m}m
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            {hasLek && (
+              <CurrencySwitch label="Currency shown in the MRR movements" value={currency} onChange={setPicked} />
+            )}
+            <div className="flex items-center gap-1">
+              {([3, 6, 12] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMonths(m)}
+                  aria-pressed={months === m}
+                  className={chartButtonClass(months === m)}
+                >
+                  {m}m
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </CardHeader>
@@ -182,20 +233,21 @@ export function MrrMovementsChart() {
           <p className="h-[150px] flex items-center justify-center text-xs text-destructive-text" role="alert">
             Couldn't load MRR movements — try refreshing.
           </p>
-        ) : !data || !hasAnyMovement(data) ? (
-          <>
-            <p className="h-[150px] flex items-center justify-center text-xs text-muted-foreground text-center px-4">
-              No revenue movements recorded yet. Movements are recorded from the moment a subscription changes.
-            </p>
-            {/* B9: the ledger records euro amounts, so a lek subscription moves nothing here. Said in both states:
-                an empty chart is exactly when a reader with lek subscribers would wonder. */}
-            <p className="text-xs text-muted-foreground mt-1">{LEDGER_EURO_ONLY_NOTE}</p>
-          </>
+        ) : !hasEuro && !hasLek ? (
+          <p className="h-[150px] flex items-center justify-center text-xs text-muted-foreground text-center px-4">
+            No revenue movements recorded yet. Movements are recorded from the moment a subscription changes.
+          </p>
         ) : (
           <>
-            <Chart data={data} />
+            {hasAnyMovement(series) ? (
+              <Chart data={series} currency={currency} />
+            ) : (
+              <p className="h-[150px] flex items-center justify-center text-xs text-muted-foreground text-center px-4">
+                No movements in {currency === "ALL" ? "lek" : "euros"} in these months.
+              </p>
+            )}
             <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-1" aria-label="Legend">
-              {SEGMENTS.map((seg) => (
+              {legend.map((seg) => (
                 <li key={seg.key} className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-sm ${seg.swatch}`} />
                   {seg.label}
@@ -206,7 +258,9 @@ export function MrrMovementsChart() {
                 Net
               </li>
             </ul>
-            <p className="text-xs text-muted-foreground mt-1">{LEDGER_EURO_ONLY_NOTE}</p>
+            {hasLek && (
+              <p className="text-xs text-muted-foreground mt-1">Euros and lek are charted apart. Nothing is converted.</p>
+            )}
           </>
         )}
       </CardContent>

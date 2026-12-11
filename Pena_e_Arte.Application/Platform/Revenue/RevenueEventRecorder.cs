@@ -21,18 +21,26 @@ public static class RevenueEventRecorder
     private static readonly HashSet<RevenueEventType> AlwaysRecord =
         [RevenueEventType.PastDue, RevenueEventType.Recovered, RevenueEventType.Paused, RevenueEventType.Resumed];
 
-    /// <summary>Records a movement unless it's a no-op (MrrBefore == MrrAfter) for a type
+    /// <summary>Records a movement unless it's a no-op (the same amount before and after) for a type
     /// whose whole point IS the amount changing (New/Expansion/Contraction/Churn/Reactivation).
     /// PastDue/Recovered/Paused/Resumed are state-only movements — always record them even
     /// when the contracted amount didn't change, since Type alone carries the meaning.
-    /// <paramref name="recordWhenUnchanged"/> records the row anyway: a POK subscription billed in ALL has MRR 0 before
-    /// and after (MrrRules counts EUR only until S5), and its churn must still show in the churn counts.</summary>
+    /// <paramref name="recordWhenUnchanged"/> records the row anyway: a subscription billed in a currency that is
+    /// neither euro nor lek reads 0 before and after, and the end of a paid plan must still be in the history.
+    /// <para>MRR2 (11 Dec 2026): each amount carries its currency. When a paying subscription goes from one currency to
+    /// the other, the two amounts can't be compared, so the row is a <see cref="RevenueEventType.CurrencyChange"/>
+    /// whatever <paramref name="type"/> says: it names both currencies and is neither churn nor an upgrade.</para></summary>
     public static void Record(
-        IAppDbContext db, Subscription subscription, decimal mrrBefore, decimal mrrAfter,
+        IAppDbContext db, Subscription subscription, MrrAmount before, MrrAmount after,
         RevenueEventType type, string source, string? stripeEventId, DateTime? occurredAt = null,
         bool recordWhenUnchanged = false)
     {
-        if (mrrBefore == mrrAfter && !recordWhenUnchanged && !AlwaysRecord.Contains(type)) return;
+        bool changesCurrency = before.Amount > 0m && after.Amount > 0m && before.Currency != after.Currency;
+        if (changesCurrency) type = RevenueEventType.CurrencyChange;
+        else if (before.Amount == after.Amount && !recordWhenUnchanged && !AlwaysRecord.Contains(type)) return;
+
+        // A zero carries no currency of its own: a churn is in the currency the plan was billed in.
+        MrrCurrency currency = after.Amount > 0m || before.Amount == 0m ? after.Currency : before.Currency;
 
         DateTime at = occurredAt ?? DateTime.UtcNow;
 
@@ -44,8 +52,10 @@ public static class RevenueEventRecorder
             Type = type,
             PlanId = subscription.PlanId,
             Interval = subscription.BillingInterval,
-            MrrBefore = mrrBefore,
-            MrrAfter = mrrAfter,
+            MrrBefore = before.Amount,
+            MrrAfter = after.Amount,
+            Currency = MrrRules.CodeOf(currency),
+            PreviousCurrency = changesCurrency ? MrrRules.CodeOf(before.Currency) : null,
             Source = source,
             // Webhook sources pass the real Stripe event id (idempotent across redelivery).
             // Non-webhook sources get a deterministic synthetic key so the unique index still
@@ -61,32 +71,38 @@ public static class RevenueEventRecorder
     /// old synthetic key began with the source, so a grace-period job and the sweep ending the same grace period
     /// wrote two churn rows. The row it follows is what tells a repeat from a real second movement: upgrade,
     /// downgrade and upgrade again inside a minute are three rows, each following a different one.
+    /// <para>MRR2: the currencies are in it too, except in a plain euro row, whose key is what it always was.</para>
     /// </summary>
-    public static string IdempotencyKeyFor(SubscriptionRevenueEvent row, Guid? followsEventId) =>
-        string.Create(CultureInfo.InvariantCulture,
-            $"{row.SubscriptionId:N}:{row.Type}:{row.MrrBefore:0.00}:{row.MrrAfter:0.00}:{(followsEventId is Guid id ? id.ToString("N") : "first")}");
+    public static string IdempotencyKeyFor(SubscriptionRevenueEvent row, Guid? followsEventId)
+    {
+        string currencies = row is { Currency: MrrRules.PlatformCurrency, PreviousCurrency: null }
+            ? string.Empty
+            : $":{row.PreviousCurrency ?? row.Currency}-{row.Currency}";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{row.SubscriptionId:N}:{row.Type}:{row.MrrBefore:0.00}:{row.MrrAfter:0.00}:{(followsEventId is Guid id ? id.ToString("N") : "first")}{currencies}");
+    }
 
     /// <summary>The MRR a subscription contributes right before an activation: its contracted
     /// amount only when it was already billing (Active), otherwise 0 — a Cancelled/Trialing/
     /// GracePeriod subscription keeps its old plan and billed-amount fields but is not billing,
     /// so treating those as "before" would turn a reactivation into a fake contraction.</summary>
-    public static decimal MrrBeforeActivation(Subscription subscription) =>
-        subscription.Status == SubscriptionStatus.Active ? MrrRules.MonthlyEquivalent(subscription) : 0m;
+    public static MrrAmount MrrBeforeActivation(Subscription subscription) =>
+        subscription.Status == SubscriptionStatus.Active ? MrrRules.Billed(subscription) : MrrAmount.None;
 
     /// <summary>Records the ledger row for an activation (checkout, direct create, manual
-    /// activation). A subscription that was already billing (mrrBefore above zero) becomes an
-    /// Expansion/Contraction; otherwise it's New the first time the ledger sees this
+    /// activation). A subscription that was already billing (an amount before above zero) becomes an
+    /// Expansion/Contraction (or a CurrencyChange, see <see cref="Record"/>); otherwise it's New the first time the ledger sees this
     /// subscription and Reactivation every time after — the ledger itself is the source of
     /// truth for "ever billed", not Status, which can look identical for a fresh row and a
     /// churned-then-reactivating one at the moment of activation.</summary>
     public static async Task RecordActivationAsync(
-        IAppDbContext db, Subscription subscription, decimal mrrBefore, decimal mrrAfter,
+        IAppDbContext db, Subscription subscription, MrrAmount before, MrrAmount after,
         string source, CancellationToken ct, bool knownNew = false)
     {
         RevenueEventType type;
-        if (mrrBefore > 0m)
+        if (before.Amount > 0m)
         {
-            type = mrrAfter >= mrrBefore ? RevenueEventType.Expansion : RevenueEventType.Contraction;
+            type = after.Amount >= before.Amount ? RevenueEventType.Expansion : RevenueEventType.Contraction;
         }
         else
         {
@@ -95,7 +111,7 @@ public static class RevenueEventRecorder
             type = everBilled ? RevenueEventType.Reactivation : RevenueEventType.New;
         }
 
-        Record(db, subscription, mrrBefore, mrrAfter, type, source, stripeEventId: null);
+        Record(db, subscription, before, after, type, source, stripeEventId: null);
     }
 
     /// <summary>The Type of the most recent ledger row for a subscription (OccurredAt, then

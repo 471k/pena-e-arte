@@ -85,12 +85,12 @@ public class GracePeriodEndJob(
             || subscription.GracePeriodEnd > now)
             return GraceEndOutcome.AlreadyMoved; // disposing the claim rolls back: it only held the lock
 
-        decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
+        MrrAmount mrrBefore = MrrRules.Billed(subscription);
 
         // A subscription that never converted from trial was never billing — nothing to churn.
         bool hadPaid = await db.SubscriptionInvoicePayments.AnyAsync(p => p.SubscriptionId == subscription.Id, ct);
         if (hadPaid)
-            RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+            RevenueEventRecorder.Record(db, subscription, mrrBefore, MrrAmount.None, RevenueEventType.Churn,
                 source, stripeEventId: null, occurredAt: now);
 
         FreePlanState.Apply(subscription, await FreePlanState.FindPlanIdAsync(db, ct), now, pokSubscriptionEnded: false);

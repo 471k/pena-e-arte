@@ -4,11 +4,12 @@ import {
   formatPerCurrency,
   formatRateDate,
   revenueCards,
-  LEDGER_EURO_ONLY_NOTE,
   MRR_BOTH_CURRENCIES_NOTE,
   MRR_NO_RATE_NOTE,
+  RETENTION_NO_RATE_NOTE,
+  retentionNote,
 } from "../mrrDisplay";
-import type { EuroTotalRevenue, LekRevenue, PlatformStatsResponse } from "../platform.types";
+import type { EuroTotalRevenue, LekRevenue, PlatformStatsResponse, RevenueRetentionResponse } from "../platform.types";
 
 // Intl puts a no-break space between "ALL" and the number; the assertions read easier with a plain one.
 const plain = (text: string | null | undefined): string => (text ?? "").replace(/\u00a0/g, " ");
@@ -155,8 +156,26 @@ describe("revenueCards", () => {
   });
 });
 
-describe("the ledger note", () => {
-  it("says which subscriptions the ledger figures count", () => {
-    expect(LEDGER_EURO_ONLY_NOTE).toBe("Counts euro subscriptions only. Lek subscriptions are not counted here yet.");
+describe("retentionNote", () => {
+  const RATES: RevenueRetentionResponse = {
+    grossRevenueRetention: 0.9, netRevenueRetention: 1, startMrr: 200, periodStart: "2026-11-01T00:00:00Z",
+  };
+
+  it("with no lek converted (or before the answer, or from an older API) says both currencies count", () => {
+    expect(retentionNote(undefined)).toBe(MRR_BOTH_CURRENCIES_NOTE);
+    expect(retentionNote(RATES)).toBe(MRR_BOTH_CURRENCIES_NOTE);
+    expect(retentionNote({ ...RATES, lekRate: null, lekRateDate: null, rateMissing: false })).toBe(MRR_BOTH_CURRENCIES_NOTE);
+  });
+
+  it("names the date of the rate lek was converted at, and says when it is old", () => {
+    const withLek = { ...RATES, lekRate: 96.37, lekRateDate: "2026-12-07" };
+    expect(retentionNote(withLek)).toBe("Lek converted at the Bank of Albania rate of 7 Dec 2026.");
+    expect(retentionNote({ ...withLek, lekRateIsStale: true }))
+      .toBe("Lek converted at the Bank of Albania rate of 7 Dec 2026. That rate is more than 7 days old.");
+  });
+
+  it("says why there is no percentage when no rate is stored", () => {
+    expect(retentionNote({ ...RATES, grossRevenueRetention: null, netRevenueRetention: null, rateMissing: true }))
+      .toBe(RETENTION_NO_RATE_NOTE);
   });
 });

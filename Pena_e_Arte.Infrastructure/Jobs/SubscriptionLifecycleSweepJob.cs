@@ -92,10 +92,10 @@ public class SubscriptionLifecycleSweepJob(
                 cashCancelPast.Add(row.StudioIsActive);
                 if (apply)
                 {
-                    decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription); // before the move: names the plan it left
-                    // Recorded even when MRR reads 0 (a non-EUR snapshot): a paid plan ended, so it counts as churn,
-                    // as for a POK plan billed in ALL (RevenueEventRecorder's recordWhenUnchanged).
-                    RevenueEventRecorder.Record(db, subscription, mrrBefore, 0m, RevenueEventType.Churn,
+                    MrrAmount mrrBefore = MrrRules.Billed(subscription); // before the move: names the plan it left
+                    // Recorded even when MRR reads 0 (a snapshot in a currency that isn't counted): a paid plan ended
+                    // (RevenueEventRecorder's recordWhenUnchanged).
+                    RevenueEventRecorder.Record(db, subscription, mrrBefore, MrrAmount.None, RevenueEventType.Churn,
                         nameof(SubscriptionLifecycleSweepJob), stripeEventId: null, recordWhenUnchanged: true);
                     freePlanId ??= await FreePlanState.FindPlanIdAsync(db, ct);
                     FreePlanState.Apply(subscription, freePlanId.Value, now, pokSubscriptionEnded: false);

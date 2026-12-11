@@ -19,7 +19,9 @@ public class GetMrrMovementsHandlerTests
         return new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-monthsAgo);
     }
 
-    private void Add(Guid subscriptionId, RevenueEventType type, DateTime at, decimal before, decimal after) =>
+    private void Add(
+        Guid subscriptionId, RevenueEventType type, DateTime at, decimal before, decimal after,
+        string currency = "eur", string? previousCurrency = null) =>
         _db.SubscriptionRevenueEvents.Add(new SubscriptionRevenueEvent
         {
             SubscriptionId = subscriptionId,
@@ -28,6 +30,8 @@ public class GetMrrMovementsHandlerTests
             Type = type,
             MrrBefore = before,
             MrrAfter = after,
+            Currency = currency,
+            PreviousCurrency = previousCurrency,
             Source = "test",
             StripeEventId = Guid.NewGuid().ToString(),
         });
@@ -111,8 +115,7 @@ public class GetMrrMovementsHandlerTests
     [Fact]
     public async Task Handle_LekSubscriptionsZeroAmountRows_ChangeNoEuroMovement()
     {
-        // B9: movements stay euro-only. What a lek subscription leaves in the ledger today is a row with 0 before and
-        // 0 after (its churn or upgrade, recorded for the counts); the euro totals must read the same with them.
+        // The rows a lek subscription left before MRR2: 0 before and 0 after, marked as euros. They move nothing.
         DateTime at = MonthStart(1).AddDays(5);
         Add(Guid.NewGuid(), RevenueEventType.New, at, 0m, 59m);
         Add(Guid.NewGuid(), RevenueEventType.Churn, at, 49m, 0m);
@@ -125,7 +128,41 @@ public class GetMrrMovementsHandlerTests
         await _db.SaveChangesAsync();
         MrrMovementsDataPointResponse after = (await CreateSut().Handle(new GetMrrMovementsQuery(2), default))[0];
 
-        before.Should().Be(new MrrMovementsDataPointResponse(MonthStart(1).ToString("yyyy-MM"), 59m, 0m, 0m, 0m, -49m, 10m));
+        before.Should().Be(new MrrMovementsDataPointResponse(MonthStart(1).ToString("yyyy-MM"), 59m, 0m, 0m, 0m, -49m, 10m,
+            CurrencyChange: 0m, Lek: new MrrMovementAmountsResponse(0m, 0m, 0m, 0m, 0m, 0m, 0m)));
         after.Should().Be(before);
+    }
+
+    // ── MRR2 (11 Dec 2026): lek in the ledger ────────────────────────────
+
+    [Fact]
+    public async Task Handle_LekMovements_AreTheirOwnTotals_AndNeverInTheEuroOnes()
+    {
+        DateTime at = MonthStart(1).AddDays(5);
+        Guid upgrades = Guid.NewGuid();
+        Add(Guid.NewGuid(), RevenueEventType.New, at, 0m, 59m);
+        Add(upgrades, RevenueEventType.New, at, 0m, 400m, "all");
+        Add(upgrades, RevenueEventType.Expansion, at.AddDays(1), 400m, 4_000m, "all");
+        Add(Guid.NewGuid(), RevenueEventType.Churn, at, 2_000m, 0m, "all");
+        await _db.SaveChangesAsync();
+
+        MrrMovementsDataPointResponse month = (await CreateSut().Handle(new GetMrrMovementsQuery(2), default))[0];
+
+        month.Should().Be(new MrrMovementsDataPointResponse(MonthStart(1).ToString("yyyy-MM"), 59m, 0m, 0m, 0m, 0m, 59m,
+            CurrencyChange: 0m, Lek: new MrrMovementAmountsResponse(400m, 3_600m, 0m, 0m, -2_000m, 2_000m, 0m)));
+    }
+
+    [Fact]
+    public async Task Handle_AStudioMovingFromEurosToLek_IsACurrencyChangeInBoth_NotChurnOrNew()
+    {
+        Guid studio = Guid.NewGuid();
+        Add(studio, RevenueEventType.New, MonthStart(2).AddDays(1), 0m, 49m);
+        Add(studio, RevenueEventType.CurrencyChange, MonthStart(1).AddDays(1), 49m, 4_000m, "all", "eur");
+        await _db.SaveChangesAsync();
+
+        MrrMovementsDataPointResponse month = (await CreateSut().Handle(new GetMrrMovementsQuery(2), default))[0];
+
+        month.Should().Be(new MrrMovementsDataPointResponse(MonthStart(1).ToString("yyyy-MM"), 0m, 0m, 0m, 0m, 0m, -49m,
+            CurrencyChange: -49m, Lek: new MrrMovementAmountsResponse(0m, 0m, 0m, 0m, 0m, 4_000m, 4_000m)));
     }
 }

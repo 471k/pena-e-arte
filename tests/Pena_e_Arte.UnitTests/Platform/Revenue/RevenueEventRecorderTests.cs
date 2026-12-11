@@ -26,7 +26,7 @@ public class RevenueEventRecorderTests
     {
         Subscription sub = NewSubscription();
 
-        RevenueEventRecorder.Record(_db, sub, 59m, 59m, RevenueEventType.Expansion, "test", null);
+        RevenueEventRecorder.Record(_db, sub, MrrAmount.Eur(59m), MrrAmount.Eur(59m), RevenueEventType.Expansion, "test", null);
         await _db.SaveChangesAsync();
 
         _db.SubscriptionRevenueEvents.Should().BeEmpty();
@@ -41,7 +41,7 @@ public class RevenueEventRecorderTests
     {
         Subscription sub = NewSubscription();
 
-        RevenueEventRecorder.Record(_db, sub, 59m, 59m, type, "test", null);
+        RevenueEventRecorder.Record(_db, sub, MrrAmount.Eur(59m), MrrAmount.Eur(59m), type, "test", null);
         await _db.SaveChangesAsync();
 
         SubscriptionRevenueEvent row = _db.SubscriptionRevenueEvents.Single();
@@ -55,7 +55,7 @@ public class RevenueEventRecorderTests
     {
         Subscription sub = NewSubscription();
 
-        RevenueEventRecorder.Record(_db, sub, 0m, 59m, RevenueEventType.New, "SomeHandler", "evt_123");
+        RevenueEventRecorder.Record(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), RevenueEventType.New, "SomeHandler", "evt_123");
         await _db.SaveChangesAsync();
 
         SubscriptionRevenueEvent row = _db.SubscriptionRevenueEvents.Single();
@@ -73,7 +73,7 @@ public class RevenueEventRecorderTests
         Subscription sub = NewSubscription();
         DateTime at = new(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc);
 
-        RevenueEventRecorder.Record(_db, sub, 0m, 59m, RevenueEventType.New, "SomeHandler", null, at);
+        RevenueEventRecorder.Record(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), RevenueEventType.New, "SomeHandler", null, at);
         await _db.SaveChangesAsync();
 
         _db.SubscriptionRevenueEvents.Single().StripeEventId
@@ -83,10 +83,10 @@ public class RevenueEventRecorderTests
     [Fact]
     public void MrrBeforeActivation_OnlyCountsAnAlreadyBillingSubscription()
     {
-        RevenueEventRecorder.MrrBeforeActivation(NewSubscription(SubscriptionStatus.Active)).Should().Be(59m);
-        RevenueEventRecorder.MrrBeforeActivation(NewSubscription(SubscriptionStatus.Cancelled)).Should().Be(0m);
-        RevenueEventRecorder.MrrBeforeActivation(NewSubscription(SubscriptionStatus.Trialing)).Should().Be(0m);
-        RevenueEventRecorder.MrrBeforeActivation(NewSubscription(SubscriptionStatus.GracePeriod)).Should().Be(0m);
+        RevenueEventRecorder.MrrBeforeActivation(NewSubscription(SubscriptionStatus.Active)).Should().Be(MrrAmount.Eur(59m));
+        RevenueEventRecorder.MrrBeforeActivation(NewSubscription(SubscriptionStatus.Cancelled)).Should().Be(MrrAmount.None);
+        RevenueEventRecorder.MrrBeforeActivation(NewSubscription(SubscriptionStatus.Trialing)).Should().Be(MrrAmount.None);
+        RevenueEventRecorder.MrrBeforeActivation(NewSubscription(SubscriptionStatus.GracePeriod)).Should().Be(MrrAmount.None);
     }
 
     [Fact]
@@ -96,9 +96,9 @@ public class RevenueEventRecorderTests
         _db.Subscriptions.Add(sub);
         await _db.SaveChangesAsync();
 
-        await RevenueEventRecorder.RecordActivationAsync(_db, sub, 0m, 59m, "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), "test", default);
         await _db.SaveChangesAsync();
-        await RevenueEventRecorder.RecordActivationAsync(_db, sub, 0m, 59m, "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), "test", default);
         await _db.SaveChangesAsync();
 
         _db.SubscriptionRevenueEvents.OrderBy(e => e.CreatedAt).Select(e => e.Type)
@@ -113,8 +113,8 @@ public class RevenueEventRecorderTests
         _db.Subscriptions.AddRange(up, down);
         await _db.SaveChangesAsync();
 
-        await RevenueEventRecorder.RecordActivationAsync(_db, up, 59m, 79m, "test", default);
-        await RevenueEventRecorder.RecordActivationAsync(_db, down, 79m, 59m, "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, up, MrrAmount.Eur(59m), MrrAmount.Eur(79m), "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, down, MrrAmount.Eur(79m), MrrAmount.Eur(59m), "test", default);
         await _db.SaveChangesAsync();
 
         _db.SubscriptionRevenueEvents.Single(e => e.SubscriptionId == up.Id).Type.Should().Be(RevenueEventType.Expansion);
@@ -127,7 +127,7 @@ public class RevenueEventRecorderTests
         Subscription sub = NewSubscription(SubscriptionStatus.Trialing);
         sub.BilledUnitAmount = 0m;
 
-        await RevenueEventRecorder.RecordActivationAsync(_db, sub, 0m, 0m, "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(0m), "test", default);
         await _db.SaveChangesAsync();
 
         _db.SubscriptionRevenueEvents.Should().BeEmpty();
@@ -139,8 +139,8 @@ public class RevenueEventRecorderTests
         Subscription sub = NewSubscription();
         (await RevenueEventRecorder.LatestTypeAsync(_db, sub.Id, default)).Should().BeNull();
 
-        RevenueEventRecorder.Record(_db, sub, 0m, 59m, RevenueEventType.New, "t", null, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
-        RevenueEventRecorder.Record(_db, sub, 59m, 59m, RevenueEventType.Paused, "t", null, new DateTime(2026, 5, 12, 0, 0, 0, DateTimeKind.Utc));
+        RevenueEventRecorder.Record(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), RevenueEventType.New, "t", null, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
+        RevenueEventRecorder.Record(_db, sub, MrrAmount.Eur(59m), MrrAmount.Eur(59m), RevenueEventType.Paused, "t", null, new DateTime(2026, 5, 12, 0, 0, 0, DateTimeKind.Utc));
         await _db.SaveChangesAsync();
 
         (await RevenueEventRecorder.LatestTypeAsync(_db, sub.Id, default)).Should().Be(RevenueEventType.Paused);
@@ -211,5 +211,95 @@ public class RevenueEventRecorderTests
         {
             System.Globalization.CultureInfo.CurrentCulture = before;
         }
+    }
+
+    // ── MRR2 (11 Dec 2026): amounts carry their currency ─────────────────
+
+    [Fact]
+    public async Task Record_EuroAmounts_AreMarkedEuro()
+    {
+        RevenueEventRecorder.Record(_db, NewSubscription(), MrrAmount.None, MrrAmount.Eur(59m), RevenueEventType.New, "test", null);
+        await _db.SaveChangesAsync();
+
+        SubscriptionRevenueEvent row = _db.SubscriptionRevenueEvents.Single();
+        row.Currency.Should().Be("eur");
+        row.PreviousCurrency.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(0, 400, RevenueEventType.New)]
+    [InlineData(400, 4_000, RevenueEventType.Expansion)]
+    [InlineData(4_000, 0, RevenueEventType.Churn)]      // the 0 is "no revenue", not "euros"
+    public async Task Record_LekAmounts_AreMarkedLek_AtBothEndsOfTheSubscription(int before, int after, RevenueEventType type)
+    {
+        static MrrAmount Of(int lek) => lek == 0 ? MrrAmount.None : MrrAmount.Lek(lek);
+
+        RevenueEventRecorder.Record(_db, NewSubscription(), Of(before), Of(after), type, "test", null);
+        await _db.SaveChangesAsync();
+
+        SubscriptionRevenueEvent row = _db.SubscriptionRevenueEvents.Single();
+        row.Type.Should().Be(type);
+        row.MrrBefore.Should().Be(before);
+        row.MrrAfter.Should().Be(after);
+        row.Currency.Should().Be("all");
+        row.PreviousCurrency.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(49, 4_000)]
+    [InlineData(400, 400)]     // the same number is not the same amount
+    public async Task Record_FromEurosToLek_IsOneCurrencyChange_WhateverTheCallerCalledIt(int euros, int lek)
+    {
+        RevenueEventRecorder.Record(
+            _db, NewSubscription(), MrrAmount.Eur(euros), MrrAmount.Lek(lek), RevenueEventType.Expansion, "test", null);
+        await _db.SaveChangesAsync();
+
+        SubscriptionRevenueEvent row = _db.SubscriptionRevenueEvents.Single();
+        row.Type.Should().Be(RevenueEventType.CurrencyChange);
+        (row.MrrBefore, row.PreviousCurrency).Should().Be((euros, "eur"));
+        (row.MrrAfter, row.Currency).Should().Be((lek, "all"));
+    }
+
+    [Fact]
+    public async Task RecordActivationAsync_FromAFreePlanInEurosToLek_IsNew_NotACurrencyChange()
+    {
+        // FreePlanState leaves "0 euros" on the row; a studio that pays nothing has no currency to change from.
+        Subscription sub = NewSubscription();
+        sub.BilledUnitAmount = 0m;
+        MrrAmount before = RevenueEventRecorder.MrrBeforeActivation(sub);
+
+        await RevenueEventRecorder.RecordActivationAsync(_db, sub, before, MrrAmount.Lek(400m), "test", default);
+        await _db.SaveChangesAsync();
+
+        _db.SubscriptionRevenueEvents.Single().Type.Should().Be(RevenueEventType.New);
+    }
+
+    [Fact]
+    public void MrrBeforeActivation_OfALekPlan_IsInLek()
+    {
+        Subscription sub = NewSubscription();
+        sub.BilledUnitAmount = 24_000m;
+        sub.BilledCurrency = "ALL";
+        sub.BillingInterval = BillingInterval.Yearly;
+
+        RevenueEventRecorder.MrrBeforeActivation(sub).Should().Be(MrrAmount.Lek(2_000m));
+    }
+
+    [Fact]
+    public void IdempotencyKey_TellsCurrenciesApart_AndStillFitsItsColumn()
+    {
+        Guid subscriptionId = Guid.NewGuid();
+        Guid follows = Guid.NewGuid();
+        string KeyOf(string currency, string? previous)
+        {
+            SubscriptionRevenueEvent row = Row(subscriptionId, RevenueEventType.CurrencyChange, 99999999.99m, 99999999.99m, "s");
+            row.Currency = currency;
+            row.PreviousCurrency = previous;
+            return RevenueEventRecorder.IdempotencyKeyFor(row, follows);
+        }
+
+        string[] keys = [KeyOf("eur", null), KeyOf("all", null), KeyOf("all", "eur"), KeyOf("eur", "all")];
+
+        keys.Should().OnlyHaveUniqueItems().And.OnlyContain(k => k.Length <= 128);
     }
 }

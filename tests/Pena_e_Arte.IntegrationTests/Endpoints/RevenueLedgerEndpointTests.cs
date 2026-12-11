@@ -132,7 +132,8 @@ public class RevenueLedgerEndpointTests(DatabaseFixture fixture)
         // ── movements + retention resolve through the real container and serialize
         HttpResponseMessage movements = await client.SendAsync(WithToken("GET", "/api/v1/platform/mrr-movements?months=3", admin));
         movements.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await movements.Content.ReadFromJsonAsync<List<MrrMovementsDataPointResponse>>())!.Should().HaveCount(3);
+        (await movements.Content.ReadFromJsonAsync<List<MrrMovementsDataPointResponse>>())!
+            .Should().HaveCount(3).And.OnlyContain(m => m.Lek != null);
 
         HttpResponseMessage retention = await client.SendAsync(WithToken("GET", "/api/v1/platform/revenue-retention", admin));
         retention.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -243,6 +244,7 @@ public class RevenueLedgerEndpointTests(DatabaseFixture fixture)
             .Returns(new SubscriptionSnapshot(SubscriptionStatus.Active, null, DateTime.MinValue));
         IPlanLimitService planLimits = Substitute.For<IPlanLimitService>();
         IIdentityService identity = Substitute.For<IIdentityService>();
+        IExchangeRateProvider rates = Substitute.For<IExchangeRateProvider>();
 
         IHostBuilder builder = new HostBuilder()
             .UseDefaultServiceProvider(options =>
@@ -262,6 +264,7 @@ public class RevenueLedgerEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(subscriptions);
                     services.AddSingleton(planLimits);
                     services.AddSingleton(identity);
+                    services.AddSingleton(rates); // the retention rates convert lek
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseTestMySql(fixture.ConnectionString));

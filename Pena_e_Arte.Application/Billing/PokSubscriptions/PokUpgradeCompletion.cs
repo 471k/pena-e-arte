@@ -85,7 +85,7 @@ public class PokUpgradeCompletion(
             PokSubscriptionPlan plan = await db.PokSubscriptionPlans.AsNoTracking()
                 .FirstAsync(p => p.Id == upgrade.PokSubscriptionPlanId, ct);
 
-            decimal mrrBefore = MrrRules.MonthlyEquivalent(subscription);
+            MrrAmount mrrBefore = MrrRules.Billed(subscription);
             subscription.PokSubscriptionId = upgrade.PokSubscriptionId;
             subscription.PokMerchantId = upgrade.PokMerchantId;
             subscription.PokSubscriptionPlanId = plan.Id;
@@ -104,9 +104,9 @@ public class PokUpgradeCompletion(
             subscription.PendingPlanId = null;
             subscription.PendingBillingInterval = null;
 
-            // An upgrade is Expansion whatever the currency: an ALL plan's MRR is 0 before and after (EUR-only MrrRules),
-            // so the row is written even when unchanged.
-            RevenueEventRecorder.Record(db, subscription, mrrBefore, MrrRules.MonthlyEquivalent(subscription),
+            // An upgrade is Expansion, written even when the amount is unchanged. From a euro plan to a lek plan (or
+            // back) the recorder makes it a CurrencyChange: the two amounts can't be compared.
+            RevenueEventRecorder.Record(db, subscription, mrrBefore, MrrRules.Billed(subscription),
                 RevenueEventType.Expansion, source, LedgerKeyPrefix + upgrade.Id, now, recordWhenUnchanged: true);
 
             upgrade.Status = PokUpgradeStatus.Completed;

@@ -152,7 +152,7 @@ public class RevenueLedgerRulesTests
 
         MrrMovementTotals totals = RevenueLedgerRules.MovementsFor(events);
 
-        totals.Should().Be(new MrrMovementTotals(0m, 0m, 0m, 0m, 0m, 0m));
+        totals.Should().Be(new MrrMovementTotals(0m, 0m, 0m, 0m, 0m, 0m, 0m));
     }
 
     [Fact]
@@ -283,7 +283,7 @@ public class RevenueLedgerRulesTests
         DateTime stored = Utc(2026, 3, 20);
         SubscriptionRevenueEvent row = Event(SubA, RevenueEventType.Churn, stored.AddSeconds(secondsAfterTheStoredRow), 49m, 0m);
 
-        RevenueLedgerRules.IsSameMovement(RevenueEventType.Churn, 49m, 0m, stored, row).Should().Be(expected);
+        RevenueLedgerRules.IsSameMovement(new LedgerMovement(RevenueEventType.Churn, 49m, 0m, "eur", null, stored), LedgerMovement.Of(row)).Should().Be(expected);
     }
 
     [Fact]
@@ -292,9 +292,9 @@ public class RevenueLedgerRulesTests
         DateTime stored = Utc(2026, 3, 20);
         SubscriptionRevenueEvent row = Event(SubA, RevenueEventType.Churn, stored.AddSeconds(1), 49m, 0m);
 
-        RevenueLedgerRules.IsSameMovement(RevenueEventType.Contraction, 49m, 0m, stored, row).Should().BeFalse();
-        RevenueLedgerRules.IsSameMovement(RevenueEventType.Churn, 59m, 0m, stored, row).Should().BeFalse();
-        RevenueLedgerRules.IsSameMovement(RevenueEventType.Churn, 49m, 10m, stored, row).Should().BeFalse();
+        RevenueLedgerRules.IsSameMovement(new LedgerMovement(RevenueEventType.Contraction, 49m, 0m, "eur", null, stored), LedgerMovement.Of(row)).Should().BeFalse();
+        RevenueLedgerRules.IsSameMovement(new LedgerMovement(RevenueEventType.Churn, 59m, 0m, "eur", null, stored), LedgerMovement.Of(row)).Should().BeFalse();
+        RevenueLedgerRules.IsSameMovement(new LedgerMovement(RevenueEventType.Churn, 49m, 10m, "eur", null, stored), LedgerMovement.Of(row)).Should().BeFalse();
     }
 
     [Fact]
@@ -309,5 +309,105 @@ public class RevenueLedgerRulesTests
         ];
 
         RevenueLedgerRules.MovementsFor(events).New.Should().Be(59m + 59m + 59m + 79m);
+    }
+
+    // ── MRR2 (11 Dec 2026): a row has a currency ─────────────────────────
+
+    private static SubscriptionRevenueEvent Lek(Guid subscriptionId, RevenueEventType type, DateTime at, decimal before, decimal after)
+    {
+        SubscriptionRevenueEvent e = Event(subscriptionId, type, at, before, after);
+        e.Currency = "all";
+        return e;
+    }
+
+    private static SubscriptionRevenueEvent Switch(
+        Guid subscriptionId, DateTime at, decimal before, string from, decimal after, string to)
+    {
+        SubscriptionRevenueEvent e = Event(subscriptionId, RevenueEventType.CurrencyChange, at, before, after);
+        e.PreviousCurrency = from;
+        e.Currency = to;
+        return e;
+    }
+
+    [Fact]
+    public void MrrAt_CountsEachCurrencyApart()
+    {
+        List<SubscriptionRevenueEvent> events =
+        [
+            Event(SubA, RevenueEventType.New, Utc(2026, 2, 1), 0m, 49m),
+            Lek(SubB, RevenueEventType.New, Utc(2026, 2, 1), 0m, 4_000m),
+        ];
+
+        RevenueLedgerRules.MrrAt(events, Utc(2026, 3, 31)).Should().Be(49m);
+        RevenueLedgerRules.MrrAt(events, Utc(2026, 3, 31), MrrCurrency.Lek).Should().Be(4_000m);
+    }
+
+    [Fact]
+    public void ACurrencyChange_MovesTheSubscription_AndEachMonthsNetMatchesItsMrr()
+    {
+        List<SubscriptionRevenueEvent> events =
+        [
+            Event(SubA, RevenueEventType.New, Utc(2026, 2, 1), 0m, 49m),
+            Switch(SubA, Utc(2026, 3, 10), 49m, "eur", 4_000m, "all"),
+            Switch(SubA, Utc(2026, 4, 10), 4_000m, "all", 59m, "eur"),
+        ];
+
+        foreach (MrrCurrency currency in new[] { MrrCurrency.Eur, MrrCurrency.Lek })
+        {
+            decimal mrr = 0m;
+            for (int month = 2; month <= 4; month++)
+            {
+                mrr += RevenueLedgerRules.MovementsFor(events.Where(e => e.OccurredAt.Month == month), currency).Net;
+                RevenueLedgerRules.MrrAt(events, Utc(2026, month, 28), currency).Should().Be(mrr, $"{currency}, month {month}");
+            }
+        }
+
+        RevenueLedgerRules.MrrAt(events, Utc(2026, 3, 28)).Should().Be(0m);
+        RevenueLedgerRules.MrrAt(events, Utc(2026, 3, 28), MrrCurrency.Lek).Should().Be(4_000m);
+        MrrMovementTotals march = RevenueLedgerRules.MovementsFor(events.Where(e => e.OccurredAt.Month == 3));
+        march.CurrencyChange.Should().Be(-49m);
+        march.Churn.Should().Be(0m);
+        RevenueLedgerRules.BillingSubscriptionsAt(events, Utc(2026, 3, 28)).Should().Equal(SubA);
+    }
+
+    [Fact]
+    public void MovementsInEuro_ConvertsLek_AndReadsACurrencyChangeByItsWorth()
+    {
+        List<SubscriptionRevenueEvent> events =
+        [
+            Event(SubA, RevenueEventType.New, Utc(2026, 3, 1), 0m, 10m),
+            Lek(SubB, RevenueEventType.Churn, Utc(2026, 3, 1), 4_000m, 0m),
+            Switch(Guid.NewGuid(), Utc(2026, 3, 2), 49m, "eur", 5_000m, "all"),
+            Switch(Guid.NewGuid(), Utc(2026, 3, 2), 5_000m, "all", 45m, "eur"),
+        ];
+
+        MrrMovementTotals totals = RevenueLedgerRules.MovementsInEuro(events, lekPerEuro: 100m);
+
+        totals.Should().Be(new MrrMovementTotals(
+            New: 10m, Expansion: 1m, Reactivation: 0m, Contraction: -5m, Churn: -40m, CurrencyChange: 0m, Net: -34m));
+    }
+
+    [Fact]
+    public void FirstEventAt_IsPerCurrency_AndACurrencyChangeBelongsToBoth()
+    {
+        List<SubscriptionRevenueEvent> events = [Event(SubA, RevenueEventType.New, Utc(2026, 2, 1), 0m, 49m)];
+        RevenueLedgerRules.FirstEventAt(events, MrrCurrency.Eur).Should().Be(Utc(2026, 2, 1));
+        RevenueLedgerRules.FirstEventAt(events, MrrCurrency.Lek).Should().BeNull();
+
+        events.Add(Switch(SubA, Utc(2026, 3, 10), 49m, "eur", 4_000m, "all"));
+        RevenueLedgerRules.FirstEventAt(events, MrrCurrency.Eur).Should().Be(Utc(2026, 2, 1));
+        RevenueLedgerRules.FirstEventAt(events, MrrCurrency.Lek).Should().Be(Utc(2026, 3, 10));
+    }
+
+    [Fact]
+    public void TheSameNumbersInAnotherCurrency_AreNotTheSameMovement()
+    {
+        DateTime at = Utc(2026, 3, 20);
+        SubscriptionRevenueEvent euro = Event(SubA, RevenueEventType.Churn, at, 49m, 0m);
+        SubscriptionRevenueEvent lek = Lek(SubA, RevenueEventType.Churn, at.AddSeconds(1), 49m, 0m);
+
+        RevenueLedgerRules.IsSameMovement(LedgerMovement.Of(euro), LedgerMovement.Of(lek)).Should().BeFalse();
+        RevenueLedgerRules.MovementsFor([euro, lek]).Churn.Should().Be(-49m);
+        RevenueLedgerRules.MovementsFor([euro, lek], MrrCurrency.Lek).Churn.Should().Be(-49m);
     }
 }

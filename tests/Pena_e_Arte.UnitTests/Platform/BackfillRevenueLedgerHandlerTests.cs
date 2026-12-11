@@ -22,7 +22,8 @@ public class BackfillRevenueLedgerHandlerTests
         SubscriptionStatus status = SubscriptionStatus.Active,
         decimal? billedAmount = 59m,
         bool studioActive = true,
-        BillingInterval interval = BillingInterval.Monthly)
+        BillingInterval interval = BillingInterval.Monthly,
+        string currency = "eur")
     {
         Studio studio = new()
         {
@@ -46,7 +47,7 @@ public class BackfillRevenueLedgerHandlerTests
             BillingInterval = interval,
             BilledUnitAmount = billedAmount,
             BilledQuantity = billedAmount is null ? null : 1,
-            BilledCurrency = billedAmount is null ? null : "eur",
+            BilledCurrency = billedAmount is null ? null : currency,
             CreatedAt = Signup.AddDays(-10),
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(20),
         };
@@ -153,6 +154,8 @@ public class BackfillRevenueLedgerHandlerTests
         await SeedSubscription(billedAmount: 79m, studioActive: false); // suspended: New + Paused
         await SeedSubscription(SubscriptionStatus.PastDue, billedAmount: 49m);
         await SeedSubscription(SubscriptionStatus.Cancelled, billedAmount: 29m);
+        await SeedSubscription(billedAmount: 4_000m, currency: "all");
+        await SeedSubscription(billedAmount: 24_000m, interval: BillingInterval.Yearly, currency: "all");
 
         await CreateSut().Handle(new BackfillRevenueLedgerCommand(), default);
         _db.ChangeTracker.Clear();
@@ -163,6 +166,9 @@ public class BackfillRevenueLedgerHandlerTests
 
         fromLedger.Should().Be(fromRules);
         fromRules.Should().BeGreaterThan(0m);
+
+        RevenueLedgerRules.MrrAt(_db.SubscriptionRevenueEvents.ToList(), now, MrrCurrency.Lek).Should().Be(6_000m)
+            .And.Be(MrrRules.MrrAt(await MrrInputLoader.LoadAsync(_db, default), now, now, MrrCurrency.Lek));
     }
 
     [Fact]
@@ -188,5 +194,59 @@ public class BackfillRevenueLedgerHandlerTests
         command.Created.Should().Be(1);
         command.SkippedAlreadyInLedger.Should().Be(0);
         command.SkippedNotBilling.Should().Be(1);
+    }
+
+    // ── MRR2 (11 Dec 2026): lek in the ledger ────────────────────────────
+
+    private async Task AddPayment(Subscription sub, DateTime paidAt, string currency)
+    {
+        _db.SubscriptionInvoicePayments.Add(new SubscriptionInvoicePayment
+        {
+            SubscriptionId = sub.Id,
+            StudioId = sub.StudioId,
+            PokChargeId = Guid.NewGuid().ToString(),
+            AmountPaid = 400m,
+            Currency = currency,
+            PaidAt = paidAt,
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task Handle_LekSubscription_IsSeededInLek_FromItsFirstLekPayment_NotFromTheEndOfItsTrial()
+    {
+        Subscription sub = await SeedSubscription(billedAmount: 400m, currency: "all");
+        DateTime firstPaid = new(2026, 12, 11, 13, 3, 0, DateTimeKind.Utc);
+        await AddPayment(sub, firstPaid.AddMonths(1), "all");
+        await AddPayment(sub, firstPaid, "all");
+        await AddPayment(sub, firstPaid.AddMonths(-1), "eur"); // an earlier plan, in euros
+
+        await CreateSut().Handle(new BackfillRevenueLedgerCommand(), default);
+
+        SubscriptionRevenueEvent row = _db.SubscriptionRevenueEvents.Single();
+        row.Type.Should().Be(RevenueEventType.New);
+        row.MrrAfter.Should().Be(400m);
+        row.Currency.Should().Be("all");
+        row.OccurredAt.Should().Be(firstPaid);
+    }
+
+    [Fact]
+    public async Task Handle_LekSubscriptionWhoseOnlyRowsPredateMrr2_IsSeeded()
+    {
+        Subscription sub = await SeedSubscription(billedAmount: 400m, currency: "all");
+        _db.SubscriptionRevenueEvents.Add(new SubscriptionRevenueEvent
+        {
+            SubscriptionId = sub.Id,
+            StudioId = sub.StudioId,
+            OccurredAt = DateTime.UtcNow.AddDays(-30),
+            Type = RevenueEventType.Expansion, // 0 to 0 in euros: what an upgrade between lek plans used to leave
+            Source = "old",
+            StripeEventId = "old",
+        });
+        await _db.SaveChangesAsync();
+
+        (await CreateSut().Handle(new BackfillRevenueLedgerCommand(), default)).Should().Be(new BackfillRevenueLedgerResponse(1, 0, 0));
+        (await CreateSut().Handle(new BackfillRevenueLedgerCommand(), default)).Should().Be(new BackfillRevenueLedgerResponse(0, 1, 0));
     }
 }

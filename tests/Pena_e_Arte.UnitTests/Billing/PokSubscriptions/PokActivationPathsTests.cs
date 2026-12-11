@@ -96,9 +96,13 @@ public class PokActivationPathsTests
         sub.BilledCurrency.Should().Be("all");
         sub.CurrentPeriodEnd.Should().Be(UtcNow.AddMonths(1));
         sub.TrialExpiresAt.Should().BeNull();
-        // MrrRules counts EUR only (PlatformCurrency), so an ALL activation is 0 -> 0 MRR and the ledger writes no
-        // row. Known and deliberate until S3/S5 (PR note); the EUR tests below prove the one-row rule.
-        (await _db.SubscriptionRevenueEvents.CountAsync()).Should().Be(0);
+        // MRR2 (11 Dec 2026): a lek plan starting is in the revenue history, in lek. (It used to leave no row.)
+        SubscriptionRevenueEvent started = await _db.SubscriptionRevenueEvents.SingleAsync();
+        started.Type.Should().Be(RevenueEventType.New);
+        started.MrrBefore.Should().Be(0m);
+        started.MrrAfter.Should().Be(2000m);
+        started.Currency.Should().Be("all");
+        started.PreviousCurrency.Should().BeNull();
     }
 
     [Fact]

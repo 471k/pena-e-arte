@@ -32,9 +32,11 @@ public class GetMrrHistoryHandler(IAppDbContext db, ILogger<GetMrrHistoryHandler
 
         // Recorded history: months on or after the ledger's first event read the ledger; earlier
         // months keep Batch 2's reconstruction from current state, flagged as estimated. Loaded
-        // once and reused across the loop, same as the reconstruction inputs above.
+        // once and reused across the loop, same as the reconstruction inputs above. MRR2: each currency from its own
+        // first event, because euros were recorded before lek was.
         List<SubscriptionRevenueEvent> ledgerEvents = await db.SubscriptionRevenueEvents.ToListAsync(ct);
-        DateTime? ledgerStart = ledgerEvents.Count == 0 ? null : ledgerEvents.Min(e => e.OccurredAt);
+        DateTime? euroStart = RevenueLedgerRules.FirstEventAt(ledgerEvents, MrrCurrency.Eur);
+        DateTime? lekStart = RevenueLedgerRules.FirstEventAt(ledgerEvents, MrrCurrency.Lek);
 
         DateTime now = DateTime.UtcNow;
         var result = new List<MrrDataPointResponse>(months);
@@ -46,17 +48,18 @@ public class GetMrrHistoryHandler(IAppDbContext db, ILogger<GetMrrHistoryHandler
             // D2: the current month is measured now; every earlier month at its own last moment.
             DateTime t = i == 0 ? now : MrrRules.EndOfMonth(monthStart);
 
-            bool isRecorded = ledgerStart is DateTime start && t >= start;
-            decimal mrr = isRecorded
+            bool euroRecorded = t >= euroStart;
+            bool lekRecorded = t >= lekStart;
+            decimal mrr = euroRecorded
                 ? RevenueLedgerRules.MrrAt(ledgerEvents, t)
                 : MrrRules.MrrAt(inputs, t, now);
+            // Returned in lek and never added to the euro figure.
+            decimal mrrLek = lekRecorded
+                ? RevenueLedgerRules.MrrAt(ledgerEvents, t, MrrCurrency.Lek)
+                : MrrRules.MrrAt(inputs, t, now, MrrCurrency.Lek);
 
-            // B9: the ledger records euro amounts only (every writer goes through MrrRules.MonthlyEquivalent, which
-            // is 0 for a lek subscription), so the lek figure is always the reconstruction from current state,
-            // recorded month or not. It is returned in lek and never added to the euro figure.
-            decimal mrrLek = MrrRules.MrrAt(inputs, t, now, MrrCurrency.Lek);
-
-            result.Add(new MrrDataPointResponse(monthStart.ToString("yyyy-MM"), mrr, IsEstimated: !isRecorded, mrrLek));
+            result.Add(new MrrDataPointResponse(
+                monthStart.ToString("yyyy-MM"), mrr, IsEstimated: !euroRecorded, mrrLek, IsLekEstimated: !lekRecorded));
         }
 
         return result;

@@ -24,7 +24,7 @@ import {
 import { MrrChart } from "./MrrChart";
 import { MrrMovementsChart } from "./MrrMovementsChart";
 import { KpiCard, KpiSkeleton } from "./KpiCard";
-import { LEDGER_EURO_ONLY_NOTE, revenueCards } from "../mrrDisplay";
+import { retentionNote, revenueCards } from "../mrrDisplay";
 import { ExtendTrialReview } from "./ExtendTrialReview";
 import { TRIAL_EXTENDABLE } from "./subscriptionKnowledge";
 import { ActionReceiptArea } from "./ActionReceipt";
@@ -322,14 +322,14 @@ export function AdminDashboardPage() {
                     value={retention?.grossRevenueRetention == null ? "—" : formatPercent(retention.grossRevenueRetention)}
                     icon={<ShieldCheck className="h-6 w-6" />}
                     subtitle={`${retentionPeriodLabel(retention?.periodStart)} · excludes expansion`}
-                    note={LEDGER_EURO_ONLY_NOTE}
+                    note={retentionNote(retention)}
                   />
                   <KpiCard
                     label="Net Revenue Retention"
                     value={retention?.netRevenueRetention == null ? "—" : formatPercent(retention.netRevenueRetention)}
                     icon={<Percent className="h-6 w-6" />}
                     subtitle={`${retentionPeriodLabel(retention?.periodStart)} · incl. expansion`}
-                    note={LEDGER_EURO_ONLY_NOTE}
+                    note={retentionNote(retention)}
                     accent={retention?.netRevenueRetention != null && retention.netRevenueRetention >= 1 ? "success" : "default"}
                   />
                 </>

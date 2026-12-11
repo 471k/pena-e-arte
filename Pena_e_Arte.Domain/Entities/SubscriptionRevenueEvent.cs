@@ -22,6 +22,14 @@ public class SubscriptionRevenueEvent
     public decimal MrrBefore { get; set; }
     public decimal MrrAfter { get; set; }
 
+    /// <summary>MRR2 (11 Dec 2026): the currency of MrrAfter, "eur" or "all" (lek), as <c>Subscription.BilledCurrency</c>
+    /// writes it. Also that of MrrBefore, unless <see cref="PreviousCurrency"/> is set. Amounts in different currencies
+    /// are never added up as they are.</summary>
+    public string Currency { get; set; } = "eur";
+
+    /// <summary>The currency of MrrBefore, on a CurrencyChange row only. Null on every other row.</summary>
+    public string? PreviousCurrency { get; set; }
+
     /// <summary>The handler/job class name that wrote it.</summary>
     public string Source { get; set; } = string.Empty;
 

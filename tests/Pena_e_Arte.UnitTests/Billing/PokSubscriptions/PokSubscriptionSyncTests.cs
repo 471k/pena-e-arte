@@ -129,6 +129,25 @@ public class PokSubscriptionSyncTests
         await _bed.Access.Received(1).InvalidateCacheAsync(_bed.Studio.Id, Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(SubscriptionStatus.Active, "past_due", RevenueEventType.PastDue)]
+    [InlineData(SubscriptionStatus.PastDue, "active", RevenueEventType.Recovered)]
+    public async Task A_lek_plans_failed_and_recovered_payments_are_in_the_revenue_history_in_lek(
+        SubscriptionStatus stored, string pokSays, RevenueEventType expected)
+    {
+        _bed.SeedBilled(s => { s.Status = stored; s.BilledCurrency = "all"; s.BilledUnitAmount = 2000m; });
+        PokSubscriptionPlan planRow = await _bed.Db.PokSubscriptionPlans.SingleAsync(p => p.Id == _bed.SoloEurMonthly.Id);
+        (planRow.Currency, planRow.Amount) = ("ALL", 2000m);
+        await _bed.Db.SaveChangesAsync();
+        _bed.Db.ChangeTracker.Clear();
+
+        await Apply(Info(pokSays, cycles: 2), eventId: "evt-lek");
+
+        SubscriptionRevenueEvent row = await _bed.Db.SubscriptionRevenueEvents.SingleAsync();
+        row.Type.Should().Be(expected);
+        (row.MrrBefore, row.MrrAfter, row.Currency).Should().Be((2000m, 2000m, "all"));
+    }
+
     [Fact]
     public async Task Past_due_without_an_event_time_uses_now()
     {
@@ -189,8 +208,8 @@ public class PokSubscriptionSyncTests
     [Fact]
     public async Task An_ALL_plan_dropping_to_Free_still_writes_its_churn_row()
     {
-        // Seen in the 4 Dec staging run: MrrRules counts EUR only, so an ALL plan has MRR 0 before and after, and the
-        // recorder's "unchanged" skip dropped the churn row. Every POK studio billed in ALL would vanish from churn counts.
+        // Seen in the 4 Dec staging run: an ALL plan read 0 before and after, so its churn row was dropped. Since MRR2
+        // (11 Dec 2026) the row carries what the studio paid, in lek.
         _bed.SeedBilled(s => { s.BilledCurrency = "all"; s.BilledUnitAmount = 2000m; });
         PokSubscriptionPlan planRow = await _bed.Db.PokSubscriptionPlans.SingleAsync(p => p.Id == _bed.SoloEurMonthly.Id);
         planRow.Currency = "ALL";
@@ -203,8 +222,9 @@ public class PokSubscriptionSyncTests
         result.Outcome.Should().Be(PokSyncOutcome.DroppedToFree);
         SubscriptionRevenueEvent churn = await _bed.Db.SubscriptionRevenueEvents.SingleAsync();
         churn.Type.Should().Be(RevenueEventType.Churn);
-        churn.MrrBefore.Should().Be(0m);
+        churn.MrrBefore.Should().Be(2000m);
         churn.MrrAfter.Should().Be(0m);
+        churn.Currency.Should().Be("all", "the plan's currency, though the studio is on Free (in euros) by now");
         churn.PlanId.Should().Be(PokPlanCatalog.SoloPlanId);
         churn.StripeEventId.Should().Be("pok:evt-all-end");
     }

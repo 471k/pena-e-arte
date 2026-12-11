@@ -40,7 +40,7 @@ public class UnsuspendStudioHandler(
             RevenueEventType? latestType = await RevenueEventRecorder.LatestTypeAsync(db, activeSubscription.Id, ct);
             if (latestType == RevenueEventType.Paused)
             {
-                decimal mrr = MrrRules.MonthlyEquivalent(activeSubscription);
+                MrrAmount mrr = MrrRules.Billed(activeSubscription);
                 RevenueEventRecorder.Record(db, activeSubscription, mrr, mrr, RevenueEventType.Resumed,
                     nameof(UnsuspendStudioHandler), stripeEventId: null);
             }

@@ -42,11 +42,21 @@ public class BackfillRevenueLedgerHandler(
     {
         List<SubscriptionRevenueInput> inputs = await MrrInputLoader.LoadAsync(db, ct);
 
-        HashSet<Guid> alreadyInLedger = (await db.SubscriptionRevenueEvents
-                .Select(e => e.SubscriptionId)
+        // By currency: a lek subscription whose rows all predate MRR2 has only empty euro rows, so it isn't in yet.
+        HashSet<(Guid SubscriptionId, string Currency)> alreadyInLedger = (await db.SubscriptionRevenueEvents
+                .Select(e => new { e.SubscriptionId, e.Currency })
                 .Distinct()
                 .ToListAsync(ct))
+            .Select(e => (e.SubscriptionId, e.Currency))
             .ToHashSet();
+
+        // A lek plan is only ever paid by card, so its first lek payment is when it started. (The window below starts
+        // when the trial ended, which can be weeks before the studio paid anything.)
+        Dictionary<Guid, DateTime> firstLekPayment = await db.SubscriptionInvoicePayments
+            .Where(p => p.Currency == MrrRules.LekCurrency)
+            .GroupBy(p => p.SubscriptionId)
+            .Select(g => new { SubscriptionId = g.Key, PaidAt = g.Min(p => p.PaidAt) })
+            .ToDictionaryAsync(p => p.SubscriptionId, p => p.PaidAt, ct);
 
         DateTime now = DateTime.UtcNow;
         int created = 0;
@@ -56,15 +66,15 @@ public class BackfillRevenueLedgerHandler(
         foreach (SubscriptionRevenueInput input in inputs)
         {
             Subscription subscription = input.Subscription;
-            decimal mrr = MrrRules.MonthlyEquivalent(subscription);
+            MrrAmount mrr = MrrRules.Billed(subscription);
 
-            if (subscription.Status != SubscriptionStatus.Active || mrr <= 0m)
+            if (subscription.Status != SubscriptionStatus.Active || mrr.Amount <= 0m)
             {
                 skippedNotBilling++;
                 continue;
             }
 
-            if (alreadyInLedger.Contains(subscription.Id))
+            if (alreadyInLedger.Contains((subscription.Id, MrrRules.CodeOf(mrr.Currency))))
             {
                 skippedAlreadyInLedger++;
                 continue;
@@ -77,8 +87,10 @@ public class BackfillRevenueLedgerHandler(
                 continue;
             }
 
-            DateTime start = window.Value.Start;
-            RevenueEventRecorder.Record(db, subscription, 0m, mrr, RevenueEventType.New, Source, stripeEventId: null, start);
+            DateTime start = mrr.Currency == MrrCurrency.Lek && firstLekPayment.TryGetValue(subscription.Id, out DateTime firstPaid)
+                ? firstPaid
+                : window.Value.Start;
+            RevenueEventRecorder.Record(db, subscription, MrrAmount.None, mrr, RevenueEventType.New, Source, stripeEventId: null, start);
 
             // A suspended studio's Active subscription is not in headline MRR (D6): pair the New
             // with a Paused so the ledger agrees with MrrRules now, and a later unsuspend has

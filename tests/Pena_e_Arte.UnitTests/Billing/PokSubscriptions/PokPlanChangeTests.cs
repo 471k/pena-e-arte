@@ -295,6 +295,29 @@ public class PokPlanChangeTests
             Arg.Is<string>(b => b.Contains("You moved to a higher plan")), Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("ALL", "ALL", RevenueEventType.Expansion)]
+    [InlineData("EUR", "ALL", RevenueEventType.CurrencyChange)]
+    public async Task An_upgrade_to_a_lek_plan_is_in_the_revenue_history_in_lek(
+        string from, string to, RevenueEventType expected)
+    {
+        await StartUpgradeAsync();
+        Subscription solo = await _bed.Db.Subscriptions.SingleAsync(s => s.StudioId == _bed.Studio.Id);
+        (solo.BilledCurrency, solo.BilledUnitAmount) = (from.ToLowerInvariant(), 2000m);
+        PokSubscriptionPlan bought = await _bed.Db.PokSubscriptionPlans.SingleAsync(p => p.Id == _studioMonthly.Id);
+        (bought.Currency, bought.Amount) = (to, 4000m);
+        await _bed.Db.SaveChangesAsync();
+        _bed.Db.ChangeTracker.Clear();
+        _bed.PokSays(NewSub("active"));
+
+        await _bed.RunAsync(_bed.StoreEvent(ProcessPokSubscriptionEventHandler.CreatedEvent, pokSubscriptionId: NewPokId));
+
+        SubscriptionRevenueEvent row = await _bed.Db.SubscriptionRevenueEvents.AsNoTracking().SingleAsync();
+        row.Type.Should().Be(expected);
+        (row.MrrBefore, row.MrrAfter, row.Currency).Should().Be((2000m, 4000m, "all"));
+        row.PreviousCurrency.Should().Be(from == to ? null : "eur");
+    }
+
     [Fact]
     public async Task The_old_subscriptions_canceled_event_after_the_switch_never_drops_the_studio_to_Free()
     {
