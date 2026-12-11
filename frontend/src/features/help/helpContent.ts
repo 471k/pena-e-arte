@@ -2018,7 +2018,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Switching from yearly to monthly billing takes effect when your paid year ends. To move to a bigger plan straight away, choose its yearly option.",
       "\"Continue to secure payment\" takes you to POK's secure payment page and brings you back to TattooOS afterwards. The card page shows the business name Ali Kreku: that's us. Your plan activates within a minute or two of paying; the page you come back to tells you when it has.",
       "Prices by card are in your studio's currency, which must be ALL or EUR. If it's something else, the page links you to Studio settings, Money to set it first.",
-      "A launch offer runs until 7 January 2027, its last day: 80% off every paid plan. The plan cards show it: the offer price, the standard price struck through, and \"Launch offer: last day 7 January\". The price shown is the price you pay, monthly or yearly. Subscribe on or before the last day and you keep the offer price until we tell you, at least a month ahead, that it's moving to the standard price.",
+      "A launch offer runs until 7 January 2027, its last day: 80% off every paid plan. The plan cards show it: the offer price, the standard price struck through, and \"Launch offer: last day 7 January\". The price shown is the price you pay, monthly or yearly. Subscribe on or before the last day and you keep the offer price until we tell you, at least 30 days ahead, that it's moving to the standard price.",
       "Left the payment page without paying? Choosing the same plan again within 30 minutes reopens the same page. Choosing a different plan replaces it, so only one payment can ever go through.",
       "After paying, the page you come back to may say \"We couldn't find that payment\". That happens when the link belongs to another studio's account or an old checkout: open Billing to see your own plan.",
       "Opened an old payment link again, for a plan you already pay by card? The page says \"Your plan is already set up\": open Billing to see where your plan stands.",
@@ -2450,7 +2450,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click a studio's name to open its page.",
     ],
     tips: [
-      "No move happens before the first renewal at least one month after the notice. Dates are in Europe/Tirane, the offer's time zone.",
+      "No move happens before the first renewal at least 30 days after the notice. Dates are in Europe/Tirane, the offer's time zone.",
       "This page has no actions. The hourly job sends the notices and schedules the moves; it stays off until the step-up is switched on.",
       "If the saved card isn't charged at the move, the studio keeps its plan while the card is tried again on days 1, 3 and 7. After that it moves to the Free plan and the row reads \"Not paid, on Free\".",
     ],
