@@ -59,14 +59,22 @@ public static class CancellationQuotes
                 charge)
             : null;
 
+    /// <summary>RUN8 HN4-FIX (D21 + Finance 14 Nov, confirmed 10 Dec): a yearly plan's first payment comes back in full only
+    /// within this many days of that payment. After that the §8 yearly formula applies (<see cref="BuildPokYearly"/>).</summary>
+    public const int YearlyFirstPaymentRefundDays = 30;
+
     /// <summary>
     /// W1 S4d (D21, dormant): the studio's first paid period, i.e. its only succeeded POK charge ever, when no first-month
     /// refund was ever recorded for it. Null otherwise (a second charge, an earlier first-month refund, no charge). Studio
     /// wide, so cancelling, resubscribing and cancelling again never qualifies twice; and because the refund points at
     /// that one charge, the unique charge index on subscription_refunds turns a race into "already recorded".
+    /// RUN8 HN4-FIX: a <b>yearly</b> plan qualifies only while <paramref name="now"/> is at most
+    /// <see cref="YearlyFirstPaymentRefundDays"/> days after that charge's <c>PaidAt</c>; its one charge covers 12 months, so
+    /// without the limit a yearly studio cancelling in month 11 would get the whole year back. Monthly is unchanged: its
+    /// first period is its window. Both callers (the quote and the cancel) pass the same interval and clock, so they agree.
     /// </summary>
     public static async Task<SubscriptionInvoicePayment?> FirstMonthChargeAsync(
-        IAppDbContext db, Guid studioId, CancellationToken ct)
+        IAppDbContext db, Guid studioId, BillingInterval interval, DateTime now, CancellationToken ct)
     {
         List<SubscriptionInvoicePayment> charges = await db.SubscriptionInvoicePayments
             .Where(p => p.StudioId == studioId && p.PokChargeId != null && p.AmountPaid > 0m)
@@ -75,10 +83,17 @@ public static class CancellationQuotes
             .ToListAsync(ct);
         if (charges.Count != 1)
             return null;
+        if (!WithinFirstPaymentWindow(interval, charges[0], now))
+            return null;
         bool refundedBefore = await db.SubscriptionRefunds
             .AnyAsync(r => r.StudioId == studioId && r.Rule == RefundRule.FirstMonth, ct);
         return refundedBefore ? null : charges[0];
     }
+
+    /// <summary>RUN8 HN4-FIX: monthly always (its first period is the window); yearly only up to and including
+    /// <see cref="YearlyFirstPaymentRefundDays"/> days after the first payment.</summary>
+    public static bool WithinFirstPaymentWindow(BillingInterval interval, SubscriptionInvoicePayment firstCharge, DateTime now) =>
+        interval != BillingInterval.Yearly || now <= firstCharge.PaidAt.AddDays(YearlyFirstPaymentRefundDays);
 
     /// <summary>W1 S4d: the first charge in full, monthly or yearly (D21 "first paid month… unconditionally", read as the
     /// first charge, flagged), and the plan ends now. <see cref="CancellationQuoteResponse.Rule"/> = "FirstMonth" tells the

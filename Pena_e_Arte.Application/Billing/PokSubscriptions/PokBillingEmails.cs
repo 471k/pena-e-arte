@@ -228,7 +228,7 @@ public static class PokBillingEmails
     // before then. {plan}, {amount}, {period} and {date} are filled in by LaunchOfferStepUpNoticeBody.
     public const string LaunchOfferStepUpNoticeText =
         "The launch offer has ended. Your {plan} plan stays at the offer price for now. From your first renewal on or " +
-        "after {date}, it costs the standard price of {amount} per {period}. If you don't want to continue at that " +
+        "after {date}, at least 30 days from this notice, it costs the standard price of {amount} per {period}. If you don't want to continue at that " +
         "price, cancel your plan on the Billing page before that renewal; you keep it until the end of the period you paid for.";
 
     /// <param name="notBeforeDay">The earliest day of the move, already a date in Europe/Tirane (<see cref="FormatDateIn"/>).</param>
