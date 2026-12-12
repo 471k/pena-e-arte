@@ -53,6 +53,11 @@ export interface EuroTotalRevenue {
   rateSource:       string;
   /** True when the rate is more than 7 days old. */
   rateIsStale:      boolean;
+  /** RUN8 Phase 7, the headline: lek MRR + euro MRR x rate, the euro part rounded once to two places. Absent from a
+   * server older than the headline (then the euro total is the headline, as before). */
+  lekTotalMrr?:              number;
+  /** Both months at this same rate. */
+  lekTotalMrrGrowthPercent?: number | null;
 }
 
 export type SubscriptionStatus =

@@ -32,7 +32,8 @@ public class GetCancellationQuoteHandler(
         {
             // W1 S4d (dormant): the first paid period comes back in full, and the plan ends now.
             if (firstMonth.Enabled && !billed.Subscription.CancelAtPeriodEnd
-                && await CancellationQuotes.FirstMonthChargeAsync(db, billed.Subscription.StudioId, ct) is { } first
+                && await CancellationQuotes.FirstMonthChargeAsync(
+                    db, billed.Subscription.StudioId, billed.Subscription.BillingInterval, clock.GetUtcNow().UtcDateTime, ct) is { } first
                 && first.SubscriptionId == billed.Subscription.Id)
             {
                 return CancellationQuotes.BuildPokFirstMonth(

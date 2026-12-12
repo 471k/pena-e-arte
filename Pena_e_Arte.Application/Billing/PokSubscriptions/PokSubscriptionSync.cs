@@ -5,6 +5,7 @@ using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Money;
 
 namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 
@@ -499,8 +500,9 @@ public class PokSubscriptionSync(
         {
             case PendingEmailKind.CancelScheduled:
                 await PokBillingEmails.SendAsync(db, notifications, studio,
-                    PokBillingEmails.CancellationScheduledSubject(planName, email.EndsOn!.Value),
-                    PokBillingEmails.CancellationScheduledBody(studio.Name, planName, email.EndsOn!.Value),
+                    PokBillingEmails.CancellationScheduledSubject(planName, email.EndsOn!.Value, studio.Timezone),
+                    PokBillingEmails.CancellationScheduledBody(studio.Name, planName, email.EndsOn!.Value, studio.Timezone,
+                        await CancelNowRefundAsync(subscription, now, ct)),
                     now, logger, "cancellation-scheduled", ct);
                 break;
             case PendingEmailKind.ChangeScheduled when email.Change?.Charge is { } charge:
@@ -528,6 +530,19 @@ public class PokSubscriptionSync(
                     now, logger, "now-on-free", ct);
                 break;
         }
+    }
+
+    /// <summary>RUN8 YRCX1: for a yearly plan, today's §8(b) formula refund (the quote the owner gets by cancelling in
+    /// TattooOS now), formatted; null for a monthly plan, a refund of 0 (from month 10), or one that can't be worked out.
+    /// The same calculation as the cancel itself (<see cref="CancellationQuotes.PokYearlyQuote"/> on the latest charge).</summary>
+    private async Task<string?> CancelNowRefundAsync(Subscription subscription, DateTime now, CancellationToken ct)
+    {
+        if (subscription.BillingInterval != BillingInterval.Yearly)
+            return null;
+        SubscriptionInvoicePayment? charge = await CancellationQuotes.LatestPokChargeAsync(db, subscription.Id, ct);
+        return CancellationQuotes.PokYearlyQuote(charge, now) is { RefundAmount: > 0m } quote
+            ? MoneyText.Format(quote.RefundAmount, charge!.Currency)
+            : null;
     }
 
     private enum PendingEmailKind { CancelScheduled, ChangeScheduled, NowOnFree, PlanReady }

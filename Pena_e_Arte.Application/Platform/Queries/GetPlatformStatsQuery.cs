@@ -88,6 +88,9 @@ public class GetPlatformStatsHandler(
         {
             decimal totalMrr = MrrEuroTotal.Of(mrr, lekMrr, rate.Rate);
             decimal totalLastMonthMrr = MrrEuroTotal.Of(lastMonthMrr, lekLastMonthMrr, rate.Rate);
+            // RUN8 Phase 7: the lek total (the headline) at the same rate; its growth keeps both months at that rate too.
+            decimal lekTotalMrr = MrrEuroTotal.LekOf(mrr, lekMrr, rate.Rate);
+            decimal lekTotalLastMonthMrr = MrrEuroTotal.LekOf(lastMonthMrr, lekLastMonthMrr, rate.Rate);
             euroTotal = new EuroTotalRevenueResponse(
                 totalMrr,
                 (double?)DisplayNumbers.PercentChange(totalMrr, totalLastMonthMrr),
@@ -95,7 +98,9 @@ public class GetPlatformStatsHandler(
                 rate.Rate,
                 rate.RateDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 rate.Source,
-                rate.IsStale);
+                rate.IsStale,
+                lekTotalMrr,
+                (double?)DisplayNumbers.PercentChange(lekTotalMrr, lekTotalLastMonthMrr));
         }
 
         int conversionDenominator = activeSubscriptions + trialStudios + gracePeriodStudios;

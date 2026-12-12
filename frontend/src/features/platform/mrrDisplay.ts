@@ -6,8 +6,9 @@ import type { EuroTotalRevenue, LekRevenue, PlatformStatsResponse, RevenueRetent
  * Studios in Albania pay their plan in lek (ALL) or in euros. The rules, in one place:
  *
  *  - A lek amount is never added to a euro amount as if it were euros.
- *  - The MRR card's headline is one figure in euros: euro MRR plus lek MRR converted at the newest stored Bank of
- *    Albania rate. The card always shows both parts, the rate and the rate's date beside it.
+ *  - The MRR card's headline is one figure in lek (RUN8 Phase 7, Finance 10 Dec 2026): lek MRR plus euro MRR
+ *    converted at the newest stored Bank of Albania rate, with the euro total (lek converted at that same rate)
+ *    underneath. The card always shows both parts, the rate and the rate's date beside it.
  *  - With no stored rate there is no total: the card shows the euro figure and the lek figure side by side and says
  *    why. It never shows a total worked out with 0 or with a guessed rate.
  *  - The smaller figures (at risk, paused, cancelling at period end) are shown per currency, not converted.
@@ -51,6 +52,15 @@ export function formatRateDate(isoDate: string): string {
   if (!year || !month || !day) return isoDate;
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
     .format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+/** The lek headline as worked out (to two places, Finance's rule), not rounded to whole lek: "ALL 3,966.80". Intl knows
+ * lek with no decimals, so the two places are asked for here; a whole amount stays whole ("ALL 4,200"). */
+export function formatLekTotal(amount: number): string {
+  const digits = Number.isInteger(amount) ? 0 : 2;
+  return new Intl.NumberFormat(APP_LOCALE, {
+    style: "currency", currency: "ALL", minimumFractionDigits: digits, maximumFractionDigits: 2,
+  }).format(amount);
 }
 
 function formatRate(rate: number): string {
@@ -171,18 +181,23 @@ export function revenueCards(stats: PlatformStatsResponse | undefined): RevenueC
     };
   }
 
-  // Lek and a stored rate: one euro total, with its parts, its rate and the rate's date.
+  // Lek and a stored rate: one lek total as the headline (RUN8 Phase 7), the euro total underneath, with the parts,
+  // the rate and the rate's date. A server without the lek total keeps the euro total as the headline.
   if (total) {
     const rateDate = formatRateDate(total.rateDate);
     const stale = total.rateIsStale ? " That rate is more than 7 days old." : "";
+    const lekHeadline = typeof total.lekTotalMrr === "number" && Number.isFinite(total.lekTotalMrr);
+    const headlineGrowth = lekHeadline ? (total.lekTotalMrrGrowthPercent ?? null) : total.mrrGrowthPercent;
     return {
       ...shared,
       mrr: {
-        value:    formatEuro(total.mrr),
-        subtitle: growthText(total.mrrGrowthPercent) + extras,
+        value:          lekHeadline ? formatLekTotal(total.lekTotalMrr!) : formatEuro(total.mrr),
+        secondaryValue: lekHeadline ? formatEuro(total.mrr) : undefined,
+        subtitle:       growthText(headlineGrowth) + extras,
         note:
           `${formatEuro(stats.mrr)} in euros + ${formatLek(lek.mrr)} in lek. ` +
-          `Lek converted at the Bank of Albania rate of ${rateDate}: 1 EUR = ${formatRate(total.rate)} ALL.` +
+          `${lekHeadline ? "Converted" : "Lek converted"} at the Bank of Albania rate of ${rateDate}: ` +
+          `1 EUR = ${formatRate(total.rate)} ALL.` +
           stale + uncountedSentence(stats),
       },
       arpa: {
@@ -190,7 +205,7 @@ export function revenueCards(stats: PlatformStatsResponse | undefined): RevenueC
         subtitle: "MRR ÷ paying studios",
         note:     `Euro total: lek converted at the ${rateDate} rate.`,
       },
-      mrrGrowthPercent: total.mrrGrowthPercent,
+      mrrGrowthPercent: headlineGrowth,
     };
   }
 

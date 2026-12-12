@@ -1,8 +1,9 @@
 namespace Pena_e_Arte.Domain.Entities;
 
-// W9 (9 Dec 2026): history only. A row was written when a referred studio's first Stripe subscription got the
-// referral coupon. Stripe billing is removed and POK has no coupons, so no new row is written; the owner's referral
-// card still counts the stored ones (GetReferralStatsQuery). What replaces the reward is an open product question.
+// Until W9 (9 Dec 2026) a row was written when a referred studio's first Stripe subscription got the referral coupon.
+// RUN8 REF2 (11 Dec 2026): a row is written when a studio registers with a valid code (RegisterStudioCommand), with
+// no discount or reward (POK has no coupons), so the owner's referral card counts the studios that joined with its
+// code (GetReferralStatsQuery.RedemptionCount). What replaces the referrer reward is an open product question.
 public class ReferralRedemption
 {
     public Guid Id { get; init; } = Guid.NewGuid();

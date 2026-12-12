@@ -86,6 +86,23 @@ describe("revenueCards", () => {
     expect(cards.mrrGrowthPercent).toBe(10);
   });
 
+  it("RUN8 Phase 7: with the lek total, lek leads and the euro total sits underneath (Finance's example)", () => {
+    // 2,000 ALL monthly + €22 monthly at 89.40: lek 2,000 + 1,966.80; euros 22 + 22.37.
+    const cards = revenueCards({
+      ...STATS, mrr: 22, payingStudios: 1,
+      lek: { ...LEK, mrr: 2000, payingStudios: 1 },
+      euroTotal: { ...TOTAL, mrr: 44.37, mrrGrowthPercent: 1, rate: 89.4, rateDate: "2026-12-10",
+        lekTotalMrr: 3966.8, lekTotalMrrGrowthPercent: 101.69 },
+    });
+    expect(plain(cards.mrr.value)).toBe("ALL 3,966.80");
+    expect(cards.mrr.secondaryValue).toBe("€44.37");
+    expect(cards.mrr.subtitle).toBe("+101.7% vs last month"); // the headline's own growth, both months at one rate
+    expect(cards.mrrGrowthPercent).toBe(101.69);
+    expect(plain(cards.mrr.note)).toBe(
+      "€22 in euros + ALL 2,000 in lek. Converted at the Bank of Albania rate of 10 Dec 2026: 1 EUR = 89.4 ALL.",
+    );
+  });
+
   it("a stale rate is named as stale", () => {
     const cards = revenueCards({ ...STATS, lek: LEK, euroTotal: { ...TOTAL, rateIsStale: true, rateDate: "2026-11-20" } });
     expect(cards.mrr.note).toContain("rate of 20 Nov 2026");

@@ -535,7 +535,7 @@ describe("PricingPage: launch-offer countdown (LP2 phase 5)", () => {
     renderPage();
     expect(
       screen.getByText(
-        "After 15 January 2027, the standard price applies. If you subscribed during the offer, you'll hear from us at least one month before your price changes.",
+        "After 15 January 2027, the standard price applies. If you subscribed during the offer, you'll hear from us at least 30 days before your price changes.",
       ),
     ).toBeInTheDocument();
   });
@@ -792,13 +792,13 @@ describe("PricingPage: a trial that ends moves the studio to the Free plan (W9 /
   });
 });
 
-// D29 step 1 (8 Dec): "No contract. Cancel in the app any time. Export your clients, appointments and payments."
-// under the plans, only while the API says so (showCancelExportLine, server setting Pricing:ShowCancelExportLine).
+// D29 step 1 (8 Dec), RUN8 option A (10 Dec): "Cancel in the app any time. Export your clients, appointments and
+// payments." under the plans, only while the API says so (showCancelExportLine, server setting Pricing:ShowCancelExportLine).
 describe("PricingPage: the cancel-and-export line follows the server setting (D29 step 1)", () => {
   beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
   afterEach(cleanup);
 
-  const LINE = "No contract. Cancel in the app any time. Export your clients, appointments and payments.";
+  const LINE = "Cancel in the app any time. Export your clients, appointments and payments.";
   const LINK = /Export your clients, appointments and payments/;
   const ON_PLANS: PublicPlanResponse[] = ALL_PLANS.map((p) => ({ ...p, showCancelExportLine: true }));
   const OFF_PLANS: PublicPlanResponse[] = ALL_PLANS.map((p) => ({ ...p, showCancelExportLine: false }));
@@ -828,6 +828,8 @@ describe("PricingPage: the cancel-and-export line follows the server setting (D2
     visible.querySelectorAll(".sr-only").forEach((n) => n.remove());
     expect(visible.textContent).toBe(LINE);
     expect(shown!.textContent).not.toMatch(/your data/i);
+    // RUN8 D29: "No contract" is gone from the page entirely.
+    expect(screen.queryByText(/No contract/i)).not.toBeInTheDocument();
   });
 
   it("setting on: the export sentence links to the manual's section, in a new tab, and says so to screen readers", () => {

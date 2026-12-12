@@ -96,7 +96,7 @@ describe("MrrChart currencies", () => {
     expect(screen.getByText("EUR")).toBeInTheDocument(); // the axis label
     // The euro scale holds the euro series only: 4,000 lek did not stretch it.
     expect(screen.queryByText("€4.0k")).toBeNull();
-    expect(screen.getByText(/Euros and lek are charted apart\. The MRR card's euro total is not charted\./)).toBeInTheDocument();
+    expect(screen.getByText(/Euros and lek are charted apart\. The MRR card's lek and euro totals are not charted\./)).toBeInTheDocument();
   });
 
   it("switching to lek redraws the chart in lek, every point an estimate, with no euro label left", async () => {
