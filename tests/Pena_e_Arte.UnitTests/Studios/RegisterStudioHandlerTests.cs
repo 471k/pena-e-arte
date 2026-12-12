@@ -239,6 +239,44 @@ public class RegisterStudioHandlerTests
             .Should().Be(new TrialPeriod(now.AddDays(44), now.AddDays(51)));
     }
 
+    // ── RUN8 REF2: the referrer's card counts the studios that joined with its code ──
+
+    [Fact]
+    public async Task Handle_ValidReferralCode_RecordsOneRedemptionForTheNewStudio_WithNoDiscountOrReward()
+    {
+        ReferralCode code = await SeedReferralCode();
+
+        StudioResponse result = await CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+
+        ReferralRedemption redemption = _db.ReferralRedemptions.Single();
+        redemption.ReferralCodeId.Should().Be(code.Id);
+        redemption.NewStudioId.Should().Be(result.Id);
+        redemption.RedeemedAt.Should().Be(Now.UtcDateTime);
+        redemption.DiscountApplied.Should().BeFalse();
+        redemption.ReferrerRewardApplied.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_NoReferralCode_RecordsNoRedemption()
+    {
+        await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+
+        _db.ReferralRedemptions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_RefusedReferralCode_RecordsNoRedemption()
+    {
+        ReferralCode code = await SeedReferralCode(isActive: false);
+
+        Func<Task> act = () => CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>();
+        _db.ReferralRedemptions.Should().BeEmpty();
+    }
+
     private async Task<ReferralCode> SeedReferralCode(bool isActive = true, DateTime? expiresAt = null)
     {
         Studio referrer = new()

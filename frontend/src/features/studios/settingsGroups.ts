@@ -16,7 +16,7 @@ export const SETTINGS_GROUPS = [
   { id: "booking",       title: "Online booking",          summary: "The booking widget for your website, its “Powered by TattooOS” line, your QR code, and whether you are listed on Discover" },
   { id: "notifications", title: "Notifications",           summary: "Which emails and texts go out when something happens in your studio" },
   { id: "integrations",  title: "Integrations",            summary: "API access and webhooks, for your own tools or a developer" },
-  { id: "referrals",     title: "Referral programme",      summary: "Your link for inviting other studios, and the free months it earns" },
+  { id: "referrals",     title: "Referral programme",      summary: "Your link for inviting other studios, and how many have joined with it" },
   { id: "activity",      title: "Recent activity",         summary: "The latest recorded actions in your studio" },
 ] as const;
 

@@ -101,19 +101,112 @@ public class PokFirstMonthRefundTests
             Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    // ── RUN8 HN4-FIX: a yearly plan's first payment comes back in full only within 30 days of that payment ──
+    // Finance's done-when cases (10 Dec), with Finance's figures: yearly Solo 20,000 ALL (monthly reference 2,000),
+    // and the launch-offer price 4,000 (reference 400). The bed's plans are in EUR; the rule doesn't read the currency.
+
     [Fact]
-    public async Task On_a_yearly_first_charge_also_comes_back_in_full_instead_of_the_formula()
+    public async Task On_a_yearly_first_charge_cancelled_on_day_29_comes_back_in_full_and_the_plan_ends_now()
     {
         _bed.SeedBilled(yearly: true);
-        _bed.SeedCharge(220m, UtcNow.AddMonths(-2), 22m);
+        SubscriptionInvoicePayment charge = _bed.SeedCharge(20_000m, UtcNow.AddDays(-29), 2_000m);
         PokCancelsNow();
 
         CancellationQuoteResponse quote = await Quote(FirstMonthRefundTestData.On);
         await Cancel(FirstMonthRefundTestData.On, quote);
 
         quote.Rule.Should().Be("FirstMonth");
-        quote.RefundAmount.Should().Be(220m, "the formula would give 220 − 3 × 22 = 154");
-        _bed.Db.SubscriptionRefunds.Single().Amount.Should().Be(220m);
+        quote.RefundAmount.Should().Be(20_000m, "the formula would give 20,000 − 1 × 2,000 = 18,000");
+        quote.InvoiceId.Should().Be(charge.Id);
+        quote.AccessEndDate.Should().Be(UtcNow);
+        Row().PlanId.Should().Be(_bed.FreePlanId);
+        SubscriptionRefund refund = _bed.Db.SubscriptionRefunds.Single();
+        refund.Rule.Should().Be(RefundRule.FirstMonth);
+        refund.Amount.Should().Be(20_000m);
+    }
+
+    [Fact]
+    public async Task On_a_yearly_first_charge_cancelled_on_day_31_gets_the_yearly_formula_not_the_first_month()
+    {
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(20_000m, UtcNow.AddDays(-31), 2_000m);
+        PokCancelsNow();
+
+        CancellationQuoteResponse quote = await Quote(FirstMonthRefundTestData.On);
+        await Cancel(FirstMonthRefundTestData.On, quote);
+
+        quote.Rule.Should().BeNull();
+        quote.BillingInterval.Should().Be("Yearly");
+        quote.MonthsUsed.Should().Be(2);
+        quote.RefundAmount.Should().Be(16_000m, "20,000 − 2 × 2,000");
+        SubscriptionRefund refund = _bed.Db.SubscriptionRefunds.Single();
+        refund.Rule.Should().Be(RefundRule.YearlyFormula);
+        refund.Amount.Should().Be(16_000m);
+        Row().PlanId.Should().Be(_bed.FreePlanId);
+    }
+
+    [Fact]
+    public async Task On_a_yearly_offer_price_cancelled_on_day_31_gets_the_formula_on_the_offer_reference()
+    {
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(4_000m, UtcNow.AddDays(-31), 400m);
+
+        CancellationQuoteResponse quote = await Quote(FirstMonthRefundTestData.On);
+
+        quote.Rule.Should().BeNull();
+        quote.RefundAmount.Should().Be(3_200m, "4,000 − 2 × 400");
+    }
+
+    [Theory]
+    [InlineData(0, "FirstMonth")]  // exactly 30 days after the payment: still inside
+    [InlineData(1, null)]          // one second later: outside
+    public async Task On_a_yearly_first_charge_the_30_day_window_includes_its_last_instant(int secondsPast, string? expectedRule)
+    {
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(20_000m, UtcNow.AddDays(-30).AddSeconds(-secondsPast), 2_000m);
+
+        CancellationQuoteResponse quote = await Quote(FirstMonthRefundTestData.On);
+
+        quote.Rule.Should().Be(expectedRule);
+    }
+
+    [Fact]
+    public async Task On_a_monthly_first_charge_has_no_30_day_limit_its_first_period_is_its_window()
+    {
+        // A monthly plan with one charge 40 days ago (a renewal that never came, e.g. on a long period): unchanged by
+        // the yearly limit, it still qualifies.
+        _bed.SeedBilled();
+        _bed.SeedCharge(2_000m, UtcNow.AddDays(-40), null);
+
+        CancellationQuoteResponse quote = await Quote(FirstMonthRefundTestData.On);
+
+        quote.Rule.Should().Be("FirstMonth");
+        quote.RefundAmount.Should().Be(2_000m);
+    }
+
+    [Fact]
+    public async Task Off_a_yearly_cancel_on_day_29_is_the_yearly_formula_the_switch_stays_off()
+    {
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(20_000m, UtcNow.AddDays(-29), 2_000m);
+
+        CancellationQuoteResponse quote = await Quote(FirstMonthRefundTestData.Off);
+
+        quote.Rule.Should().BeNull();
+        quote.RefundAmount.Should().Be(18_000m, "20,000 − 1 × 2,000");
+    }
+
+    [Fact]
+    public void The_window_rule_itself_yearly_30_days_monthly_unlimited()
+    {
+        SubscriptionInvoicePayment first = new() { PaidAt = UtcNow.AddDays(-30) };
+
+        Pena_e_Arte.Application.Billing.CancellationQuotes.WithinFirstPaymentWindow(BillingInterval.Yearly, first, UtcNow)
+            .Should().BeTrue();
+        Pena_e_Arte.Application.Billing.CancellationQuotes.WithinFirstPaymentWindow(BillingInterval.Yearly, first, UtcNow.AddTicks(1))
+            .Should().BeFalse();
+        Pena_e_Arte.Application.Billing.CancellationQuotes.WithinFirstPaymentWindow(BillingInterval.Monthly, first, UtcNow.AddYears(1))
+            .Should().BeTrue();
     }
 
     [Fact]

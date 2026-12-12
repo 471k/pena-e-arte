@@ -26,11 +26,17 @@ public static class LaunchOfferStepUpRules
     /// is set to end at that period end; until then the owner can still cancel the plan the usual way).</summary>
     public const int ScheduleAheadDays = 7;
 
+    /// <summary>RUN8 S5B-30: published Terms §6 promise notice "at least 30 days before any price change takes effect".</summary>
+    public const int MinimumNoticeDays = 30;
+
     /// <summary>
-    /// <b>The minimum notice: one calendar month in Europe/Tirane</b> (the zone the offer's end is computed in,
-    /// <see cref="LaunchOfferEnd"/>). The earliest instant a step-up may take effect is the same local day and time one
-    /// month after the notice was sent; a day that month doesn't have rolls to the 1st of the month after (the same
-    /// rule as the offer's end, never shorter than a month).
+    /// <b>The minimum notice, in Europe/Tirane</b> (the zone the offer's end is computed in, <see cref="LaunchOfferEnd"/>):
+    /// the <b>later</b> of (a) one calendar month (the same local day and time one month after the notice was sent; a day
+    /// that month doesn't have rolls to the 1st of the month after, the same rule as the offer's end) and (b)
+    /// <see cref="MinimumNoticeDays"/> whole days (30 × 24 hours) after the notice (RUN8 S5B-30, Terms §6: "at least 30
+    /// days"). A notice on 1 Feb therefore allows 3 Mar, not 1 Mar (28 days); one on 8 Jan still allows 8 Feb (31 days).
+    /// The 30 days are counted in elapsed time, not local clock time, so a spring clock change never makes them 23 hours
+    /// short; across it the move lands an hour later on the local clock.
     /// </summary>
     public static DateTime EarliestMove(DateTime noticeSentAtUtc)
     {
@@ -44,7 +50,9 @@ public static class LaunchOfferStepUpRules
         DateTime target = day.Add(local.TimeOfDay);
         if (tirane.IsInvalidTime(target))
             target = target.AddHours(1); // inside the spring gap: the first instant after it
-        return TimeZoneInfo.ConvertTimeToUtc(target, tirane);
+        DateTime oneMonthUtc = TimeZoneInfo.ConvertTimeToUtc(target, tirane);
+        DateTime thirtyDaysUtc = DateTime.SpecifyKind(noticeSentAtUtc, DateTimeKind.Utc).AddDays(MinimumNoticeDays);
+        return thirtyDaysUtc > oneMonthUtc ? thirtyDaysUtc : oneMonthUtc;
     }
 }
 
@@ -60,7 +68,7 @@ public sealed record LaunchOfferStepUpRun(int Notified, int Scheduled, int Close
 /// (one row per subscription). <see cref="LaunchOfferStepUp.NoticeSentAt"/> is set only after the email was sent; a
 /// send that failed is tried again next run.</item>
 /// <item><b>Schedule.</b> Never for a renewal before <see cref="LaunchOfferStepUp.NotBefore"/>
-/// (<see cref="LaunchOfferStepUpRules.EarliestMove"/>: one calendar month after the notice). A notice that went out
+/// (<see cref="LaunchOfferStepUpRules.EarliestMove"/>: the later of one calendar month and 30 days after the notice). A notice that went out
 /// late delays the move to a later renewal; it is never skipped. Within
 /// <see cref="LaunchOfferStepUpRules.ScheduleAheadDays"/> days of the first renewal on or after that instant, the
 /// offer subscription is set to end at its period end with the same plan pending (the existing downgrade machinery,

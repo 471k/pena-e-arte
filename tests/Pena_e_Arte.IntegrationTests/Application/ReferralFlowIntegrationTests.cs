@@ -77,10 +77,12 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
 
     // ── Registering with a code ─────────────────────────────────────────────────
     // W9: the three "full referral flow" tests went with the Stripe coupons they exercised (the new studio's
-    // first-month discount and the referrer's reward). This is what a valid code still does.
+    // first-month discount and the referrer's reward). This is what a valid code still does. RUN8 Phase 3 (REF2):
+    // registering with a valid code records one redemption again (no discount, no reward), so the owner's
+    // "Studios that joined" counts it; choosing Free later doesn't remove it.
 
     [Fact]
-    public async Task RegisterWithCode_StoresThePendingCode_ChoosingFreeClearsIt_AndRecordsNoRedemption()
+    public async Task RegisterWithCode_StoresThePendingCode_ChoosingFreeClearsIt_AndRecordsOneRedemption()
     {
         Guid referringStudioId = await SeedReferringStudio();
         string code = await GenerateCode(referringStudioId);
@@ -130,7 +132,9 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
 
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
         (await verify.Studios.SingleAsync(s => s.Id == newStudio.Id)).PendingReferralCodeId.Should().BeNull();
-        (await verify.ReferralRedemptions.CountAsync(r => r.ReferralCodeId == codeId)).Should().Be(0);
+        ReferralRedemption redemption = await verify.ReferralRedemptions.SingleAsync(r => r.ReferralCodeId == codeId);
+        redemption.NewStudioId.Should().Be(newStudio.Id);
+        redemption.DiscountApplied.Should().BeFalse("POK has no coupon: the referred studio's benefit is the longer trial");
         (await verify.ReferralCodes.SingleAsync(r => r.Id == codeId)).IsActive.Should().BeTrue();
     }
 

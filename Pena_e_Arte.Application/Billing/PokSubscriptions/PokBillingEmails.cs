@@ -35,8 +35,10 @@ public static class PokBillingEmails
     public const string CardExpiringSubject = "Your card for TattooOS expires soon";
     public const string NowOnFreeSubject = "Your studio is now on the Free plan";
 
-    public static string CancellationScheduledSubject(string planName, DateTime endsOn) =>
-        $"Your {planName} plan ends on {FormatDate(endsOn)}";
+    /// <param name="timeZoneId">RUN8 YRCX1: the studio's time zone, so the day matches the "Payment received" email's
+    /// (<see cref="FormatDateIn"/>); null = UTC.</param>
+    public static string CancellationScheduledSubject(string planName, DateTime endsOn, string? timeZoneId = null) =>
+        $"Your {planName} plan ends on {FormatDateIn(endsOn, timeZoneId)}";
 
     public static string CardExpiringBody(string studioName) => Wrap(
         "Your card expires soon",
@@ -45,13 +47,24 @@ public static class PokBillingEmails
         "next payment goes through.",
         BillingUrl, "Update card");
 
-    public static string CancellationScheduledBody(string studioName, string planName, DateTime endsOn) => Wrap(
-        $"Your {Encode(planName)} plan ends on {FormatDate(endsOn)}",
+    /// <param name="cancelNowRefund">RUN8 YRCX1 (Terms §8(b), proposed §8(h)): a yearly plan only, today's formula refund,
+    /// already formatted with its currency. Null (monthly, or a refund of 0 from month 10) leaves the sentence out.</param>
+    public static string CancellationScheduledBody(
+        string studioName, string planName, DateTime endsOn, string? timeZoneId = null, string? cancelNowRefund = null) => Wrap(
+        $"Your {Encode(planName)} plan ends on {FormatDateIn(endsOn, timeZoneId)}",
         studioName,
-        $"Your subscription was cancelled and won't renew. Your plan ends on {FormatDate(endsOn)}. You keep " +
+        $"Your subscription was cancelled and won't renew. Your plan ends on {FormatDateIn(endsOn, timeZoneId)}. You keep " +
         $"everything on the {Encode(planName)} plan until then. After that your studio moves to the Free plan: your " +
-        "data stays, and you can choose a plan again on Billing from that date.",
+        "data stays, and you can choose a plan again on Billing from that date." +
+        (cancelNowRefund is null ? string.Empty
+            : " " + CancelNowSentence(Encode(cancelNowRefund))),
         BillingUrl, "Open Billing");
+
+    /// <summary>RUN8 YRCX1: a yearly plan set to end (cancelled on POK's page) can still be ended at once in TattooOS,
+    /// with the §8(b) formula refund. <paramref name="refund"/> is already formatted (and encoded, in HTML).</summary>
+    public static string CancelNowSentence(string refund) =>
+        $"Changed your mind about waiting? Cancel in TattooOS instead: your plan ends today and we refund {refund} by " +
+        "bank transfer (Settings → Billing).";
 
     /// <summary>What a card payment for TattooOS is called on the payer's bank statement: the seller's registered name at
     /// POK, with no mention of TattooOS (read off the statement of the real payment of 11 Dec 2026). Change it if the POK
@@ -228,7 +241,7 @@ public static class PokBillingEmails
     // before then. {plan}, {amount}, {period} and {date} are filled in by LaunchOfferStepUpNoticeBody.
     public const string LaunchOfferStepUpNoticeText =
         "The launch offer has ended. Your {plan} plan stays at the offer price for now. From your first renewal on or " +
-        "after {date}, it costs the standard price of {amount} per {period}. If you don't want to continue at that " +
+        "after {date}, at least 30 days from this notice, it costs the standard price of {amount} per {period}. If you don't want to continue at that " +
         "price, cancel your plan on the Billing page before that renewal; you keep it until the end of the period you paid for.";
 
     /// <param name="notBeforeDay">The earliest day of the move, already a date in Europe/Tirane (<see cref="FormatDateIn"/>).</param>

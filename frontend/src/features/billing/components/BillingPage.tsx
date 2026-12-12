@@ -142,7 +142,10 @@ function CancelSubscriptionDialog({ open, onOpenChange, isYearly, isPok, pokCurr
       return "Checking your refund eligibility…";
     }
     if (firstMonth) {
-      return `Your plan ends today and your studio moves to the Free plan. As this is your first paid ${isYearly ? "year" : "month"}, you get all of it back. ${refundOwedSentence(pokMoney(quote.refundAmount))}`;
+      // RUN8 HN4-FIX: a yearly plan qualifies only within 30 days of the first payment (the server decides; this says why).
+      return isYearly
+        ? `Your plan ends today and your studio moves to the Free plan. As you're cancelling your first yearly plan within 30 days of the first payment, you get all of it back. ${refundOwedSentence(pokMoney(quote.refundAmount))}`
+        : `Your plan ends today and your studio moves to the Free plan. As this is your first paid month, you get all of it back. ${refundOwedSentence(pokMoney(quote.refundAmount))}`;
     }
     if (pokYearly) {
       return quote.refundAmount > 0
@@ -224,6 +227,28 @@ interface PokCardActionsProps {
   onCancel:          () => void;
   // W1 S4c: open the plan change (not while past due or ending).
   onChangePlan:      () => void;
+}
+
+// RUN8 YRCX1 (Phi, 10 Dec 2026; Terms §8(b)): a yearly card plan set to end (cancelled on POK's page) can still be
+// ended now in TattooOS, with the formula refund. The sentence is the "ends on" email's, with the live quote; it and
+// the button are left out when there is nothing to refund (from month 10), as in the email.
+function YearlyCancelNow({ currency, onCancel }: { currency: string | null | undefined; onCancel: () => void }) {
+  const { currentData: quote } = useGetCancellationQuoteQuery(undefined, { refetchOnMountOrArgChange: true });
+  if (!quote || quote.billingInterval !== "Yearly" || quote.refundAmount <= 0) return null;
+  const refund = formatCurrency(quote.refundAmount, (currency ?? PLATFORM_CURRENCY).toUpperCase());
+  return (
+    <div className="space-y-2 pt-1" data-testid="pok-yearly-cancel-now">
+      <p className="text-sm text-muted-foreground">
+        Changed your mind about waiting? Cancel in TattooOS instead: your plan ends today and we refund {refund} by
+        bank transfer.
+      </p>
+      <Button size="sm" variant="ghost" className="gap-1.5 text-destructive-text hover:text-destructive-text"
+              onClick={onCancel}>
+        <XCircle className="h-3.5 w-3.5" />
+        Cancel plan
+      </Button>
+    </div>
+  );
 }
 
 function PokCardActions({ pastDue, cancelAtPeriodEnd, onCancel, onChangePlan }: PokCardActionsProps) {
@@ -852,6 +877,9 @@ export function BillingPage() {
                 studio moves to the Free plan. You keep everything until then. A card plan that's set to end can't be
                 restarted before it ends: after that date, choose a plan again here.
               </p>
+              {sub.billingInterval === "Yearly" && (
+                <YearlyCancelNow currency={sub.pokBilledCurrency} onCancel={() => setCancelDialogOpen(true)} />
+              )}
             </CardContent>
           </Card>
         )}

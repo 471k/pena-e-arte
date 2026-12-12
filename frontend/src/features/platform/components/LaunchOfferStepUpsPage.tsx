@@ -134,7 +134,7 @@ export function LaunchOfferStepUpsPage() {
       <main className="max-w-4xl mx-auto px-4 py-4 space-y-4">
         <p className="text-xs text-muted-foreground">
           Studios on a launch offer price that move to the standard price after the offer ends. Each gets a notice, and
-          no move happens before the first renewal at least one month after it. This page only shows the list. Dates
+          no move happens before the first renewal at least 30 days after it. This page only shows the list. Dates
           are in Europe/Tirane, the offer's time zone.
         </p>
 

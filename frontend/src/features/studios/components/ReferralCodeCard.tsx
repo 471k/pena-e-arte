@@ -50,8 +50,7 @@ export function ReferralCodeCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Share your referral link. New studios that sign up with your code get one
-          month free when they subscribe — and so do you.
+          Share your link with other studios. A studio that signs up with your code gets 44 days free instead of 14.
         </p>
 
         {codeLoading ? (
@@ -98,20 +97,17 @@ export function ReferralCodeCard() {
         )}
 
         {stats && (stats.redemptionCount > 0 || referralCode) && (
-          <div className="grid grid-cols-3 gap-3 pt-1">
+          // RUN8 REF2: "Rewards earned" is gone (there is no referrer reward on POK, so it was always 0). The count of
+          // studios that registered with this studio's codes is RedemptionCount, written at registration since RUN8;
+          // the old "Studios referred" tile showed the same number, so it isn't repeated.
+          <div className="grid grid-cols-2 gap-3 pt-1">
             <div className="rounded-md border px-3 py-2 text-center">
               <p className="text-xl font-semibold">{stats.redemptionCount}</p>
-              <p className="text-xs text-muted-foreground">
-                Studio{stats.redemptionCount !== 1 ? "s" : ""} referred
-              </p>
+              <p className="text-xs text-muted-foreground">Studios that joined</p>
             </div>
             <div className="rounded-md border px-3 py-2 text-center">
               <p className="text-xl font-semibold">{stats.discountsApplied}</p>
               <p className="text-xs text-muted-foreground">Discounts applied</p>
-            </div>
-            <div className="rounded-md border px-3 py-2 text-center">
-              <p className="text-xl font-semibold">{stats.referrerRewardsApplied}</p>
-              <p className="text-xs text-muted-foreground">Rewards earned</p>
             </div>
           </div>
         )}
