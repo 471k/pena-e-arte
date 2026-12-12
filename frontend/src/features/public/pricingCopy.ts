@@ -151,13 +151,11 @@ export const SMALL_PRINT_VAT: string | null = null;
 
 // ── D29 step 1: the cancel-and-export line under the plans ──
 // Shown only while the API says so (`showCancelExportLine`, server setting Pricing:ShowCancelExportLine). The three
-// parts read as one line: "No contract. Cancel in the app any time. Export your clients, appointments and payments."
+// parts read as one line: "Cancel in the app any time. Export your clients, appointments and payments."
 // It names the three exports that exist, not "your data": a one-step full export is not built (D29 step 2).
-// TODO(marketing): placeholder (the exact line is marketing's; "No contract" beside the yearly refund terms is Legal's)
-export const CANCEL_EXPORT_BEFORE: string = "No contract. Cancel in the app any time. ";
-// TODO(marketing): placeholder (the link's text; it must keep naming only what the exports hold)
+// RUN8 D29: option A, decided by Marketing with Legal & Finance (10 Dec): "No contract" is gone.
+export const CANCEL_EXPORT_BEFORE: string = "Cancel in the app any time. ";
 export const CANCEL_EXPORT_LINK: string = "Export your clients, appointments and payments";
-// TODO(marketing): placeholder
 export const CANCEL_EXPORT_AFTER: string = ".";
 /** Not copy: where the link goes. The standalone manual's section that lists the exports and what they leave out.
  *  The manual, not in-app Help, because this page is read signed out. A test checks the section exists. */
@@ -220,7 +218,7 @@ export function offerBadge(percentOff: number): string {
 // least one month's notice to studios that subscribed during it. Shown only while the offer shows. `lastDay` is the
 // same date as the strip's, so the two never disagree.
 export function offerAfterEnd(lastDay: string): string {
-  return `After ${lastDay}, the standard price applies. If you subscribed during the offer, you'll hear from us at least one month before your price changes.`;
+  return `After ${lastDay}, the standard price applies. If you subscribed during the offer, you'll hear from us at least 30 days before your price changes.`;
 }
 // TODO(marketing): placeholder (visually hidden context for a struck price)
 export const PRICE_WAS: string = "was";

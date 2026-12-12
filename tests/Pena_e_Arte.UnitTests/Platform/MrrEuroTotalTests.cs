@@ -19,6 +19,15 @@ public class MrrEuroTotalTests
     }
 
     [Fact]
+    public void EuroToLek_MultipliesAndRoundsOnceToTwoPlaces_AHalfAwayFromZero()
+    {
+        MrrEuroTotal.EuroToLek(22m, 89.40m).Should().Be(1_966.80m);
+        MrrEuroTotal.EuroToLek(0.03m, 50.5m).Should().Be(1.52m); // 1.515
+        MrrEuroTotal.EuroToLek(0.01m, 12.5m).Should().Be(0.13m); // 0.125: banker's rounding would give 0.12
+        MrrEuroTotal.LekOf(22m, 2_000m, 89.40m).Should().Be(3_966.80m);
+    }
+
+    [Fact]
     public void LekToEuro_RoundsAHalfCentAwayFromZero_NotToTheEvenDigit()
     {
         // 1.125 euros exactly: banker's rounding would give 1.12.

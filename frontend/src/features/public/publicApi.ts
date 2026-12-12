@@ -399,7 +399,7 @@ export interface PublicPlanResponse {
   trialDays?:                number | null;
   // W9 (9 Dec 2026): the API still sends `trialEndsOnFree` (always true) for browser tabs on an older bundle. This
   // bundle doesn't read it: a trial that ends always moves the studio to the Free plan.
-  /** D29 step 1: true when the pricing page may show the "No contract. Cancel in the app any time. Export your
+  /** D29 step 1: true when the pricing page may show the "Cancel in the app any time. Export your
    *  clients, appointments and payments." line (server setting Pricing:ShowCancelExportLine). The same on every plan.
    *  Optional: absent reads as false (no line), via showCancelExportLineFrom. */
   showCancelExportLine?:     boolean;

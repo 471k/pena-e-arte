@@ -69,6 +69,9 @@ public record LekRevenueResponse(
 /// <param name="RateDate">The date the Bank of Albania states for the rate, "yyyy-MM-dd".</param>
 /// <param name="RateSource">For example "BoA-Fix".</param>
 /// <param name="RateIsStale">True when the rate is more than 7 calendar days old (Europe/Tirane).</param>
+/// <param name="LekTotalMrr">RUN8 Phase 7, the dashboard's headline: lek MRR + euro MRR × rate, the euro part rounded
+/// once to two places. The same rate and date as <paramref name="Mrr"/>.</param>
+/// <param name="LekTotalMrrGrowthPercent">Change against the end of last month, both months at this same rate.</param>
 public record EuroTotalRevenueResponse(
     decimal Mrr,
     double? MrrGrowthPercent,
@@ -76,4 +79,6 @@ public record EuroTotalRevenueResponse(
     decimal Rate,
     string RateDate,
     string RateSource,
-    bool RateIsStale);
+    bool RateIsStale,
+    decimal LekTotalMrr = 0m,
+    double? LekTotalMrrGrowthPercent = null);

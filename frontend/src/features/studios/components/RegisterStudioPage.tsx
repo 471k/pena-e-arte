@@ -38,6 +38,9 @@ import { useRegisterStudioMutation } from "../studiosApi";
 import { useGetCountryDefaultCurrencyQuery, useGetVisitorGeoQuery } from "@/features/public/publicApi";
 import { registrationTimezoneId } from "@/shared/utils/timezones";
 import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
+import { toast } from "sonner";
+import { ReferralSignupNotice } from "./ReferralSignupNotice";
+import { trialLengthDays } from "../utils/referralTrial";
 
 const schema = z
   .object({
@@ -412,6 +415,10 @@ export function RegisterStudioPage() {
         dispatch(setCredentials({ ...decodeToken(accessToken), refreshToken }));
       }
 
+      // RUN8 REF2: the code was only checked by the registration itself; say what it really gave.
+      if (pendingReferralCode) {
+        toast.success(`Referral code applied: your trial is ${trialLengthDays(studio.trialExpiresAt, Date.now())} days.`);
+      }
       dispatch(setPendingReferralCode(null));
       navigate("/dashboard", { replace: true });
     } catch (err) {
@@ -640,6 +647,8 @@ export function RegisterStudioPage() {
                   </p>
                 </form>
               )}
+
+              {mode === "studio" && pendingReferralCode && <ReferralSignupNotice />}
 
               {mode === "studio" && (
               <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">

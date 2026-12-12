@@ -106,6 +106,19 @@ public class RegisterStudioHandler(
         db.Studios.Add(studio);
         db.Subscriptions.Add(subscription);
 
+        // RUN8 REF2: one redemption row per studio that registers with a valid code, so the referrer's card can say
+        // how many studios joined with its code ("Studios that joined" = ReferralStatsResponse.RedemptionCount). No
+        // discount or reward is attached (POK has no coupons): DiscountApplied and ReferrerRewardApplied stay false.
+        if (pendingReferralCodeId is Guid redeemedCodeId)
+        {
+            db.ReferralRedemptions.Add(new ReferralRedemption
+            {
+                ReferralCodeId = redeemedCodeId,
+                NewStudioId = studio.Id,
+                RedeemedAt = now,
+            });
+        }
+
         // Default Mon–Fri, 09:00–18:00 hours so a new studio is bookable immediately —
         // correctable in settings, not a blocking required step (mirrors SetupChecklist's
         // posture toward "things a new owner should set but isn't blocked without"). Weekend

@@ -140,7 +140,8 @@ public class CancelMySubscriptionHandler(
         Subscription row = billed.Subscription;
         // W1 S4d (dormant): the first paid period comes back in full and the plan ends now, monthly or yearly.
         if (firstMonth.Enabled && !row.CancelAtPeriodEnd
-            && await CancellationQuotes.FirstMonthChargeAsync(db, row.StudioId, ct) is { } first
+            && await CancellationQuotes.FirstMonthChargeAsync(
+                db, row.StudioId, row.BillingInterval, clock.GetUtcNow().UtcDateTime, ct) is { } first
             && first.SubscriptionId == row.Id)
         {
             return await CancelFirstMonthOnPokAsync(command, billed, first, ct);
@@ -210,6 +211,9 @@ public class CancelMySubscriptionHandler(
     /// then POK cancels at once (it refunds nothing), the sync moves the studio to Free, and the formula refund is recorded
     /// as owed by bank transfer, with an email repeating the amount (Terms §8(f)-(g)). Audited as
     /// SubscriptionCancelledByOwner: the contract ends now.
+    /// <para>RUN8 YRCX1: a yearly plan already set to end (cancelled on POK's page) is ended in TattooOS without calling
+    /// POK (<see cref="PokCancellation.EndAlreadyEndingAsync"/>); the refund, audit and emails are the same. Where the
+    /// owner cancelled doesn't change the refund (Phi, 10 Dec 2026; Terms §8(b)).</para>
     /// </summary>
     private async Task<SubscriptionResponse> CancelYearlyOnPokAsync(
         CancelMySubscriptionCommand command, PokBilledSubscription billed, CancellationToken ct)
@@ -226,7 +230,21 @@ public class CancelMySubscriptionHandler(
             throw new CancellationQuoteChangedException();
         }
 
-        await pokCancellation.CancelAsync(billed, atPeriodEnd: false, nameof(CancelMySubscriptionHandler), ct);
+        if (row.CancelAtPeriodEnd)
+        {
+            if (!await pokCancellation.EndAlreadyEndingAsync(billed, nameof(CancelMySubscriptionHandler), now, ct))
+            {
+                // The row moved on meanwhile (POK's canceled event, the reconciliation): no refund is recorded twice or
+                // for a plan this request didn't end.
+                logger.LogWarning("Cancellation of studio {StudioId}'s ending yearly plan found it already moved; nothing recorded",
+                    command.StudioId);
+                throw new ConflictException(PokBilledSubscription.AlreadyEnded);
+            }
+        }
+        else
+        {
+            await pokCancellation.CancelAsync(billed, atPeriodEnd: false, nameof(CancelMySubscriptionHandler), ct);
+        }
 
         YearlyRefundQuote quote = current.Yearly!;
         await pokCancellation.RecordOwedRefundAsync(
