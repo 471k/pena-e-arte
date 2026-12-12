@@ -703,7 +703,10 @@ public class GetPlatformStatsHandlerTests
             Rate: 96.5m,
             RateDate: "2026-12-07",
             RateSource: "BoA-Fix",
-            RateIsStale: false));
+            RateIsStale: false,
+            // RUN8 Phase 7: 29 x 96.5 = 2,798.50 lek, plus the 4,500 lek.
+            LekTotalMrr: 7_298.50m,
+            LekTotalMrrGrowthPercent: 0.0));
         // The parts stay what they were: the total is a third figure, not a rewrite of either.
         result.Mrr.Should().Be(29m);
         result.Lek!.Mrr.Should().Be(4_500m);
@@ -767,6 +770,62 @@ public class GetPlatformStatsHandlerTests
         result.EuroTotal.MrrGrowthPercent.Should().Be(100.0, "50 euros became 100 at one rate");
         result.MrrGrowthPercent.Should().Be(0.0, "the euro subscriptions alone did not change");
         result.Lek!.MrrGrowthPercent.Should().BeNull("there was no lek MRR last month");
+    }
+
+    // ---- RUN8 Phase 7: one lek headline, the euro total underneath ----
+
+    [Fact]
+    public async Task Handle_LekHeadline_IsLekPlusTheEuroTotalConvertedOnce_FinancesExample()
+    {
+        await SeedBilledAsync("all", BillingInterval.Monthly, 2_000m, MonthStart(3));
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 22m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+        StoreRate(89.40m, new DateOnly(2026, 12, 10));
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.EuroTotal!.LekTotalMrr.Should().Be(3_966.80m, "2,000 + round(22 x 89.40, 2) = 2,000 + 1,966.80");
+        result.EuroTotal.Mrr.Should().Be(44.37m, "22 + round(2,000 / 89.40, 2) = 22 + 22.37");
+        result.EuroTotal.Rate.Should().Be(89.40m);
+        result.EuroTotal.RateDate.Should().Be("2026-12-10");
+    }
+
+    [Fact]
+    public async Task Handle_LekHeadline_ConvertsTheEuroTotalOnce_NeverAddsConvertedParts()
+    {
+        // Three euro subscriptions of 0.01 at 50.5: converted one by one, each is 0.505 -> 0.51, together 1.53;
+        // the euro total converted once is 0.03 x 50.5 = 1.515 -> 1.52. Plus the 100 lek.
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 0.01m, MonthStart(3));
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 0.01m, MonthStart(3));
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 0.01m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Monthly, 100m, MonthStart(3));
+        _db.ChangeTracker.Clear();
+        StoreRate(50.5m, new DateOnly(2026, 12, 10));
+
+        PlatformStatsResponse result = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        result.EuroTotal!.LekTotalMrr.Should().Be(101.52m);
+    }
+
+    [Fact]
+    public async Task Handle_LekHeadline_MovesWithANewerRate_AndItsGrowthKeepsBothMonthsAtOneRate()
+    {
+        // Last month: 22 euros. Now: the same 22 euros plus 2,000 lek that started this month.
+        await SeedBilledAsync("eur", BillingInterval.Monthly, 22m, MonthStart(3));
+        await SeedBilledAsync("all", BillingInterval.Monthly, 2_000m, MonthStart(0));
+        _db.ChangeTracker.Clear();
+        StoreRate(89.40m, new DateOnly(2026, 12, 10));
+        PlatformStatsResponse before = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        StoreRate(100m, new DateOnly(2026, 12, 11));
+        PlatformStatsResponse after = await CreateSut().Handle(new GetPlatformStatsQuery(), default);
+
+        before.EuroTotal!.LekTotalMrr.Should().Be(3_966.80m);
+        // 1,966.80 lek last month became 3,966.80 at the same 89.40: +101.69%, shown to one place.
+        before.EuroTotal.LekTotalMrrGrowthPercent.Should().Be(101.7);
+        after.EuroTotal!.LekTotalMrr.Should().Be(4_200m, "today's headline follows the newest stored rate");
+        after.EuroTotal.LekTotalMrrGrowthPercent.Should().Be(90.9, "2,200 became 4,200 at one rate");
+        after.EuroTotal.RateDate.Should().Be("2026-12-11");
     }
 
     [Fact]

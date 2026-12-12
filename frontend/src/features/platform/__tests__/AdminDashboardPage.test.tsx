@@ -276,6 +276,18 @@ describe("AdminDashboardPage", () => {
       expect(within(arpa).getByText("Euro total: lek converted at the 7 Dec 2026 rate.")).toBeInTheDocument();
     });
 
+    it("RUN8 Phase 7: with the lek total the headline is in lek, the euro total underneath, with the rate's date", async () => {
+      serveStats({ ...STATS, mrr: 22, lek: { ...LEK, mrr: 2000, payingStudios: 1 },
+        euroTotal: { ...EURO_TOTAL, mrr: 44.37, rate: 89.4, rateDate: "2026-12-10", lekTotalMrr: 3966.8, lekTotalMrrGrowthPercent: 0 } });
+      renderPage();
+
+      const mrr = await card("MRR");
+      expect(within(mrr).getByText((_, el) => el?.textContent?.replace(/\u00a0/g, " ") === "ALL 3,966.80" && el.children.length === 0))
+        .toBeInTheDocument();
+      expect(within(mrr).getByText("€44.37")).toBeInTheDocument();
+      expect(within(mrr).getByText(/Converted at the Bank of Albania rate of 10 Dec 2026: 1 EUR = 89\.4 ALL\./)).toBeInTheDocument();
+    });
+
     it("a stale rate still converts and the card says the rate is old", async () => {
       serveStats({ ...STATS, lek: LEK, euroTotal: { ...EURO_TOTAL, rateDate: "2026-11-20", rateIsStale: true } });
       renderPage();
