@@ -19,9 +19,9 @@ public class PlatformAlertsJob(ISender sender, ILogger<PlatformAlertsJob> logger
     public async Task RunAsync(CancellationToken ct = default)
     {
         PlatformAlertsRun run = await sender.Send(new CheckPlatformAlertsCommand(), ct);
-        if (run.FirstPaying || run.TenPaying || run.EmailVolume)
+        if (run.FirstPaying || run.TenPaying || run.SendVolume)
             logger.LogInformation(
-                "Platform alerts: first paying {FirstPaying}, 10 paying {TenPaying}, email volume {EmailVolume} ({PayingStudios} paying studios, {EmailsToday} emails today)",
-                run.FirstPaying, run.TenPaying, run.EmailVolume, run.PayingStudios, run.EmailsToday);
+                "Platform alerts: first paying {FirstPaying}, 10 paying {TenPaying}, daily volume {SendVolume} ({PayingStudios} paying studios, {SentToday} sent today)",
+                run.FirstPaying, run.TenPaying, run.SendVolume, run.PayingStudios, run.SentToday);
     }
 }

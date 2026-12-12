@@ -157,8 +157,8 @@ public class CheckPlatformAlertsHandlerTests
 
         PlatformAlertsRun run = await RunAsync();
 
-        run.EmailsToday.Should().Be(69);
-        run.EmailVolume.Should().BeFalse();
+        run.SentToday.Should().Be(69);
+        run.SendVolume.Should().BeFalse();
     }
 
     [Fact]
@@ -166,11 +166,11 @@ public class CheckPlatformAlertsHandlerTests
     {
         SeedEmails(70, Now.UtcDateTime.AddHours(-2));
 
-        (await RunAsync()).EmailVolume.Should().BeTrue();
+        (await RunAsync()).SendVolume.Should().BeTrue();
         SeedEmails(5, Now.UtcDateTime.AddMinutes(-1));
-        (await RunAsync()).EmailVolume.Should().BeFalse("at most once a UTC day");
+        (await RunAsync()).SendVolume.Should().BeFalse("at most once a UTC day");
 
-        NotificationLog alert = Alerts(CheckPlatformAlertsHandler.EmailVolumeKind).Should().ContainSingle().Subject;
+        NotificationLog alert = Alerts(CheckPlatformAlertsHandler.SendVolumeKind).Should().ContainSingle().Subject;
         alert.Body.Should().Contain(
             "Today&#39;s emails reached 70 of Resend&#39;s 100-a-day free limit. At 100, every studio&#39;s booking emails stop until tomorrow. Upgrade Resend to Pro.");
         alert.RecipientId.Should().BeNull("the reminder is about the platform, not one studio");
@@ -178,8 +178,8 @@ public class CheckPlatformAlertsHandlerTests
 
         _now = Now.AddDays(1);
         SeedEmails(70, _now.UtcDateTime.AddHours(-1));
-        (await RunAsync()).EmailVolume.Should().BeTrue("a new UTC day");
-        Alerts(CheckPlatformAlertsHandler.EmailVolumeKind).Should().HaveCount(2);
+        (await RunAsync()).SendVolume.Should().BeTrue("a new UTC day");
+        Alerts(CheckPlatformAlertsHandler.SendVolumeKind).Should().HaveCount(2);
     }
 
     [Fact]
@@ -189,10 +189,10 @@ public class CheckPlatformAlertsHandlerTests
         _notifications.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException(new InvalidOperationException("quota")));
 
-        (await RunAsync()).EmailVolume.Should().BeTrue();
-        (await RunAsync()).EmailVolume.Should().BeFalse();
+        (await RunAsync()).SendVolume.Should().BeTrue();
+        (await RunAsync()).SendVolume.Should().BeFalse();
 
-        Alerts(CheckPlatformAlertsHandler.EmailVolumeKind).Should().ContainSingle().Which.IsSuccess.Should().BeFalse();
+        Alerts(CheckPlatformAlertsHandler.SendVolumeKind).Should().ContainSingle().Which.IsSuccess.Should().BeFalse();
     }
 
     [Fact]

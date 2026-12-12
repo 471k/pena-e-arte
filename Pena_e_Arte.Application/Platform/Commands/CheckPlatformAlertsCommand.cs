@@ -28,7 +28,7 @@ namespace Pena_e_Arte.Application.Platform.Commands;
 public record CheckPlatformAlertsCommand : IRequest<PlatformAlertsRun>;
 
 /// <summary>What one run sent, for the job's log line and the tests.</summary>
-public record PlatformAlertsRun(bool FirstPaying, bool TenPaying, bool EmailVolume, int PayingStudios, int EmailsToday);
+public record PlatformAlertsRun(bool FirstPaying, bool TenPaying, bool SendVolume, int PayingStudios, int SentToday);
 
 /// <summary>
 /// Studios that are never counted as paying (Phase 11): Phi's own test studio, which has had a real, succeeded charge
@@ -55,7 +55,7 @@ public class CheckPlatformAlertsHandler(
 {
     public const string FirstPayingKind = "platform-alert-first-paying";
     public const string TenPayingKind = "platform-alert-10-paying";
-    public const string EmailVolumeKind = "platform-alert-email-70";
+    public const string SendVolumeKind = "platform-alert-volume-70";
 
     public const int TenPayingStudios = 10;
     public const int EmailVolumeThreshold = 70;
@@ -78,14 +78,14 @@ public class CheckPlatformAlertsHandler(
 
         // The email volume first: it is the one that runs out.
         // IgnoreQueryFilters approved: usage #62, platform-wide counts for the admin reminders. See architecture.md.
-        int emailsToday = await db.NotificationLogs.IgnoreQueryFilters()
+        int sentToday = await db.NotificationLogs.IgnoreQueryFilters()
             .CountAsync(n => n.DeletedAt == null && n.Channel == NotificationChannel.Email && n.IsSuccess
                              && n.SentAt >= dayStart, ct);
-        bool emailVolume = false;
-        if (emailsToday >= EmailVolumeThreshold && !await AlreadySentAsync(EmailVolumeKind, dayStart, ct))
+        bool sendVolume = false;
+        if (sentToday >= EmailVolumeThreshold && !await AlreadySentAsync(SendVolumeKind, dayStart, ct))
         {
-            await SendAsync(EmailVolumeKind, Guid.Empty, recipientId: null, EmailVolumeSubject, [EmailVolumeText], now, ct);
-            emailVolume = true;
+            await SendAsync(SendVolumeKind, Guid.Empty, recipientId: null, EmailVolumeSubject, [EmailVolumeText], now, ct);
+            sendVolume = true;
         }
 
         // Paying studios: a succeeded POK subscription charge (an amount above zero), in the order they first paid.
@@ -115,7 +115,7 @@ public class CheckPlatformAlertsHandler(
             tenPaying = true;
         }
 
-        return new PlatformAlertsRun(firstPaying, tenPaying, emailVolume, payers.Count, emailsToday);
+        return new PlatformAlertsRun(firstPaying, tenPaying, sendVolume, payers.Count, sentToday);
     }
 
     private sealed record FirstCharge(Guid StudioId, DateTime FirstPaidAt);
