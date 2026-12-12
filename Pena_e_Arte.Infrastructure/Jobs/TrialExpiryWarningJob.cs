@@ -22,8 +22,10 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// <para>The stored date wins over the schedule (28 Nov, Phi's decision): it sends only while the subscription is
 /// Trialing and its stored TrialExpiresAt is still ahead and inside the window (WarningLead + WindowTolerance for the
 /// job, WarningLead for the sweep); otherwise it logs why and sends nothing (no email, no NotificationLog, no bell).
-/// The date in the email is the subscription's, which is the one access reads (TenantMiddleware). A failed send keeps
-/// its claim and is not retried, as before: the failure is in the NotificationLog and the log line.</para>
+/// The date in the email is the subscription's, which is the one access reads (TenantMiddleware). A failed send releases
+/// its claim (RUN8 Phase 12, 11 Dec 2026) with one conditional UPDATE that puts the previous value back only where the
+/// claim is still this end's, so the hourly sweep tries again while the end is ahead; each failure is in the
+/// NotificationLog and the log line. Sends that succeed still send exactly once per end.</para>
 /// <para>The email says what <see cref="TrialExpiryJob"/> does at the end: the studio moves to the Free plan (W1 S3).
 /// W9 (9 Dec 2026): the read-only grace period sentence went with Stripe.</para>
 /// </summary>
@@ -111,6 +113,16 @@ public class TrialExpiryWarningJob(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to send trial expiry warning email for studio {@StudioId}", studioId);
+        }
+
+        if (!success)
+        {
+            // Release the claim, so the next sweep tries again. Only where it is still this end's: a run that claimed a
+            // newer end in between keeps its claim.
+            DateTime? previousClaim = subscription.TrialWarningSentFor;
+            await db.Subscriptions
+                .Where(s => s.Id == subscriptionId && s.TrialWarningSentFor == trialEnd)
+                .ExecuteUpdateAsync(set => set.SetProperty(s => s.TrialWarningSentFor, previousClaim), CancellationToken.None);
         }
 
         NotificationLog log = new()

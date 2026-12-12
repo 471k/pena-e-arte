@@ -509,6 +509,51 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         sent[1].Should().Contain(EndAsWritten(Day(12)));
     }
 
+    // RUN8 Phase 12: a failed send releases its claim, so the next hourly sweep tries again; one success, then nothing.
+    [Fact]
+    public async Task WarningSendFailsOnce_TheNextSweepSendsIt_ThenNothingMore()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(14), graceEnd: Day(21));
+        _notifications.SendEmailAsync(Arg.Any<string>(), "Your TattooOS trial expires in 48 hours", Arg.Any<string>(),
+                Arg.Any<CancellationToken>())
+            .Returns(_ => throw new InvalidOperationException("SMTP down"), _ => Task.CompletedTask);
+
+        await RunWarningJobAsync(studioId, Day(12)); // fails
+        (await LoadAsync(studioId)).TrialWarningSentFor.Should().BeNull("the failed send gave its claim back");
+
+        await RunSweepAsync("Apply", Day(12).AddMinutes(17)); // sends
+        await RunSweepAsync("Apply", Day(12).AddHours(1).AddMinutes(17));
+        await RunSweepAsync("Apply", Day(13).AddMinutes(17));
+
+        WarningEmailsSent().Should().HaveCount(2, "one failed attempt, then one email that went out");
+        Subscription sub = await LoadAsync(studioId);
+        sub.TrialWarningSentFor.Should().Be(sub.TrialExpiresAt);
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        List<bool> logs = await db.NotificationLogs.IgnoreQueryFilters()
+            .Where(n => n.StudioId == studioId && n.Subject == "Your TattooOS trial expires in 48 hours")
+            .OrderBy(n => n.CreatedAt).Select(n => n.IsSuccess).ToListAsync();
+        logs.Should().Equal(false, true);
+    }
+
+    [Fact]
+    public async Task WarningSendSucceeds_NeverASecond_AndAMovedEndIsWarnedOnce()
+    {
+        Guid studioId = await SeedAsync(SubscriptionStatus.Trialing, trialEnd: Day(14), graceEnd: Day(21));
+
+        await RunWarningJobAsync(studioId, Day(12));
+        await RunSweepAsync("Apply", Day(12).AddMinutes(17));
+        await RunSweepAsync("Apply", Day(13).AddMinutes(17));
+        WarningEmailsSent().Should().ContainSingle();
+
+        await ExtendAsync(studioId, days: 30); // trial end day 44
+        await RunSweepAsync("Apply", Day(42).AddMinutes(17));
+        await RunSweepAsync("Apply", Day(43).AddMinutes(17));
+
+        List<string> sent = WarningEmailsSent();
+        sent.Should().HaveCount(2);
+        sent[1].Should().Contain(EndAsWritten(Day(44)));
+    }
+
     [Fact]
     public async Task NoWarning_ForAStudioThatIsNoLongerTrialing()
     {

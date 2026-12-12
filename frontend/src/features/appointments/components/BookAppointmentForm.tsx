@@ -1156,6 +1156,9 @@ export function BookAppointmentForm() {
       <SlotAvailabilityIndicator
         checking={debouncedCheck !== null && checkingSlot}
         status={debouncedCheck !== null ? slotStatus : undefined}
+        limitNote={latestStart && pickedIso && isAfterLatestStart(new Date(pickedIso), latestStart)
+          ? slotLimitNote(latestStart, "booking", zone)
+          : null}
       />
 
       {/* "Notify me" — offered once the requested slot comes back unavailable */}

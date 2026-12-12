@@ -29,3 +29,28 @@ describe("SlotAvailabilityIndicator announcements", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+// RUN8 Phase 12 (R12): past the card-deposit limit only the limit note shows.
+describe("SlotAvailabilityIndicator past the card-deposit limit", () => {
+  const note = "Bookings with a deposit can start up to Fri, 29 Jan, 18:00, because a card deposit can only be refunded for a limited time. For a later date, contact the studio.";
+
+  it("an available slot past the limit announces only the limit note", () => {
+    render(<SlotAvailabilityIndicator checking={false} status={{ available: true, reason: null }} limitNote={note} />);
+    expect(screen.getByRole("status")).toHaveTextContent(note);
+    expect(screen.queryByText("This slot is available")).not.toBeInTheDocument();
+  });
+
+  it("past the limit, no 'Checking…' and no other result either", () => {
+    const { rerender } = render(<SlotAvailabilityIndicator checking status={undefined} limitNote={note} />);
+    expect(screen.queryByText(/checking availability/i)).not.toBeInTheDocument();
+    rerender(<SlotAvailabilityIndicator checking={false} status={{ available: false, reason: "The artist is booked then." }} limitNote={note} />);
+    expect(screen.getByRole("status")).toHaveTextContent(note);
+    expect(screen.queryByText("The artist is booked then.")).not.toBeInTheDocument();
+  });
+
+  it("without a limit note it is unchanged", () => {
+    render(<SlotAvailabilityIndicator checking={false} status={{ available: true, reason: null }} limitNote={null} />);
+    expect(screen.getByRole("status")).toHaveTextContent("This slot is available");
+    expect(screen.queryByTestId("slot-limit-note")).not.toBeInTheDocument();
+  });
+});

@@ -39,7 +39,7 @@ public class PlatformHealthRulesTests
             [new("database", "Healthy", null), new("redis", "Healthy", null), new("vault", "Degraded", "Vault is sealed")]);
 
         s.State.Should().Be("fail");
-        s.Reason.Should().StartWith("Vault is sealed").And.Contain("card payment");
+        s.Reason.Should().StartWith("Vault: Degraded. Vault is sealed").And.Contain("card payment");
     }
 
     [Theory]
@@ -51,6 +51,29 @@ public class PlatformHealthRulesTests
         checks[checks.FindIndex(c => c.Name == name)] = new CoreCheckResult(name, status, null);
 
         PlatformHealthRules.Core(checks).State.Should().Be("fail");
+    }
+
+    // RUN8 Phase 12 (c3): "Degraded" could be Vault or Redis, so the tile names each check that isn't Healthy.
+    [Fact]
+    public void Core_OneFailingCheck_IsNamedWithItsStatus()
+    {
+        HealthSectionResponse s = PlatformHealthRules.Core(
+            [new("database", "Healthy", null), new("redis", "Unhealthy", null), new("vault", "Healthy", "Vault is unsealed")]);
+
+        s.State.Should().Be("fail");
+        s.Reason.Should().Be("Redis: Unhealthy. Sign-ins, bookings and rate limits are affected.");
+        s.Reason.Should().NotContain("Vault").And.NotContain("Database");
+    }
+
+    [Fact]
+    public void Core_TwoFailingChecks_AreBothNamed_InTheTilesOrder()
+    {
+        HealthSectionResponse s = PlatformHealthRules.Core(
+            [new("database", "Healthy", null), new("redis", "Unhealthy", null), new("vault", "Degraded", "Vault is sealed")]);
+
+        s.Reason.Should().Be(
+            "Redis: Unhealthy. Sign-ins, bookings and rate limits are affected. "
+            + "Vault: Degraded. Vault is sealed: every POK card payment fails until it is fixed.");
     }
 
     [Fact]
@@ -67,6 +90,41 @@ public class PlatformHealthRulesTests
         new(failed, false, 0, 0, 0, servers, [], []);
 
     private static HealthRecurringJobResponse Rj(string state) => new("j", "Succeeded", Now, Now, state, null);
+
+    // RUN8 Phase 12 (c2): a capped read says "500+" and "at least", an exact one a plain number.
+    [Fact]
+    public void Jobs_CappedCount_Says500Plus_NotAnExactNumber()
+    {
+        HealthSectionResponse s = PlatformHealthRules.Jobs(new BackgroundJobSnapshot(500, true, 0, 0, 0, 1, [], []), [Rj("ok")]);
+
+        HealthFigureResponse failed = s.Figures.Single(f => f.Label == "Failed (24 h)");
+        failed.Text.Should().Be("500+");
+        failed.Count.Should().BeNull();
+        s.Reason.Should().Be("At least 500 jobs failed in the last 24 hours.");
+    }
+
+    [Fact]
+    public void Jobs_ExactCount_IsAPlainNumber()
+    {
+        HealthSectionResponse s = PlatformHealthRules.Jobs(new BackgroundJobSnapshot(500, false, 0, 0, 0, 1, [], []), [Rj("ok")]);
+
+        HealthFigureResponse failed = s.Figures.Single(f => f.Label == "Failed (24 h)");
+        failed.Count.Should().Be(500);
+        failed.Text.Should().BeNull();
+        s.Reason.Should().Be("500 jobs failed in the last 24 hours.");
+    }
+
+    [Theory]
+    [InlineData(500, -1, true)]    // full read, the oldest still inside the 24 h: more may exist
+    [InlineData(500, 0, true)]     // the oldest exactly at the window's start: still inside
+    [InlineData(500, 1, false)]    // full read, the oldest older than the window: every one inside was read
+    [InlineData(499, -1, false)]   // not a full read: everything was read
+    public void HangfireMonitor_CountIsCapped_OnlyForAFullReadWhoseOldestIsInsideTheWindow(
+        int read, int oldestHoursBeforeWindow, bool capped)
+    {
+        DateTime since = Now.AddHours(-24);
+        HangfireJobMonitor.CountIsCapped(read, since.AddHours(-oldestHoursBeforeWindow), since).Should().Be(capped);
+    }
 
     [Fact]
     public void Jobs_NoFailures_AllOnTime_IsOk() =>

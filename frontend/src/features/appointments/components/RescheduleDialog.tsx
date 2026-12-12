@@ -245,12 +245,6 @@ export function RescheduleDialog({ appointment, open, onOpenChange, description 
                 />
               )}
               <StudioDateTimeNote id="reschedule-date-note" zone={zone} value={newDate} showZoneError={false} />
-              {pastLatest && latestNewStart && (
-                <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive-text">
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {slotLimitNote(latestNewStart, "move", zone)}
-                </p>
-              )}
             </div>
 
             <div className="space-y-1.5">
@@ -268,9 +262,11 @@ export function RescheduleDialog({ appointment, open, onOpenChange, description 
             </div>
 
             {/* Always mounted: it holds the live region that announces the result (S06). */}
+            {/* Past the card-deposit limit it shows only the limit note, never "available" (R12). */}
             <SlotAvailabilityIndicator
               checking={debouncedCheck !== null && checkingSlot}
               status={debouncedCheck !== null ? slotStatus : undefined}
+              limitNote={pastLatest && latestNewStart ? slotLimitNote(latestNewStart, "move", zone) : null}
             />
           </div>
         )}

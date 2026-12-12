@@ -142,3 +142,27 @@ describe("RescheduleDialog — the appointment never blocks its own move", () =>
     expect(slotRequests[0].searchParams.get("artistId")).toBe("a-001");
   });
 });
+
+// RUN8 Phase 12 (R12): a time past the 50-day card-deposit limit shows only the limit note, never "available".
+// The dialog opens on the appointment's own time (10 Dec 2030, 09:00 UTC), which the slot check calls available.
+describe("RescheduleDialog — past the card-deposit limit", () => {
+  it("a time past the limit: the limit note only, no 'This slot is available'", async () => {
+    server.use(http.get("http://localhost/api/v1/appointments/:id/reschedule-preview", () =>
+      HttpResponse.json(preview({ latestNewStart: "2030-12-09T09:00:00Z" }))));
+    renderDialog();
+    expect(await screen.findByTestId("slot-limit-note"))
+      .toHaveTextContent(/Because its deposit was paid by card, this booking can move to a time up to/);
+    await waitFor(() => expect(slotRequests.length).toBeGreaterThan(0), { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByText("This slot is available")).not.toBeInTheDocument();
+    expect(screen.getAllByText(/this booking can move to a time up to/)).toHaveLength(1);
+  });
+
+  it("the limit's own last time (day 50): unchanged, 'This slot is available' and no note", async () => {
+    server.use(http.get("http://localhost/api/v1/appointments/:id/reschedule-preview", () =>
+      HttpResponse.json(preview({ latestNewStart: "2030-12-10T09:00:00Z" }))));
+    renderDialog();
+    expect(await screen.findByText("This slot is available", undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByTestId("slot-limit-note")).not.toBeInTheDocument();
+  });
+});

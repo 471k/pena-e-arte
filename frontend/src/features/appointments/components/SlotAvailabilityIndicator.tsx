@@ -11,26 +11,39 @@ import type { SlotAvailabilityResponse } from "../appointment.types";
  * announced once, politely, whether available or not. "Not available" used to be role="alert", which
  * interrupts; it is an answer, not a failure. "Checking…" is transient and is not announced. Before this,
  * neither it nor "available" was announced and only the refusal was, at the loudest level.
+ *
+ * `limitNote` (RUN8 Phase 12, R12): the typed time is past the card-deposit limit (50 days). Then only that note shows,
+ * never "This slot is available": the slot may be free, but this booking can't take it (the form and the server refuse
+ * it). Announced like a result.
  */
 export function SlotAvailabilityIndicator({
   checking,
   status,
+  limitNote = null,
 }: {
-  checking: boolean;
-  status:   SlotAvailabilityResponse | undefined;
+  checking:   boolean;
+  status:     SlotAvailabilityResponse | undefined;
+  limitNote?: string | null;
 }) {
-  const settled = !checking && status !== undefined;
+  const pastLimit = limitNote !== null;
+  const settled = !pastLimit && !checking && status !== undefined;
 
   return (
     <>
-      {checking && (
+      {checking && !pastLimit && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
           Checking availability…
         </p>
       )}
       {/* Emptied while a check runs, so the same answer twice is read twice. */}
-      <LiveAnnouncement className={settled ? undefined : "sr-only"}>
+      <LiveAnnouncement className={settled || pastLimit ? undefined : "sr-only"}>
+        {pastLimit && (
+          <p className="flex items-start gap-1.5 text-xs text-destructive-text" data-testid="slot-limit-note">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {limitNote}
+          </p>
+        )}
         {settled && status.available && (
           <p className="flex items-center gap-1.5 text-xs text-success-text dark:text-green-400">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
