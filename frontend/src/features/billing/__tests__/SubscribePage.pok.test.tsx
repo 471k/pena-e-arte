@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -206,8 +206,13 @@ describe("SubscribePage in Pok mode", () => {
       const struck = solo.querySelector("s");
       expect(struck).not.toBeNull();
       expect(struck).toHaveTextContent(/2,000|2\.000|2 000/);
-      expect(struck).toHaveTextContent(/^Was /);
+      // RUN8 Phase 10: the struck amount is the standard price, never a former one.
+      expect(struck).toHaveTextContent(/^Standard price /);
       expect(solo).toHaveTextContent(`Launch offer: last day ${lastDay}`);
+      const lastDayLong = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Tirane", day: "numeric", month: "long", year: "numeric" })
+        .format(new Date(Date.parse(END) - 1));
+      expect(within(solo).getByTestId("offer-standard-price").textContent?.replace(/\u00a0/g, " "))
+        .toMatch(new RegExp(`^Launch offer until ${lastDayLong} · standard price ALL 2,000 a month after that$`));
     });
 
     it("shows no offer when the server sends none, or once it has ended", async () => {

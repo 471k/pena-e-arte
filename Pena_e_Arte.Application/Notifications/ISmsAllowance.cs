@@ -15,12 +15,14 @@ namespace Pena_e_Arte.Application.Notifications;
 /// </summary>
 public interface ISmsAllowance
 {
-    /// <summary>True when the studio may send one more SMS this calendar month. If the check itself fails (the
-    /// database is unreachable), true: the message goes as it did before W3 rather than not at all (R3).</summary>
+    /// <summary>True when the studio may send one more SMS in its allowance period (this calendar month on a plan; the
+    /// whole trial without one, RUN8 Phase 9). If the check itself fails (the database is unreachable), true: the
+    /// message goes as it did before W3 rather than not at all (R3).</summary>
     Task<bool> CanSendAsync(Guid studioId, CancellationToken ct = default);
 
-    /// <summary>SMS sent (IsSuccess) by the studio since the UTC month start. Cached briefly.</summary>
-    Task<int> CountSentThisMonthAsync(Guid studioId, CancellationToken ct = default);
+    /// <summary>SMS sent (IsSuccess) by the studio in its allowance period: since the UTC month start on a plan, since
+    /// the trial started without one (RUN8 Phase 9). Cached briefly.</summary>
+    Task<int> CountSentInPeriodAsync(Guid studioId, CancellationToken ct = default);
 
     /// <summary>Call after writing an SMS NotificationLog row, so the next check sees it (write-through).</summary>
     Task InvalidateSmsUsageAsync(Guid studioId, CancellationToken ct = default);

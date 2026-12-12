@@ -1,8 +1,10 @@
 import type { PublicPlanResponse } from "../../publicApi";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { breakableAtCurrency } from "./priceText";
-import { monthlyEquivalent, offerPriceFor, priceFor, type BillingPeriod } from "./pricingPlans";
-import { MONTHLY_ONLY, PER_MONTH, PER_MONTH_BILLED_YEARLY, PRICE_NOW, PRICE_WAS, yearlyTotal } from "../../pricingCopy";
+import { monthlyEquivalent, offerLastDay, offerPriceFor, priceFor, type BillingPeriod } from "./pricingPlans";
+import {
+  MONTHLY_ONLY, PER_MONTH, PER_MONTH_BILLED_YEARLY, PRICE_NOW, PRICE_WAS, offerStandardPriceLine, yearlyTotal,
+} from "../../pricingCopy";
 
 interface PlanPriceProps {
   plan: PublicPlanResponse;
@@ -18,6 +20,12 @@ interface PlanPriceProps {
 // Launch offer (LP2 §4): only when the API sent an offer that has not ended and that has the interval shown. Then
 // the standard amount is struck (<s>, with visually hidden "was" / "now" so it is not read out without context)
 // and the shown amount is offer.prices' own, never derived from percentOff. Otherwise plain prices.
+// RUN8 Phase 10: the struck amount is read out as "Standard price" (it was never charged, so never "was"), and a line
+// under the price says until when the offer runs and what the standard price is after that. Both go with the offer.
+function StandardPriceLine({ text }: { text: string }) {
+  return <p className="mt-1 text-xs text-muted-foreground" data-testid="offer-standard-price">{text}</p>;
+}
+
 export function PlanPrice({ plan, period, now }: PlanPriceProps) {
   const monthly = priceFor(plan, "Monthly");
   const yearly = priceFor(plan, "Yearly");
@@ -45,6 +53,9 @@ export function PlanPrice({ plan, period, now }: PlanPriceProps) {
           )}
           {yearlyTotal(money(charged))}
         </p>
+        {offerYearly !== null && plan.offer && (
+          <StandardPriceLine text={offerStandardPriceLine(offerLastDay(plan.offer.endsAtUtc), money(yearly.price), true)} />
+        )}
       </div>
     );
   }
@@ -66,6 +77,9 @@ export function PlanPrice({ plan, period, now }: PlanPriceProps) {
         {breakableAtCurrency(money(offerMonthly ?? monthly.price))}
         <span className="text-sm font-normal text-muted-foreground"> {PER_MONTH}</span>
       </p>
+      {offerMonthly !== null && plan.offer && (
+        <StandardPriceLine text={offerStandardPriceLine(offerLastDay(plan.offer.endsAtUtc), money(monthly.price), false)} />
+      )}
       {period === "Yearly" && <p className="mt-1 text-sm text-muted-foreground">{MONTHLY_ONLY}</p>}
     </div>
   );

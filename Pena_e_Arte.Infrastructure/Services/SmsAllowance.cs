@@ -48,26 +48,39 @@ public class SmsAllowance(
 
     private async Task<bool> CheckAsync(Guid studioId, CancellationToken ct)
     {
-        PlanAllowance? allowance = await db.Subscriptions
-            .AsNoTracking()
-            .Where(s => s.StudioId == studioId)
-            .Select(s => new PlanAllowance(s.Plan != null, s.Plan != null ? s.Plan.MaxSmsPerMonth : null))
-            .FirstOrDefaultAsync(ct);
+        PlanAllowance? allowance = await LoadAllowanceAsync(studioId, ct);
 
         // No subscription at all (never created at registration): no allowance to apply, as PlanLimitService.
         if (allowance is null) return true;
 
-        // No plan yet (a trial): Studio's allowance, counted the same way (F5, TrialPolicy.SmsDuringTrial).
+        // No plan yet (a trial): Studio's allowance (F5, TrialPolicy.SmsDuringTrial), for the whole trial (RUN8 Phase 9).
         int? limit = allowance.HasPlan ? allowance.Max : TrialPolicy.SmsDuringTrial;
         if (limit is not int max) return true;          // unlimited on this plan
         if (max <= 0) return false;                    // Free: no SMS, no need to count
 
-        return await CountSentThisMonthAsync(studioId, ct) < max;
+        return await CountSentAsync(studioId, allowance, ct) < max;
     }
 
-    public async Task<int> CountSentThisMonthAsync(Guid studioId, CancellationToken ct = default)
+    public async Task<int> CountSentInPeriodAsync(Guid studioId, CancellationToken ct = default) =>
+        await CountSentAsync(studioId, await LoadAllowanceAsync(studioId, ct), ct);
+
+    private Task<PlanAllowance?> LoadAllowanceAsync(Guid studioId, CancellationToken ct) =>
+        db.Subscriptions
+            .AsNoTracking()
+            .Where(s => s.StudioId == studioId)
+            .Select(s => new PlanAllowance(s.Plan != null, s.Plan != null ? s.Plan.MaxSmsPerMonth : null, s.CreatedAt))
+            .FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// RUN8 Phase 9 (Phi, 10 Dec 2026: "120 per trial"): with no plan (a trial) the count runs from the trial's start,
+    /// the subscription row's <c>CreatedAt</c> (written at registration, when the trial starts), so a trial across a
+    /// month start can't send 120 twice. With a plan, from the UTC month start, as before. The two counts are cached
+    /// under different keys, so a trial's count is never read as a plan's monthly count or the other way round.
+    /// </summary>
+    private async Task<int> CountSentAsync(Guid studioId, PlanAllowance? allowance, CancellationToken ct)
     {
-        string key = CacheKey(studioId);
+        bool trial = allowance is { HasPlan: false };
+        string key = CacheKey(studioId, trial);
         try
         {
             byte[]? cached = await cache.GetAsync(key, ct);
@@ -79,14 +92,16 @@ public class SmsAllowance(
         }
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
-        DateTime monthStart = new(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        DateTime from = trial
+            ? allowance!.SubscriptionCreatedAt
+            : new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
         // IgnoreQueryFilters approved: SmsAllowance, explicit studioId (jobs have no tenant context).
         int sent = await db.NotificationLogs.IgnoreQueryFilters()
             .Where(n => n.StudioId == studioId && n.DeletedAt == null
                         && n.Channel == NotificationChannel.Sms && n.IsSuccess
                         // SentAt, not the wall-clock CreatedAt (Clock sweep, 6 Dec); rows without it fall back.
-                        && (n.SentAt ?? n.CreatedAt) >= monthStart)
+                        && (n.SentAt ?? n.CreatedAt) >= from)
             .CountAsync(ct);
 
         try
@@ -105,7 +120,8 @@ public class SmsAllowance(
     {
         try
         {
-            await cache.RemoveAsync(CacheKey(studioId), ct);
+            await cache.RemoveAsync(CacheKey(studioId, trial: false), ct);
+            await cache.RemoveAsync(CacheKey(studioId, trial: true), ct);
         }
         catch (Exception ex)
         {
@@ -174,7 +190,9 @@ public class SmsAllowance(
         return new SmsFallbackResult(sent ? SmsFallbackOutcome.SentByEmail : SmsFallbackOutcome.EmailFailed, log);
     }
 
-    private static string CacheKey(Guid studioId) => $"{CacheKeyPrefix}{studioId}";
+    /// <summary>The monthly count keeps its key ("sms:usage:{id}"); a trial's whole-trial count has its own.</summary>
+    private static string CacheKey(Guid studioId, bool trial) =>
+        trial ? $"{CacheKeyPrefix}trial:{studioId}" : $"{CacheKeyPrefix}{studioId}";
 
-    private sealed record PlanAllowance(bool HasPlan, int? Max);
+    private sealed record PlanAllowance(bool HasPlan, int? Max, DateTime SubscriptionCreatedAt);
 }

@@ -489,7 +489,9 @@ function UsageRow({ label, dim, unit }: UsageRowConfig) {
 
 // W3: SMS never block anything. A plan with no SMS (Free) says where reminders go instead, and a used-up
 // allowance says the same rather than looking like an error.
-function SmsUsageRow({ dim }: { dim: PlanUsageDimension }) {
+// RUN8 Phase 9: during the trial the allowance covers the whole trial, not a month (the server counts from the trial's
+// start), so the row and the used-up note don't mention a month.
+function SmsUsageRow({ dim, isTrial }: { dim: PlanUsageDimension; isTrial: boolean }) {
   if (dim.max === 0) {
     return (
       <div className="flex items-center justify-between text-xs">
@@ -501,10 +503,12 @@ function SmsUsageRow({ dim }: { dim: PlanUsageDimension }) {
   const usedUp = dim.max !== null && dim.current >= dim.max;
   return (
     <div className="space-y-1">
-      <UsageRow label="SMS this month" dim={dim} />
+      <UsageRow label={isTrial ? "SMS" : "SMS this month"} dim={dim} />
       {usedUp && (
         <p className="text-xs text-muted-foreground">
-          Allowance used: messages go by email until the 1st of next month. Nothing is blocked.
+          {isTrial
+            ? "Allowance used: messages go by email for the rest of your trial. Nothing is blocked."
+            : "Allowance used: messages go by email until the 1st of next month. Nothing is blocked."}
         </p>
       )}
     </div>
@@ -521,14 +525,14 @@ function PlanUsagePanel({ usage }: { usage: PlanUsageResponse }) {
         <p className="text-sm font-medium">{isTrial ? "Usage during your trial" : "Plan usage"}</p>
         {isTrial && typeof trialSmsMax === "number" && (
           <p className="text-xs text-muted-foreground">
-            During your trial you can send up to {trialSmsMax} SMS a month; everything else is unlimited.
+            During your trial you can send up to {trialSmsMax} SMS; everything else is unlimited.
           </p>
         )}
         <BookingCapCallout appointments={usage.appointmentsPerMonth} />
         <div className="space-y-3">
           <UsageRow label="Artists"                    dim={usage.artists} />
           <UsageRow label="Appointments this month"     dim={usage.appointmentsPerMonth} />
-          {usage.smsPerMonth && <SmsUsageRow dim={usage.smsPerMonth} />}
+          {usage.smsPerMonth && <SmsUsageRow dim={usage.smsPerMonth} isTrial={isTrial} />}
           <UsageRow label="Storage"                     dim={usage.storageGb} unit=" GB" />
         </div>
       </CardContent>
