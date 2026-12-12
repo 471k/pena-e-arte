@@ -18,6 +18,8 @@ import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { clearPokCardUpdateFlag } from "../pokCardUpdate";
 import { cardOffer, offerLastDayShort, type CardOffer } from "../utils/launchOffer";
 import { launchOfferLine, PAID_PLANS_UNAVAILABLE, WAS_PRICE_LABEL } from "../billingCopy";
+import { offerStandardPriceLine } from "@/features/public/pricingCopy";
+import { offerLastDay } from "@/features/public/components/pricing/pricingPlans";
 
 // W1 S2: a paid card shows the POK price in the studio's own currency (ALL or EUR), shaped like a plan
 // price so PlanCard renders it unchanged. Free keeps its own (zero) price: it's activated without a checkout.
@@ -110,7 +112,12 @@ function PlanCard({
             </>
           )}
           {!unavailable && offer && (
-            <p className="text-xs font-medium">{launchOfferLine(offerLastDayShort(offer.endsAtUtc))}</p>
+            <>
+              <p className="text-xs font-medium">{launchOfferLine(offerLastDayShort(offer.endsAtUtc))}</p>
+              <p className="text-xs text-muted-foreground" data-testid="offer-standard-price">
+                {offerStandardPriceLine(offerLastDay(offer.endsAtUtc), formatCurrency(offer.standardAmount, shownCurrency), isYearly)}
+              </p>
+            </>
           )}
           {!unavailable && isYearly && price.price > 0 && (
             <p className="text-xs text-success-text dark:text-green-400">

@@ -81,8 +81,9 @@ public class PlanLimitService(
 
         double artists = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Artists, ct);
         double appointments = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.AppointmentsPerMonth, ct);
-        // W3: the same count ISmsAllowance decides on (successful SMS since the UTC month start).
-        double sms = await smsAllowance.CountSentThisMonthAsync(tenant.StudioId, ct);
+        // W3: the same count ISmsAllowance decides on (successful SMS since the UTC month start; during a trial, since
+        // the trial started: RUN8 Phase 9).
+        double sms = await smsAllowance.CountSentInPeriodAsync(tenant.StudioId, ct);
         long storageBytes = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.StorageBytes, ct);
         double locations = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Locations, ct);
 

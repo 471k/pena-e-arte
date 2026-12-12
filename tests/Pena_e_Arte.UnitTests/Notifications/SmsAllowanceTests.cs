@@ -27,8 +27,8 @@ public class SmsAllowanceTests
     private readonly IDistributedCache _cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
     private readonly Guid _studioId = Guid.NewGuid();
 
-    private SmsAllowance CreateSut(IAppDbContext? db = null) =>
-        new(db ?? _db, _notifications, _cache, new FixedTimeProvider(Now), NullLogger<SmsAllowance>.Instance);
+    private SmsAllowance CreateSut(IAppDbContext? db = null, DateTimeOffset? now = null) =>
+        new(db ?? _db, _notifications, _cache, new FixedTimeProvider(now ?? Now), NullLogger<SmsAllowance>.Instance);
 
     private async Task SeedPlan(int? maxSms, Guid? studioId = null)
     {
@@ -68,10 +68,13 @@ public class SmsAllowanceTests
         (await CreateSut().CanSendAsync(_studioId)).Should().BeTrue();
     }
 
-    private async Task SeedTrial(Guid? studioId = null)
+    /// <param name="trialStart">The subscription row's CreatedAt, written at registration: the trial's start (RUN8 Phase
+    /// 9). Pinned, never the wall clock: the default is this test month's start.</param>
+    private async Task SeedTrial(Guid? studioId = null, DateTime? trialStart = null)
     {
         _db.Subscriptions.Add(new Subscription
         {
+            CreatedAt = trialStart ?? MonthStart,
             StudioId = studioId ?? _studioId,
             Status = SubscriptionStatus.Trialing,
             TrialExpiresAt = Now.UtcDateTime.AddDays(14),
@@ -131,6 +134,64 @@ public class SmsAllowanceTests
         (await CreateSut().CanSendAsync(_studioId)).Should().BeFalse();
     }
 
+    // ---- RUN8 Phase 9: 120 per trial, not per calendar month ----
+
+    [Fact]
+    public async Task A_trial_starting_25_January_with_100_sent_by_31_January_gets_20_more_in_February_then_none()
+    {
+        DateTime trialStart = new(2027, 1, 25, 10, 0, 0, DateTimeKind.Utc);
+        DateTimeOffset february = new(2027, 2, 3, 12, 0, 0, TimeSpan.Zero);
+        await SeedTrial(trialStart: trialStart);
+        await SeedSms(100, sentAt: new DateTime(2027, 1, 30, 9, 0, 0, DateTimeKind.Utc));
+        await SeedSms(5, sentAt: trialStart.AddMinutes(-1)); // before the trial: never counted
+
+        SmsAllowance sut = CreateSut(now: february);
+        (await sut.CountSentInPeriodAsync(_studioId)).Should().Be(100, "January's texts still count in February");
+        (await sut.CanSendAsync(_studioId)).Should().BeTrue();
+
+        await SeedSms(19, sentAt: new DateTime(2027, 2, 2, 9, 0, 0, DateTimeKind.Utc));
+        await sut.InvalidateSmsUsageAsync(_studioId);
+        (await sut.CanSendAsync(_studioId)).Should().BeTrue("119 of 120");
+
+        await SeedSms(1, sentAt: new DateTime(2027, 2, 3, 9, 0, 0, DateTimeKind.Utc));
+        await sut.InvalidateSmsUsageAsync(_studioId);
+        (await sut.CanSendAsync(_studioId)).Should().BeFalse("120 for the whole trial, not 120 again in February");
+    }
+
+    [Fact]
+    public async Task A_44_day_referral_trial_is_capped_at_120_in_total()
+    {
+        DateTime trialStart = new(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
+        await SeedTrial(trialStart: trialStart);
+        await SeedSms(60, sentAt: new DateTime(2026, 12, 20, 9, 0, 0, DateTimeKind.Utc));
+        await SeedSms(60, sentAt: new DateTime(2027, 1, 10, 9, 0, 0, DateTimeKind.Utc));
+
+        (await CreateSut(now: new DateTimeOffset(2027, 1, 12, 12, 0, 0, TimeSpan.Zero)).CanSendAsync(_studioId))
+            .Should().BeFalse("60 in December and 60 in January are the trial's 120");
+    }
+
+    [Fact]
+    public async Task A_plans_monthly_count_is_unchanged_and_never_reads_the_trials_cached_count()
+    {
+        DateTimeOffset february = new(2027, 2, 3, 12, 0, 0, TimeSpan.Zero);
+        await SeedTrial(trialStart: new DateTime(2027, 1, 20, 0, 0, 0, DateTimeKind.Utc));
+        await SeedSms(100, sentAt: new DateTime(2027, 1, 30, 9, 0, 0, DateTimeKind.Utc));
+        await SeedSms(3, sentAt: new DateTime(2027, 2, 1, 9, 0, 0, DateTimeKind.Utc));
+        SmsAllowance sut = CreateSut(now: february);
+        (await sut.CountSentInPeriodAsync(_studioId)).Should().Be(103, "the trial's count, now cached");
+
+        // The studio chooses Solo (50 a month): the same subscription row gets a plan.
+        Plan solo = new() { Id = Guid.NewGuid(), Name = "Solo", YearlyDiscountPercent = 0, MaxSmsPerMonth = 50 };
+        _db.Plans.Add(solo);
+        Subscription row = _db.Subscriptions.Single(s => s.StudioId == _studioId);
+        row.PlanId = solo.Id;
+        row.Status = SubscriptionStatus.Active;
+        await _db.SaveChangesAsync();
+
+        (await sut.CountSentInPeriodAsync(_studioId)).Should().Be(3, "a plan counts from the month start, under its own key");
+        (await sut.CanSendAsync(_studioId)).Should().BeTrue();
+    }
+
     [Fact]
     public async Task TrialAllowance_IsPerStudio_TenantIsolation_F5()
     {
@@ -184,7 +245,7 @@ public class SmsAllowanceTests
         await SeedSms(1, createdAt: MonthStart);                       // first instant of this month: counts
 
         SmsAllowance sut = CreateSut();
-        (await sut.CountSentThisMonthAsync(_studioId)).Should().Be(2);
+        (await sut.CountSentInPeriodAsync(_studioId)).Should().Be(2);
         (await sut.CanSendAsync(_studioId)).Should().BeFalse();
     }
 
@@ -197,7 +258,7 @@ public class SmsAllowanceTests
         await SeedSms(50, otherStudio);
 
         SmsAllowance sut = CreateSut();
-        (await sut.CountSentThisMonthAsync(_studioId)).Should().Be(0);
+        (await sut.CountSentInPeriodAsync(_studioId)).Should().Be(0);
         (await sut.CanSendAsync(_studioId)).Should().BeTrue();
         (await sut.CanSendAsync(otherStudio)).Should().BeFalse();
     }
@@ -211,10 +272,10 @@ public class SmsAllowanceTests
         (await sut.CanSendAsync(_studioId)).Should().BeTrue();
 
         await SeedSms(1);
-        (await sut.CountSentThisMonthAsync(_studioId)).Should().Be(49, "the 30 s cache still holds the earlier count");
+        (await sut.CountSentInPeriodAsync(_studioId)).Should().Be(49, "the 30 s cache still holds the earlier count");
 
         await sut.InvalidateSmsUsageAsync(_studioId);
-        (await sut.CountSentThisMonthAsync(_studioId)).Should().Be(50);
+        (await sut.CountSentInPeriodAsync(_studioId)).Should().Be(50);
         (await sut.CanSendAsync(_studioId)).Should().BeFalse();
     }
 

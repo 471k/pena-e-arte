@@ -196,6 +196,13 @@ try
             j => j.RunAsync(CancellationToken.None),
             Cron.Hourly(minute: 41)); // off the sweep's :17 and the :00/:30 starts
 
+        // RUN8 Phase 11: the platform-admin reminders (first paying studio, 10 paying studios, 70 emails in a day).
+        // Every 5 minutes from :03, off the :00/:30 starts, so the email-volume one goes out while there's quota left.
+        recurringJobs.AddOrUpdate<PlatformAlertsJob>(
+            "platform-alerts",
+            j => j.RunAsync(CancellationToken.None),
+            "3-59/5 * * * *");
+
         // S4-auto: saved-card charges due at a POK period end. Does nothing (one log line) while
         // PokSubscriptions:SavedCardPlanChangeEnabled is off.
         recurringJobs.AddOrUpdate<PokPeriodEndChargeJob>(
