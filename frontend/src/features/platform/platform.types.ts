@@ -214,6 +214,32 @@ export interface BackfillRevenueLedgerResponse {
   skippedNotBilling:     number;
 }
 
+export type StorageMoveStep = 1 | 2;
+
+/** The page never sends "Reverse": undoing a move is a rollback-runbook step. */
+export interface MoveFilesToPrivateStorageRequest {
+  step: StorageMoveStep;
+  mode: "DryRun" | "Move";
+}
+
+/** Counts only. In a dry run they say what a move would do. */
+export interface StorageMoveResponse {
+  step:                number;
+  mode:                "DryRun" | "Move" | "Reverse";
+  rows:                number;
+  files:               number;
+  copied:              number;
+  alreadyCopied:       number;
+  missing:             number;
+  keptPublic:          number;
+  rowsUpdated:         number;
+  publicCopiesDeleted: number;
+  orphans:             number;
+  bytes:               number;
+  stoppedBecause:      string | null;
+  kinds:               { kind: string; rows: number; files: number }[];
+}
+
 export interface RevenueRetentionResponse {
   /** Fractions (0.95 = 95%) for the last COMPLETED month; null when there was no MRR at its start. */
   grossRevenueRetention: number | null;

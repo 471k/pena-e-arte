@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { ActionReceiptNotice } from "./ActionReceipt";
 import { AUDIT_ACTIONS, useActionReceipt } from "./receipts";
+import { PrivateStorageMoveSection } from "./PrivateStorageMoveSection";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import {
@@ -195,6 +196,9 @@ export function DataMaintenanceCard() {
             )}
           </BackfillStep>
         </ol>
+        <PrivateStorageMoveSection
+          onMoved={() => receipt.show("The files were moved. The counts are under Private file storage.", AUDIT_ACTIONS.filesMovedToPrivate)}
+        />
       </CardContent>
     </Card>
   );

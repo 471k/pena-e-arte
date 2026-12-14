@@ -15,3 +15,39 @@ database, **before** the older build goes live.
 | Merged | Migration | Why | What the `Down` does |
 |---|---|---|---|
 | #632 (11 Dec 2026, `01f037a2`) | `20261211164548_AddRevenueLedgerCurrency` (previous: `AddClientNotificationPreferenceUpdatedAt`) | Rolling back past #632 (`AddRevenueLedgerCurrency`): run the migration's `Down` first, or the admin dashboard shows lek ledger amounts as euros. Nothing else is affected. | Deletes the ledger rows that aren't in euros (`Currency <> 'eur'` or a `PreviousCurrency`), then drops `Currency` and `PreviousCurrency`. The lek rows are lost; applying the migration again restores the starting `New` rows (its backfill) but not later lek movements. |
+
+## Private file storage (RUN10, 14 Dec 2026)
+
+Files live in two buckets since RUN10. A row stores the public address of a public file, and
+`https://private.invalid/{key}` for a private one. **A build from before RUN10 cannot read a `private.invalid`
+reference**: every such file would show as a broken link, and new uploads would go to the public bucket again. The files
+themselves are not lost.
+
+**Putting one kind of file back (no rollback needed).** Add its folder to `CloudflareR2__StillPublicFolders` in both
+overlays. New uploads of that kind go to the public bucket again; files already private stay private and still open.
+
+**Rolling the app back past RUN10.** In this order:
+
+1. Add every folder to `CloudflareR2__StillPublicFolders` (`clients,appointments,conduct-reports,consent,designs,feedback,reports`)
+   and deploy, so nothing new becomes private.
+2. Run the move in reverse, step 1 and then step 2 (below), with the current build still live. It copies each private
+   file back to the public bucket, checks size and SHA-256, and points the rows at the public address. It deletes
+   nothing. **It makes those files public again**, including ones that were never public (uploaded after the switch), so
+   it is a decision for Phi, not a routine step.
+3. Check that both `Reverse` runs finished with exit code 0, and that nothing was reported missing.
+4. Only then roll the app back.
+
+**Running the move.** An admin runs it from Subscriptions > Data maintenance > Private file storage (check and move only).
+Otherwise start a one-off Job from the same image and settings as `k8s/base/migration-job.yaml`, without its two
+`Migrations__` overrides, and with:
+
+```yaml
+args: ["move-storage", "1", "DryRun"]   # step 1 or 2; DryRun, Move or Reverse
+```
+
+It exits 0 when the run finished and 1 when it stopped early, and writes one log line with counts. A `Move` or `Reverse`
+also writes an audit entry (`Platform.FilesMovedToPrivateStorage`); from a Job it has no actor.
+
+**If a run stops or dies,** fix the cause and run the same step again. Finished files are recognised, not copied twice.
+A page opened before the move and saved after it can put an old public address back in a row; that file then shows as a
+broken link until the step is run again, which repairs the row. Run it at a quiet time.

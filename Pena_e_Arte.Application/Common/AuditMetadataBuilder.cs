@@ -72,6 +72,17 @@ public static class AuditMetadataBuilder
             ["skippedAlreadyInLedger"] = c.SkippedAlreadyInLedger,
             ["skippedNotBilling"] = c.SkippedNotBilling,
         },
+        Platform.Storage.MoveFilesToPrivateStorageCommand c => new Dictionary<string, object?>
+        {
+            ["step"] = c.Request.Step,
+            ["mode"] = c.Request.Mode,
+            ["files"] = c.Result?.Files,
+            ["copied"] = c.Result?.Copied,
+            ["missing"] = c.Result?.Missing,
+            ["rowsUpdated"] = c.Result?.RowsUpdated,
+            ["publicCopiesDeleted"] = c.Result?.PublicCopiesDeleted,
+            ["stopped"] = c.Result?.StoppedBecause is not null,
+        },
         UpdatePlanCommand c => new Dictionary<string, object?>
         {
             // Plan name is a studio-facing product label, not PII.

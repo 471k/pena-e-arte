@@ -112,4 +112,8 @@ public class ConductReport
             return callerArtistId is not null && ArtistId == callerArtistId;
         return false;
     }
+
+    /// <summary>The same file under a new reference (the move to private storage). No other change.</summary>
+    public void ReplaceAttachment(string current, string replacement) =>
+        AttachmentUrls = AttachmentUrls.Select(u => u == current ? replacement : u).ToList();
 }
