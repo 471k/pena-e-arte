@@ -3,6 +3,7 @@ using Pena_e_Arte.Application.Appointments.Queries;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Appointments;
@@ -13,7 +14,7 @@ public class GetAppointmentsHandlerTests
     private readonly FakeCurrentUser _currentUser = FakeCurrentUser.Owner();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    private GetAppointmentsHandler CreateSut() => new(_db, _currentUser);
+    private GetAppointmentsHandler CreateSut() => new(_db, _currentUser, FakeStorage.Create());
 
     [Fact]
     public async Task Handle_NoFilter_ReturnsAllAppointmentsOrderedByDate()
@@ -101,7 +102,7 @@ public class GetAppointmentsHandlerTests
         await SeedAppointment(DateTime.UtcNow.AddDays(1), myArtistId);
         await SeedAppointment(DateTime.UtcNow.AddDays(2), otherArtistId);
 
-        GetAppointmentsHandler sut = new(_db, artistUser);
+        GetAppointmentsHandler sut = new(_db, artistUser, FakeStorage.Create());
         List<AppointmentResponse> result = await sut.Handle(new GetAppointmentsQuery(null, null), default);
 
         result.Should().ContainSingle(a => a.ArtistId == myArtistId);
@@ -117,7 +118,7 @@ public class GetAppointmentsHandlerTests
         await SeedAppointment(DateTime.UtcNow.AddDays(1), myArtistId);
         await SeedAppointment(DateTime.UtcNow.AddDays(2), otherArtistId);
 
-        GetAppointmentsHandler sut = new(_db, artistUser);
+        GetAppointmentsHandler sut = new(_db, artistUser, FakeStorage.Create());
         List<AppointmentResponse> result = await sut.Handle(
             new GetAppointmentsQuery(null, null, otherArtistId), default);
 

@@ -30,6 +30,23 @@ public class R2ExportService(
             return new R2ExportResult(0, 0, 0);
         }
 
+        R2ExportResult total = await ExportBucketAsync(_opts.BucketName, backupPrefix: string.Empty, ct);
+        if (!string.IsNullOrWhiteSpace(_opts.PrivateBucketName))
+        {
+            R2ExportResult priv = await ExportBucketAsync(_opts.PrivateBucketName, PrivateBackupPrefix, ct);
+            total = new R2ExportResult(
+                total.Copied + priv.Copied, total.Skipped + priv.Skipped, total.Failed + priv.Failed);
+        }
+
+        return total;
+    }
+
+    /// <summary>RUN10: private files are backed up under this folder of the same backup bucket, so a restore knows which
+    /// bucket each came from. No public key starts with it: those start with a studio id or a fixed folder.</summary>
+    internal const string PrivateBackupPrefix = "private/";
+
+    private async Task<R2ExportResult> ExportBucketAsync(string bucketName, string backupPrefix, CancellationToken ct)
+    {
         int copied = 0, skipped = 0, failed = 0;
         string? continuationToken = null;
 
@@ -37,7 +54,7 @@ public class R2ExportService(
         {
             ListObjectsV2Response page = await sourceS3.ListObjectsV2Async(new ListObjectsV2Request
             {
-                BucketName = _opts.BucketName,
+                BucketName = bucketName,
                 ContinuationToken = continuationToken,
             }, ct);
 
@@ -45,9 +62,9 @@ public class R2ExportService(
             {
                 try
                 {
-                    if (await NeedsCopyAsync(obj, ct))
+                    if (await NeedsCopyAsync(obj, backupPrefix + obj.Key, ct))
                     {
-                        await DownloadThenUploadAsync(obj, ct);
+                        await DownloadThenUploadAsync(bucketName, obj.Key, backupPrefix + obj.Key, ct);
                         copied++;
                     }
                     else
@@ -61,7 +78,9 @@ public class R2ExportService(
                     // GuestPendingUploadCleanupJob's per-object try/catch. Retried next run
                     // since NeedsCopyAsync will still see it as missing/stale.
                     failed++;
-                    logger.LogWarning(ex, "R2ExportService failed to copy object {@ObjectKey}; will retry next run", obj.Key);
+                    // The type only: a storage exception's message can quote the key, and keys are never logged.
+                    logger.LogWarning(
+                        "R2ExportService failed to copy one object ({ExceptionType}); will retry next run", ex.GetType().Name);
                 }
             }
 
@@ -77,20 +96,20 @@ public class R2ExportService(
         if (failed > 0 && copied == 0 && skipped == 0)
         {
             throw new InvalidOperationException(
-                $"R2ExportService: all {failed} object(s) failed to copy — likely a systemic issue (backup bucket missing, credentials lost access), not per-object flakiness. See warning logs above for the underlying exceptions.");
+                $"R2ExportService: all {failed} object(s) failed to copy — likely a systemic issue (backup bucket missing, credentials lost access), not per-object flakiness. See warning logs above for the exception types.");
         }
 
         return new R2ExportResult(copied, skipped, failed);
     }
 
-    private async Task<bool> NeedsCopyAsync(S3Object sourceObject, CancellationToken ct)
+    private async Task<bool> NeedsCopyAsync(S3Object sourceObject, string backupKey, CancellationToken ct)
     {
         try
         {
             GetObjectMetadataResponse dest = await backupS3.GetObjectMetadataAsync(new GetObjectMetadataRequest
             {
                 BucketName = _opts.BackupBucketName,
-                Key = sourceObject.Key,
+                Key = backupKey,
             }, ct);
 
             // ETag differing means the source object was overwritten since the last backup —
@@ -103,12 +122,13 @@ public class R2ExportService(
         }
     }
 
-    private async Task DownloadThenUploadAsync(S3Object sourceObject, CancellationToken ct)
+    private async Task DownloadThenUploadAsync(
+        string sourceBucket, string sourceKey, string backupKey, CancellationToken ct)
     {
         using GetObjectResponse getResponse = await sourceS3.GetObjectAsync(new GetObjectRequest
         {
-            BucketName = _opts.BucketName,
-            Key = sourceObject.Key,
+            BucketName = sourceBucket,
+            Key = sourceKey,
         }, ct);
 
         using MemoryStream buffer = new();
@@ -118,7 +138,7 @@ public class R2ExportService(
         await backupS3.PutObjectAsync(new PutObjectRequest
         {
             BucketName = _opts.BackupBucketName,
-            Key = sourceObject.Key,
+            Key = backupKey,
             InputStream = buffer,
             ContentType = getResponse.Headers.ContentType,
             // R2 rejects aws-chunked streaming signatures ("STREAMING-AWS4-HMAC-SHA256-PAYLOAD not implemented");

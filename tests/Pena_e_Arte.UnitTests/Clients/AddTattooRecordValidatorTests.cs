@@ -3,21 +3,24 @@ using Pena_e_Arte.Application.Clients.Commands;
 using Pena_e_Arte.Application.Clients.Validators;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Clients;
 
 public class AddTattooRecordValidatorTests
 {
-    private const string ValidUrl = "https://cdn.example.com/photo.jpg";
+    private static readonly Guid StudioId = Guid.NewGuid();
+    private static readonly string ValidUrl = FakeStorage.PrivateRef($"{StudioId}/clients/c/photos/1.jpg");
 
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
+    private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
     private readonly AddTattooRecordValidator _sut;
 
     public AddTattooRecordValidatorTests()
     {
-        _r2.IsR2Url(ValidUrl).Returns(true);
-        _sut = new AddTattooRecordValidator(_r2);
+        _tenant.StudioId.Returns(StudioId);
+        _sut = new AddTattooRecordValidator(_r2, _tenant);
     }
 
     private static AddTattooRecordCommand ValidCommand() =>
@@ -104,8 +107,6 @@ public class AddTattooRecordValidatorTests
     public void Validate_PhotoUrlNotFromR2_FailsOnPhotoUrls()
     {
         const string externalUrl = "https://external.attacker.com/photo.jpg";
-        _r2.IsR2Url(externalUrl).Returns(false);
-
         _sut.ShouldFailOn(
             Command(Guid.NewGuid(), Guid.NewGuid(), "desc", "arm", [externalUrl], DateTime.UtcNow.AddDays(-1)),
             "Request.PhotoUrls[0]");

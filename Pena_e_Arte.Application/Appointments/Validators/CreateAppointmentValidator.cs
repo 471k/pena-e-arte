@@ -1,6 +1,7 @@
 using FluentValidation;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Interfaces;
 
@@ -8,7 +9,7 @@ namespace Pena_e_Arte.Application.Appointments.Validators;
 
 public class CreateAppointmentValidator : AbstractValidator<CreateAppointmentCommand>
 {
-    public CreateAppointmentValidator(IR2Service r2)
+    public CreateAppointmentValidator(IR2Service r2, ICurrentTenant tenant)
     {
         RuleFor(x => x.Request.ClientId).NotEmpty();
         RuleFor(x => x.Request.Date)
@@ -42,7 +43,7 @@ public class CreateAppointmentValidator : AbstractValidator<CreateAppointmentCom
 
         RuleForEach(x => x.Request.Images).ChildRules(image =>
         {
-            image.RuleFor(i => i.Url).NotEmpty().MaximumLength(2048).Must(r2.IsR2Url)
+            image.RuleFor(i => i.Url).NotEmpty().MaximumLength(2048).Must(url => r2.IsStudioReference(url, tenant.StudioId))
                 .WithMessage("Image Url must reference a valid storage URL.");
             image.RuleFor(i => i.Category).Must(c => BookingContentValidationRules.ValidImageCategories.Contains(c))
                 .WithMessage("Category must be one of: AreaPhoto, Reference.");

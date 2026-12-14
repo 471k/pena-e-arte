@@ -156,7 +156,7 @@ describe("A11Y3: the reporter's attachments", () => {
     expect(links.map((a) => a.getAttribute("href"))).toEqual([SHOT_1, SHOT_2]);
     for (const link of links) {
       expect(link).toHaveAttribute("target", "_blank");
-      expect(link).toHaveAttribute("rel", "noreferrer");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
     }
   });
 

@@ -1,5 +1,6 @@
 using FluentValidation;
 using Pena_e_Arte.Application.Feedback.Commands;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 
@@ -49,7 +50,7 @@ public class SubmitFeedbackValidator : AbstractValidator<SubmitFeedbackCommand>
         RuleForEach(x => x.Request.AttachmentUrls)
             .NotEmpty()
             .MaximumLength(2048)
-            .Must(r2.IsR2Url)
+            .Must(url => r2.IsStudioReference(url, currentTenant.StudioId))
             .WithMessage("AttachmentUrls must reference a valid storage URL.")
             .When(x => x.Request.AttachmentUrls is not null);
     }

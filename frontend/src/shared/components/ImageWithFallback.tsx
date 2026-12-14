@@ -10,12 +10,14 @@ interface ImageWithFallbackProps extends ImgHTMLAttributes<HTMLImageElement> {
 /**
  * <img> that swaps to a muted placeholder icon on load failure instead of the
  * browser's broken-image glyph — for any photo sourced from a URL that can
- * legitimately go stale (deleted storage object, CDN hiccup).
+ * legitimately go stale (deleted storage object, expired link, CDN hiccup).
  */
 export function ImageWithFallback({
   fallbackClassName, className, alt, onError, ...props
 }: ImageWithFallbackProps) {
-  const [failed, setFailed] = useState(false);
+  // The address that failed, not a flag: a new link for the same photo gets its own try.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = failedSrc !== null && failedSrc === props.src;
 
   if (failed) {
     return (
@@ -38,7 +40,7 @@ export function ImageWithFallback({
       alt={alt}
       className={className}
       onError={(e) => {
-        setFailed(true);
+        setFailedSrc(props.src ?? "");
         onError?.(e);
       }}
     />

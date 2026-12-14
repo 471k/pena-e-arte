@@ -8,6 +8,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.IntakeForms;
@@ -26,7 +27,7 @@ public class SubmitIntakeFormHandlerTests
         _currentUser.Role.Returns("artist");
     }
 
-    private SubmitIntakeFormHandler CreateSut() => new(_db, _tenant, _currentUser, _sender);
+    private SubmitIntakeFormHandler CreateSut() => new(_db, _tenant, _currentUser, _sender, FakeStorage.Create());
 
     [Fact]
     public async Task Handle_ValidRequest_ReturnsIntakeFormResponse()

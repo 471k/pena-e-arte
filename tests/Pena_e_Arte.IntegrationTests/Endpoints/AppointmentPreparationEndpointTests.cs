@@ -28,6 +28,7 @@ using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
 
@@ -189,8 +190,7 @@ public class AppointmentPreparationEndpointTests(DatabaseFixture fixture)
         INotificationPreferenceService prefs = Substitute.For<INotificationPreferenceService>();
         prefs.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<NotificationType>(), Arg.Any<NotificationChannel>(), Arg.Any<CancellationToken>())
             .Returns(false);
-        IR2Service r2 = Substitute.For<IR2Service>();
-        r2.IsR2Url(Arg.Any<string>()).Returns(true);
+        IR2Service r2 = FakeStorage.Create();
 
         IHostBuilder builder = new HostBuilder()
             .UseDefaultServiceProvider(options =>

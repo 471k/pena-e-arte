@@ -13,6 +13,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Services.BookingDrafts;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Public;
@@ -59,9 +60,9 @@ public class GuestCollisionDraftTests
     private CreateGuestAppointmentHandler Sut() => new(
         _db, _tenant, _identity, Substitute.For<ISlotLocker>(), Substitute.For<IJobScheduler>(),
         Substitute.For<IRealtimeNotifier>(), Substitute.For<MediatR.ISender>(), Substitute.For<IPlanLimitService>(),
-        _emailRenderer, _notifications, _appSettings, _tokens, _time, _logger, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
+        _emailRenderer, _notifications, _appSettings, _tokens, _time, _logger, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>(), FakeStorage.Create());
 
-    private static CreateGuestAppointmentRequest Request(string? safetyNotes = "Allergic to latex") => new(
+    private CreateGuestAppointmentRequest Request(string? safetyNotes = "Allergic to latex") => new(
         "Jamie", "Guest", Email, "+355691234567", MarketingOptIn: false,
         Booking: new CreateAppointmentRequest(
             ArtistId: null,
@@ -73,7 +74,7 @@ public class GuestCollisionDraftTests
             Style: "FineLine",
             SafetyNotes: safetyNotes,
             DesiredPlacementLocations: ["left_forearm"],
-            Images: [new AppointmentImageRequest("https://media.tattooos.co/x/appointments/pending/a.jpg", "AreaPhoto")]));
+            Images: [new AppointmentImageRequest(FakeStorage.PublicRef($"appointments/guest-pending/{_studio.Id}/area/a.jpg"), "AreaPhoto")]));
 
     private Task<GuestBookingAckResponse> Book(CreateGuestAppointmentRequest? request = null) =>
         Sut().Handle(new CreateGuestAppointmentCommand(_studio.Slug, request ?? Request()), default);
@@ -117,7 +118,7 @@ public class GuestCollisionDraftTests
     {
         await Book();
 
-        BookingDraftResponse? seen = await new GetMyBookingDraftHandler(_db, new FakeCurrentUser(_ownerId, "client"), _time)
+        BookingDraftResponse? seen = await new GetMyBookingDraftHandler(_db, new FakeCurrentUser(_ownerId, "client"), FakeStorage.Create(), _time)
             .Handle(new GetMyBookingDraftQuery(), default);
 
         seen.Should().BeNull();

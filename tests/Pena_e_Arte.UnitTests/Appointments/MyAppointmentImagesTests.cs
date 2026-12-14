@@ -12,6 +12,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Appointments;
@@ -23,14 +24,14 @@ namespace Pena_e_Arte.UnitTests.Appointments;
 /// </summary>
 public class MyAppointmentImagesTests
 {
-    private const string Cdn = "https://cdn.test/";
+    private const string Cdn = FakeStorage.PrivateUrl + "/";
     private const string ClientFirstName = "Zamira";
     private const string ClientLastName = "Hoxhaj";
     private static readonly DateTimeOffset Now = new(2026, 12, 6, 12, 0, 0, TimeSpan.Zero);
 
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
     private readonly IPlanLimitService _planLimits = Substitute.For<IPlanLimitService>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
     private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
@@ -42,11 +43,6 @@ public class MyAppointmentImagesTests
     {
         _currentUser.UserId.Returns(_userId);
         _currentUser.Role.Returns("client");
-        _r2.IsR2Url(Arg.Any<string>()).Returns(call => call.Arg<string>().StartsWith(Cdn, StringComparison.Ordinal));
-        _r2.TryGetObjectKey(Arg.Any<string>()).Returns(call =>
-            call.Arg<string>().StartsWith(Cdn, StringComparison.Ordinal) ? call.Arg<string>()[Cdn.Length..] : null);
-        _r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
-            .Returns(call => ($"https://upload.test/{call.ArgAt<string>(0)}", $"{Cdn}{call.ArgAt<string>(0)}"));
         _db.Studios.Add(new Studio
         {
             Id = _studioId,
@@ -111,7 +107,8 @@ public class MyAppointmentImagesTests
         PresignUploadResponse url = await Presign(id);
         IReadOnlyList<AppointmentAttachmentResponse> images = await Attach(id, url.PublicUrl);
 
-        images.Should().ContainSingle().Which.Should().Be(new AppointmentAttachmentResponse(url.PublicUrl, "Reference"));
+        images.Should().ContainSingle().Which.Category.Should().Be("Reference");
+        images[0].Url.Should().StartWith(FakeStorage.SignedLink(StorageBucket.Private, url.PublicUrl[Cdn.Length..]));
     }
 
     // ── The upload URL: the folder is the server's ───────────────────────────────────────────────────────────────────
@@ -371,7 +368,7 @@ public class MyAppointmentImagesTests
         await _db.SaveChangesAsync();
         Guid id = await SeedAppointment(clientId, DateTime.UtcNow.AddDays(5), serviceId: service.Id);
         GetMyAppointmentHandler page = new(
-            _db, _currentUser, Substitute.For<IIdentityService>(), Substitute.For<INotificationPreferenceService>());
+            _db, _currentUser, Substitute.For<IIdentityService>(), Substitute.For<INotificationPreferenceService>(), FakeStorage.Create());
 
         AppointmentReadinessItemResponse before = (await page.Handle(new GetMyAppointmentQuery(id), default)).Readiness.Single();
         before.Should().BeEquivalentTo(new

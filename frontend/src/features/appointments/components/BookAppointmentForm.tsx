@@ -616,8 +616,8 @@ export function BookAppointmentForm() {
     setIntake({ ...content.intake, safetyNotes: "" });
     setDesiredPlacement(content.desiredPlacement);
     setReferralCode(content.referralCode);
-    areaPhotos.seed(existingDraft.images.filter((i) => i.category === "AreaPhoto").map((i) => i.url));
-    referenceImages.seed(existingDraft.images.filter((i) => i.category === "Reference").map((i) => i.url));
+    areaPhotos.seed(existingDraft.images.filter((i) => i.category === "AreaPhoto"));
+    referenceImages.seed(existingDraft.images.filter((i) => i.category === "Reference"));
   }
 
   function discardDraft() {

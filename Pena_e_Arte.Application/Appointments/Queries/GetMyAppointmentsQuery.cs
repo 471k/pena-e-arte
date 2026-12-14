@@ -21,7 +21,7 @@ namespace Pena_e_Arte.Application.Appointments.Queries;
 /// </summary>
 public record GetMyAppointmentsQuery : IRequest<List<AppointmentResponse>>;
 
-public class GetMyAppointmentsHandler(IAppDbContext db, ICurrentUser currentUser)
+public class GetMyAppointmentsHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2)
     : IRequestHandler<GetMyAppointmentsQuery, List<AppointmentResponse>>
 {
     public async Task<List<AppointmentResponse>> Handle(GetMyAppointmentsQuery query, CancellationToken ct)
@@ -31,10 +31,10 @@ public class GetMyAppointmentsHandler(IAppDbContext db, ICurrentUser currentUser
 
         IQueryable<Appointment> mine = db.Appointments.Where(a => a.ClientId == me.Id);
 
-        List<AppointmentResponse> appointments = await mine
+        List<Appointment> rows = await mine
+            .AsNoTracking()
             .Include(a => a.Attachments)
             .OrderBy(a => a.Date)
-            .Select(a => CreateAppointmentHandler.Map(a))
             .ToListAsync(ct);
 
         // The active rule, resolved exactly as CancelAppointmentHandler and RescheduleAppointmentHandler
@@ -49,8 +49,8 @@ public class GetMyAppointmentsHandler(IAppDbContext db, ICurrentUser currentUser
 
         Dictionary<Guid, ReadinessFacts> readiness = await AppointmentReadinessReader.LoadAsync(db, mine, ct);
 
-        return appointments
-            .Select(a => a with
+        return rows
+            .Select(a => CreateAppointmentHandler.Map(a).WithPhotos(a.Attachments, r2) with
             {
                 SelfService = new AppointmentSelfServiceResponse(
                     windowHours, ClientCancellationPolicy.IsWithinNoticeWindow(rule, a.Date, nowUtc),

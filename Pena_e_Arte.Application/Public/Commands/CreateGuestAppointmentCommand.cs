@@ -6,6 +6,7 @@ using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.BookingDrafts;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Waitlists.Commands;
 using Pena_e_Arte.Contracts.Requests;
@@ -38,7 +39,8 @@ public class CreateGuestAppointmentHandler(
     TimeProvider time,
     ILogger<CreateGuestAppointmentHandler> logger,
     IPaymentProvider paymentProvider,
-    IBookingCapNotifier capNotifier)
+    IBookingCapNotifier capNotifier,
+    IR2Service r2)
     : IRequestHandler<CreateGuestAppointmentCommand, GuestBookingAckResponse>
 {
     private static readonly GuestBookingAckResponse Ack =
@@ -63,6 +65,13 @@ public class CreateGuestAppointmentHandler(
         // endpoint is anonymous, so any tenant from a caller's own JWT is not the studio this
         // booking belongs to.
         tenant.SetTenant(studio.Id);
+
+        // Only photos uploaded for this studio through the guest upload (RUN10). The validator can't check it, because
+        // the studio comes from the address. Without it a booking could name any stored file, and its readers would be
+        // handed a link to that file. Same answer whether or not the email has an account.
+        string uploadPrefix = $"{StorageFolders.GuestPendingPrefix}{studio.Id}/";
+        if ((req.Booking.Images ?? []).Any(i => r2.TryParse(i.Url)?.Key.StartsWith(uploadPrefix, StringComparison.Ordinal) != true))
+            throw new BusinessRuleViolationException("One of the photos was not uploaded for this booking. Upload it again.");
 
         // The 50-day card-deposit limit (CardRefundWindow), before anything is written: refusing it after the login
         // below is created would orphan the login and turn the guest's next try into the email-collision path.

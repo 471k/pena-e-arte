@@ -11,6 +11,22 @@ public class R2Options
     public string PublicUrl { get; init; } = string.Empty;
 
     /// <summary>
+    /// RUN10: the bucket for every file that isn't a portfolio image. No public address and no custom domain; a file
+    /// in it opens only through a signed link. Same account and same token as BucketName. Config, not a secret: set
+    /// in each k8s overlay. Blank means there is none, and storing a private file then FAILS rather than falling
+    /// back to the public bucket.
+    /// </summary>
+    public string PrivateBucketName { get; init; } = string.Empty;
+
+    /// <summary>
+    /// RUN10, temporary: kinds of file (StorageFolders.KindFolder, comma-separated, e.g. "designs,feedback") whose NEW
+    /// uploads still go to the public bucket while private storage is switched on kind by kind. Only new files: an
+    /// existing one is read from whichever bucket its reference names, so shortening this list is always safe.
+    /// Empty, the default, is the end state: the portfolio is public and everything else private.
+    /// </summary>
+    public string StillPublicFolders { get; init; } = string.Empty;
+
+    /// <summary>
     /// Addresses this bucket was served from before PublicUrl. The database stores full file
     /// URLs, so files uploaded before a move to a new address keep the old one; R2Service still
     /// recognises them (validation, signed read links, the guest-upload cleanup). New uploads

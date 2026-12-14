@@ -14,6 +14,7 @@ using Pena_e_Arte.Domain.ValueObjects;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
@@ -33,7 +34,7 @@ public class RetentionPurgeJobIntegrationTests(DatabaseFixture fixture)
         Guid tenantId = Guid.NewGuid();
         (Guid _, Guid formId) = await SeedSignedConsentFormAsync(tenantId, signedDaysAgo: 800);
 
-        IR2Service r2 = Substitute.For<IR2Service>();
+        IR2Service r2 = FakeStorage.Create();
 
         // Run 1 — past the 730-day retention window → soft-delete only, no R2 delete.
         await RunJobAsync(tenantId, r2, Opts());
@@ -43,7 +44,7 @@ public class RetentionPurgeJobIntegrationTests(DatabaseFixture fixture)
             ConsentForm form = await verify.ConsentForms.IgnoreQueryFilters().FirstAsync(f => f.Id == formId);
             form.DeletedAt.Should().NotBeNull(because: "it is past the retention window");
         }
-        await r2.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
 
         // Simulate the grace window having elapsed.
         await using (AppDbContext backdate = fixture.CreateDbContext(tenantId))
@@ -61,7 +62,9 @@ public class RetentionPurgeJobIntegrationTests(DatabaseFixture fixture)
             bool exists = await verify.ConsentForms.IgnoreQueryFilters().AnyAsync(f => f.Id == formId);
             exists.Should().BeFalse(because: "it is past the grace window");
         }
-        await r2.Received().DeleteAsync($"consent/{tenantId}/{formId}.pdf", Arg.Any<CancellationToken>());
+        // From both buckets (RUN10): a copy can exist in the other one while files move to private storage.
+        await r2.Received().DeleteAsync(StorageBucket.Public, $"consent/{tenantId}/{formId}.pdf", Arg.Any<CancellationToken>());
+        await r2.Received().DeleteAsync(StorageBucket.Private, $"consent/{tenantId}/{formId}.pdf", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -69,7 +72,7 @@ public class RetentionPurgeJobIntegrationTests(DatabaseFixture fixture)
     {
         Guid tenantId = Guid.NewGuid();
         (Guid _, Guid formId) = await SeedSignedConsentFormAsync(tenantId, signedDaysAgo: 5);
-        IR2Service r2 = Substitute.For<IR2Service>();
+        IR2Service r2 = FakeStorage.Create();
 
         await RunJobAsync(tenantId, r2, Opts());
 
@@ -191,7 +194,7 @@ public class RetentionPurgeJobIntegrationTests(DatabaseFixture fixture)
     {
         Guid tenantId = Guid.NewGuid();
         (Guid clientId, _) = await SeedSignedConsentFormAsync(tenantId, signedDaysAgo: 3000);
-        IR2Service r2 = Substitute.For<IR2Service>();
+        IR2Service r2 = FakeStorage.Create();
         RetentionOptions opts = new() { ConsentForms = 730, BodyMaps = 2555, GracePeriodBeforeHardPurge = 30 };
 
         // Run 1: the client's last appointment (3000 days ago) is past the 2555-day body-map

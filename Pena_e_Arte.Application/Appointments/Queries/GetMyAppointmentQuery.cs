@@ -26,7 +26,8 @@ namespace Pena_e_Arte.Application.Appointments.Queries;
 public record GetMyAppointmentQuery(Guid AppointmentId) : IRequest<ClientAppointmentDetailResponse>;
 
 public class GetMyAppointmentHandler(
-    IAppDbContext db, ICurrentUser currentUser, IIdentityService identity, INotificationPreferenceService prefs)
+    IAppDbContext db, ICurrentUser currentUser, IIdentityService identity, INotificationPreferenceService prefs,
+    IR2Service r2)
     : IRequestHandler<GetMyAppointmentQuery, ClientAppointmentDetailResponse>
 {
     public async Task<ClientAppointmentDetailResponse> Handle(GetMyAppointmentQuery query, CancellationToken ct)
@@ -63,7 +64,8 @@ public class GetMyAppointmentHandler(
             appointment,
             artistName: appointment.Artist is not null
                 ? $"{appointment.Artist.FirstName} {appointment.Artist.LastName}"
-                : null) with
+                : null)
+            .WithPhotos(appointment.Attachments, r2) with
         {
             // Medical information the client page does not display; /mine does not carry it either.
             SafetyNotes = null,

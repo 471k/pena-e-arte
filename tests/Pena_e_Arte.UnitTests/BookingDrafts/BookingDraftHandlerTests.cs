@@ -9,6 +9,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.BookingDrafts;
@@ -32,7 +33,7 @@ public class BookingDraftHandlerTests
         [new("https://media.tattooos.co/s/appointments/pending/u/AreaPhoto/a.jpg", "AreaPhoto")];
 
     private Task<BookingDraftResponse> Save(string payload, List<BookingDraftImageRequest>? images = null, FakeCurrentUser? as_ = null) =>
-        new SaveMyBookingDraftHandler(_db, as_ ?? _client, Tenant(), TimeProvider.System)
+        new SaveMyBookingDraftHandler(_db, as_ ?? _client, Tenant(), FakeStorage.Create(), TimeProvider.System)
             .Handle(new SaveMyBookingDraftCommand(new SaveBookingDraftRequest(payload, images)), default);
 
     [Fact]
@@ -87,8 +88,8 @@ public class BookingDraftHandlerTests
         FakeCurrentUser someoneElse = FakeCurrentUser.Client();
         await Save(Payload, as_: someoneElse);
 
-        BookingDraftResponse? mine = await new GetMyBookingDraftHandler(_db, _client, TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
-        BookingDraftResponse? theirs = await new GetMyBookingDraftHandler(_db, someoneElse, TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
+        BookingDraftResponse? mine = await new GetMyBookingDraftHandler(_db, _client, FakeStorage.Create(), TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
+        BookingDraftResponse? theirs = await new GetMyBookingDraftHandler(_db, someoneElse, FakeStorage.Create(), TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
 
         mine.Should().BeNull();
         theirs.Should().NotBeNull();
@@ -101,7 +102,7 @@ public class BookingDraftHandlerTests
         _db.BookingDrafts.Single().ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
         await _db.SaveChangesAsync();
 
-        (await new GetMyBookingDraftHandler(_db, _client, TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default)).Should().BeNull();
+        (await new GetMyBookingDraftHandler(_db, _client, FakeStorage.Create(), TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default)).Should().BeNull();
     }
 
     [Fact]

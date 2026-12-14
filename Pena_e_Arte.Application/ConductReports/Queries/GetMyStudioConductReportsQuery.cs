@@ -9,7 +9,7 @@ namespace Pena_e_Arte.Application.ConductReports.Queries;
 
 public record GetMyStudioConductReportsQuery(string? Status = null) : IRequest<List<ConductReportResponse>>;
 
-public class GetMyStudioConductReportsHandler(IAppDbContext db, ICurrentTenant tenant)
+public class GetMyStudioConductReportsHandler(IAppDbContext db, ICurrentTenant tenant, IR2Service r2)
     : IRequestHandler<GetMyStudioConductReportsQuery, List<ConductReportResponse>>
 {
     public async Task<List<ConductReportResponse>> Handle(
@@ -24,6 +24,6 @@ public class GetMyStudioConductReportsHandler(IAppDbContext db, ICurrentTenant t
 
         // Full reporter identity included — owner is always authorized to see it for reports
         // targeting their own studio.
-        return await ConductReportProjections.ToFullResponseAsync(q, db, ct);
+        return await ConductReportProjections.ToFullResponseAsync(q, db, r2, ct);
     }
 }

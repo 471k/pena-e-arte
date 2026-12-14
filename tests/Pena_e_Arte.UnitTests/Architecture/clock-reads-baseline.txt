@@ -193,7 +193,7 @@
 1	Pena_e_Arte.Infrastructure/Services/ManualReminderQuotaService.cs
 2	Pena_e_Arte.Infrastructure/Services/PlanLimitService.cs
 2	Pena_e_Arte.Infrastructure/Services/Pok/PokAuthClient.cs
-4	Pena_e_Arte.Infrastructure/Services/R2Service.cs
+3	Pena_e_Arte.Infrastructure/Services/R2Service.cs
 1	Pena_e_Arte.Infrastructure/Services/Social/FacebookSocialOAuthProvider.cs
 1	Pena_e_Arte.Infrastructure/Services/Social/InstagramSocialOAuthProvider.cs
 1	Pena_e_Arte.Infrastructure/Services/Social/TikTokSocialOAuthProvider.cs

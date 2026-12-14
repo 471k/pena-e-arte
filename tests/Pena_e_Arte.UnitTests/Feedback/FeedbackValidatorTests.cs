@@ -3,24 +3,26 @@ using Pena_e_Arte.Application.Feedback.Commands;
 using Pena_e_Arte.Application.Feedback.Validators;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Feedback;
 
 public class SubmitFeedbackValidatorTests
 {
-    private const string ValidAttachmentUrl = "https://cdn.example.com/feedback/screenshot.png";
+    private static readonly Guid StudioId = Guid.NewGuid();
+    private static readonly string ValidAttachmentUrl = FakeStorage.PrivateRef($"{StudioId}/feedback/pending/1.png");
 
     private readonly ICurrentUser _user = Substitute.For<ICurrentUser>();
     private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
     private SubmitFeedbackValidator Sut() => new(_user, _tenant, _r2);
 
     public SubmitFeedbackValidatorTests()
     {
         _user.Role.Returns("artist");
         _tenant.IsSet.Returns(true);
-        _r2.IsR2Url(ValidAttachmentUrl).Returns(true);
+        _tenant.StudioId.Returns(StudioId);
     }
 
     [Fact]
@@ -148,7 +150,6 @@ public class SubmitFeedbackValidatorTests
     [Fact]
     public void Validate_AttachmentUrlNotFromR2_FailsOnAttachmentUrls()
     {
-        _r2.IsR2Url("https://external.attacker.com/evil.png").Returns(false);
         SubmitFeedbackCommand baseCmd = Command("BugReport", "Title", "A description with enough characters.");
         SubmitFeedbackCommand command = baseCmd with
         {

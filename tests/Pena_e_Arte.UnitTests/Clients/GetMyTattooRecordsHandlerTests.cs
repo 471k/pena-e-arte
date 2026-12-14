@@ -5,6 +5,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Clients;
@@ -19,7 +20,7 @@ public class GetMyTattooRecordsHandlerTests
     public GetMyTattooRecordsHandlerTests() =>
         _currentUser.UserId.Returns(_userId);
 
-    private GetMyTattooRecordsHandler CreateSut() => new(_db, _currentUser);
+    private GetMyTattooRecordsHandler CreateSut() => new(_db, _currentUser, FakeStorage.Create());
 
     private async Task<Client> SeedClientAsync()
     {

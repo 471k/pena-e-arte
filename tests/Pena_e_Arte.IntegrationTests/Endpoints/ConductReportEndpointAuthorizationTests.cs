@@ -30,6 +30,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
@@ -101,8 +102,8 @@ public class ConductReportEndpointAuthorizationTests(DatabaseFixture fixture)
         Guid artistUserId = Guid.NewGuid();
         string[] urls =
         [
-            "https://media.example.test/conduct-reports/pending/s1/a.png",
-            "https://media.example.test/conduct-reports/pending/s1/b.png",
+            FakeStorage.PrivateRef("s1/conduct-reports/pending/a.png"),
+            FakeStorage.PrivateRef("s1/conduct-reports/pending/b.png"),
         ];
         (_, Guid reportId) = await SeedArtistAndReportAsync(studioId, artistUserId, ReportCategory.Harassment, urls);
 
@@ -125,7 +126,9 @@ public class ConductReportEndpointAuthorizationTests(DatabaseFixture fixture)
         ownerResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         List<ConductReportResponse>? ownerBody = await ownerResponse.Content.ReadFromJsonAsync<List<ConductReportResponse>>();
         ConductReportResponse ownerView = ownerBody.Should().ContainSingle(r => r.Id == reportId).Subject;
-        ownerView.AttachmentUrls.Should().Equal(urls);
+        ownerView.AttachmentUrls.Should().HaveCount(2);
+        ownerView.AttachmentUrls[0].Should().StartWith(FakeStorage.SignedLink(StorageBucket.Private, "s1/conduct-reports/pending/a.png"));
+        ownerView.AttachmentUrls[1].Should().StartWith(FakeStorage.SignedLink(StorageBucket.Private, "s1/conduct-reports/pending/b.png"));
         ownerView.AttachmentCount.Should().Be(2);
     }
 
@@ -230,6 +233,7 @@ public class ConductReportEndpointAuthorizationTests(DatabaseFixture fixture)
                     services.AddScoped<ICurrentTenant, CurrentTenantService>();
                     services.AddScoped<ICurrentUser, CurrentUserService>();
                     services.AddSingleton(subscriptions);
+                    services.AddSingleton(FakeStorage.Create());
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseTestMySql(fixture.ConnectionString));

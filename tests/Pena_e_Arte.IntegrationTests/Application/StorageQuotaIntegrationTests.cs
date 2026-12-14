@@ -14,6 +14,7 @@ using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
 
@@ -33,9 +34,9 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
         Guid studioId = await SeedStudio();
         Guid planId = await SeedPlanWithStorageLimit(studioId, maxStorageGb: 1);
 
-        IR2Service r2 = Substitute.For<IR2Service>();
+        IR2Service r2 = FakeStorage.Create();
         // 2 GiB of objects under this studio's prefix — over the 1 GB cap.
-        r2.ListByPrefixAsync($"{studioId}/", Arg.Any<CancellationToken>())
+        r2.ListByPrefixAsync(StorageBucket.Public, $"{studioId}/", Arg.Any<CancellationToken>())
           .Returns([new R2ObjectInfo($"{studioId}/huge.png", DateTime.UtcNow, 2L * 1024 * 1024 * 1024)]);
 
         await using AppDbContext reconcileDb = fixture.CreateDbContext(Guid.Empty);
@@ -69,8 +70,8 @@ public class StorageQuotaIntegrationTests(DatabaseFixture fixture)
         Guid studioId = await SeedStudio();
         await SeedPlanWithStorageLimit(studioId, maxStorageGb: 10);
 
-        IR2Service r2 = Substitute.For<IR2Service>();
-        r2.ListByPrefixAsync($"{studioId}/", Arg.Any<CancellationToken>())
+        IR2Service r2 = FakeStorage.Create();
+        r2.ListByPrefixAsync(StorageBucket.Public, $"{studioId}/", Arg.Any<CancellationToken>())
           .Returns([new R2ObjectInfo($"{studioId}/small.png", DateTime.UtcNow, 1024)]);
         r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
           .Returns(("upload-url", "public-url"));

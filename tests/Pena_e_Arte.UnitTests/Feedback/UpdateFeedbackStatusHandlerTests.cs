@@ -5,6 +5,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Feedback;
@@ -13,7 +14,7 @@ public class UpdateFeedbackStatusHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private UpdateFeedbackStatusHandler CreateSut() => new(_db);
+    private UpdateFeedbackStatusHandler CreateSut() => new(_db, FakeStorage.Create());
 
     [Fact]
     public async Task Handle_ValidRequest_UpdatesStatusAndAdminNote()

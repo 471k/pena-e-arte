@@ -39,7 +39,7 @@ public class GetSharedDesignHandler(IAppDbContext db, IR2Service r2)
         shareToken.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
 
-        string signedImageUrl = await r2.GeneratePresignedReadUrlAsync(revision.FileUrl, ct);
+        string signedImageUrl = r2.GetReadUrl(revision.FileUrl);
 
         return new SharedDesignResponse(
             signedImageUrl,

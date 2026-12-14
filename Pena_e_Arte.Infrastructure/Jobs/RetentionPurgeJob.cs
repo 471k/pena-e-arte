@@ -121,7 +121,12 @@ public class RetentionPurgeJob(
                 try
                 {
                     // Object key is deterministic from the form (see SignConsentFormHandler).
-                    await r2.DeleteAsync($"consent/{form.StudioId}/{form.Id}.pdf", ct);
+                    // From both buckets (RUN10): the row names one, but a copy may exist in the other while files move
+                    // to private storage, and an erased form must not survive there. Deleting a missing key succeeds.
+                    string key = $"consent/{form.StudioId}/{form.Id}.pdf";
+                    await r2.DeleteAsync(StorageBucket.Public, key, ct);
+                    if (r2.TryParse(form.FileUrl) is { Bucket: StorageBucket.Private } || r2.BucketFor(key) == StorageBucket.Private)
+                        await r2.DeleteAsync(StorageBucket.Private, key, ct);
                 }
                 catch (Exception ex)
                 {

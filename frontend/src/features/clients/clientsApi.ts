@@ -114,7 +114,10 @@ export interface TattooRecordResponse {
   appointmentId: string | null;
   description:   string;
   bodyLocation:  string;
+  /** Stored references: send them back when editing. A browser can't open them. */
   photoUrls:     string[];
+  /** The same photos, same order, as links that open for a few minutes. Never send one back. */
+  photoDisplayUrls: string[];
   completedAt:   string;
   createdAt:     string;
 }

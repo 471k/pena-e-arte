@@ -1,10 +1,12 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses.Public;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Public.Queries;
 
@@ -13,9 +15,13 @@ namespace Pena_e_Arte.Application.Public.Queries;
 /// table — same "read-only public images, no PII" shape as the portfolio feed.</summary>
 public record GetDesignCatalogQuery(string StudioSlug) : IRequest<List<DesignCatalogItemResponse>>;
 
-public class GetDesignCatalogHandler(IAppDbContext db)
+public class GetDesignCatalogHandler(IAppDbContext db, IR2Service r2)
     : IRequestHandler<GetDesignCatalogQuery, List<DesignCatalogItemResponse>>
 {
+    /// <summary>The catalog is public on purpose, and a visitor may leave it open for hours: a 15-minute link would
+    /// break its pictures (RUN10, D2).</summary>
+    internal static readonly TimeSpan ImageLinkLifetime = TimeSpan.FromHours(24);
+
     public async Task<List<DesignCatalogItemResponse>> Handle(
         GetDesignCatalogQuery query, CancellationToken ct)
     {
@@ -39,7 +45,7 @@ public class GetDesignCatalogHandler(IAppDbContext db)
             return new DesignCatalogItemResponse(
                 d.Id, d.Title, d.Description, d.Price,
                 d.ArtistId, $"{d.Artist.FirstName} {d.Artist.LastName}".Trim(),
-                latest?.FileUrl, studio.Currency);
+                r2.GetReadUrlOrNull(latest?.FileUrl, ImageLinkLifetime), studio.Currency);
         }).ToList();
     }
 }

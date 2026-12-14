@@ -14,6 +14,7 @@ using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
 
@@ -159,16 +160,14 @@ public class DesignHandlerIntegrationTests(DatabaseFixture fixture)
 
         DesignShareTokenResponse tokenData = await RunCreateShareTokenHandler(tenantId, revision.Id);
 
-        IR2Service r2 = Substitute.For<IR2Service>();
-        r2.GeneratePresignedReadUrlAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-          .Returns("https://signed.example.com/url");
+        IR2Service r2 = FakeStorage.Create();
 
         await using AppDbContext publicDb = fixture.CreateDbContext(Guid.Empty);
         GetSharedDesignHandler handler = new(publicDb, r2);
         SharedDesignResponse? result = await handler.Handle(new GetSharedDesignQuery(tokenData.Token), default);
 
         result.Should().NotBeNull();
-        result!.ImageUrl.Should().Be("https://signed.example.com/url");
+        result!.ImageUrl.Should().Be("https://r2.example.com/v1.png", "a value that is not ours comes back unchanged");
     }
 
     [Fact]
@@ -251,14 +250,14 @@ public class DesignHandlerIntegrationTests(DatabaseFixture fixture)
     private async Task<DesignRevisionResponse> RunUploadHandler(Guid tenantId, UploadDesignRevisionRequest req)
     {
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        UploadDesignRevisionHandler handler = new(db, TenantFor(tenantId), _realtime, _jobScheduler, OwnerUser());
+        UploadDesignRevisionHandler handler = new(db, TenantFor(tenantId), _realtime, _jobScheduler, OwnerUser(), FakeStorage.Create());
         return await handler.Handle(new UploadDesignRevisionCommand(req), default);
     }
 
     private async Task RunReviewHandler(Guid tenantId, ReviewDesignRequest req)
     {
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        ReviewDesignHandler handler = new(db, TenantFor(tenantId), OwnerUser(), _realtime, _sender);
+        ReviewDesignHandler handler = new(db, TenantFor(tenantId), OwnerUser(), _realtime, _sender, FakeStorage.Create());
         await handler.Handle(new ReviewDesignCommand(req), default);
     }
 

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -94,7 +95,7 @@ public class SignConsentFormHandler(
         string clientName = client is null ? string.Empty
             : $"{client.FirstName} {client.LastName}".Trim();
 
-        return Map(form, clientName);
+        return Map(form, r2.GetReadUrlOrNull(form.FileUrl), clientName);
     }
 
     private async Task<string?> TryGeneratePdfAsync(
@@ -130,8 +131,7 @@ public class SignConsentFormHandler(
             string objectKey = $"consent/{form.StudioId}/{form.Id}.pdf";
 
             stage = "upload";
-            await r2.UploadAsync(objectKey, pdfBytes, "application/pdf", ct);
-            return r2.GetPublicUrl(objectKey);
+            return await r2.UploadAsync(objectKey, pdfBytes, "application/pdf", ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -152,7 +152,7 @@ public class SignConsentFormHandler(
         }
     }
 
-    internal static ConsentFormResponse Map(ConsentForm f, string clientName = "") =>
-        new(f.Id, f.StudioId, f.ClientId, f.AppointmentId, f.FileUrl, f.SignatureData, f.SignedAt, f.CreatedAt,
+    internal static ConsentFormResponse Map(ConsentForm f, string? fileLink, string clientName = "") =>
+        new(f.Id, f.StudioId, f.ClientId, f.AppointmentId, fileLink, f.SignatureData, f.SignedAt, f.CreatedAt,
             clientName);
 }

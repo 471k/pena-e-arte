@@ -9,7 +9,7 @@ namespace Pena_e_Arte.Application.IntakeForms.Queries;
 
 public record GetIntakeFormsQuery(Guid? ClientId, Guid? AppointmentId) : IRequest<List<IntakeFormResponse>>;
 
-public class GetIntakeFormsHandler(IAppDbContext db, ICurrentUser currentUser)
+public class GetIntakeFormsHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2)
     : IRequestHandler<GetIntakeFormsQuery, List<IntakeFormResponse>>
 {
     public async Task<List<IntakeFormResponse>> Handle(GetIntakeFormsQuery query, CancellationToken ct)
@@ -30,9 +30,10 @@ public class GetIntakeFormsHandler(IAppDbContext db, ICurrentUser currentUser)
         if (clientId.HasValue) q = q.Where(f => f.ClientId == clientId.Value);
         if (query.AppointmentId.HasValue) q = q.Where(f => f.AppointmentId == query.AppointmentId.Value);
 
-        return await q
+        return (await q
             .OrderByDescending(f => f.CreatedAt)
-            .Select(f => SubmitIntakeFormHandler.Map(f))
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .Select(f => SubmitIntakeFormHandler.Map(f, r2))
+            .ToList();
     }
 }

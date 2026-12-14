@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.Models;
@@ -6,7 +7,7 @@ using Pena_e_Arte.Infrastructure.Persistence;
 
 namespace Pena_e_Arte.Infrastructure.Services;
 
-public class PortableProfileService(AppDbContext db) : IPortableProfileService
+public class PortableProfileService(AppDbContext db, IR2Service r2) : IPortableProfileService
 {
     public async Task<PortableClientProfile?> FindByUserIdAsync(Guid userId, CancellationToken ct)
     {
@@ -45,7 +46,7 @@ public class PortableProfileService(AppDbContext db) : IPortableProfileService
 
         return records.Select(r => new PortableTattooRecord(
             BodyLocation: r.BodyLocation,
-            PhotoUrls: r.PhotoUrls,
+            PhotoUrls: r2.GetReadUrls(r.PhotoUrls),
             Description: r.Description,
             CompletedAt: r.CompletedAt,
             ArtistFirstName: r.Artist.FirstName)).ToList();

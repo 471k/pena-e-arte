@@ -1,6 +1,7 @@
 using FluentValidation;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Designs.Commands;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Designs.Validators;
@@ -11,7 +12,7 @@ namespace Pena_e_Arte.Application.Designs.Validators;
 /// run for it automatically.</summary>
 public class RequestCatalogDesignValidator : AbstractValidator<RequestCatalogDesignCommand>
 {
-    public RequestCatalogDesignValidator(IR2Service r2)
+    public RequestCatalogDesignValidator(IR2Service r2, ICurrentTenant tenant)
     {
         RuleFor(x => x.CatalogDesignId).NotEmpty();
 
@@ -27,7 +28,7 @@ public class RequestCatalogDesignValidator : AbstractValidator<RequestCatalogDes
 
         RuleForEach(x => x.BookingRequest.Images).ChildRules(image =>
         {
-            image.RuleFor(i => i.Url).NotEmpty().MaximumLength(2048).Must(r2.IsR2Url)
+            image.RuleFor(i => i.Url).NotEmpty().MaximumLength(2048).Must(url => r2.IsStudioReference(url, tenant.StudioId))
                 .WithMessage("Image Url must reference a valid storage URL.");
             image.RuleFor(i => i.Category).Must(c => BookingContentValidationRules.ValidImageCategories.Contains(c))
                 .WithMessage("Category must be one of: AreaPhoto, Reference.");

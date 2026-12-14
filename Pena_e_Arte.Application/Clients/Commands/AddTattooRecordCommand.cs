@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -12,7 +13,7 @@ namespace Pena_e_Arte.Application.Clients.Commands;
 public record AddTattooRecordCommand(Guid ClientId, AddTattooRecordRequest Request)
     : IRequest<TattooRecordResponse>;
 
-public class AddTattooRecordHandler(IAppDbContext db, ICurrentTenant tenant)
+public class AddTattooRecordHandler(IAppDbContext db, ICurrentTenant tenant, IR2Service r2)
     : IRequestHandler<AddTattooRecordCommand, TattooRecordResponse>
 {
     public async Task<TattooRecordResponse> Handle(AddTattooRecordCommand command, CancellationToken ct)
@@ -42,10 +43,10 @@ public class AddTattooRecordHandler(IAppDbContext db, ICurrentTenant tenant)
         db.TattooRecords.Add(record);
         await db.SaveChangesAsync(ct);
 
-        return Map(record);
+        return Map(record, r2);
     }
 
-    internal static TattooRecordResponse Map(TattooRecord t) =>
+    internal static TattooRecordResponse Map(TattooRecord t, IR2Service r2) =>
         new(t.Id, t.ClientId, t.ArtistId, t.AppointmentId,
-            t.Description, t.BodyLocation, t.PhotoUrls, t.CompletedAt, t.CreatedAt);
+            t.Description, t.BodyLocation, t.PhotoUrls, r2.GetReadUrls(t.PhotoUrls), t.CompletedAt, t.CreatedAt);
 }

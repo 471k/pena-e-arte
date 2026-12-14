@@ -15,8 +15,6 @@ public record GetDesignRevisionsQuery(Guid DesignId) : IRequest<List<DesignRevis
 public class GetDesignRevisionsHandler(IAppDbContext db, IR2Service r2, ICurrentUser currentUser)
     : IRequestHandler<GetDesignRevisionsQuery, List<DesignRevisionResponse>>
 {
-    private static readonly TimeSpan UrlTtl = TimeSpan.FromHours(1);
-
     public async Task<List<DesignRevisionResponse>> Handle(GetDesignRevisionsQuery query, CancellationToken ct)
     {
         // Only the people the design list shows it to (DesignAccess); anyone else gets 404, including for
@@ -35,10 +33,7 @@ public class GetDesignRevisionsHandler(IAppDbContext db, IR2Service r2, ICurrent
         List<DesignRevisionResponse> result = new(revisions.Count);
         foreach (DesignRevision rev in revisions)
         {
-            string signedUrl = r2.IsR2Url(rev.FileUrl)
-                ? await r2.GeneratePresignedReadUrlAsync(rev.FileUrl, UrlTtl, ct)
-                : rev.FileUrl;
-            result.Add(UploadDesignRevisionHandler.Map(rev, rev.Approval, signedUrl));
+            result.Add(UploadDesignRevisionHandler.Map(rev, r2.GetReadUrl(rev.FileUrl), rev.Approval));
         }
         return result;
     }

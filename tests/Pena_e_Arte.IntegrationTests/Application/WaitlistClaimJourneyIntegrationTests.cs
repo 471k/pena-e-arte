@@ -18,6 +18,7 @@ using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.Infrastructure.Services.Waitlists;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -249,7 +250,7 @@ public class WaitlistClaimJourneyIntegrationTests(DatabaseFixture fixture)
             new Pena_e_Arte.Infrastructure.Services.BookingDrafts.BookingDraftResumeTokens(
                 new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider()),
             TimeProvider.System,
-            NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
+            NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>(), FakeStorage.Create());
 
         await handler.Handle(new CreateGuestAppointmentCommand(studio.Slug, new CreateGuestAppointmentRequest(
             "Jamie", "Guest", email, "+351912345678", MarketingOptIn: false,

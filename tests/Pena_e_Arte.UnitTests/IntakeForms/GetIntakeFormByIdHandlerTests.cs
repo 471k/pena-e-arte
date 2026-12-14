@@ -3,6 +3,7 @@ using Pena_e_Arte.Application.IntakeForms.Queries;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.IntakeForms;
@@ -12,7 +13,7 @@ public class GetIntakeFormByIdHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    private GetIntakeFormByIdHandler CreateSut() => new(_db, FakeCurrentUser.Artist());
+    private GetIntakeFormByIdHandler CreateSut() => new(_db, FakeCurrentUser.Artist(), FakeStorage.Create());
 
     private async Task<Guid> SeedForm()
     {

@@ -15,6 +15,7 @@ using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -24,7 +25,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
 {
     private readonly ISender _sender = Substitute.For<ISender>();
     private readonly IConsentFormPdfService _pdf = Substitute.For<IConsentFormPdfService>();
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
 
     // ── SubmitIntakeForm ──────────────────────────────────────────────────────────
 
@@ -35,7 +36,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         Guid clientId = await SeedClient(tenantId);
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        SubmitIntakeFormHandler handler = new(db, TenantFor(tenantId), StaffUser(), _sender);
+        SubmitIntakeFormHandler handler = new(db, TenantFor(tenantId), StaffUser(), _sender, FakeStorage.Create());
 
         IntakeFormResponse result = await handler.Handle(
             new SubmitIntakeFormCommand(new SubmitIntakeFormRequest(clientId, null, "{\"allergies\":\"none\"}", null, true)),
@@ -54,7 +55,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         Guid clientId = await SeedClient(tenantA);
 
         await using AppDbContext dbA = fixture.CreateDbContext(tenantA);
-        IntakeFormResponse result = await new SubmitIntakeFormHandler(dbA, TenantFor(tenantA), StaffUser(), _sender)
+        IntakeFormResponse result = await new SubmitIntakeFormHandler(dbA, TenantFor(tenantA), StaffUser(), _sender, FakeStorage.Create())
             .Handle(new SubmitIntakeFormCommand(new SubmitIntakeFormRequest(clientId, null, "{}", null, true)), default);
 
         await using AppDbContext dbB = fixture.CreateDbContext(tenantB);
@@ -75,7 +76,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         await SubmitForm(tenantId, clientB, "{\"b\":2}");
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        List<IntakeFormResponse> result = await new GetIntakeFormsHandler(db, StaffUser())
+        List<IntakeFormResponse> result = await new GetIntakeFormsHandler(db, StaffUser(), FakeStorage.Create())
             .Handle(new GetIntakeFormsQuery(clientA, null), default);
 
         result.Should().ContainSingle(f => f.ClientId == clientA);
@@ -91,7 +92,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         IntakeFormResponse created = await SubmitForm(tenantId, clientId, "{}");
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        IntakeFormResponse result = await new GetIntakeFormByIdHandler(db, StaffUser())
+        IntakeFormResponse result = await new GetIntakeFormByIdHandler(db, StaffUser(), FakeStorage.Create())
             .Handle(new GetIntakeFormByIdQuery(created.Id), default);
 
         result.Id.Should().Be(created.Id);
@@ -103,7 +104,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         Guid tenantId = Guid.NewGuid();
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        Func<Task> act = () => new GetIntakeFormByIdHandler(db, StaffUser())
+        Func<Task> act = () => new GetIntakeFormByIdHandler(db, StaffUser(), FakeStorage.Create())
             .Handle(new GetIntakeFormByIdQuery(Guid.NewGuid()), default);
 
         await act.Should().ThrowAsync<NotFoundException>();
@@ -242,7 +243,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         await SignConsent(tenantId, clientB, apptB, "sig-b");
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        List<ConsentFormResponse> result = await new GetConsentFormsHandler(db, StaffUser())
+        List<ConsentFormResponse> result = await new GetConsentFormsHandler(db, StaffUser(), FakeStorage.Create())
             .Handle(new GetConsentFormsQuery(null, apptA), default);
 
         result.Should().ContainSingle(f => f.AppointmentId == apptA);
@@ -258,7 +259,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         ConsentFormResponse created = await SignConsent(tenantId, clientId, appointmentId, "sig");
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        ConsentFormDetailResponse result = await new GetConsentFormByIdHandler(db, StaffUser(), NullLogger<GetConsentFormByIdHandler>.Instance)
+        ConsentFormDetailResponse result = await new GetConsentFormByIdHandler(db, StaffUser(), FakeStorage.Create(), NullLogger<GetConsentFormByIdHandler>.Instance)
             .Handle(new GetConsentFormByIdQuery(created.Id), default);
 
         result.Id.Should().Be(created.Id);
@@ -272,7 +273,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         Guid tenantId = Guid.NewGuid();
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        Func<Task> act = () => new GetConsentFormByIdHandler(db, StaffUser(), NullLogger<GetConsentFormByIdHandler>.Instance)
+        Func<Task> act = () => new GetConsentFormByIdHandler(db, StaffUser(), FakeStorage.Create(), NullLogger<GetConsentFormByIdHandler>.Instance)
             .Handle(new GetConsentFormByIdQuery(Guid.NewGuid()), default);
 
         await act.Should().ThrowAsync<NotFoundException>();
@@ -334,7 +335,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
     private async Task<IntakeFormResponse> SubmitForm(Guid tenantId, Guid clientId, string formData)
     {
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        return await new SubmitIntakeFormHandler(db, TenantFor(tenantId), StaffUser(), _sender)
+        return await new SubmitIntakeFormHandler(db, TenantFor(tenantId), StaffUser(), _sender, FakeStorage.Create())
             .Handle(new SubmitIntakeFormCommand(new SubmitIntakeFormRequest(clientId, null, formData, null, true)), default);
     }
 

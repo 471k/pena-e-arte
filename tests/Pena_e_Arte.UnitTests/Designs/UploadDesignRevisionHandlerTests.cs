@@ -6,6 +6,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Designs;
@@ -22,7 +23,7 @@ public class UploadDesignRevisionHandlerTests
     public UploadDesignRevisionHandlerTests() =>
         _tenant.StudioId.Returns(_studioId);
 
-    private UploadDesignRevisionHandler CreateSut() => new(_db, _tenant, _realtime, _jobScheduler, _currentUser);
+    private UploadDesignRevisionHandler CreateSut() => new(_db, _tenant, _realtime, _jobScheduler, _currentUser, FakeStorage.Create());
 
     [Fact]
     public async Task Handle_FirstRevision_SetsVersionNumberToOne()
@@ -111,7 +112,7 @@ public class UploadDesignRevisionHandlerTests
     {
         FakeCurrentUser artistUser = FakeCurrentUser.Artist();
         Guid designId = await SeedDesign(artistUser.UserId);
-        UploadDesignRevisionHandler sut = new(_db, _tenant, _realtime, _jobScheduler, artistUser);
+        UploadDesignRevisionHandler sut = new(_db, _tenant, _realtime, _jobScheduler, artistUser, FakeStorage.Create());
 
         Func<Task> act = () => sut.Handle(
             new UploadDesignRevisionCommand(new(designId, "https://r2.example.com/v1.png", null)), default);
@@ -124,7 +125,7 @@ public class UploadDesignRevisionHandlerTests
     {
         Guid designId = await SeedDesign(Guid.NewGuid());
         FakeCurrentUser otherArtistUser = FakeCurrentUser.Artist();
-        UploadDesignRevisionHandler sut = new(_db, _tenant, _realtime, _jobScheduler, otherArtistUser);
+        UploadDesignRevisionHandler sut = new(_db, _tenant, _realtime, _jobScheduler, otherArtistUser, FakeStorage.Create());
 
         Func<Task> act = () => sut.Handle(
             new UploadDesignRevisionCommand(new(designId, "https://r2.example.com/v1.png", null)), default);

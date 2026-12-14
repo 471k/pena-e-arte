@@ -10,7 +10,7 @@ namespace Pena_e_Arte.Application.IntakeForms.Queries;
 
 public record GetIntakeFormByIdQuery(Guid Id) : IRequest<IntakeFormResponse>;
 
-public class GetIntakeFormByIdHandler(IAppDbContext db, ICurrentUser currentUser)
+public class GetIntakeFormByIdHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2)
     : IRequestHandler<GetIntakeFormByIdQuery, IntakeFormResponse>
 {
     public async Task<IntakeFormResponse> Handle(GetIntakeFormByIdQuery query, CancellationToken ct)
@@ -29,6 +29,6 @@ public class GetIntakeFormByIdHandler(IAppDbContext db, ICurrentUser currentUser
                 throw new NotFoundException(nameof(Domain.Entities.IntakeForm), query.Id);
         }
 
-        return SubmitIntakeFormHandler.Map(form);
+        return SubmitIntakeFormHandler.Map(form, r2);
     }
 }

@@ -5,6 +5,7 @@ using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Feedback;
@@ -24,7 +25,7 @@ public class SubmitFeedbackHandlerTests
         _user.Role.Returns("artist");
     }
 
-    private SubmitFeedbackHandler CreateSut() => new(_db, _tenant, _user);
+    private SubmitFeedbackHandler CreateSut() => new(_db, _tenant, _user, FakeStorage.Create());
 
     [Fact]
     public async Task Handle_ValidRequest_CreatesAndPersistsReport()

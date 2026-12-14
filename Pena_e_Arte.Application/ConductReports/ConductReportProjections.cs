@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Contracts.Responses;
 
 namespace Pena_e_Arte.Application.ConductReports;
@@ -73,7 +75,8 @@ internal static class ConductReportProjections
             r.ReporterUserId,
             r.ReporterName);
 
-    private static ConductReportResponse Map(Joined j, bool redact) => new(
+    /// <param name="r2">Signs the attachment links; null redacts the reporter and the attachments.</param>
+    private static ConductReportResponse Map(Joined j, IR2Service? r2) => new(
         j.Id,
         j.StudioId,
         j.StudioName,
@@ -86,21 +89,21 @@ internal static class ConductReportProjections
         j.Reason,
         // ATT1 (RUN7, Phi 10 Dec 2026): an attachment can identify the reporter, so the artist gets no URLs,
         // only the count. The rule lives here, not in the UI.
-        redact ? [] : j.AttachmentUrls,
+        r2 is null ? [] : r2.GetReadUrls(j.AttachmentUrls),
         j.AttachmentUrls.Count,
         j.Status.ToString(),
         j.ResolutionNote,
         j.ResolvedAt,
         j.CreatedAt,
-        redact ? null : j.ReporterUserId,
-        redact ? null : j.ReporterName);
+        r2 is null ? null : j.ReporterUserId,
+        r2 is null ? null : j.ReporterName);
 
     /// <summary>Owner/admin callers — full reporter identity included.</summary>
     public static async Task<List<ConductReportResponse>> ToFullResponseAsync(
-        IQueryable<ConductReport> reports, IAppDbContext db, CancellationToken ct)
+        IQueryable<ConductReport> reports, IAppDbContext db, IR2Service r2, CancellationToken ct)
     {
         List<Joined> joined = await Join(reports, db).ToListAsync(ct);
-        return joined.Select(j => Map(j, redact: false)).ToList();
+        return joined.Select(j => Map(j, r2)).ToList();
     }
 
     /// <summary>Artist caller — reporter identity and attachment URLs always redacted (the
@@ -110,6 +113,6 @@ internal static class ConductReportProjections
         IQueryable<ConductReport> reports, IAppDbContext db, CancellationToken ct)
     {
         List<Joined> joined = await Join(reports, db).ToListAsync(ct);
-        return joined.Select(j => Map(j, redact: true)).ToList();
+        return joined.Select(j => Map(j, r2: null)).ToList();
     }
 }

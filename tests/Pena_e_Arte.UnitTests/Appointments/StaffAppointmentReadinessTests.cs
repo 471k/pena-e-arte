@@ -3,6 +3,7 @@ using Pena_e_Arte.Application.Appointments.Queries;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Appointments;
@@ -18,7 +19,7 @@ public class StaffAppointmentReadinessTests
     private readonly Guid _studioId = Guid.NewGuid();
 
     private Task<List<AppointmentResponse>> List(FakeCurrentUser user, bool assignedToMe = false, Guid? artistId = null) =>
-        new GetAppointmentsHandler(_db, user).Handle(new GetAppointmentsQuery(null, null, artistId, assignedToMe), default);
+        new GetAppointmentsHandler(_db, user, FakeStorage.Create()).Handle(new GetAppointmentsQuery(null, null, artistId, assignedToMe), default);
 
     // ── Readiness summary per requirement configuration ────────────────────────
 
@@ -173,7 +174,7 @@ public class StaffAppointmentReadinessTests
         await _db.SaveChangesAsync();
         _db.ChangeTracker.Clear();
 
-        AppointmentResponse detail = await new GetAppointmentHandler(_db).Handle(new GetAppointmentQuery(id), default);
+        AppointmentResponse detail = await new GetAppointmentHandler(_db, FakeStorage.Create()).Handle(new GetAppointmentQuery(id), default);
 
         detail.TattooDescription.Should().Be("A swallow on the forearm");
         detail.SafetyNotes.Should().Be("medical detail");

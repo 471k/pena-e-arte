@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Exceptions;
@@ -13,6 +14,7 @@ public record GetConsentFormByIdQuery(Guid Id) : IRequest<ConsentFormDetailRespo
 public class GetConsentFormByIdHandler(
     IAppDbContext db,
     ICurrentUser currentUser,
+    IR2Service r2,
     ILogger<GetConsentFormByIdHandler> logger)
     : IRequestHandler<GetConsentFormByIdQuery, ConsentFormDetailResponse>
 {
@@ -51,7 +53,7 @@ public class GetConsentFormByIdHandler(
             StudioId: form.StudioId,
             ClientId: form.ClientId,
             AppointmentId: form.AppointmentId,
-            FileUrl: form.FileUrl,
+            FileUrl: r2.GetReadUrlOrNull(form.FileUrl),
             SignatureData: form.SignatureData,
             SignedAt: form.SignedAt,
             CreatedAt: form.CreatedAt,

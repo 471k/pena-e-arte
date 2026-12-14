@@ -221,7 +221,7 @@ export function MyProfilePage() {
                       <p className="text-sm text-muted-foreground">{record.description}</p>
                       {record.photoUrls.length > 0 && (
                         <ImageWithFallback
-                          src={record.photoUrls[0]}
+                          src={record.photoDisplayUrls[0]}
                           alt="Tattoo"
                           className="w-full rounded-md object-cover max-h-48"
                         />

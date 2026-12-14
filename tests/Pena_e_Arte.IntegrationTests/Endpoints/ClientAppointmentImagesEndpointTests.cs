@@ -33,6 +33,7 @@ using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
 
@@ -44,7 +45,7 @@ namespace Pena_e_Arte.IntegrationTests.Endpoints;
 public class ClientAppointmentImagesEndpointTests(DatabaseFixture fixture)
 {
     private const string SigningKeyValue = "client-appointment-images-test-key-32b!!!";
-    private const string Cdn = "https://cdn.test/";
+    private const string Cdn = FakeStorage.PrivateUrl + "/";
 
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
 
@@ -76,8 +77,12 @@ public class ClientAppointmentImagesEndpointTests(DatabaseFixture fixture)
 
         HttpResponseMessage attach = await Post(client, token, AttachUrl(s.AppointmentId), new AddMyAppointmentImagesRequest([url.PublicUrl]));
         attach.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await attach.Content.ReadFromJsonAsync<List<AppointmentAttachmentResponse>>())
-            .Should().Equal(new AppointmentAttachmentResponse(url.PublicUrl, "Reference"));
+        // RUN10: the row keeps the reference; what comes back is a signed link to the same file.
+        string signed = FakeStorage.SignedLink(StorageBucket.Private, url.PublicUrl[Cdn.Length..]);
+        AppointmentAttachmentResponse attached = (await attach.Content.ReadFromJsonAsync<List<AppointmentAttachmentResponse>>())!
+            .Should().ContainSingle().Subject;
+        attached.Category.Should().Be("Reference");
+        attached.Url.Should().StartWith(signed);
 
         await using AppDbContext db = fixture.CreateDbContext(s.TenantId);
         AppointmentAttachment row = await db.AppointmentAttachments.SingleAsync(x => x.AppointmentId == s.AppointmentId);
@@ -96,7 +101,7 @@ public class ClientAppointmentImagesEndpointTests(DatabaseFixture fixture)
         get.Headers.Add("Authorization", $"Bearer {token}");
         ClientAppointmentDetailResponse page = (await (await client.SendAsync(get)).Content.ReadFromJsonAsync<ClientAppointmentDetailResponse>())!;
         page.Readiness.Single(r => r.Key == "ReferenceImage").Satisfied.Should().BeTrue();
-        page.Appointment.Attachments.Should().ContainSingle(a => a.Url == url.PublicUrl);
+        page.Appointment.Attachments.Should().ContainSingle(a => a.Url.StartsWith(signed, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -308,12 +313,7 @@ public class ClientAppointmentImagesEndpointTests(DatabaseFixture fixture)
         INotificationPreferenceService prefs = Substitute.For<INotificationPreferenceService>();
         prefs.IsEnabledAsync(Arg.Any<Guid>(), Arg.Any<NotificationType>(), Arg.Any<NotificationChannel>(), Arg.Any<CancellationToken>())
             .Returns(false);
-        IR2Service r2 = Substitute.For<IR2Service>();
-        r2.IsR2Url(Arg.Any<string>()).Returns(call => call.Arg<string>().StartsWith(Cdn, StringComparison.Ordinal));
-        r2.TryGetObjectKey(Arg.Any<string>()).Returns(call =>
-            call.Arg<string>().StartsWith(Cdn, StringComparison.Ordinal) ? call.Arg<string>()[Cdn.Length..] : null);
-        r2.GeneratePresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long?>(), Arg.Any<CancellationToken>())
-            .Returns(call => ($"https://upload.test/{call.ArgAt<string>(0)}", $"{Cdn}{call.ArgAt<string>(0)}"));
+        IR2Service r2 = FakeStorage.Create();
 
         IHostBuilder builder = new HostBuilder()
             .UseDefaultServiceProvider(options =>

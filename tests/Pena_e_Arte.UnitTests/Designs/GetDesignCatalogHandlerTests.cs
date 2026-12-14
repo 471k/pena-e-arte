@@ -3,6 +3,7 @@ using Pena_e_Arte.Application.Public.Queries;
 using Pena_e_Arte.Contracts.Responses.Public;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Designs;
@@ -11,7 +12,7 @@ public class GetDesignCatalogHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private GetDesignCatalogHandler CreateSut() => new(_db);
+    private GetDesignCatalogHandler CreateSut() => new(_db, FakeStorage.Create());
 
     private Studio SeedStudio(string slug = "ink-studio")
     {

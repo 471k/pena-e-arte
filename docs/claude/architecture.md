@@ -1354,7 +1354,7 @@ Never add a new one without updating this table and the Decisions Log.
 | 33 | `GetSharedDesignQuery` | Public design-share-token lookup, validated by token + expiry | Anonymous |
 | 34 | `CreateArtistReviewCommand`, `CreateStudioReviewCommand` | Cross-tenant artist/studio lookup for public review submission | Authenticated (any role) |
 | 35 | `GetStudioQrCodeQuery` | Public QR code endpoint — resolves slug for the portfolio URL the code points to | Anonymous |
-| 36 | `AppointmentReminderJob`, `DesignRevisionTimeoutJob`, `PaymentReconciliationJob`, `SendArtistInviteJob`, `ManualReminderJob`, `ChatNotificationJob`, `GuestPendingUploadCleanupJob` | Hangfire background jobs run with no request/tenant scope at all — same class as `IndustryReportJob` (#3) | Hangfire job (system) |
+| 36 | `AppointmentReminderJob`, `DesignRevisionTimeoutJob`, `PaymentReconciliationJob`, `SendArtistInviteJob`, `ManualReminderJob`, `ChatNotificationJob`, `GuestPendingUploadCleanupJob` | Hangfire background jobs run with no request/tenant scope at all — same class as `IndustryReportJob` (#3). `GuestPendingUploadCleanupJob` reads `AppointmentAttachment` and, since RUN10 (14 Dec 2026), `BookingDraftAttachment`: a guest booking kept as a draft lives 7 days, longer than the job's 48 hours, so its photos were deleted while the draft still pointed at them. Both reads return object keys only | Hangfire job (system) |
 | 37 | `DataSeeder` | Startup seed data — runs before any request or tenant scope exists | System (startup) |
 | 38 | `NotificationPreferenceService` | Cross-tenant `StudioNotificationPreference` lookup when sending a notification about a studio outside the current scope (job/system context) | System/Hangfire job |
 | 39 | `GetHelpSearchInsightsHandler` | Cross-tenant aggregate of help search queries for the admin product-insights view | AdminOnly |
@@ -9332,6 +9332,44 @@ Spec: `docs/specs/d29-pricing-cancel-export-line-2026-12-06.md`. Step 1 only.
   waits on an open question in the spec (messages in the export, how long after cancelling, health data, the exact contents).
 - **Benchmark gap, flagged (rule 6):** whether the comparison products offer a one-step full export was not checked, and TattooOS
   has none. The line claims neither parity nor a lead.
+
+---
+
+## 2026-12-14 (Code, RUN10 PR 1): private storage, the foundation
+
+Until now every uploaded file sat in one bucket behind a public address: client photos, signed consent forms and
+attachments opened for anyone who had the link, with no expiry. Phi decided on 13 Dec that only portfolio images stay
+public. This PR changes how files are read and checked. It moves no file and no new upload yet.
+
+- **Two buckets, one rule for new files.** `StorageFolders.IsPublic` allows exactly `{studioId}/portfolio/...`. Every
+  other key is private, unknown folders included, because the signed-in presign route takes its folder from the
+  browser: a feature that forgets this file breaks visibly instead of leaking.
+- **What a row stores.** A public file keeps its address. A private one is stored as `https://private.invalid/{key}`:
+  `.invalid` never resolves (RFC 2606), so a reference that leaks opens nothing. No column or length changes.
+- **What a browser gets.** `IR2Service.GetReadUrl`: the public address for a portfolio image, otherwise a signed link on
+  the file's own bucket. 15 minutes (design revisions had 1 hour), except the public design catalogue and industry
+  reports (24 hours). Every reader goes through it, so links stay correct for
+  both old and moved files.
+- **Where a form sends a file back, it needs both.** `TattooRecordResponse.PhotoDisplayUrls` and
+  `BookingDraftImageResponse.DisplayUrl` are for showing; `PhotoUrls` and `Url` are the references. Sending a signed
+  link back is refused (422).
+- **A request may only name its own studio's files** (`IsStudioReference`). Readers sign whatever a row holds, so
+  accepting any key on our host, as before, would have let a caller store another studio's key and be handed a link
+  to it. Guest bookings are checked against `appointments/guest-pending/{studioId}/` in the handler.
+- **Responses that are also realtime events carry no file addresses** (booking created, rescheduled, design uploaded
+  or reviewed): the event goes to the whole studio. Pages refetch, and that read signs.
+- **Jobs see both buckets.** Reconciliation counts a key in both once. The orphan sweep reports on the private bucket
+  and never moves anything in it, in any mode: the quarantine's lock and expiry rules are settings of the public
+  bucket. The daily export writes private files under `private/` in the backup bucket. Retention deletes a consent PDF
+  from both. No job logs an object key any more.
+- **The switch is per kind:** `CloudflareR2:StillPublicFolders` in each overlay. Removing a kind sends its new files to
+  the private bucket; putting it back is safe, because a file is read from the bucket its row names. Empty is the end
+  state and the default. `PrivateStorageSettingTests` checks the two lines and that staging leads production.
+- **Before a browser-uploaded kind is switched,** the private bucket needs the public one's CORS rule. Without it the
+  browser's preflight gets 403 and the upload fails (checked 14 Dec 2026 on both private buckets). Files the server
+  writes (consent PDFs, industry reports) don't need it.
+- **Expired links:** `StoredFileLink` stops a click on a link older than its lifetime and fetches a new one where the
+  page can; `ImageWithFallback` shows a placeholder and tries again when the link changes.
 
 ---
 

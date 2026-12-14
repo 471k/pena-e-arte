@@ -18,6 +18,7 @@ using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.Infrastructure.Services.BookingDrafts;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -70,7 +71,7 @@ public class GuestCollisionResumeIntegrationTests
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, Locker(), Substitute.For<IJobScheduler>(), Substitute.For<IRealtimeNotifier>(),
             Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), _emailRenderer, _notifications, _appSettings,
-            _tokens, TimeProvider.System, NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
+            _tokens, TimeProvider.System, NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>(), FakeStorage.Create());
         return await handler.Handle(new CreateGuestAppointmentCommand(studio.Slug, request), default);
     }
 
@@ -99,13 +100,13 @@ public class GuestCollisionResumeIntegrationTests
     private async Task<BookingDraftResponse?> Mine(Guid studioId, Guid userId)
     {
         await using AppDbContext db = _fixture.CreateDbContext(studioId);
-        return await new GetMyBookingDraftHandler(db, new Caller(userId), TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
+        return await new GetMyBookingDraftHandler(db, new Caller(userId), FakeStorage.Create(), TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
     }
 
     private async Task<ResumeBookingDraftResponse> Resume(Guid studioId, Guid userId, string token, TimeProvider? time = null)
     {
         await using AppDbContext db = _fixture.CreateDbContext(studioId);
-        return await new ResumeBookingDraftHandler(db, new Caller(userId), _tokens, time ?? TimeProvider.System)
+        return await new ResumeBookingDraftHandler(db, new Caller(userId), _tokens, FakeStorage.Create(), time ?? TimeProvider.System)
             .Handle(new ResumeBookingDraftCommand(token), default);
     }
 
