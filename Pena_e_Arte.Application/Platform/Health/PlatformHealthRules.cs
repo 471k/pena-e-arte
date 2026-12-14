@@ -86,7 +86,7 @@ public static class PlatformHealthRules
     /// names, statuses and Vault's fixed description ("Vault is sealed"): never a secret or a connection string.</summary>
     private static string CoreProblem(string name, CoreCheckResult check) => name switch
     {
-        "database" => "The database doesn't answer properly: almost nothing works.",
+        "database" => "The database isn't responding normally. Most of the app won't work.",
         "redis" => "Sign-ins, bookings and rate limits are affected.",
         "vault" => $"{check.Description ?? "Vault is not healthy"}: every POK card payment fails until it is fixed.",
         _ => $"{name} is {check.Status}.",
@@ -116,7 +116,7 @@ public static class PlatformHealthRules
             return Section("jobs", "Background jobs", Fail, $"{late} recurring jobs are late or failed: the job server may be stuck.", figures);
 
         List<string> problems = [];
-        if (snapshot.FailedSinceCapped) problems.Add($"At least {snapshot.FailedSince} jobs failed in the last 24 hours.");
+        if (snapshot.FailedSinceCapped) problems.Add($"{snapshot.FailedSince} or more background jobs failed in the last 24 hours.");
         else if (snapshot.FailedSince > 0) problems.Add($"{Plural(snapshot.FailedSince, "job")} failed in the last 24 hours.");
         if (late > 0) problems.Add($"{Plural(late, "recurring job")} {(late == 1 ? "is" : "are")} late or failed.");
         return problems.Count > 0

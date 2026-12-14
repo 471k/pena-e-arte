@@ -417,7 +417,7 @@ export function RegisterStudioPage() {
 
       // RUN8 REF2: the code was only checked by the registration itself; say what it really gave.
       if (pendingReferralCode) {
-        toast.success(`Referral code applied: your trial is ${trialLengthDays(studio.trialExpiresAt, Date.now())} days.`);
+        toast.success(`Referral code applied: you get ${trialLengthDays(studio.trialExpiresAt, Date.now())} days free.`);
       }
       dispatch(setPendingReferralCode(null));
       navigate("/dashboard", { replace: true });
