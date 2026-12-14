@@ -42,6 +42,15 @@ public class PrivateStorageSettingTests
         Read(overlay, "StillPublicFolders").Split(',').Should().NotContain(["consent", "reports"]);
     }
 
+    /// <summary>The end state: every new file that isn't a portfolio image is private.</summary>
+    [Theory]
+    [InlineData("production")]
+    [InlineData("staging")]
+    public void NoKindOfFileIsStillPublic(string overlay)
+    {
+        Read(overlay, "StillPublicFolders").Should().BeEmpty();
+    }
+
     private static string Read(string overlay, string key)
     {
         string path = Path.Combine(FindRepoRoot(), "k8s", "overlays", overlay, "api-config-patch.yaml");
