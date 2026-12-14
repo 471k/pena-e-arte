@@ -99,15 +99,12 @@ export function ReferralCodeCard() {
         {stats && (stats.redemptionCount > 0 || referralCode) && (
           // RUN8 REF2: "Rewards earned" is gone (there is no referrer reward on POK, so it was always 0). The count of
           // studios that registered with this studio's codes is RedemptionCount, written at registration since RUN8;
-          // the old "Studios referred" tile showed the same number, so it isn't repeated.
-          <div className="grid grid-cols-2 gap-3 pt-1">
+          // the old "Studios referred" tile showed the same number, so it isn't repeated. RUN11 (Marketing, 14 Dec 2026):
+          // "Discounts applied" is gone too. POK has no coupons, so it was always 0; the API still sends the field.
+          <div className="pt-1">
             <div className="rounded-md border px-3 py-2 text-center">
               <p className="text-xl font-semibold">{stats.redemptionCount}</p>
               <p className="text-xs text-muted-foreground">Studios that joined</p>
-            </div>
-            <div className="rounded-md border px-3 py-2 text-center">
-              <p className="text-xl font-semibold">{stats.discountsApplied}</p>
-              <p className="text-xs text-muted-foreground">Discounts applied</p>
             </div>
           </div>
         )}

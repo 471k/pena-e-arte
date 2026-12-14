@@ -91,7 +91,7 @@ public class PlatformHealthRulesTests
 
     private static HealthRecurringJobResponse Rj(string state) => new("j", "Succeeded", Now, Now, state, null);
 
-    // RUN8 Phase 12 (c2): a capped read says "500+" and "at least", an exact one a plain number.
+    // RUN8 Phase 12 (c2): a capped read says "500+" and "500 or more", an exact one a plain number.
     [Fact]
     public void Jobs_CappedCount_Says500Plus_NotAnExactNumber()
     {
@@ -100,7 +100,7 @@ public class PlatformHealthRulesTests
         HealthFigureResponse failed = s.Figures.Single(f => f.Label == "Failed (24 h)");
         failed.Text.Should().Be("500+");
         failed.Count.Should().BeNull();
-        s.Reason.Should().Be("At least 500 jobs failed in the last 24 hours.");
+        s.Reason.Should().Be("500 or more background jobs failed in the last 24 hours.");
     }
 
     [Fact]

@@ -212,7 +212,7 @@ describe("SubscribePage in Pok mode", () => {
       const lastDayLong = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Tirane", day: "numeric", month: "long", year: "numeric" })
         .format(new Date(Date.parse(END) - 1));
       expect(within(solo).getByTestId("offer-standard-price").textContent?.replace(/\u00a0/g, " "))
-        .toMatch(new RegExp(`^Launch offer until ${lastDayLong} · standard price ALL 2,000 a month after that$`));
+        .toMatch(new RegExp(`^Launch offer until ${lastDayLong}\\. Standard price after that: ALL 2,000 a month$`));
     });
 
     it("shows no offer when the server sends none, or once it has ended", async () => {

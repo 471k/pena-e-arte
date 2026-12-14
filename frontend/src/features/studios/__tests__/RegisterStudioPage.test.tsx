@@ -530,7 +530,7 @@ describe("RegisterStudioPage — step 2", () => {
     renderPage("/register?ref=PROMO50");
 
     const notice = screen.getByTestId("referral-signup-notice");
-    expect(notice).toHaveTextContent("Referral code added. If it's valid, your trial is 44 days instead of 14.");
+    expect(notice).toHaveTextContent("Referral code added. If it's valid, you get 44 days free instead of 14.");
     // Nothing checks the code before registering, so the page never claims it was applied.
     expect(notice).not.toHaveTextContent(/Referral code applied/);
     expect(screen.queryByTestId("referral-signup-offer-line")).not.toBeInTheDocument();
@@ -573,7 +573,7 @@ describe("RegisterStudioPage — step 2", () => {
     await user.click(screen.getByRole("button", { name: /register/i }));
 
     await screen.findByTestId("dashboard");
-    expect(toast.success).toHaveBeenCalledWith("Referral code applied: your trial is 44 days.");
+    expect(toast.success).toHaveBeenCalledWith("Referral code applied: you get 44 days free.");
   });
 
   it("clears the pending referral code after successful registration", async () => {
