@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Microsoft.Extensions.Options;
@@ -249,6 +250,32 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
                 Key = objectKey,
             }, ct);
             return new R2ObjectStat(response.ContentLength, response.ETag);
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public async Task<R2ObjectChecksum?> GetChecksumAsync(StorageBucket bucket, string objectKey, CancellationToken ct)
+    {
+        try
+        {
+            using GetObjectResponse response = await s3.GetObjectAsync(new GetObjectRequest
+            {
+                BucketName = BucketName(bucket),
+                Key = objectKey,
+            }, ct);
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[81920];
+            long size = 0;
+            int read;
+            while ((read = await response.ResponseStream.ReadAsync(buffer, ct)) > 0)
+            {
+                hash.AppendData(buffer, 0, read);
+                size += read;
+            }
+            return new R2ObjectChecksum(size, Convert.ToHexString(hash.GetHashAndReset()));
         }
         catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {

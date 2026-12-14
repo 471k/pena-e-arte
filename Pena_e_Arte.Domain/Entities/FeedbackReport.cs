@@ -61,4 +61,8 @@ public class FeedbackReport
     public bool IsAccessibleBy(Guid userId, Guid studioId, string role) =>
         string.Equals(role, "admin", StringComparison.OrdinalIgnoreCase)
         || (SubmitterUserId == userId && StudioId == studioId);
+
+    /// <summary>The same file under a new reference (the move to private storage). No other change.</summary>
+    public void ReplaceAttachment(string current, string replacement) =>
+        AttachmentUrls = AttachmentUrls.Select(u => u == current ? replacement : u).ToList();
 }

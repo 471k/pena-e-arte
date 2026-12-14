@@ -4,6 +4,7 @@ using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Billing.Queries;
 using Pena_e_Arte.Application.Platform.Commands;
 using Pena_e_Arte.Application.Platform.Queries;
+using Pena_e_Arte.Application.Platform.Storage;
 using Pena_e_Arte.Application.Support.Commands;
 using Pena_e_Arte.Application.Support.Queries;
 using Pena_e_Arte.Contracts.Requests;
@@ -40,6 +41,8 @@ public static class PlatformEndpoints
         group.MapGet("subscriptions", GetSubscriptions);
         group.MapPost("subscriptions/backfill-billed-amounts", BackfillSubscriptionBilledAmounts);
         group.MapPost("subscriptions/backfill-revenue-ledger", BackfillRevenueLedger);
+        // RUN10: files uploaded before private storage; counts only, audited unless it is a dry run.
+        group.MapPost("storage/move-to-private", MoveFilesToPrivateStorage);
         // W1 S3: read the studio's POK subscription from POK and apply POK's state (audited).
         group.MapPost("subscriptions/{studioId:guid}/pok-sync", ResyncPokSubscription).RequireRateLimiting("billing");
         group.MapPatch("subscriptions/{studioId:guid}/trial", ExtendTrial);
@@ -208,6 +211,15 @@ public static class PlatformEndpoints
         CancellationToken ct)
     {
         BackfillRevenueLedgerResponse result = await mediator.Send(new BackfillRevenueLedgerCommand(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> MoveFilesToPrivateStorage(
+        MoveFilesToPrivateStorageRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        StorageMoveResponse result = await mediator.Send(new MoveFilesToPrivateStorageCommand(request), ct);
         return Results.Ok(result);
     }
 

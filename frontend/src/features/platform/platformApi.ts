@@ -6,6 +6,8 @@ import type {
   RevenueRetentionResponse,
   BackfillBilledAmountsResponse,
   BackfillRevenueLedgerResponse,
+  MoveFilesToPrivateStorageRequest,
+  StorageMoveResponse,
   PlatformStatsResponse,
   PlatformSubscriptionResponse,
   PlatformStudioOption,
@@ -70,6 +72,11 @@ export const platformApi = createApi({
     backfillRevenueLedger: builder.mutation<BackfillRevenueLedgerResponse, void>({
       query: () => ({ url: "platform/subscriptions/backfill-revenue-ledger", method: "POST" }),
       invalidatesTags: ["MrrHistory"],
+    }),
+    // RUN10: files uploaded before private storage. The reports list reads both buckets, so it is refetched.
+    moveFilesToPrivateStorage: builder.mutation<StorageMoveResponse, MoveFilesToPrivateStorageRequest>({
+      query: (body) => ({ url: "platform/storage/move-to-private", method: "POST", body }),
+      invalidatesTags: ["IndustryReport"],
     }),
     // Every studio as { id, name, isActive }, ordered by name: the studio dropdowns' options (D08).
     // Never paged: a select of names stays small, and it needs its "All studios" choice.
@@ -284,6 +291,7 @@ export const {
   useGetRevenueRetentionQuery,
   useBackfillBilledAmountsMutation,
   useBackfillRevenueLedgerMutation,
+  useMoveFilesToPrivateStorageMutation,
   useGetPlatformSubscriptionsQuery,
   useGetPlatformStudioOptionsQuery,
   useGetAdminStudioListQuery,

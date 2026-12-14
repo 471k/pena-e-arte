@@ -70,6 +70,13 @@ try
     // Refuses to start with a malformed LaunchOffer:EndsAtUtc (W1 S5a); absent = no offer.
     LaunchOfferStartupCheck.Ensure(app.Services);
 
+    // RUN10: a one-off Job that moves files to private storage and exits. Before migrations and seeding on purpose.
+    if (args.Length > 0 && args[0] == MoveStorageCommandLine.Verb)
+    {
+        Environment.ExitCode = await MoveStorageCommandLine.RunAsync(app.Services, args);
+        return;
+    }
+
     // Gated behind Migrations:ApplyOnStartup (default true, so local dotnet run / docker
     // compose behavior is unchanged) — with 2+ K8s replicas rolling out simultaneously,
     // every pod running MigrateAsync() unguarded races on the same migration history table.

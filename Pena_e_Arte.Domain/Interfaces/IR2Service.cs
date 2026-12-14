@@ -16,6 +16,9 @@ public record R2ObjectInfo(string Key, DateTime LastModified, long SizeBytes, st
 /// <summary>What a HEAD request says about an object: its size and ETag.</summary>
 public record R2ObjectStat(long SizeBytes, string? ETag);
 
+/// <summary>An object's size and the SHA-256 of its bytes, both from reading it in full.</summary>
+public record R2ObjectChecksum(long SizeBytes, string Sha256);
+
 /// <summary>
 /// File storage in two buckets (RUN10). A row stores a <b>reference</b>: the public address for a public file,
 /// <c>https://private.invalid/{key}</c> for a private one (a reserved name that resolves nowhere, so a reference
@@ -78,4 +81,8 @@ public interface IR2Service
 
     /// <summary>The object's size and ETag from a HEAD request, or null when no object has that key.</summary>
     Task<R2ObjectStat?> HeadAsync(StorageBucket bucket, string objectKey, CancellationToken ct);
+
+    /// <summary>Downloads the object and measures it, or null when no object has that key. For proving a copy is
+    /// the original before the original is deleted.</summary>
+    Task<R2ObjectChecksum?> GetChecksumAsync(StorageBucket bucket, string objectKey, CancellationToken ct);
 }
