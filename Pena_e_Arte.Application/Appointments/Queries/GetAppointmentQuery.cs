@@ -4,12 +4,13 @@ using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Appointments.Queries;
 
 public record GetAppointmentQuery(Guid AppointmentId) : IRequest<AppointmentResponse>;
 
-public class GetAppointmentHandler(IAppDbContext db)
+public class GetAppointmentHandler(IAppDbContext db, IR2Service r2)
     : IRequestHandler<GetAppointmentQuery, AppointmentResponse>
 {
     public async Task<AppointmentResponse> Handle(GetAppointmentQuery query, CancellationToken ct)
@@ -30,6 +31,7 @@ public class GetAppointmentHandler(IAppDbContext db)
             appointment.Artist is not null
                 ? $"{appointment.Artist.FirstName} {appointment.Artist.LastName}"
                 : null,
-            appointment.Client.UserId);
+            appointment.Client.UserId)
+            .WithPhotos(appointment.Attachments, r2);
     }
 }

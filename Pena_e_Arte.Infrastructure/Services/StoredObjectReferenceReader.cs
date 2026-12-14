@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Interfaces;
 
@@ -27,8 +28,8 @@ public sealed record StoredObjectReferences(
 /// has one test per source.
 ///
 /// Rules, each one a way the sweep could otherwise delete a live file:
-/// - **Every key is checked against every column.** IsR2Url is a host check only, so any validated URL
-///   column can hold any object in any studio (Phase 0 §3.2); the prefix never says which column to ask.
+/// - **Every key is checked against every column.** Until RUN10 validation checked the host only, so
+///   any validated URL column can hold any object in any studio (Phase 0 §3.2); the prefix never says which column to ask.
 /// - **Soft-deleted rows count.** A soft-deleted row still points at its object and can be restored, so
 ///   every tenant-filtered read below is IgnoreQueryFilters() WITHOUT a DeletedAt predicate — the
 ///   deliberate exception to the 14 Nov rule. GuestPendingUploadCleanupJob makes the same choice.
@@ -86,7 +87,7 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
                      .Select(f => f.AttachmentUrls).ToListAsync(ct))
             values.AddRange(urls);
 
-        // 7. IntakeForm.FileUrl — free-text box validated by IsR2Url, so it can name any object.
+        // 7. IntakeForm.FileUrl — free-text box checked only for its host until RUN10, so it can name any object.
         values.AddRange((await db.IntakeForms.IgnoreQueryFilters()
             .Where(i => i.FileUrl != null).Select(i => i.FileUrl).ToListAsync(ct))!);
 
@@ -117,7 +118,7 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
         {
             if (string.IsNullOrWhiteSpace(value)) continue;
             read++;
-            if (!r2.IsR2Url(value)) onNoKnownAddress++;
+            if (!r2.IsStorageReference(value)) onNoKnownAddress++;
             foreach (string key in CandidateKeys(value, r2)) keys.Add(key);
         }
 
@@ -128,28 +129,28 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
     /// Every key a stored value might name: the key behind a known address, the path after the host of
     /// any absolute http(s) URL, and the value itself when it is not a URL at all (a bare key).
     ///
-    /// The path-after-host candidate is load-bearing, not just generous. TryGetObjectKey returns everything
-    /// after the address, query string included, so "https://media.tattooos.co/{studioId}/portfolio/x.jpg?v=2"
-    /// yields "{studioId}/portfolio/x.jpg?v=2", which matches no key. The path candidate stops at '?' and '#'
+    /// The path-after-host candidate is load-bearing, not just generous. TryParse refuses a value with a
+    /// query or fragment, such as "https://media.tattooos.co/{studioId}/portfolio/x.jpg?v=2". The path candidate stops at '?' and '#'
     /// and yields "{studioId}/portfolio/x.jpg", which is what protects that object. Do not remove it.
     ///
     /// Not decoded (accepted residual risk, Desktop 18 Nov): a leading-slash relative path ("/{studioId}/...")
     /// or a protocol-relative URL ("//host/{studioId}/..."). Unreachable today, because nine of the eleven
-    /// columns are validated by IsR2Url (a known address) and PortfolioImage holds either a presigned upload
+    /// columns are validated as storage references and PortfolioImage holds either a presigned upload
     /// URL or an external link. CandidateKeys_DecodableShapes pins this; relaxing a validator must revisit it.
     /// </summary>
     internal static IEnumerable<string> CandidateKeys(string value, IR2Service r2)
     {
         string trimmed = value.Trim();
 
-        string? known = r2.TryGetObjectKey(trimmed);
-        if (!string.IsNullOrEmpty(known)) yield return known;
+        // Public, older public or private (RUN10: https://private.invalid/{key}). The bucket is left out on purpose: a
+        // row protects its key in BOTH buckets, so a copy made by the move to private storage is never an orphan.
+        if (r2.TryParse(trimmed) is { } known) yield return known.Key;
 
         if (Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri)
             && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
         {
             // The raw text after "scheme://host[:port]/", up to any query or fragment: keys are stored
-            // unescaped (R2Service.GetPublicUrl concatenates), so Uri.AbsolutePath's escaping is avoided.
+            // unescaped (R2Service.ToReference concatenates), so Uri.AbsolutePath's escaping is avoided.
             int hostStart = trimmed.IndexOf("://", StringComparison.Ordinal) + 3;
             int pathStart = trimmed.IndexOf('/', hostStart);
             if (pathStart >= 0)

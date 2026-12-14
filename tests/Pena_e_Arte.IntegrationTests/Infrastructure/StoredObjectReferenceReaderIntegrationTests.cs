@@ -8,6 +8,7 @@ using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
@@ -102,17 +103,13 @@ public class StoredObjectReferenceReaderIntegrationTests(DatabaseFixture fixture
             Artist artist = new() { StudioId = studio, FirstName = "A", LastName = "B", Email = $"{Guid.NewGuid()}@test.com" };
             seed.Artists.Add(artist);
             await seed.SaveChangesAsync();
-            seed.PortfolioImages.Add(new PortfolioImage { StudioId = studio, ArtistId = artist.Id, ImageUrl = $"{Address}/{referenced}" });
+            seed.PortfolioImages.Add(new PortfolioImage { StudioId = studio, ArtistId = artist.Id, ImageUrl = FakeStorage.PublicRef(referenced) });
             await seed.SaveChangesAsync();
         }
 
-        // The URL methods come from the real R2Service; only the listing is faked.
-        R2Service real = R2();
-        IR2Service r2 = Substitute.For<IR2Service>();
-        r2.IsR2Url(Arg.Any<string>()).Returns(ci => real.IsR2Url(ci.Arg<string>()));
-        r2.TryGetObjectKey(Arg.Any<string>()).Returns(ci => real.TryGetObjectKey(ci.Arg<string>()));
+        IR2Service r2 = FakeStorage.Create();
         DateTime old = DateTime.UtcNow.AddDays(-30);
-        r2.ListAllExceptAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(new List<R2ObjectInfo>
+        r2.ListAllExceptAsync(StorageBucket.Public, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(new List<R2ObjectInfo>
         {
             new(referenced, old, 100),
             new(orphan, old, 200),
@@ -126,7 +123,7 @@ public class StoredObjectReferenceReaderIntegrationTests(DatabaseFixture fixture
 
         logger.Messages(Microsoft.Extensions.Logging.LogLevel.Information).Should().Contain(m =>
             m.Contains($"would delete 1 object(s), 200 bytes, owner {studio}, area portfolio"));
-        await r2.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await r2.DidNotReceive().CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await r2.DidNotReceive().CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 }

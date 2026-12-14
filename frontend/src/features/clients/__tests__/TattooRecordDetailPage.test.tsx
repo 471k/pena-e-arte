@@ -46,7 +46,8 @@ const RECORD: TattooRecordResponse = {
   appointmentId: null,
   description:   "Rose on forearm",
   bodyLocation:  "left_forearm",
-  photoUrls:     ["https://files.test/photo1.jpg"],
+  photoUrls:     ["https://private.invalid/stud-0001/clients/c/photos/1.jpg"],
+  photoDisplayUrls: ["https://files.test/photo1.jpg?X-Amz-Expires=900"],
   completedAt:   "2025-03-01T00:00:00.000Z",
   createdAt:     "2025-03-01T00:00:00.000Z",
 };
@@ -112,13 +113,13 @@ describe("TattooRecordDetailPage", () => {
     expect(screen.getByText("Marta Reis")).toBeInTheDocument();
   });
 
-  it("shows the photo list when photoUrls is non-empty", async () => {
+  it("links each photo to its signed link, not to the stored reference", async () => {
     renderPage();
     await screen.findByText("Rose on forearm");
     expect(screen.getByText("1 photo")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Photo 1" })).toHaveAttribute(
       "href",
-      "https://files.test/photo1.jpg",
+      "https://files.test/photo1.jpg?X-Amz-Expires=900",
     );
   });
 
@@ -202,6 +203,23 @@ describe("TattooRecordDetailPage", () => {
     expect(await screen.findByText("Updated rose design")).toBeInTheDocument();
     expect(screen.queryByText("Edit Record")).not.toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledWith("Tattoo record saved.");
+  });
+
+  it("saving sends the stored photo references back, never the signed links shown on the page", async () => {
+    let sent: { photoUrls?: string[] } = {};
+    server.use(
+      http.patch("http://localhost/api/v1/clients/:clientId/tattoos/:tattooId", async ({ request }) => {
+        sent = (await request.json()) as { photoUrls?: string[] };
+        return HttpResponse.json(RECORD);
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(Role.Artist);
+    await screen.findByText("Rose on forearm");
+    await user.click(screen.getByRole("button", { name: /edit/i }));
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => expect(sent.photoUrls).toEqual(RECORD.photoUrls));
   });
 
   it("a failed save shows an error toast and stays in edit mode", async () => {

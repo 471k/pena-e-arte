@@ -5,6 +5,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Feedback;
@@ -23,7 +24,7 @@ public class GetMyFeedbackReportsHandlerTests
         _tenant.StudioId.Returns(_studioId);
     }
 
-    private GetMyFeedbackReportsHandler CreateSut() => new(_db, _user, _tenant);
+    private GetMyFeedbackReportsHandler CreateSut() => new(_db, _user, _tenant, FakeStorage.Create());
 
     [Fact]
     public async Task Handle_ReturnsOnlyReportsSubmittedByCurrentUserInCurrentStudio()

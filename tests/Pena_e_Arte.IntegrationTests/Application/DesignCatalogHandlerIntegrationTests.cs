@@ -5,6 +5,7 @@ using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses.Public;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Infrastructure.Persistence;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -24,7 +25,7 @@ public class DesignCatalogHandlerIntegrationTests(DatabaseFixture fixture)
         _ = await SeedPublishedStudioWithCatalogItem(tenantB, slugB, "Flash B");
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        GetDesignCatalogHandler handler = new(db);
+        GetDesignCatalogHandler handler = new(db, FakeStorage.Create());
         List<DesignCatalogItemResponse> result = await handler.Handle(new GetDesignCatalogQuery(slugA), default);
 
         result.Should().ContainSingle(r => r.Title == "Flash A" && r.ArtistId == artistA);
@@ -52,7 +53,7 @@ public class DesignCatalogHandlerIntegrationTests(DatabaseFixture fixture)
         await seedCtx.SaveChangesAsync();
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        GetDesignCatalogHandler handler = new(db);
+        GetDesignCatalogHandler handler = new(db, FakeStorage.Create());
         List<DesignCatalogItemResponse> result = await handler.Handle(new GetDesignCatalogQuery(slug), default);
 
         result.Should().NotContain(r => r.Title == "Not catalog");

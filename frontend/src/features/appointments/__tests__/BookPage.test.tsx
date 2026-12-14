@@ -1948,6 +1948,28 @@ describe("Saved booking drafts (S04): everything but the safety notes", () => {
     expect(screen.queryByRole("region", { name: /unfinished booking request/i })).not.toBeInTheDocument();
   });
 
+  it("Resume shows a saved image through its link, and saves the stored reference back", async () => {
+    const reference = "https://private.invalid/stud-1/appointments/pending/1.jpg";
+    const displayUrl = "https://files.test/1.jpg?X-Amz-Expires=900";
+    const saves: { images: unknown[] }[] = [];
+    server.use(
+      http.get("http://localhost/api/v1/booking-drafts/mine", () =>
+        HttpResponse.json({ ...SAVED, images: [{ url: reference, category: "Reference", displayUrl }] })),
+      http.put("http://localhost/api/v1/booking-drafts/mine", async ({ request }) => {
+        saves.push((await request.json()) as { images: unknown[] });
+        return HttpResponse.json(SAVED);
+      }),
+    );
+    const user = userEvent.setup();
+    renderForm(Role.Client);
+    await user.click(await screen.findByRole("button", { name: /resume it/i }));
+
+    await waitFor(() => expect(document.querySelector(`img[src="${displayUrl}"]`)).not.toBeNull());
+    await user.type(screen.getByLabelText("Notes"), "!");
+    await waitFor(() => expect(saves.length).toBeGreaterThan(0), { timeout: 5000 });
+    expect(saves.at(-1)?.images).toEqual([{ url: reference, category: "Reference" }]);
+  });
+
   it("saves what's typed as a draft, but never the safety notes, not even the key", async () => {
     let saved: string | null = null;
     server.use(http.put("http://localhost/api/v1/booking-drafts/mine", async ({ request }) => {

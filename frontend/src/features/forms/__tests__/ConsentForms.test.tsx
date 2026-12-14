@@ -397,6 +397,15 @@ describe("ConsentFormDetailPage", () => {
     expect(await screen.findByRole("link", { name: /download/i })).toBeInTheDocument();
   });
 
+  it("still offers the PDF download when the link is signed (a long query after .pdf)", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/forms/consent/:id", () =>
+        HttpResponse.json({ ...SIGNED_FORM_DETAIL, fileUrl: "https://r2.example.com/consent.pdf?X-Amz-Expires=900&X-Amz-Signature=abc" })),
+    );
+    renderDetailPage(SIGNED_FORM.id);
+    expect(await screen.findByRole("link", { name: /download/i })).toBeInTheDocument();
+  });
+
   it("shows a relative timestamp alongside the absolute date", async () => {
     renderDetailPage(SIGNED_FORM.id);
     // formatRelative returns strings like "Xd ago", "Xmo ago" — check for "ago"

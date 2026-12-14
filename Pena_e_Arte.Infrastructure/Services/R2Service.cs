@@ -11,12 +11,42 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
 {
     private readonly R2Options _opts = options.Value;
 
-    public Task<(string UploadUrl, string PublicUrl)> GeneratePresignedUploadUrlAsync(
+    private static readonly TimeSpan DefaultReadTtl = TimeSpan.FromMinutes(15);
+
+    /// <summary>What a row stores for a private file. ".invalid" is reserved (RFC 2606): it never resolves.</summary>
+    internal const string PrivateReferencePrefix = "https://private.invalid/";
+
+    public StorageBucket BucketFor(string objectKey) =>
+        StorageFolders.IsPublic(objectKey) || IsStillPublic(objectKey) ? StorageBucket.Public : StorageBucket.Private;
+
+    private bool IsStillPublic(string objectKey)
+    {
+        string folder = StorageFolders.KindFolder(objectKey);
+        return folder.Length > 0 && _opts.StillPublicFolders
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Contains(folder, StringComparer.Ordinal);
+    }
+
+    private string BucketName(StorageBucket bucket)
+    {
+        if (bucket == StorageBucket.Public) return _opts.BucketName;
+        // Loud, never a fallback to the public bucket: that would publish a private file.
+        return string.IsNullOrWhiteSpace(_opts.PrivateBucketName)
+            ? throw new InvalidOperationException("CloudflareR2:PrivateBucketName is not configured.")
+            : _opts.PrivateBucketName;
+    }
+
+    /// <summary>An environment with one bucket has nothing private to list.</summary>
+    private bool NothingToList(StorageBucket bucket) =>
+        bucket == StorageBucket.Private && string.IsNullOrWhiteSpace(_opts.PrivateBucketName);
+
+    public Task<(string UploadUrl, string Reference)> GeneratePresignedUploadUrlAsync(
         string objectKey, string contentType, long? sizeBytes, CancellationToken ct)
     {
+        StorageBucket bucket = BucketFor(objectKey);
         GetPreSignedUrlRequest request = new()
         {
-            BucketName = _opts.BucketName,
+            BucketName = BucketName(bucket),
             Key = objectKey,
             Verb = HttpVerb.PUT,
             ContentType = contentType,
@@ -37,94 +67,74 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
             request.Headers.ContentLength = declaredSize;
         }
 
-        string uploadUrl = s3.GetPreSignedURL(request);
-        string publicUrl = $"{_opts.PublicUrl.TrimEnd('/')}/{objectKey}";
-
-        return Task.FromResult((uploadUrl, publicUrl));
+        return Task.FromResult((s3.GetPreSignedURL(request), ToReference(bucket, objectKey)));
     }
 
     /// <summary>
-    /// Each address this bucket is or was served from, as "https://host/" (trailing slash, so
+    /// Each address the public bucket is or was served from, as "https://host/" (trailing slash, so
     /// "https://host.evil.com/..." can't pass for "https://host/..."). Current address first.
     /// </summary>
-    private IEnumerable<string> KnownPrefixes() =>
+    private IEnumerable<string> KnownPublicPrefixes() =>
         new[] { _opts.PublicUrl }
             .Concat(_opts.LegacyPublicUrls)
             .Where(u => !string.IsNullOrWhiteSpace(u))
             .Select(u => u.Trim().TrimEnd('/') + "/")
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The object key behind a stored URL; the value itself when no known address matches.</summary>
-    private string ToObjectKey(string urlOrKey)
+    public string ToReference(StorageBucket bucket, string objectKey) =>
+        bucket == StorageBucket.Private
+            ? PrivateReferencePrefix + objectKey
+            : $"{_opts.PublicUrl.TrimEnd('/')}/{objectKey}";
+
+    public StorageObjectRef? TryParse(string? storedValue)
     {
-        string? prefix = KnownPrefixes()
-            .FirstOrDefault(p => urlOrKey.StartsWith(p, StringComparison.OrdinalIgnoreCase));
-        return prefix is null ? urlOrKey : urlOrKey[prefix.Length..];
+        if (string.IsNullOrEmpty(storedValue)) return null;
+
+        if (storedValue.StartsWith(PrivateReferencePrefix, StringComparison.OrdinalIgnoreCase))
+            return ToRef(StorageBucket.Private, storedValue[PrivateReferencePrefix.Length..]);
+
+        string? prefix = KnownPublicPrefixes()
+            .FirstOrDefault(p => storedValue.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+        return prefix is null ? null : ToRef(StorageBucket.Public, storedValue[prefix.Length..]);
     }
 
-    public Task<string> GeneratePresignedReadUrlAsync(string fileUrl, CancellationToken ct)
-    {
-        string objectKey = ToObjectKey(fileUrl);
+    /// <summary>Keys we make hold no query, fragment, backslash or ".." step; a value that does is not a reference.</summary>
+    private static StorageObjectRef? ToRef(StorageBucket bucket, string key) =>
+        key.Length == 0 || key[0] == '/' || key.IndexOfAny(['?', '#', '\\']) >= 0 || key.Split('/').Contains("..")
+            ? null
+            : new StorageObjectRef(bucket, key);
 
-        GetPreSignedUrlRequest request = new()
+    public string GetReadUrl(string storedValue, TimeSpan? ttl = null)
+    {
+        if (TryParse(storedValue) is not { } stored) return storedValue;
+        if (this.IsPubliclyServable(storedValue))
+            return ToReference(StorageBucket.Public, stored.Key);
+
+        return s3.GetPreSignedURL(new GetPreSignedUrlRequest
         {
-            BucketName = _opts.BucketName,
-            Key = objectKey,
+            BucketName = BucketName(stored.Bucket),
+            Key = stored.Key,
             Verb = HttpVerb.GET,
-            Expires = DateTime.UtcNow.AddMinutes(15)
-        };
-
-        return Task.FromResult(s3.GetPreSignedURL(request));
+            Expires = DateTime.UtcNow.Add(ttl ?? DefaultReadTtl)
+        });
     }
 
-    public bool IsR2Url(string url) =>
-        !string.IsNullOrEmpty(url) &&
-        KnownPrefixes().Any(p => url.StartsWith(p, StringComparison.OrdinalIgnoreCase));
-
-    public Task<string> GeneratePresignedReadUrlAsync(string objectKey, TimeSpan ttl, CancellationToken ct)
-    {
-        string key = ToObjectKey(objectKey);
-
-        GetPreSignedUrlRequest request = new()
-        {
-            BucketName = _opts.BucketName,
-            Key = key,
-            Verb = HttpVerb.GET,
-            Expires = DateTime.UtcNow.Add(ttl)
-        };
-
-        return Task.FromResult(s3.GetPreSignedURL(request));
-    }
-
-    public async Task DeleteAsync(string objectKey, CancellationToken ct)
+    public async Task DeleteAsync(StorageBucket bucket, string objectKey, CancellationToken ct)
     {
         await s3.DeleteObjectAsync(new DeleteObjectRequest
         {
-            BucketName = _opts.BucketName,
+            BucketName = BucketName(bucket),
             Key = objectKey,
         }, ct);
     }
 
-    public string GetPublicUrl(string objectKey) =>
-        $"{_opts.PublicUrl.TrimEnd('/')}/{objectKey}";
-
-    public IReadOnlyList<string> GetKnownPublicUrls(string objectKey) =>
-        KnownPrefixes().Select(p => p + objectKey).ToList();
-
-    public string? TryGetObjectKey(string storedUrl)
+    public async Task<string> UploadAsync(string objectKey, byte[] data, string contentType, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(storedUrl)) return null;
-        string? prefix = KnownPrefixes()
-            .FirstOrDefault(p => storedUrl.StartsWith(p, StringComparison.OrdinalIgnoreCase));
-        return prefix is null || storedUrl.Length == prefix.Length ? null : storedUrl[prefix.Length..];
-    }
-
-    public async Task UploadAsync(string objectKey, byte[] data, string contentType, CancellationToken ct)
-    {
+        StorageBucket bucket = BucketFor(objectKey);
         using MemoryStream stream = new(data);
         PutObjectRequest request = new()
         {
-            BucketName = _opts.BucketName,
+            BucketName = BucketName(bucket),
             Key = objectKey,
             InputStream = stream,
             ContentType = contentType,
@@ -133,10 +143,12 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
             DisablePayloadSigning = true,
         };
         await s3.PutObjectAsync(request, ct);
+        return ToReference(bucket, objectKey);
     }
 
-    public async Task<IReadOnlyList<R2ObjectInfo>> ListByPrefixAsync(string prefix, CancellationToken ct)
+    public async Task<IReadOnlyList<R2ObjectInfo>> ListByPrefixAsync(StorageBucket bucket, string prefix, CancellationToken ct)
     {
+        if (NothingToList(bucket)) return [];
         // ListObjectsV2 returns at most 1,000 keys per call. Until 17 Nov 2026 only the first page was read,
         // so a studio with more than 1,000 objects was under-counted by StorageReconciliationJob, and a
         // whole-bucket listing (OrphanedObjectSweepJob) would have stopped at 1,000. Follow the token.
@@ -146,7 +158,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         {
             ListObjectsV2Request request = new()
             {
-                BucketName = _opts.BucketName,
+                BucketName = BucketName(bucket),
                 Prefix = prefix,
                 ContinuationToken = continuationToken,
             };
@@ -174,7 +186,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
     /// would need its parent listed, which is the cost this method exists to avoid.
     /// </summary>
     public async Task<IReadOnlyList<R2ObjectInfo>> ListAllExceptAsync(
-        IReadOnlyCollection<string> skippedTopLevelFolders, CancellationToken ct)
+        StorageBucket bucket, IReadOnlyCollection<string> skippedTopLevelFolders, CancellationToken ct)
     {
         foreach (string folder in skippedTopLevelFolders)
         {
@@ -182,6 +194,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
                 throw new ArgumentException($"'{folder}' is not a top-level folder (expected 'name/').", nameof(skippedTopLevelFolders));
         }
 
+        if (NothingToList(bucket)) return [];
         List<R2ObjectInfo> objects = [];
         List<string> folders = [];
         string? continuationToken = null;
@@ -189,7 +202,7 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         {
             ListObjectsV2Response response = await s3.ListObjectsV2Async(new ListObjectsV2Request
             {
-                BucketName = _opts.BucketName,
+                BucketName = BucketName(bucket),
                 Delimiter = "/",
                 ContinuationToken = continuationToken,
             }, ct);
@@ -203,29 +216,36 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         while (!string.IsNullOrEmpty(continuationToken));
 
         foreach (string folder in folders.Where(f => !skippedTopLevelFolders.Contains(f, StringComparer.Ordinal)))
-            objects.AddRange(await ListByPrefixAsync(folder, ct));
+            objects.AddRange(await ListByPrefixAsync(bucket, folder, ct));
 
         return objects;
     }
 
-    public async Task CopyAsync(string sourceKey, string destinationKey, CancellationToken ct)
+    public Task CopyAsync(StorageBucket bucket, string sourceKey, string destinationKey, CancellationToken ct) =>
+        CopyObjectAsync(bucket, sourceKey, bucket, destinationKey, ct);
+
+    public Task CopyBetweenBucketsAsync(string objectKey, StorageBucket from, StorageBucket to, CancellationToken ct) =>
+        CopyObjectAsync(from, objectKey, to, objectKey, ct);
+
+    private async Task CopyObjectAsync(
+        StorageBucket from, string sourceKey, StorageBucket to, string destinationKey, CancellationToken ct)
     {
         await s3.CopyObjectAsync(new CopyObjectRequest
         {
-            SourceBucket = _opts.BucketName,
+            SourceBucket = BucketName(from),
             SourceKey = sourceKey,
-            DestinationBucket = _opts.BucketName,
+            DestinationBucket = BucketName(to),
             DestinationKey = destinationKey,
         }, ct);
     }
 
-    public async Task<R2ObjectStat?> HeadAsync(string objectKey, CancellationToken ct)
+    public async Task<R2ObjectStat?> HeadAsync(StorageBucket bucket, string objectKey, CancellationToken ct)
     {
         try
         {
             GetObjectMetadataResponse response = await s3.GetObjectMetadataAsync(new GetObjectMetadataRequest
             {
-                BucketName = _opts.BucketName,
+                BucketName = BucketName(bucket),
                 Key = objectKey,
             }, ct);
             return new R2ObjectStat(response.ContentLength, response.ETag);

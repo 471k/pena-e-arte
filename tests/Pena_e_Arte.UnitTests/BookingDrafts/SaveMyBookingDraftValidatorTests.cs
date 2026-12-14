@@ -4,17 +4,20 @@ using NSubstitute;
 using Pena_e_Arte.Application.BookingDrafts.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.UnitTests.BookingDrafts;
 
 public class SaveMyBookingDraftValidatorTests
 {
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private static readonly Guid StudioId = Guid.NewGuid();
+    private readonly IR2Service _r2 = FakeStorage.Create();
+    private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
 
-    public SaveMyBookingDraftValidatorTests() => _r2.IsR2Url(Arg.Any<string>()).Returns(c => ((string)c[0]).StartsWith("https://media.tattooos.co/"));
+    public SaveMyBookingDraftValidatorTests() => _tenant.StudioId.Returns(StudioId);
 
     private ValidationResult Validate(string payload, List<BookingDraftImageRequest>? images = null) =>
-        new SaveMyBookingDraftValidator(_r2).Validate(new SaveMyBookingDraftCommand(new SaveBookingDraftRequest(payload, images)));
+        new SaveMyBookingDraftValidator(_r2, _tenant).Validate(new SaveMyBookingDraftCommand(new SaveBookingDraftRequest(payload, images)));
 
     [Fact]
     public void ThePayloadMayNotCarryTheSafetyNotesKey() =>
@@ -28,7 +31,7 @@ public class SaveMyBookingDraftValidatorTests
     public void PhotosMustBeStorageUrls_InAKnownCategory()
     {
         Validate("{}", [new("https://elsewhere.example/a.jpg", "AreaPhoto")]).IsValid.Should().BeFalse();
-        Validate("{}", [new("https://media.tattooos.co/a.jpg", "Selfie")]).IsValid.Should().BeFalse();
-        Validate("{}", [new("https://media.tattooos.co/a.jpg", "Reference")]).IsValid.Should().BeTrue();
+        Validate("{}", [new(FakeStorage.PrivateRef($"{StudioId}/appointments/pending/a.jpg"), "Selfie")]).IsValid.Should().BeFalse();
+        Validate("{}", [new(FakeStorage.PrivateRef($"{StudioId}/appointments/pending/a.jpg"), "Reference")]).IsValid.Should().BeTrue();
     }
 }

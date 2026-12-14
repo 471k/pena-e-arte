@@ -9,13 +9,19 @@ import type { TattooIntakeValues } from "./components/tattooIntakeValidation";
  */
 
 export interface BookingDraftImage {
+  /** The stored reference. The form sends it back; a browser can't open it. */
   url:      string;
   category: "AreaPhoto" | "Reference";
 }
 
+/** A saved image, with a link the page can show for a few minutes. */
+export interface SavedBookingDraftImage extends BookingDraftImage {
+  displayUrl: string;
+}
+
 export interface BookingDraftResponse {
   payload:   string;
-  images:    BookingDraftImage[];
+  images:    SavedBookingDraftImage[];
   savedAt:   string;
   expiresAt: string;
 }

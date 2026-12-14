@@ -10,7 +10,7 @@ namespace Pena_e_Arte.Application.BookingDrafts.Queries;
 /// <summary>The signed-in person's unexpired draft at the current studio, or null.</summary>
 public record GetMyBookingDraftQuery : IRequest<BookingDraftResponse?>;
 
-public class GetMyBookingDraftHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider time)
+public class GetMyBookingDraftHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2, TimeProvider time)
     : IRequestHandler<GetMyBookingDraftQuery, BookingDraftResponse?>
 {
     public async Task<BookingDraftResponse?> Handle(GetMyBookingDraftQuery query, CancellationToken ct)
@@ -25,14 +25,14 @@ public class GetMyBookingDraftHandler(IAppDbContext db, ICurrentUser currentUser
             .Include(d => d.Attachments)
             .FirstOrDefaultAsync(d => d.UserId == currentUser.UserId && d.ExpiresAt > now && d.ClaimedAt != null, ct);
 
-        return draft is null ? null : Map(draft);
+        return draft is null ? null : Map(draft, r2);
     }
 
-    internal static BookingDraftResponse Map(BookingDraft draft) => new(
+    internal static BookingDraftResponse Map(BookingDraft draft, IR2Service r2) => new(
         draft.PayloadJson,
         draft.Attachments
             .OrderBy(a => a.CreatedAt)
-            .Select(a => new BookingDraftImageResponse(a.ImageUrl, a.Category.ToString()))
+            .Select(a => new BookingDraftImageResponse(a.ImageUrl, a.Category.ToString(), r2.GetReadUrl(a.ImageUrl)))
             .ToList(),
         draft.UpdatedAt,
         draft.ExpiresAt);

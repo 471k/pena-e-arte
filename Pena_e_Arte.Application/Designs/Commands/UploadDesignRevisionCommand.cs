@@ -17,7 +17,8 @@ public class UploadDesignRevisionHandler(
     ICurrentTenant tenant,
     IRealtimeNotifier realtime,
     IJobScheduler jobScheduler,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    IR2Service r2)
     : IRequestHandler<UploadDesignRevisionCommand, DesignRevisionResponse>
 {
     private const int RevisionTimeoutDays = 14;
@@ -56,13 +57,15 @@ public class UploadDesignRevisionHandler(
         jobScheduler.ScheduleDesignRevisionTimeout(
             revision.Id, DateTimeOffset.UtcNow.AddDays(RevisionTimeoutDays));
 
-        DesignRevisionResponse response = Map(revision);
-        await realtime.NotifyStudioAsync(tenant.StudioId, "DesignUploaded", response, ct);
+        DesignRevisionResponse response = Map(revision, r2.GetReadUrl(revision.FileUrl));
+        // The live event tells open pages to refetch. It goes to everyone in the studio's group, so it carries no
+        // link to the file (RUN10).
+        await realtime.NotifyStudioAsync(tenant.StudioId, "DesignUploaded", response with { FileUrl = string.Empty }, ct);
 
         return response;
     }
 
-    internal static DesignRevisionResponse Map(DesignRevision r, DesignApproval? approval = null, string? fileUrl = null) =>
-        new(r.Id, r.DesignId, r.VersionNumber, fileUrl ?? r.FileUrl, r.Notes, r.UploadedAt,
+    internal static DesignRevisionResponse Map(DesignRevision r, string fileLink, DesignApproval? approval = null) =>
+        new(r.Id, r.DesignId, r.VersionNumber, fileLink, r.Notes, r.UploadedAt,
             approval?.Status.ToString(), approval?.ClientNotes, approval?.ReviewedAt);
 }

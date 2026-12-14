@@ -101,6 +101,7 @@ const TATTOO: TattooRecordResponse = {
   description:   "Rose on forearm",
   bodyLocation:  "left_forearm",
   photoUrls:     [],
+  photoDisplayUrls: [],
   completedAt:   "2025-03-01T00:00:00.000Z",
   createdAt:     "2025-03-01T00:00:00.000Z",
 };

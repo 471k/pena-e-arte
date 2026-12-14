@@ -12,6 +12,8 @@ import {
 } from "../feedbackApi";
 import type { MyFeedbackReportResponse, FeedbackStatus } from "../feedback.types";
 import { useSupportHub } from "../useSupportHub";
+import { StoredFileLink } from "@/shared/components/StoredFileLink";
+import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
 
 const STATUS_BADGE: Record<FeedbackStatus, string> = {
   Open:      "bg-blue-500/15 text-info-text",
@@ -70,16 +72,14 @@ export function SupportTicketThread({ report, canReply = true }: SupportTicketTh
           {!!report.attachmentUrls?.length && (
             <div className="flex flex-wrap gap-2">
               {/* Images only: the feedback picker takes images only since VID1, so no video can be attached. */}
-              {report.attachmentUrls.map((url) => (
-                <a
-                  key={url}
+              {report.attachmentUrls.map((url, i) => (
+                <StoredFileLink
+                  key={i}
                   href={url}
-                  target="_blank"
-                  rel="noreferrer"
                   className="block h-16 w-16 rounded-md overflow-hidden border border-border/40 bg-background shrink-0"
                 >
-                  <img src={url} alt="Feedback attachment" className="h-full w-full object-cover" />
-                </a>
+                  <ImageWithFallback src={url} alt="Feedback attachment" className="h-full w-full object-cover" />
+                </StoredFileLink>
               ))}
             </div>
           )}

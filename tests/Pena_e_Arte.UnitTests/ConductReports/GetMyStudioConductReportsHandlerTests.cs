@@ -5,6 +5,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.ConductReports;
@@ -14,7 +15,7 @@ public class GetMyStudioConductReportsHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
 
-    private GetMyStudioConductReportsHandler CreateSut() => new(_db, _tenant);
+    private GetMyStudioConductReportsHandler CreateSut() => new(_db, _tenant, FakeStorage.Create());
 
     private async Task SeedStudio(Guid studioId) =>
         await Task.Run(() => _db.Studios.Add(new Studio

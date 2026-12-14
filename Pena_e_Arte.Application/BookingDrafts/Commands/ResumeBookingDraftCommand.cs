@@ -21,6 +21,7 @@ public class ResumeBookingDraftHandler(
     IAppDbContext db,
     ICurrentUser currentUser,
     IBookingDraftResumeTokens tokens,
+    IR2Service r2,
     TimeProvider time)
     : IRequestHandler<ResumeBookingDraftCommand, ResumeBookingDraftResponse>
 {
@@ -56,11 +57,11 @@ public class ResumeBookingDraftHandler(
         }
 
         if (draft.ClaimedAt is not null)
-            return new ResumeBookingDraftResponse(AlreadyClaimed, GetMyBookingDraftHandler.Map(draft));
+            return new ResumeBookingDraftResponse(AlreadyClaimed, GetMyBookingDraftHandler.Map(draft, r2));
 
         draft.ClaimedAt = now;
         await db.SaveChangesAsync(ct);
-        return new ResumeBookingDraftResponse(Resumed, GetMyBookingDraftHandler.Map(draft));
+        return new ResumeBookingDraftResponse(Resumed, GetMyBookingDraftHandler.Map(draft, r2));
     }
 
     /// <summary>The one not-found, identical for a forged token, a draft that is gone, one past its time, and one

@@ -14,6 +14,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Appointments;
@@ -191,5 +192,5 @@ public class CardDepositBookingLimitTests
         Substitute.For<ISender>(), Substitute.For<IPlanLimitService>(), Substitute.For<IEmailRenderer>(),
         Substitute.For<INotificationService>(), Substitute.For<IAppSettings>(),
         new BookingDraftResumeTokens(new EphemeralDataProtectionProvider()), _clock,
-        Substitute.For<ILogger<CreateGuestAppointmentHandler>>(), _provider, Substitute.For<IBookingCapNotifier>());
+        Substitute.For<ILogger<CreateGuestAppointmentHandler>>(), _provider, Substitute.For<IBookingCapNotifier>(), FakeStorage.Create());
 }

@@ -24,6 +24,7 @@ import {
 import { ALL_BODY_ZONES, FRONT_ZONES, BACK_ZONES } from "./BodyMap";
 import { FileUploadField, IMAGE_ACCEPTED_TYPES } from "@/shared/components/FileUploadField";
 import { formatDateOnly } from "@/shared/utils/studioDay";
+import { StoredFileLink } from "@/shared/components/StoredFileLink";
 
 const editSchema = z.object({
   description:  z.string().min(1, "Required").max(2000, "Max 2000 characters"),
@@ -57,6 +58,7 @@ export function TattooRecordDetailPage() {
     isLoading,
     isUninitialized,
     isError,
+    refetch,
   } = useGetTattooRecordQuery({ clientId: clientId!, tattooId: tattooId! });
 
   const { data: artists = [] } = useGetArtistsQuery(undefined);
@@ -224,16 +226,15 @@ export function TattooRecordDetailPage() {
                       {record.photoUrls.length} photo{record.photoUrls.length !== 1 ? "s" : ""}
                     </p>
                     <ul className="space-y-0.5">
-                      {record.photoUrls.map((url, i) => (
+                      {record.photoDisplayUrls.map((url, i) => (
                         <li key={i}>
-                          <a
+                          <StoredFileLink
                             href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            onExpired={() => void refetch()}
                             className="text-xs text-link hover:underline break-all"
                           >
                             Photo {i + 1}
-                          </a>
+                          </StoredFileLink>
                         </li>
                       ))}
                     </ul>

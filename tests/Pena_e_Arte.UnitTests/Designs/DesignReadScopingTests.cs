@@ -5,6 +5,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Designs;
@@ -17,7 +18,7 @@ namespace Pena_e_Arte.UnitTests.Designs;
 public class DesignReadScopingTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
     private readonly Guid _studioId = Guid.NewGuid();
     private readonly Guid _clientUserId = Guid.NewGuid();
     private readonly Guid _artistUserId = Guid.NewGuid();
@@ -39,7 +40,6 @@ public class DesignReadScopingTests
         _db.SaveChanges();
         _designId = design.Id;
         _catalogId = catalog.Id;
-        _r2.IsR2Url(Arg.Any<string>()).Returns(false);
     }
 
     private Task<DesignResponse> GetDesign(FakeCurrentUser user, Guid? id = null) =>

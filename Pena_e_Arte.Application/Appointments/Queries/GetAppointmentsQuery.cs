@@ -22,7 +22,7 @@ namespace Pena_e_Arte.Application.Appointments.Queries;
 public record GetAppointmentsQuery(DateTime? From, DateTime? To, Guid? ArtistId = null, bool AssignedToMe = false)
     : IRequest<List<AppointmentResponse>>;
 
-public class GetAppointmentsHandler(IAppDbContext db, ICurrentUser currentUser)
+public class GetAppointmentsHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2)
     : IRequestHandler<GetAppointmentsQuery, List<AppointmentResponse>>
 {
     public async Task<List<AppointmentResponse>> Handle(GetAppointmentsQuery query, CancellationToken ct)
@@ -53,25 +53,26 @@ public class GetAppointmentsHandler(IAppDbContext db, ICurrentUser currentUser)
             q = q.Where(a => a.ArtistId == query.ArtistId.Value);
         }
 
-        List<AppointmentResponse> appointments = await q
+        List<Appointment> rows = await q
+            .AsNoTracking()
+            .Include(a => a.Client)
             .Include(a => a.Attachments)
             .Include(a => a.Artist)
             .Include(a => a.Service)
             // The brief and placement the Today view shows; one join, not a query per row.
             .Include(a => a.Intake)
             .OrderBy(a => a.Date)
-            .Select(a => CreateAppointmentHandler.Map(
-                a,
-                a.Client.FirstName + " " + a.Client.LastName,
-                a.Artist != null ? a.Artist.FirstName + " " + a.Artist.LastName : null,
-                a.Client.UserId,
-                false))
             .ToListAsync(ct);
 
         Dictionary<Guid, ReadinessFacts> readiness = await AppointmentReadinessReader.LoadAsync(db, q, ct);
 
-        return appointments
-            .Select(a => a with
+        return rows
+            .Select(a => CreateAppointmentHandler.Map(
+                a,
+                $"{a.Client.FirstName} {a.Client.LastName}",
+                a.Artist is null ? null : $"{a.Artist.FirstName} {a.Artist.LastName}",
+                a.Client.UserId)
+                .WithPhotos(a.Attachments, r2) with
             {
                 // Medical information stays off list reads (A03: health details never in list
                 // previews). The staff appointment page, GET /appointments/{id}, still carries it.

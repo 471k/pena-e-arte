@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -11,7 +12,7 @@ namespace Pena_e_Arte.Application.Feedback.Queries;
 
 public record GetMyFeedbackReportsQuery(string? Type = null) : IRequest<List<MyFeedbackReportResponse>>;
 
-public class GetMyFeedbackReportsHandler(IAppDbContext db, ICurrentUser user, ICurrentTenant tenant)
+public class GetMyFeedbackReportsHandler(IAppDbContext db, ICurrentUser user, ICurrentTenant tenant, IR2Service r2)
     : IRequestHandler<GetMyFeedbackReportsQuery, List<MyFeedbackReportResponse>>
 {
     // The submitter's projection: no AdminNote (the admin's internal note). An Expression so EF
@@ -38,6 +39,8 @@ public class GetMyFeedbackReportsHandler(IAppDbContext db, ICurrentUser user, IC
         if (!string.IsNullOrEmpty(query.Type) && Enum.TryParse(query.Type, ignoreCase: true, out FeedbackType type))
             q = q.Where(r => r.Type == type);
 
-        return await q.Select(ToSubmitterResponse).ToListAsync(ct);
+        return (await q.Select(ToSubmitterResponse).ToListAsync(ct))
+            .Select(r => r with { AttachmentUrls = r2.GetReadUrls(r.AttachmentUrls ?? []) })
+            .ToList();
     }
 }

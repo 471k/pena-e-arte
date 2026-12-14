@@ -10,6 +10,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -114,7 +115,7 @@ public class ClientAppointmentReadinessIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext db = new(options, tenant);
         UseClient(s);
 
-        await new GetMyAppointmentsHandler(db, _user).Handle(new GetMyAppointmentsQuery(), default);
+        await new GetMyAppointmentsHandler(db, _user, FakeStorage.Create()).Handle(new GetMyAppointmentsQuery(), default);
 
         return counter.Count;
     }
@@ -123,14 +124,14 @@ public class ClientAppointmentReadinessIntegrationTests(DatabaseFixture fixture)
     {
         await using AppDbContext db = fixture.CreateDbContext(s.StudioId);
         UseClient(s);
-        return await new GetMyAppointmentHandler(db, _user, Substitute.For<IIdentityService>(), Substitute.For<INotificationPreferenceService>()).Handle(new GetMyAppointmentQuery(id), default);
+        return await new GetMyAppointmentHandler(db, _user, Substitute.For<IIdentityService>(), Substitute.For<INotificationPreferenceService>(), FakeStorage.Create()).Handle(new GetMyAppointmentQuery(id), default);
     }
 
     private async Task<List<AppointmentResponse>> Mine(Seeded s)
     {
         await using AppDbContext db = fixture.CreateDbContext(s.StudioId);
         UseClient(s);
-        return await new GetMyAppointmentsHandler(db, _user).Handle(new GetMyAppointmentsQuery(), default);
+        return await new GetMyAppointmentsHandler(db, _user, FakeStorage.Create()).Handle(new GetMyAppointmentsQuery(), default);
     }
 
     private void UseClient(Seeded s)

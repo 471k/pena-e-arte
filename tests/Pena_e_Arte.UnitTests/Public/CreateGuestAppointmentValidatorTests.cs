@@ -4,6 +4,7 @@ using Pena_e_Arte.Application.Public.Commands;
 using Pena_e_Arte.Application.Public.Validators;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 using FluentAssertions;
 
@@ -11,14 +12,14 @@ namespace Pena_e_Arte.UnitTests.Public;
 
 public class CreateGuestAppointmentValidatorTests
 {
-    private const string ValidImageUrl = "https://cdn.example.com/appointments/guest-pending/ref.png";
+    private static readonly string ValidImageUrl =
+        FakeStorage.PrivateRef("appointments/guest-pending/11111111-1111-1111-1111-111111111111/reference/ref.png");
 
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
     private readonly CreateGuestAppointmentValidator _sut;
 
     public CreateGuestAppointmentValidatorTests()
     {
-        _r2.IsR2Url(ValidImageUrl).Returns(true);
         _sut = new CreateGuestAppointmentValidator(_r2);
     }
 
@@ -171,8 +172,6 @@ public class CreateGuestAppointmentValidatorTests
     [Fact]
     public void Validate_ImageUrlNotFromR2_FailsOnImages()
     {
-        _r2.IsR2Url("https://external.attacker.com/evil.png").Returns(false);
-
         _sut.ShouldFailOn(
             ValidCommand() with
             {

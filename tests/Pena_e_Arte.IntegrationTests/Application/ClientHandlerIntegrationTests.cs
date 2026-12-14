@@ -10,6 +10,7 @@ using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -349,7 +350,7 @@ public class ClientHandlerIntegrationTests(DatabaseFixture fixture)
         await RunAddTattooRecordHandler(tenantB, clientB, new(artistB, null, "B1", "back", [], DateTime.UtcNow.AddDays(-1)));
 
         await using AppDbContext db = fixture.CreateDbContext(tenantA);
-        GetTattooRecordsHandler handler = new(db);
+        GetTattooRecordsHandler handler = new(db, FakeStorage.Create());
         List<TattooRecordResponse> result = await handler.Handle(new GetTattooRecordsQuery(clientA), default);
 
         result.Should().HaveCount(2);
@@ -367,7 +368,7 @@ public class ClientHandlerIntegrationTests(DatabaseFixture fixture)
         TattooRecordResponse added = await RunAddTattooRecordHandler(tenantId, clientId, addReq);
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        GetTattooRecordHandler handler = new(db);
+        GetTattooRecordHandler handler = new(db, FakeStorage.Create());
         TattooRecordResponse result = await handler.Handle(new GetTattooRecordQuery(clientId, added.Id), default);
 
         result.Id.Should().Be(added.Id);
@@ -385,7 +386,7 @@ public class ClientHandlerIntegrationTests(DatabaseFixture fixture)
             new(artistId, null, "Old desc", "left_arm", [], DateTime.UtcNow.AddDays(-10)));
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        UpdateTattooRecordHandler handler = new(db);
+        UpdateTattooRecordHandler handler = new(db, FakeStorage.Create());
         UpdateTattooRecordRequest updateReq = new("New desc", "right_leg", [], DateTime.UtcNow.AddDays(-3));
         TattooRecordResponse updated = await handler.Handle(
             new UpdateTattooRecordCommand(clientId, added.Id, updateReq), default);
@@ -483,7 +484,7 @@ public class ClientHandlerIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
         CurrentTenantService tenant = new();
         tenant.SetTenant(tenantId);
-        AddTattooRecordHandler handler = new(db, tenant);
+        AddTattooRecordHandler handler = new(db, tenant, FakeStorage.Create());
         return await handler.Handle(new AddTattooRecordCommand(clientId, req), default);
     }
 }

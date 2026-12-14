@@ -29,6 +29,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
@@ -276,6 +277,7 @@ public class SupportImpersonationEndpointTests(DatabaseFixture fixture)
                     services.AddScoped<ICurrentTenant, CurrentTenantService>();
                     services.AddScoped<ICurrentUser, CurrentUserService>();
                     services.AddSingleton(subscriptions);
+                    services.AddSingleton(FakeStorage.Create());
                     services.AddSingleton(planLimits);
                     services.AddSingleton(identity);
 

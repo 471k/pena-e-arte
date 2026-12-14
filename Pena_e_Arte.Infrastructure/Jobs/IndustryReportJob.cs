@@ -108,8 +108,8 @@ public class IndustryReportJob(AppDbContext db, IR2Service r2, ILogger<IndustryR
         string key = $"{ReportPrefix}{now.Year}-{now.Month:D2}.json";
         await r2.UploadAsync(key, json, "application/json", ct);
         logger.LogInformation(
-            "IndustryReportJob wrote {Key} ({Bytes} bytes) from a cohort of {CohortSize} active studios; metrics suppressed: {Suppressed}",
-            key, json.Length, totalActive, totalActive < MinCohortSize);
+            "IndustryReportJob wrote {Year}-{Month} ({Bytes} bytes) from a cohort of {CohortSize} active studios; metrics suppressed: {Suppressed}",
+            now.Year, now.Month, json.Length, totalActive, totalActive < MinCohortSize);
     }
 
     internal static IndustryReportDocument BuildDocument(IndustryAggregates data, DateTime generatedAt)

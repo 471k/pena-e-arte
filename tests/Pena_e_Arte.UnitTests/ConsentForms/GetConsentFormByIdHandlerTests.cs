@@ -5,6 +5,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.ConsentForms;
@@ -33,7 +34,7 @@ public class GetConsentFormByIdHandlerTests
     private readonly Guid _studioId = Guid.NewGuid();
 
     private GetConsentFormByIdHandler CreateSut(FakeCurrentUser? user = null) =>
-        new(_db, user ?? FakeCurrentUser.Artist(), _logger);
+        new(_db, user ?? FakeCurrentUser.Artist(), FakeStorage.Create(), _logger);
 
     private async Task<Guid> SeedClient(Guid? userId = null)
     {

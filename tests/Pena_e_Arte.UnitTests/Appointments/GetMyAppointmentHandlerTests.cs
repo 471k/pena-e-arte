@@ -7,6 +7,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Appointments;
@@ -43,10 +44,10 @@ public class GetMyAppointmentHandlerTests
     }
 
     private Task<ClientAppointmentDetailResponse> Get(Guid id) =>
-        new GetMyAppointmentHandler(_db, _currentUser, _identity, _prefs).Handle(new GetMyAppointmentQuery(id), default);
+        new GetMyAppointmentHandler(_db, _currentUser, _identity, _prefs, FakeStorage.Create()).Handle(new GetMyAppointmentQuery(id), default);
 
     private Task<List<AppointmentResponse>> Mine() =>
-        new GetMyAppointmentsHandler(_db, _currentUser).Handle(new GetMyAppointmentsQuery(), default);
+        new GetMyAppointmentsHandler(_db, _currentUser, FakeStorage.Create()).Handle(new GetMyAppointmentsQuery(), default);
 
     [Fact]
     public async Task OwnAppointment_ReturnsIt_WithSelfService()

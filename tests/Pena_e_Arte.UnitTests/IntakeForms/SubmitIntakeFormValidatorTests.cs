@@ -4,20 +4,23 @@ using Pena_e_Arte.Application.IntakeForms.Commands;
 using Pena_e_Arte.Application.IntakeForms.Validators;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.UnitTests.IntakeForms;
 
 public class SubmitIntakeFormValidatorTests
 {
-    private const string ValidUrl = "https://cdn.example.com/intake.pdf";
+    private static readonly Guid StudioId = Guid.NewGuid();
+    private static readonly string ValidUrl = FakeStorage.PrivateRef($"{StudioId}/intake/1.pdf");
 
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
+    private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
     private readonly SubmitIntakeFormValidator _validator;
 
     public SubmitIntakeFormValidatorTests()
     {
-        _r2.IsR2Url(ValidUrl).Returns(true);
-        _validator = new SubmitIntakeFormValidator(_r2);
+        _tenant.StudioId.Returns(StudioId);
+        _validator = new SubmitIntakeFormValidator(_r2, _tenant);
     }
 
     private static SubmitIntakeFormCommand ValidCommand() =>
@@ -71,8 +74,6 @@ public class SubmitIntakeFormValidatorTests
     public void Validate_FileUrlNotFromR2_HasError()
     {
         const string externalUrl = "https://external.attacker.com/evil.pdf";
-        _r2.IsR2Url(externalUrl).Returns(false);
-
         SubmitIntakeFormCommand cmd = new(new SubmitIntakeFormRequest(
             Guid.NewGuid(), null, "{}", externalUrl, true));
         _validator.TestValidate(cmd).ShouldHaveValidationErrorFor(x => x.Request.FileUrl);

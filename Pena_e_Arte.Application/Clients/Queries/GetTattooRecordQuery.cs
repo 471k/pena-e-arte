@@ -5,12 +5,13 @@ using Pena_e_Arte.Application.Clients.Commands;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Clients.Queries;
 
 public record GetTattooRecordQuery(Guid ClientId, Guid Id) : IRequest<TattooRecordResponse>;
 
-public class GetTattooRecordHandler(IAppDbContext db)
+public class GetTattooRecordHandler(IAppDbContext db, IR2Service r2)
     : IRequestHandler<GetTattooRecordQuery, TattooRecordResponse>
 {
     public async Task<TattooRecordResponse> Handle(GetTattooRecordQuery query, CancellationToken ct)
@@ -21,6 +22,6 @@ public class GetTattooRecordHandler(IAppDbContext db)
         if (record is null)
             throw new NotFoundException(nameof(TattooRecord), query.Id);
 
-        return AddTattooRecordHandler.Map(record);
+        return AddTattooRecordHandler.Map(record, r2);
     }
 }

@@ -18,8 +18,8 @@ public record FileStudioConductReportCommand(
     string Reason,
     IReadOnlyList<string>? AttachmentUrls) : IRequest, IFileConductReportCommand;
 
-public class FileStudioConductReportValidator(IR2Service r2)
-    : FileConductReportValidatorBase<FileStudioConductReportCommand>(r2);
+public class FileStudioConductReportValidator(IR2Service r2, ICurrentTenant tenant)
+    : FileConductReportValidatorBase<FileStudioConductReportCommand>(r2, tenant);
 
 public class FileStudioConductReportHandler(
     IAppDbContext db, INotificationService notifications, ILogger<FileStudioConductReportHandler> logger)

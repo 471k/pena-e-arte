@@ -10,6 +10,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Services.BookingDrafts;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Public;
@@ -33,7 +34,7 @@ public class CreateGuestAppointmentHandlerTests
 
     private CreateGuestAppointmentHandler CreateSut() => new(
         _db, _tenant, _identity, _slotLocker, _jobs, _realtime, _sender, _planLimits,
-        _emailRenderer, _notifications, _appSettings, _resumeTokens, _time, _logger, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
+        _emailRenderer, _notifications, _appSettings, _resumeTokens, _time, _logger, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>(), FakeStorage.Create());
 
     public CreateGuestAppointmentHandlerTests()
     {
@@ -111,6 +112,32 @@ public class CreateGuestAppointmentHandlerTests
         "Jamie", "Guest", email, "+351912345678", MarketingOptIn: true,
         Booking: new CreateAppointmentRequest(
             _lastSeededArtistId, Guid.Empty, NextMondayAt(10), 60, null, "A small rose"));
+
+    // RUN10: reading a booking signs its photos, so a booking may only name photos uploaded for this studio's bookings.
+    [Theory]
+    [InlineData("appointments/guest-pending/{0}/area/1.jpg")]
+    [InlineData("{0}/clients/c/photos/1.jpg")]
+    [InlineData("consent/{0}/1.pdf")]
+    public async Task Handle_APhotoThatIsNotThisStudiosGuestUpload_IsRefused_BeforeAnythingIsWritten(string keyFormat)
+    {
+        Studio studio = SeedStudioWithAvailableArtist();
+        // The first form is right but for another studio; the other two name this studio's own private files.
+        Guid keyStudio = keyFormat.StartsWith("appointments", StringComparison.Ordinal) ? Guid.NewGuid() : studio.Id;
+        CreateGuestAppointmentRequest request = ValidRequest(studio, "new@example.com");
+        request = request with
+        {
+            Booking = request.Booking with
+            {
+                Images = [new AppointmentImageRequest(FakeStorage.PrivateRef(string.Format(keyFormat, keyStudio)), "Reference")],
+            },
+        };
+
+        Func<Task> act = () => CreateSut().Handle(new CreateGuestAppointmentCommand(studio.Slug, request), default);
+
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>()).WithMessage("One of the photos was not uploaded*");
+        _db.Appointments.Should().BeEmpty();
+        _db.Clients.Should().BeEmpty();
+    }
 
     [Fact]
     public async Task Handle_WithAWaitlistClaimToken_SendsTheCompletionForTheNewGuestClient()

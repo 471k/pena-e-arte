@@ -7,6 +7,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 
@@ -80,7 +81,7 @@ public sealed class BookingDraftClaimedAtMigrationTests : IAsyncLifetime
         DateTime? claimedAt = await read.BookingDrafts.Where(d => d.UserId == ownerId).Select(d => d.ClaimedAt).SingleAsync();
         claimedAt.Should().Be(created);
 
-        BookingDraftResponse? mine = await new GetMyBookingDraftHandler(read, new Caller(ownerId), TimeProvider.System)
+        BookingDraftResponse? mine = await new GetMyBookingDraftHandler(read, new Caller(ownerId), FakeStorage.Create(), TimeProvider.System)
             .Handle(new GetMyBookingDraftQuery(), default);
         mine.Should().NotBeNull("a draft shipped before C05 must not vanish from its owner's screen");
         mine!.Payload.Should().Contain("saved under #460");

@@ -35,6 +35,7 @@ import { formatStudioDateTime, waitingMessage, type DesignViewer } from "../desi
 import { DesignStatusBadge } from "./DesignStatusBadge";
 import { ShareDesignButton } from "./ShareDesignButton";
 import { AskForVersionBack, BringVersionBack } from "./VersionBackActions";
+import { StoredFileLink } from "@/shared/components/StoredFileLink";
 
 // E04c (A05): every review decision names the revision it acts on (version number and upload time in
 // the studio's timezone). The latest version leads; earlier ones and their feedback history sit behind
@@ -115,9 +116,10 @@ interface RevisionCardProps {
   canReview:     boolean;
   canDelete:     boolean;
   zone:          StudioZone;
+  onLinkExpired: () => void;
 }
 
-function RevisionCard({ revision, latestVersion, latestApproved, canReview, canDelete, zone }: RevisionCardProps) {
+function RevisionCard({ revision, latestVersion, latestApproved, canReview, canDelete, zone, onLinkExpired }: RevisionCardProps) {
   const [mode, setMode]           = useState<"idle" | "changes">("idle");
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [review,  { isLoading }]  = useReviewRevisionMutation();
@@ -202,10 +204,9 @@ function RevisionCard({ revision, latestVersion, latestApproved, canReview, canD
         </div>
 
         {/* Image */}
-        <a
+        <StoredFileLink
           href={revision.fileUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          onExpired={onLinkExpired}
           className="block overflow-hidden rounded-md border border-input bg-muted"
         >
           <img
@@ -221,7 +222,7 @@ function RevisionCard({ revision, latestVersion, latestApproved, canReview, canD
             <ImageOff className="h-6 w-6" />
             <span className="text-xs">Preview unavailable</span>
           </div>
-        </a>
+        </StoredFileLink>
 
         {/* Upload notes */}
         {revision.notes && (
@@ -370,7 +371,7 @@ export function DesignDetailPage() {
     canonical: `/designs/${designId ?? ""}`,
   });
 
-  const { data: revisions, isLoading, isError, error } =
+  const { data: revisions, isLoading, isError, error, refetch } =
     useGetRevisionsQuery(designId ?? "", { skip: !designId });
   // 404: the design doesn't exist, or it isn't one this person may open (only its client, its artist and
   // the studio's owners can). The server deliberately answers the same for both.
@@ -483,6 +484,7 @@ export function DesignDetailPage() {
               canReview={canReview}
               canDelete={canUpload}
               zone={zone}
+              onLinkExpired={() => void refetch()}
             />
             {earlier.length > 0 && (
               <EarlierVersions count={earlier.length}>
@@ -495,6 +497,7 @@ export function DesignDetailPage() {
                     canReview={canReview}
                     canDelete={canUpload}
                     zone={zone}
+                    onLinkExpired={() => void refetch()}
                   />
                 ))}
               </EarlierVersions>

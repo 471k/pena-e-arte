@@ -12,6 +12,7 @@ using Pena_e_Arte.Domain.Models;
 using Pena_e_Arte.Domain.ValueObjects;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -28,7 +29,7 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
         (Client client, _) = await SeedOptedInClientAsync(db, tenantId, userId);
 
-        PortableProfileService service = new(db);
+        PortableProfileService service = new(db, FakeStorage.Create());
         GetPortableProfileHandler handler = new(service);
 
         PortableClientProfile? result = await handler.Handle(
@@ -49,7 +50,7 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
         await SeedOptedOutClientAsync(db, tenantId, userId);
 
-        PortableProfileService service = new(db);
+        PortableProfileService service = new(db, FakeStorage.Create());
         GetPortableProfileHandler handler = new(service);
 
         PortableClientProfile? result = await handler.Handle(
@@ -89,7 +90,7 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
         db.TattooRecords.Add(record);
         await db.SaveChangesAsync();
 
-        PortableProfileService service = new(db);
+        PortableProfileService service = new(db, FakeStorage.Create());
         GetPortableProfileHandler handler = new(service);
 
         PortableClientProfile? result = await handler.Handle(
@@ -114,7 +115,7 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
 
         // Artist queries from a different tenant's context — IgnoreQueryFilters bypasses tenant filter
         await using AppDbContext artistDb = fixture.CreateDbContext(artistTenantId);
-        PortableProfileService service = new(artistDb);
+        PortableProfileService service = new(artistDb, FakeStorage.Create());
         GetPortableProfileHandler handler = new(service);
 
         PortableClientProfile? result = await handler.Handle(

@@ -171,6 +171,8 @@ services:
       CloudflareR2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
       CloudflareR2__BucketName: ${R2_BUCKET_NAME:-}
       CloudflareR2__PublicUrl: ${R2_PUBLIC_URL:-}
+      CloudflareR2__PrivateBucketName: ${R2_PRIVATE_BUCKET_NAME:-}
+      CloudflareR2__StillPublicFolders: ${R2_STILL_PUBLIC_FOLDERS:-}
       CloudflareR2__BackupBucketName: ${R2_BACKUP_BUCKET_NAME:-}
       CloudflareR2__BackupAccessKeyId: ${R2_BACKUP_ACCESS_KEY_ID:-}
       CloudflareR2__BackupSecretAccessKey: ${R2_BACKUP_SECRET_ACCESS_KEY:-}

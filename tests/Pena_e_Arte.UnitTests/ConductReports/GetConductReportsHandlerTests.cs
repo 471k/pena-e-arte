@@ -3,6 +3,7 @@ using Pena_e_Arte.Application.ConductReports.Queries;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.ConductReports;
@@ -11,7 +12,7 @@ public class GetConductReportsHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private GetConductReportsHandler CreateSut() => new(_db);
+    private GetConductReportsHandler CreateSut() => new(_db, FakeStorage.Create());
 
     private void SeedStudio(Guid studioId) =>
         _db.Studios.Add(new Studio { Id = studioId, Name = "Ink Studio", Slug = $"studio-{studioId}", City = "Lisbon", IsActive = true, OwnerEmail = "o@test.com" });

@@ -8,6 +8,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.ConsentForms;
@@ -18,7 +19,7 @@ public class SignConsentFormHandlerTests
     private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IConsentFormPdfService _pdf = Substitute.For<IConsentFormPdfService>();
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
     private readonly ISender _sender = Substitute.For<ISender>();
     private readonly CapturingLogger<SignConsentFormHandler> _logger = new();
     private readonly Guid _studioId = Guid.NewGuid();
@@ -28,7 +29,6 @@ public class SignConsentFormHandlerTests
         _tenant.StudioId.Returns(_studioId);
         _currentUser.Role.Returns("artist");
         _pdf.Generate(Arg.Any<ConsentFormPdfData>()).Returns([0x25, 0x50, 0x44, 0x46]); // "%PDF"
-        _r2.GetPublicUrl(Arg.Any<string>()).Returns("https://r2.example.com/consent/test.pdf");
     }
 
     private SignConsentFormHandler CreateSut() =>
@@ -79,7 +79,10 @@ public class SignConsentFormHandlerTests
             Arg.Any<byte[]>(),
             "application/pdf",
             Arg.Any<CancellationToken>());
-        result.FileUrl.Should().Be("https://r2.example.com/consent/test.pdf");
+        // The row keeps the reference; the person gets a link that opens.
+        string key = $"consent/{_studioId}/{result.Id}.pdf";
+        _db.ConsentForms.Single().FileUrl.Should().Be(FakeStorage.PrivateRef(key));
+        result.FileUrl.Should().StartWith(FakeStorage.SignedLink(StorageBucket.Private, key));
     }
 
     [Fact]

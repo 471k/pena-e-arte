@@ -123,9 +123,11 @@ export function useCategorizedImageUpload({ maxImages, upload }: UseCategorizedI
   }
 
   /** Shows photos that are already uploaded, e.g. a restored booking draft's (S04). Replaces what is there. */
-  function seed(urls: string[]) {
+  function seed(saved: { url: string; displayUrl: string }[]) {
     filesRef.current.clear();
-    setImages(urls.slice(0, maxImages).map((url) => ({ id: generateUuid(), previewUrl: url, status: "done" as const, publicUrl: url })));
+    setImages(saved.slice(0, maxImages).map(({ url, displayUrl }) => ({
+      id: generateUuid(), previewUrl: displayUrl, status: "done" as const, publicUrl: url,
+    })));
     setError(null);
   }
 

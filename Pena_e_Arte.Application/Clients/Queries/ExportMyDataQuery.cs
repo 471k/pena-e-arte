@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -62,17 +63,14 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
             List<ClientDataExportConsentForm> clientForms = [];
             foreach (ConsentForm form in forms.Where(f => f.ClientId == client.Id))
             {
-                string? signedUrl = form.FileUrl is not null && r2.IsR2Url(form.FileUrl)
-                    ? await r2.GeneratePresignedReadUrlAsync(form.FileUrl, ct)
-                    : form.FileUrl;
                 clientForms.Add(new ClientDataExportConsentForm(
-                    form.Id, form.AppointmentId, form.SignedAt, signedUrl));
+                    form.Id, form.AppointmentId, form.SignedAt, r2.GetReadUrlOrNull(form.FileUrl)));
             }
 
             List<ClientDataExportTattooRecord> clientTattoos = tattoos
                 .Where(t => t.ClientId == client.Id)
                 .Select(t => new ClientDataExportTattooRecord(
-                    t.Id, t.Description, t.BodyLocation, t.CompletedAt, t.PhotoUrls))
+                    t.Id, t.Description, t.BodyLocation, t.CompletedAt, r2.GetReadUrls(t.PhotoUrls)))
                 .ToList();
 
             sections.Add(new ClientDataExportStudioSection(

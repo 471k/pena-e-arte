@@ -496,14 +496,8 @@ public class CreateAppointmentHandler(
 
     internal static AppointmentResponse Map(
         Appointment a, string? clientName = null, string? artistName = null, Guid? clientUserId = null,
-        bool promoCodeApplied = false)
-    {
-        List<AppointmentAttachmentResponse> attachments = a.Attachments
-            .OrderBy(x => x.UploadedAt)
-            .Select(x => new AppointmentAttachmentResponse(x.ImageUrl, x.Category.ToString()))
-            .ToList();
-
-        return new(
+        bool promoCodeApplied = false) =>
+        new(
             a.Id, a.StudioId, a.ArtistId, a.ClientId,
             a.Date, a.EndDate, a.DurationMinutes,
             a.Status.ToString(), a.DepositStatus.ToString(),
@@ -511,11 +505,10 @@ public class CreateAppointmentHandler(
             a.CancellationReason?.ToString(),
             a.AftercareSentAt,
             clientName,
-            // Deprecated flat mirror of the Reference-category subset — see AppointmentResponse.
-            // Empty (not necessarily accurate) unless the caller eager-loaded
-            // .Include(a => a.Attachments) — see GetAppointmentQuery.
-            a.Attachments.Where(x => x.Category == AppointmentAttachmentCategory.Reference)
-                .OrderBy(x => x.UploadedAt).Select(x => x.ImageUrl).ToList(),
+            // No photos from here (RUN10): a stored reference is not something a browser can open, and this response
+            // also goes to the studio's live-update group. The four reads that show photos add signed links with
+            // AppointmentPhotos.WithPhotos.
+            ImageUrls: null,
             artistName,
             clientUserId,
             a.Intake?.TattooDescription,
@@ -524,9 +517,8 @@ public class CreateAppointmentHandler(
             a.Intake?.DesiredPlacement.Locations,
             a.Intake?.ReferralSource?.ToString(),
             a.Intake?.ReferralSourceOther,
-            attachments,
+            Attachments: null,
             promoCodeApplied,
             a.ServiceId,
             a.Service?.Name);
-    }
 }

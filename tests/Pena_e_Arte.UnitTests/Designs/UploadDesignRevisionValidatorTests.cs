@@ -5,21 +5,24 @@ using Pena_e_Arte.Application.Designs.Commands;
 using Pena_e_Arte.Application.Designs.Validators;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Designs;
 
 public class UploadDesignRevisionValidatorTests
 {
-    private const string ValidUrl = "https://cdn.example.com/v1.png";
+    private static readonly Guid StudioId = Guid.NewGuid();
+    private static readonly string ValidUrl = FakeStorage.PrivateRef($"{StudioId}/designs/d/1.png");
 
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
+    private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
     private readonly UploadDesignRevisionValidator _sut;
 
     public UploadDesignRevisionValidatorTests()
     {
-        _r2.IsR2Url(ValidUrl).Returns(true);
-        _sut = new UploadDesignRevisionValidator(_r2);
+        _tenant.StudioId.Returns(StudioId);
+        _sut = new UploadDesignRevisionValidator(_r2, _tenant);
     }
 
     [Fact]
@@ -56,8 +59,6 @@ public class UploadDesignRevisionValidatorTests
     [Fact]
     public void Validate_FileUrlNotFromR2_FailsOnFileUrl()
     {
-        _r2.IsR2Url("https://external.attacker.com/evil.png").Returns(false);
-
         _sut.ShouldFailOn(
             new UploadDesignRevisionCommand(new UploadDesignRevisionRequest(
                 Guid.NewGuid(), "https://external.attacker.com/evil.png", null)),

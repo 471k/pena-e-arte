@@ -165,4 +165,27 @@ public class R2ExportServiceTests
 
         result.Should().Be(new R2ExportResult(0, 0, 0));
     }
+
+    [Fact]
+    public async Task RunAsync_BacksUpThePrivateBucket_UnderItsOwnFolder()
+    {
+        _sourceS3.ListObjectsV2Async(Arg.Is<ListObjectsV2Request>(r => r.BucketName == SourceBucket), Arg.Any<CancellationToken>())
+            .Returns(new ListObjectsV2Response { S3Objects = [], IsTruncated = false });
+        _sourceS3.ListObjectsV2Async(Arg.Is<ListObjectsV2Request>(r => r.BucketName == "prod-private"), Arg.Any<CancellationToken>())
+            .Returns(new ListObjectsV2Response { S3Objects = [new S3Object { Key = "consent/s1/f.pdf", ETag = "\"e\"" }], IsTruncated = false });
+        _backupS3.GetObjectMetadataAsync(Arg.Any<GetObjectMetadataRequest>(), Arg.Any<CancellationToken>())
+            .Returns<GetObjectMetadataResponse>(_ => throw NotFound());
+        _sourceS3.GetObjectAsync(Arg.Any<GetObjectRequest>(), Arg.Any<CancellationToken>()).Returns(FakeGetObjectResponse());
+        R2ExportService sut = new(_sourceS3, _backupS3,
+            Options.Create(new R2Options { BucketName = SourceBucket, PrivateBucketName = "prod-private", BackupBucketName = BackupBucket }),
+            NullLogger<R2ExportService>.Instance);
+
+        R2ExportResult result = await sut.RunAsync(default);
+
+        result.Should().Be(new R2ExportResult(1, 0, 0));
+        await _sourceS3.Received(1).GetObjectAsync(
+            Arg.Is<GetObjectRequest>(r => r.BucketName == "prod-private" && r.Key == "consent/s1/f.pdf"), Arg.Any<CancellationToken>());
+        await _backupS3.Received(1).PutObjectAsync(
+            Arg.Is<PutObjectRequest>(r => r.BucketName == BackupBucket && r.Key == "private/consent/s1/f.pdf"), Arg.Any<CancellationToken>());
+    }
 }

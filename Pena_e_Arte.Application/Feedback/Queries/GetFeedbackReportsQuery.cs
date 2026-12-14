@@ -1,10 +1,12 @@
 using System.Linq.Expressions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Feedback.Queries;
 
@@ -13,7 +15,7 @@ public record GetFeedbackReportsQuery(
     string? Type = null,
     string? Status = null) : IRequest<List<FeedbackReportResponse>>;
 
-public class GetFeedbackReportsHandler(IAppDbContext db)
+public class GetFeedbackReportsHandler(IAppDbContext db, IR2Service r2)
     : IRequestHandler<GetFeedbackReportsQuery, List<FeedbackReportResponse>>
 {
     // The admin inbox projection (includes AdminNote). An Expression (not a compiled Func) so EF
@@ -43,6 +45,8 @@ public class GetFeedbackReportsHandler(IAppDbContext db)
         if (!string.IsNullOrEmpty(query.Status) && Enum.TryParse(query.Status, ignoreCase: true, out FeedbackStatus status))
             q = q.Where(r => r.Status == status);
 
-        return await q.Select(ToResponse).ToListAsync(ct);
+        return (await q.Select(ToResponse).ToListAsync(ct))
+            .Select(r => r with { AttachmentUrls = r2.GetReadUrls(r.AttachmentUrls ?? []) })
+            .ToList();
     }
 }
