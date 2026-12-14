@@ -557,10 +557,10 @@ public class LaunchOfferStepUpTests
         _bed.Db.ChangeTracker.Clear();
 
         Row().BilledUnitAmount.Should().Be(2_000m);
-        // Matched by type, not by order: the activation's row takes the wall clock (RecordActivationAsync passes no time),
-        // which in this test is earlier than the churn's test-clock date. In production both are the same clock.
+        // RUN11: both rows carry the sync's clock, so the ledger reads in the order things happened.
         List<SubscriptionRevenueEvent> ledger = Ledger();
-        ledger.Should().HaveCount(2);
+        ledger.Select(e => e.Type).Should().Equal(RevenueEventType.Churn, RevenueEventType.Reactivation);
+        ledger[1].OccurredAt.Should().Be(LaterRenewal.AddDays(1));
         ledger.Single(e => e.Type == RevenueEventType.Churn).Should().BeEquivalentTo(
             new { Currency = "all", MrrBefore = 400m, MrrAfter = 0m });
         ledger.Single(e => e.Type == RevenueEventType.Reactivation).Should().BeEquivalentTo(
