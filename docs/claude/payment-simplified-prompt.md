@@ -1174,8 +1174,7 @@ VITE_CONTACT_EMAIL=your_contact_email_here
   "Stripe": {
     "PublishableKey":        "pk_test_...",
     "SecretKey":             "sk_test_...",
-    "WebhookSecretBilling":  "whsec_...",
-    "WebhookSecretConnect":  "whsec_..."
+    "WebhookSecretBilling":  "whsec_..."
   }
 }
 ```

@@ -138,8 +138,8 @@ public static class InfrastructureServiceExtensions
 
         // W9 (9 Dec 2026): no Stripe API client is registered and no Stripe API key is read. Stripe billing (Flow B)
         // is removed; the Flow-A payment-intent and refund services went earlier with the Stripe aggregator payment
-        // service. The Stripe.net package is still referenced for one thing only: the signature check of the old
-        // Connect webhook (BillingEndpoints.HandleConnectWebhook), which is listed for removal as a follow-up.
+        // service. RUN11 (14 Dec 2026) removed the last user of the Stripe.net package, the old Connect webhook's
+        // signature check; the package reference itself is a removal candidate.
 
         TwilioClient.Init(
             configuration["Twilio:AccountSid"]!,

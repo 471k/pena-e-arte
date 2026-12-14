@@ -171,7 +171,7 @@ None of this is created by any Claude Code session — see
 3. Cloudflare R2: a second bucket `pena-e-arte-staging` + scoped token →
    `STAGING_R2_*` GitHub secrets.
 4. Stripe: nothing to set up any more (W9, 9 Dec 2026). `/api/v1/webhooks/stripe/billing` was removed
-   with Stripe billing; `/connect` is orphaned Flow-A-Connect-era code that nothing can trigger. The
+   with Stripe billing, and `/connect` with RUN11 (14 Dec 2026). The
    `STAGING_STRIPE_*` GitHub secrets left `cd.yml` with W9-SEC (9 Dec 2026); Phi deletes them.
 5. Google/Apple OAuth: add `https://staging.tattooos.co` as an additional authorized origin/
    redirect URI on the **existing** OAuth clients (no new clients).
