@@ -379,7 +379,7 @@ public class TenantMiddlewareTests
     public async Task InvokeAsync_WebhookPath_BypassesEnforcement()
     {
         SetupSnapshot(SubscriptionStatus.Cancelled, DateTime.UtcNow.AddDays(-21), DateTime.UtcNow.AddDays(-14));
-        DefaultHttpContext context = ContextWithTenant(_studioId, "/api/v1/webhooks/stripe/billing", "POST");
+        DefaultHttpContext context = ContextWithTenant(_studioId, "/api/v1/webhooks/pok/subscriptions", "POST");
 
         Func<Task> act = () => CreateSut(_ => Task.CompletedTask)
             .InvokeAsync(context, _tenant, _subscriptions, _db);

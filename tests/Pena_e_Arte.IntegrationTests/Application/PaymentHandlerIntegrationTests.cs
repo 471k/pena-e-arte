@@ -152,68 +152,6 @@ public class PaymentHandlerIntegrationTests
         await act.Should().ThrowAsync<BusinessRuleViolationException>();
     }
 
-    // ── ConfirmPayment / MarkPaymentFailed (webhook handlers) ────────────────────
-
-    [Fact]
-    public async Task ConfirmPayment_ExistingIntent_UpdatesStatusToPaid()
-    {
-        Guid tenantId = Guid.NewGuid();
-        string intentId = $"pi_{Guid.NewGuid():N}";
-        Guid paymentId = await SeedPendingPayment(tenantId, intentId);
-
-        await using AppDbContext db = _fixture.CreateDbContext(Guid.Empty);
-        ConfirmPaymentHandler handler = new(db);
-        await handler.Handle(new ConfirmPaymentCommand(intentId), default);
-
-        await using AppDbContext verify = _fixture.CreateDbContext(tenantId);
-        Payment? payment = await verify.Payments.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == paymentId);
-        payment!.Status.Should().Be(PaymentStatus.Paid);
-        payment.PaidAt.Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task ConfirmPayment_AlreadyPaid_IsIdempotent()
-    {
-        Guid tenantId = Guid.NewGuid();
-        string intentId = $"pi_{Guid.NewGuid():N}";
-        await SeedPendingPayment(tenantId, intentId, PaymentStatus.Paid);
-
-        await using AppDbContext db = _fixture.CreateDbContext(Guid.Empty);
-        ConfirmPaymentHandler handler = new(db);
-        Func<Task> act = () => handler.Handle(new ConfirmPaymentCommand(intentId), default);
-
-        await act.Should().NotThrowAsync();
-    }
-
-    [Fact]
-    public async Task ConfirmPayment_UnknownIntent_SilentlyIgnores()
-    {
-        await using AppDbContext db = _fixture.CreateDbContext(Guid.Empty);
-        ConfirmPaymentHandler handler = new(db);
-
-        Func<Task> act = () => handler.Handle(new ConfirmPaymentCommand("pi_unknown_000"), default);
-
-        await act.Should().NotThrowAsync();
-    }
-
-    [Fact]
-    public async Task MarkPaymentFailed_ExistingIntent_UpdatesStatusToFailed()
-    {
-        Guid tenantId = Guid.NewGuid();
-        string intentId = $"pi_{Guid.NewGuid():N}";
-        Guid paymentId = await SeedPendingPayment(tenantId, intentId);
-
-        await using AppDbContext db = _fixture.CreateDbContext(Guid.Empty);
-        MarkPaymentFailedHandler handler = new(db);
-        await handler.Handle(new MarkPaymentFailedCommand(intentId), default);
-
-        await using AppDbContext verify = _fixture.CreateDbContext(tenantId);
-        Payment? payment = await verify.Payments.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == paymentId);
-        payment!.Status.Should().Be(PaymentStatus.Failed);
-    }
-
     // ── GetPayments / GetPaymentByAppointment ─────────────────────────────────────
 
     private static ICurrentUser StaffUser()
