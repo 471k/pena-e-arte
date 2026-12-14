@@ -14,8 +14,11 @@ public class ActivateSubscriptionManuallyHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly Guid _studioId = Guid.NewGuid();
 
+    // Far from the test run's own time, so a wall-clock read anywhere in the handler shows.
+    private static readonly DateTimeOffset Now = new(2031, 3, 5, 10, 0, 0, TimeSpan.Zero);
+
     private ActivateSubscriptionManuallyHandler CreateSut() =>
-        new(_db, NullLogger<ActivateSubscriptionManuallyHandler>.Instance);
+        new(_db, new FixedTimeProvider(Now), NullLogger<ActivateSubscriptionManuallyHandler>.Instance);
 
     private async Task<Guid> SeedPlan(decimal monthlyPrice = 49m)
     {
@@ -90,7 +93,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         stored.CancelAtPeriodEnd.Should().BeFalse();
         stored.PendingPlanId.Should().BeNull();
         stored.PendingBillingInterval.Should().BeNull();
-        stored.CurrentPeriodEnd.Should().BeCloseTo(DateTime.UtcNow.AddMonths(1), TimeSpan.FromMinutes(1));
+        stored.CurrentPeriodEnd.Should().Be(Now.UtcDateTime.AddMonths(1));
     }
 
     [Fact]
@@ -167,6 +170,8 @@ public class ActivateSubscriptionManuallyHandlerTests
         ledgerEvent.MrrBefore.Should().Be(0m);
         ledgerEvent.MrrAfter.Should().Be(59m);
         ledgerEvent.Source.Should().Be(nameof(ActivateSubscriptionManuallyHandler));
+        ledgerEvent.OccurredAt.Should().Be(Now.UtcDateTime, "RUN11: the row carries the handler's clock");
+        _db.Subscriptions.Single(s => s.StudioId == _studioId).CurrentPeriodEnd.Should().Be(Now.UtcDateTime.AddMonths(1));
     }
 
     [Fact]

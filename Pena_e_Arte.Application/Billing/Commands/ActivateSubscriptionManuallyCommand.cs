@@ -30,6 +30,7 @@ public record ActivateSubscriptionManuallyCommand(
 
 public class ActivateSubscriptionManuallyHandler(
     IAppDbContext db,
+    TimeProvider clock,
     ILogger<ActivateSubscriptionManuallyHandler> logger)
     : IRequestHandler<ActivateSubscriptionManuallyCommand, SubscriptionResponse>
 {
@@ -49,6 +50,7 @@ public class ActivateSubscriptionManuallyHandler(
 
         PlanPrice? monthlyPrice = plan.Prices.FirstOrDefault(pp => pp.Interval == BillingInterval.Monthly);
 
+        DateTime now = clock.GetUtcNow().UtcDateTime;
         bool isNewSubscriptionRow = studio.Subscription is null;
         MrrAmount mrrBefore = studio.Subscription is null
             ? MrrAmount.None
@@ -63,7 +65,7 @@ public class ActivateSubscriptionManuallyHandler(
                 Plan = plan,
                 Status = SubscriptionStatus.Active,
                 BillingInterval = BillingInterval.Monthly, // cash-billed studios are always Monthly-equivalent
-                CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1),
+                CurrentPeriodEnd = now.AddMonths(1),
                 BilledUnitAmount = monthlyPrice?.Price ?? 0m,
                 BilledQuantity = 1,
                 BilledCurrency = MrrRules.PlatformCurrency,
@@ -76,7 +78,7 @@ public class ActivateSubscriptionManuallyHandler(
             studio.Subscription.Plan = plan;
             studio.Subscription.Status = SubscriptionStatus.Active;
             studio.Subscription.BillingInterval = BillingInterval.Monthly;
-            studio.Subscription.CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1);
+            studio.Subscription.CurrentPeriodEnd = now.AddMonths(1);
             studio.Subscription.TrialExpiresAt = null;
             studio.Subscription.BilledUnitAmount = monthlyPrice?.Price ?? 0m;
             studio.Subscription.BilledQuantity = 1;
@@ -92,7 +94,7 @@ public class ActivateSubscriptionManuallyHandler(
         // A Subscription row that didn't exist a moment ago cannot have prior ledger rows.
         await RevenueEventRecorder.RecordActivationAsync(
             db, studio.Subscription, mrrBefore, MrrRules.Billed(studio.Subscription),
-            nameof(ActivateSubscriptionManuallyHandler), ct, knownNew: isNewSubscriptionRow);
+            nameof(ActivateSubscriptionManuallyHandler), now, ct, knownNew: isNewSubscriptionRow);
 
         // Note is deliberately not logged — free text could contain PII (Rule #3).
         logger.LogInformation(

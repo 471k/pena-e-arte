@@ -21,6 +21,19 @@ public class RevenueEventRecorderTests
         BilledCurrency = "eur",
     };
 
+    private static readonly DateTime ActivatedAt = new(2026, 12, 14, 9, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task RecordActivationAsync_StampsTheCallersTime_NotTheWallClock()
+    {
+        Subscription sub = NewSubscription(SubscriptionStatus.Trialing);
+
+        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), "test", ActivatedAt, default);
+        await _db.SaveChangesAsync();
+
+        _db.SubscriptionRevenueEvents.Single().OccurredAt.Should().Be(ActivatedAt);
+    }
+
     [Fact]
     public async Task Record_UnchangedAmount_AmountType_AddsNoRow()
     {
@@ -96,9 +109,9 @@ public class RevenueEventRecorderTests
         _db.Subscriptions.Add(sub);
         await _db.SaveChangesAsync();
 
-        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), "test", ActivatedAt, default);
         await _db.SaveChangesAsync();
-        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(59m), "test", ActivatedAt, default);
         await _db.SaveChangesAsync();
 
         _db.SubscriptionRevenueEvents.OrderBy(e => e.CreatedAt).Select(e => e.Type)
@@ -113,8 +126,8 @@ public class RevenueEventRecorderTests
         _db.Subscriptions.AddRange(up, down);
         await _db.SaveChangesAsync();
 
-        await RevenueEventRecorder.RecordActivationAsync(_db, up, MrrAmount.Eur(59m), MrrAmount.Eur(79m), "test", default);
-        await RevenueEventRecorder.RecordActivationAsync(_db, down, MrrAmount.Eur(79m), MrrAmount.Eur(59m), "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, up, MrrAmount.Eur(59m), MrrAmount.Eur(79m), "test", ActivatedAt, default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, down, MrrAmount.Eur(79m), MrrAmount.Eur(59m), "test", ActivatedAt, default);
         await _db.SaveChangesAsync();
 
         _db.SubscriptionRevenueEvents.Single(e => e.SubscriptionId == up.Id).Type.Should().Be(RevenueEventType.Expansion);
@@ -127,7 +140,7 @@ public class RevenueEventRecorderTests
         Subscription sub = NewSubscription(SubscriptionStatus.Trialing);
         sub.BilledUnitAmount = 0m;
 
-        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(0m), "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, sub, MrrAmount.Eur(0m), MrrAmount.Eur(0m), "test", ActivatedAt, default);
         await _db.SaveChangesAsync();
 
         _db.SubscriptionRevenueEvents.Should().BeEmpty();
@@ -268,7 +281,7 @@ public class RevenueEventRecorderTests
         sub.BilledUnitAmount = 0m;
         MrrAmount before = RevenueEventRecorder.MrrBeforeActivation(sub);
 
-        await RevenueEventRecorder.RecordActivationAsync(_db, sub, before, MrrAmount.Lek(400m), "test", default);
+        await RevenueEventRecorder.RecordActivationAsync(_db, sub, before, MrrAmount.Lek(400m), "test", ActivatedAt, default);
         await _db.SaveChangesAsync();
 
         _db.SubscriptionRevenueEvents.Single().Type.Should().Be(RevenueEventType.New);
