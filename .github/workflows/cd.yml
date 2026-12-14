@@ -220,7 +220,6 @@ jobs:
             -n tattooos \
             --from-literal=ConnectionStrings__Default="${{ secrets.PROD_DB_CONNECTION_STRING }}" \
             --from-literal=Jwt__SecretKey="${{ secrets.JWT_SECRET_KEY }}" \
-            --from-literal=Stripe__WebhookSecretConnect="${{ secrets.STRIPE_WEBHOOK_SECRET_CONNECT }}" \
             --from-literal=CloudflareR2__AccountId="${{ secrets.R2_ACCOUNT_ID }}" \
             --from-literal=CloudflareR2__AccessKeyId="${{ secrets.R2_ACCESS_KEY_ID }}" \
             --from-literal=CloudflareR2__SecretAccessKey="${{ secrets.R2_SECRET_ACCESS_KEY }}" \

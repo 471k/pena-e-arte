@@ -3,13 +3,11 @@ using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Billing.Queries;
-using Pena_e_Arte.Application.Payments.Commands;
 using Pena_e_Arte.Application.Plans.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Services;
-using Stripe;
 using System.Collections.Generic;
 
 namespace Pena_e_Arte.API.Endpoints;
@@ -32,7 +30,8 @@ public static class BillingEndpoints
         billingGroup.MapGet("/usage", GetPlanUsage).RequireAuthorization("OwnerOnly");
         billingGroup.MapPost("/subscription", CreateSubscription).RequireAuthorization("OwnerOnly");
         // W9 (9 Dec 2026): the Stripe routes are gone: POST /subscription/checkout, POST /subscription/checkout/finalize,
-        // PUT /subscription/plan, POST /portal and the webhook POST /api/v1/webhooks/stripe/billing. They answer 404 now.
+        // PUT /subscription/plan, POST /portal and the webhook POST /api/v1/webhooks/stripe/billing. RUN11 (14 Dec 2026)
+        // removed the last one, the old Connect webhook POST /api/v1/webhooks/stripe/connect. They all answer 404.
         // W1 S2: POK checkout. Every POK owner action below is refused with 422 PAID_PLANS_UNAVAILABLE unless
         // Billing:Provider = Pok (PaidPlans.EnsureAvailable). The finalize id is checked against the caller's own
         // stored POK subscription, never trusted from the URL.
@@ -58,16 +57,9 @@ public static class BillingEndpoints
         billingGroup.MapPost("/subscription/cancel", CancelMySubscription).RequireAuthorization("OwnerOnly");
         billingGroup.MapDelete("/subscription/cancel", KeepMySubscription).RequireAuthorization("OwnerOnly");
 
-        // Stripe Connect webhook (Flow A, card deposits before POK). Not subscription billing, so W9 left it in place:
-        // nothing sends to it since deposits moved to POK, and it is listed for removal as a follow-up together with
-        // the Stripe.net package (AllowAnonymous Exceptions table, architecture.md).
-        RouteGroupBuilder webhookGroup = app.MapGroup("/api/v1/webhooks/stripe");
-
-        webhookGroup.MapPost("/connect", HandleConnectWebhook).AllowAnonymous();
-
         // POK Subscriptions (W1): POK's servers, no JWT. Every event is HMAC-signed with its plan's secret and
-        // checked before anything is stored (AllowAnonymous Exceptions table, architecture.md). No rate limit, like
-        // the Stripe row: a billing run sends bursts from one source, and a 429 would use up POK's only two retries.
+        // checked before anything is stored (AllowAnonymous Exceptions table, architecture.md). No rate limit:
+        // a billing run sends bursts from one source, and a 429 would use up POK's only two retries.
         app.MapPost("/api/v1/webhooks/pok/subscriptions", HandlePokSubscriptionWebhook).AllowAnonymous();
     }
 
@@ -245,58 +237,5 @@ public static class BillingEndpoints
     {
         SubscriptionResponse result = await mediator.Send(new KeepMySubscriptionCommand(tenant.StudioId), ct);
         return Results.Ok(result);
-    }
-
-    private static async Task<IResult> HandleConnectWebhook(
-        HttpRequest httpRequest,
-        IConfiguration configuration,
-        ISender mediator,
-        ILoggerFactory loggerFactory,
-        CancellationToken ct)
-    {
-        ILogger logger = loggerFactory.CreateLogger("Stripe.ConnectWebhook");
-        string payload = await new StreamReader(httpRequest.Body).ReadToEndAsync(ct);
-        string signature = httpRequest.Headers["Stripe-Signature"].ToString();
-        string secret = configuration["Stripe:WebhookSecretConnect"]!;
-
-        Event stripeEvent;
-        try
-        {
-            stripeEvent = EventUtility.ConstructEvent(payload, signature, secret, throwOnApiVersionMismatch: false);
-        }
-        catch (StripeException ex)
-        {
-            logger.LogWarning(ex, "Invalid Stripe connect webhook signature");
-            return Results.Unauthorized();
-        }
-
-        logger.LogInformation("Stripe connect webhook received {@EventType}", stripeEvent.Type);
-
-        try
-        {
-            switch (stripeEvent.Type)
-            {
-                // Manual-capture flow: client authorized the card — deposit is now held
-                case "payment_intent.amount_capturable_updated" when stripeEvent.Data.Object is PaymentIntent intent:
-                    await mediator.Send(new MarkPaymentAuthorizedCommand(intent.Id), ct);
-                    break;
-
-                case "payment_intent.succeeded" when stripeEvent.Data.Object is PaymentIntent intent:
-                    await mediator.Send(new ConfirmPaymentCommand(intent.Id), ct);
-                    break;
-
-                case "payment_intent.payment_failed" when stripeEvent.Data.Object is PaymentIntent intent:
-                    await mediator.Send(new MarkPaymentFailedCommand(intent.Id), ct);
-                    break;
-            }
-        }
-        catch (Exception ex)
-        {
-            // The signature is already verified at this point, so a processing failure here is our bug, not
-            // Stripe's. A non-200 would only make Stripe retry the same event: log, don't make Stripe retry.
-            logger.LogError(ex, "Failed to process Stripe connect webhook {@EventType}", stripeEvent.Type);
-        }
-
-        return Results.Ok();
     }
 }

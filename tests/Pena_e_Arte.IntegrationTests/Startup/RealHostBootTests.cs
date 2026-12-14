@@ -6,6 +6,7 @@ using Hangfire.Common;
 using MediatR;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -37,6 +38,8 @@ public sealed class RealHostFixture : IAsyncLifetime
     private List<object> _filtersBefore = [];
 
     public IServiceProvider Services => _factory!.Services;
+
+    public HttpClient CreateClient() => _factory!.CreateClient();
 
     /// <summary>The app's own hosted services (and Hangfire's server): registered, but not started here.</summary>
     public IReadOnlyList<ServiceDescriptor> BackgroundServices => _factory!.BackgroundServices;
@@ -289,6 +292,26 @@ public sealed class RealHostBootTests(RealHostFixture host, ITestOutputHelper ou
 
         host.BackgroundServices.Count.Should().BeGreaterThanOrEqualTo(2, "the app's broadcast service and Hangfire's server");
         problems.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// RUN11 (14 Dec 2026): the old Stripe Connect webhook is removed. It was anonymous, and its commands matched a
+    /// payment by id whatever provider it belonged to, so nothing may answer on this path again.
+    /// </summary>
+    [Theory]
+    [InlineData("/api/v1/webhooks/stripe/connect")]
+    [InlineData("/api/v1/webhooks/stripe/billing")]
+    public async Task StripeWebhooks_AreGone_AndAnswer404(string path)
+    {
+        using HttpClient client = host.CreateClient();
+        using StringContent body = new("{}", System.Text.Encoding.UTF8, "application/json");
+
+        HttpResponseMessage response = await client.PostAsync(path, body);
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound);
+        host.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Select(e => e.RoutePattern.RawText ?? string.Empty)
+            .Should().NotContain(route => route.Contains("webhooks/stripe", StringComparison.OrdinalIgnoreCase));
     }
 
     private static void Try(List<string> problems, string what, Func<string?> check)
