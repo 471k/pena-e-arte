@@ -45,4 +45,11 @@ describe("ReferralCodeCard (RUN8 REF2)", () => {
     // The same number isn't shown twice under two names.
     expect(screen.queryByText(/studios? referred/i)).not.toBeInTheDocument();
   });
+
+  it("RUN11: shows one tile, without 'Discounts applied' (always 0 on POK)", () => {
+    const { container } = render(<ReferralCodeCard />);
+
+    expect(screen.queryByText(/discounts applied/i)).not.toBeInTheDocument();
+    expect(container.querySelectorAll("p.text-xl")).toHaveLength(1);
+  });
 });

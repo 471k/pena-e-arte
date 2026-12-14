@@ -24,7 +24,7 @@ export function ReferralSignupNotice() {
 
   return (
     <div role="note" data-testid="referral-signup-notice" className="mb-4 space-y-1 rounded-md border bg-muted/40 p-3 text-sm">
-      <p>Referral code added. If it&apos;s valid, your trial is 44 days instead of 14.</p>
+      <p>Referral code added. If it&apos;s valid, you get 44 days free instead of 14.</p>
       {offer !== null && offerEndsBeforeTrial && (
         <p data-testid="referral-signup-offer-line">
           The launch offer ends on {offerLastDayShort(offer.endsAtUtc)}, before your trial does. To get the launch
