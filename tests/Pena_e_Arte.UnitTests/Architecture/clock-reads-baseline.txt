@@ -81,12 +81,9 @@
 3	Pena_e_Arte.Application/Payments/Commands/CaptureDepositCommand.cs
 4	Pena_e_Arte.Application/Payments/Commands/ConfirmCardPaymentCommand.cs
 3	Pena_e_Arte.Application/Payments/Commands/ConfirmCashDepositCommand.cs
-3	Pena_e_Arte.Application/Payments/Commands/ConfirmPaymentCommand.cs
 7	Pena_e_Arte.Application/Payments/Commands/CreateDepositPaymentCommand.cs
 2	Pena_e_Arte.Application/Payments/Commands/CreatePaymentIntentCommand.cs
 5	Pena_e_Arte.Application/Payments/Commands/DeclareCashDepositCommand.cs
-1	Pena_e_Arte.Application/Payments/Commands/MarkPaymentAuthorizedCommand.cs
-1	Pena_e_Arte.Application/Payments/Commands/MarkPaymentFailedCommand.cs
 2	Pena_e_Arte.Application/Payments/Commands/RefundPaymentCommand.cs
 2	Pena_e_Arte.Application/Payments/Commands/SendDepositCapturedNotificationCommand.cs
 2	Pena_e_Arte.Application/Payments/Commands/SendPaymentRefundedNotificationCommand.cs

@@ -103,6 +103,35 @@ describe("revenueCards", () => {
     );
   });
 
+  it("RUN11: ARPA follows the headline: the lek total per paying studio, the euro total per studio underneath", () => {
+    // Finance's example: 3,966.80 ALL and €44.37 over 2 studios.
+    const cards = revenueCards({
+      ...STATS, mrr: 22, payingStudios: 1,
+      lek: { ...LEK, mrr: 2000, payingStudios: 1 },
+      euroTotal: { ...TOTAL, mrr: 44.37, payingStudios: 2, rate: 89.4, rateDate: "2026-12-10", lekTotalMrr: 3966.8 },
+    });
+    expect(plain(cards.arpa.value)).toBe("ALL 1,983.40");
+    expect(cards.arpa.secondaryValue).toBe("€22.19"); // 22.185, half away from zero like every total here
+    expect(cards.arpa.subtitle).toBe("MRR ÷ paying studios");
+    expect(cards.arpa.note).toBe("Lek total: euro converted at the 10 Dec 2026 rate.");
+  });
+
+  it("RUN11: a lek ARPA with no paying studio is a dash with no second figure", () => {
+    const cards = revenueCards({
+      ...STATS, mrr: 0, payingStudios: 0, lek: { ...LEK, mrr: 0, payingStudios: 0, atRiskMrr: 5000 },
+      euroTotal: { ...TOTAL, mrr: 0, payingStudios: 0, lekTotalMrr: 0 },
+    });
+    expect(cards.arpa.value).toBe("—");
+    expect(cards.arpa.secondaryValue).toBeUndefined();
+  });
+
+  it("RUN11: a lek total that is not a number leaves ARPA in euros, like the headline", () => {
+    const cards = revenueCards({ ...STATS, lek: LEK, euroTotal: { ...TOTAL, lekTotalMrr: Number.NaN } });
+    expect(cards.arpa.value).toBe("€43.86");
+    expect(cards.arpa.secondaryValue).toBeUndefined();
+    expect(cards.arpa.note).toBe("Euro total: lek converted at the 7 Dec 2026 rate.");
+  });
+
   it("a stale rate is named as stale", () => {
     const cards = revenueCards({ ...STATS, lek: LEK, euroTotal: { ...TOTAL, rateIsStale: true, rateDate: "2026-11-20" } });
     expect(cards.mrr.note).toContain("rate of 20 Nov 2026");
