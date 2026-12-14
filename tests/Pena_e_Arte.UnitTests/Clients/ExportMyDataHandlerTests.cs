@@ -33,6 +33,8 @@ public class ExportMyDataHandlerTests
         result.Studios.Should().HaveCount(2);
         result.Studios.Should().Contain(s => s.StudioName == "Studio A");
         result.Studios.Should().Contain(s => s.StudioName == "Studio B");
+        result.Note.Should().Be("The links to your files in this export open for 15 minutes after the download. "
+            + "To get new links, export your data again.");
     }
 
     [Fact]

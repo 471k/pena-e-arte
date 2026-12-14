@@ -6,7 +6,9 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// studio relationship, not just the active one. Never includes another client's data, another
 /// studio's unrelated records, or any Identity/auth internals (password hash, tokens).
 /// </summary>
-public record ClientDataExportResponse(List<ClientDataExportStudioSection> Studios);
+/// <param name="Note">Said in the file itself, because it is read long after the page that made it: the links in it stop
+/// opening after 15 minutes (RUN10).</param>
+public record ClientDataExportResponse(string Note, List<ClientDataExportStudioSection> Studios);
 
 public record ClientDataExportStudioSection(
     Guid StudioId,

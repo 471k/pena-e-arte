@@ -430,6 +430,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Browse the list — each row shows the appointment and a \"Signed\" or \"Pending\" badge with the date.",
       "Click \"Sign consent form\" (top right) to sign a new one.",
       "Click a form (or press Tab to reach it and Enter) to view its details, including the exact consent text you agreed to at the time you signed.",
+      "On the form's page, open or download the consent document. The link opens for a short time; open it again from here whenever you need it.",
     ],
     relatedArticleIds: ["client-consent-sign"],
   },
@@ -482,6 +483,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "This includes every studio you're a client at, not just the one you're currently viewing.",
       "You can export as many times as you like — it never affects your account or data.",
+      "The links to your files in the export open for 15 minutes after the download. To get new links, export your data again.",
     ],
     relatedArticleIds: ["client-delete-account"],
   },
@@ -918,7 +920,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Open the client's profile and go to the Forms tab, or open Consent Forms from the menu.",
       "Click the consent form you want to review.",
       "Check the \"Signed\" or \"Pending\" status, client, and linked appointment.",
-      "View the digital signature and, if attached, open or download the consent document.",
+      "View the digital signature and, if attached, open or download the consent document. The link opens for a short time; open it again from here whenever you need it.",
       "The \"Consent agreement (as signed)\" section shows the exact text the client agreed to at the time — the stored snapshot, not the studio's current wording — so a past consent is always an accurate record.",
     ],
     tips: [

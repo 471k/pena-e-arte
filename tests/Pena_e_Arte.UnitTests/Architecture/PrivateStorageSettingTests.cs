@@ -33,6 +33,15 @@ public class PrivateStorageSettingTests
             .Should().BeSubsetOf(Read("production", "StillPublicFolders").Split(',', StringSplitOptions.RemoveEmptyEntries));
     }
 
+    /// <summary>Switched 14 Dec 2026. The server writes these itself, so they never depended on the browser rule.</summary>
+    [Theory]
+    [InlineData("production")]
+    [InlineData("staging")]
+    public void ConsentPdfsAndIndustryReportsStayPrivate(string overlay)
+    {
+        Read(overlay, "StillPublicFolders").Split(',').Should().NotContain(["consent", "reports"]);
+    }
+
     private static string Read(string overlay, string key)
     {
         string path = Path.Combine(FindRepoRoot(), "k8s", "overlays", overlay, "api-config-patch.yaml");
