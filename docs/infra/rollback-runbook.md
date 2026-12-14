@@ -51,3 +51,9 @@ also writes an audit entry (`Platform.FilesMovedToPrivateStorage`); from a Job i
 **If a run stops or dies,** fix the cause and run the same step again. Finished files are recognised, not copied twice.
 A page opened before the move and saved after it can put an old public address back in a row; that file then shows as a
 broken link until the step is run again, which repairs the row. Run it at a quiet time.
+
+**An old public address can keep working for up to two hours after the move.** The file is gone from the public bucket
+at once, but Cloudflare serves the copy it cached if someone opened that address shortly before (measured on staging,
+14 Dec 2026: 200 until the copy was two hours old, then 404). A browser that opened it may keep its own copy for four
+hours (`max-age=14400`). So check an old address **after** a move, never just before: opening it is what caches it. If
+a file must be unreachable at once, purge that address in the Cloudflare dashboard.
