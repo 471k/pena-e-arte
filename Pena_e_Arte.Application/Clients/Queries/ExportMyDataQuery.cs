@@ -16,6 +16,9 @@ public record ExportMyDataQuery : IRequest<ClientDataExportResponse>;
 public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2)
     : IRequestHandler<ExportMyDataQuery, ClientDataExportResponse>
 {
+    internal const string LinksNote =
+        "The links to your files in this export open for 15 minutes after the download. To get new links, export your data again.";
+
     public async Task<ClientDataExportResponse> Handle(ExportMyDataQuery query, CancellationToken ct)
     {
         // Same cross-tenant fan-out as Phase A/D (§3.3) — "my data" means every studio
@@ -84,6 +87,6 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 clientTattoos));
         }
 
-        return new ClientDataExportResponse(sections);
+        return new ClientDataExportResponse(LinksNote, sections);
     }
 }

@@ -74,6 +74,8 @@ export interface ClientDataExportStudioSection {
 }
 
 export interface ClientDataExportResponse {
+  /** A sentence for the reader of the file: its links stop opening after 15 minutes. */
+  note:    string;
   studios: ClientDataExportStudioSection[];
 }
 
