@@ -29,7 +29,7 @@ public sealed record PokBilledSubscription(Subscription Subscription, bool Bille
 
     /// <summary>RUN8 YRCX1: the plan was already ended (by POK's own event) while the owner was cancelling it.</summary>
     public const string AlreadyEnded =
-        "This plan has already ended, so nothing was changed. Refresh the Billing page to see your plan.";
+        "This plan had already ended, so nothing changed. Refresh this page to see your current plan.";
 
     public static string AlreadyEnding(DateTime endsOn) =>
         $"This plan is already set to end on {PokBillingEmails.FormatDate(endsOn)}.";

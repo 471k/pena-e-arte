@@ -429,12 +429,12 @@ describe("PricingPage: dormant launch offer (LP2 phase 3)", () => {
     loaded([FREE, { ...SOLO, offer: offerFor(FUTURE, [{ interval: "Monthly", price: 333 }, { interval: "Yearly", price: 3333 }]) }, STUDIO]);
     renderPage();
     expect(within(card("Solo")).getByTestId("offer-standard-price").textContent?.replace(/\u00a0/g, " "))
-      .toBe("Launch offer until 31 January 2099 · standard price ALL 2,000 a month after that");
+      .toBe("Launch offer until 31 January 2099. Standard price after that: ALL 2,000 a month");
     expect(within(card("Studio")).queryByTestId("offer-standard-price")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: /annual/i }));
     expect(within(card("Solo")).getByTestId("offer-standard-price").textContent?.replace(/\u00a0/g, " "))
-      .toBe("Launch offer until 31 January 2099 · standard price ALL 20,000 a year after that");
+      .toBe("Launch offer until 31 January 2099. Standard price after that: ALL 20,000 a year");
   });
 
   it("RUN8 Phase 10: once the offer has ended, only the standard price: no struck amount and no offer line", () => {
