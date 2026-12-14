@@ -84,7 +84,7 @@ public static class PokActivation
         subscription.PendingBillingInterval = null;
 
         await RevenueEventRecorder.RecordActivationAsync(
-            db, subscription, mrrBefore, MrrRules.Billed(subscription), source, ct);
+            db, subscription, mrrBefore, MrrRules.Billed(subscription), source, now, ct);
 
         await db.SaveChangesAsync(ct);
         await claim.CommitAsync(ct);

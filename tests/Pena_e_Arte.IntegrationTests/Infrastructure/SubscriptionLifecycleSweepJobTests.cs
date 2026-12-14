@@ -350,7 +350,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         Guid planId = (await LoadAsync(studioId)).PlanId!.Value;
         await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
         {
-            await new ActivateSubscriptionManuallyHandler(db, NullLogger<ActivateSubscriptionManuallyHandler>.Instance)
+            await new ActivateSubscriptionManuallyHandler(db, TimeProvider.System, NullLogger<ActivateSubscriptionManuallyHandler>.Instance)
                 .Handle(new ActivateSubscriptionManuallyCommand(studioId, planId, null), CancellationToken.None);
         }
         DateTime newPeriodEnd = (await LoadAsync(studioId)).CurrentPeriodEnd;
