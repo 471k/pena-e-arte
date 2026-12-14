@@ -9,6 +9,8 @@ import type { EuroTotalRevenue, LekRevenue, PlatformStatsResponse, RevenueRetent
  *  - The MRR card's headline is one figure in lek (RUN8 Phase 7, Finance 10 Dec 2026): lek MRR plus euro MRR
  *    converted at the newest stored Bank of Albania rate, with the euro total (lek converted at that same rate)
  *    underneath. The card always shows both parts, the rate and the rate's date beside it.
+ *  - ARPA follows the headline (RUN11, 14 Dec 2026): the lek total divided by paying studios, the euro total divided
+ *    the same way underneath. The totals are divided, never the parts converted again.
  *  - With no stored rate there is no total: the card shows the euro figure and the lek figure side by side and says
  *    why. It never shows a total worked out with 0 or with a guessed rate.
  *  - The smaller figures (at risk, paused, cancelling at period end) are shown per currency, not converted.
@@ -135,6 +137,20 @@ export interface RevenueCards {
   mrrGrowthPercent: number | null;
 }
 
+/** ARPA when lek and a stored rate exist: in lek with the euro figure underneath, or in euros from a server without
+ * the lek total. A dash, and no second figure, with no paying studio. */
+function arpaFromTotal(total: EuroTotalRevenue, rateDate: string, lekHeadline: boolean): KpiText {
+  const subtitle = "MRR ÷ paying studios";
+  const note = lekHeadline
+    ? `Lek total: euro converted at the ${rateDate} rate.`
+    : `Euro total: lek converted at the ${rateDate} rate.`;
+  if (total.payingStudios <= 0) return { value: "—", subtitle, note };
+  const euro = formatEuro(total.mrr / total.payingStudios);
+  return lekHeadline
+    ? { value: formatLekTotal(total.lekTotalMrr! / total.payingStudios), secondaryValue: euro, subtitle, note }
+    : { value: euro, subtitle, note };
+}
+
 /** Everything the dashboard's revenue cards say, from one stats answer. Pure: no hooks, no network. */
 export function revenueCards(stats: PlatformStatsResponse | undefined): RevenueCards {
   if (!stats) {
@@ -200,11 +216,7 @@ export function revenueCards(stats: PlatformStatsResponse | undefined): RevenueC
           `1 EUR = ${formatRate(total.rate)} ALL.` +
           stale + uncountedSentence(stats),
       },
-      arpa: {
-        value:    total.payingStudios > 0 ? formatEuro(total.mrr / total.payingStudios) : "—",
-        subtitle: "MRR ÷ paying studios",
-        note:     `Euro total: lek converted at the ${rateDate} rate.`,
-      },
+      arpa: arpaFromTotal(total, rateDate, lekHeadline),
       mrrGrowthPercent: headlineGrowth,
     };
   }

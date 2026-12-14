@@ -1666,8 +1666,7 @@ Document these in `appsettings.Development.json` (gitignored) for the backend:
   "Stripe": {
     "PublishableKey": "pk_test_...",
     "SecretKey":      "sk_test_...",
-    "WebhookSecretBilling": "whsec_...",
-    "WebhookSecretConnect": "whsec_..."
+    "WebhookSecretBilling": "whsec_..."
   },
   "PayPal": {
     "ClientId":     "YOUR_PAYPAL_SANDBOX_CLIENT_ID",
