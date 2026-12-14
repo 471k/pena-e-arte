@@ -103,6 +103,7 @@ public class PokActivationPathsTests
         started.MrrAfter.Should().Be(2000m);
         started.Currency.Should().Be("all");
         started.PreviousCurrency.Should().BeNull();
+        started.OccurredAt.Should().Be(UtcNow, "RUN11: the row carries the activation's clock");
     }
 
     [Fact]
