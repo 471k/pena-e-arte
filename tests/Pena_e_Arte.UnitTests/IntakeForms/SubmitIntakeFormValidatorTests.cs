@@ -79,6 +79,31 @@ public class SubmitIntakeFormValidatorTests
         _validator.TestValidate(cmd).ShouldHaveValidationErrorFor(x => x.Request.FileUrl);
     }
 
+    // RUN12: the intake form's upload button sends what the presign answers for intake/pending/{session}/...
+    [Fact]
+    public void Validate_TheReferenceTheIntakeUploadReturns_NoErrors()
+    {
+        string fromPresign = FakeStorage.PrivateRef($"{StudioId}/intake/pending/{Guid.NewGuid()}/{Guid.NewGuid():N}.jpg");
+        SubmitIntakeFormCommand cmd = new(new SubmitIntakeFormRequest(Guid.NewGuid(), null, "{}", fromPresign, true));
+        _validator.TestValidate(cmd).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void Validate_AnotherStudiosPrivateReference_HasError()
+    {
+        string otherStudios = FakeStorage.PrivateRef($"{Guid.NewGuid()}/intake/pending/{Guid.NewGuid()}/a.jpg");
+        SubmitIntakeFormCommand cmd = new(new SubmitIntakeFormRequest(Guid.NewGuid(), null, "{}", otherStudios, true));
+        _validator.TestValidate(cmd).ShouldHaveValidationErrorFor(x => x.Request.FileUrl);
+    }
+
+    [Fact]
+    public void Validate_AnotherStudiosPublicAddress_HasError()
+    {
+        string otherStudios = FakeStorage.PublicRef($"{Guid.NewGuid()}/portfolio/a.jpg");
+        SubmitIntakeFormCommand cmd = new(new SubmitIntakeFormRequest(Guid.NewGuid(), null, "{}", otherStudios, true));
+        _validator.TestValidate(cmd).ShouldHaveValidationErrorFor(x => x.Request.FileUrl);
+    }
+
     [Fact]
     public void Validate_NullFileUrl_NoError()
     {
