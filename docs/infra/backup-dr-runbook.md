@@ -72,6 +72,22 @@ Hangfire `Failed` job via `HangfireJobOutcomeLogFilter`, which the Hangfire-fail
 `docs/infra/alerting-runbook.md` catches. A systemic problem (bucket deleted, token lost access)
 pages someone; it does not silently degrade to warning-level logs nobody watches.
 
+**Reading the private backup from the log (RUN12, Dec 2026).** Since RUN10 the export also copies the private bucket,
+under `private/` in the same backup bucket. `R2ExportJob completed: …` adds both buckets together, so since RUN12
+`R2ExportService` also writes one line per bucket, just before that summary:
+
+```
+R2ExportService public bucket: C copied, S already up to date, F failed
+R2ExportService private bucket: C copied, S already up to date, F failed
+```
+
+The private line's `C + S` is the number of private files the run found, each now in the backup (which also keeps files
+deleted since, as it never deletes), and `F` should be 0. No line says `private bucket` when
+`CloudflareR2:PrivateBucketName` is empty. Each line is written before that bucket's
+all-failed check, so a bucket that fails entirely still shows its line before the job fails. Counts and labels only:
+the lines never name a bucket, a key or an address. Read them in Loki (production) or the API pod's log; no one-off
+pod is needed. On 15 Dec 2026, before these lines existed, the check took a pod: 1 object, 322 bytes under `private/`.
+
 ### Vault's Raft/boltdb state
 
 `vault-0`'s PVC (`tattooos` namespace) is real, unbacked-up data as of 2026-09-05 — `vault-0`
