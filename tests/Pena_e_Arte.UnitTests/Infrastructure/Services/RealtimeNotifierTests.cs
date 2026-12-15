@@ -134,7 +134,6 @@ public class RealtimeNotifierTests
     [InlineData("AppointmentNoShow")]
     [InlineData("AppointmentCancelled")]
     [InlineData("DepositCaptured")]
-    [InlineData("PaymentAuthorized")]
     [InlineData("PaymentRefunded")]
     [InlineData("DesignUploaded")]
     [InlineData("DesignReviewed")]

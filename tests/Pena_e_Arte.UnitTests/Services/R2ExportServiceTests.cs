@@ -2,11 +2,13 @@ using System.Net;
 using Amazon.S3;
 using Amazon.S3.Model;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Services;
 
@@ -187,5 +189,69 @@ public class R2ExportServiceTests
             Arg.Is<GetObjectRequest>(r => r.BucketName == "prod-private" && r.Key == "consent/s1/f.pdf"), Arg.Any<CancellationToken>());
         await _backupS3.Received(1).PutObjectAsync(
             Arg.Is<PutObjectRequest>(r => r.BucketName == BackupBucket && r.Key == "private/consent/s1/f.pdf"), Arg.Any<CancellationToken>());
+    }
+
+    // RUN12: R2ExportJob's summary adds both buckets together; each bucket's own line shows the private copy ran.
+    [Fact]
+    public async Task RunAsync_LogsEachBucketOnItsOwnLine_AndTheTotalIsUnchanged()
+    {
+        _sourceS3.ListObjectsV2Async(Arg.Is<ListObjectsV2Request>(r => r.BucketName == SourceBucket), Arg.Any<CancellationToken>())
+            .Returns(new ListObjectsV2Response { S3Objects = [new S3Object { Key = "s1/portfolio/a.png", ETag = "\"p\"" }], IsTruncated = false });
+        _sourceS3.ListObjectsV2Async(Arg.Is<ListObjectsV2Request>(r => r.BucketName == "prod-private"), Arg.Any<CancellationToken>())
+            .Returns(new ListObjectsV2Response
+            {
+                S3Objects = [new S3Object { Key = "reports/industry/r.json", ETag = "\"same\"" }, new S3Object { Key = "consent/s1/f.pdf", ETag = "\"new\"" }],
+                IsTruncated = false,
+            });
+        _backupS3.GetObjectMetadataAsync(Arg.Is<GetObjectMetadataRequest>(r => r.Key == "private/reports/industry/r.json"), Arg.Any<CancellationToken>())
+            .Returns(new GetObjectMetadataResponse { ETag = "\"same\"" });
+        _backupS3.GetObjectMetadataAsync(Arg.Is<GetObjectMetadataRequest>(r => r.Key != "private/reports/industry/r.json"), Arg.Any<CancellationToken>())
+            .Returns<GetObjectMetadataResponse>(_ => throw NotFound());
+        _sourceS3.GetObjectAsync(Arg.Any<GetObjectRequest>(), Arg.Any<CancellationToken>()).Returns(_ => FakeGetObjectResponse());
+        ListLogger<R2ExportService> logger = new();
+        R2ExportService sut = new(_sourceS3, _backupS3,
+            Options.Create(new R2Options { BucketName = SourceBucket, PrivateBucketName = "prod-private", BackupBucketName = BackupBucket }),
+            logger);
+
+        R2ExportResult result = await sut.RunAsync(default);
+
+        result.Should().Be(new R2ExportResult(2, 1, 0));
+        logger.Messages(LogLevel.Information).Should().Equal(
+            "R2ExportService public bucket: 1 copied, 0 already up to date, 0 failed",
+            "R2ExportService private bucket: 1 copied, 1 already up to date, 0 failed");
+        logger.Entries.Should().NotContain(e =>
+            e.Message.Contains(SourceBucket) || e.Message.Contains("prod-private") || e.Message.Contains(BackupBucket)
+            || e.Message.Contains(".png") || e.Message.Contains(".json") || e.Message.Contains(".pdf"));
+    }
+
+    [Fact]
+    public async Task RunAsync_NoPrivateBucketConfigured_LogsThePublicLineOnly()
+    {
+        _sourceS3.ListObjectsV2Async(Arg.Any<ListObjectsV2Request>(), Arg.Any<CancellationToken>())
+            .Returns(new ListObjectsV2Response { S3Objects = [], IsTruncated = false });
+        ListLogger<R2ExportService> logger = new();
+        R2ExportService sut = new(_sourceS3, _backupS3,
+            Options.Create(new R2Options { BucketName = SourceBucket, BackupBucketName = BackupBucket }), logger);
+
+        await sut.RunAsync(default);
+
+        logger.Messages(LogLevel.Information).Should().Equal("R2ExportService public bucket: 0 copied, 0 already up to date, 0 failed");
+    }
+
+    [Fact]
+    public async Task RunAsync_EveryObjectFails_LogsTheBucketLineThenStillThrows()
+    {
+        _sourceS3.ListObjectsV2Async(Arg.Any<ListObjectsV2Request>(), Arg.Any<CancellationToken>())
+            .Returns(new ListObjectsV2Response { S3Objects = [new S3Object { Key = "a.png", ETag = "\"1\"" }], IsTruncated = false });
+        _backupS3.GetObjectMetadataAsync(Arg.Any<GetObjectMetadataRequest>(), Arg.Any<CancellationToken>())
+            .Returns<GetObjectMetadataResponse>(_ => throw new AmazonS3Exception("forbidden") { StatusCode = HttpStatusCode.Forbidden });
+        ListLogger<R2ExportService> logger = new();
+        R2ExportService sut = new(_sourceS3, _backupS3,
+            Options.Create(new R2Options { BucketName = SourceBucket, BackupBucketName = BackupBucket }), logger);
+
+        Func<Task> act = () => sut.RunAsync(default);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        logger.Messages(LogLevel.Information).Should().Equal("R2ExportService public bucket: 0 copied, 0 already up to date, 1 failed");
     }
 }

@@ -667,6 +667,26 @@ describe("useSignalR", () => {
     expect(invalidatedTags(dispatchSpy, paymentsApi.util.invalidateTags.type)).toEqual(["Payment"]);
   });
 
+  it.each(["DepositCaptured", "PaymentRefunded"])("%s refreshes the payment lists", async (event) => {
+    renderSignalR(store, "studio-0001");
+    await act(async () => { /* flush */ });
+    dispatchSpy.mockClear();
+
+    act(() => { eventHandlers[event](); });
+
+    expect(invalidatedTags(dispatchSpy, paymentsApi.util.invalidateTags.type)).toContain("Payment");
+  });
+
+  // RUN12: nothing has sent "PaymentAuthorized" since the Stripe Connect webhook went (#655).
+  it("listens for no PaymentAuthorized event any more", async () => {
+    renderSignalR(store, "studio-0001");
+    await act(async () => { /* flush */ });
+
+    const registered: string[] = mockOn.mock.calls.map((call: unknown[]) => String(call[0]));
+    expect(registered).toContain("PaymentRefunded");
+    expect(registered).not.toContain("PaymentAuthorized");
+  });
+
   it.each(["AppointmentUpdated", "AppointmentArtistAssigned", "PaymentIntentCreated", "AppointmentCreated"])(
     "%s works with no payload (artists and clients get the name only)",
     async (event) => {

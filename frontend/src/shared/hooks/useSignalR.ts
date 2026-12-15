@@ -137,7 +137,6 @@ export function useSignalR(studioId: string | null | undefined): { reconnecting:
     });
     // A booking with a card deposit creates its payment row: the staff payment list shows it as pending.
     scheduleConn.on("PaymentIntentCreated", () => { dispatch(paymentsApi.util.invalidateTags(["Payment"])); });
-    scheduleConn.on("PaymentAuthorized",    () => { dispatch(paymentsApi.util.invalidateTags(["Payment"])); });
     scheduleConn.on("PaymentRefunded",      () => { dispatch(paymentsApi.util.invalidateTags(["Payment"])); });
 
     // DesignReviewed is sent for an approval and for a change request alike (ReviewDesignCommand).

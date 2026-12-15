@@ -32,7 +32,7 @@ public class RealtimeNotifier(
     [
         "AppointmentCreated", "AppointmentConfirmed", "AppointmentCompleted", "AppointmentNoShow",
         "AppointmentCancelled",
-        "DepositCaptured", "PaymentAuthorized", "PaymentRefunded",
+        "DepositCaptured", "PaymentRefunded",
         "DesignUploaded", "DesignReviewed", "DesignRevisionExpired"
     ];
 

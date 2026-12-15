@@ -247,7 +247,7 @@ sends the studio id and nothing else, so a connection cannot ask for a group.
 | Event | Hub | `studio:{id}` owner, admin | `studio-artists:{id}` | `studio-clients:{id}` |
 |---|---|---|---|---|
 | `AppointmentCreated`, `AppointmentConfirmed`, `AppointmentCompleted`, `AppointmentNoShow`, `AppointmentCancelled` | schedule | payload | payload | name |
-| `DepositCaptured`, `PaymentAuthorized`, `PaymentRefunded` | schedule | payload | payload | name |
+| `DepositCaptured`, `PaymentRefunded` | schedule | payload | payload | name |
 | `DesignUploaded`, `DesignRevisionExpired`, `DesignReviewed` (an approval and a change request alike, `ReviewDesignCommand`, since RT3) | design | payload | payload | name |
 | `AppointmentUpdated`, `AppointmentArtistAssigned`, `PaymentIntentCreated` (handlers since RT3 refetch by name, no payload read) | schedule | payload | name | name |
 | `NotificationReceived` (17 call sites: handlers and jobs) | notification | the row | `{ id, sentAt }` | `{ id, sentAt }` |

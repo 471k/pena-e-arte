@@ -107,9 +107,17 @@ Quarantined objects stay where they are until their lock expires and Phase 4 dec
 ```
 OrphanedObjectSweepJob (quarantine) listed L object(s): E excluded, Y younger than 7 days, R referenced,
 U unreferenced (B bytes); moved M (MB bytes) to _quarantine/<date>/, C copy failed, V copy not verified,
-D copied but original kept; hard-deleted 0. References: ...; _quarantine/ not listed
+D copied but original kept; hard-deleted 0. Outside the public allowlist (reported only): O object(s), OB bytes.
+References: ...; _quarantine/ not listed
 ```
 - **Every run names its mode** in the parentheses: `report-only`, `quarantine`, or `quarantine, refused`.
+- **`O` (RUN12, Dec 2026): public objects outside the allowlist**, that is, not under `{studioId}/portfolio/`, the only
+  public folder since RUN10, whatever their age. Only the public bucket's summary has it; the private bucket's line
+  (`private bucket, report-only`) is unchanged. Nothing moves because of it. **On production it should be 0:** a
+  non-zero `O` means an upload reached the public bucket around the allowlist: find its folder with a read-only
+  listing of the public bucket by folder (counts and bytes only; the per-area lines cover only unreferenced old
+  objects, so they may not show it) and report it. On 15 Dec 2026 a read-only listing found 5 such files on staging (355 bytes
+  in all, small test files) and 0 on production.
 - **Both modes' summaries end `_quarantine/ not listed`** (report-only since 23 Nov), so `listed N` means the
   same thing in every mode: live objects only. Predictions written before 23 Nov used the line without the suffix.
 - **`U = M + C + V + D`** on every quarantine run that isn't refused.
