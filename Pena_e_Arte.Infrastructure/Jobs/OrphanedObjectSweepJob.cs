@@ -3,6 +3,7 @@ using Amazon.S3;
 using Hangfire;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Services;
 
@@ -47,6 +48,11 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// does not depend on the pod's time zone. An object exactly at the cutoff is still too young.
 ///
 /// Logs counts, bytes, studio ids and area names only, never a key or a URL.
+///
+/// RUN12: the public summary also counts the public objects OUTSIDE the allowlist (anything not under
+/// {studioId}/portfolio/, the only public folder since RUN10; StorageFolders.IsPublic), with their bytes. Report only:
+/// nothing is moved because of it. Non-zero on production means an upload reached the public bucket around the
+/// allowlist, and the log line is where that shows.
 /// </summary>
 /// <remarks>
 /// Retries are off ([AutomaticRetry(Attempts = 0)]): a refused run and a run where every move fails both throw,
@@ -104,10 +110,11 @@ public class OrphanedObjectSweepJob(
         ReportOnly("private bucket, report-only", listedPrivate.Count, excluded, tooYoung, referenced, orphans, refs);
 
         (excluded, tooYoung, referenced, orphans) = Sort(listed, refs, cutoff);
+        (int outsideCount, long outsideBytes) = OutsideAllowlist(listed);
 
         if (!quarantine)
         {
-            ReportOnly("report-only", listed.Count, excluded, tooYoung, referenced, orphans, refs);
+            ReportOnly("report-only", listed.Count, excluded, tooYoung, referenced, orphans, refs, (outsideCount, outsideBytes));
             return;
         }
 
@@ -118,9 +125,11 @@ public class OrphanedObjectSweepJob(
             logger.LogError(
                 "OrphanedObjectSweepJob (quarantine, refused) listed {Listed} object(s): {Excluded} excluded, {TooYoung} younger than {MinimumAgeDays} days, " +
                 "{Referenced} referenced, {Orphans} unreferenced ({OrphanBytes} bytes); moved 0 because {Reason}; hard-deleted 0. " +
+                OutsideAllowlistClause +
                 "References: {Keys} key(s) from {Values} stored value(s), {OnNoKnownAddress} on no known address; _quarantine/ not listed",
                 listed.Count, excluded, tooYoung, (int)MinimumAge.TotalDays,
                 referenced, orphans.Count, orphans.Sum(o => o.Object.SizeBytes), refusal,
+                outsideCount, outsideBytes,
                 refs.Keys.Count, refs.ValuesRead, refs.ValuesOnNoKnownAddress);
             // A brake that engages silently is not a brake: an error line reaches nobody, a Failed job reaches
             // the Hangfire alert. Summary first, so the diagnostic survives the failure.
@@ -193,10 +202,12 @@ public class OrphanedObjectSweepJob(
             "OrphanedObjectSweepJob (quarantine) listed {Listed} object(s): {Excluded} excluded, {TooYoung} younger than {MinimumAgeDays} days, " +
             "{Referenced} referenced, {Orphans} unreferenced ({OrphanBytes} bytes); moved {Moved} ({MovedBytes} bytes) to _quarantine/{QuarantineDate}/, " +
             "{CopyFailed} copy failed, {NotVerified} copy not verified, {DeleteFailed} copied but original kept; hard-deleted 0. " +
+            OutsideAllowlistClause +
             "References: {Keys} key(s) from {Values} stored value(s), {OnNoKnownAddress} on no known address; _quarantine/ not listed",
             listed.Count, excluded, tooYoung, (int)MinimumAge.TotalDays,
             referenced, orphans.Count, orphans.Sum(o => o.Object.SizeBytes), movedCount, moved.Values.Sum(v => v.Bytes), date,
             copyFailed, notVerified, deleteFailed,
+            outsideCount, outsideBytes,
             refs.Keys.Count, refs.ValuesRead, refs.ValuesOnNoKnownAddress);
 
         // Same rule as R2ExportService: one object failing is logged and retried next run, but EVERY object
@@ -225,9 +236,32 @@ public class OrphanedObjectSweepJob(
         return (excluded, tooYoung, referenced, orphans);
     }
 
+    /// <summary>The public summary's clause; placed before "References:" so every summary still ends "_quarantine/ not
+    /// listed" (docs/infra/orphan-quarantine-runbook.md).</summary>
+    private const string OutsideAllowlistClause =
+        "Outside the public allowlist (reported only): {OutsideAllowlist} object(s), {OutsideAllowlistBytes} bytes. ";
+
+    /// <summary>
+    /// RUN12: listed public objects that are not under {studioId}/portfolio/, whatever their age, excluded or not.
+    /// Counted from the listing, so _quarantine/ (never listed) is never in it.
+    /// </summary>
+    internal static (int Count, long Bytes) OutsideAllowlist(IReadOnlyList<R2ObjectInfo> listed)
+    {
+        int count = 0;
+        long bytes = 0;
+        foreach (R2ObjectInfo obj in listed)
+        {
+            if (StorageFolders.IsPublic(obj.Key)) continue;
+            count++;
+            bytes += obj.SizeBytes;
+        }
+        return (count, bytes);
+    }
+
     private void ReportOnly(
         string mode, int listed, int excluded, int tooYoung, int referenced,
-        List<(R2ObjectInfo Object, (string Owner, string Area) Group)> orphans, StoredObjectReferences refs)
+        List<(R2ObjectInfo Object, (string Owner, string Area) Group)> orphans, StoredObjectReferences refs,
+        (int Count, long Bytes)? outsideAllowlist = null)
     {
         // Phase 2's two lines, plus "_quarantine/ not listed" on the summary (23 Nov): the same suffix as the
         // quarantine line, so "listed N" means one thing in every mode. No prediction is outstanding against
@@ -241,12 +275,27 @@ public class OrphanedObjectSweepJob(
                 mode, g.Count(), g.Sum(o => o.Object.SizeBytes), g.Key.Owner, g.Key.Area);
         }
 
+        if (outsideAllowlist is not { } outside)
+        {
+            // The private bucket's line: no allowlist applies there, so it is unchanged.
+            logger.LogInformation(
+                "OrphanedObjectSweepJob ({SweepMode}) listed {Listed} object(s): {Excluded} excluded, {TooYoung} younger than {MinimumAgeDays} days, " +
+                "{Referenced} referenced, {Orphans} unreferenced ({OrphanBytes} bytes) that it would delete; deleted 0. " +
+                "References: {Keys} key(s) from {Values} stored value(s), {OnNoKnownAddress} on no known address; _quarantine/ not listed",
+                mode, listed, excluded, tooYoung, (int)MinimumAge.TotalDays,
+                referenced, orphans.Count, orphans.Sum(o => o.Object.SizeBytes),
+                refs.Keys.Count, refs.ValuesRead, refs.ValuesOnNoKnownAddress);
+            return;
+        }
+
         logger.LogInformation(
             "OrphanedObjectSweepJob ({SweepMode}) listed {Listed} object(s): {Excluded} excluded, {TooYoung} younger than {MinimumAgeDays} days, " +
             "{Referenced} referenced, {Orphans} unreferenced ({OrphanBytes} bytes) that it would delete; deleted 0. " +
+            OutsideAllowlistClause +
             "References: {Keys} key(s) from {Values} stored value(s), {OnNoKnownAddress} on no known address; _quarantine/ not listed",
             mode, listed, excluded, tooYoung, (int)MinimumAge.TotalDays,
             referenced, orphans.Count, orphans.Sum(o => o.Object.SizeBytes),
+            outside.Count, outside.Bytes,
             refs.Keys.Count, refs.ValuesRead, refs.ValuesOnNoKnownAddress);
     }
 

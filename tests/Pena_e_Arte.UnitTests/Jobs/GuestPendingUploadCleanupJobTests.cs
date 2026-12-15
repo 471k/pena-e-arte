@@ -24,18 +24,18 @@ public class GuestPendingUploadCleanupJobTests
     public async Task RunAsync_UnreferencedObjectOlderThan48h_IsDeleted()
     {
         R2ObjectInfo orphan = new($"{Prefix}s1/area/orphan.png", DateTime.UtcNow.AddHours(-72), 1024);
-        _r2.ListByPrefixAsync(StorageBucket.Public, Prefix, Arg.Any<CancellationToken>()).Returns([orphan]);
+        _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([orphan]);
 
         await CreateSut().RunAsync();
 
-        await _r2.Received(1).DeleteAsync(StorageBucket.Public, orphan.Key, Arg.Any<CancellationToken>());
+        await _r2.Received(1).DeleteAsync(StorageBucket.Private, orphan.Key, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RunAsync_ObjectYoungerThan48h_IsNotDeleted()
     {
         R2ObjectInfo fresh = new($"{Prefix}s1/area/fresh.png", DateTime.UtcNow.AddHours(-1), 1024);
-        _r2.ListByPrefixAsync(StorageBucket.Public, Prefix, Arg.Any<CancellationToken>()).Returns([fresh]);
+        _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([fresh]);
 
         await CreateSut().RunAsync();
 
@@ -47,7 +47,7 @@ public class GuestPendingUploadCleanupJobTests
     {
         string publicUrl = FakeStorage.PublicRef(Prefix + "s1/area/referenced.png");
         R2ObjectInfo referenced = new(Prefix + "s1/area/referenced.png", DateTime.UtcNow.AddHours(-72), 1024);
-        _r2.ListByPrefixAsync(StorageBucket.Public, Prefix, Arg.Any<CancellationToken>()).Returns([referenced]);
+        _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([referenced]);
 
         _db.AppointmentAttachments.Add(new AppointmentAttachment
         {
@@ -69,7 +69,7 @@ public class GuestPendingUploadCleanupJobTests
         string key = Prefix + "s1/area/before-the-move.png";
         string oldUrl = $"{OldAddress}/{key}";
         R2ObjectInfo referenced = new(key, DateTime.UtcNow.AddHours(-72), 1024);
-        _r2.ListByPrefixAsync(StorageBucket.Public, Prefix, Arg.Any<CancellationToken>()).Returns([referenced]);
+        _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([referenced]);
 
         _db.AppointmentAttachments.Add(new AppointmentAttachment
         {
@@ -92,7 +92,7 @@ public class GuestPendingUploadCleanupJobTests
         R2ObjectInfo referenced = new(Prefix + "s1/area/referenced.png", DateTime.UtcNow.AddHours(-72), 1024);
         R2ObjectInfo fresh = new(Prefix + "s1/area/fresh.png", DateTime.UtcNow.AddHours(-1), 1024);
 
-        _r2.ListByPrefixAsync(StorageBucket.Public, Prefix, Arg.Any<CancellationToken>()).Returns([orphan, referenced, fresh]);
+        _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([orphan, referenced, fresh]);
 
         _db.AppointmentAttachments.Add(new AppointmentAttachment
         {
@@ -104,15 +104,15 @@ public class GuestPendingUploadCleanupJobTests
 
         await CreateSut().RunAsync();
 
-        await _r2.Received(1).DeleteAsync(StorageBucket.Public, orphan.Key, Arg.Any<CancellationToken>());
-        await _r2.DidNotReceive().DeleteAsync(StorageBucket.Public, referenced.Key, Arg.Any<CancellationToken>());
-        await _r2.DidNotReceive().DeleteAsync(StorageBucket.Public, fresh.Key, Arg.Any<CancellationToken>());
+        await _r2.Received(1).DeleteAsync(StorageBucket.Private, orphan.Key, Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(StorageBucket.Private, referenced.Key, Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(StorageBucket.Private, fresh.Key, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RunAsync_NoObjectsUnderPrefix_DoesNotCallDelete()
     {
-        _r2.ListByPrefixAsync(StorageBucket.Public, Prefix, Arg.Any<CancellationToken>()).Returns([]);
+        _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([]);
 
         await CreateSut().RunAsync();
 
@@ -124,40 +124,51 @@ public class GuestPendingUploadCleanupJobTests
     {
         R2ObjectInfo failing = new(Prefix + "s1/area/failing.png", DateTime.UtcNow.AddHours(-72), 1024);
         R2ObjectInfo succeeding = new(Prefix + "s1/area/succeeding.png", DateTime.UtcNow.AddHours(-72), 1024);
-        _r2.ListByPrefixAsync(StorageBucket.Public, Prefix, Arg.Any<CancellationToken>()).Returns([failing, succeeding]);
-        _r2.DeleteAsync(StorageBucket.Public, failing.Key, Arg.Any<CancellationToken>())
+        _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([failing, succeeding]);
+        _r2.DeleteAsync(StorageBucket.Private, failing.Key, Arg.Any<CancellationToken>())
            .Returns<Task>(_ => throw new InvalidOperationException("storage unavailable"));
 
         Func<Task> act = () => CreateSut().RunAsync();
 
         await act.Should().NotThrowAsync();
-        await _r2.Received(1).DeleteAsync(StorageBucket.Public, succeeding.Key, Arg.Any<CancellationToken>());
+        await _r2.Received(1).DeleteAsync(StorageBucket.Private, succeeding.Key, Arg.Any<CancellationToken>());
     }
 
+    // RUN12: guest uploads are private since RUN10, and the move left none in the public bucket.
     [Fact]
-    public async Task RunAsync_SweepsThePrivateBucketToo()
+    public async Task RunAsync_ListsOnlyThePrivateBucket()
     {
         R2ObjectInfo orphan = new($"{Prefix}s1/area/orphan.png", DateTime.UtcNow.AddHours(-72), 1024);
         _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([orphan]);
 
         await CreateSut().RunAsync();
 
+        await _r2.Received(1).ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().ListByPrefixAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _r2.Received(1).DeleteAsync(StorageBucket.Private, orphan.Key, Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
-    // During the move to private storage the object and the row's address disagree for a moment.
+    // A row saved before RUN10 keeps its public or older address although its file is now in the private bucket.
     [Theory]
-    [InlineData(StorageBucket.Public)]
-    [InlineData(StorageBucket.Private)]
-    public async Task RunAsync_ARowProtectsItsFile_WhicheverBucketTheFileIsIn(StorageBucket bucket)
+    [InlineData("private")]
+    [InlineData("public")]
+    [InlineData("old")]
+    public async Task RunAsync_ARowProtectsItsPrivateFile_WhateverFormItsReferenceHas(string form)
     {
         R2ObjectInfo referenced = new($"{Prefix}s1/area/a.png", DateTime.UtcNow.AddHours(-72), 1024);
-        _r2.ListByPrefixAsync(bucket, Prefix, Arg.Any<CancellationToken>()).Returns([referenced]);
+        _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([referenced]);
+        string reference = form switch
+        {
+            "private" => FakeStorage.PrivateRef(referenced.Key),
+            "public" => FakeStorage.PublicRef(referenced.Key),
+            _ => $"{OldAddress}/{referenced.Key}",
+        };
         _db.AppointmentAttachments.Add(new AppointmentAttachment
         {
             StudioId = Guid.NewGuid(),
             AppointmentId = Guid.NewGuid(),
-            ImageUrl = FakeStorage.PrivateRef(referenced.Key),
+            ImageUrl = reference,
         });
         await _db.SaveChangesAsync();
 
@@ -171,7 +182,7 @@ public class GuestPendingUploadCleanupJobTests
     public async Task RunAsync_ObjectReferencedOnlyByASavedDraft_IsNotDeleted()
     {
         R2ObjectInfo referenced = new($"{Prefix}s1/area/draft.png", DateTime.UtcNow.AddHours(-72), 1024);
-        _r2.ListByPrefixAsync(StorageBucket.Public, Prefix, Arg.Any<CancellationToken>()).Returns([referenced]);
+        _r2.ListByPrefixAsync(StorageBucket.Private, Prefix, Arg.Any<CancellationToken>()).Returns([referenced]);
         _db.BookingDraftAttachments.Add(new BookingDraftAttachment
         {
             StudioId = Guid.NewGuid(),

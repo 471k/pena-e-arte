@@ -30,10 +30,10 @@ public class R2ExportService(
             return new R2ExportResult(0, 0, 0);
         }
 
-        R2ExportResult total = await ExportBucketAsync(_opts.BucketName, backupPrefix: string.Empty, ct);
+        R2ExportResult total = await ExportBucketAsync(_opts.BucketName, backupPrefix: string.Empty, "public", ct);
         if (!string.IsNullOrWhiteSpace(_opts.PrivateBucketName))
         {
-            R2ExportResult priv = await ExportBucketAsync(_opts.PrivateBucketName, PrivateBackupPrefix, ct);
+            R2ExportResult priv = await ExportBucketAsync(_opts.PrivateBucketName, PrivateBackupPrefix, "private", ct);
             total = new R2ExportResult(
                 total.Copied + priv.Copied, total.Skipped + priv.Skipped, total.Failed + priv.Failed);
         }
@@ -45,7 +45,9 @@ public class R2ExportService(
     /// bucket each came from. No public key starts with it: those start with a studio id or a fixed folder.</summary>
     internal const string PrivateBackupPrefix = "private/";
 
-    private async Task<R2ExportResult> ExportBucketAsync(string bucketName, string backupPrefix, CancellationToken ct)
+    /// <param name="label">"public" or "private", for the per-bucket log line (RUN12): R2ExportJob's summary adds both
+    /// buckets together, so it alone can't show that the private copy ran. The label, never the bucket's name.</param>
+    private async Task<R2ExportResult> ExportBucketAsync(string bucketName, string backupPrefix, string label, CancellationToken ct)
     {
         int copied = 0, skipped = 0, failed = 0;
         string? continuationToken = null;
@@ -86,6 +88,11 @@ public class R2ExportService(
 
             continuationToken = page.IsTruncated == true ? page.NextContinuationToken : null;
         } while (continuationToken is not null);
+
+        // Before the all-failed check below, so a bucket that fails entirely still leaves its line.
+        logger.LogInformation(
+            "R2ExportService {ExportBucket} bucket: {Copied} copied, {Skipped} already up to date, {Failed} failed",
+            label, copied, skipped, failed);
 
         // Per-object failures are swallowed above so one bad object never aborts the run — but
         // that means a systemic problem (backup bucket deleted, API token lost access) would

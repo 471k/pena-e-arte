@@ -146,6 +146,45 @@ public class OrphanedObjectSweepJobTests
         _logger.Entries.Should().BeEmpty();
     }
 
+    // RUN12: since RUN10 only {studioId}/portfolio/ belongs in the public bucket; anything else is counted, never acted on.
+    [Fact]
+    public async Task ThePublicSummary_CountsObjectsOutsideTheAllowlist_WhateverTheirAge()
+    {
+        Bucket(
+            new R2ObjectInfo($"{_studio}/portfolio/a/1.jpg", Old, 10),
+            new R2ObjectInfo($"{_studio}/portfolio/a/young.jpg", Now.UtcDateTime.AddDays(-1), 20),
+            new R2ObjectInfo($"{_studio}/designs/d/4.png", Old, 40),
+            new R2ObjectInfo($"{_studio}/appointments/a/young.png", Now.UtcDateTime.AddDays(-1), 1),
+            new R2ObjectInfo("backup-test/probe.txt", Old, 5),
+            new R2ObjectInfo($"consent/{_studio}/form.pdf", Old, 3));
+        _r2.ListAllExceptAsync(StorageBucket.Private, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns([new R2ObjectInfo($"{_studio}/clients/c/photos/1.jpg", Old, 7)]);
+
+        await Run();
+
+        Summary.Should().Contain("deleted 0. Outside the public allowlist (reported only): 4 object(s), 49 bytes. References:")
+            .And.EndWith("_quarantine/ not listed");
+        _logger.Messages(LogLevel.Information).Single(m => m.StartsWith("OrphanedObjectSweepJob (private bucket, report-only) listed"))
+            .Should().NotContain("allowlist").And.Contain("deleted 0. References:");
+        await _r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void OutsideAllowlist_IsEveryListedKeyThatIsNotUnderAStudiosPortfolio()
+    {
+        R2ObjectInfo[] listed =
+        [
+            new($"{_studio}/portfolio/a/1.jpg", Old, 1),
+            new($"{_studio}/portfolio", Old, 2),
+            new($"appointments/guest-pending/{_studio}/reference/1.jpg", Old, 4),
+            new("portfolio/x.jpg", Old, 8),
+            new($"{_studio}/designs/portfolio/1.jpg", Old, 16),
+        ];
+
+        OrphanedObjectSweepJob.OutsideAllowlist(listed).Should().Be((4, 30L));
+        OrphanedObjectSweepJob.OutsideAllowlist([]).Should().Be((0, 0L));
+    }
+
     // RUN10: the quarantine folder's lock and expiry rules exist on the public bucket only.
     [Fact]
     public async Task ThePrivateBucket_IsReported_AndNeverTouched_EvenInQuarantineMode()
@@ -252,6 +291,24 @@ public class OrphanedObjectSweepJobTests
         await _r2.Received(2).ListAllExceptAsync(
             StorageBucket.Public, Arg.Is<IReadOnlyCollection<string>>(c => c.Contains("_quarantine/")), Arg.Any<CancellationToken>());
         await _r2.DidNotReceive().ListByPrefixAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    // RUN12: the count is a report; an object outside the allowlist moves only if it is an unreferenced old object anyway.
+    [Fact]
+    public async Task Quarantine_CountsObjectsOutsideTheAllowlist_AndMovesNoneOfThemBecauseOfIt()
+    {
+        string referenced = $"{_studio}/designs/d/kept.png";
+        _db.PortfolioImages.Add(new PortfolioImage { StudioId = _studio, ArtistId = Guid.NewGuid(), ImageUrl = $"{Address}/{referenced}" });
+        await _db.SaveChangesAsync();
+        Bucket(Obj(referenced, 40), Obj($"{_studio}/portfolio/a/1.jpg", 10, Now.UtcDateTime.AddDays(-1)));
+        CopiesVerify();
+
+        await Run(mode: "Quarantine");
+
+        QuarantineSummary.Should().Contain("hard-deleted 0. Outside the public allowlist (reported only): 1 object(s), 40 bytes. References:")
+            .And.EndWith("_quarantine/ not listed");
+        await _r2.DidNotReceive().CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
