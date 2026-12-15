@@ -116,8 +116,8 @@ References: ...; _quarantine/ not listed
   (`private bucket, report-only`) is unchanged. Nothing moves because of it. **On production it should be 0:** a
   non-zero `O` means an upload reached the public bucket around the allowlist: find its folder with a read-only
   listing of the public bucket by folder (counts and bytes only; the per-area lines cover only unreferenced old
-  objects, so they may not show it) and report it. Staging held 5 such files on 15 Dec (4 unreferenced under a studio's
-  `appointments/`, 1 test probe).
+  objects, so they may not show it) and report it. On 15 Dec 2026 a read-only listing found 5 such files on staging (355 bytes
+  in all, small test files) and 0 on production.
 - **Both modes' summaries end `_quarantine/ not listed`** (report-only since 23 Nov), so `listed N` means the
   same thing in every mode: live objects only. Predictions written before 23 Nov used the line without the suffix.
 - **`U = M + C + V + D`** on every quarantine run that isn't refused.
