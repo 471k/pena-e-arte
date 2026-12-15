@@ -2733,7 +2733,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Open Conduct Reports from the nav.",
       "Click a report card to expand it and read the full description and category.",
-      "Images the client attached show under the description. Click one to open the full image in a new tab. The artist the report is about doesn't see them: their page only says how many files the client attached.",
+      "Images the client attached show under the description. Click one to open the full image in a new tab. They open only for you and TattooOS staff, through links that expire after a few minutes. The artist the report is about doesn't see them: their page only says how many files the client attached.",
       "For a Standard-severity report (poor service, other), set its status to Open, Reviewing, Resolved, or Dismissed.",
       "A High-severity report (scam, sexual misconduct, unsafe hygiene, harassment, discrimination) shows as escalated instead — only TattooOS platform staff can close it, though you can still read it in full, including who filed it.",
     ],
@@ -2749,7 +2749,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Open Conduct Reports from the nav. The page itself is headed \"Reports About Me\" — it lists only the reports filed about you.",
       "Click a report card to expand it and read the full description.",
-      "If the client attached files, the card says so: \"The client attached N file(s). Only your studio owner and TattooOS staff can see them.\"",
+      "If the client attached files, the card says so: \"The client attached N file(s). Only your studio owner and TattooOS staff can see them.\" They open through links that expire after a few minutes.",
     ],
     tips: ["The reporting client's name, email, and account are never shown to you — only the studio owner and TattooOS platform staff can see who filed a report. Attachments are the same: like the reporter's name, they are shown only to the owner and TattooOS staff."],
   },

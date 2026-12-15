@@ -77,6 +77,6 @@ data:
   # Shortening it is safe at any time, and so is putting a kind back: a file is always read from the bucket its row
   # names. Files a browser uploads (clients, appointments, conduct-reports, designs, feedback) need the private bucket
   # to have the public one's CORS rule first, or the upload fails in the browser. Consent PDFs and industry reports,
-  # which the server writes itself, were switched on 14 Dec 2026.
+  # which the server writes itself, were switched on 14 Dec 2026; the rest on 15 Dec 2026, with this empty list.
   CloudflareR2__PrivateBucketName: "pena-e-arte-staging-private"
-  CloudflareR2__StillPublicFolders: "clients,appointments,conduct-reports,designs,feedback"
+  CloudflareR2__StillPublicFolders: ""
