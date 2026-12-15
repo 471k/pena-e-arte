@@ -29,6 +29,9 @@ import type { IntakeFormFieldDefinition } from "../form.types";
 import { FormErrorSummary, type FormErrorItem } from "@/shared/components/FormErrorSummary";
 import { UnsavedChangesGuard } from "@/shared/components/UnsavedChangesGuard";
 import { extraErrorItem, rhfErrorItems } from "@/shared/utils/formErrorItems";
+import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
+import { generateUuid } from "@/shared/utils/uuid";
+import { IntakeAttachmentField, INTAKE_ATTACHMENT_WAIT } from "./IntakeAttachmentField";
 
 const DEFAULT_CONSENT_TEXT =
   "By submitting this form, you consent to sharing your medical history and " +
@@ -41,7 +44,8 @@ const DEFAULT_CONSENT_TEXT =
 const schema = z.object({
   formData:        z.string().optional(),
   appointmentId:   z.string().optional(),
-  fileUrl:         z.string().url("Must be a valid URL").optional().or(z.literal("")),
+  // Set by the attachment picker from the upload's answer, never typed (RUN12). The server checks it is this studio's.
+  fileUrl:         z.string().optional(),
   consentAccepted: z.boolean().refine((v) => v === true, "You must consent before submitting"),
 });
 
@@ -182,6 +186,10 @@ export function SubmitIntakeFormPage() {
     return dynamicValues[field.label] ?? defaultValueFor(field);
   }
 
+  // RUN12: the attachment is uploaded when it is picked; Submit waits for it.
+  const attachmentUpload = usePresignedUpload();
+  const [uploadSessionId] = useState(() => generateUuid());
+
   const [searchParams] = useSearchParams();
   const preselectedAppointmentId = searchParams.get("appointmentId") ?? undefined;
 
@@ -230,7 +238,7 @@ export function SubmitIntakeFormPage() {
       ? fields.flatMap((field, index) => extraErrorItem(`dynamic-field-${index}`, field.label, dynamicErrors[field.label]))
       : extraErrorItem("formData", "Medical history & notes", formDataError)),
     ...rhfErrorItems(errors, [
-      { name: "fileUrl", label: "Attachment URL" },
+      { name: "fileUrl", label: "Attachment" },
       { name: "consentAccepted", label: "Consent" },
     ]),
   ];
@@ -238,6 +246,7 @@ export function SubmitIntakeFormPage() {
 
   async function onSubmit(values: FormValues) {
     if (!user) return;
+    if (attachmentUpload.isUploading) return;
     if (!validateExtras()) return;
 
     const formData = hasTemplate
@@ -372,20 +381,20 @@ export function SubmitIntakeFormPage() {
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="fileUrl">Attachment URL (optional)</Label>
-            <Input
-              id="fileUrl"
-              type="text"
-              placeholder="https://…"
-              disabled={isLoading}
-              {...register("fileUrl")}
-              className={cn(errors.fileUrl && "border-destructive")}
-            />
-            {errors.fileUrl && (
-              <p className="text-xs text-destructive-text">{errors.fileUrl.message}</p>
+          <Controller
+            control={control}
+            name="fileUrl"
+            render={({ field }) => (
+              <IntakeAttachmentField
+                id="fileUrl"
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                uploader={attachmentUpload}
+                uploadSessionId={uploadSessionId}
+                disabled={isLoading}
+              />
             )}
-          </div>
+          />
 
           <div className="space-y-2">
             <p className="text-sm font-medium">Consent</p>
@@ -415,7 +424,12 @@ export function SubmitIntakeFormPage() {
             </p>
           )}
 
-          <Button type="submit" className="w-full" disabled={isLoading}>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={isLoading}
+            disabledReason={attachmentUpload.isUploading ? INTAKE_ATTACHMENT_WAIT : null}
+          >
             {isLoading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
