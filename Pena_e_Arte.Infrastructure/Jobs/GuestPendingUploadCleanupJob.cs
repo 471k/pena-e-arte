@@ -11,7 +11,10 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// endpoint (GetPresignedGuestUploadUrlHandler) lets any visitor generate a write URL with zero
 /// account cost, so an abandoned booking form leaves orphaned images with nothing else to clean
 /// them up. Deletes anything older than 48h whose key is not referenced by any
-/// AppointmentAttachment.ImageUrl or BookingDraftAttachment.ImageUrl, in both buckets (RUN10). The pre-existing authenticated "appointments/pending/" prefix
+/// AppointmentAttachment.ImageUrl or BookingDraftAttachment.ImageUrl. Lists the PRIVATE bucket only (RUN12): guest
+/// uploads have gone private since RUN10, the move left no guest-pending object in the public bucket on either
+/// environment (15 Dec 2026), and OrphanedObjectSweepJob still lists the whole public bucket as a slower net behind
+/// this job and counts anything outside the public allowlist. The pre-existing authenticated "appointments/pending/" prefix
 /// has the identical latent gap (no cleanup job for it either) — deliberately NOT fixed here,
 /// since that gap predates this feature and isn't made worse by it; only the new anonymous
 /// prefix — new attack surface this prompt introduces — gets a job. See architecture.md's
@@ -27,13 +30,10 @@ public class GuestPendingUploadCleanupJob(
 
     public async Task RunAsync(CancellationToken ct = default)
     {
-        List<(StorageBucket Bucket, R2ObjectInfo Object)> objects = [];
-        foreach (StorageBucket bucket in (StorageBucket[])[StorageBucket.Public, StorageBucket.Private])
-            objects.AddRange((await r2.ListByPrefixAsync(bucket, Prefix, ct)).Select(o => (bucket, o)));
+        IReadOnlyList<R2ObjectInfo> objects = await r2.ListByPrefixAsync(StorageBucket.Private, Prefix, ct);
 
         DateTime cutoff = DateTime.UtcNow - MinAge;
-        List<(StorageBucket Bucket, R2ObjectInfo Object)> candidates =
-            objects.Where(o => o.Object.LastModified < cutoff).ToList();
+        List<R2ObjectInfo> candidates = objects.Where(o => o.LastModified < cutoff).ToList();
         if (candidates.Count == 0)
         {
             logger.LogInformation(
@@ -45,13 +45,13 @@ public class GuestPendingUploadCleanupJob(
         HashSet<string> referencedKeys = await ReferencedKeysAsync(ct);
 
         int deleted = 0, failed = 0;
-        foreach ((StorageBucket bucket, R2ObjectInfo obj) in candidates)
+        foreach (R2ObjectInfo obj in candidates)
         {
             if (referencedKeys.Contains(obj.Key)) continue;
 
             try
             {
-                await r2.DeleteAsync(bucket, obj.Key, ct);
+                await r2.DeleteAsync(StorageBucket.Private, obj.Key, ct);
                 deleted++;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -72,9 +72,9 @@ public class GuestPendingUploadCleanupJob(
 
     /// <summary>
     /// The guest-pending keys any booking or saved draft still points at, matched by KEY and never by address: a row
-    /// may hold the current public address, an older one, or the private form, and during the move to private storage
-    /// (RUN10) the object and the row's address disagree for a moment. Matching addresses would then delete a file in
-    /// use. The read is the same size as the listing: both grow with the number of guest photos.
+    /// may hold the private form, the current public address or an older one (rows saved before RUN10 kept their
+    /// address when the move put the file in the private bucket), so matching addresses would delete a file in use.
+    /// The read is the same size as the listing: both grow with the number of guest photos.
     /// </summary>
     private async Task<HashSet<string>> ReferencedKeysAsync(CancellationToken ct)
     {
