@@ -247,7 +247,7 @@ sends the studio id and nothing else, so a connection cannot ask for a group.
 | Event | Hub | `studio:{id}` owner, admin | `studio-artists:{id}` | `studio-clients:{id}` |
 |---|---|---|---|---|
 | `AppointmentCreated`, `AppointmentConfirmed`, `AppointmentCompleted`, `AppointmentNoShow`, `AppointmentCancelled` | schedule | payload | payload | name |
-| `DepositCaptured`, `PaymentAuthorized`, `PaymentRefunded` | schedule | payload | payload | name |
+| `DepositCaptured`, `PaymentRefunded` | schedule | payload | payload | name |
 | `DesignUploaded`, `DesignRevisionExpired`, `DesignReviewed` (an approval and a change request alike, `ReviewDesignCommand`, since RT3) | design | payload | payload | name |
 | `AppointmentUpdated`, `AppointmentArtistAssigned`, `PaymentIntentCreated` (handlers since RT3 refetch by name, no payload read) | schedule | payload | name | name |
 | `NotificationReceived` (17 call sites: handlers and jobs) | notification | the row | `{ id, sentAt }` | `{ id, sentAt }` |
@@ -333,6 +333,7 @@ today, so they could become names without changing a screen; the 8 December ruli
 >
 > **Update 9 Dec 2026 (W9):** Flow B runs on POK Subscriptions (W1, production since 8 Dec 2026) and
 > the Stripe billing code was removed. What the paragraph above says about Flow B is history.
+> **Update 15 Dec 2026 (RUN12):** the `Stripe.net` package itself was removed too; no code used it after RUN11.
 
 **Currency (2026-09-27, Amendment C):** every Flow A `Payment`/`GiftCard`/`PackagePurchase`/
 `BoothRentCharge` carries the studio's own ISO 4217 currency, set once at creation and never
