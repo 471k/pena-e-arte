@@ -67,7 +67,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "If the studio takes deposits, \"Review your request\" shows the estimated deposit. There's nothing to choose: it comes from the studio's deposit policy. A percentage deposit is worked out from the artist's hourly rate, so it's shown once you choose an artist, or set when the studio assigns one if you let it choose. The exact amount is worked out when your request is saved, after any promo code or credit, and sending the request charges nothing.",
       "At a studio that takes card deposits, a booking that asks for a deposit can start at most 50 days from today: card payments can only be refunded for a limited time, so the deposit has to be taken close enough to the appointment to give it back if you cancel. \"Open times\" stops at that date and says so, and \"Later dates\" is turned off past it; a later time typed by hand is refused with the same reason. For a later date, contact the studio: the studio can book further ahead for you.",
       "Have a promo code from the studio, or someone's referral code? Open \"Promo or referral code (optional)\" and enter it in \"Promo code\" or \"Referral code\" — it's applied to your deposit automatically when you submit.",
-      "If the studio takes a deposit, you can pay it right after you submit. On the Card tab, the \"Amount to pay\" is shown above the payment box. You can also pay later with \"Pay deposit\" on the booking under My Bookings.",
+      "If the studio takes a deposit, you can pay it right after you submit. On the Card tab, the \"Amount to pay\" is shown above the payment box, which opens when you click \"Pay by card\". You can also pay later with \"Pay deposit\" on the booking under My Bookings.",
       "Describe what you're looking to get done, optionally pick a Style (or leave it unset for \"artist's choice\"), and optionally pick how you heard about the studio and add any safety notes (medical conditions, allergies, medications, skin concerns).",
       "Mark your desired placement: tick the areas in the \"Front of body\" and \"Back of body\" lists, or click them on the figure. Left and right mean your own left and right.",
       "Signed in? You can add optional \"Notes\" for anything else the studio should know. Notes are emailed to the studio and your artist, so put health details (conditions, allergies, medications) in \"Anything else I should know?\" instead, as the hint under the box says. Your own confirmation and reminder emails don't repeat your notes.",
@@ -492,11 +492,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Pay a deposit (card or cash)",
     route: "/pay/:paymentId",
-    keywords: ["pay deposit", "checkout", "card payment", "saved card", "3-D Secure", "bank code", "cancel payment", "lek", "exchange rate", "euro"],
+    keywords: ["pay deposit", "checkout", "card payment", "pay by card", "saved card", "3-D Secure", "bank code", "cancel payment", "lek", "exchange rate", "euro"],
     summary: "Securely authorize a deposit payment by card for your appointment.",
     steps: [
       "If you have a saved card, the \"Saved card\" tab is selected automatically — pick a card and click \"Pay with this card\". You may be asked to confirm with your bank the first time.",
-      "Otherwise, use the \"Card\" tab (called \"New card\" if you have saved cards), check the deposit amount shown above the payment box, and enter your email, card details, name on card and country in the payment box.",
+      "Otherwise, use the \"Card\" tab (called \"New card\" if you have saved cards), check the deposit amount shown above the payment box, click \"Pay by card\" to open the payment box, and enter your email, card details, name on card and country in it.",
+      "The payment box is provided by POK and opens only when you click \"Pay by card\", because opening it shares technical data with POK and its payment providers (the line above the button says so).",
       "Click \"Pay\". If your bank asks you to confirm the payment (3-D Secure), finish that step in the window that opens.",
     ],
     tips: [

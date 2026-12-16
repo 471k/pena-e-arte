@@ -21,6 +21,7 @@ import {
   type PayWithSavedCardSetupResponse,
 } from "@/features/payments/payment.types";
 import { PokCardForm } from "@/features/payments/components/PokCardForm";
+import { PayByCardButton } from "@/features/payments/components/PayByCardButton";
 import { describeCardPaymentError } from "@/features/payments/cardPaymentError";
 import { useGetSavedPaymentMethodsQuery } from "@/features/saved-payment-methods/savedPaymentMethodsApi";
 import type { SavedPaymentMethodResponse } from "@/features/saved-payment-methods/savedPaymentMethod.types";
@@ -65,6 +66,9 @@ function CardCheckoutForm({
   // order — a failed attempt leaves the POK order unpaid and payable.
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // RUN16 (5.10): POK's form contacts third parties as it loads, so it loads only once the payer clicks "Pay by card".
+  // Kept here, above the retry's remount, so "Try again" shows a fresh form without asking for the click again.
+  const [opened, setOpened] = useState(false);
 
   async function handleSuccess() {
     // The widget's own onSuccess is UX only — never the source of truth (ADR-0001: a webhook,
@@ -136,13 +140,17 @@ function CardCheckoutForm({
 
   return (
     <div className="space-y-3">
-      <PokCardForm
-        key={attempt}
-        orderId={orderId}
-        pokEnvironment={pokEnvironment}
-        onSuccess={() => void handleSuccess()}
-        onError={handleError}
-      />
+      {opened ? (
+        <PokCardForm
+          key={attempt}
+          orderId={orderId}
+          pokEnvironment={pokEnvironment}
+          onSuccess={() => void handleSuccess()}
+          onError={handleError}
+        />
+      ) : (
+        <PayByCardButton onOpen={() => setOpened(true)} />
+      )}
       <p className="text-xs text-center text-muted-foreground">
         Your card is charged now. If you cancel, the studio's cancellation policy decides how much is refunded.
       </p>
