@@ -55,6 +55,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<PokUpgrade> PokUpgrades => Set<PokUpgrade>();
     public DbSet<PokPeriodEndCharge> PokPeriodEndCharges => Set<PokPeriodEndCharge>();
     public DbSet<LaunchOfferStepUp> LaunchOfferStepUps => Set<LaunchOfferStepUp>();
+    public DbSet<BackupObjectExpiry> BackupObjectExpiries => Set<BackupObjectExpiry>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<ReferralCode> ReferralCodes => Set<ReferralCode>();
     public DbSet<ReferralRedemption> ReferralRedemptions => Set<ReferralRedemption>();

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Storage;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Services;
 
@@ -18,8 +19,11 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// requested erasure past the grace window (the Client row itself can't be removed because
 /// appointments/payments FK-reference it), deleting its Identity login too. RUN13: Pass 1 also expires
 /// intake forms (RetentionOptions.IntakeForms), and Pass 2d removes soft-deleted intake forms, booking
-/// photos (AppointmentAttachment) and tattoo records with their files, each file first. Same cross-tenant,
-/// IgnoreQueryFilters, two-pass shape as PaymentReconciliationJob — the soft-delete query filter
+/// photos (AppointmentAttachment) and tattoo records with their files, each file first. RUN16 (counsel's signed
+/// answer 5.12, 16 Dec 2026): Pass 1 keeps intake forms and tattoo records for RetentionOptions.IntakeForms /
+/// TattooRecords days after the client's last appointment (or the row's own date, if later), and booking photos for
+/// RetentionOptions.BookingPhotos days after their appointment, or CancelledBookingPhotos days after it was cancelled.
+/// Same cross-tenant, IgnoreQueryFilters, two-pass shape as PaymentReconciliationJob — the soft-delete query filter
 /// would otherwise hide exactly the rows this job must find.
 /// </summary>
 public class RetentionPurgeJob(
@@ -38,7 +42,7 @@ public class RetentionPurgeJob(
         DateTime now = time.GetUtcNow().UtcDateTime;
         DateTime graceCutoff = now.AddDays(-_opts.GracePeriodBeforeHardPurge);
 
-        (int formsSoft, int profilesSoft, int intakeSoft) = await SoftPurgeExpiredAsync(now, ct);
+        SoftPurgeCounts soft = await SoftPurgeExpiredAsync(now, ct);
         (int formsHard, int formsDeferred) = await HardPurgeConsentFormsAsync(graceCutoff, ct);
         int profilesHard = await HardPurgeClientProfilesAsync(graceCutoff, ct);
         ClientFilePurge files = await HardPurgeClientFilesAsync(graceCutoff, ct);
@@ -52,23 +56,26 @@ public class RetentionPurgeJob(
             "hard-purged {FormsHardPurged} consent forms ({FormsDeferred} deferred after a storage error) and {ProfilesHardPurged} client profiles " +
             "past the {GraceDays}-day grace window; anonymized {ClientsAnonymized} erased client(s); " +
             "intake forms: soft-deleted {IntakeSoftDeleted}, hard-purged {IntakeHardPurged} ({IntakeDeferred} deferred); " +
-            "booking photos: hard-purged {PhotosHardPurged} ({PhotosDeferred} deferred); " +
-            "tattoo records: hard-purged {TattooHardPurged} ({TattooDeferred} deferred); " +
+            "booking photos: soft-deleted {PhotosSoftDeleted}, hard-purged {PhotosHardPurged} ({PhotosDeferred} deferred); " +
+            "tattoo records: soft-deleted {TattooSoftDeleted}, hard-purged {TattooHardPurged} ({TattooDeferred} deferred); " +
             "files: deleted {FilesDeleted}, kept {FilesKeptShared} another row still names, {FilesFailed} failed",
-            formsSoft, profilesSoft, formsHard, formsDeferred, profilesHard, _opts.GracePeriodBeforeHardPurge, anonymized,
-            intakeSoft, files.Intake.Purged, files.Intake.Deferred,
-            files.Photos.Purged, files.Photos.Deferred,
-            files.Tattoos.Purged, files.Tattoos.Deferred,
+            soft.ConsentForms, soft.Profiles, formsHard, formsDeferred, profilesHard, _opts.GracePeriodBeforeHardPurge, anonymized,
+            soft.IntakeForms, files.Intake.Purged, files.Intake.Deferred,
+            soft.BookingPhotos, files.Photos.Purged, files.Photos.Deferred,
+            soft.TattooRecords, files.Tattoos.Purged, files.Tattoos.Deferred,
             files.Files.Deleted, files.Files.KeptShared, files.Files.Failed);
     }
 
     private readonly record struct PurgeCount(int Purged, int Deferred);
 
+    private readonly record struct SoftPurgeCounts(
+        int ConsentForms, int Profiles, int IntakeForms, int TattooRecords, int BookingPhotos);
+
     private sealed record ClientFilePurge(PurgeCount Intake, PurgeCount Photos, PurgeCount Tattoos, FileDeletionCounts Files);
 
     // ── Pass 1: soft-delete rows past their retention window ──────────────────────
 
-    private async Task<(int Forms, int Profiles, int IntakeForms)> SoftPurgeExpiredAsync(DateTime now, CancellationToken ct)
+    private async Task<SoftPurgeCounts> SoftPurgeExpiredAsync(DateTime now, CancellationToken ct)
     {
         // IgnoreQueryFilters: retention runs platform-wide across every tenant, and the
         // soft-delete filter (DeletedAt == null) would otherwise hide the rows to expire.
@@ -114,21 +121,63 @@ public class RetentionPurgeJob(
             }
         }
 
-        // Intake forms (RUN13, D3): health answers, kept for the consent-form period from submission (or creation, for
-        // a form never submitted). Interim until Legal answers L25; see RetentionOptions.IntakeForms.
+        // Intake forms and tattoo records (RUN16, counsel 5.12): 7 years after the client's last appointment or account
+        // closure. Closure here is the erasure request (Client.ErasureRequestedAt), which already soft-deletes both at
+        // once (ClientDataErasure, RUN13), so the clock only needs the last appointment. Archiving a client
+        // (Client.ArchivedAt) is a reversible list tidy-up with no retention meaning, so it doesn't start the clock.
+        // The row's own date counts too, when it is later: a form filled in, or a record written, after the last
+        // appointment is kept the full period from that date (never shorter than RUN13's interim basis).
+        // The SQL keeps only rows whose own date is already past the cutoff; the last appointment is checked in memory.
         DateTime intakeCutoff = now.AddDays(-_opts.IntakeForms);
-        List<IntakeForm> expiredIntake = await db.IntakeForms
+        List<IntakeForm> oldIntake = await db.IntakeForms
             .IgnoreQueryFilters()
             .Where(i => i.DeletedAt == null && (i.SubmittedAt ?? i.CreatedAt) < intakeCutoff)
             .ToListAsync(ct);
-        foreach (IntakeForm intake in expiredIntake)
+        int intakeExpired = 0;
+        foreach (IntakeForm intake in oldIntake.Where(i => !HasAppointmentSince(lastApptByClient, i.ClientId, intakeCutoff)))
+        {
             intake.DeletedAt = now;
+            intakeExpired++;
+        }
 
-        if (expiredForms.Count > 0 || profilesExpired > 0 || expiredIntake.Count > 0)
+        DateTime tattooCutoff = now.AddDays(-_opts.TattooRecords);
+        List<TattooRecord> oldTattoos = await db.TattooRecords
+            .IgnoreQueryFilters()
+            .Where(t => t.DeletedAt == null && t.CompletedAt < tattooCutoff)
+            .ToListAsync(ct);
+        int tattoosExpired = 0;
+        foreach (TattooRecord record in oldTattoos.Where(t => !HasAppointmentSince(lastApptByClient, t.ClientId, tattooCutoff)))
+        {
+            record.DeletedAt = now;
+            tattoosExpired++;
+        }
+
+        // Booking photos (RUN16, counsel 5.12): 12 months after the appointment; 30 days after a booking that was
+        // cancelled and never took place. CancelAppointmentCommand is the only writer of Cancelled and stamps UpdatedAt
+        // with it, so UpdatedAt is the cancellation date; a later edit can only move it forward (kept longer, never
+        // shorter). A no-show did take a slot and can be disputed, so it follows the 12 months.
+        DateTime photoCutoff = now.AddDays(-_opts.BookingPhotos);
+        DateTime cancelledPhotoCutoff = now.AddDays(-_opts.CancelledBookingPhotos);
+        List<AppointmentAttachment> expiredPhotos = await db.AppointmentAttachments
+            .IgnoreQueryFilters()
+            .Where(a => a.DeletedAt == null
+                && (a.Appointment.Status == AppointmentStatus.Cancelled
+                    ? a.Appointment.UpdatedAt < cancelledPhotoCutoff
+                    : a.Appointment.Date < photoCutoff))
+            .ToListAsync(ct);
+        foreach (AppointmentAttachment photo in expiredPhotos)
+            photo.DeletedAt = now;
+
+        if (expiredForms.Count > 0 || profilesExpired > 0 || intakeExpired > 0 || tattoosExpired > 0 || expiredPhotos.Count > 0)
             await db.SaveChangesAsync(ct);
 
-        return (expiredForms.Count, profilesExpired, expiredIntake.Count);
+        return new SoftPurgeCounts(expiredForms.Count, profilesExpired, intakeExpired, tattoosExpired, expiredPhotos.Count);
     }
+
+    /// <summary>True when the client has a (not deleted) appointment on or after <paramref name="cutoff"/>: its intake
+    /// forms and tattoo records are still inside their period, counted from that appointment.</summary>
+    private static bool HasAppointmentSince(Dictionary<Guid, DateTime> lastApptByClient, Guid clientId, DateTime cutoff) =>
+        lastApptByClient.TryGetValue(clientId, out DateTime last) && last >= cutoff;
 
     // ── Pass 2a: hard-purge soft-deleted consent forms (delete R2 file first) ─────
 

@@ -70,6 +70,7 @@ public interface IAppDbContext
     DbSet<PokUpgrade> PokUpgrades { get; }
     DbSet<PokPeriodEndCharge> PokPeriodEndCharges { get; }
     DbSet<LaunchOfferStepUp> LaunchOfferStepUps { get; }
+    DbSet<BackupObjectExpiry> BackupObjectExpiries { get; }
     DbSet<UserSession> UserSessions { get; }
     DbSet<ReferralCode> ReferralCodes { get; }
     DbSet<ReferralRedemption> ReferralRedemptions { get; }

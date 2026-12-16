@@ -163,23 +163,8 @@ public class ErasureCoversClientFilesIntegrationTests(DatabaseFixture fixture)
         (await v.IntakeForms.IgnoreQueryFilters().AnyAsync(i => i.Id == s.IntakeId)).Should().BeFalse("the row goes; only the file stays");
     }
 
-    [Fact]
-    public async Task Job_IntakeRetention_SoftDeletesAt2555Days_NotAt2554()
-    {
-        Guid studio = Guid.NewGuid();
-        DateTimeOffset now = new(DateTime.UtcNow.Date.AddHours(12), TimeSpan.Zero);
-        Seeded old = await SeedAsync(studio, Guid.NewGuid(), submittedAt: now.UtcDateTime.AddDays(-2555).AddMinutes(-1));
-        Seeded younger = await SeedAsync(studio, Guid.NewGuid(), submittedAt: now.UtcDateTime.AddDays(-2554).AddMinutes(-1));
-
-        await RunJobAsync(FakeStorage.Create(), Opts(), time: new FixedTime(now));
-
-        await using AppDbContext v = fixture.CreateDbContext(studio);
-        (await v.IntakeForms.IgnoreQueryFilters().SingleAsync(i => i.Id == old.IntakeId)).DeletedAt.Should().Be(now.UtcDateTime);
-        (await v.IntakeForms.IgnoreQueryFilters().SingleAsync(i => i.Id == younger.IntakeId)).DeletedAt.Should().BeNull();
-        // Retention covers intake forms only (D3): photos and tattoo records get no window in this run.
-        (await v.TattooRecords.IgnoreQueryFilters().SingleAsync(t => t.Id == old.TattooId)).DeletedAt.Should().BeNull();
-        (await v.AppointmentAttachments.IgnoreQueryFilters().SingleAsync(p => p.Id == old.PhotoId)).DeletedAt.Should().BeNull();
-    }
+    // RUN16: the interim intake boundary (2555 days from submission) is replaced by counsel's basis, the last
+    // appointment: RetentionPeriodsIntegrationTests.
 
     [Fact]
     public async Task Job_SummaryLine_CarriesTheNewCounts()
@@ -190,8 +175,9 @@ public class ErasureCoversClientFilesIntegrationTests(DatabaseFixture fixture)
 
         logger.Messages(LogLevel.Information).Should().ContainSingle()
             .Which.Should().Contain("intake forms: soft-deleted ")
-            .And.Contain("booking photos: hard-purged ")
-            .And.Contain("tattoo records: hard-purged ")
+            .And.Contain("booking photos: soft-deleted ")
+            .And.Contain("tattoo records: soft-deleted ")
+            .And.Contain(", hard-purged ")
             .And.Contain("another row still names");
     }
 
@@ -199,17 +185,11 @@ public class ErasureCoversClientFilesIntegrationTests(DatabaseFixture fixture)
 
     private sealed record Seeded(Guid ClientId, Guid IntakeId, Guid PhotoId, Guid TattooId, string[] Keys);
 
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
-
-    private async Task RunJobAsync(IR2Service r2, RetentionOptions opts, ILogger<RetentionPurgeJob>? logger = null,
-        TimeProvider? time = null)
+    private async Task RunJobAsync(IR2Service r2, RetentionOptions opts, ILogger<RetentionPurgeJob>? logger = null)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.NewGuid());
         RetentionPurgeJob job = new(db, r2, NoOpIdentity, Options.Create(opts),
-            logger ?? NullLogger<RetentionPurgeJob>.Instance, time ?? TimeProvider.System);
+            logger ?? NullLogger<RetentionPurgeJob>.Instance, TimeProvider.System);
         await job.RunAsync();
     }
 
@@ -224,7 +204,7 @@ public class ErasureCoversClientFilesIntegrationTests(DatabaseFixture fixture)
 
     /// <summary>A client with an appointment, an intake form, a booking photo and a tattoo record with two photos,
     /// every file private. Keys: intake, booking photo, tattoo photo 1, tattoo photo 2.</summary>
-    private async Task<Seeded> SeedAsync(Guid studio, Guid userId, DateTime? submittedAt = null)
+    private async Task<Seeded> SeedAsync(Guid studio, Guid userId)
     {
         await using AppDbContext ctx = fixture.CreateDbContext(studio);
         Client client = new()
@@ -266,7 +246,7 @@ public class ErasureCoversClientFilesIntegrationTests(DatabaseFixture fixture)
             AppointmentId = appointment.Id,
             FormData = "{}",
             FileUrl = FakeStorage.PrivateRef(keys[0]),
-            SubmittedAt = submittedAt ?? DateTime.UtcNow,
+            SubmittedAt = DateTime.UtcNow,
         };
         AppointmentAttachment photo = new()
         {
