@@ -617,6 +617,13 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
     if (period === "Annual") await userEvent.setup().click(screen.getByRole("radio", { name: /annual/i }));
   }
 
+  // RUN16: counsel's signed 3.4, verbatim, in the small print.
+  it("states counsel's VAT sentence in the small print", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(screen.getByText("Prices in lek. Final prices: nothing is added at checkout.")).toBeInTheDocument();
+  });
+
   it("renders marketing's headline, sub-line, trial text and button", () => {
     loaded(ALL_PLANS);
     renderPage();

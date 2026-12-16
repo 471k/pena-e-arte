@@ -26,17 +26,23 @@ export const PLATFORM_TERMS_CLAUSES: ReadonlyArray<LegalClause> = [
     ],
   },
   {
-    heading: "5. Trial, grace period and suspension",
+    heading: "5. Trial and the Free plan",
     paragraphs: [
-      "A new studio gets a 14-day trial with all features and no card. If you do not choose a plan by the end of the trial, the studio goes into a 7-day read-only period: you can see and export your data but cannot create bookings. If you still have not chosen a plan after those 7 days, we suspend the account until you do. We tell you before we delete any data held for a suspended account.",
+      // RUN16: counsel's signed 2.1 (16 Dec 2026), verbatim.
+      "A new studio gets a 14-day trial with all features and no card (longer if you joined with a referral code; the sign-up page says how long). When the trial ends without a paid plan, your studio moves to the Free plan: nothing is charged, your data stays, and the Free plan’s limits apply. You can choose a paid plan at any time. If a renewal payment fails, our payment partner tries again on days 1, 3 and 7 while you keep your plan; if it still fails, your studio moves to the Free plan. If we suspend a studio’s account (clause 15), we tell you before we delete any data held for it.",
     ],
   },
   {
     heading: "6. Plans, fees and renewal",
     paragraphs: [
       "Plans and what each includes are shown on the pricing page. Prices are in lek and are final prices: they include VAT where VAT applies. The monthly prices are: Free 0, Solo 2,000, Studio 4,500 and Studio Plus 9,000 ALL. Monthly plans are billed each month in advance. Yearly plans are billed once a year in advance and cost ten times the monthly price (two months free). There are no setup fees, no per-booking fees and no commission on your deposits.",
-      "Paid plans renew automatically each month or year, by card on file through our payment partner (POK) once that option is available to you, or against our invoice if you pay by bank transfer. If a card payment fails we retry on days 1, 3 and 7. If it still fails the account becomes read-only and may be suspended.",
+      // RUN16: counsel's signed 5.2, 3.1 and 2.2 (16 Dec 2026), verbatim.
+      "Studios that price in euros are offered the same plans in euros: Solo 22, Studio 49 and Studio Plus 99 EUR a month, yearly ten times the monthly price.",
+      "Launch offer. Studios that subscribe by 7 January 2027 pay 80% less than the prices above (Solo 400, Studio 900, Studio Plus 1,800 ALL a month; yearly ten times the monthly offer price). A monthly plan keeps the offer price until we move it to the standard price: we tell you by email at least 30 days before, and the change applies from your first renewal after that. A yearly plan keeps the offer price for the year you paid; its renewal is at the standard price, with the same notice. You can cancel or change plan before the change applies.",
+      "Paid plans renew automatically each month or year, by the card you subscribed with through our payment partner (POK), or against our invoice if you pay by bank transfer. If a card renewal fails, clause 5 applies.",
       "The price in force when you subscribe or renew is the price you pay for that period. We will tell you at least 30 days before any price change takes effect, and a change never applies to a period you have already paid. If you do not accept a change you may cancel before it takes effect.",
+      // RUN16: counsel's signed 5.7, verbatim.
+      "Payments to TattooOS are collected by Ali Kreku (NIPT M12219042B), the business that operates TattooOS. That name appears on the payment page and on your bank statement (“ALI KREKU TIRANA ALB”).",
     ],
   },
   {
@@ -49,17 +55,31 @@ export const PLATFORM_TERMS_CLAUSES: ReadonlyArray<LegalClause> = [
     heading: "8. Yearly plans: cancelling and refunds",
     bullets: [
       "(a) You may cancel a yearly plan at any time. Access ends the day you cancel.",
-      "(b) We refund: the amount you actually paid for the current year, minus (months started × the monthly price in force when that year was bought or renewed), and never less than zero. A month that has started counts as a full month. Cancelling on day one counts as one month.",
+      "(b) We refund: the amount you actually paid for the current year, minus (months started × the monthly price in force when that year was bought or renewed (for a plan bought at an offer price, the offer’s monthly price)), and never less than zero. A month that has started counts as a full month. Cancelling on day one counts as one month.",
       "(c) Example: a Studio yearly plan costs 45,000 ALL, with a monthly price of 4,500 ALL. Cancelling in month 1 refunds 40,500, in month 3 refunds 31,500, in month 6 refunds 18,000, and from month 10 refunds nothing.",
       "(d) Account credit from referral rewards is not cash. It is not refunded and it ends when you cancel.",
       "(e) A failed yearly renewal ends the plan with no refund. If we suspend the studio for breaking these terms, the suspended time counts as used and no refund is due unless we decide otherwise in writing.",
       "(f) We cancel any card subscription first, so it cannot charge you again. We then pay the refund by bank transfer to an account in the studio’s own name, within 14 days of confirming the cancellation. We issue a corrective fiscal invoice for the refunded amount.",
       "(g) We show you the exact refund amount before you confirm the cancellation, and repeat it in the confirmation email.",
+      // RUN16: counsel's signed 5.4 with its extra sentence, verbatim (the software change, RUN8 YRCX1, is live).
+      "(h) If you cancel a yearly plan on our payment partner’s page instead of in TattooOS, your plan stays active until the end of the year you paid for and no refund is due, because you keep the access you paid for. You can still cancel in TattooOS before then to stop at once and receive the refund in (b).",
+    ],
+  },
+  {
+    // RUN16: counsel's signed 4 (new clause 8A), verbatim.
+    heading: "8A. First paid month back",
+    paragraphs: [
+      "Despite clause 9, if TattooOS isn’t right for your studio, cancel in the app during your first paid month (for a yearly plan, within 30 days of the first payment) and we refund that first payment in full. This applies once per studio. Your plan ends on the day you cancel, and the refund is paid as set out in clause 8(f).",
     ],
   },
   {
     heading: "9. Monthly plans",
-    paragraphs: ["You may cancel at any time. We do not refund the month already paid. Access continues until the end of that month."],
+    paragraphs: [
+      "You may cancel at any time. We do not refund the month already paid. Access continues until the end of that month.",
+      // RUN16: counsel's signed 5.5, verbatim.
+      "Moving to a higher monthly plan takes effect at once. We refund the unused part of the month you paid as: amount paid × unused whole days ÷ days in that period, rounded down to the currency’s smallest unit.",
+      "We pay refunds by bank transfer to an account in the studio’s own name; we ask you for the bank details by email.",
+    ],
   },
   {
     heading: "10. Referral rewards",
@@ -70,7 +90,7 @@ export const PLATFORM_TERMS_CLAUSES: ReadonlyArray<LegalClause> = [
   {
     heading: "11. How deposit money moves",
     paragraphs: [
-      "Client card deposits are paid to your own account with our payment partner (POK) under your agreement with that provider. TattooOS does not hold, pool or pay out your money and takes no commission. Card charges made by the payment partner are yours to bear. Refunds to clients are paid from your balance with the payment partner, so you must keep enough balance, and an automatic withdrawal that empties it can leave it negative when a refund lands. Chargebacks are handled between you and your payment partner, which charges a fee for each one (currently 75 EUR) that is yours to bear. Cash deposits are recorded by you and settled with the client directly. Subscription fees to TattooOS are paid as set out in clause 6 and are separate from your deposits. We add no surcharge to client card payments.",
+      "Client card deposits are paid to your own account with our payment partner (POK) under your agreement with that provider. TattooOS does not hold, pool or pay out your money and takes no commission. Card charges made by the payment partner are yours to bear. Refunds to clients are paid from your balance with the payment partner, so you must keep enough balance, and an automatic withdrawal that empties it can leave it negative when a refund lands. Our payment partner accepts a card refund only within 55 days of the card payment. After that, the refund can’t go back to the card: you pay the client back directly, for example by bank transfer or in cash, and record it in TattooOS. Chargebacks are handled between you and your payment partner, which charges a fee for each one (currently 75 EUR) that is yours to bear. Cash deposits are recorded by you and settled with the client directly. Subscription fees to TattooOS are paid as set out in clause 6 and are separate from your deposits. We add no surcharge to client card payments.",
     ],
   },
   {

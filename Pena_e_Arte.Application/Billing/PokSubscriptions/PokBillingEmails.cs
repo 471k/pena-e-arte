@@ -234,26 +234,33 @@ public static class PokBillingEmails
 
     // ── S5b: the step-up after the launch offer ─────────────────────────────────────────────────────────────
 
-    public const string LaunchOfferStepUpNoticeSubject = "Your launch offer price ends";
+    // RUN16: counsel's signed 3.2 (16 Dec 2026), verbatim (claude-shared/legal/lawyer-pack-terms-update-2026-12-16-signed.md).
+    // It says the card is charged and nothing needs doing, so it is sent only when the saved-card charge applies
+    // (RunLaunchOfferStepUpHandler checks). {date} is the renewal the move applies to, a day in Europe/Tirane.
+    public const string LaunchOfferStepUpNoticeSubjectText = "Your TattooOS price changes on {date}";
 
-    // TODO(legal L14): placeholder text. Legal writes the final notice. It states only what the code guarantees: the
-    // plan, the standard price and its currency, the date from which a renewal costs that price, and how to cancel
-    // before then. {plan}, {amount}, {period} and {date} are filled in by LaunchOfferStepUpNoticeBody.
     public const string LaunchOfferStepUpNoticeText =
-        "The launch offer has ended. Your {plan} plan stays at the offer price for now. From your first renewal on or " +
-        "after {date}, at least 30 days from this notice, it costs the standard price of {amount} per {period}. If you don't want to continue at that " +
-        "price, cancel your plan on the Billing page before that renewal; you keep it until the end of the period you paid for.";
+        "Your launch-offer price for {plan}, {offer price} a {period}, ends. From your renewal on {date} the price is " +
+        "{standard price} a {period}, charged to the card you use now. You don’t need to do anything to keep your plan. " +
+        "To change plan or cancel before then, go to Settings → Billing; nothing is charged if you cancel before {date}. " +
+        "This follows clause 6 of our Platform Terms.";
 
-    /// <param name="notBeforeDay">The earliest day of the move, already a date in Europe/Tirane (<see cref="FormatDateIn"/>).</param>
+    /// <param name="renewalDay">The renewal the move applies to, already a date in Europe/Tirane (<see cref="FormatDateIn"/>).</param>
+    public static string LaunchOfferStepUpNoticeSubject(string renewalDay) =>
+        LaunchOfferStepUpNoticeSubjectText.Replace("{date}", renewalDay, StringComparison.Ordinal);
+
+    /// <param name="plan">The tier's name ("Solo").</param>
+    /// <param name="renewalDay">The renewal the move applies to, already a date in Europe/Tirane (<see cref="FormatDateIn"/>).</param>
     public static string LaunchOfferStepUpNoticeBody(
-        string studioName, string plan, string amount, BillingInterval interval, string notBeforeDay) => Wrap(
-        "Your launch offer price ends",
+        string studioName, string plan, string offerAmount, string standardAmount, BillingInterval interval, string renewalDay) => Wrap(
+        Encode(LaunchOfferStepUpNoticeSubject(renewalDay)),
         studioName,
         LaunchOfferStepUpNoticeText
             .Replace("{plan}", Encode(plan), StringComparison.Ordinal)
-            .Replace("{amount}", Encode(amount), StringComparison.Ordinal)
+            .Replace("{offer price}", Encode(offerAmount), StringComparison.Ordinal)
+            .Replace("{standard price}", Encode(standardAmount), StringComparison.Ordinal)
             .Replace("{period}", interval == BillingInterval.Yearly ? "year" : "month", StringComparison.Ordinal)
-            .Replace("{date}", Encode(notBeforeDay), StringComparison.Ordinal),
+            .Replace("{date}", Encode(renewalDay), StringComparison.Ordinal),
         BillingUrl, "Open Billing");
 
     /// <summary>W1 S4c (S4-4): "Studio (monthly)", the plan a scheduled change moves to.</summary>
