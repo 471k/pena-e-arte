@@ -92,7 +92,7 @@ public class RetentionPurgeJobIntegrationTests(DatabaseFixture fixture)
         tenant.SetTenant(tenantId);
         StubCurrentUser user = new(Guid.NewGuid(), "owner");
 
-        RequestDataErasureHandler handler = new(db, NoOpIdentity);
+        RequestDataErasureHandler handler = new(db, NoOpIdentity, FakeStorage.Create(), NullLogger<RequestDataErasureHandler>.Instance);
         AuditLogBehavior<RequestDataErasureCommand, Unit> behavior = new(db, user, tenant);
         RequestDataErasureCommand command = new(clientId);
         await behavior.Handle(command, ct => handler.Handle(command, ct), default);
@@ -172,7 +172,7 @@ public class RetentionPurgeJobIntegrationTests(DatabaseFixture fixture)
         tenant.SetTenant(tenantId);
         StubCurrentUser user = new(userId, "client");
 
-        RequestMyDataErasureHandler handler = new(db, user, NoOpIdentity);
+        RequestMyDataErasureHandler handler = new(db, user, NoOpIdentity, FakeStorage.Create(), NullLogger<RequestMyDataErasureHandler>.Instance);
         AuditLogBehavior<RequestMyDataErasureCommand, Unit> behavior = new(db, user, tenant);
         RequestMyDataErasureCommand command = new();
         await behavior.Handle(command, ct => handler.Handle(command, ct), default);
@@ -270,7 +270,7 @@ public class RetentionPurgeJobIntegrationTests(DatabaseFixture fixture)
     {
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
         RetentionPurgeJob job = new(db, r2, NoOpIdentity, Options.Create(opts),
-            logger ?? NullLogger<RetentionPurgeJob>.Instance);
+            logger ?? NullLogger<RetentionPurgeJob>.Instance, TimeProvider.System);
         await job.RunAsync();
     }
 

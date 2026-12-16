@@ -63,8 +63,8 @@ export function DeleteAccountSection() {
           <h3 className="text-sm font-medium text-destructive-text">Delete my account</h3>
         </div>
         <p className="text-xs text-muted-foreground">
-          Permanently delete your account and personal data (your profile, body map, and consent
-          records). You&apos;re signed out immediately and can&apos;t log back in; your data is then
+          Permanently delete your account and personal data (your profile, body map, consent and
+          intake forms, tattoo records and booking photos). You&apos;re signed out immediately and can&apos;t log back in; your data is then
           permanently deleted after a 30-day grace period. This cannot be undone.
         </p>
         <div className="flex items-center gap-2">
@@ -96,8 +96,8 @@ export function DeleteAccountSection() {
             <DialogTitle>Delete your account?</DialogTitle>
             <DialogDescription>
               You&apos;ll be signed out immediately and won&apos;t be able to log back in. Your
-              profile, body map, and consent records are permanently deleted after a 30-day grace
-              period. This cannot be undone. Consider{" "}
+              profile, body map, consent and intake forms, tattoo records and booking photos are
+              permanently deleted after a 30-day grace period. This cannot be undone. Consider{" "}
               <button
                 type="button"
                 className="underline underline-offset-2 hover:text-foreground"
