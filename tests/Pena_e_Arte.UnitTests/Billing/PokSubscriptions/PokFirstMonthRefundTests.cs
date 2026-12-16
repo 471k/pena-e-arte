@@ -145,6 +145,25 @@ public class PokFirstMonthRefundTests
         Row().PlanId.Should().Be(_bed.FreePlanId);
     }
 
+    // RUN16 Phase 5 (counsel 4, clause 8A: "for a yearly plan, within 30 days of the first payment"): with the switch as
+    // production sets it, a yearly plan cancelled 31 days after its first payment gets nothing under 8A.
+    [Fact]
+    public async Task With_the_production_switch_a_yearly_plan_past_30_days_gets_nothing_under_8A()
+    {
+        IFirstMonthRefund production = Architecture.FirstMonthRefundProductionSettingTests.ProductionSwitch();
+        production.Enabled.Should().BeTrue();
+        _bed.SeedBilled(yearly: true);
+        _bed.SeedCharge(20_000m, UtcNow.AddDays(-31), 2_000m);
+        PokCancelsNow();
+
+        CancellationQuoteResponse quote = await Quote(production);
+        await Cancel(production, quote);
+
+        quote.Rule.Should().BeNull("8A's yearly window is 30 days");
+        quote.RefundAmount.Should().Be(16_000m, "clause 8(b) instead: 20,000 − 2 × 2,000");
+        _bed.Db.SubscriptionRefunds.Should().NotContain(r => r.Rule == RefundRule.FirstMonth);
+    }
+
     [Fact]
     public async Task On_a_yearly_offer_price_cancelled_on_day_31_gets_the_formula_on_the_offer_reference()
     {

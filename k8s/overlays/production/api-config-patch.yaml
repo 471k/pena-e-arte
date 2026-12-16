@@ -76,3 +76,9 @@ data:
   # LaunchOfferProductionSettingTests checks this value against the rule. No value = no offer; a subscription
   # started during the offer keeps its price after this instant (the price is the POK plan's, not this setting's).
   LaunchOffer__EndsAtUtc: "2027-01-07T23:00:00Z"
+  # First paid month back (HN4, W1 S4d): Terms clause 8A, counsel's signed item 4 (16 Dec 2026). Counsel's condition:
+  # on only once the yearly 30-day fix is live (HN4-FIX, #636) and clause 8A is published (RUN16 Phase 3, #676). Both
+  # are. Cancelling in the app during the first paid period (yearly: up to 30 days after the first payment) refunds
+  # that first payment in full by bank transfer, once per studio, and the plan ends that day. "false" turns it off
+  # again (the Terms then promise more than the app does: tell Legal). FirstMonthRefundProductionSettingTests reads it.
+  Billing__FirstMonthRefund__Enabled: "true"
