@@ -145,9 +145,9 @@ export const SMALL_PRINT_REFUND_BEFORE: string = "A yearly plan cancelled early 
 export const SMALL_PRINT_REFUND_LINK: string = "Studio Terms";
 // TODO(marketing): placeholder
 export const SMALL_PRINT_REFUND_AFTER: string = " set out.";
-/** F5 (Legal / Finance): VAT-inclusive, exclusive, or not charged is undecided, so no VAT sentence is shown.
- *  TODO(marketing): set the sentence once F5 is answered. */
-export const SMALL_PRINT_VAT: string | null = null;
+/** RUN16: counsel's signed 3.4 (16 Dec 2026), verbatim. True whether or not VAT applies, and matches clause 6 of the
+ *  Platform Terms ("they include VAT where VAT applies"). */
+export const SMALL_PRINT_VAT: string | null = "Prices in lek. Final prices: nothing is added at checkout.";
 
 // ── D29 step 1: the cancel-and-export line under the plans ──
 // Shown only while the API says so (`showCancelExportLine`, server setting Pricing:ShowCancelExportLine). The three
@@ -220,17 +220,15 @@ export function offerBadge(percentOff: number): string {
 export function offerAfterEnd(lastDay: string): string {
   return `After ${lastDay}, the standard price applies. If you subscribed during the offer, you'll hear from us at least 30 days before your price changes.`;
 }
-// TODO(marketing): placeholder (visually hidden context for a struck price)
 // RUN8 Phase 10 (Legal & Finance §7 §8, L14 Q2): the standard price has never been charged, so the struck amount is
-// read out as the standard price, never as a former ("was") price.
-// TODO(marketing): Phi asked marketing to check this wording (10 Dec).
+// read out as the standard price, never as a former ("was") price. Wording confirmed by Marketing (14 Dec 2026).
 export const PRICE_WAS: string = "Standard price";
 
 // RUN8 Phase 10: under each plan's price while the launch offer runs. `lastDay` is offerLastDay() ("7 January 2027",
 // the server's LaunchOffer:EndsAtUtc); `standardPrice` is the plan's own catalogue price, formatted.
-// TODO(marketing): Phi asked marketing to check this wording (10 Dec).
+// Marketing's wording (14 Dec 2026).
 export function offerStandardPriceLine(lastDay: string, standardPrice: string, yearly: boolean): string {
-  return `Launch offer until ${lastDay} · standard price ${standardPrice} ${yearly ? "a year" : "a month"} after that`;
+  return `Launch offer until ${lastDay}. Standard price after that: ${standardPrice} ${yearly ? "a year" : "a month"}`;
 }
 // TODO(marketing): placeholder
 export const PRICE_NOW: string = "now";

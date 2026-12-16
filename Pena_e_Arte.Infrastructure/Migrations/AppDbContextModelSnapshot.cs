@@ -596,6 +596,36 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("AuditLogEntries");
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.BackupObjectExpiry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTime>("FirstSeenMissingAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.HasKey("Id")
+                        .HasName("pk_backup_object_expiries");
+
+                    b.HasIndex("Bucket", "KeyHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_backup_object_expiries_bucket_key_hash");
+
+                    b.ToTable("backup_object_expiries", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.BookingDraft", b =>
                 {
                     b.Property<Guid>("Id")

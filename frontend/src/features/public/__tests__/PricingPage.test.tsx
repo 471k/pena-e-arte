@@ -429,12 +429,12 @@ describe("PricingPage: dormant launch offer (LP2 phase 3)", () => {
     loaded([FREE, { ...SOLO, offer: offerFor(FUTURE, [{ interval: "Monthly", price: 333 }, { interval: "Yearly", price: 3333 }]) }, STUDIO]);
     renderPage();
     expect(within(card("Solo")).getByTestId("offer-standard-price").textContent?.replace(/\u00a0/g, " "))
-      .toBe("Launch offer until 31 January 2099 · standard price ALL 2,000 a month after that");
+      .toBe("Launch offer until 31 January 2099. Standard price after that: ALL 2,000 a month");
     expect(within(card("Studio")).queryByTestId("offer-standard-price")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: /annual/i }));
     expect(within(card("Solo")).getByTestId("offer-standard-price").textContent?.replace(/\u00a0/g, " "))
-      .toBe("Launch offer until 31 January 2099 · standard price ALL 20,000 a year after that");
+      .toBe("Launch offer until 31 January 2099. Standard price after that: ALL 20,000 a year");
   });
 
   it("RUN8 Phase 10: once the offer has ended, only the standard price: no struck amount and no offer line", () => {
@@ -616,6 +616,13 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
   async function showPeriod(period: "Monthly" | "Annual") {
     if (period === "Annual") await userEvent.setup().click(screen.getByRole("radio", { name: /annual/i }));
   }
+
+  // RUN16: counsel's signed 3.4, verbatim, in the small print.
+  it("states counsel's VAT sentence in the small print", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(screen.getByText("Prices in lek. Final prices: nothing is added at checkout.")).toBeInTheDocument();
+  });
 
   it("renders marketing's headline, sub-line, trial text and button", () => {
     loaded(ALL_PLANS);

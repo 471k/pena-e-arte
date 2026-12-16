@@ -578,7 +578,7 @@ public class CreateAppointmentHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithImages_PersistsAttachmentsAndReturnsThemInOrder()
+    public async Task Handle_WithImages_PersistsAttachments_AndSendsNoneInTheResponse()
     {
         CreateAppointmentRequest req = ValidRequest() with
         {
@@ -592,18 +592,19 @@ public class CreateAppointmentHandlerTests
 
         AppointmentResponse result = await CreateSut().Handle(new CreateAppointmentCommand(req), default);
 
-        result.ImageUrls.Should().Equal("https://cdn.example.com/1.png", "https://cdn.example.com/2.png");
-        result.Attachments.Should().HaveCount(3);
+        // RUN10: this response is also the realtime event the whole studio receives, so it carries no photos. The
+        // pages refetch the appointment, and that read signs them.
+        result.ImageUrls.Should().BeNull();
+        result.Attachments.Should().BeNull();
         _db.AppointmentAttachments.Should().HaveCount(3);
         _db.AppointmentAttachments.Should().OnlyContain(a => a.AppointmentId == result.Id && a.StudioId == _studioId);
     }
 
     [Fact]
-    public async Task Handle_WithoutImages_ReturnsEmptyImageUrls()
+    public async Task Handle_WithoutImages_PersistsNone()
     {
-        AppointmentResponse result = await CreateSut().Handle(new CreateAppointmentCommand(ValidRequest()), default);
+        await CreateSut().Handle(new CreateAppointmentCommand(ValidRequest()), default);
 
-        result.ImageUrls.Should().BeEmpty();
         _db.AppointmentAttachments.Should().BeEmpty();
     }
 

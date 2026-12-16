@@ -9,6 +9,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Services.BookingDrafts;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.BookingDrafts;
@@ -39,10 +40,10 @@ public class ResumeBookingDraftHandlerTests
     }
 
     private Task<ResumeBookingDraftResponse> Resume(string token, FakeCurrentUser? as_ = null) =>
-        new ResumeBookingDraftHandler(_db, as_ ?? _owner, _tokens, _time).Handle(new ResumeBookingDraftCommand(token), default);
+        new ResumeBookingDraftHandler(_db, as_ ?? _owner, _tokens, FakeStorage.Create(), _time).Handle(new ResumeBookingDraftCommand(token), default);
 
     private Task<BookingDraftResponse?> Mine(FakeCurrentUser? as_ = null) =>
-        new GetMyBookingDraftHandler(_db, as_ ?? _owner, _time).Handle(new GetMyBookingDraftQuery(), default);
+        new GetMyBookingDraftHandler(_db, as_ ?? _owner, FakeStorage.Create(), _time).Handle(new GetMyBookingDraftQuery(), default);
 
     [Fact]
     public async Task Get_DoesNotReturnAnUnclaimedDraft()
@@ -126,7 +127,7 @@ public class ResumeBookingDraftHandlerTests
         ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
         tenant.StudioId.Returns(_studioId);
 
-        await new SaveMyBookingDraftHandler(_db, _owner, tenant, _time)
+        await new SaveMyBookingDraftHandler(_db, _owner, tenant, FakeStorage.Create(), _time)
             .Handle(new SaveMyBookingDraftCommand(new SaveBookingDraftRequest("""{"intake":{}}""", null)), default);
 
         _db.BookingDrafts.Single().ClaimedAt.Should().NotBeNull();
@@ -140,7 +141,7 @@ public class ResumeBookingDraftHandlerTests
         ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
         tenant.StudioId.Returns(_studioId);
 
-        await new SaveMyBookingDraftHandler(_db, _owner, tenant, _time)
+        await new SaveMyBookingDraftHandler(_db, _owner, tenant, FakeStorage.Create(), _time)
             .Handle(new SaveMyBookingDraftCommand(new SaveBookingDraftRequest("""{"intake":{"tattooDescription":"mine"}}""", null)), default);
 
         BookingDraft only = _db.BookingDrafts.Single();

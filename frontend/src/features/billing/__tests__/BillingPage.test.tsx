@@ -690,17 +690,17 @@ describe("BillingPage", () => {
     await screen.findByText(/plan usage/i);
 
     expect(screen.getByText("30 / 50")).toBeInTheDocument();
-    expect(screen.queryByText(/allowance used/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/SMS (for this month )?used up/i)).not.toBeInTheDocument();
   });
 
-  it("says messages go by email, and nothing is blocked, when the SMS allowance is used up", async () => {
+  it("says messages go by email, and everything else keeps working, when the month's SMS are used up", async () => {
     server.use(http.get("http://localhost/api/v1/billing/usage", () =>
       HttpResponse.json({ ...USAGE, smsPerMonth: { current: 50, max: 50 } })));
     renderPage();
     await screen.findByText(/plan usage/i);
 
     expect(screen.getByText("50 / 50")).toBeInTheDocument();
-    expect(screen.getByText(/allowance used: messages go by email until the 1st of next month\. nothing is blocked\./i))
+    expect(screen.getByText("SMS for this month used up. Messages go by email until the 1st of next month. Everything else keeps working."))
       .toBeInTheDocument();
   });
 
@@ -752,7 +752,7 @@ describe("BillingPage", () => {
 
     expect(screen.queryByText("Plan usage")).not.toBeInTheDocument();
     // RUN8 Phase 9: 120 for the whole trial, not a month.
-    expect(screen.getByText("During your trial you can send up to 120 SMS; everything else is unlimited."))
+    expect(screen.getByText("Your trial includes 120 SMS in total. Everything else is unlimited."))
       .toBeInTheDocument();
     expect(screen.getByText("31 / 120")).toBeInTheDocument();
     expect(screen.getByText("SMS")).toBeInTheDocument();
@@ -766,7 +766,7 @@ describe("BillingPage", () => {
       HttpResponse.json({ ...TRIAL_USAGE, smsPerMonth: { current: 120, max: 120 } })));
     renderPage();
 
-    expect(await screen.findByText("Allowance used: messages go by email for the rest of your trial. Nothing is blocked."))
+    expect(await screen.findByText("Trial SMS used up. Messages now go by email for the rest of your trial. Everything else keeps working."))
       .toBeInTheDocument();
     expect(screen.queryByText(/until the 1st of next month/)).not.toBeInTheDocument();
   });
@@ -778,7 +778,7 @@ describe("BillingPage", () => {
     await screen.findByText("Usage during your trial");
 
     expect(screen.getByText("120 / 120")).toBeInTheDocument();
-    expect(screen.getByText(/allowance used: messages go by email/i)).toBeInTheDocument();
+    expect(screen.getByText(/Trial SMS used up\. Messages now go by email/)).toBeInTheDocument();
   });
 
   it("a paid plan's card keeps the \"Plan usage\" heading and no trial note", async () => {
@@ -788,7 +788,7 @@ describe("BillingPage", () => {
     await screen.findByText(/plan usage/i);
 
     expect(screen.queryByText("Usage during your trial")).not.toBeInTheDocument();
-    expect(screen.queryByText(/during your trial you can send/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/your trial includes/i)).not.toBeInTheDocument();
   });
 
   it("hides the usage card, and the rest of Billing still works, when the usage request fails", async () => {

@@ -9,6 +9,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -45,14 +46,14 @@ public class BookingDraftIntegrationTests(DatabaseFixture fixture)
         Caller me = new(Guid.NewGuid());
 
         await using (AppDbContext a = fixture.CreateDbContext(studioA))
-            await new SaveMyBookingDraftHandler(a, me, Tenant(studioA), TimeProvider.System)
+            await new SaveMyBookingDraftHandler(a, me, Tenant(studioA), FakeStorage.Create(), TimeProvider.System)
                 .Handle(new SaveMyBookingDraftCommand(new SaveBookingDraftRequest("""{"tattooDescription":"at A"}""", null)), default);
         await using (AppDbContext b = fixture.CreateDbContext(studioB))
-            await new SaveMyBookingDraftHandler(b, me, Tenant(studioB), TimeProvider.System)
+            await new SaveMyBookingDraftHandler(b, me, Tenant(studioB), FakeStorage.Create(), TimeProvider.System)
                 .Handle(new SaveMyBookingDraftCommand(new SaveBookingDraftRequest("""{"tattooDescription":"at B"}""", null)), default);
 
         await using AppDbContext readA = fixture.CreateDbContext(studioA);
-        BookingDraftResponse? atA = await new GetMyBookingDraftHandler(readA, me, TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
+        BookingDraftResponse? atA = await new GetMyBookingDraftHandler(readA, me, FakeStorage.Create(), TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
 
         atA.Should().NotBeNull();
         atA!.Payload.Should().Be("""{"tattooDescription":"at A"}""");
@@ -60,7 +61,7 @@ public class BookingDraftIntegrationTests(DatabaseFixture fixture)
 
         // Both studios, so a missing filter can't pass by returning the right row by chance.
         await using AppDbContext readB = fixture.CreateDbContext(studioB);
-        BookingDraftResponse? atB = await new GetMyBookingDraftHandler(readB, me, TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
+        BookingDraftResponse? atB = await new GetMyBookingDraftHandler(readB, me, FakeStorage.Create(), TimeProvider.System).Handle(new GetMyBookingDraftQuery(), default);
         atB!.Payload.Should().Be("""{"tattooDescription":"at B"}""");
     }
 
@@ -71,7 +72,7 @@ public class BookingDraftIntegrationTests(DatabaseFixture fixture)
         Caller me = new(Guid.NewGuid());
         string key = $"{studio}/appointments/pending/u/AreaPhoto/{Guid.NewGuid()}.jpg";
         await using (AppDbContext seed = fixture.CreateDbContext(studio))
-            await new SaveMyBookingDraftHandler(seed, me, Tenant(studio), TimeProvider.System)
+            await new SaveMyBookingDraftHandler(seed, me, Tenant(studio), FakeStorage.Create(), TimeProvider.System)
                 .Handle(new SaveMyBookingDraftCommand(new SaveBookingDraftRequest("{}", [new($"{Address}/{key}", "AreaPhoto")])), default);
 
         await using AppDbContext job = fixture.CreateDbContext(Guid.Empty);

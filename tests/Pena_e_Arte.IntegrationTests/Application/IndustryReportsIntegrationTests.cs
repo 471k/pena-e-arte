@@ -10,6 +10,7 @@ using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 using System.Text;
 using System.Text.Json;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
 
@@ -23,8 +24,8 @@ public class IndustryReportsIntegrationTests(DatabaseFixture fixture)
     [Fact]
     public async Task GetIndustryReports_EmptyR2_ReturnsEmptyList()
     {
-        IR2Service r2 = Substitute.For<IR2Service>();
-        r2.ListByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        IR2Service r2 = FakeStorage.Create();
+        r2.ListByPrefixAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<R2ObjectInfo>>(Array.Empty<R2ObjectInfo>()));
 
         GetIndustryReportsHandler handler = new(r2);
@@ -37,15 +38,13 @@ public class IndustryReportsIntegrationTests(DatabaseFixture fixture)
     [Fact]
     public async Task GetIndustryReports_WithReports_ReturnsSummariesWithDownloadUrls()
     {
-        IR2Service r2 = Substitute.For<IR2Service>();
-        r2.ListByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        IR2Service r2 = FakeStorage.Create();
+        r2.ListByPrefixAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<R2ObjectInfo>>(new[]
             {
                 new R2ObjectInfo("reports/industry/2026-05.json", new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), 1024L),
                 new R2ObjectInfo("reports/industry/2026-06.json", new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc), 1024L),
             }));
-        r2.GeneratePresignedReadUrlAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
-            .Returns(call => $"https://r2.example.com/signed/{call.ArgAt<string>(0)}");
 
         GetIndustryReportsHandler handler = new(r2);
         IReadOnlyList<IndustryReportSummaryResponse> result =
@@ -61,14 +60,12 @@ public class IndustryReportsIntegrationTests(DatabaseFixture fixture)
     [Fact]
     public async Task GetIndustryReports_WithReports_PeriodExtractedCorrectly()
     {
-        IR2Service r2 = Substitute.For<IR2Service>();
-        r2.ListByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        IR2Service r2 = FakeStorage.Create();
+        r2.ListByPrefixAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<R2ObjectInfo>>(new[]
             {
                 new R2ObjectInfo("reports/industry/2026-06.json", DateTime.UtcNow, 512L),
             }));
-        r2.GeneratePresignedReadUrlAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
-            .Returns("https://r2.example.com/signed-url");
 
         GetIndustryReportsHandler handler = new(r2);
         IReadOnlyList<IndustryReportSummaryResponse> result =
@@ -76,7 +73,7 @@ public class IndustryReportsIntegrationTests(DatabaseFixture fixture)
 
         result.Should().HaveCount(1);
         result[0].Period.Should().Be("2026-06");
-        result[0].DownloadUrl.Should().Be("https://r2.example.com/signed-url");
+        result[0].DownloadUrl.Should().StartWith(FakeStorage.SignedLink(StorageBucket.Public, "reports/industry/2026-06.json"));
     }
 
     // ── IndustryReportJob — uploads to R2 ─────────────────────────────────────────
@@ -89,7 +86,7 @@ public class IndustryReportsIntegrationTests(DatabaseFixture fixture)
         byte[]? captured = null;
         string? capturedKey = null;
 
-        IR2Service r2 = Substitute.For<IR2Service>();
+        IR2Service r2 = FakeStorage.Create();
         r2.When(x => x.UploadAsync(
                 Arg.Any<string>(), Arg.Any<byte[]>(),
                 Arg.Any<string>(), Arg.Any<CancellationToken>()))
@@ -119,7 +116,7 @@ public class IndustryReportsIntegrationTests(DatabaseFixture fixture)
         await SeedActiveStudios(count: 2);
 
         byte[]? captured = null;
-        IR2Service r2 = Substitute.For<IR2Service>();
+        IR2Service r2 = FakeStorage.Create();
         r2.When(x => x.UploadAsync(
                 Arg.Any<string>(), Arg.Any<byte[]>(),
                 Arg.Any<string>(), Arg.Any<CancellationToken>()))

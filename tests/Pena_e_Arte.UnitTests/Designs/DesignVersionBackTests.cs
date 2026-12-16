@@ -8,6 +8,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Designs;
@@ -71,7 +72,7 @@ public class DesignVersionBackTests
     private FakeCurrentUser Client() => new(_clientUserId, "client");
 
     private Task<DesignRevisionResponse> Review(Guid revisionId, bool approved, FakeCurrentUser? user = null) =>
-        new ReviewDesignHandler(_db, _tenant, user ?? Client(), Substitute.For<IRealtimeNotifier>(), _sender)
+        new ReviewDesignHandler(_db, _tenant, user ?? Client(), Substitute.For<IRealtimeNotifier>(), _sender, FakeStorage.Create())
             .Handle(new ReviewDesignCommand(new ReviewDesignRequest(revisionId, approved, null)), default);
 
     private Task<DesignRevisionResponse> AskBack(Guid revisionId, string? notes = null, FakeCurrentUser? user = null) =>
@@ -230,7 +231,7 @@ public class DesignVersionBackTests
         _db.SaveChanges();
 
         DesignRevisionResponse r = await new UploadDesignRevisionHandler(
-                _db, _tenant, Substitute.For<IRealtimeNotifier>(), Substitute.For<IJobScheduler>(), new FakeCurrentUser(_artistUserId, "artist"))
+                _db, _tenant, Substitute.For<IRealtimeNotifier>(), Substitute.For<IJobScheduler>(), new FakeCurrentUser(_artistUserId, "artist"), FakeStorage.Create())
             .Handle(new UploadDesignRevisionCommand(new UploadDesignRevisionRequest(_designId, "https://r2.example.com/v4.png", null)), default);
 
         r.VersionNumber.Should().Be(4, "count + 1 would have repeated version 3");

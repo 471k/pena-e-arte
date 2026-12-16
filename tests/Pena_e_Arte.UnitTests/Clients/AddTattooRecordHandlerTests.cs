@@ -6,6 +6,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Clients;
@@ -19,7 +20,7 @@ public class AddTattooRecordHandlerTests
     public AddTattooRecordHandlerTests() =>
         _tenant.StudioId.Returns(_studioId);
 
-    private AddTattooRecordHandler CreateSut() => new(_db, _tenant);
+    private AddTattooRecordHandler CreateSut() => new(_db, _tenant, FakeStorage.Create());
 
     private async Task<(Client client, Artist artist)> AddClientAndArtistAsync()
     {

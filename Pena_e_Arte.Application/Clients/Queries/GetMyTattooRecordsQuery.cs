@@ -11,7 +11,7 @@ namespace Pena_e_Arte.Application.Clients.Queries;
 
 public record GetMyTattooRecordsQuery : IRequest<List<TattooRecordResponse>>;
 
-public class GetMyTattooRecordsHandler(IAppDbContext db, ICurrentUser currentUser)
+public class GetMyTattooRecordsHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2)
     : IRequestHandler<GetMyTattooRecordsQuery, List<TattooRecordResponse>>
 {
     public async Task<List<TattooRecordResponse>> Handle(GetMyTattooRecordsQuery query, CancellationToken ct)
@@ -22,10 +22,11 @@ public class GetMyTattooRecordsHandler(IAppDbContext db, ICurrentUser currentUse
         if (client is null)
             throw new NotFoundException(nameof(Client), currentUser.UserId);
 
-        return await db.TattooRecords
+        return (await db.TattooRecords
             .Where(t => t.ClientId == client.Id)
             .OrderByDescending(t => t.CompletedAt)
-            .Select(t => AddTattooRecordHandler.Map(t))
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .Select(t => AddTattooRecordHandler.Map(t, r2))
+            .ToList();
     }
 }

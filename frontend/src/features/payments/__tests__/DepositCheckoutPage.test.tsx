@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -56,6 +56,12 @@ const server = setupServer(
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
+
+// RUN16 (5.10): POK's card form loads only after the payer clicks "Pay by card".
+async function openCardForm(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole("button", { name: "Pay by card" }));
+  return screen.findByTestId("pok-checkout-form");
+}
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -152,30 +158,48 @@ describe("DepositCheckoutPage", () => {
 
   // ── Card form ────────────────────────────────────────────────────────────────
 
+  // RUN16 (counsel 5.10): POK's form sends data to third parties as soon as it loads, so it loads only on the payer's
+  // click, under the signed pack's line, verbatim.
+  it("doesn't load POK's card form until the payer clicks Pay by card, with POK's line above the button", async () => {
+    renderPage("pay-001");
+    const button = await screen.findByRole("button", { name: "Pay by card" });
+    const notice = screen.getByText(
+      "The card form is provided by POK. Opening it shares technical data with POK and its payment providers.",
+    );
+    expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("pok-checkout-form")).not.toBeInTheDocument();
+
+    fireEvent.click(button);
+
+    expect(await screen.findByTestId("pok-checkout-form")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay by card" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/The card form is provided by POK/)).not.toBeInTheDocument();
+  });
+
   it("shows the POK checkout widget with the order id from the client-token response", async () => {
     renderPage("pay-001");
-    const form = await screen.findByTestId("pok-checkout-form");
+    const form = await openCardForm();
     expect(form).toBeInTheDocument();
     expect(form.dataset.orderId).toBe("order-abc-xyz");
   });
 
   it("shows the server's own amount and currency in the form description", async () => {
     renderPage("pay-001");
-    await screen.findByTestId("pok-checkout-form");
+    await openCardForm();
     expect(screen.getByText(/paying a deposit of/i)).toBeInTheDocument();
     expect(screen.getByText("€100.50")).toBeInTheDocument();
   });
 
   it("ignores a forged ?amount in the URL and renders the server amount instead", async () => {
     renderPage("pay-001", "?amount=1.00+EUR");
-    await screen.findByTestId("pok-checkout-form");
+    await openCardForm();
     expect(screen.getByText("€100.50")).toBeInTheDocument();
     expect(screen.queryByText(/1\.00/)).not.toBeInTheDocument();
   });
 
   it("shows the POK security footer", async () => {
     renderPage("pay-001");
-    await screen.findByTestId("pok-checkout-form");
+    await openCardForm();
     expect(screen.getByText(/secured by pok/i)).toBeInTheDocument();
   });
 
@@ -190,7 +214,7 @@ describe("DepositCheckoutPage", () => {
       }),
     );
     renderPage("pay-001");
-    const form = await screen.findByTestId("pok-checkout-form");
+    const form = await openCardForm();
     await userEvent.click(within(form).getByRole("button", { name: /authorise deposit/i }));
 
     expect(await screen.findByText(/deposit authorised/i)).toBeInTheDocument();
@@ -203,7 +227,7 @@ describe("DepositCheckoutPage", () => {
       http.post("http://localhost/api/v1/payments/:id/confirm", () => HttpResponse.json({ status: "Paid" })),
     );
     renderPage("pay-001");
-    const form = await screen.findByTestId("pok-checkout-form");
+    const form = await openCardForm();
     await userEvent.click(within(form).getByRole("button", { name: /authorise deposit/i }));
 
     expect(await screen.findByText(/deposit paid/i)).toBeInTheDocument();
@@ -219,7 +243,7 @@ describe("DepositCheckoutPage", () => {
       ),
     );
     renderPage("pay-001");
-    const form = await screen.findByTestId("pok-checkout-form");
+    const form = await openCardForm();
     await userEvent.click(within(form).getByRole("button", { name: /authorise deposit/i }));
 
     expect(await screen.findByText(/couldn't confirm it yet/i)).toBeInTheDocument();
@@ -273,7 +297,7 @@ describe("DepositCheckoutPage — lek next to euro (Albanian EUR studios)", () =
     // 100.50 EUR x 90.74 = 9,119.37 -> frozen as 9,119 ALL when the order was created.
     clientToken({ studioCountryCode: "AL", referenceAmount: 9119, referenceCurrency: "ALL" });
     renderPage("pay-001");
-    await screen.findByTestId("pok-checkout-form");
+    await openCardForm();
 
     // Intl puts a no-break space between "ALL" and the number; \s matches it.
     expect(screen.getByText(/^€100\.50 \(ALL\s9,119\)$/)).toBeInTheDocument();
@@ -288,7 +312,7 @@ describe("DepositCheckoutPage — lek next to euro (Albanian EUR studios)", () =
     );
     clientToken({ amount: 5000, currency: "ALL", studioCountryCode: "AL" });
     renderPage("pay-001");
-    await screen.findByTestId("pok-checkout-form");
+    await openCardForm();
 
     expect(screen.getByText(/^ALL\s5,000$/)).toBeInTheDocument();
     expect(screen.queryByText(/charged in euros/i)).not.toBeInTheDocument();
@@ -297,7 +321,7 @@ describe("DepositCheckoutPage — lek next to euro (Albanian EUR studios)", () =
   it("shows no 'charged in euros' line for a euro studio outside Albania", async () => {
     clientToken({ studioCountryCode: "XK" });
     renderPage("pay-001");
-    await screen.findByTestId("pok-checkout-form");
+    await openCardForm();
 
     expect(screen.getByText("€100.50")).toBeInTheDocument();
     expect(screen.queryByText(/charged in euros/i)).not.toBeInTheDocument();

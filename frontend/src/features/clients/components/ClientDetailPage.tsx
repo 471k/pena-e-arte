@@ -65,6 +65,18 @@ function getInitials(firstName: string, lastName: string): string {
   return `${firstName?.[0] ?? ""}${lastName?.[0] ?? ""}`.toUpperCase();
 }
 
+/** RUN13: shown to an artist instead of a client's health details and forms when the client isn't theirs. */
+const HEALTH_HIDDEN_TEXT =
+  "Health details and forms are shown to the client's artist and the studio owner.";
+
+function HealthHiddenNotice() {
+  return (
+    <p className="text-sm text-muted-foreground text-center py-4" data-testid="health-hidden">
+      {HEALTH_HIDDEN_TEXT}
+    </p>
+  );
+}
+
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", {
     day: "numeric", month: "short", year: "numeric",
@@ -106,10 +118,23 @@ export function ClientDetailPage() {
     data: profile,
     isLoading: profileLoading,
     isUninitialized: profileUninitialized,
+    isError: profileIsError,
+    error: profileError,
   } = useGetClientProfileQuery(id!, { skip: !id });
 
+  // RUN13: an artist sees the health details and forms of their own clients only (assigned to them, or with a
+  // booking with them). For anyone else's the API answers 404: that is this state, not a failure. "No profile
+  // yet" stays a 200 with no body, so the two never look alike.
+  const healthHidden =
+    profileIsError &&
+    typeof profileError === "object" &&
+    profileError !== null &&
+    "status" in profileError &&
+    profileError.status === 404;
+  const profileFailed = profileIsError && !healthHidden;
+
   const profileNotFound =
-    !profileLoading && !profileUninitialized && !profile;
+    !profileLoading && !profileUninitialized && !profileIsError && !profile;
 
   const [upsertProfile,  { isLoading: isSaving }]    = useUpsertClientProfileMutation();
   const [updateBodyMap, { isLoading: isSavingMap }] = useUpdateBodyMapMutation();
@@ -266,10 +291,12 @@ export function ClientDetailPage() {
               <Send className="h-3.5 w-3.5" />
               Send Reminder
             </SubscriptionGatedButton>
-            <SubscriptionGatedButton variant="outline" size="sm" onClick={startEdit} className="gap-1.5">
-              <Pencil className="h-3.5 w-3.5" />
-              {profileNotFound ? "Add Profile" : "Edit Profile"}
-            </SubscriptionGatedButton>
+            {!healthHidden && !profileFailed && (
+              <SubscriptionGatedButton variant="outline" size="sm" onClick={startEdit} className="gap-1.5">
+                <Pencil className="h-3.5 w-3.5" />
+                {profileNotFound ? "Add Profile" : "Edit Profile"}
+              </SubscriptionGatedButton>
+            )}
           </div>
         )}
 
@@ -415,7 +442,13 @@ export function ClientDetailPage() {
 
             {/* Profile tab */}
             <TabsContent value="profile" className="mt-4 space-y-4">
-              {profileNotFound ? (
+              {healthHidden ? (
+                <HealthHiddenNotice />
+              ) : profileFailed ? (
+                <p role="alert" className="text-sm text-destructive text-center py-4">
+                  Couldn&apos;t load health details. Try again later.
+                </p>
+              ) : profileNotFound ? (
                 <p className="text-sm text-muted-foreground text-center py-4">
                   No profile information yet.
                 </p>
@@ -448,7 +481,7 @@ export function ClientDetailPage() {
                 </Card>
               )}
 
-              {!profileNotFound && (
+              {!profileNotFound && !healthHidden && !profileFailed && (
                 <Card>
                   <CardContent className="p-4 space-y-3">
                     <div className="flex items-center justify-between">
@@ -552,51 +585,57 @@ export function ClientDetailPage() {
 
             {/* Forms tab */}
             <TabsContent value="forms" className="mt-4 space-y-4">
-              {/* Intake forms */}
-              <div className="space-y-2">
-                <h3 className="text-sm font-medium">Intake Forms</h3>
-                {intakeLoading && <Skeleton className="h-14 w-full" />}
-                {!intakeLoading && intakeForms.length === 0 && (
-                  <p className="text-xs text-muted-foreground py-2">No intake forms.</p>
-                )}
-                {!intakeLoading && intakeForms.map((form) => (
-                  <Link
-                    key={form.id}
-                    to={`/forms/intake/${form.id}`}
-                    className="block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
-                  >
-                    <Card className="hover:bg-muted/40 transition-colors">
-                      <CardContent className="p-3 flex items-center justify-between gap-3">
-                        <p className="text-sm">{formatDate(form.submittedAt ?? form.createdAt)}</p>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                      </CardContent>
-                    </Card>
-                  </Link>
-                ))}
-              </div>
+              {healthHidden ? (
+                <HealthHiddenNotice />
+              ) : (
+                <>
+                  {/* Intake forms */}
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-medium">Intake Forms</h3>
+                    {intakeLoading && <Skeleton className="h-14 w-full" />}
+                    {!intakeLoading && intakeForms.length === 0 && (
+                      <p className="text-xs text-muted-foreground py-2">No intake forms.</p>
+                    )}
+                    {!intakeLoading && intakeForms.map((form) => (
+                      <Link
+                        key={form.id}
+                        to={`/forms/intake/${form.id}`}
+                        className="block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                      >
+                        <Card className="hover:bg-muted/40 transition-colors">
+                          <CardContent className="p-3 flex items-center justify-between gap-3">
+                            <p className="text-sm">{formatDate(form.submittedAt ?? form.createdAt)}</p>
+                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                          </CardContent>
+                        </Card>
+                      </Link>
+                    ))}
+                  </div>
 
-              {/* Consent forms */}
-              <div className="space-y-2">
-                <h3 className="text-sm font-medium">Consent Forms</h3>
-                {consentLoading && <Skeleton className="h-14 w-full" />}
-                {!consentLoading && consentForms.length === 0 && (
-                  <p className="text-xs text-muted-foreground py-2">No consent forms.</p>
-                )}
-                {!consentLoading && consentForms.map((form) => (
-                  <Link
-                    key={form.id}
-                    to={`/forms/consent/${form.id}`}
-                    className="block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
-                  >
-                    <Card className="hover:bg-muted/40 transition-colors">
-                      <CardContent className="p-3 flex items-center justify-between gap-3">
-                        <p className="text-sm">{formatDate(form.signedAt ?? form.createdAt)}</p>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                      </CardContent>
-                    </Card>
-                  </Link>
-                ))}
-              </div>
+                  {/* Consent forms */}
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-medium">Consent Forms</h3>
+                    {consentLoading && <Skeleton className="h-14 w-full" />}
+                    {!consentLoading && consentForms.length === 0 && (
+                      <p className="text-xs text-muted-foreground py-2">No consent forms.</p>
+                    )}
+                    {!consentLoading && consentForms.map((form) => (
+                      <Link
+                        key={form.id}
+                        to={`/forms/consent/${form.id}`}
+                        className="block focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                      >
+                        <Card className="hover:bg-muted/40 transition-colors">
+                          <CardContent className="p-3 flex items-center justify-between gap-3">
+                            <p className="text-sm">{formatDate(form.signedAt ?? form.createdAt)}</p>
+                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                          </CardContent>
+                        </Card>
+                      </Link>
+                    ))}
+                  </div>
+                </>
+              )}
             </TabsContent>
 
             {/* Appointments tab */}

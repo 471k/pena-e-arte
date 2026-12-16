@@ -51,6 +51,11 @@ export function RefundPolicyPage() {
           A card deposit is charged in full when you pay it, not held until your
           appointment. It is paid to the studio.
         </p>
+        {/* RUN16: counsel's signed 5.1 (16 Dec 2026), verbatim. */}
+        <p>
+          A card deposit can be taken at most 50 days before your appointment, and a booking with a paid
+          card deposit can’t be moved to more than 50 days after the payment.
+        </p>
       </Section>
 
       <Section heading="Your right to withdraw">
@@ -125,6 +130,16 @@ export function RefundPolicyPage() {
           Cancelling a yearly TattooOS plan refunds the amount paid minus the months started at the
           monthly price, as set out in clause 8 of the Platform Terms for Studios. Monthly plans are
           not refunded for the month already paid.
+        </p>
+        {/* RUN16: counsel's signed 5.5 (16 Dec 2026), verbatim. */}
+        <p>
+          Moving to a higher monthly plan takes effect at once. We refund the unused part of the month
+          you paid as: amount paid × unused whole days ÷ days in that period, rounded down to the
+          currency’s smallest unit.
+        </p>
+        <p>
+          We pay refunds by bank transfer to an account in the studio’s own name; we ask you for the
+          bank details by email.
         </p>
       </Section>
     </PublicContentLayout>

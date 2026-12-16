@@ -7,6 +7,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Appointments;
@@ -95,7 +96,7 @@ public class GetAppointmentPreparationHandlerTests
         client.Role.Returns("client");
         client.UserId.Returns(clientUserId);
         ClientAppointmentDetailResponse detail = await new GetMyAppointmentHandler(
-                _db, client, Substitute.For<IIdentityService>(), Substitute.For<INotificationPreferenceService>())
+                _db, client, Substitute.For<IIdentityService>(), Substitute.For<INotificationPreferenceService>(), FakeStorage.Create())
             .Handle(new GetMyAppointmentQuery(id), default);
 
         prep.Items.Select(i => (i.Key, i.Satisfied)).Should().Equal(detail.Readiness.Select(r => (r.Key, r.Satisfied)));

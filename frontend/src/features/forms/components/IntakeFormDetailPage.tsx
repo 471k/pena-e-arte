@@ -7,6 +7,7 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
 import { useGetIntakeFormByIdQuery } from "../intakeFormsApi";
 import { formatDateOnly } from "@/shared/utils/studioDay";
+import { StoredFileLink } from "@/shared/components/StoredFileLink";
 
 function formatDateTime(dateStr: string): string {
   return new Date(dateStr).toLocaleString("en-GB", {
@@ -164,7 +165,7 @@ export function IntakeFormDetailPage() {
   const { id }   = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const { data: form, isLoading, isError } =
+  const { data: form, isLoading, isError, refetch } =
     useGetIntakeFormByIdQuery(id ?? "", { skip: !id });
 
   return (
@@ -252,15 +253,14 @@ export function IntakeFormDetailPage() {
                 <DetailRow
                   label="Attachment"
                   value={
-                    <a
+                    <StoredFileLink
                       href={form.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      onExpired={() => void refetch()}
                       className="inline-flex items-center gap-1.5 text-sm text-link underline underline-offset-2 hover:opacity-80"
                     >
                       <Paperclip className="h-3.5 w-3.5" />
                       View file
-                    </a>
+                    </StoredFileLink>
                   }
                 />
               )}

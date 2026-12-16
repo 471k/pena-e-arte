@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -14,7 +15,7 @@ namespace Pena_e_Arte.Application.IntakeForms.Commands;
 
 public record SubmitIntakeFormCommand(SubmitIntakeFormRequest Request) : IRequest<IntakeFormResponse>;
 
-public class SubmitIntakeFormHandler(IAppDbContext db, ICurrentTenant tenant, ICurrentUser currentUser, ISender sender)
+public class SubmitIntakeFormHandler(IAppDbContext db, ICurrentTenant tenant, ICurrentUser currentUser, ISender sender, IR2Service r2)
     : IRequestHandler<SubmitIntakeFormCommand, IntakeFormResponse>
 {
     public async Task<IntakeFormResponse> Handle(SubmitIntakeFormCommand command, CancellationToken ct)
@@ -67,9 +68,9 @@ public class SubmitIntakeFormHandler(IAppDbContext db, ICurrentTenant tenant, IC
 
         await sender.Send(new SendIntakeFormSubmittedNotificationCommand(form.Id), ct);
 
-        return Map(form);
+        return Map(form, r2);
     }
 
-    internal static IntakeFormResponse Map(IntakeForm f) =>
-        new(f.Id, f.StudioId, f.ClientId, f.AppointmentId, f.FormData, f.FileUrl, f.SubmittedAt, f.CreatedAt);
+    internal static IntakeFormResponse Map(IntakeForm f, IR2Service r2) =>
+        new(f.Id, f.StudioId, f.ClientId, f.AppointmentId, f.FormData, r2.GetReadUrlOrNull(f.FileUrl), f.SubmittedAt, f.CreatedAt);
 }

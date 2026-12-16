@@ -38,6 +38,17 @@ export interface ClientDataExportProfile {
   dateOfBirth:  string | null;
   allergies:    string | null;
   medicalNotes: string | null;
+  /** RUN14: the body-map areas marked on the profile; empty when none are. */
+  bodyMapLocations: string[];
+}
+
+/** RUN14: a photo the client attached to a booking. */
+export interface ClientDataExportBookingPhoto {
+  /** "Reference" (an idea or inspiration image) or "AreaPhoto" (the place on the body). */
+  category:   string;
+  uploadedAt: string;
+  /** A signed link that opens for 15 minutes after the export. */
+  url:        string | null;
 }
 
 export interface ClientDataExportAppointment {
@@ -47,6 +58,20 @@ export interface ClientDataExportAppointment {
   status:         string;
   paymentAmount:  number | null;
   paymentStatus:  string | null;
+  photos:         ClientDataExportBookingPhoto[];
+}
+
+/** RUN14: an intake (health) form the client filled in. */
+export interface ClientDataExportIntakeForm {
+  id:            string;
+  appointmentId: string | null;
+  submittedAt:   string | null;
+  /** The answers exactly as stored: a JSON object, field name to answer. */
+  answers:       string;
+  consentText:   string | null;
+  consentedAt:   string | null;
+  /** A signed link to the attached file, or null when the form has none. */
+  attachmentUrl: string | null;
 }
 
 export interface ClientDataExportConsentForm {
@@ -70,10 +95,13 @@ export interface ClientDataExportStudioSection {
   profile:       ClientDataExportProfile;
   appointments:  ClientDataExportAppointment[];
   consentForms:  ClientDataExportConsentForm[];
+  intakeForms:   ClientDataExportIntakeForm[];
   tattooRecords: ClientDataExportTattooRecord[];
 }
 
 export interface ClientDataExportResponse {
+  /** A sentence for the reader of the file: its links stop opening after 15 minutes. */
+  note:    string;
   studios: ClientDataExportStudioSection[];
 }
 
@@ -114,7 +142,10 @@ export interface TattooRecordResponse {
   appointmentId: string | null;
   description:   string;
   bodyLocation:  string;
+  /** Stored references: send them back when editing. A browser can't open them. */
   photoUrls:     string[];
+  /** The same photos, same order, as links that open for a few minutes. Never send one back. */
+  photoDisplayUrls: string[];
   completedAt:   string;
   createdAt:     string;
 }
@@ -143,10 +174,10 @@ export interface PortableTattooRecord {
   artistFirstName: string;
 }
 
+/** What any artist sees of a client who opted in to sharing. RUN14: never the body map. */
 export interface PortableClientProfile {
-  displayName:      string;
-  bodyMapLocations: string[];
-  tattooHistory:    PortableTattooRecord[];
+  displayName:   string;
+  tattooHistory: PortableTattooRecord[];
 }
 
 export const clientsApi = createApi({

@@ -5,13 +5,14 @@ using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Clients.Commands;
 
 public record UpdateTattooRecordCommand(Guid ClientId, Guid Id, UpdateTattooRecordRequest Request)
     : IRequest<TattooRecordResponse>;
 
-public class UpdateTattooRecordHandler(IAppDbContext db)
+public class UpdateTattooRecordHandler(IAppDbContext db, IR2Service r2)
     : IRequestHandler<UpdateTattooRecordCommand, TattooRecordResponse>
 {
     public async Task<TattooRecordResponse> Handle(UpdateTattooRecordCommand command, CancellationToken ct)
@@ -31,6 +32,6 @@ public class UpdateTattooRecordHandler(IAppDbContext db)
 
         await db.SaveChangesAsync(ct);
 
-        return AddTattooRecordHandler.Map(record);
+        return AddTattooRecordHandler.Map(record, r2);
     }
 }

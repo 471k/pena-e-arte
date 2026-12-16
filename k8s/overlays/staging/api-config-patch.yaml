@@ -71,3 +71,12 @@ data:
   # reload this page"). Checked here on 8 Dec 2026 (curl and a real browser); production's overlay has the same
   # line since then.
   CloudflareR2__BindUploadSize: "true"
+  # Private storage (RUN10). Every file that isn't a portfolio image belongs in the private bucket, which has no public
+  # address; the app opens those files with signed links. StillPublicFolders names the kinds whose NEW uploads still go
+  # to the public bucket; each kind is switched by removing it from the list, and an empty list is the end state.
+  # Shortening it is safe at any time, and so is putting a kind back: a file is always read from the bucket its row
+  # names. Files a browser uploads (clients, appointments, conduct-reports, designs, feedback) need the private bucket
+  # to have the public one's CORS rule first, or the upload fails in the browser. Consent PDFs and industry reports,
+  # which the server writes itself, were switched on 14 Dec 2026; the rest on 15 Dec 2026, with this empty list.
+  CloudflareR2__PrivateBucketName: "pena-e-arte-staging-private"
+  CloudflareR2__StillPublicFolders: ""

@@ -4,6 +4,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Notifications.Queries;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
@@ -44,7 +45,7 @@ public class AddMyAppointmentImagesHandler(
         // in another studio's or another appointment's folder, is refused.
         string prefix = MyAppointmentImageRules.KeyPrefix(appointment.StudioId, appointment.Id);
         List<string> urls = command.Request.Urls.Distinct(StringComparer.Ordinal).ToList();
-        if (urls.Any(url => r2.TryGetObjectKey(url)?.StartsWith(prefix, StringComparison.Ordinal) != true))
+        if (urls.Any(url => r2.TryParse(url)?.Key.StartsWith(prefix, StringComparison.Ordinal) != true))
             throw new BusinessRuleViolationException("One of the images was not uploaded for this appointment. Upload it again.");
 
         HashSet<string> alreadyAttached = appointment.Attachments.Select(x => x.ImageUrl).ToHashSet(StringComparer.Ordinal);
@@ -80,12 +81,13 @@ public class AddMyAppointmentImagesHandler(
         logger.LogInformation(
             "Client added {ImageCount} reference images to appointment {AppointmentId}", added.Count, appointment.Id);
 
-        return await db.AppointmentAttachments
+        return (await db.AppointmentAttachments
             .AsNoTracking()
             .Where(x => x.AppointmentId == appointment.Id && x.Category == AppointmentAttachmentCategory.Reference)
             .OrderBy(x => x.UploadedAt)
-            .Select(x => new AppointmentAttachmentResponse(x.ImageUrl, x.Category.ToString()))
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .Select(x => new AppointmentAttachmentResponse(r2.GetReadUrl(x.ImageUrl), x.Category.ToString()))
+            .ToList();
     }
 
     // In-app only (the bell and the notification log), addressed to the appointment's artist; the studio when no
@@ -143,7 +145,7 @@ public class AddMyAppointmentImagesValidator : AbstractValidator<AddMyAppointmen
             .Must(urls => urls is null || urls.Count <= MyAppointmentImageRules.MaxReferenceImages)
             .WithMessage($"You can attach up to {MyAppointmentImageRules.MaxReferenceImages} reference images.");
         RuleForEach(x => x.Request.Urls)
-            .NotEmpty().MaximumLength(2048).Must(r2.IsR2Url)
+            .NotEmpty().MaximumLength(2048).Must(r2.IsStorageReference)
             .WithMessage("Image Url must reference a valid storage URL.");
     }
 }

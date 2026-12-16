@@ -507,8 +507,8 @@ function SmsUsageRow({ dim, isTrial }: { dim: PlanUsageDimension; isTrial: boole
       {usedUp && (
         <p className="text-xs text-muted-foreground">
           {isTrial
-            ? "Allowance used: messages go by email for the rest of your trial. Nothing is blocked."
-            : "Allowance used: messages go by email until the 1st of next month. Nothing is blocked."}
+            ? "Trial SMS used up. Messages now go by email for the rest of your trial. Everything else keeps working."
+            : "SMS for this month used up. Messages go by email until the 1st of next month. Everything else keeps working."}
         </p>
       )}
     </div>
@@ -525,7 +525,7 @@ function PlanUsagePanel({ usage }: { usage: PlanUsageResponse }) {
         <p className="text-sm font-medium">{isTrial ? "Usage during your trial" : "Plan usage"}</p>
         {isTrial && typeof trialSmsMax === "number" && (
           <p className="text-xs text-muted-foreground">
-            During your trial you can send up to {trialSmsMax} SMS; everything else is unlimited.
+            Your trial includes {trialSmsMax} SMS in total. Everything else is unlimited.
           </p>
         )}
         <BookingCapCallout appointments={usage.appointmentsPerMonth} />

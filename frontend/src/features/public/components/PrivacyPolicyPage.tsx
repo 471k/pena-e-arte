@@ -44,6 +44,11 @@ export function PrivacyPolicyPage() {
           </Link>{" "}
           page. Our data-protection contact is the operator, at that address.
         </p>
+        {/* RUN16: counsel's signed 5.7 (16 Dec 2026), verbatim. */}
+        <p>
+          Payments to TattooOS are collected by Ali Kreku (NIPT M12219042B), the business that operates
+          TattooOS. That name appears on the payment page and on your bank statement (“ALI KREKU TIRANA ALB”).
+        </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
             <strong>The studio is the controller</strong> of your booking, consent-form, body-map and
@@ -67,7 +72,8 @@ export function PrivacyPolicyPage() {
           <li>Account and contact data: name, email, phone, password hash, role.</li>
           <li>
             Booking data: studio, artist, service, date and time, tattoo description, style, placement,
-            how you heard of the studio, notes, codes, deposit status.
+            how you heard of the studio, notes (sent to the studio and your artist by email), codes,
+            deposit status.
           </li>
           <li>Consent forms, body maps, designs, reference and portfolio images.</li>
           <li>
@@ -162,13 +168,22 @@ export function PrivacyPolicyPage() {
             and studio subscription payments where the studio pays by card
           </li>
         </ul>
+        {/* RUN16: counsel's signed 5.10 (16 Dec 2026), verbatim. */}
+        <p>
+          Card payments are made in a form provided by POK, our payment partner. When the form opens, POK
+          and the card-payment providers it uses (for example CyberSource, a Visa company) process your
+          payment details, and POK’s form may also send usage data to Google Analytics. POK’s own privacy
+          notice applies to that form.
+        </p>
         <p>
           <strong>Transfers.</strong> Some of these providers are located outside Albania and the EEA,
           including in the United States. Albania has no EU adequacy decision. We transfer data outside
           Albania and the EEA only where the receiving provider is covered by a recognised adequacy
           arrangement (for example the EU-US Data Privacy Framework where it is certified), or under
-          standard contractual clauses with the provider, with extra safeguards where needed. The health
-          notes you enter are not included in our emails or text messages. You may ask us for a copy of
+          standard contractual clauses with the provider, with extra safeguards where needed. Health
+          information you enter in the safety field, your client profile or consent forms is never
+          included in our emails or text messages. The general booking notes field is emailed to the
+          studio and your artist, so please don’t put health details there. You may ask us for a copy of
           the safeguards.
         </p>
         <p>
@@ -185,6 +200,15 @@ export function PrivacyPolicyPage() {
             the studio may need them to establish or defend a legal claim. They are then soft-deleted and,
             after a 30-day grace window, permanently purged.
           </li>
+          {/* RUN16: counsel's signed 5.12 (16 Dec 2026), verbatim. */}
+          <li>
+            Intake forms and tattoo records with their photos: 7 years after your last appointment or
+            account closure, for the same reason as consent forms.
+          </li>
+          <li>
+            Photos you attach to a booking: 12 months after the appointment, or 30 days after a booking
+            that was cancelled.
+          </li>
           <li>
             Health notes you type at booking are stored with the booking record. Erasing your data
             deletes them.
@@ -198,8 +222,10 @@ export function PrivacyPolicyPage() {
           <li>Tax and fiscal records: the period the law requires.</li>
           <li>Server logs are kept only for a short period, for security and to fix faults.</li>
           <li>
-            Database backups are kept for up to 7 days. Data you have erased can remain in them until they
-            expire, and is not restored except after a disaster, when erasures are applied again.
+            {/* RUN16: counsel's signed 5.11 (3), verbatim. */}
+            Backups are kept for up to 30 days (the database for 7). Data you have erased can remain in
+            them until they expire, and is not restored except after a disaster, when erasures are applied
+            again.
           </li>
         </ul>
         <p>
@@ -236,6 +262,8 @@ export function PrivacyPolicyPage() {
           without personal data, and test our controls. No system is perfectly secure. We report breaches
           to the Commissioner and to those affected as the law requires.
         </p>
+        {/* RUN16: counsel's signed 5.11 (2), verbatim. */}
+        <p>Files you upload are stored privately and open only through links that expire after a few minutes.</p>
       </Section>
 
       <Section heading="12. Children">

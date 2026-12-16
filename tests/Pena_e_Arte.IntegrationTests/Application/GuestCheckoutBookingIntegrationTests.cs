@@ -15,6 +15,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -122,7 +123,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>(), FakeStorage.Create());
 
         GuestBookingAckResponse result = await handler.Handle(
             new CreateGuestAppointmentCommand(studio.Slug, request), default);
@@ -183,7 +184,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>(), FakeStorage.Create());
 
         CreateGuestAppointmentRequest request = new(
             "Jamie", "Guest", email, "+351912345678", MarketingOptIn: false,
@@ -221,7 +222,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         CreateGuestAppointmentHandler handler = new(
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>());
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance, Substitute.For<IPaymentProvider>(), Substitute.For<IBookingCapNotifier>(), FakeStorage.Create());
 
         GuestBookingAckResponse result = await handler.Handle(
             new CreateGuestAppointmentCommand(studio.Slug, request), default);
@@ -367,7 +368,7 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
             db, tenant, _identity, _locker, _jobs, _realtime, _sender, _planLimits,
             _emailRenderer, _notifications, _appSettings, _resumeTokens, TimeProvider.System,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<CreateGuestAppointmentHandler>.Instance,
-            Substitute.For<IPaymentProvider>(), notifier);
+            Substitute.For<IPaymentProvider>(), notifier, FakeStorage.Create());
 
         GuestBookingAckResponse result = await handler.Handle(new CreateGuestAppointmentCommand(studio.Slug, new(
             "Jamie", "Guest", email, "+351912345678", MarketingOptIn: false,

@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -14,7 +15,8 @@ public record SubmitFeedbackCommand(SubmitFeedbackRequest Request) : IRequest<My
 public class SubmitFeedbackHandler(
     IAppDbContext db,
     ICurrentTenant tenant,
-    ICurrentUser user)
+    ICurrentUser user,
+    IR2Service r2)
     : IRequestHandler<SubmitFeedbackCommand, MyFeedbackReportResponse>
 {
     public async Task<MyFeedbackReportResponse> Handle(SubmitFeedbackCommand command, CancellationToken ct)
@@ -38,11 +40,11 @@ public class SubmitFeedbackHandler(
         db.FeedbackReports.Add(report);
         await db.SaveChangesAsync(ct);
 
-        return Map(report);
+        return Map(report, r2);
     }
 
     // Returned to the submitter, so the submitter's shape: no AdminNote.
-    internal static MyFeedbackReportResponse Map(FeedbackReport r) => new(
+    internal static MyFeedbackReportResponse Map(FeedbackReport r, IR2Service r2) => new(
         r.Id,
         r.Type.ToString(),
         r.Title,
@@ -52,5 +54,5 @@ public class SubmitFeedbackHandler(
         r.SubmitterRole,
         r.CreatedAt,
         r.ResolvedAt,
-        r.AttachmentUrls);
+        r2.GetReadUrls(r.AttachmentUrls));
 }

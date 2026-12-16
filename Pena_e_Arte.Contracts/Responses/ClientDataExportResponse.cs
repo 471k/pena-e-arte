@@ -6,7 +6,9 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// studio relationship, not just the active one. Never includes another client's data, another
 /// studio's unrelated records, or any Identity/auth internals (password hash, tokens).
 /// </summary>
-public record ClientDataExportResponse(List<ClientDataExportStudioSection> Studios);
+/// <param name="Note">Said in the file itself, because it is read long after the page that made it: the links in it stop
+/// opening after 15 minutes (RUN10).</param>
+public record ClientDataExportResponse(string Note, List<ClientDataExportStudioSection> Studios);
 
 public record ClientDataExportStudioSection(
     Guid StudioId,
@@ -14,8 +16,11 @@ public record ClientDataExportStudioSection(
     ClientDataExportProfile Profile,
     List<ClientDataExportAppointment> Appointments,
     List<ClientDataExportConsentForm> ConsentForms,
+    List<ClientDataExportIntakeForm> IntakeForms,
     List<ClientDataExportTattooRecord> TattooRecords);
 
+/// <param name="BodyMapLocations">The body-map areas marked on the client's profile at this studio (RUN14); empty when
+/// none are marked.</param>
 public record ClientDataExportProfile(
     string FirstName,
     string LastName,
@@ -24,15 +29,26 @@ public record ClientDataExportProfile(
     DateTime CreatedAt,
     DateOnly? DateOfBirth,
     string? Allergies,
-    string? MedicalNotes);
+    string? MedicalNotes,
+    List<string> BodyMapLocations);
 
+/// <param name="Photos">The photos the client attached to this booking (RUN14), oldest first.</param>
 public record ClientDataExportAppointment(
     Guid Id,
     DateTime Date,
     DateTime EndDate,
     string Status,
     decimal? PaymentAmount,
-    string? PaymentStatus);
+    string? PaymentStatus,
+    List<ClientDataExportBookingPhoto> Photos);
+
+/// <summary>A photo attached to a booking (RUN14).</summary>
+/// <param name="Category">"Reference" (an idea or inspiration image) or "AreaPhoto" (a photo of the place on the body).</param>
+/// <param name="Url">A time-limited signed read link, generated fresh on each export; never the stored reference.</param>
+public record ClientDataExportBookingPhoto(
+    string Category,
+    DateTime UploadedAt,
+    string? Url);
 
 /// <summary>
 /// SignedDocumentUrl is a time-limited signed R2 read URL, never the raw storage key and never
@@ -43,6 +59,22 @@ public record ClientDataExportConsentForm(
     Guid AppointmentId,
     DateTime? SignedAt,
     string? SignedDocumentUrl);
+
+/// <summary>An intake (health) form the client filled in (RUN14).</summary>
+/// <param name="AppointmentId">The booking the form was filled in for, when it was linked to one.</param>
+/// <param name="Answers">The form's answers exactly as stored: the JSON object the client submitted, field name to
+/// answer.</param>
+/// <param name="ConsentText">The consent text the client agreed to when submitting, word for word; null for forms
+/// submitted before that consent existed.</param>
+/// <param name="AttachmentUrl">A time-limited signed read link to the form's attached file; null when it has none.</param>
+public record ClientDataExportIntakeForm(
+    Guid Id,
+    Guid? AppointmentId,
+    DateTime? SubmittedAt,
+    string Answers,
+    string? ConsentText,
+    DateTime? ConsentedAt,
+    string? AttachmentUrl);
 
 public record ClientDataExportTattooRecord(
     Guid Id,

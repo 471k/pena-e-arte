@@ -13,6 +13,8 @@ import { useGetConsentFormByIdQuery } from "../consentFormsApi";
 import type { ConsentFormDetailResponse } from "../form.types";
 import { useStudioZone } from "@/features/studios/useStudioZone";
 import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
+import { StoredFileLink } from "@/shared/components/StoredFileLink";
+import { hasExtension } from "@/shared/uploads/signedLinks";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -108,13 +110,13 @@ function SignatureDisplay({ value }: { value: string }) {
   );
 }
 
-function ConsentFormDetail({ form }: { form: ConsentFormDetailResponse }) {
+function ConsentFormDetail({ form, onLinkExpired }: { form: ConsentFormDetailResponse; onLinkExpired: () => void }) {
   const navigate = useNavigate();
   const [copied, copy] = useCopyToClipboard();
   const role = useAppSelector((s) => s.auth.role);
   const { zone } = useStudioZone();
 
-  const isPdf = form.fileUrl?.toLowerCase().endsWith(".pdf") ?? false;
+  const isPdf = form.fileUrl ? hasExtension(form.fileUrl, "pdf") : false;
   const docLabel = isPdf ? "View signed consent (PDF)" : "View document";
 
   return (
@@ -221,27 +223,27 @@ function ConsentFormDetail({ form }: { form: ConsentFormDetailResponse }) {
                   <MissingDocumentNotice isClient={role === Role.Client} />
                 ) : (
                   <div className="flex items-center gap-3 flex-wrap">
-                    <a
+                    <StoredFileLink
                       href={form.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      onExpired={onLinkExpired}
                       className="inline-flex items-center gap-1.5 text-sm text-link underline underline-offset-2 hover:opacity-80"
                       aria-label={docLabel}
                     >
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                       {docLabel}
-                    </a>
+                    </StoredFileLink>
 
                     {isPdf && (
-                      <a
+                      <StoredFileLink
                         href={form.fileUrl}
+                        onExpired={onLinkExpired}
                         download
                         className="inline-flex items-center gap-1.5 text-sm text-foreground/60 hover:text-foreground transition-colors"
                         aria-label="Download signed consent form PDF"
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden />
                         Download
-                      </a>
+                      </StoredFileLink>
                     )}
                   </div>
                 )}
@@ -298,7 +300,7 @@ export function ConsentFormDetailPage() {
     canonical: id ? `/forms/consent/${id}` : "/forms/consent",
   });
 
-  const { data: form, isLoading, isError, error } =
+  const { data: form, isLoading, isError, error, refetch } =
     useGetConsentFormByIdQuery(id ?? "", { skip: !id });
 
   // Distinguish 404 from other errors (RTK Query exposes status on the error object)
@@ -357,7 +359,7 @@ export function ConsentFormDetailPage() {
         )}
 
         {/* ── Data ── */}
-        {form && <ConsentFormDetail form={form} />}
+        {form && <ConsentFormDetail form={form} onLinkExpired={() => void refetch()} />}
       </main>
     </div>
   );

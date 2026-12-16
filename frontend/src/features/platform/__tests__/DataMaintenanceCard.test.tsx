@@ -65,7 +65,7 @@ describe("DataMaintenanceCard", () => {
     const calls = trackRequests();
     renderCard();
 
-    const items = screen.getAllByRole("listitem");
+    const items = within(screen.getAllByRole("list")[0]).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(within(items[0]).getByText(/billed-amount snapshot/i)).toBeInTheDocument();
     expect(within(items[0]).getByText(/step 1/i)).toBeInTheDocument();

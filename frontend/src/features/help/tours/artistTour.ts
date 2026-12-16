@@ -20,7 +20,7 @@ export const artistTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="artist-clients-nav"]',
     title: "Your clients",
-    body: "Find any client's profile, tattoo history, and forms here.",
+    body: "Find a client's profile and tattoo history here. Health details and forms show for clients assigned to you or who have a booking with you.",
   },
   {
     targetSelector: '[data-tour="artist-messages-nav"]',

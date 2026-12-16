@@ -8,6 +8,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Designs;
@@ -24,7 +25,7 @@ public class ReviewDesignHandlerTests
     public ReviewDesignHandlerTests() =>
         _tenant.StudioId.Returns(_studioId);
 
-    private ReviewDesignHandler CreateSut() => new(_db, _tenant, _currentUser, _realtime, _sender);
+    private ReviewDesignHandler CreateSut() => new(_db, _tenant, _currentUser, _realtime, _sender, FakeStorage.Create());
 
     [Fact]
     public async Task Handle_ApproveRevisionWithNoExistingApproval_CreatesApprovalWithApprovedStatus()
@@ -147,7 +148,7 @@ public class ReviewDesignHandlerTests
     {
         FakeCurrentUser clientUser = FakeCurrentUser.Client();
         Guid revisionId = await SeedRevision(approval: null, clientUserId: clientUser.UserId);
-        ReviewDesignHandler sut = new(_db, _tenant, clientUser, _realtime, _sender);
+        ReviewDesignHandler sut = new(_db, _tenant, clientUser, _realtime, _sender, FakeStorage.Create());
 
         Func<Task> act = () => sut.Handle(
             new ReviewDesignCommand(new ReviewDesignRequest(revisionId, Approved: true, Notes: null)), default);
@@ -160,7 +161,7 @@ public class ReviewDesignHandlerTests
     {
         Guid revisionId = await SeedRevision(approval: null, clientUserId: Guid.NewGuid());
         FakeCurrentUser otherClientUser = FakeCurrentUser.Client();
-        ReviewDesignHandler sut = new(_db, _tenant, otherClientUser, _realtime, _sender);
+        ReviewDesignHandler sut = new(_db, _tenant, otherClientUser, _realtime, _sender, FakeStorage.Create());
 
         Func<Task> act = () => sut.Handle(
             new ReviewDesignCommand(new ReviewDesignRequest(revisionId, Approved: true, Notes: null)), default);

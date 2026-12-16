@@ -8,27 +8,21 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Jobs;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Jobs;
 
 public class OrphanedObjectSweepJobTests
 {
-    private const string Address = "https://media.example.com";
+    private const string Address = FakeStorage.PublicUrl;
     private static readonly DateTimeOffset Now = new(2026, 11, 17, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTime Old = Now.UtcDateTime.AddDays(-30);
 
     private readonly FakeDbContext _db = FakeDbContext.Create();
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
+    private readonly IR2Service _r2 = FakeStorage.Create();
     private readonly ListLogger<OrphanedObjectSweepJob> _logger = new();
     private readonly Guid _studio = Guid.NewGuid();
-
-    public OrphanedObjectSweepJobTests()
-    {
-        R2Service real = new(Substitute.For<IAmazonS3>(), Options.Create(new R2Options { BucketName = "b", PublicUrl = Address }));
-        _r2.IsR2Url(Arg.Any<string>()).Returns(ci => real.IsR2Url(ci.Arg<string>()));
-        _r2.TryGetObjectKey(Arg.Any<string>()).Returns(ci => real.TryGetObjectKey(ci.Arg<string>()));
-    }
 
     private Task Run(IAppDbContext? db = null, string? mode = null) =>
         new OrphanedObjectSweepJob(_r2, new StoredObjectReferenceReader(db ?? _db, _r2), new FixedTimeProvider(Now),
@@ -36,9 +30,9 @@ public class OrphanedObjectSweepJobTests
             .RunAsync();
 
     private void Bucket(params R2ObjectInfo[] objects) =>
-        _r2.ListAllExceptAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(objects);
+        _r2.ListAllExceptAsync(StorageBucket.Public, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns(objects);
 
-    private string Summary => _logger.Messages(LogLevel.Information).Single(m => m.Contains("listed"));
+    private string Summary => _logger.Messages(LogLevel.Information).Single(m => m.Contains("listed") && !m.Contains("private bucket"));
 
     [Fact]
     public async Task ReportsOnlyTheUnreferencedOldObjects_AndDeletesNothing()
@@ -59,8 +53,8 @@ public class OrphanedObjectSweepJobTests
         _logger.Messages(LogLevel.Information).Should().Contain(
             $"OrphanedObjectSweepJob (report-only) would delete 1 object(s), 40 bytes, owner {_studio}, area designs");
         Summary.Should().Contain("listed 4 object(s)").And.Contain("1 referenced").And.Contain("3 unreferenced (90 bytes)").And.Contain("deleted 0");
-        await _r2.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _r2.DidNotReceive().CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -152,6 +146,64 @@ public class OrphanedObjectSweepJobTests
         _logger.Entries.Should().BeEmpty();
     }
 
+    // RUN12: since RUN10 only {studioId}/portfolio/ belongs in the public bucket; anything else is counted, never acted on.
+    [Fact]
+    public async Task ThePublicSummary_CountsObjectsOutsideTheAllowlist_WhateverTheirAge()
+    {
+        Bucket(
+            new R2ObjectInfo($"{_studio}/portfolio/a/1.jpg", Old, 10),
+            new R2ObjectInfo($"{_studio}/portfolio/a/young.jpg", Now.UtcDateTime.AddDays(-1), 20),
+            new R2ObjectInfo($"{_studio}/designs/d/4.png", Old, 40),
+            new R2ObjectInfo($"{_studio}/appointments/a/young.png", Now.UtcDateTime.AddDays(-1), 1),
+            new R2ObjectInfo("backup-test/probe.txt", Old, 5),
+            new R2ObjectInfo($"consent/{_studio}/form.pdf", Old, 3));
+        _r2.ListAllExceptAsync(StorageBucket.Private, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns([new R2ObjectInfo($"{_studio}/clients/c/photos/1.jpg", Old, 7)]);
+
+        await Run();
+
+        Summary.Should().Contain("deleted 0. Outside the public allowlist (reported only): 4 object(s), 49 bytes. References:")
+            .And.EndWith("_quarantine/ not listed");
+        _logger.Messages(LogLevel.Information).Single(m => m.StartsWith("OrphanedObjectSweepJob (private bucket, report-only) listed"))
+            .Should().NotContain("allowlist").And.Contain("deleted 0. References:");
+        await _r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void OutsideAllowlist_IsEveryListedKeyThatIsNotUnderAStudiosPortfolio()
+    {
+        R2ObjectInfo[] listed =
+        [
+            new($"{_studio}/portfolio/a/1.jpg", Old, 1),
+            new($"{_studio}/portfolio", Old, 2),
+            new($"appointments/guest-pending/{_studio}/reference/1.jpg", Old, 4),
+            new("portfolio/x.jpg", Old, 8),
+            new($"{_studio}/designs/portfolio/1.jpg", Old, 16),
+        ];
+
+        OrphanedObjectSweepJob.OutsideAllowlist(listed).Should().Be((4, 30L));
+        OrphanedObjectSweepJob.OutsideAllowlist([]).Should().Be((0, 0L));
+    }
+
+    // RUN10: the quarantine folder's lock and expiry rules exist on the public bucket only.
+    [Fact]
+    public async Task ThePrivateBucket_IsReported_AndNeverTouched_EvenInQuarantineMode()
+    {
+        await AnyReference();
+        string referenced = $"{_studio}/clients/c/photos/1.jpg";
+        _db.AppointmentAttachments.Add(new AppointmentAttachment { StudioId = _studio, AppointmentId = Guid.NewGuid(), ImageUrl = FakeStorage.PrivateRef(referenced) });
+        await _db.SaveChangesAsync();
+        _r2.ListAllExceptAsync(StorageBucket.Private, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns([new R2ObjectInfo(referenced, Old, 10), new R2ObjectInfo($"{_studio}/clients/c/photos/2.jpg", Old, 20)]);
+
+        await Run(mode: "Quarantine");
+
+        _logger.Messages(LogLevel.Information).Should().Contain(
+            $"OrphanedObjectSweepJob (private bucket, report-only) would delete 1 object(s), 20 bytes, owner {_studio}, area clients");
+        await _r2.DidNotReceive().CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData("11111111-1111-1111-1111-111111111111/portfolio/a/1.jpg", "11111111-1111-1111-1111-111111111111", "portfolio")]
     [InlineData("11111111-1111-1111-1111-111111111111/portfolio/1.jpg", "11111111-1111-1111-1111-111111111111", "portfolio")]
@@ -169,7 +221,7 @@ public class OrphanedObjectSweepJobTests
 
     // A faithful server-side copy: the HEAD of _quarantine/<day>/<key> answers with the original's size and ETag.
     private void CopiesVerify() =>
-        _r2.HeadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _r2.HeadAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(ci => StatOf(ci.Arg<string>()[QuarantineDay.Length..]));
 
     private readonly Dictionary<string, R2ObjectStat> _stats = [];
@@ -207,8 +259,8 @@ public class OrphanedObjectSweepJobTests
         await Run(mode: mode);
 
         Summary.Should().StartWith("OrphanedObjectSweepJob (report-only)");
-        await _r2.DidNotReceive().CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _r2.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     // A typo must never switch the move on, and must not pass unnoticed either.
@@ -224,8 +276,8 @@ public class OrphanedObjectSweepJobTests
 
         _logger.Messages(LogLevel.Warning).Should().ContainSingle(m => m.Contains($"'{mode}'") && m.Contains("running report-only"));
         Summary.Should().StartWith("OrphanedObjectSweepJob (report-only)");
-        await _r2.DidNotReceive().CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _r2.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -237,8 +289,26 @@ public class OrphanedObjectSweepJobTests
         await Run(mode: "Quarantine");
 
         await _r2.Received(2).ListAllExceptAsync(
-            Arg.Is<IReadOnlyCollection<string>>(c => c.Contains("_quarantine/")), Arg.Any<CancellationToken>());
-        await _r2.DidNotReceive().ListByPrefixAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+            StorageBucket.Public, Arg.Is<IReadOnlyCollection<string>>(c => c.Contains("_quarantine/")), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().ListByPrefixAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    // RUN12: the count is a report; an object outside the allowlist moves only if it is an unreferenced old object anyway.
+    [Fact]
+    public async Task Quarantine_CountsObjectsOutsideTheAllowlist_AndMovesNoneOfThemBecauseOfIt()
+    {
+        string referenced = $"{_studio}/designs/d/kept.png";
+        _db.PortfolioImages.Add(new PortfolioImage { StudioId = _studio, ArtistId = Guid.NewGuid(), ImageUrl = $"{Address}/{referenced}" });
+        await _db.SaveChangesAsync();
+        Bucket(Obj(referenced, 40), Obj($"{_studio}/portfolio/a/1.jpg", 10, Now.UtcDateTime.AddDays(-1)));
+        CopiesVerify();
+
+        await Run(mode: "Quarantine");
+
+        QuarantineSummary.Should().Contain("hard-deleted 0. Outside the public allowlist (reported only): 1 object(s), 40 bytes. References:")
+            .And.EndWith("_quarantine/ not listed");
+        await _r2.DidNotReceive().CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -259,12 +329,12 @@ public class OrphanedObjectSweepJobTests
 
         Received.InOrder(() =>
         {
-            _r2.CopyAsync(orphan, QuarantineDay + orphan, Arg.Any<CancellationToken>());
-            _r2.HeadAsync(QuarantineDay + orphan, Arg.Any<CancellationToken>());
-            _r2.DeleteAsync(orphan, Arg.Any<CancellationToken>());
+            _r2.CopyAsync(StorageBucket.Public, orphan, QuarantineDay + orphan, Arg.Any<CancellationToken>());
+            _r2.HeadAsync(StorageBucket.Public, QuarantineDay + orphan, Arg.Any<CancellationToken>());
+            _r2.DeleteAsync(StorageBucket.Public, orphan, Arg.Any<CancellationToken>());
         });
-        await _r2.Received(1).CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _r2.Received(1).DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.Received(1).CopyAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.Received(1).DeleteAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<CancellationToken>());
         _logger.Messages(LogLevel.Information).Should().Contain(
             $"OrphanedObjectSweepJob (quarantine) moved 1 object(s), 20 bytes, owner {_studio}, area portfolio to _quarantine/2026-11-17/");
         QuarantineSummary.Should()
@@ -282,13 +352,13 @@ public class OrphanedObjectSweepJobTests
         string good = $"{_studio}/portfolio/a/good.jpg";
         Bucket(Obj(bad, 10), Obj(good, 20));
         CopiesVerify();
-        _r2.CopyAsync(bad, Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _r2.CopyAsync(StorageBucket.Public, bad, Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => throw new AmazonS3Exception("boom") { ErrorCode = "InternalError", StatusCode = System.Net.HttpStatusCode.InternalServerError });
 
         await Run(mode: "Quarantine");
 
-        await _r2.DidNotReceive().DeleteAsync(bad, Arg.Any<CancellationToken>());
-        await _r2.Received(1).DeleteAsync(good, Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(StorageBucket.Public, bad, Arg.Any<CancellationToken>());
+        await _r2.Received(1).DeleteAsync(StorageBucket.Public, good, Arg.Any<CancellationToken>());
         _logger.Messages(LogLevel.Warning).Should().ContainSingle(m =>
             m.Contains("copy failed for one object") && m.Contains("InternalError (500)") && m.Contains("the original stays in place"));
         QuarantineSummary.Should().Contain("moved 1 (20 bytes)").And.Contain("1 copy failed");
@@ -315,11 +385,11 @@ public class OrphanedObjectSweepJobTests
             "same size, other content" => new R2ObjectStat(20, "md5-somethingelse"),
             _ => new R2ObjectStat(20, null),
         };
-        _r2.HeadAsync(QuarantineDay + orphan, Arg.Any<CancellationToken>()).Returns(copy);
+        _r2.HeadAsync(StorageBucket.Public, QuarantineDay + orphan, Arg.Any<CancellationToken>()).Returns(copy);
 
         await Run(mode: "Quarantine");
 
-        await _r2.DidNotReceive().DeleteAsync(orphan, Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(StorageBucket.Public, orphan, Arg.Any<CancellationToken>());
         _logger.Messages(LogLevel.Warning).Should().ContainSingle(m => m.Contains("verify failed") && m.Contains(reason));
         QuarantineSummary.Should().Contain("1 copy not verified").And.Contain("moved 1 (30 bytes)");
     }
@@ -335,7 +405,7 @@ public class OrphanedObjectSweepJobTests
 
         await Run(mode: "Quarantine");
 
-        await _r2.DidNotReceive().DeleteAsync(orphan, Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(StorageBucket.Public, orphan, Arg.Any<CancellationToken>());
         QuarantineSummary.Should().Contain("1 copy not verified");
     }
 
@@ -369,7 +439,7 @@ public class OrphanedObjectSweepJobTests
         string orphan = $"{_studio}/portfolio/a/2.jpg";
         Bucket(Obj(orphan, 20), Obj($"{_studio}/portfolio/a/3.jpg", 30));
         CopiesVerify();
-        _r2.DeleteAsync(orphan, Arg.Any<CancellationToken>())
+        _r2.DeleteAsync(StorageBucket.Public, orphan, Arg.Any<CancellationToken>())
             .Returns(_ => throw new AmazonS3Exception("locked") { ErrorCode = "ObjectLockedByBucketPolicy", StatusCode = System.Net.HttpStatusCode.Conflict });
 
         await Run(mode: "Quarantine");
@@ -385,7 +455,7 @@ public class OrphanedObjectSweepJobTests
     {
         await AnyReference();
         Bucket(Obj($"{_studio}/portfolio/a/2.jpg", 20));
-        _r2.CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _r2.CopyAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => throw new AmazonS3Exception("denied") { ErrorCode = "AccessDenied", StatusCode = System.Net.HttpStatusCode.Forbidden });
 
         Func<Task> act = () => Run(mode: "Quarantine");
@@ -405,8 +475,8 @@ public class OrphanedObjectSweepJobTests
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*refused to move anything*");
         _logger.Messages(LogLevel.Error).Should().ContainSingle(m =>
             m.StartsWith("OrphanedObjectSweepJob (quarantine, refused)") && m.Contains("moved 0 because the reference reader returned no keys at all"));
-        await _r2.DidNotReceive().CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _r2.DidNotReceive().DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _r2.DidNotReceive().DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     // The brake's boundary: at 20 candidates, 10 unreferenced (exactly half) moves; 11 refuses.
@@ -434,12 +504,12 @@ public class OrphanedObjectSweepJobTests
         if (refused)
         {
             _logger.Messages(LogLevel.Error).Should().ContainSingle(m => m.Contains("moved 0 because 11 of 20 candidates look unreferenced, more than 50%"));
-            await _r2.DidNotReceive().CopyAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+            await _r2.DidNotReceive().CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         }
         else
         {
             _logger.Messages(LogLevel.Error).Should().BeEmpty();
-            await _r2.Received(10).DeleteAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+            await _r2.Received(10).DeleteAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<CancellationToken>());
         }
     }
 
@@ -463,14 +533,14 @@ public class OrphanedObjectSweepJobTests
     {
         await AnyReference();
         Bucket(Obj($"{_studio}/portfolio/a/secretname.jpg", 10), Obj($"{_studio}/designs/d/othername.png", 20));
-        _r2.CopyAsync($"{_studio}/designs/d/othername.png", Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _r2.CopyAsync(StorageBucket.Public, $"{_studio}/designs/d/othername.png", Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => throw new AmazonS3Exception($"could not copy {_studio}/designs/d/othername.png") { ErrorCode = "InternalError" });
         CopiesVerify();
 
         await Run();
         await Run(mode: "Quarantine");
         // Third run: every verify fails (wrong stat) and the other copy still throws, so the run fails the job.
-        _r2.HeadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new R2ObjectStat(1, "x"));
+        _r2.HeadAsync(StorageBucket.Public, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new R2ObjectStat(1, "x"));
         await FluentActions.Awaiting(() => Run(mode: "Quarantine")).Should().ThrowAsync<InvalidOperationException>();
 
         _logger.Entries.Should().NotBeEmpty().And.OnlyContain(e => !e.Message.Contains("secretname") && !e.Message.Contains("othername"));

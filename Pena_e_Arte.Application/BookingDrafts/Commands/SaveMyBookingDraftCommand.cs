@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.BookingDrafts.Queries;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -20,7 +21,8 @@ namespace Pena_e_Arte.Application.BookingDrafts.Commands;
 /// </summary>
 public record SaveMyBookingDraftCommand(SaveBookingDraftRequest Request) : IRequest<BookingDraftResponse>;
 
-public class SaveMyBookingDraftHandler(IAppDbContext db, ICurrentUser currentUser, ICurrentTenant tenant, TimeProvider time)
+public class SaveMyBookingDraftHandler(
+    IAppDbContext db, ICurrentUser currentUser, ICurrentTenant tenant, IR2Service r2, TimeProvider time)
     : IRequestHandler<SaveMyBookingDraftCommand, BookingDraftResponse>
 {
     public const string ExcludedFieldMessage =
@@ -68,13 +70,13 @@ public class SaveMyBookingDraftHandler(IAppDbContext db, ICurrentUser currentUse
         }
 
         await db.SaveChangesAsync(ct);
-        return GetMyBookingDraftHandler.Map(draft);
+        return GetMyBookingDraftHandler.Map(draft, r2);
     }
 }
 
 public class SaveMyBookingDraftValidator : AbstractValidator<SaveMyBookingDraftCommand>
 {
-    public SaveMyBookingDraftValidator(IR2Service r2)
+    public SaveMyBookingDraftValidator(IR2Service r2, ICurrentTenant tenant)
     {
         RuleFor(x => x.Request.Payload)
             .NotEmpty()
@@ -86,7 +88,7 @@ public class SaveMyBookingDraftValidator : AbstractValidator<SaveMyBookingDraftC
         // category, and the per-category cap.
         RuleForEach(x => x.Request.Images).ChildRules(image =>
         {
-            image.RuleFor(i => i.Url).NotEmpty().MaximumLength(2048).Must(r2.IsR2Url)
+            image.RuleFor(i => i.Url).NotEmpty().MaximumLength(2048).Must(url => r2.IsStudioReference(url, tenant.StudioId))
                 .WithMessage("Image Url must reference a valid storage URL.");
             image.RuleFor(i => i.Category).Must(c => BookingContentValidationRules.ValidImageCategories.Contains(c))
                 .WithMessage("Category must be one of: AreaPhoto, Reference.");

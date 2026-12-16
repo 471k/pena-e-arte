@@ -6,6 +6,7 @@ using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Appointments;
@@ -24,7 +25,7 @@ public class GetMyAppointmentsSelfServiceTests
     public GetMyAppointmentsSelfServiceTests() => _currentUser.UserId.Returns(_userId);
 
     private Task<List<AppointmentResponse>> Mine() =>
-        new GetMyAppointmentsHandler(_db, _currentUser).Handle(new GetMyAppointmentsQuery(), default);
+        new GetMyAppointmentsHandler(_db, _currentUser, FakeStorage.Create()).Handle(new GetMyAppointmentsQuery(), default);
 
     [Fact]
     public async Task NoRule_UsesThePlatformDefaultWindow_PerAppointment()

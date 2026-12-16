@@ -14,6 +14,7 @@ using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Common;
@@ -155,7 +156,7 @@ public class AdminMutationsAuditTests
         async Task Update(string? adminNote)
         {
             UpdateFeedbackStatusCommand command = new(report.Id, new UpdateFeedbackStatusRequest("Reviewing", adminNote));
-            await ThroughAudit(command, () => new UpdateFeedbackStatusHandler(_db).Handle(command, default));
+            await ThroughAudit(command, () => new UpdateFeedbackStatusHandler(_db, FakeStorage.Create()).Handle(command, default));
             entries.Add(_db.AuditLogEntries.AsEnumerable().Single(e => e.Action == AuditActions.FeedbackStatusUpdated && !entries.Contains(e)));
         }
 

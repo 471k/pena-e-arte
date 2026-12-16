@@ -20,7 +20,8 @@ public class ReviewDesignHandler(
     ICurrentTenant tenant,
     ICurrentUser currentUser,
     IRealtimeNotifier realtime,
-    ISender sender)
+    ISender sender,
+    IR2Service r2)
     : IRequestHandler<ReviewDesignCommand, DesignRevisionResponse>
 {
     public async Task<DesignRevisionResponse> Handle(ReviewDesignCommand command, CancellationToken ct)
@@ -84,8 +85,8 @@ public class ReviewDesignHandler(
 
         // RT3: one event for both outcomes, on the design hub, which the artist and owner Designs screens listen for
         // (useSignalR invalidates the Design tags). The approval status is in the payload and in the refetch.
-        DesignRevisionResponse response = UploadDesignRevisionHandler.Map(revision, approval);
-        await realtime.NotifyStudioAsync(tenant.StudioId, "DesignReviewed", response, ct);
+        DesignRevisionResponse response = UploadDesignRevisionHandler.Map(revision, r2.GetReadUrl(revision.FileUrl), approval);
+        await realtime.NotifyStudioAsync(tenant.StudioId, "DesignReviewed", response with { FileUrl = string.Empty }, ct);
 
         await sender.Send(new SendDesignReviewNotificationCommand(req.DesignRevisionId, req.Approved), ct);
 

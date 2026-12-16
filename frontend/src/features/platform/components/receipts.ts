@@ -83,6 +83,7 @@ export const AUDIT_ACTIONS = {
   dunningExclusionChanged:  "Subscription.DunningExclusionChanged",
   billedAmountsBackfilled:  "Platform.BilledAmountsBackfilled",
   revenueLedgerBackfilled:  "Platform.RevenueLedgerBackfilled",
+  filesMovedToPrivate:      "Platform.FilesMovedToPrivateStorage",
   planCreated:              "Plan.Created",
   planUpdated:              "Plan.Updated",
   planDeleted:              "Plan.Deleted",

@@ -278,7 +278,7 @@ describe("AdminDashboardPage", () => {
 
     it("RUN8 Phase 7: with the lek total the headline is in lek, the euro total underneath, with the rate's date", async () => {
       serveStats({ ...STATS, mrr: 22, lek: { ...LEK, mrr: 2000, payingStudios: 1 },
-        euroTotal: { ...EURO_TOTAL, mrr: 44.37, rate: 89.4, rateDate: "2026-12-10", lekTotalMrr: 3966.8, lekTotalMrrGrowthPercent: 0 } });
+        euroTotal: { ...EURO_TOTAL, mrr: 44.37, payingStudios: 2, rate: 89.4, rateDate: "2026-12-10", lekTotalMrr: 3966.8, lekTotalMrrGrowthPercent: 0 } });
       renderPage();
 
       const mrr = await card("MRR");
@@ -286,6 +286,12 @@ describe("AdminDashboardPage", () => {
         .toBeInTheDocument();
       expect(within(mrr).getByText("€44.37")).toBeInTheDocument();
       expect(within(mrr).getByText(/Converted at the Bank of Albania rate of 10 Dec 2026: 1 EUR = 89\.4 ALL\./)).toBeInTheDocument();
+
+      const arpa = await card("ARPA"); // RUN11: the same rule, lek first and euro underneath
+      expect(within(arpa).getByText((_, el) => el?.textContent?.replace(/\u00a0/g, " ") === "ALL 1,983.40" && el.children.length === 0))
+        .toBeInTheDocument();
+      expect(within(arpa).getByText("€22.19")).toBeInTheDocument();
+      expect(within(arpa).getByText("Lek total: euro converted at the 10 Dec 2026 rate.")).toBeInTheDocument();
     });
 
     it("a stale rate still converts and the card says the rate is old", async () => {

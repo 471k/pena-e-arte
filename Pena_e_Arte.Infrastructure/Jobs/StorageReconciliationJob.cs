@@ -38,8 +38,10 @@ public class StorageReconciliationJob(
         {
             try
             {
-                IReadOnlyList<R2ObjectInfo> objects = await r2.ListByPrefixAsync($"{studio.Id}/", ct);
-                long totalBytes = objects.Sum(o => o.SizeBytes);
+                // Both buckets (RUN10). A key in both is one file mid-move to private storage: counted once.
+                IReadOnlyList<R2ObjectInfo> inPublic = await r2.ListByPrefixAsync(StorageBucket.Public, $"{studio.Id}/", ct);
+                IReadOnlyList<R2ObjectInfo> inPrivate = await r2.ListByPrefixAsync(StorageBucket.Private, $"{studio.Id}/", ct);
+                long totalBytes = inPrivate.Concat(inPublic).DistinctBy(o => o.Key).Sum(o => o.SizeBytes);
 
                 studio.StorageUsageBytes = totalBytes;
             }

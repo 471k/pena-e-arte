@@ -41,12 +41,18 @@ scoped only to the backup bucket — not R2's server-side `CopyObject` API, whic
 credential with read+write access to both buckets. Decided this way deliberately during setup:
 widening the app's live primary-bucket token (which every upload/download/presigned-URL flow
 depends on) to also cover a brand-new backup bucket was judged higher-risk than the bytes simply
-passing through the job process once a day for images/PDFs of this size. **Deliberately never
-deletes from the backup bucket**, even when the source object is deleted — propagating a
-deletion into the backup would defeat the entire point of having one. This means the backup
-bucket grows without bound as objects are deleted from production; revisit with an Object
-Lifecycle Rule on the *backup* bucket (e.g. expire backup copies after N days past last-modified)
-if that growth becomes a real cost concern — not needed at current scale.
+passing through the job process once a day for images/PDFs of this size. A deletion is **not**
+copied into the backup at once — that would defeat the point of having one. **Since RUN16 (counsel's
+signed answer 5.11 (3), 16 Dec 2026) file backups are kept for 30 days:** the night a backup copy's
+live file is first seen missing (deleted, erased or purged), a `backup_object_expiries` row starts
+its clock (a SHA-256 of the backup key, never the key); `App:RetentionDays:FileBackups` (30) days
+later the copy is deleted from the backup bucket with the backup token (Object Read & Write on that
+bucket). So **a lost file can be restored from the backup for 30 days after it left the live bucket**,
+not for ever. A file that comes back (restored) clears its clock. Fail safe: no expiry for a bucket
+whose live listing errored or came back empty while the backup holds copies, none when every copy
+failed, and an error in the expiry step itself only skips it that night (the backup still runs).
+Built in code, not as an R2 Object Lifecycle Rule: a lifecycle rule counts from upload, which would
+also expire backups of files that are still live.
 
 **Status: fully live and verified 2026-09-05.**
 1. ✅ Created the `pena-e-arte-prod-backup` R2 bucket (Standard storage class, Automatic/Eastern
@@ -71,6 +77,25 @@ If literally every object in a run fails to copy (as opposed to occasional per-o
 Hangfire `Failed` job via `HangfireJobOutcomeLogFilter`, which the Hangfire-failure-rate alert in
 `docs/infra/alerting-runbook.md` catches. A systemic problem (bucket deleted, token lost access)
 pages someone; it does not silently degrade to warning-level logs nobody watches.
+
+**Reading the private backup from the log (RUN12, Dec 2026).** Since RUN10 the export also copies the private bucket,
+under `private/` in the same backup bucket. `R2ExportJob completed: …` adds both buckets together, so since RUN12
+`R2ExportService` also writes one line per bucket, just before that summary:
+
+```
+R2ExportService public bucket: C copied, S already up to date, F failed, expired: E (W backup(s) of removed files waiting, X failed to delete)
+R2ExportService private bucket: C copied, S already up to date, F failed, expired: E (W backup(s) of removed files waiting, X failed to delete)
+```
+
+The private line's `C + S` is the number of private files the run found, each now in the backup, and `F` should be 0.
+RUN16: `E` backup copies were deleted tonight because their file had been gone 30 days, `W` copies of removed files are
+still inside their 30 days, and `X` deletes failed (retried the next night; persistently above 0 means the backup token
+lost delete rights). The line ends `, expiry skipped)` on a night expiry did not run for that bucket, with a warning line
+saying why. `R2ExportJob completed: …` ends `expired: E` (both buckets). No line says `private bucket` when
+`CloudflareR2:PrivateBucketName` is empty. Each line is written before that bucket's
+all-failed check, so a bucket that fails entirely still shows its line before the job fails. Counts and labels only:
+the lines never name a bucket, a key or an address. Read them in Loki (production) or the API pod's log; no one-off
+pod is needed. On 15 Dec 2026, before these lines existed, the check took a pod: 1 object, 322 bytes under `private/`.
 
 ### Vault's Raft/boltdb state
 

@@ -151,7 +151,8 @@ describe("SubmitIntakeFormPage", () => {
     expect(screen.getByText("Intake Form")).toBeInTheDocument();
     expect(screen.getByLabelText(/medical history/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/appointment/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/attachment url/i)).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Attachment (optional)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a photo or PDF" })).toBeInTheDocument();
   });
 
   it("shows a validation error when formData is too short", async () => {
@@ -164,14 +165,11 @@ describe("SubmitIntakeFormPage", () => {
     expect(await screen.findAllByText(/at least 10 characters/i)).toHaveLength(2);
   });
 
-  it("shows a validation error for an invalid attachment URL", async () => {
-    const user = userEvent.setup();
+  // RUN12: the attachment is uploaded with a button; there is no box to type or paste an address into.
+  it("has no box for typing an attachment address", () => {
     renderWithRoute(<SubmitIntakeFormPage />);
-    await user.type(screen.getByLabelText(/medical history/i), "No allergies of any kind.");
-    await user.type(screen.getByLabelText(/attachment url/i), "not-a-url");
-    await user.click(screen.getByLabelText(/consent to sharing/i));
-    await user.click(screen.getByRole("button", { name: /submit intake form/i }));
-    expect(await screen.findAllByText(/must be a valid url/i)).toHaveLength(2);
+    expect(screen.queryByLabelText(/attachment url/i)).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("https://…")).not.toBeInTheDocument();
   });
 
   it("lists appointments in the appointment selector", async () => {

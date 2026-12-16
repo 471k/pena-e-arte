@@ -54,6 +54,30 @@ public static class LaunchOfferStepUpRules
         DateTime thirtyDaysUtc = DateTime.SpecifyKind(noticeSentAtUtc, DateTimeKind.Utc).AddDays(MinimumNoticeDays);
         return thirtyDaysUtc > oneMonthUtc ? thirtyDaysUtc : oneMonthUtc;
     }
+
+    /// <summary>RUN16: the first renewal on or after <paramref name="earliest"/>, counted on from the current period's
+    /// end in whole periods (months from that end, so a 31st doesn't drift). Null when none is within 10 years.</summary>
+    public static DateTime? RenewalOnOrAfter(DateTime currentPeriodEnd, BillingInterval interval, DateTime earliest)
+    {
+        for (int periods = 0; periods <= 120; periods++)
+        {
+            DateTime renewal = interval == BillingInterval.Yearly ? currentPeriodEnd.AddYears(periods) : currentPeriodEnd.AddMonths(periods);
+            if (renewal >= earliest)
+                return renewal;
+        }
+
+        return null;
+    }
+
+    /// <summary>RUN16: the move waits for the minimum notice and for the start (Europe/Tirane) of the day the notice
+    /// names, so the standard price is never charged before the day the studio was told.</summary>
+    public static DateTime NotBefore(DateTime earliest, DateTime renewalUtc)
+    {
+        TimeZoneInfo tirane = TimeZoneInfo.FindSystemTimeZoneById(LaunchOfferEnd.TiraneTimeZoneId);
+        DateTime localDay = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(renewalUtc, DateTimeKind.Utc), tirane).Date;
+        DateTime dayStartUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localDay, DateTimeKind.Unspecified), tirane);
+        return dayStartUtc > earliest ? dayStartUtc : earliest;
+    }
 }
 
 public sealed record LaunchOfferStepUpRun(int Notified, int Scheduled, int Closed);
@@ -187,7 +211,24 @@ public class RunLaunchOfferStepUpHandler(
             return false;
         }
 
+        // RUN16: the approved notice (counsel 3.2) says the standard price is charged to the card and nothing needs doing.
+        // That is true only when the saved-card charge applies at the move; otherwise the studio would move to the Free
+        // plan and have to confirm. No approved notice exists for that case, so none is sent and nothing moves.
+        if (!PokPeriodEndCharger.Applies(savedCard.Enabled, subscription.PokMerchantId, standard))
+        {
+            logger.LogWarning("Launch-offer step-up: the saved-card charge does not apply for studio {StudioId}; the approved notice would not be true, so none is sent and the offer price stays",
+                studioId);
+            return false;
+        }
+
         DateTime now = clock.GetUtcNow().UtcDateTime;
+        DateTime earliest = LaunchOfferStepUpRules.EarliestMove(now);
+        if (LaunchOfferStepUpRules.RenewalOnOrAfter(subscription.CurrentPeriodEnd, offer.BillingInterval, earliest) is not { } renewal)
+        {
+            logger.LogError("Launch-offer step-up: no renewal date for studio {StudioId} within reach; no notice sent", studioId);
+            return false;
+        }
+
         if (row is null)
         {
             row = new LaunchOfferStepUp
@@ -206,13 +247,16 @@ public class RunLaunchOfferStepUpHandler(
         row.StandardAmount = standard.Amount;
         row.Currency = standard.Currency;
 
-        DateTime notBefore = LaunchOfferStepUpRules.EarliestMove(now);
-        string plan = PokBillingEmails.PlanLabel(PokPlanCatalog.TierName(offer.PlanId) ?? "current", offer.BillingInterval);
-        string subject = PokBillingEmails.LaunchOfferStepUpNoticeSubject;
+        // The notice names a day; the move never happens at a renewal before that day starts, nor before the minimum
+        // notice (a renewal that lands earlier than predicted keeps the offer price one more period).
+        DateTime notBefore = LaunchOfferStepUpRules.NotBefore(earliest, renewal);
+        string renewalDay = PokBillingEmails.FormatDateIn(renewal, LaunchOfferEnd.TiraneTimeZoneId);
+        string plan = PokPlanCatalog.TierName(offer.PlanId) ?? "current";
+        string subject = PokBillingEmails.LaunchOfferStepUpNoticeSubject(renewalDay);
         await PokBillingEmails.SendAsync(db, notifications, subscription.Studio, subject,
             PokBillingEmails.LaunchOfferStepUpNoticeBody(subscription.Studio.Name, plan,
-                MoneyText.Format(standard.Amount, standard.Currency), offer.BillingInterval,
-                PokBillingEmails.FormatDateIn(notBefore, LaunchOfferEnd.TiraneTimeZoneId)),
+                MoneyText.Format(offer.Amount, offer.Currency), MoneyText.Format(standard.Amount, standard.Currency),
+                offer.BillingInterval, renewalDay),
             now, logger, "launch-offer-step-up-notice", ct);
         bool sent = db.NotificationLogs.Local.Any(n => n.StudioId == studioId && n.Subject == subject && n.SentAt == now && n.IsSuccess);
         if (sent)

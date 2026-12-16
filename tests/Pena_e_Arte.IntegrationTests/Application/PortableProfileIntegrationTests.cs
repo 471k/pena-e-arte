@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,7 @@ using Pena_e_Arte.Domain.Models;
 using Pena_e_Arte.Domain.ValueObjects;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
@@ -28,7 +30,7 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
         (Client client, _) = await SeedOptedInClientAsync(db, tenantId, userId);
 
-        PortableProfileService service = new(db);
+        PortableProfileService service = new(db, FakeStorage.Create());
         GetPortableProfileHandler handler = new(service);
 
         PortableClientProfile? result = await handler.Handle(
@@ -36,7 +38,6 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
 
         result.Should().NotBeNull();
         result!.DisplayName.Should().Contain(client.FirstName);
-        result.BodyMapLocations.Should().BeEmpty();
         result.TattooHistory.Should().BeEmpty();
     }
 
@@ -49,7 +50,7 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
         await SeedOptedOutClientAsync(db, tenantId, userId);
 
-        PortableProfileService service = new(db);
+        PortableProfileService service = new(db, FakeStorage.Create());
         GetPortableProfileHandler handler = new(service);
 
         PortableClientProfile? result = await handler.Handle(
@@ -89,7 +90,7 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
         db.TattooRecords.Add(record);
         await db.SaveChangesAsync();
 
-        PortableProfileService service = new(db);
+        PortableProfileService service = new(db, FakeStorage.Create());
         GetPortableProfileHandler handler = new(service);
 
         PortableClientProfile? result = await handler.Handle(
@@ -100,6 +101,43 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
         result.TattooHistory[0].BodyLocation.Should().Be("left_arm");
         result.TattooHistory[0].ArtistFirstName.Should().Be("Luis");
         result.TattooHistory[0].Description.Should().Be("Dragon sleeve");
+    }
+
+    // RUN14 (D4): the shared profile never carries the body map, even when the client has marked one. The API
+    // answer is the record serialized with the web defaults, so the JSON is checked too.
+    [Fact]
+    public async Task GetPortableProfile_ClientWithBodyMap_SharesNoBodyMap_TattooHistoryStillSigned()
+    {
+        Guid tenantId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+
+        await using AppDbContext db = fixture.CreateDbContext(tenantId);
+        (Client client, ClientProfile profile) = await SeedOptedInClientAsync(db, tenantId, userId);
+        profile.BodyMap = new BodyMap { Locations = ["chest", "left_forearm"] };
+        Artist artist = new() { StudioId = tenantId, FirstName = "Luis", LastName = "Silva", Email = $"{Guid.NewGuid()}@test.com" };
+        db.Artists.Add(artist);
+        string key = $"{tenantId}/tattoo-records/{Guid.NewGuid()}.jpg";
+        db.TattooRecords.Add(new TattooRecord
+        {
+            StudioId = tenantId,
+            ClientId = client.Id,
+            ArtistId = artist.Id,
+            Description = "Rose",
+            BodyLocation = "left_forearm",
+            PhotoUrls = [FakeStorage.PrivateRef(key)],
+            CompletedAt = DateTime.UtcNow.AddDays(-3),
+        });
+        await db.SaveChangesAsync();
+
+        PortableProfileService service = new(db, FakeStorage.Create());
+        PortableClientProfile? result = await new GetPortableProfileHandler(service).Handle(new GetPortableProfileQuery(userId), default);
+
+        string json = JsonSerializer.Serialize(result, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        json.Should().NotContainEquivalentOf("bodyMap").And.NotContain("chest");
+        result!.TattooHistory.Should().ContainSingle();
+        result.TattooHistory[0].BodyLocation.Should().Be("left_forearm");
+        result.TattooHistory[0].PhotoUrls.Should().ContainSingle()
+            .Which.Should().StartWith(FakeStorage.SignedLink(StorageBucket.Private, key));
     }
 
     [Fact]
@@ -114,7 +152,7 @@ public class PortableProfileIntegrationTests(DatabaseFixture fixture)
 
         // Artist queries from a different tenant's context — IgnoreQueryFilters bypasses tenant filter
         await using AppDbContext artistDb = fixture.CreateDbContext(artistTenantId);
-        PortableProfileService service = new(artistDb);
+        PortableProfileService service = new(artistDb, FakeStorage.Create());
         GetPortableProfileHandler handler = new(service);
 
         PortableClientProfile? result = await handler.Handle(

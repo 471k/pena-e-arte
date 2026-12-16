@@ -59,6 +59,9 @@ public static class AuditActions
     /// table by action + target type, and a backfill must never be mistaken for one.</summary>
     public const string SubscriptionBilledAmountsBackfilled = "Platform.BilledAmountsBackfilled";
     public const string RevenueLedgerBackfilled = "Platform.RevenueLedgerBackfilled";
+
+    /// <summary>RUN10: a run of the private-storage move (or its reverse). Counts only; a dry run isn't recorded.</summary>
+    public const string FilesMovedToPrivateStorage = "Platform.FilesMovedToPrivateStorage";
     public const string OwnerMonthlyReportsRerun = "Platform.OwnerMonthlyReportsRerun";
     public const string PlanCreated = "Plan.Created";
     public const string PlanUpdated = "Plan.Updated";

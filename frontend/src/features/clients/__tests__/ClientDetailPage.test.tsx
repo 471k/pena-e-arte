@@ -101,6 +101,7 @@ const TATTOO: TattooRecordResponse = {
   description:   "Rose on forearm",
   bodyLocation:  "left_forearm",
   photoUrls:     [],
+  photoDisplayUrls: [],
   completedAt:   "2025-03-01T00:00:00.000Z",
   createdAt:     "2025-03-01T00:00:00.000Z",
 };
@@ -144,8 +145,7 @@ const CONSENT_FORM: ConsentFormResponse = {
 };
 
 const PORTABLE_PROFILE: PortableClientProfile = {
-  displayName:      "Ana F.",
-  bodyMapLocations: ["chest"],
+  displayName:   "Ana F.",
   tattooHistory: [
     {
       bodyLocation:    "Chest",
@@ -334,6 +334,49 @@ describe("ClientDetailPage", () => {
     renderPage();
     await screen.findByText("Ana Ferreira");
     expect(await screen.findByText("No profile information yet.")).toBeInTheDocument();
+  });
+
+  // RUN13: an artist sees health details and forms of their own clients only. For anyone else's client the API
+  // answers 404 on the profile and leaves the forms out; the page shows one sentence instead, not an error.
+  it("artist, not their client (profile 404): Profile and Forms tabs show the health-hidden sentence, no edit buttons", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/clients/:id/profile", () => new HttpResponse(null, { status: 404 })),
+      http.get("http://localhost/api/v1/intake-forms", () => HttpResponse.json([])),
+      http.get("http://localhost/api/v1/consent-forms", () => HttpResponse.json([])),
+    );
+    const user = userEvent.setup();
+    renderPage(Role.Artist);
+    await screen.findByText("Ana Ferreira");
+    const sentence = "Health details and forms are shown to the client's artist and the studio owner.";
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByText("Body Map")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /edit profile|add profile/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^forms$/i }));
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByText("Intake Forms")).not.toBeInTheDocument();
+    expect(screen.queryByText("No intake forms.")).not.toBeInTheDocument();
+  });
+
+  it("a profile failure that isn't a 404 still reads as an error, not as the health-hidden sentence", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/clients/:id/profile", () => new HttpResponse(null, { status: 500 })),
+    );
+    renderPage(Role.Artist);
+    await screen.findByText("Ana Ferreira");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load health details. Try again later.");
+    expect(screen.queryByText(/shown to the client's artist and the studio owner/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /edit profile|add profile/i })).not.toBeInTheDocument();
+  });
+
+  it("artist, their own client: health details and the Forms lists show as before", async () => {
+    const user = userEvent.setup();
+    renderPage(Role.Artist);
+    await screen.findByText("Ana Ferreira");
+    expect(await screen.findByText("Latex")).toBeInTheDocument();
+    expect(screen.queryByText(/shown to the client's artist and the studio owner/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^forms$/i }));
+    expect(await screen.findByText("Intake Forms")).toBeInTheDocument();
   });
 
   it("Artist role can edit the body map and save changes", async () => {

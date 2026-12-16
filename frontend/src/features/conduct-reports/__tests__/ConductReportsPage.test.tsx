@@ -152,7 +152,7 @@ describe("HLP (RUN6) + ATT1 (RUN7): the reporter's attachments on the owner page
     expect(links.map((a) => a.getAttribute("href"))).toEqual([SHOT_1, SHOT_2]);
     for (const link of links) {
       expect(link).toHaveAttribute("target", "_blank");
-      expect(link).toHaveAttribute("rel", "noreferrer");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
     }
   }
 

@@ -4,6 +4,7 @@ using Pena_e_Arte.Application.Public.Queries;
 using Pena_e_Arte.Contracts.Responses.Public;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Designs;
@@ -11,11 +12,7 @@ namespace Pena_e_Arte.UnitTests.Designs;
 public class GetSharedDesignHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
-    private readonly IR2Service _r2 = Substitute.For<IR2Service>();
-
-    public GetSharedDesignHandlerTests() =>
-        _r2.GeneratePresignedReadUrlAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-           .Returns("https://r2.example.com/signed-url");
+    private readonly IR2Service _r2 = FakeStorage.Create();
 
     private GetSharedDesignHandler CreateSut() => new(_db, _r2);
 
@@ -28,7 +25,7 @@ public class GetSharedDesignHandlerTests
             .Handle(new GetSharedDesignQuery(token), default);
 
         result.Should().NotBeNull();
-        result!.ImageUrl.Should().Be("https://r2.example.com/signed-url");
+        result!.ImageUrl.Should().StartWith(FakeStorage.SignedLink(StorageBucket.Private, "s1/designs/d/1.png"));
     }
 
     [Fact]
@@ -103,7 +100,7 @@ public class GetSharedDesignHandlerTests
             StudioId = studioId,
             DesignId = design.Id,
             VersionNumber = 1,
-            FileUrl = "https://r2.example.com/file.png",
+            FileUrl = FakeStorage.PrivateRef("s1/designs/d/1.png"),
             UploadedAt = DateTime.UtcNow
         };
         _db.DesignRevisions.Add(revision);

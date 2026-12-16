@@ -1,12 +1,13 @@
 using FluentValidation;
 using Pena_e_Arte.Application.Clients.Commands;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Clients.Validators;
 
 public class AddTattooRecordValidator : AbstractValidator<AddTattooRecordCommand>
 {
-    public AddTattooRecordValidator(IR2Service r2)
+    public AddTattooRecordValidator(IR2Service r2, ICurrentTenant tenant)
     {
         RuleFor(x => x.ClientId).NotEmpty();
         RuleFor(x => x.Request.ArtistId).NotEmpty();
@@ -19,7 +20,7 @@ public class AddTattooRecordValidator : AbstractValidator<AddTattooRecordCommand
         RuleForEach(x => x.Request.PhotoUrls)
             .NotEmpty()
             .MaximumLength(2048)
-            .Must(r2.IsR2Url)
+            .Must(url => r2.IsStudioReference(url, tenant.StudioId))
             .WithMessage("Each photo URL must reference a valid storage URL.");
         RuleFor(x => x.Request.CompletedAt).LessThanOrEqualTo(_ => DateTime.UtcNow);
     }

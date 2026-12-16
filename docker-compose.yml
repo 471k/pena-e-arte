@@ -155,8 +155,6 @@ services:
       Jwt__Issuer: ${JWT_ISSUER:-tattoos-dev}
       Jwt__Audience: ${JWT_AUDIENCE:-tattoos-dev}
       Jwt__SecretKey: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env (min 32 chars)}
-      # Only the old Connect webhook still reads a Stripe key (W9, 9 Dec 2026: Stripe billing was removed).
-      Stripe__WebhookSecretConnect: ${STRIPE_WEBHOOK_SECRET_CONNECT:-}
       # Who runs the owner's paid checkout: "Pok" or "None". "None" (the local default): no paid checkout, a trial
       # ends on the Free plan. "Pok" needs Vault with the POK platform key and PokSubscriptions__ActiveMerchantId;
       # without them the API refuses to start and names what is missing.
@@ -173,6 +171,8 @@ services:
       CloudflareR2__SecretAccessKey: ${R2_SECRET_ACCESS_KEY:-}
       CloudflareR2__BucketName: ${R2_BUCKET_NAME:-}
       CloudflareR2__PublicUrl: ${R2_PUBLIC_URL:-}
+      CloudflareR2__PrivateBucketName: ${R2_PRIVATE_BUCKET_NAME:-}
+      CloudflareR2__StillPublicFolders: ${R2_STILL_PUBLIC_FOLDERS:-}
       CloudflareR2__BackupBucketName: ${R2_BACKUP_BUCKET_NAME:-}
       CloudflareR2__BackupAccessKeyId: ${R2_BACKUP_ACCESS_KEY_ID:-}
       CloudflareR2__BackupSecretAccessKey: ${R2_BACKUP_SECRET_ACCESS_KEY:-}

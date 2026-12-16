@@ -4,6 +4,7 @@ using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Clients;
@@ -12,7 +13,7 @@ public class UpdateTattooRecordHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private UpdateTattooRecordHandler CreateSut() => new(_db);
+    private UpdateTattooRecordHandler CreateSut() => new(_db, FakeStorage.Create());
 
     private async Task<TattooRecord> SeedRecordAsync(Guid clientId)
     {

@@ -138,8 +138,8 @@ public static class InfrastructureServiceExtensions
 
         // W9 (9 Dec 2026): no Stripe API client is registered and no Stripe API key is read. Stripe billing (Flow B)
         // is removed; the Flow-A payment-intent and refund services went earlier with the Stripe aggregator payment
-        // service. The Stripe.net package is still referenced for one thing only: the signature check of the old
-        // Connect webhook (BillingEndpoints.HandleConnectWebhook), which is listed for removal as a follow-up.
+        // service. RUN11 (14 Dec 2026) removed the last user of the Stripe.net package, the old Connect webhook's
+        // signature check; the package reference itself is a removal candidate.
 
         TwilioClient.Init(
             configuration["Twilio:AccountSid"]!,
@@ -165,12 +165,13 @@ public static class InfrastructureServiceExtensions
             // token can never touch the app's actual production storage path).
             services.AddKeyedSingleton<IAmazonS3>("r2-backup",
                 new AmazonS3Client(new BasicAWSCredentials(r2Opts.BackupAccessKeyId, r2Opts.BackupSecretAccessKey), s3Config));
-            services.AddSingleton<IR2ExportService, R2ExportService>();
+            // Scoped since RUN16: the backup expiry keeps its clocks in the database (BackupObjectExpiry).
+            services.AddScoped<IR2ExportService, R2ExportService>();
         }
         else
         {
             services.AddSingleton<IR2Service, NullR2Service>();
-            services.AddSingleton<IR2ExportService, NullR2ExportService>();
+            services.AddScoped<IR2ExportService, NullR2ExportService>();
         }
         services.AddTransient<R2ExportJob>();
 
