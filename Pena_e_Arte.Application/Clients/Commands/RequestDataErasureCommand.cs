@@ -53,9 +53,11 @@ internal static class ClientDataErasure
         foreach (ConsentForm form in forms)
             form.DeletedAt = now;
 
+        // RUN14 (D5): live profiles only, like every other kind here, so a profile deleted earlier (e.g. by retention)
+        // keeps its own date and a cancel leaves it deleted.
         List<ClientProfile> profiles = await db.ClientProfiles
             .IgnoreQueryFilters()
-            .Where(p => clientIds.Contains(p.ClientId))
+            .Where(p => clientIds.Contains(p.ClientId) && p.DeletedAt == null)
             .ToListAsync(ct);
         foreach (ClientProfile profile in profiles)
             profile.DeletedAt = now;
