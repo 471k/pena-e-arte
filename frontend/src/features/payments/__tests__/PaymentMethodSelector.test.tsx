@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
@@ -131,6 +131,12 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
+// RUN16 (5.10): POK's card form loads only after the payer clicks "Pay by card".
+async function openCardForm(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole("button", { name: "Pay by card" }));
+  return screen.findByTestId("pok-checkout-form");
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 function makeStore() {
@@ -181,10 +187,28 @@ describe("PaymentMethodSelector", () => {
     expect(screen.getByRole("button", { name: /cash/i })).toBeInTheDocument();
   });
 
+  // RUN16 (counsel 5.10): POK's form sends data to third parties as soon as it loads, so it loads only on the payer's
+  // click, under the signed pack's line, verbatim.
+  it("doesn't load POK's card form until the payer clicks Pay by card, with POK's line above the button", async () => {
+    renderSelector();
+    const button = await screen.findByRole("button", { name: "Pay by card" });
+    const notice = screen.getByText(
+      "The card form is provided by POK. Opening it shares technical data with POK and its payment providers.",
+    );
+    expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("pok-checkout-form")).not.toBeInTheDocument();
+
+    fireEvent.click(button);
+
+    expect(await screen.findByTestId("pok-checkout-form")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay by card" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/The card form is provided by POK/)).not.toBeInTheDocument();
+  });
+
   it("card tab creates the deposit intent and shows the POK checkout widget", async () => {
     renderSelector();
 
-    const form = await screen.findByTestId("pok-checkout-form");
+    const form = await openCardForm();
     expect(form).toBeInTheDocument();
     expect(form.dataset.orderId).toBe("order-test-abcdefg");
     expect(within(form).getByRole("button", { name: /authorise deposit/i })).toBeInTheDocument();
@@ -199,7 +223,7 @@ describe("PaymentMethodSelector", () => {
     );
     renderSelector();
 
-    await screen.findByTestId("pok-checkout-form");
+    await openCardForm();
     const row = screen.getByText("Amount to pay").parentElement!;
     expect(row).toHaveTextContent(/100/);
     expect(row).toHaveTextContent(/ALL|L/);
@@ -207,7 +231,7 @@ describe("PaymentMethodSelector", () => {
 
   it("card tab shows no amount line when the server sends none", async () => {
     renderSelector();
-    await screen.findByTestId("pok-checkout-form");
+    await openCardForm();
     expect(screen.queryByText("Amount to pay")).not.toBeInTheDocument();
   });
 
@@ -257,7 +281,7 @@ describe("PaymentMethodSelector", () => {
     );
     renderSelector(onSuccess);
 
-    const form = await screen.findByTestId("pok-checkout-form");
+    const form = await openCardForm();
     await user.click(within(form).getByRole("button", { name: /authorise deposit/i }));
 
     await vi.waitFor(() => {
@@ -273,7 +297,7 @@ describe("PaymentMethodSelector", () => {
     const onError = vi.fn();
     renderSelector(vi.fn(), onError);
 
-    const form = await screen.findByTestId("pok-checkout-form");
+    const form = await openCardForm();
     await user.click(within(form).getByRole("button", { name: /fail payment/i }));
 
     const alert = await screen.findByRole("alert");
@@ -297,11 +321,13 @@ describe("PaymentMethodSelector", () => {
     );
     renderSelector();
 
-    const form = await screen.findByTestId("pok-checkout-form");
+    const form = await openCardForm();
     await user.click(within(form).getByRole("button", { name: /fail payment/i }));
     await user.click(await screen.findByRole("button", { name: /try again/i }));
 
+    // RUN16: the payer already clicked "Pay by card"; a retry brings the form straight back.
     expect(await screen.findByTestId("pok-checkout-form")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay by card" })).not.toBeInTheDocument();
     expect(screen.getByText(/charged now/i)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(depositCalls).toBe(2);
@@ -319,7 +345,7 @@ describe("PaymentMethodSelector", () => {
     );
     renderSelector(onSuccess);
 
-    const form = await screen.findByTestId("pok-checkout-form");
+    const form = await openCardForm();
     await user.click(within(form).getByRole("button", { name: /fail payment/i }));
     await user.click(await screen.findByRole("button", { name: /try again/i }));
 
@@ -435,7 +461,7 @@ describe("PaymentMethodSelector", () => {
 
     renderSelector();
 
-    expect(await screen.findByTestId("pok-checkout-form")).toBeInTheDocument();
+    expect(await openCardForm()).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^card$/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /saved card/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /new card/i })).not.toBeInTheDocument();
@@ -605,7 +631,7 @@ describe("PaymentMethodSelector", () => {
       await screen.findByText(/visa.*4242/i);
       await user.click(screen.getByRole("button", { name: /new card/i }));
 
-      expect(await screen.findByTestId("pok-checkout-form")).toBeInTheDocument();
+      expect(await openCardForm()).toBeInTheDocument();
     });
   });
 });

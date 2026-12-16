@@ -14,6 +14,7 @@ import {
 } from "../paymentsApi";
 import { PaymentStatus } from "../payment.types";
 import { PokCardForm } from "./PokCardForm";
+import { PayByCardButton } from "./PayByCardButton";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 
 // Spec D6: POK's own card page shows euros only; this is the line our page adds right before paying.
@@ -42,6 +43,8 @@ function CheckoutForm({
   const [succeeded, setSucceeded] = useState<"paid" | "held" | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [errorMsg,  setErrorMsg]  = useState<string | null>(null);
+  // RUN16 (5.10): POK's form contacts third parties as it loads, so it loads only once the payer clicks "Pay by card".
+  const [opened, setOpened] = useState(false);
 
   async function handleSuccess() {
     // The widget's own onSuccess is UX only — never the source of truth (ADR-0001: a webhook,
@@ -103,12 +106,16 @@ function CheckoutForm({
       {(lekReferenceApplies(studio.countryCode, currency) || frozen.referenceAmount != null) && (
         <p className="text-sm text-muted-foreground">{CARD_CHARGED_IN_EUR_TEXT}</p>
       )}
-      <PokCardForm
-        orderId={orderId}
-        pokEnvironment={pokEnvironment}
-        onSuccess={() => void handleSuccess()}
-        onError={(error) => setErrorMsg(error.message ?? "Payment failed. Please try again.")}
-      />
+      {opened ? (
+        <PokCardForm
+          orderId={orderId}
+          pokEnvironment={pokEnvironment}
+          onSuccess={() => void handleSuccess()}
+          onError={(error) => setErrorMsg(error.message ?? "Payment failed. Please try again.")}
+        />
+      ) : (
+        <PayByCardButton onOpen={() => setOpened(true)} />
+      )}
       {errorMsg && (
         <div className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/5 px-3 py-2">
           <AlertCircle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
