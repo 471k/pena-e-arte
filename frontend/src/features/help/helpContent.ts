@@ -474,11 +474,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Export my data",
     route: "/clients/me",
     keywords: ["export data", "download my data", "data portability", "gdpr", "my records"],
-    summary: "Download a copy of your data — profile, appointments, and consent records, across every studio you're a client at — before or instead of deleting your account.",
+    summary: "Download a copy of your data — profile and body map, appointments with your booking photos, consent and intake forms, and tattoo records, across every studio you're a client at — before or instead of deleting your account.",
     steps: [
       "Open your profile at Profile, then the \"Sharing\" tab.",
       "In the \"Delete my account\" section, click \"Export my data\".",
-      "A file downloads with your data grouped by studio — profile details, appointment history, and consent-form records.",
+      "A file downloads with your data grouped by studio — profile details and body map, appointment history with booking photos, consent and intake forms, and tattoo records.",
     ],
     tips: [
       "This includes every studio you're a client at, not just the one you're currently viewing.",
