@@ -13,7 +13,7 @@ public class GetIntakeFormByIdHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    private GetIntakeFormByIdHandler CreateSut() => new(_db, FakeCurrentUser.Artist(), FakeStorage.Create());
+    private GetIntakeFormByIdHandler CreateSut() => new(_db, FakeCurrentUser.Owner(), FakeStorage.Create());
 
     private async Task<Guid> SeedForm()
     {

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Files;
+using Pena_e_Arte.Application.Clients;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Exceptions;
@@ -37,6 +38,11 @@ public class GetConsentFormByIdHandler(
             if (myId is null || form.ClientId != myId.Value)
                 throw new NotFoundException(nameof(Domain.Entities.ConsentForm), query.Id);
         }
+
+        // RUN13 (D5/D6): an artist opens the consent forms of their own clients only. 404, never 403, and before the
+        // signed PDF link is made.
+        if (!await ArtistClientAccess.CanSeeAsync(db, currentUser, form.ClientId, ct))
+            throw new NotFoundException(nameof(Domain.Entities.ConsentForm), query.Id);
 
         // Integrity guard — log an anomaly if timestamps are inverted.
         if (form.SignedAt.HasValue && form.SignedAt.Value < form.CreatedAt)

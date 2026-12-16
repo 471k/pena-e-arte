@@ -13,13 +13,17 @@ namespace Pena_e_Arte.Application.Clients.Commands;
 public record UpsertClientProfileCommand(Guid ClientId, UpsertClientProfileRequest Request)
     : IRequest<ClientProfileResponse>;
 
-public class UpsertClientProfileHandler(IAppDbContext db, ICurrentTenant tenant)
+public class UpsertClientProfileHandler(IAppDbContext db, ICurrentTenant tenant, ICurrentUser currentUser)
     : IRequestHandler<UpsertClientProfileCommand, ClientProfileResponse>
 {
     public async Task<ClientProfileResponse> Handle(UpsertClientProfileCommand command, CancellationToken ct)
     {
         bool clientExists = await db.Clients.AnyAsync(c => c.Id == command.ClientId, ct);
         if (!clientExists)
+            throw new NotFoundException(nameof(Client), command.ClientId);
+
+        // RUN13 (D5/D6): an artist writes the health profile of their own clients only; the same 404 as a missing client.
+        if (!await ArtistClientAccess.CanSeeAsync(db, currentUser, command.ClientId, ct))
             throw new NotFoundException(nameof(Client), command.ClientId);
 
         ClientProfile? profile = await db.ClientProfiles

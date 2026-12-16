@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Files;
+using Pena_e_Arte.Application.Clients;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Interfaces;
@@ -29,6 +30,13 @@ public class GetConsentFormsHandler(IAppDbContext db, ICurrentUser currentUser, 
 
         if (clientId.HasValue) q = q.Where(f => f.ClientId == clientId.Value);
         if (query.AppointmentId.HasValue) q = q.Where(f => f.AppointmentId == query.AppointmentId.Value);
+
+        // RUN13 (D5): an artist sees the forms of their own clients only (ArtistClientAccess); the rest are left out.
+        if (ArtistClientAccess.IsArtist(currentUser))
+        {
+            IQueryable<Guid> ownClients = ArtistClientAccess.OwnClientIds(db, currentUser);
+            q = q.Where(f => ownClients.Contains(f.ClientId));
+        }
 
         List<ConsentFormResponse> forms = await q
             .OrderByDescending(f => f.CreatedAt)

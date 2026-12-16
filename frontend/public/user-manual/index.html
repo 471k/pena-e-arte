@@ -2039,8 +2039,8 @@ ol.steps li { margin: 6px 0; }
 <section id="artist-client-detail" data-role="artist">
 <h2><span class="role-badge role-artist">Artist</span> Client detail</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
-<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (can add/edit profile info)</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/clients/&lt;id&gt;</code>: contact info, medical/health profile, body map, tattoo history, forms, and appointments for one client, in tabs, plus a <strong>Send Reminder</strong> button. The artist assigned to the client is shown near the top of the profile (read-only for this role — only owners can reassign it).</p>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (health details and forms: own clients; can add/edit their profile info)</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>At <code>/clients/&lt;id&gt;</code>: contact info, medical/health profile, body map, tattoo history, forms, and appointments for one client, in tabs, plus a <strong>Send Reminder</strong> button. The artist assigned to the client is shown near the top of the profile (read-only for this role — only owners can reassign it). Health details and forms show only for clients assigned to you or who have a booking with you. For any other client, the Profile and Forms tabs say: "Health details and forms are shown to the client's artist and the studio owner."</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Client detail wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
@@ -2264,8 +2264,8 @@ ol.steps li { margin: 6px 0; }
 <section id="artist-intake-view" data-role="artist">
 <h2><span class="role-badge role-artist">Artist</span> View intake forms</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
-<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✓ (own)</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>Same screens as <a href="#client-intake-list">the client's intake list</a> and <a href="#client-intake-detail">detail</a>, at <code>/forms/intake</code>, but scoped to every client at your studio — filterable by client or appointment via the URL (e.g. from a client's Forms tab).</p>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✓ (own)</td></tr><tr><td>Artist</td><td>✓ (own clients)</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>Same screens as <a href="#client-intake-list">the client's intake list</a> and <a href="#client-intake-detail">detail</a>, at <code>/forms/intake</code>, but scoped to your own clients — filterable by client or appointment via the URL (e.g. from a client's Forms tab). You see the forms of clients assigned to you or who have a booking with you. The studio owner sees all.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Artist intake forms wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
@@ -2286,8 +2286,8 @@ ol.steps li { margin: 6px 0; }
 <section id="artist-consent-view" data-role="artist">
 <h2><span class="role-badge role-artist">Artist</span> View consent forms</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
-<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✓ (own)</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>Same list/detail pattern as intake forms, at <code>/forms/consent</code>, scoped to your studio's clients.</p>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✓ (own)</td></tr><tr><td>Artist</td><td>✓ (own clients)</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>Same list/detail pattern as intake forms, at <code>/forms/consent</code>, scoped to your own clients. You see the forms of clients assigned to you or who have a booking with you. The studio owner sees all.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Artist consent forms wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>

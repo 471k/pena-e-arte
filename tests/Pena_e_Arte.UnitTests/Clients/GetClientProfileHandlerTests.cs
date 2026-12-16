@@ -11,7 +11,7 @@ public class GetClientProfileHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private GetClientProfileHandler CreateSut() => new(_db);
+    private GetClientProfileHandler CreateSut() => new(_db, FakeCurrentUser.Owner());
 
     [Fact]
     public async Task Handle_ExistingProfile_ReturnsProfileResponse()

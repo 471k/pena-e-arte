@@ -34,7 +34,7 @@ public class GetConsentFormByIdHandlerTests
     private readonly Guid _studioId = Guid.NewGuid();
 
     private GetConsentFormByIdHandler CreateSut(FakeCurrentUser? user = null) =>
-        new(_db, user ?? FakeCurrentUser.Artist(), FakeStorage.Create(), _logger);
+        new(_db, user ?? FakeCurrentUser.Owner(), FakeStorage.Create(), _logger);
 
     private async Task<Guid> SeedClient(Guid? userId = null)
     {
