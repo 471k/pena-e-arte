@@ -455,7 +455,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Delete my account",
     route: "/clients/me",
     keywords: ["delete account", "erase data", "right to erasure", "gdpr", "remove my data"],
-    summary: "Permanently delete your account and personal data (profile, body map, and consent records) yourself — your right to erasure.",
+    summary: "Permanently delete your account and personal data (profile, body map, consent and intake forms, tattoo records and booking photos) yourself — your right to erasure.",
     steps: [
       "Open your profile at Profile, then the \"Sharing\" tab.",
       "In the \"Delete my account\" section, click \"Delete my account\".",
@@ -1328,14 +1328,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Erase client data\", read the warning, type the client's full name to confirm, then click \"Erase client data\" in the dialog.",
     ],
     warnings: [
-      "Their profile, body map, and consent records are permanently deleted after a 30-day grace period, and this cannot be undone.",
+      "Their profile, body map, consent and intake forms, tattoo records and booking photos are permanently deleted after a 30-day grace period, and this cannot be undone.",
       "If the client has their own login, it's disabled immediately.",
       "This only erases the targeted client's data — it never affects any other client.",
       "If the client belongs to more than one studio, this erases their data and login everywhere they're a client — not just at your studio.",
     ],
     tips: [
       "A client can also request this themselves from their own profile — see the client-facing \"Delete my account\" article. Use this owner-initiated version only when the client can't or didn't do it themselves.",
-      "Changed your mind, or the request was a mistake? While the 30-day grace period is still running, the pending banner in the \"Erase client data\" section shows a \"Cancel erasure request\" button — this restores their profile, consent records, and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so it has to go through an owner.",
+      "Changed your mind, or the request was a mistake? While the 30-day grace period is still running, the pending banner in the \"Erase client data\" section shows a \"Cancel erasure request\" button — this restores their profile, consent and intake forms, tattoo records, booking photos and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so it has to go through an owner.",
     ],
     relatedArticleIds: ["owner-clients-list", "owner-clients-reassign-artist", "owner-clients-archive"],
   },

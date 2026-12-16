@@ -41,8 +41,10 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
             .IgnoreQueryFilters().Where(a => clientIds.Contains(a.ClientId)).ToListAsync(ct);
         List<ConsentForm> forms = await db.ConsentForms
             .IgnoreQueryFilters().Where(f => clientIds.Contains(f.ClientId)).ToListAsync(ct);
+        // DeletedAt == null (RUN13): a tattoo record deleted by the artist or by an erasure request is on its way out
+        // and must not come back in an export. (The IgnoreQueryFilters is for the tenant filter, not this one.)
         List<TattooRecord> tattoos = await db.TattooRecords
-            .IgnoreQueryFilters().Where(t => clientIds.Contains(t.ClientId)).ToListAsync(ct);
+            .IgnoreQueryFilters().Where(t => clientIds.Contains(t.ClientId) && t.DeletedAt == null).ToListAsync(ct);
         List<Payment> payments = await db.Payments
             .IgnoreQueryFilters().Where(p => clientIds.Contains(p.ClientId)).ToListAsync(ct);
 

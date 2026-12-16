@@ -57,6 +57,26 @@ public class CancelDataErasureHandler(IAppDbContext db, IIdentityService identit
             .ToListAsync(ct);
         foreach (ClientProfile profile in profiles) profile.DeletedAt = null;
 
+        // RUN13 (D2): the three kinds the erasure now soft-deletes too, matched the same way. Their files were kept
+        // through the grace window for exactly this. (Booking-draft photos are gone: drafts are deleted at once.)
+        List<IntakeForm> intakeForms = await db.IntakeForms
+            .IgnoreQueryFilters()
+            .Where(f => clientIds.Contains(f.ClientId) && f.DeletedAt == requestedAt)
+            .ToListAsync(ct);
+        foreach (IntakeForm intakeForm in intakeForms) intakeForm.DeletedAt = null;
+
+        List<AppointmentAttachment> bookingPhotos = await db.AppointmentAttachments
+            .IgnoreQueryFilters()
+            .Where(a => clientIds.Contains(a.Appointment.ClientId) && a.DeletedAt == requestedAt)
+            .ToListAsync(ct);
+        foreach (AppointmentAttachment photo in bookingPhotos) photo.DeletedAt = null;
+
+        List<TattooRecord> tattooRecords = await db.TattooRecords
+            .IgnoreQueryFilters()
+            .Where(t => clientIds.Contains(t.ClientId) && t.DeletedAt == requestedAt)
+            .ToListAsync(ct);
+        foreach (TattooRecord record in tattooRecords) record.DeletedAt = null;
+
         foreach (Client c in allClients) c.ErasureRequestedAt = null;
 
         await db.SaveChangesAsync(ct);

@@ -51,7 +51,8 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
         // Erase (client self-service path).
         await using (AppDbContext db = fixture.CreateDbContext(tenantId))
         {
-            RequestMyDataErasureHandler handler = new(db, new StubCurrentUser(userId, "client"), identity);
+            RequestMyDataErasureHandler handler = new(db, new StubCurrentUser(userId, "client"), identity,
+                Pena_e_Arte.Tests.Shared.FakeStorage.Create(), NullLogger<RequestMyDataErasureHandler>.Instance);
             await handler.Handle(new RequestMyDataErasureCommand(), default);
         }
 
@@ -82,7 +83,8 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
         // Erase, then simulate the grace window having elapsed.
         await using (AppDbContext db = fixture.CreateDbContext(tenantId))
         {
-            RequestMyDataErasureHandler handler = new(db, new StubCurrentUser(userId, "client"), identity);
+            RequestMyDataErasureHandler handler = new(db, new StubCurrentUser(userId, "client"), identity,
+                Pena_e_Arte.Tests.Shared.FakeStorage.Create(), NullLogger<RequestMyDataErasureHandler>.Instance);
             await handler.Handle(new RequestMyDataErasureCommand(), default);
         }
         await using (AppDbContext backdate = fixture.CreateDbContext(tenantId))
@@ -99,7 +101,7 @@ public class AccountErasureIntegrationTests(DatabaseFixture fixture)
         {
             RetentionOptions opts = new() { ConsentForms = 730, BodyMaps = 100_000, GracePeriodBeforeHardPurge = 30 };
             RetentionPurgeJob job = new(db, Substitute.For<IR2Service>(), identity, Options.Create(opts),
-                NullLogger<RetentionPurgeJob>.Instance);
+                NullLogger<RetentionPurgeJob>.Instance, TimeProvider.System);
             await job.RunAsync();
         }
 

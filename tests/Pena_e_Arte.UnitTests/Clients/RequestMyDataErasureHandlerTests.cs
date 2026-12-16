@@ -15,7 +15,8 @@ public class RequestMyDataErasureHandlerTests
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    private RequestMyDataErasureHandler CreateSut() => new(_db, _currentUser, _identity);
+    private RequestMyDataErasureHandler CreateSut() => new(_db, _currentUser, _identity, Pena_e_Arte.Tests.Shared.FakeStorage.Create(),
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<RequestMyDataErasureHandler>.Instance);
 
     [Fact]
     public async Task Handle_ErasesOnlyTheCallersOwnData_NeverAnotherClients()

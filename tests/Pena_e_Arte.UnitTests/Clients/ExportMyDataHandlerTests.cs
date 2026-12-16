@@ -75,6 +75,24 @@ public class ExportMyDataHandlerTests
         result.Studios[0].TattooRecords.Should().ContainSingle(t => t.Description == "My tattoo");
     }
 
+    // RUN13: a soft-deleted tattoo record (deleted by the artist, or by an erasure request) is not exported.
+    [Fact]
+    public async Task Handle_LeavesOutSoftDeletedTattooRecords()
+    {
+        Guid userId = Guid.NewGuid();
+        Guid studioA = await SeedStudioAsync("Studio A");
+        Client mine = await SeedClientAsync(userId, studioA);
+        _db.TattooRecords.AddRange(
+            new TattooRecord { StudioId = studioA, ClientId = mine.Id, ArtistId = Guid.NewGuid(), Description = "Live", CompletedAt = DateTime.UtcNow },
+            new TattooRecord { StudioId = studioA, ClientId = mine.Id, ArtistId = Guid.NewGuid(), Description = "Deleted", CompletedAt = DateTime.UtcNow, DeletedAt = DateTime.UtcNow });
+        await _db.SaveChangesAsync();
+        _currentUser.UserId.Returns(userId);
+
+        ClientDataExportResponse result = await CreateSut().Handle(new ExportMyDataQuery(), default);
+
+        result.Studios[0].TattooRecords.Select(t => t.Description).Should().Equal("Live");
+    }
+
     [Fact]
     public async Task Handle_NoClientForCaller_ThrowsNotFound()
     {
