@@ -13,7 +13,7 @@ public class UpdateBodyMapHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private UpdateBodyMapHandler CreateSut() => new(_db);
+    private UpdateBodyMapHandler CreateSut() => new(_db, FakeCurrentUser.Owner());
 
     private async Task<ClientProfile> AddProfileAsync(Guid clientId)
     {

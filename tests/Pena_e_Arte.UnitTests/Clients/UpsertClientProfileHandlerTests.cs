@@ -19,7 +19,7 @@ public class UpsertClientProfileHandlerTests
     public UpsertClientProfileHandlerTests() =>
         _tenant.StudioId.Returns(_studioId);
 
-    private UpsertClientProfileHandler CreateSut() => new(_db, _tenant);
+    private UpsertClientProfileHandler CreateSut() => new(_db, _tenant, FakeCurrentUser.Owner());
 
     private async Task<Client> AddClientAsync()
     {

@@ -796,7 +796,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "View a client's profile and tattoo history",
     route: "/clients",
     keywords: ["client profile", "medical notes", "cross-studio"],
-    summary: "A client's full profile — contact info, health details, body map, forms, and appointment history — all in one place. The artist assigned to the client is shown near the top (read-only for this role — only owners can change it).",
+    summary: "A client's full profile — contact info, health details, body map, forms, and appointment history — all in one place. The artist assigned to the client is shown near the top (read-only for this role — only owners can change it). Health details and forms show only for clients assigned to you or who have a booking with you.",
     steps: [
       "Open a client from the Clients list.",
       "Click \"Edit Profile\" (or \"Add Profile\" if none exists yet) to enter date of birth, allergies, and medical notes, then \"Save Profile\".",
@@ -907,7 +907,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Check the \"Submitted\" or \"Draft\" status at the top.",
       "Review the medical history section — personal info, health flags (allergies, blood conditions, etc.), and any attached file.",
     ],
-    tips: ["A form still shows as \"Draft\" if the client hasn't submitted it yet."],
+    tips: [
+      "A form still shows as \"Draft\" if the client hasn't submitted it yet.",
+      "You see the forms of clients assigned to you or who have a booking with you. The studio owner sees all.",
+    ],
   },
   {
     id: "artist-consent-view",
@@ -924,6 +927,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The \"Consent agreement (as signed)\" section shows the exact text the client agreed to at the time — the stored snapshot, not the studio's current wording — so a past consent is always an accurate record.",
     ],
     tips: [
+      "You see the forms of clients assigned to you or who have a booking with you. The studio owner sees all.",
       "If the \"Consent document\" row says \"No PDF copy was created for this form\", the PDF couldn't be made when the client signed. The signature and the agreed text on the page are the signed record and are still valid. Print the page if you need a copy on file, and report it through Send feedback with the form ID so the PDF can be looked into.",
     ],
   },

@@ -12,7 +12,7 @@ public class GetConsentFormsHandlerTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    private GetConsentFormsHandler CreateSut() => new(_db, FakeCurrentUser.Artist(), FakeStorage.Create());
+    private GetConsentFormsHandler CreateSut() => new(_db, FakeCurrentUser.Owner(), FakeStorage.Create());
 
     private async Task<Guid> SeedClient()
     {

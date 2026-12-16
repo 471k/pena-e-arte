@@ -76,7 +76,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         await SubmitForm(tenantId, clientB, "{\"b\":2}");
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        List<IntakeFormResponse> result = await new GetIntakeFormsHandler(db, StaffUser(), FakeStorage.Create())
+        List<IntakeFormResponse> result = await new GetIntakeFormsHandler(db, OwnerUser(), FakeStorage.Create())
             .Handle(new GetIntakeFormsQuery(clientA, null), default);
 
         result.Should().ContainSingle(f => f.ClientId == clientA);
@@ -92,7 +92,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         IntakeFormResponse created = await SubmitForm(tenantId, clientId, "{}");
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        IntakeFormResponse result = await new GetIntakeFormByIdHandler(db, StaffUser(), FakeStorage.Create())
+        IntakeFormResponse result = await new GetIntakeFormByIdHandler(db, OwnerUser(), FakeStorage.Create())
             .Handle(new GetIntakeFormByIdQuery(created.Id), default);
 
         result.Id.Should().Be(created.Id);
@@ -104,7 +104,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         Guid tenantId = Guid.NewGuid();
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        Func<Task> act = () => new GetIntakeFormByIdHandler(db, StaffUser(), FakeStorage.Create())
+        Func<Task> act = () => new GetIntakeFormByIdHandler(db, OwnerUser(), FakeStorage.Create())
             .Handle(new GetIntakeFormByIdQuery(Guid.NewGuid()), default);
 
         await act.Should().ThrowAsync<NotFoundException>();
@@ -243,7 +243,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         await SignConsent(tenantId, clientB, apptB, "sig-b");
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        List<ConsentFormResponse> result = await new GetConsentFormsHandler(db, StaffUser(), FakeStorage.Create())
+        List<ConsentFormResponse> result = await new GetConsentFormsHandler(db, OwnerUser(), FakeStorage.Create())
             .Handle(new GetConsentFormsQuery(null, apptA), default);
 
         result.Should().ContainSingle(f => f.AppointmentId == apptA);
@@ -259,7 +259,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         ConsentFormResponse created = await SignConsent(tenantId, clientId, appointmentId, "sig");
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        ConsentFormDetailResponse result = await new GetConsentFormByIdHandler(db, StaffUser(), FakeStorage.Create(), NullLogger<GetConsentFormByIdHandler>.Instance)
+        ConsentFormDetailResponse result = await new GetConsentFormByIdHandler(db, OwnerUser(), FakeStorage.Create(), NullLogger<GetConsentFormByIdHandler>.Instance)
             .Handle(new GetConsentFormByIdQuery(created.Id), default);
 
         result.Id.Should().Be(created.Id);
@@ -273,7 +273,7 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
         Guid tenantId = Guid.NewGuid();
 
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
-        Func<Task> act = () => new GetConsentFormByIdHandler(db, StaffUser(), FakeStorage.Create(), NullLogger<GetConsentFormByIdHandler>.Instance)
+        Func<Task> act = () => new GetConsentFormByIdHandler(db, OwnerUser(), FakeStorage.Create(), NullLogger<GetConsentFormByIdHandler>.Instance)
             .Handle(new GetConsentFormByIdQuery(Guid.NewGuid()), default);
 
         await act.Should().ThrowAsync<NotFoundException>();
@@ -356,6 +356,10 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
     }
 
     private static ICurrentUser StaffUser() => new StubCurrentUser(Guid.NewGuid(), "artist");
+
+    // RUN13: reads run as the owner, who sees every client; the artist own-clients rule has its own tests
+    // (ArtistOwnClientsIntegrationTests).
+    private static ICurrentUser OwnerUser() => new StubCurrentUser(Guid.NewGuid(), "owner");
 
     private sealed record StubCurrentUser(Guid UserId, string Role, string? Email = null) : ICurrentUser
     {
