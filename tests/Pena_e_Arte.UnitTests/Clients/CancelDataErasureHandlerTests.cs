@@ -62,6 +62,65 @@ public class CancelDataErasureHandlerTests
         _db.ConsentForms.Single(f => f.Id == unrelatedForm.Id).DeletedAt.Should().NotBeNull();
     }
 
+    // RUN13 (D2): a cancel restores the intake forms, booking photos and tattoo records the erasure stamped, and
+    // nothing deleted at another moment (here: a tattoo record the artist deleted, an intake form expired earlier).
+    [Fact]
+    public async Task Handle_RestoresIntakeFormsBookingPhotosAndTattooRecords_StampedByThisRequestOnly()
+    {
+        DateTime requestedAt = DateTime.UtcNow.AddDays(-5);
+        DateTime earlier = DateTime.UtcNow.AddDays(-60);
+        (Client client, _, _) = await SeedErasedClient(Guid.NewGuid(), requestedAt);
+        Artist artist = new() { StudioId = client.StudioId, FirstName = "Art", LastName = "Ist", Email = $"{Guid.NewGuid()}@test.com" };
+        Appointment appointment = new()
+        {
+            StudioId = client.StudioId,
+            ClientId = client.Id,
+            ArtistId = artist.Id,
+            Date = DateTime.UtcNow,
+            EndDate = DateTime.UtcNow.AddHours(1),
+            DurationMinutes = 60,
+        };
+        IntakeForm intake = new() { StudioId = client.StudioId, ClientId = client.Id, FormData = "{}", DeletedAt = requestedAt };
+        IntakeForm expiredIntake = new() { StudioId = client.StudioId, ClientId = client.Id, FormData = "{}", DeletedAt = earlier };
+        AppointmentAttachment photo = new()
+        {
+            StudioId = client.StudioId,
+            AppointmentId = appointment.Id,
+            ImageUrl = "https://private.invalid/x.jpg",
+            DeletedAt = requestedAt,
+        };
+        TattooRecord tattoo = new()
+        {
+            StudioId = client.StudioId,
+            ClientId = client.Id,
+            ArtistId = artist.Id,
+            CompletedAt = DateTime.UtcNow,
+            DeletedAt = requestedAt,
+        };
+        TattooRecord deletedByArtist = new()
+        {
+            StudioId = client.StudioId,
+            ClientId = client.Id,
+            ArtistId = artist.Id,
+            CompletedAt = DateTime.UtcNow,
+            DeletedAt = earlier,
+        };
+        _db.Artists.Add(artist);
+        _db.Appointments.Add(appointment);
+        _db.IntakeForms.AddRange(intake, expiredIntake);
+        _db.AppointmentAttachments.Add(photo);
+        _db.TattooRecords.AddRange(tattoo, deletedByArtist);
+        await _db.SaveChangesAsync();
+
+        await CreateSut().Handle(new CancelDataErasureCommand(client.Id), default);
+
+        _db.IntakeForms.Single(i => i.Id == intake.Id).DeletedAt.Should().BeNull();
+        _db.AppointmentAttachments.Single(p => p.Id == photo.Id).DeletedAt.Should().BeNull();
+        _db.TattooRecords.Single(t => t.Id == tattoo.Id).DeletedAt.Should().BeNull();
+        _db.IntakeForms.Single(i => i.Id == expiredIntake.Id).DeletedAt.Should().Be(earlier);
+        _db.TattooRecords.Single(t => t.Id == deletedByArtist.Id).DeletedAt.Should().Be(earlier);
+    }
+
     [Fact]
     public async Task Handle_NoPendingErasureRequest_ThrowsBusinessRuleViolation()
     {

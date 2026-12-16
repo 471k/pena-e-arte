@@ -1,8 +1,10 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Application.Platform.Storage;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
@@ -16,17 +18,19 @@ namespace Pena_e_Arte.Application.Clients.Commands;
 /// belong to (see docs/claude/architecture.md's Decisions Log, "Client identity model",
 /// 2026-09-18) — so erasure must act on every Client row for this UserId, not just the one
 /// the caller happened to resolve from their active tenant. Immediately: soft-deletes the
-/// consent forms and profile for EVERY studio Client row sharing this UserId, marks each row
-/// for anonymization (ErasureRequestedAt), and disables the shared login once. The two-stage
-/// RetentionPurgeJob then, after the grace window, physically removes the consent forms +
-/// profiles and anonymizes every marked Client's PII + deletes the Identity user — its
+/// consent forms, profile, and (RUN13) intake forms, booking photos and tattoo records for EVERY
+/// studio Client row sharing this UserId, all stamped with the same instant so a cancel restores
+/// exactly these rows; marks each row for anonymization (ErasureRequestedAt); deletes the saved
+/// booking drafts and their photo files; and disables the shared login once. The two-stage
+/// RetentionPurgeJob then, after the grace window, physically removes those rows (each file
+/// first) and anonymizes every marked Client's PII + deletes the Identity user — its
 /// existing cross-tenant sweep needs no changes to pick up more than one row.
 /// </summary>
 internal static class ClientDataErasure
 {
     /// <summary>Returns the number of Client rows (across studios) this erasure touched.</summary>
     public static async Task<int> ExecuteAsync(
-        IAppDbContext db, IIdentityService identity, Client client, CancellationToken ct)
+        IAppDbContext db, IIdentityService identity, IR2Service r2, ILogger logger, Client client, CancellationToken ct)
     {
         DateTime now = DateTime.UtcNow;
 
@@ -56,6 +60,32 @@ internal static class ClientDataErasure
         foreach (ClientProfile profile in profiles)
             profile.DeletedAt = now;
 
+        // RUN13 (Phi, 16 Dec, D1/D2): intake forms, booking photos and tattoo records join the erasure, the same
+        // two-stage shape as consent forms. Only live rows are stamped, so a row deleted earlier for another reason
+        // keeps its own DeletedAt and a cancel (which restores DeletedAt == ErasureRequestedAt) leaves it deleted.
+        // Their files stay until RetentionPurgeJob purges the rows after the grace window: a cancel must find them.
+        // IgnoreQueryFilters approved: usage #57, erasure fan-out across studios for one login. See architecture.md.
+        List<IntakeForm> intakeForms = await db.IntakeForms
+            .IgnoreQueryFilters()
+            .Where(f => clientIds.Contains(f.ClientId) && f.DeletedAt == null)
+            .ToListAsync(ct);
+        foreach (IntakeForm intakeForm in intakeForms)
+            intakeForm.DeletedAt = now;
+
+        List<AppointmentAttachment> bookingPhotos = await db.AppointmentAttachments
+            .IgnoreQueryFilters()
+            .Where(a => clientIds.Contains(a.Appointment.ClientId) && a.DeletedAt == null)
+            .ToListAsync(ct);
+        foreach (AppointmentAttachment photo in bookingPhotos)
+            photo.DeletedAt = now;
+
+        List<TattooRecord> tattooRecords = await db.TattooRecords
+            .IgnoreQueryFilters()
+            .Where(t => clientIds.Contains(t.ClientId) && t.DeletedAt == null)
+            .ToListAsync(ct);
+        foreach (TattooRecord record in tattooRecords)
+            record.DeletedAt = now;
+
         foreach (Client c in allClients)
             c.ErasureRequestedAt = now;
 
@@ -70,6 +100,24 @@ internal static class ClientDataErasure
                 .Include(d => d.Attachments)
                 .Where(d => d.UserId == draftOwner)
                 .ToListAsync(ct);
+            List<BookingDraftAttachment> draftPhotos = drafts.SelectMany(d => d.Attachments).ToList();
+            if (draftPhotos.Count > 0)
+            {
+                // RUN13 (D1): the photo FILES go at once too, before their rows. A file a booking (or any other row)
+                // still names stays: the booking form uploads before the booking exists, so a draft and its booking
+                // share files, and the booking photo is only soft-deleted above. A failed delete doesn't stop the
+                // erasure; the orphaned-object sweep's private report counts what is left.
+                IReadOnlySet<string> namedElsewhere = await PersonalFileDeletion.KeysNamedElsewhereAsync(
+                    db, r2, draftPhotos.Select(p => p.Id).ToHashSet(), ct);
+                FileDeletionCounts files = new();
+                await PersonalFileDeletion.TryDeleteAsync(
+                    r2, draftPhotos.Select(p => (string?)p.ImageUrl), namedElsewhere, files, ct);
+                // Counts only: never a key, an address or a name.
+                logger.LogInformation(
+                    "Data erasure deleted {DraftFilesDeleted} booking-draft file(s), kept {DraftFilesKept} another row still names, {DraftFilesFailed} failed",
+                    files.Deleted, files.KeptShared, files.Failed);
+            }
+
             foreach (BookingDraft draft in drafts)
             {
                 db.BookingDraftAttachments.RemoveRange(draft.Attachments);
@@ -106,7 +154,8 @@ public record RequestDataErasureCommand(Guid ClientId) : IRequest<Unit>, IAudita
     public Guid AuditTargetId => ClientId;
 }
 
-public class RequestDataErasureHandler(IAppDbContext db, IIdentityService identity)
+public class RequestDataErasureHandler(
+    IAppDbContext db, IIdentityService identity, IR2Service r2, ILogger<RequestDataErasureHandler> logger)
     : IRequestHandler<RequestDataErasureCommand, Unit>
 {
     public async Task<Unit> Handle(RequestDataErasureCommand command, CancellationToken ct)
@@ -115,7 +164,7 @@ public class RequestDataErasureHandler(IAppDbContext db, IIdentityService identi
             .FirstOrDefaultAsync(c => c.Id == command.ClientId, ct)
             ?? throw new NotFoundException(nameof(Client), command.ClientId);
 
-        command.AffectedClientCount = await ClientDataErasure.ExecuteAsync(db, identity, client, ct);
+        command.AffectedClientCount = await ClientDataErasure.ExecuteAsync(db, identity, r2, logger, client, ct);
         return Unit.Value;
     }
 }
@@ -149,7 +198,9 @@ public record RequestMyDataErasureCommand() : IRequest<Unit>, IAuditableCommand
     public Guid AuditTargetId => ResolvedClientId;
 }
 
-public class RequestMyDataErasureHandler(IAppDbContext db, ICurrentUser currentUser, IIdentityService identity)
+public class RequestMyDataErasureHandler(
+    IAppDbContext db, ICurrentUser currentUser, IIdentityService identity, IR2Service r2,
+    ILogger<RequestMyDataErasureHandler> logger)
     : IRequestHandler<RequestMyDataErasureCommand, Unit>
 {
     public async Task<Unit> Handle(RequestMyDataErasureCommand command, CancellationToken ct)
@@ -160,7 +211,7 @@ public class RequestMyDataErasureHandler(IAppDbContext db, ICurrentUser currentU
             ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
 
         command.ResolvedClientId = client.Id;
-        command.AffectedClientCount = await ClientDataErasure.ExecuteAsync(db, identity, client, ct);
+        command.AffectedClientCount = await ClientDataErasure.ExecuteAsync(db, identity, r2, logger, client, ct);
         return Unit.Value;
     }
 }
