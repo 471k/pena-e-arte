@@ -165,12 +165,13 @@ public static class InfrastructureServiceExtensions
             // token can never touch the app's actual production storage path).
             services.AddKeyedSingleton<IAmazonS3>("r2-backup",
                 new AmazonS3Client(new BasicAWSCredentials(r2Opts.BackupAccessKeyId, r2Opts.BackupSecretAccessKey), s3Config));
-            services.AddSingleton<IR2ExportService, R2ExportService>();
+            // Scoped since RUN16: the backup expiry keeps its clocks in the database (BackupObjectExpiry).
+            services.AddScoped<IR2ExportService, R2ExportService>();
         }
         else
         {
             services.AddSingleton<IR2Service, NullR2Service>();
-            services.AddSingleton<IR2ExportService, NullR2ExportService>();
+            services.AddScoped<IR2ExportService, NullR2ExportService>();
         }
         services.AddTransient<R2ExportJob>();
 

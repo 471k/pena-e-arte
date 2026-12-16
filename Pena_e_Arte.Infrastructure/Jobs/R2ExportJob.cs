@@ -17,7 +17,7 @@ public class R2ExportJob(IR2ExportService exportService, ILogger<R2ExportJob> lo
         R2ExportResult result = await exportService.RunAsync(ct);
 
         logger.LogInformation(
-            "R2ExportJob completed: {@Copied} copied, {@Skipped} already up to date, {@Failed} failed",
-            result.Copied, result.Skipped, result.Failed);
+            "R2ExportJob completed: {@Copied} copied, {@Skipped} already up to date, {@Failed} failed, expired: {@Expired}",
+            result.Copied, result.Skipped, result.Failed, result.Expired);
     }
 }

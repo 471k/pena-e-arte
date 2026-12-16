@@ -1,6 +1,7 @@
 namespace Pena_e_Arte.Domain.Interfaces;
 
-public record R2ExportResult(int Copied, int Skipped, int Failed);
+/// <param name="Expired">RUN16: backup copies deleted because their live file had been gone for the file-backup period.</param>
+public record R2ExportResult(int Copied, int Skipped, int Failed, int Expired = 0);
 
 /// <summary>
 /// One-way, copy-only mirror of the primary R2 bucket into a separate backup bucket — the
