@@ -139,6 +139,30 @@ public class RequestDataErasureHandlerTests
         _db.TattooRecords.Single(t => t.Id == rows.TattooId).DeletedAt.Should().Be(earlier);
     }
 
+    // RUN14 (D5): only live profiles are stamped. A profile deleted earlier (here: by retention) keeps its own date,
+    // so the cancel that follows, which restores DeletedAt == ErasureRequestedAt, leaves it deleted.
+    [Fact]
+    public async Task Handle_ProfileDeletedEarlier_KeepsItsOwnDate_AndACancelLeavesItDeleted()
+    {
+        Guid userId = Guid.NewGuid();
+        (Guid liveClientId, _) = await SeedClientWithData(userId);
+        (Guid retiredClientId, _) = await SeedClientWithData(userId, Guid.NewGuid());
+        DateTime earlier = DateTime.UtcNow.AddDays(-40);
+        _db.ClientProfiles.Single(p => p.ClientId == retiredClientId).DeletedAt = earlier;
+        await _db.SaveChangesAsync();
+
+        await CreateSut().Handle(new RequestDataErasureCommand(liveClientId), default);
+
+        DateTime? stamped = _db.ClientProfiles.Single(p => p.ClientId == liveClientId).DeletedAt;
+        stamped.Should().NotBeNull().And.NotBe(earlier);
+        _db.ClientProfiles.Single(p => p.ClientId == retiredClientId).DeletedAt.Should().Be(earlier);
+
+        await new CancelDataErasureHandler(_db, _identity).Handle(new CancelDataErasureCommand(liveClientId), default);
+
+        _db.ClientProfiles.Single(p => p.ClientId == liveClientId).DeletedAt.Should().BeNull();
+        _db.ClientProfiles.Single(p => p.ClientId == retiredClientId).DeletedAt.Should().Be(earlier);
+    }
+
     // RUN13 (D1): the photo FILES of a saved draft go at once, with the rows. A file the client's booking also names
     // stays (the booking form uploads before the booking exists); the booking photo is only soft-deleted.
     [Fact]

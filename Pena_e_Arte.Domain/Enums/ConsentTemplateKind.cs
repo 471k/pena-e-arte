@@ -12,9 +12,10 @@ public enum ConsentTemplateKind
     AppointmentConsent,
 
     /// <summary>
-    /// Explicit consent to share the portable tattoo profile — display name, body-map
-    /// locations, and tattoo history (photos, descriptions, artist) — with a second,
-    /// unrelated studio via the portable-profile opt-in.
+    /// Explicit consent to share the portable tattoo profile — display name and tattoo history
+    /// (photos, descriptions, where each tattoo is, artist) — with a second, unrelated studio via
+    /// the portable-profile opt-in. RUN14: the body map is no longer shared; the seeded v1.0 text
+    /// still names it (sharing less than the text covers; a new version is Legal's call).
     ///
     /// NOTE: verified against PortableClientProfile / PortableProfileService at build time —
     /// the cross-tenant read model does NOT expose medical notes or allergies (those stay in

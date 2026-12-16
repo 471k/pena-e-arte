@@ -23,7 +23,6 @@ public class PortableProfileService(AppDbContext db, IR2Service r2) : IPortableP
 
         return new PortableClientProfile(
             DisplayName: $"{profile.Client.FirstName} {profile.Client.LastName[..1]}.",
-            BodyMapLocations: profile.BodyMap.Locations,
             TattooHistory: []);
     }
 

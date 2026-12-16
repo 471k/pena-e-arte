@@ -69,6 +69,14 @@ describe("PortableProfileToggle", () => {
     expect(screen.getByText(/any artist on tattooos.* will be able to view/i)).toBeInTheDocument();
   });
 
+  // RUN14: the body map is not shared; the copy says what is, and that the body map never is.
+  it("says the tattoo history is shared without the body map", () => {
+    renderToggle(true);
+    expect(screen.queryByText(/body-map locations/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/tattoo photos,\s+descriptions and where each tattoo is/i)).toHaveLength(3);
+    expect(screen.getAllByText(/your body map,\s+medical\s+notes/i)).toHaveLength(2);
+  });
+
   it("clicking the toggle when off switches to 'On' and shows the warning banner", async () => {
     const user = userEvent.setup();
     renderToggle(false);

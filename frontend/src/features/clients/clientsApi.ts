@@ -174,10 +174,10 @@ export interface PortableTattooRecord {
   artistFirstName: string;
 }
 
+/** What any artist sees of a client who opted in to sharing. RUN14: never the body map. */
 export interface PortableClientProfile {
-  displayName:      string;
-  bodyMapLocations: string[];
-  tattooHistory:    PortableTattooRecord[];
+  displayName:   string;
+  tattooHistory: PortableTattooRecord[];
 }
 
 export const clientsApi = createApi({

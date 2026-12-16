@@ -145,8 +145,7 @@ const CONSENT_FORM: ConsentFormResponse = {
 };
 
 const PORTABLE_PROFILE: PortableClientProfile = {
-  displayName:      "Ana F.",
-  bodyMapLocations: ["chest"],
+  displayName:   "Ana F.",
   tattooHistory: [
     {
       bodyLocation:    "Chest",
