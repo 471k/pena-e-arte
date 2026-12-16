@@ -151,6 +151,11 @@ options.AddPolicy("OwnerOnly",       p => p.RequireRole("owner","admin"));
 options.AddPolicy("AdminOnly",       p => p.RequireRole("admin"));
 ```
 
+**Own clients (RUN13).** Health data (intake and consent forms, the client profile and body map) is limited further
+inside `ArtistAndAbove`: an artist sees only their own clients. Use `ArtistClientAccess` (Application/Clients) for any new
+health-data read or write by an artist: `OwnClientIds` to filter a list, `CanSeeAsync` before a single read, and throw
+`NotFoundException` (404, never 403) when it says no.
+
 ---
 
 ## Tenant Middleware
