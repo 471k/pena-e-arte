@@ -14,17 +14,31 @@
     <PackageReference Include="MaxMind.GeoIP2" Version="6.2.0" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="9.0.23" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="9.*" />
-    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.16" />
     <PackageReference Include="MySqlConnector" Version="3.0.0" />
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="9.0.0" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="QuestPDF" Version="2025.3.0" />
     <PackageReference Include="Resend" Version="0.29.0" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.16" />
     <PackageReference Include="StackExchange.Redis" Version="3.5.0" />
     <PackageReference Include="Twilio" Version="8.3.0" />
     <PackageReference Include="UAParser.Core" Version="4.0.7" />
     <PackageReference Include="VaultSharp" Version="1.17.5.1" />
+  </ItemGroup>
+
+  <!-- Transitive pins (RUN15, 17 Dec 2026): these packages already ship in the API image through the packages named
+       below; the pins only raise them to their patched versions. Remove a pin once its parent brings the fix itself.
+       - System.Text.Json 11.0.1: CVE-2026-128145 and CVE-2026-136570 (.NET denial of service). Serilog.Settings.Configuration
+         and EF Core Design bring 11.0.0 through Microsoft.Extensions.DependencyModel 11.0.0; being newer than the .NET 10
+         framework copy, the app-local 11.0.0 is the one loaded, so the patched runtime (10.0.16) does not cover it.
+       - Microsoft.Bcl.Cryptography 10.0.16: CVE-2026-128145, through Microsoft.IdentityModel.Tokens 8.19.2 (JwtBearer, MediatR).
+       - System.Data.SqlClient 4.9.1: CVE-2022-41064 and CVE-2024-0056, through Hangfire.MySqlStorage 2.0.3 -> Dapper 1.50.5.
+         Never used to connect (the app talks to MySQL only); pinned so the shipped copy is not a vulnerable one. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
   </ItemGroup>
 
   <PropertyGroup>
