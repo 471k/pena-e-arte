@@ -159,6 +159,40 @@ public class ClientDeletionHardeningEndpointAuthorizationTests(DatabaseFixture f
         body.Studios[0].Profile.Email.Should().Be("mine@example.com");
     }
 
+    // RUN14: intake forms and booking photos come from every studio of the caller (the token names only one), and
+    // never from another client at the same studio. Needs the real query filters, so it runs on MySQL.
+    [Fact]
+    public async Task GetMyExport_ClientAtTwoStudios_IntakeFormsAndPhotosFromBoth_NoneFromAnotherClient()
+    {
+        Guid tenantA = Guid.NewGuid();
+        Guid tenantB = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        Guid mineA = await SeedClientForUserAsync(tenantA, userId, $"{Guid.NewGuid()}@example.com");
+        Guid mineB = await SeedClientForUserAsync(tenantB, userId, $"{Guid.NewGuid()}@example.com");
+        Guid other = await SeedClientForUserAsync(tenantA, Guid.NewGuid(), $"{Guid.NewGuid()}@example.com");
+        await SeedIntakeAndPhotoAsync(tenantA, mineA, "mine-a");
+        await SeedIntakeAndPhotoAsync(tenantB, mineB, "mine-b");
+        await SeedIntakeAndPhotoAsync(tenantA, other, "other");
+
+        using IHost host = await BuildHost();
+        using TestServer server = host.GetTestServer();
+        using HttpClient client = server.CreateClient();
+        HttpRequestMessage request = new(HttpMethod.Get, "/api/v1/clients/me/export");
+        request.Headers.Add("Authorization", $"Bearer {BuildToken(tenantA, "client", userId)}");
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        ClientDataExportResponse? body = await response.Content.ReadFromJsonAsync<ClientDataExportResponse>();
+        body!.Studios.Should().HaveCount(2);
+        foreach ((Guid tenant, string label) in new[] { (tenantA, "mine-a"), (tenantB, "mine-b") })
+        {
+            ClientDataExportStudioSection section = body.Studios.Single(s => s.StudioId == tenant);
+            section.IntakeForms.Should().ContainSingle().Which.Answers.Should().Be($"{{\"label\":\"{label}\"}}");
+            section.Appointments.Should().ContainSingle().Which.Photos.Should().ContainSingle()
+                .Which.Category.Should().Be("Reference");
+        }
+    }
+
     private async Task<Guid> SeedClientAsync(
         Guid tenantId, bool archived = false, bool erasureRequested = false)
     {
@@ -177,7 +211,7 @@ public class ClientDeletionHardeningEndpointAuthorizationTests(DatabaseFixture f
         return client.Id;
     }
 
-    private async Task SeedClientForUserAsync(Guid tenantId, Guid userId, string email)
+    private async Task<Guid> SeedClientForUserAsync(Guid tenantId, Guid userId, string email)
     {
         await using AppDbContext db = fixture.CreateDbContext(tenantId);
         Client client = new()
@@ -189,6 +223,36 @@ public class ClientDeletionHardeningEndpointAuthorizationTests(DatabaseFixture f
             Email = email,
         };
         db.Clients.Add(client);
+        await db.SaveChangesAsync();
+        return client.Id;
+    }
+
+    private async Task SeedIntakeAndPhotoAsync(Guid tenantId, Guid clientId, string label)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(tenantId);
+        Appointment appointment = new()
+        {
+            StudioId = tenantId,
+            ClientId = clientId,
+            Date = DateTime.UtcNow.AddDays(-7),
+            EndDate = DateTime.UtcNow.AddDays(-7).AddHours(2),
+            Status = AppointmentStatus.Completed,
+        };
+        db.Appointments.Add(appointment);
+        db.IntakeForms.Add(new IntakeForm
+        {
+            StudioId = tenantId,
+            ClientId = clientId,
+            AppointmentId = appointment.Id,
+            FormData = $"{{\"label\":\"{label}\"}}",
+            SubmittedAt = DateTime.UtcNow,
+        });
+        db.AppointmentAttachments.Add(new AppointmentAttachment
+        {
+            StudioId = tenantId,
+            AppointmentId = appointment.Id,
+            ImageUrl = $"https://private.invalid/{tenantId}/appointments/{label}.jpg",
+        });
         await db.SaveChangesAsync();
     }
 

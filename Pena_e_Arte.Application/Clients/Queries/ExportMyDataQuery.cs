@@ -47,6 +47,15 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
             .IgnoreQueryFilters().Where(t => clientIds.Contains(t.ClientId) && t.DeletedAt == null).ToListAsync(ct);
         List<Payment> payments = await db.Payments
             .IgnoreQueryFilters().Where(p => clientIds.Contains(p.ClientId)).ToListAsync(ct);
+        // RUN14: intake (health) forms and booking photos, same rules as the tattoo records above: the caller's own
+        // rows only (by client id, or by the caller's own appointments), and nothing already on its way out
+        // (DeletedAt == null). Two queries in all, grouped in memory below.
+        List<IntakeForm> intakeForms = await db.IntakeForms
+            .IgnoreQueryFilters().Where(f => clientIds.Contains(f.ClientId) && f.DeletedAt == null).ToListAsync(ct);
+        List<Guid> appointmentIds = appointments.Select(a => a.Id).ToList();
+        List<AppointmentAttachment> photos = await db.AppointmentAttachments
+            .IgnoreQueryFilters().Where(x => appointmentIds.Contains(x.AppointmentId) && x.DeletedAt == null).ToListAsync(ct);
+        ILookup<Guid, AppointmentAttachment> photosByAppointment = photos.ToLookup(x => x.AppointmentId);
 
         List<ClientDataExportStudioSection> sections = [];
         foreach (Client client in clients)
@@ -59,9 +68,14 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 .Select(a =>
                 {
                     Payment? payment = payments.FirstOrDefault(p => p.AppointmentId == a.Id);
+                    List<ClientDataExportBookingPhoto> appointmentPhotos = photosByAppointment[a.Id]
+                        .OrderBy(x => x.UploadedAt)
+                        .Select(x => new ClientDataExportBookingPhoto(
+                            x.Category.ToString(), x.UploadedAt, r2.GetReadUrlOrNull(x.ImageUrl)))
+                        .ToList();
                     return new ClientDataExportAppointment(
                         a.Id, a.Date, a.EndDate, a.Status.ToString(),
-                        payment?.Amount, payment?.Status.ToString());
+                        payment?.Amount, payment?.Status.ToString(), appointmentPhotos);
                 })
                 .ToList();
 
@@ -71,6 +85,14 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 clientForms.Add(new ClientDataExportConsentForm(
                     form.Id, form.AppointmentId, form.SignedAt, r2.GetReadUrlOrNull(form.FileUrl)));
             }
+
+            List<ClientDataExportIntakeForm> clientIntakeForms = intakeForms
+                .Where(f => f.ClientId == client.Id)
+                .OrderByDescending(f => f.SubmittedAt ?? f.CreatedAt)
+                .Select(f => new ClientDataExportIntakeForm(
+                    f.Id, f.AppointmentId, f.SubmittedAt, f.FormData,
+                    f.ConsentTextSnapshot, f.ConsentedAt, r2.GetReadUrlOrNull(f.FileUrl)))
+                .ToList();
 
             List<ClientDataExportTattooRecord> clientTattoos = tattoos
                 .Where(t => t.ClientId == client.Id)
@@ -83,9 +105,11 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 studio?.Name ?? "Unknown studio",
                 new ClientDataExportProfile(
                     client.FirstName, client.LastName, client.Email, client.Phone, client.CreatedAt,
-                    profile?.DateOfBirth, profile?.Allergies, profile?.MedicalNotes),
+                    profile?.DateOfBirth, profile?.Allergies, profile?.MedicalNotes,
+                    profile?.BodyMap.Locations.ToList() ?? []),
                 clientAppointments,
                 clientForms,
+                clientIntakeForms,
                 clientTattoos));
         }
 
