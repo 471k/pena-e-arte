@@ -145,9 +145,9 @@ export const SMALL_PRINT_REFUND_BEFORE: string = "A yearly plan cancelled early 
 export const SMALL_PRINT_REFUND_LINK: string = "Studio Terms";
 // TODO(marketing): placeholder
 export const SMALL_PRINT_REFUND_AFTER: string = " set out.";
-/** F5 (Legal / Finance): VAT-inclusive, exclusive, or not charged is undecided, so no VAT sentence is shown.
- *  TODO(marketing): set the sentence once F5 is answered. */
-export const SMALL_PRINT_VAT: string | null = null;
+/** RUN16: counsel's signed 3.4 (16 Dec 2026), verbatim. True whether or not VAT applies, and matches clause 6 of the
+ *  Platform Terms ("they include VAT where VAT applies"). */
+export const SMALL_PRINT_VAT: string | null = "Prices in lek. Final prices: nothing is added at checkout.";
 
 // ── D29 step 1: the cancel-and-export line under the plans ──
 // Shown only while the API says so (`showCancelExportLine`, server setting Pricing:ShowCancelExportLine). The three

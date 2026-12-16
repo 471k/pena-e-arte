@@ -32,11 +32,15 @@ public class LaunchOfferStepUpTests
 
     private string StudioRef => _bed.Studio.Id.ToString();
 
-    /// <summary>The notice the bed's first run sends: the move never happens at a renewal before this.</summary>
-    private static DateTime NotBefore => LaunchOfferStepUpRules.EarliestMove(UtcNow);
-
-    /// <summary>A renewal after the notice is a month old (13 Jan 2027), and a moment within a week of it.</summary>
+    /// <summary>A renewal after the notice is a month old (13 Jan 2027), and a moment within a week of it. RUN16: also the
+    /// renewal the bed's notice names (the period end, 13 Dec, one month on).</summary>
     private static DateTime LaterRenewal => UtcNow.AddDays(41);
+
+    /// <summary>The notice the bed's first run sends: the move never happens at a renewal before this. RUN16: the later of
+    /// the minimum notice and the start (Tirane) of the day the notice names, 13 January 2027.</summary>
+    private static DateTime NotBefore => LaunchOfferStepUpRules.NotBefore(LaunchOfferStepUpRules.EarliestMove(UtcNow), LaterRenewal);
+
+    private const string NoticeSubject = "Your TattooOS price changes on 13 January 2027";
 
     /// <param name="lek">RUN8 Phase 8: Solo monthly at the lek offer price, 400 ALL, stepping up to the lek standard row
     /// (2,000 ALL, "pokplan-solo-all-m", seeded by the bed).</param>
@@ -72,12 +76,15 @@ public class LaunchOfferStepUpTests
     private PokSubscriptionSync Sync(bool savedCard = false) =>
         new(_bed.Db, _bed.Access, _bed.Notifications, _clock, NullLogger<PokSubscriptionSync>.Instance, _bed.SavedCard(savedCard));
 
-    private async Task<LaunchOfferStepUpRun?> RunAsync(bool on = true, bool savedCard = false, ILaunchOffer? offer = null)
+    /// <param name="savedCard">The saved-card charge. RUN16: by default on until a notice has been sent (the approved
+    /// notice is sent only when it applies), then off, so the move takes the spec's "no" route unless a test says so.</param>
+    private async Task<LaunchOfferStepUpRun?> RunAsync(bool on = true, bool? savedCard = null, ILaunchOffer? offer = null)
     {
+        bool card = savedCard ?? !_bed.Db.LaunchOfferStepUps.AsNoTracking().Any(s => s.NoticeSentAt != null);
         LaunchOfferStepUpRun? run = await new RunLaunchOfferStepUpHandler(
-                _bed.Db, Switch(on), offer ?? LaunchOfferTestData.EndingAt(UtcNow.AddDays(-1)), _bed.SavedCard(savedCard),
+                _bed.Db, Switch(on), offer ?? LaunchOfferTestData.EndingAt(UtcNow.AddDays(-1)), _bed.SavedCard(card),
                 new PokCancellation(
-                    _bed.Db, _bed.Pok, Sync(savedCard), _bed.Notifications, TestPokCancellation.PokMode(),
+                    _bed.Db, _bed.Pok, Sync(card), _bed.Notifications, TestPokCancellation.PokMode(),
                     NullLogger<PokCancellation>.Instance),
                 _bed.Notifications, _clock, _logs)
             .Handle(new RunLaunchOfferStepUpCommand(), default);
@@ -107,7 +114,8 @@ public class LaunchOfferStepUpTests
 
     private Task NoticeSent(int times = 1) =>
         _bed.Notifications.Received(times).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
-            PokBillingEmails.LaunchOfferStepUpNoticeSubject, Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Is<string>(s => s.StartsWith("Your TattooOS price changes on ", StringComparison.Ordinal)), Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
 
     private Task OfferSubscriptionNotTouched() =>
         _bed.Pok.DidNotReceive().CancelSubscriptionAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
@@ -161,10 +169,74 @@ public class LaunchOfferStepUpTests
         row.OfferPokSubscriptionPlanId.Should().Be(_offer.Id);
         row.PokSubscriptionId.Should().Be(PokLifecycleTestBed.PokId);
         await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail,
-            PokBillingEmails.LaunchOfferStepUpNoticeSubject,
+            NoticeSubject,
             Arg.Is<string>(b => b.Contains(MoneyText.Format(22m, "EUR")) && b.Contains("Solo") && b.Contains("cancel")),
             Arg.Any<CancellationToken>());
         await OfferSubscriptionNotTouched();
+    }
+
+    // RUN16: counsel's signed 3.2, word for word, with the bed's figures (lek: 400 ALL offer, 2,000 ALL standard).
+    [Fact]
+    public async Task The_notice_is_counsels_approved_email_word_for_word()
+    {
+        Seed(lek: true);
+
+        await RunAsync();
+
+        string expected =
+            $"Your launch-offer price for Solo, {MoneyText.Format(400m, "ALL")} a month, ends. From your renewal on 13 January 2027 " +
+            $"the price is {MoneyText.Format(2000m, "ALL")} a month, charged to the card you use now. You don’t need to do anything " +
+            "to keep your plan. To change plan or cancel before then, go to Settings → Billing; nothing is charged if you cancel " +
+            "before 13 January 2027. This follows clause 6 of our Platform Terms.";
+        await _bed.Notifications.Received(1).SendEmailAsync(PokLifecycleTestBed.OwnerEmail, NoticeSubject,
+            Arg.Is<string>(b => b.Contains(expected, StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+    }
+
+    // RUN16: the approved notice says the card is charged and nothing needs doing; without the saved-card charge that
+    // would be false, and no other notice is approved: nothing is sent, nothing is recorded, the offer price stays.
+    [Fact]
+    public async Task Without_the_saved_card_charge_no_notice_is_sent_and_the_offer_price_stays()
+    {
+        Seed();
+
+        LaunchOfferStepUpRun? run = await RunAsync(savedCard: false);
+
+        run!.Notified.Should().Be(0);
+        _bed.Db.LaunchOfferStepUps.Should().BeEmpty();
+        _bed.Notifications.ReceivedCalls().Should().BeEmpty();
+        await OfferSubscriptionNotTouched();
+        Row().PokSubscriptionPlanId.Should().Be(_offer.Id);
+        _logs.Entries.Should().Contain(e => e.Level == LogLevel.Warning && e.Message.Contains("saved-card charge does not apply"));
+    }
+
+    // RUN16: the notice names the renewal day; a renewal that lands before that day starts (Tirane) keeps the offer price.
+    [Fact]
+    public async Task A_renewal_before_the_day_the_notice_named_is_not_used()
+    {
+        Seed();
+        await RunAsync();
+        NotBefore.Should().Be(new DateTime(2027, 1, 12, 23, 0, 0, DateTimeKind.Utc), "13 January starts at 23:00 UTC the day before in Tirane");
+        Shape(s => s.CurrentPeriodEnd = NotBefore.AddMinutes(-1));
+        _clock.Now = new DateTimeOffset(NotBefore.AddDays(-2), TimeSpan.Zero);
+
+        await RunAsync();
+
+        StepUp().State.Should().Be(LaunchOfferStepUpState.Notified);
+        await OfferSubscriptionNotTouched();
+    }
+
+    [Theory]
+    [InlineData("2026-12-13T12:00:00Z", "Monthly", "2027-01-03T12:00:00Z", "2027-01-13T12:00:00Z")]
+    [InlineData("2027-01-31T10:00:00Z", "Monthly", "2027-03-02T09:00:00Z", "2027-03-31T10:00:00Z")] // months from the 31st: no drift to the 28th
+    [InlineData("2027-02-01T10:00:00Z", "Monthly", "2027-02-01T10:00:00Z", "2027-02-01T10:00:00Z")] // on the earliest instant: used
+    [InlineData("2026-12-20T10:00:00Z", "Yearly", "2027-02-08T09:00:00Z", "2027-12-20T10:00:00Z")]
+    public void The_renewal_the_notice_names_is_the_first_on_or_after_the_minimum_notice(
+        string periodEndUtc, string interval, string earliestUtc, string expectedUtc)
+    {
+        static DateTime Utc(string v) => DateTime.Parse(v, null, System.Globalization.DateTimeStyles.AdjustToUniversal);
+
+        LaunchOfferStepUpRules.RenewalOnOrAfter(Utc(periodEndUtc), Enum.Parse<BillingInterval>(interval), Utc(earliestUtc))
+            .Should().Be(Utc(expectedUtc));
     }
 
     [Fact]
@@ -200,7 +272,7 @@ public class LaunchOfferStepUpTests
 
         StepUp().State.Should().Be(LaunchOfferStepUpState.Notified);
         StepUp().NoticeSentAt.Should().Be(UtcNow.AddHours(1));
-        StepUp().NotBefore.Should().Be(LaunchOfferStepUpRules.EarliestMove(UtcNow.AddHours(1)));
+        StepUp().NotBefore.Should().Be(LaunchOfferStepUpRules.NotBefore(LaunchOfferStepUpRules.EarliestMove(UtcNow.AddHours(1)), LaterRenewal));
         _bed.Db.LaunchOfferStepUps.Count().Should().Be(1);
     }
 
@@ -253,19 +325,8 @@ public class LaunchOfferStepUpTests
         await NoticeSent(1);
     }
 
-    [Fact]
-    public async Task A_renewal_one_minute_before_the_notice_is_a_month_old_is_not_used()
-    {
-        Seed();
-        await RunAsync();
-        Shape(s => s.CurrentPeriodEnd = NotBefore.AddMinutes(-1));
-        _clock.Now = new DateTimeOffset(NotBefore.AddDays(-2), TimeSpan.Zero);
-
-        await RunAsync();
-
-        StepUp().State.Should().Be(LaunchOfferStepUpState.Notified);
-        await OfferSubscriptionNotTouched();
-    }
+    // RUN16: "a renewal one minute before the notice is a month old" became A_renewal_before_the_day_the_notice_named_is_not_used
+    // (NotBefore is now the later of the month and the named day); the month itself: the theories below.
 
     [Fact]
     public async Task Nothing_is_scheduled_more_than_a_week_before_the_renewal()
