@@ -28,6 +28,7 @@ const DUE: InvoiceToIssue = {
   planName: "Solo", interval: "Monthly", periodStart: "2026-12-17T09:00:00Z", periodEnd: "2027-01-17T09:00:00Z",
   amount: 20, currency: "EUR", amountLek: 1962.4, rate: 98.12, rateDate: "2026-12-17",
   correctsSourceId: null, correctsNivf: null, nivf: null, issuedOn: null, recordedAt: null, notNeededReason: null,
+  paymentMethod: null,
 };
 const TEST_ROW: InvoiceToIssue = {
   ...DUE, sourceId: "c-2", studioId: "s-2", studioName: "Test One", isTestStudio: true, status: "NotNeeded",
@@ -226,6 +227,25 @@ describe("InvoicesToIssuePage", () => {
     await waitFor(() => expect(posted[1]).toEqual({
       url: `${API}/platform/invoices-to-issue/Charge/c-1/needed`, method: "PUT", body: { needed: false, reason: "Paid twice by mistake" },
     }));
+  });
+
+  // RUN18 add-on (CASH-INVOICE-TIMING): a cash activation is due at once, a transfer in 72 hours.
+  it("a cash activation says its invoice is due now; a bank transfer says 72 hours", async () => {
+    const CASH: InvoiceToIssue = {
+      ...DUE, kind: "ManualActivation", sourceId: "m-1", paymentMethod: "Cash", status: "Overdue",
+      receivedAt: "2026-12-17T09:00:00Z", dueBy: "2026-12-17T09:00:00Z",
+    };
+    const TRANSFER: InvoiceToIssue = { ...DUE, kind: "ManualActivation", sourceId: "m-2", paymentMethod: "BankTransfer" };
+    response = { items: [CASH, TRANSFER], counts: COUNTS };
+    renderPage();
+
+    const cash = await screen.findByTestId("invoice-row-m-1");
+    expect(cash).toHaveTextContent("Cash activation");
+    expect(cash).toHaveTextContent("Cash invoice: issue now, at the moment of payment");
+    expect(cash).toHaveTextContent("Due by 17 Dec 2026, 10:00");
+    const transfer = screen.getByTestId("invoice-row-m-2");
+    expect(transfer).toHaveTextContent("Bank-transfer activation");
+    expect(transfer).toHaveTextContent("Paid by bank transfer: issue within 72 hours of receipt");
   });
 
   it("says when the list can't be loaded, with Try again", async () => {

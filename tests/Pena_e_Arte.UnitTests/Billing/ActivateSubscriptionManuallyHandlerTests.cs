@@ -58,7 +58,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         await SeedStudio();
 
         SubscriptionResponse result = await CreateSut()
-            .Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null), default);
+            .Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null, PaymentMethod: "Cash"), default);
 
         result.Status.Should().Be(SubscriptionStatus.Active.ToString());
         Subscription stored = _db.Subscriptions.Single(s => s.StudioId == _studioId);
@@ -88,7 +88,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         });
 
         SubscriptionResponse result = await CreateSut()
-            .Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null), default);
+            .Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null, PaymentMethod: "Cash"), default);
 
         result.CancelAtPeriodEnd.Should().BeFalse();
         Subscription stored = _db.Subscriptions.Single(s => s.StudioId == _studioId);
@@ -112,7 +112,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         });
         Guid newPlanId = await SeedPlan(monthlyPrice: 79m);
 
-        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, newPlanId, null), default);
+        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, newPlanId, null, PaymentMethod: "Cash"), default);
 
         Subscription stored = _db.Subscriptions.Single(s => s.StudioId == _studioId);
         stored.PlanId.Should().Be(newPlanId);
@@ -130,7 +130,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         _db.ChangeTracker.Clear();
         await SeedStudio();
 
-        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, plan.Id, null), default);
+        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, plan.Id, null, PaymentMethod: "Cash"), default);
 
         _db.Subscriptions.Single(s => s.StudioId == _studioId).BilledUnitAmount.Should().Be(0m);
     }
@@ -165,7 +165,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         Guid planId = await SeedPlan(monthlyPrice: 59m);
         await SeedStudio();
 
-        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null), default);
+        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null, PaymentMethod: "Cash"), default);
 
         SubscriptionRevenueEvent ledgerEvent = _db.SubscriptionRevenueEvents.Single();
         ledgerEvent.Type.Should().Be(RevenueEventType.New);
@@ -204,7 +204,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         await _db.SaveChangesAsync();
         Guid newPlanId = await SeedPlan(monthlyPrice: 79m);
 
-        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, newPlanId, null), default);
+        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, newPlanId, null, PaymentMethod: "Cash"), default);
 
         SubscriptionRevenueEvent added = _db.SubscriptionRevenueEvents.Single(e => e.Source != "seed");
         added.Type.Should().Be(RevenueEventType.Reactivation);
@@ -228,7 +228,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         });
         Guid newPlanId = await SeedPlan(monthlyPrice: 79m);
 
-        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, newPlanId, null), default);
+        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, newPlanId, null, PaymentMethod: "Cash"), default);
 
         SubscriptionRevenueEvent ledgerEvent = _db.SubscriptionRevenueEvents.Single();
         ledgerEvent.Type.Should().Be(RevenueEventType.Expansion);

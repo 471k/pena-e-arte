@@ -351,7 +351,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
         {
             await new ActivateSubscriptionManuallyHandler(db, BillingDetailsTestData.Protector(), TimeProvider.System, NullLogger<ActivateSubscriptionManuallyHandler>.Instance)
-                .Handle(new ActivateSubscriptionManuallyCommand(studioId, planId, null, BillingDetailsTestData.NiptRequest()), CancellationToken.None);
+                .Handle(new ActivateSubscriptionManuallyCommand(studioId, planId, null, BillingDetailsTestData.NiptRequest(), "BankTransfer"), CancellationToken.None);
         }
         DateTime newPeriodEnd = (await LoadAsync(studioId)).CurrentPeriodEnd;
 

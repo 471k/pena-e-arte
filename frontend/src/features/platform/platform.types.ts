@@ -584,6 +584,9 @@ export interface PlatformHealthResponse {
 // ── RUN17 (D3-D6): fiscal invoices to issue on SelfCare ────────────────────────
 
 export type InvoiceItemKind = "Charge" | "Refund" | "ManualActivation";
+
+/** RUN18 add-on: how a studio paid for a manual activation. Cash is invoiced at once, a bank transfer within 72 hours. */
+export type ManualPaymentMethod = "Cash" | "BankTransfer";
 export type InvoiceItemStatus = "Due" | "Overdue" | "Issued" | "NotNeeded";
 /** "Open" = due and overdue. */
 export type InvoiceStatusFilter = InvoiceItemStatus | "Open";
@@ -628,6 +631,8 @@ export interface InvoiceToIssue {
   issuedOn:         string | null;
   recordedAt:       string | null;
   notNeededReason:  string | null;
+  /** On a manual activation: how the studio paid. Null when not recorded (older activations) and on every other kind. */
+  paymentMethod:    ManualPaymentMethod | null;
 }
 
 export interface InvoiceCounts {

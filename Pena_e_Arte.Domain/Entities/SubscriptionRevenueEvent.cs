@@ -30,6 +30,13 @@ public class SubscriptionRevenueEvent
     /// <summary>The currency of MrrBefore, on a CurrencyChange row only. Null on every other row.</summary>
     public string? PreviousCurrency { get; set; }
 
+    /// <summary>
+    /// RUN18 add-on (CASH-INVOICE-TIMING): on a manual activation's row, how the studio paid (cash: invoice at once;
+    /// bank transfer: within 72 hours). Null on every other row, and on manual activations older than the column (shown
+    /// as "cash or transfer, not recorded", with the 72-hour deadline they had).
+    /// </summary>
+    public ManualPaymentMethod? PaymentMethod { get; set; }
+
     /// <summary>The handler/job class name that wrote it.</summary>
     public string Source { get; set; } = string.Empty;
 

@@ -269,7 +269,7 @@ public static class PlatformEndpoints
         CancellationToken ct)
     {
         SubscriptionResponse result = await mediator.Send(
-            new ActivateSubscriptionManuallyCommand(studioId, request.PlanId, request.Note, request.BillingDetails), ct);
+            new ActivateSubscriptionManuallyCommand(studioId, request.PlanId, request.Note, request.BillingDetails, request.PaymentMethod), ct);
         return Results.Ok(result);
     }
 

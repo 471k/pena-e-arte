@@ -166,7 +166,7 @@ public class CheckPlatformAlertsHandler(
                 ? $"New invoice to issue: {StudioLabel(fresh[0])}"
                 : $"{fresh.Count} new invoices to issue";
             List<string> lines = fresh
-                .Select(i => $"{KindLabel(i.Kind)} for {StudioLabel(i)}: received {TiraneTime(i.ReceivedAt)}, due by {TiraneTime(i.DueBy)} (Tirana time).")
+                .Select(i => $"{KindLabel(i)} for {StudioLabel(i)}: received {TiraneTime(i.ReceivedAt)}, due by {TiraneTime(i.DueBy)} (Tirana time).")
                 .Append(InvoiceAction)
                 .ToList();
             await SendAsync(InvoiceNewKind, fresh.Count == 1 ? fresh[0].StudioId : Guid.Empty, recipientId: null, subject, lines, now, ct);
@@ -199,10 +199,16 @@ public class CheckPlatformAlertsHandler(
     private static string StudioLabel(InvoiceItem item) =>
         string.IsNullOrWhiteSpace(item.StudioName) ? "a studio" : item.StudioName;
 
-    private static string KindLabel(FiscalInvoiceSourceKind kind) => kind switch
+    /// <summary>RUN18 add-on (D2): a manual activation says how it was paid; a cash one says its invoice is due now.</summary>
+    internal static string KindLabel(InvoiceItem item) => item.Kind switch
     {
         FiscalInvoiceSourceKind.Refund => "Corrective invoice (refund)",
-        FiscalInvoiceSourceKind.ManualActivation => "Cash activation",
+        FiscalInvoiceSourceKind.ManualActivation => item.PaymentMethod switch
+        {
+            ManualPaymentMethod.Cash => "Cash invoice (issue now, at the moment of payment)",
+            ManualPaymentMethod.BankTransfer => "Manual activation paid by bank transfer",
+            _ => "Manual activation (cash or transfer, not recorded)",
+        },
         _ => "Card payment",
     };
 

@@ -278,7 +278,7 @@ public class BillingDetailsTests
     {
         Guid planId = await SeedStudioAndPlan(49m);
 
-        Func<Task> act = () => ActivateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null), default);
+        Func<Task> act = () => ActivateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null, PaymentMethod: "Cash"), default);
 
         (await act.Should().ThrowAsync<BillingDetailsRequiredException>()).Which.Message.Should().Be(BillingDetailsRequiredException.AdminMessage);
         _db.ChangeTracker.Clear();
@@ -293,7 +293,7 @@ public class BillingDetailsTests
         Guid planId = await SeedStudioAndPlan(49m);
 
         SubscriptionResponse result = await ActivateSut().Handle(
-            new ActivateSubscriptionManuallyCommand(_studioId, planId, "cash", PersonalNumberRequest()), default);
+            new ActivateSubscriptionManuallyCommand(_studioId, planId, "cash", PersonalNumberRequest(), "Cash"), default);
 
         result.Status.Should().Be("Active");
         StudioBillingDetails stored = Stored();
@@ -308,7 +308,7 @@ public class BillingDetailsTests
     {
         Guid planId = await SeedStudioAndPlan(0m);
 
-        SubscriptionResponse result = await ActivateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null), default);
+        SubscriptionResponse result = await ActivateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null, PaymentMethod: "Cash"), default);
 
         result.Status.Should().Be("Active");
         _db.StudioBillingDetails.Should().BeEmpty();

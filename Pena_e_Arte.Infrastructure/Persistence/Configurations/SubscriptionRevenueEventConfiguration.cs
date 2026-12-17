@@ -20,6 +20,8 @@ public class SubscriptionRevenueEventConfiguration : IEntityTypeConfiguration<Su
         builder.Property(e => e.Currency).HasMaxLength(3).IsRequired().HasDefaultValue("eur");
         builder.Property(e => e.PreviousCurrency).HasMaxLength(3);
         builder.Property(e => e.Source).HasMaxLength(100).IsRequired();
+        // RUN18 add-on: nullable, no default (null = not recorded; a default would invent a payment method).
+        builder.Property(e => e.PaymentMethod).HasConversion<string>().HasMaxLength(20);
         builder.Property(e => e.StripeEventId).HasMaxLength(255);
         builder.Property(e => e.IdempotencyKey).HasMaxLength(128);
 

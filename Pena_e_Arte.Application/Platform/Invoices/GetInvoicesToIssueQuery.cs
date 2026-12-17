@@ -111,7 +111,8 @@ public class GetInvoicesToIssueHandler(
             item.Amount, item.Currency, item.AmountLek, item.Rate, item.RateDate,
             item.CorrectsSourceId, item.CorrectsNivf,
             record?.Nivf, record?.IssuedOn, record?.RecordedAt,
-            item.Status == InvoiceItemStatus.NotNeeded ? record?.NotNeededReason ?? DefaultNotNeededReason(item) : null);
+            item.Status == InvoiceItemStatus.NotNeeded ? record?.NotNeededReason ?? DefaultNotNeededReason(item) : null,
+            item.PaymentMethod?.ToString());
     }
 
     private static string? DefaultNotNeededReason(InvoiceItem item) => item.IsTestStudio ? "Test studio" : null;

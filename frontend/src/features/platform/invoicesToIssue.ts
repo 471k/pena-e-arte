@@ -1,5 +1,5 @@
 import { APP_LOCALE, formatCurrency } from "@/shared/utils/formatCurrency";
-import type { InvoiceItemKind, InvoiceItemStatus, InvoiceStatusFilter, InvoiceToIssue } from "./platform.types";
+import type { InvoiceItemStatus, InvoiceStatusFilter, InvoiceToIssue, ManualPaymentMethod } from "./platform.types";
 
 // RUN17 (D3-D6): what the "Invoices to issue" page shows and copies. Times are Tirana's: the 72-hour deadline and the
 // invoice dates are Albanian.
@@ -24,18 +24,37 @@ const STATUS_LABELS: Record<InvoiceItemStatus, string> = {
   NotNeeded: "Not needed",
 };
 
-const KIND_LABELS: Record<InvoiceItemKind, string> = {
-  Charge: "Card payment",
-  Refund: "Corrective invoice (refund)",
-  ManualActivation: "Cash activation",
+const MANUAL_LABELS: Record<ManualPaymentMethod, string> = {
+  Cash: "Cash activation",
+  BankTransfer: "Bank-transfer activation",
 };
+
+/** Cash between businesses is limited to ALL 100,000 per payment (RUN18 add-on, D3): above it, a warning, not a block. */
+export const CASH_CAP_LEK = 100_000;
 
 export function statusLabel(status: InvoiceItemStatus): string {
   return STATUS_LABELS[status];
 }
 
-export function kindLabel(kind: InvoiceItemKind): string {
-  return KIND_LABELS[kind];
+/** The row's kind. A manual activation says how the studio paid; one from before that was recorded says so. */
+export function kindLabel(row: Pick<InvoiceToIssue, "kind" | "paymentMethod">): string {
+  if (row.kind === "Charge") return "Card payment";
+  if (row.kind === "Refund") return "Corrective invoice (refund)";
+  return row.paymentMethod ? MANUAL_LABELS[row.paymentMethod] : "Manual activation: cash or transfer (not recorded)";
+}
+
+/** When a manual activation's invoice is due (RUN18 add-on, D2): cash at once, a bank transfer within 72 hours. */
+export function timingLine(row: Pick<InvoiceToIssue, "kind" | "paymentMethod">): string | null {
+  if (row.kind !== "ManualActivation") return null;
+  if (row.paymentMethod === "Cash") return "Cash invoice: issue now, at the moment of payment";
+  if (row.paymentMethod === "BankTransfer") return "Paid by bank transfer: issue within 72 hours of receipt";
+  return "Cash or transfer (not recorded): issue within 72 hours";
+}
+
+/** True when a cash amount, in lek, is above the cash cap. Lek amounts that can't be worked out (no rate) are never
+ *  flagged: the warning is advice, and a guess would be worse than none. */
+export function exceedsCashCap(amountLek: number | null): boolean {
+  return amountLek !== null && Number.isFinite(amountLek) && amountLek > CASH_CAP_LEK;
 }
 
 export function isStatusFilter(value: string | null): value is InvoiceStatusFilter {
@@ -92,7 +111,11 @@ export function itemLine(row: InvoiceToIssue): string {
     ? `, ${formatTiraneDay(row.periodStart)} to ${formatTiraneDay(row.periodEnd)}`
     : "";
   const base = `TattooOS subscription, ${plan}${period}`;
-  if (row.kind === "ManualActivation") return `${base}, paid in cash`;
+  if (row.kind === "ManualActivation") {
+    if (row.paymentMethod === "Cash") return `${base}, paid in cash`;
+    if (row.paymentMethod === "BankTransfer") return `${base}, paid by bank transfer`;
+    return `${base}, paid in cash or by bank transfer (not recorded)`;
+  }
   if (row.kind === "Refund") {
     return `Refund on the ${base}: corrects ${row.correctsNivf ? `the invoice with NIVF ${row.correctsNivf}` : "an invoice not recorded here yet"}`;
   }

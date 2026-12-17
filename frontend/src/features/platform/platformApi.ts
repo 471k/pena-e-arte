@@ -1,6 +1,7 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import type {
+  ManualPaymentMethod,
   MrrDataPoint,
   MrrMovementsDataPoint,
   RevenueRetentionResponse,
@@ -166,7 +167,8 @@ export const platformApi = createApi({
     activateSubscriptionManually: builder.mutation<
       SubscriptionResponse,
       // RUN17 (D1): billingDetails is what the admin entered or confirmed for the tax invoice.
-      { studioId: string; planId: string; note?: string; billingDetails?: UpdateBillingDetailsRequest }
+      // RUN18 add-on: paymentMethod is required for a paid plan (cash: invoice at once; bank transfer: within 72 hours).
+      { studioId: string; planId: string; note?: string; billingDetails?: UpdateBillingDetailsRequest; paymentMethod?: ManualPaymentMethod }
     >({
       query: ({ studioId, ...body }) => ({
         url:    `platform/studios/${studioId}/subscription/activate`,

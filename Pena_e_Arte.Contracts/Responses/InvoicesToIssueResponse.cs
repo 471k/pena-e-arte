@@ -13,6 +13,8 @@ public record InvoicesToIssueCountResponse(int Open, int Overdue);
 /// <param name="Status">"Due", "Overdue", "Issued" or "NotNeeded".</param>
 /// <param name="AmountLek">The amount in lek: the amount itself for a lek charge, converted at <paramref name="Rate"/> (Bank
 /// of Albania, <paramref name="RateDate"/>) for a euro one; null when no rate is stored for it.</param>
+/// <param name="PaymentMethod">RUN18 add-on: on a manual activation, "Cash" (invoice due at once) or "BankTransfer" (72
+/// hours); null when not recorded (older activations) and on every other kind.</param>
 public record InvoiceToIssueResponse(
     string Kind,
     Guid SourceId,
@@ -37,7 +39,8 @@ public record InvoiceToIssueResponse(
     string? Nivf,
     DateOnly? IssuedOn,
     DateTime? RecordedAt,
-    string? NotNeededReason);
+    string? NotNeededReason,
+    string? PaymentMethod = null);
 
 /// <summary>The buyer the invoice names. For an issued item, as recorded with its NIVF (<paramref name="FromIssuedRecord"/>);
 /// otherwise the studio's current details. <paramref name="PersonalNumber"/> is the full number, only on a due or overdue

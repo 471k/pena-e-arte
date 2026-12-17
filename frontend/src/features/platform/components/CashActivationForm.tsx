@@ -7,7 +7,11 @@ import type { BillingDetailsResponse, PlanResponse } from "@/features/billing/bi
 import { buyerIdLine, draftFrom, draftProblems, draftToRequest, type BillingDetailsDraft } from "@/features/billing/billingDetails";
 import { BillingDetailsFields } from "@/features/billing/components/BillingDetailsFields";
 import { useEditBuffer } from "@/shared/hooks/useEditBuffer";
-import { formatCurrency } from "@/shared/utils/formatCurrency";
+import { formatCurrency, toWholeLek } from "@/shared/utils/formatCurrency";
+import { useGetEurAllRateQuery } from "@/features/public/publicApi";
+import { isUsableRate } from "@/shared/hooks/useEurAllRate";
+import type { ManualPaymentMethod } from "../platform.types";
+import { CASH_CAP_LEK, exceedsCashCap, formatLek } from "../invoicesToIssue";
 import { CASH_ACTIVATABLE, type SubscriptionKnowledge } from "./subscriptionKnowledge";
 import { ConsequenceReview, ReviewAlert } from "./ConsequenceReview";
 import { ActionReceiptNotice } from "./ActionReceipt";
@@ -23,7 +27,30 @@ export interface ActivationReceipt {
   planName:   string;
   status:     string;
   at:         string;
+  /** RUN18 add-on: how the studio paid (null for a free plan). Cash: the invoice is due now. */
+  paymentMethod?: ManualPaymentMethod | null;
 }
+
+const INVOICES_TO_ISSUE = "/platform/invoices";
+
+/** The receipt's next step for a paid activation (RUN18 add-on, D2). */
+export function activationNextStep(method: ManualPaymentMethod | null | undefined) {
+  if (method === "Cash") {
+    return {
+      text: "Cash invoice: issue it on SelfCare now, at the moment of payment, and hand it to the studio.",
+      to: INVOICES_TO_ISSUE, linkLabel: "Open Invoices to issue",
+    };
+  }
+  if (method === "BankTransfer") {
+    return { text: "Bank transfer: issue the e-invoice on SelfCare within 72 hours of receipt.", to: INVOICES_TO_ISSUE, linkLabel: "Open Invoices to issue" };
+  }
+  return null;
+}
+
+const PAYMENT_METHODS: { value: ManualPaymentMethod; label: string; hint: string }[] = [
+  { value: "Cash",         label: "Cash",          hint: "Issue the cash invoice on SelfCare now, at the moment of payment, and hand it to the studio." },
+  { value: "BankTransfer", label: "Bank transfer", hint: "Issue the e-invoice on SelfCare within 72 hours of receipt." },
+];
 
 /** Cash activation's receipt: the shared ActionReceiptNotice (D04), so every admin action has one implementation. */
 export function ActivationReceiptNotice({ receipt, onDismiss }: { receipt: ActivationReceipt; onDismiss: () => void }) {
@@ -34,6 +61,7 @@ export function ActivationReceiptNotice({ receipt, onDismiss }: { receipt: Activ
         action:   AUDIT_ACTIONS.subscriptionActivated,
         studioId: receipt.studioId,
         at:       receipt.at,
+        nextStep: activationNextStep(receipt.paymentMethod),
       }}
       onDismiss={onDismiss}
     />
@@ -61,16 +89,18 @@ interface CashActivationFormProps {
 }
 
 /**
- * Manual cash activation (D04). A failure keeps the chosen plan and the note, shows the reason inline and moves
+ * Manual activation for a studio that paid outside the app, in cash or by bank transfer (D04; RUN18 add-on: the
+ * method is recorded, because a cash payment is invoiced at once and a transfer within 72 hours). A failure keeps the chosen plan and the note, shows the reason inline and moves
  * focus to it, then re-reads the subscription: if the studio is no longer activatable (the first attempt may
  * have gone through), the retry is withheld rather than sent a second time.
  */
 export function CashActivationForm({
-  studioId, studioName, plans, idSuffix, notePlaceholder = "e.g. Cash paid in person", heading = "Activate (cash payment)",
+  studioId, studioName, plans, idSuffix, notePlaceholder = "e.g. Paid at the desk on 17 Dec", heading = "Activate (cash or bank transfer)",
   status, knowledge, checking, onRecheck, onClose, onActivated,
 }: CashActivationFormProps) {
   const [planId, setPlanId]   = useState("");
   const [note, setNote]       = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<ManualPaymentMethod | null>(null);
   const [failure, setFailure] = useState<{ message: string; attempt: number } | null>(null);
   const [activate, { isLoading }] = useActivateSubscriptionManuallyMutation();
   // RUN17 (D1): a paid plan needs the business details for the tax invoice: the saved ones confirmed, or entered here.
@@ -92,15 +122,20 @@ export function CashActivationForm({
     if (!planId) return;
     setTriedToConfirm(true);
     if (needsDetails && !detailsReady) return;
+    if (needsDetails && paymentMethod === null) return;
     try {
       const billingDetailsToSend = needsDetails && detailsFormOpen && detailsDraft ? draftToRequest(detailsDraft) : undefined;
-      const result = await activate({ studioId, planId, note: note || undefined, billingDetails: billingDetailsToSend }).unwrap();
+      const methodToSend = needsDetails ? paymentMethod ?? undefined : undefined;
+      const result = await activate({
+        studioId, planId, note: note || undefined, billingDetails: billingDetailsToSend, paymentMethod: methodToSend,
+      }).unwrap();
       onActivated({
         studioId,
         studioName,
         planName: plans.find((p) => p.id === planId)?.name ?? "the chosen plan",
         status:   result.status,
         at:       new Date().toISOString(),
+        paymentMethod: methodToSend ?? null,
       });
       onClose();
     } catch (err) {
@@ -126,14 +161,25 @@ export function CashActivationForm({
   const detailsReady     = billingDetails !== undefined
     && (detailsFormOpen ? detailsDraft !== null && Object.keys(detailsProblems).length === 0 : billingDetails.isComplete);
 
+  // D3: cash between businesses is capped at ALL 100,000 per payment. A warning, never a block; no rate, no warning.
+  const { currentData: eurAll } = useGetEurAllRateQuery(undefined, { skip: !(needsDetails && paymentMethod === "Cash") });
+  const cashLek = needsDetails && paymentMethod === "Cash" && isUsableRate(eurAll) ? toWholeLek(monthlyPrice, eurAll.rate) : null;
+  const overCashCap = exceedsCashCap(cashLek);
+  const methodMissing = triedToConfirm && needsDetails && paymentMethod === null;
+
+  const methodLine = !needsDetails ? null
+    : paymentMethod === "Cash" ? "Paid in cash: the invoice is due now. Issue the cash invoice on SelfCare at the moment of payment and hand it to the studio."
+    : paymentMethod === "BankTransfer" ? "Paid by bank transfer: issue the e-invoice on SelfCare within 72 hours of receipt."
+    : "Choose how the studio paid: it decides when the invoice is due.";
   const happens = !plan
     ? ["Choose a plan to see what activating will do."]
     : [
-        `${studioName} is on ${plan.name} from now, billed in cash at ${formatCurrency(monthlyPrice, PLATFORM_CURRENCY)} a month, paid through ${formatUtc(paidThrough)}.`,
+        `${studioName} is on ${plan.name} from now, at ${formatCurrency(monthlyPrice, PLATFORM_CURRENCY)} a month, paid through ${formatUtc(paidThrough)}.`,
         status === "Trialing" || status === "GracePeriod"
           ? "Its trial ends, and the studio has full access straight away."
           : "The studio has full access straight away.",
-        "Nothing is charged: this records cash the studio has already paid.",
+        "Nothing is charged: this records a payment the studio has already made.",
+        ...(methodLine ? [methodLine] : []),
       ];
 
   const alert = failure ? (
@@ -181,6 +227,41 @@ export function CashActivationForm({
         <Input id={`note-${idSuffix}`} value={note} onChange={(e) => setNote(e.target.value)}
           placeholder={notePlaceholder} className="h-8 text-xs" />
       </div>
+      {needsDetails && (
+        <fieldset className="space-y-1 rounded-md border border-input p-3">
+          <legend className="px-1 text-xs font-medium">How the studio paid</legend>
+          {PAYMENT_METHODS.map((m) => (
+            <label key={m.value} className="flex items-start gap-2 text-xs">
+              <input
+                type="radio"
+                name={`method-${idSuffix}`}
+                value={m.value}
+                checked={paymentMethod === m.value}
+                onChange={() => setPaymentMethod(m.value)}
+                disabled={isLoading}
+                aria-invalid={methodMissing || undefined}
+                aria-describedby={methodMissing ? `method-error-${idSuffix}` : undefined}
+                className="mt-0.5"
+              />
+              <span>
+                {m.label}
+                <span className="block text-muted-foreground">{m.hint}</span>
+              </span>
+            </label>
+          ))}
+          {methodMissing && (
+            <p id={`method-error-${idSuffix}`} className="text-xs text-destructive-text">
+              Choose how the studio paid: cash or bank transfer.
+            </p>
+          )}
+          {overCashCap && cashLek !== null && (
+            <p className="text-xs text-warning-text" data-testid="cash-cap-warning">
+              About {formatLek(cashLek)} in cash: above the ALL {CASH_CAP_LEK.toLocaleString("en-US")} limit for a cash payment
+              between businesses. Ask for a bank transfer instead, unless you're sure it's allowed.
+            </p>
+          )}
+        </fieldset>
+      )}
       {needsDetails && (
         <section className="space-y-2 rounded-md border border-input p-3" aria-labelledby={`invoice-${idSuffix}`}>
           <p id={`invoice-${idSuffix}`} className="text-xs font-medium">Invoice details</p>
