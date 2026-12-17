@@ -26,7 +26,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/public/studios/nearby", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/public/portfolio/feed", () => HttpResponse.json([])),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterAll(() => server.close());
 
 function renderPublic(ui: ReactElement) {

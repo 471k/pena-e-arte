@@ -161,7 +161,7 @@ const server = setupServer(
   http.patch("http://localhost/api/v1/studios/studio-001/slug", () => new HttpResponse(null, { status: 204 })),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   server.resetHandlers();
   cleanup();

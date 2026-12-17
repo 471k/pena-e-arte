@@ -19,7 +19,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/studios/me", () =>
     HttpResponse.json({ id: "s1", isActive: studioActive, pastDueKeepsAccess })),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
 afterEach(() => {
   server.resetHandlers(); subscriptionStatus = "Active"; studioActive = true; pastDueKeepsAccess = false;
 });

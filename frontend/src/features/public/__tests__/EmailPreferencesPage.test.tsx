@@ -27,7 +27,7 @@ const ACTIVE: EmailPreferencesByLink = {
 let readBody: unknown = null;
 let saveBody: unknown = null;
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { cleanup(); server.resetHandlers(); readBody = null; saveBody = null; });
 afterAll(() => server.close());
 

@@ -27,7 +27,7 @@ const DRAFT = {
 
 let lastBody: unknown = null;
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => sessionStorage.clear());
 afterEach(() => { cleanup(); server.resetHandlers(); lastBody = null; });
 afterAll(() => server.close());

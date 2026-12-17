@@ -46,7 +46,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/booth-rent/charges", () => HttpResponse.json([CHARGE])),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 

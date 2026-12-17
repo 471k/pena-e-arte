@@ -187,7 +187,7 @@ const server = setupServer(
   ),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); vi.clearAllMocks(); });
 afterAll(() => server.close());
 
@@ -621,7 +621,7 @@ describe("BillingPage", () => {
   });
 
   it("ignores a session_id left in the URL by an old Stripe checkout link: nothing is called", async () => {
-    // onUnhandledRequest is "error": a call to the removed finalize route would fail this test.
+    // onUnhandledFrame is "error": a call to the removed finalize route would fail this test.
     renderPage("/billing?session_id=cs_test_xxx");
     expect(await screen.findByText("Active")).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();

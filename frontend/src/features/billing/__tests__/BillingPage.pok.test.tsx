@@ -67,7 +67,7 @@ interface FakeTab { opener: unknown; location: { href: string }; close: ReturnTy
 function fakeTab(): FakeTab { return { opener: window, location: { href: "" }, close: vi.fn() }; }
 const openSpy = vi.spyOn(window, "open");
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   server.resetHandlers(); cleanup(); vi.clearAllMocks();
   subscription = POK_ACTIVE; window.location.href = ""; clearPokCardUpdateFlag();

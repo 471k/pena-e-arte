@@ -20,7 +20,7 @@ const RELOAD_ANSWER = {
 const TOO_LARGE_ANSWER = { status: 422, message: "This file is too large. Files can be up to 25 MB." };
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

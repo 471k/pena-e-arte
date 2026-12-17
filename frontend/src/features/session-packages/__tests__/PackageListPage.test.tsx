@@ -28,7 +28,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json({ id: "s-1", currency: "EUR", countryCode: "PT" })),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
 afterEach(() => { server.resetHandlers(); lastPut = null; });
 afterAll(() => server.close());
 

@@ -36,7 +36,7 @@ const server = setupServer(
   http.get(`${API}/platform/stats`, () => HttpResponse.json({ refundsOwedCount: 1, refundsOwedOldestDays: 35 })),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); toPay = { items: [OWED], totalCount: 1 }; });
 afterAll(() => server.close());
 

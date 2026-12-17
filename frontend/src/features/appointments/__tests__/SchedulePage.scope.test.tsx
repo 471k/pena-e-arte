@@ -67,7 +67,7 @@ const server = setupServer(
     HttpResponse.json({ id: "s-001", timezone: "Europe/Tirane", currency: "EUR" })),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); requests = []; appointments = []; myArtistReads = 0; });
 afterAll(() => server.close());
 

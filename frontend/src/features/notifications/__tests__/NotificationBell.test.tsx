@@ -43,7 +43,7 @@ function serverUnreadCount(count: number) {
   server.use(http.get(UNREAD_URL, () => HttpResponse.json({ count })));
 }
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 

@@ -30,7 +30,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/feedback/mine", () => HttpResponse.json([])),
   http.post("http://localhost/api/v1/help/search-log", () => new HttpResponse(null, { status: 204 })),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); unread = 3; });
 afterAll(() => server.close());
 
