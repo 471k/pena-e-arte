@@ -82,8 +82,6 @@ data:
   # that first payment in full by bank transfer, once per studio, and the plan ends that day. "false" turns it off
   # again (the Terms then promise more than the app does: tell Legal). FirstMonthRefundProductionSettingTests reads it.
   Billing__FirstMonthRefund__Enabled: "true"
-  # RUN18 (PN-KEYRING), staged rollout: staging encrypts its Data Protection key ring first (its key is in
-  # tattooos-api-secrets since this change); production starts without its key until the staging soak passes.
-  # Without this line, a Production host refuses to start with no DataProtection__KeyEncryptionKey (fail closed).
-  # REMOVED in the follow-up PR that adds production's key to cd.yml. Never "true" with no follow-up.
-  DataProtection__AllowUnencryptedKeyRing: "true"
+  # RUN18 (PN-KEYRING): production's Data Protection key ring is encrypted; its key comes from tattooos-api-secrets
+  # (cd.yml). There is deliberately no DataProtection__AllowUnencryptedKeyRing here: without the key the API refuses
+  # to start (fail closed). KeyRingProductionSettingTests keeps it that way.

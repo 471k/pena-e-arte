@@ -238,6 +238,7 @@ jobs:
             --from-literal=Instagram__AppSecret="${{ secrets.INSTAGRAM_APP_SECRET }}" \
             --from-literal=Instagram__RedirectUri="${{ secrets.INSTAGRAM_REDIRECT_URI }}" \
             --from-literal=Instagram__TokenEncryptionKey="${{ secrets.INSTAGRAM_TOKEN_ENCRYPTION_KEY }}" \
+            --from-literal=DataProtection__KeyEncryptionKey="${{ secrets.DATA_PROTECTION_KEY_ENCRYPTION_KEY }}" \
             --from-literal=MEDIATR_LICENSE_KEY="${{ secrets.MEDIATR_LICENSE_KEY }}" \
             --from-literal=Social__StateSigningKey="${{ secrets.SOCIAL_STATE_SIGNING_KEY }}" \
             --from-literal=Social__TikTok__ClientKey="${{ secrets.TIKTOK_CLIENT_KEY }}" \
