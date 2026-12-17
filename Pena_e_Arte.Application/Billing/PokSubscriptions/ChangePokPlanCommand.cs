@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing.BillingDetails;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
@@ -80,6 +81,8 @@ public class ChangePokPlanHandler(
     public async Task<PokPlanChangeResponse> Handle(ChangePokPlanCommand command, CancellationToken ct)
     {
         PokPlanChangeTarget target = await PokPlanChangeTarget.LoadAsync(db, settings, command.StudioId, ct);
+        // RUN17 (D1): an upgrade charges now and a downgrade at the period end; both need the invoice details.
+        await BillingDetailsGate.EnsureCompleteAsync(db, command.StudioId, ct);
         DateTime now = clock.GetUtcNow().UtcDateTime;
         BillingInterval interval = Enum.Parse<BillingInterval>(command.Request.BillingInterval, ignoreCase: true);
         PokPlanChangeQuote quote = await PokPlanChanges.BuildAsync(

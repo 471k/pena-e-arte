@@ -350,3 +350,42 @@ export function purchasablePriceFor(plan: OwnerPlanResponse, interval: "Monthly"
   const price = priceFor(plan, interval);
   return price?.isPurchasable ? price : undefined;
 }
+
+// ── RUN17: business details for the tax invoice ─────────────────────────────────────────────────────────────
+
+/** "Nipt" or "PersonalNumber"; "None" only in a response (nothing saved yet). */
+export type BillingIdKind = "Nipt" | "PersonalNumber";
+
+/** GET/PUT /billing/details (and the admin's read for the activation form). Never the full personal number: its last
+ *  three characters only. `prefill` is set only while nothing is saved: the studio's own name, address and NIPT. */
+export interface BillingDetailsResponse {
+  isComplete:          boolean;
+  billingName:         string | null;
+  addressLine:         string | null;
+  city:                string | null;
+  countryCode:         string | null;
+  idKind:              BillingIdKind | "None";
+  nipt:                string | null;
+  personalNumberLast3: string | null;
+  updatedAt:           string | null;
+  prefill:             BillingDetailsPrefill | null;
+}
+
+export interface BillingDetailsPrefill {
+  billingName: string | null;
+  addressLine: string | null;
+  city:        string | null;
+  countryCode: string | null;
+  nipt:        string | null;
+}
+
+/** An empty personalNumber with idKind "PersonalNumber" keeps the number already saved. */
+export interface UpdateBillingDetailsRequest {
+  billingName:    string;
+  addressLine:    string;
+  city:           string;
+  countryCode:    string;
+  idKind:         BillingIdKind;
+  nipt:           string | null;
+  personalNumber: string | null;
+}

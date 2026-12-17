@@ -18,7 +18,7 @@ public class ActivateSubscriptionManuallyHandlerTests
     private static readonly DateTimeOffset Now = new(2031, 3, 5, 10, 0, 0, TimeSpan.Zero);
 
     private ActivateSubscriptionManuallyHandler CreateSut() =>
-        new(_db, new FixedTimeProvider(Now), NullLogger<ActivateSubscriptionManuallyHandler>.Instance);
+        new(_db, BillingDetailsTestData.Protector(), new FixedTimeProvider(Now), NullLogger<ActivateSubscriptionManuallyHandler>.Instance);
 
     private async Task<Guid> SeedPlan(decimal monthlyPrice = 49m)
     {
@@ -31,7 +31,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         return plan.Id;
     }
 
-    private async Task SeedStudio(Subscription? subscription = null)
+    private async Task SeedStudio(Subscription? subscription = null, bool withBillingDetails = true)
     {
         _db.Studios.Add(new Studio
         {
@@ -40,6 +40,8 @@ public class ActivateSubscriptionManuallyHandlerTests
             Slug = "studio",
             OwnerEmail = "owner@test.com",
         });
+        if (withBillingDetails)
+            _db.StudioBillingDetails.Add(BillingDetailsTestData.Complete(_studioId));
         if (subscription is not null)
         {
             subscription.StudioId = _studioId;

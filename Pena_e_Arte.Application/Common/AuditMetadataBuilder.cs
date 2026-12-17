@@ -31,6 +31,13 @@ public static class AuditMetadataBuilder
         ActivateSubscriptionManuallyCommand c => new Dictionary<string, object?>
         {
             ["planId"] = c.PlanId,
+            // RUN17: whether the admin entered invoice details, never the details themselves.
+            ["billingDetailsEntered"] = c.BillingDetails is not null,
+        },
+        // RUN17: the kind of buyer id only, never the id, name or address (rule #3).
+        Billing.BillingDetails.UpdateMyBillingDetailsCommand c => new Dictionary<string, object?>
+        {
+            ["idKind"] = c.Request.IdKind,
         },
         // Yearly-cancellation-refund amounts/counts only — never names, never card data (rule #3).
         CancelSubscriptionCommand c => new Dictionary<string, object?>

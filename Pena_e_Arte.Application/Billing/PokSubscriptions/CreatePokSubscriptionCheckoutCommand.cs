@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing.BillingDetails;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -21,7 +22,8 @@ namespace Pena_e_Arte.Application.Billing.PokSubscriptions;
 /// (<see cref="PokActivation"/>). <c>Status</c> is left alone, so a trial keeps its trial until payment.
 /// <para>Refusals, in order: not a paid plan; studio currency not ALL or EUR (ruling B);
 /// a paid period still running (an activated POK subscription: change plan; cash: it would pay
-/// twice for the overlap); the plan not provisioned on the active merchant. Founding plans are never offered here (ruling D: eligibility is S5).</para>
+/// twice for the overlap); no complete business details for the tax invoice (RUN17 D1,
+/// <see cref="BillingDetailsRequiredException"/>); the plan not provisioned on the active merchant. Founding plans are never offered here (ruling D: eligibility is S5).</para>
 /// <para>W1 S5a: while the launch offer is open (<see cref="ILaunchOffer"/>) and an active offer row exists for the plan,
 /// interval and currency on the active merchant, that row is sold (the price the subscribe page shows); otherwise the
 /// standard row. A missing standard row never falls back to an offer row. A pending offer checkout left open past the
@@ -96,6 +98,9 @@ public class CreatePokSubscriptionCheckoutHandler(
             throw new BusinessRuleViolationException(subscription.PokSubscriptionId is not null
                 ? "Your studio already has a card subscription. Use change plan instead."
                 : $"Your paid period runs until {subscription.CurrentPeriodEnd:d MMM yyyy}. You can switch to card payment from that date.");
+
+        // RUN17 (D1): every paid charge needs the business details its fiscal invoice names. Before POK is called.
+        await BillingDetailsGate.EnsureCompleteAsync(db, subscription.StudioId, ct);
 
         // 4. The plan must be provisioned on the active merchant (never a founding plan here). W1 S5a: the launch-offer
         // row while the offer is open and one exists, else the standard row; never an offer row for a missing standard

@@ -47,6 +47,8 @@ const SUB: SubscriptionResponse = {
 
 let checkoutBody: unknown = null;
 const server = setupServer(
+  // RUN17: complete business details for the tax invoice, so a paid plan can be paid.
+  http.get("http://localhost/api/v1/billing/details", () => HttpResponse.json({ isComplete: true, billingName: "Ink Test", addressLine: "Rruga Test 1", city: "Tirana", countryCode: "AL", idKind: "Nipt", nipt: "X00000000T", personalNumberLast3: null, updatedAt: null, prefill: null })),
   http.get("http://localhost/api/v1/billing/plans", () => HttpResponse.json([SOLO, STUDIO])),
   http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(SUB)),
   http.post("http://localhost/api/v1/billing/subscription/pok-checkout", async ({ request }) => {
@@ -243,5 +245,46 @@ describe("SubscribePage in Pok mode", () => {
 
     expect(await screen.findByText(/you started a card payment earlier/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /continue to secure payment/i })).toBeInTheDocument();
+  });
+});
+
+// RUN17 (D1): a paid plan needs the business details for the tax invoice before POK's page opens.
+describe("SubscribePage: business details before paying", () => {
+  const MISSING = {
+    isComplete: false, billingName: null, addressLine: null, city: null, countryCode: null, idKind: "None",
+    nipt: null, personalNumberLast3: null, updatedAt: null,
+    prefill: { billingName: "Ink Test", addressLine: "Rruga 3", city: "Tirana", countryCode: "AL", nipt: null },
+  };
+
+  it("keeps Continue disabled until the details are saved, then pays", async () => {
+    let details: object = MISSING;
+    server.use(
+      http.get("http://localhost/api/v1/billing/details", () => HttpResponse.json(details)),
+      http.put("http://localhost/api/v1/billing/details", async () => {
+        details = { ...MISSING, isComplete: true, billingName: "Ink Test", addressLine: "Rruga 3", city: "Tirana", countryCode: "AL", idKind: "Nipt", nipt: "X00000000T", prefill: null };
+        return HttpResponse.json(details);
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /solo/i }));
+    expect(await screen.findByText(/before your first payment, add your business details/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue to secure payment/i })).toBeDisabled();
+
+    await user.type(screen.getByLabelText("NIPT"), "x00000000t");
+    await user.click(screen.getByRole("button", { name: /save details/i }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /continue to secure payment/i })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /continue to secure payment/i }));
+    await waitFor(() => expect(checkoutBody).toEqual({ planId: "plan-solo", billingInterval: "Monthly" }));
+  });
+
+  it("shows nothing about it before a paid plan is chosen", async () => {
+    server.use(http.get("http://localhost/api/v1/billing/details", () => HttpResponse.json(MISSING)));
+    renderPage();
+
+    await screen.findByRole("button", { name: /solo/i });
+    expect(screen.queryByText(/business details/i)).not.toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import { studiosApi } from "@/features/studios/studiosApi";
-import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlanChangeQuoteResponse, PokPlanChangeResponse, ChangePokPlanRequest, PokPlansOverviewResponse, PokProvisionPreviewResponse, PokProvisionResultResponse } from "./billing.types";
+import type { SubscriptionResponse, PlanResponse, OwnerPlanResponse, CreateSubscriptionRequest, PlanUsageResponse, CancellationQuoteResponse, ConfirmCancellationRequest, PokCheckoutResponse, PokCheckoutStatusResponse, PokCardUpdateResponse, PokRetryPaymentResponse, PokPlanChangeQuoteResponse, PokPlanChangeResponse, ChangePokPlanRequest, PokPlansOverviewResponse, PokProvisionPreviewResponse, PokProvisionResultResponse, BillingDetailsResponse, UpdateBillingDetailsRequest } from "./billing.types";
 
 export interface PlanPriceRequest {
   interval:       string;
@@ -53,7 +53,7 @@ export interface UpdatePlanRequest {
 export const billingApi = createApi({
   reducerPath: "billingApi",
   baseQuery,
-  tagTypes: ["Subscription", "Plan", "PokPlans"],
+  tagTypes: ["Subscription", "Plan", "PokPlans", "BillingDetails"],
   endpoints: (builder) => ({
     // The owner's catalogue: no subscriber counts, no retired plans (W7).
     getPlans: builder.query<OwnerPlanResponse[], void>({
@@ -63,6 +63,15 @@ export const billingApi = createApi({
     getSubscription: builder.query<SubscriptionResponse, void>({
       query: () => "billing/subscription",
       providesTags: ["Subscription"],
+    }),
+    // RUN17 (D1): the business details for the tax invoice, needed before the first paid charge.
+    getBillingDetails: builder.query<BillingDetailsResponse, void>({
+      query: () => "billing/details",
+      providesTags: ["BillingDetails"],
+    }),
+    updateBillingDetails: builder.mutation<BillingDetailsResponse, UpdateBillingDetailsRequest>({
+      query: (body) => ({ url: "billing/details", method: "PUT", body }),
+      invalidatesTags: ["BillingDetails"],
     }),
     getPlanUsage: builder.query<PlanUsageResponse | null, void>({
       query: () => "billing/usage",
@@ -205,6 +214,8 @@ export const {
   useGetPlansQuery,
   useGetSubscriptionQuery,
   useGetPlanUsageQuery,
+  useGetBillingDetailsQuery,
+  useUpdateBillingDetailsMutation,
   useCreateSubscriptionMutation,
   useCancelPlanChangeMutation,
   useGetCancellationQuoteQuery,

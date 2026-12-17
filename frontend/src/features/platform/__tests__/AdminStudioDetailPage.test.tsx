@@ -120,6 +120,8 @@ const REFERRAL_CODE: PlatformReferralCodeResponse = {
 };
 
 const server = setupServer(
+  // RUN17: the studio's saved business details for the tax invoice, shown for a paid cash activation.
+  http.get("http://localhost/api/v1/platform/studios/:studioId/billing-details", () => HttpResponse.json({ isComplete: true, billingName: "Ink Test", addressLine: "Rruga Test 1", city: "Tirana", countryCode: "AL", idKind: "Nipt", nipt: "X00000000T", personalNumberLast3: null, updatedAt: null, prefill: null })),
   http.get("http://localhost/api/v1/studios/s1", () => HttpResponse.json(STUDIO)),
   http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json([SUB])),
   http.get("http://localhost/api/v1/platform/plans", () => HttpResponse.json(PLANS)),
@@ -638,6 +640,73 @@ describe("AdminStudioDetailPage", () => {
   });
 
   // ── D04: failed edits are kept, successes leave a receipt ─────────────────────
+
+  // RUN17 (D1): a paid cash activation needs the business details for the tax invoice. Fake ids only.
+  describe("cash activation asks for the invoice details (RUN17)", () => {
+    const SUB_NONE: PlatformSubscriptionResponse = { ...SUB, subscriptionId: null, status: "NoSubscription", planName: null };
+    const MISSING = {
+      isComplete: false, billingName: null, addressLine: null, city: null, countryCode: null, idKind: "None",
+      nipt: null, personalNumberLast3: null, updatedAt: null,
+      prefill: { billingName: "Ink Soul", addressLine: "Rruga 3", city: "Tirana", countryCode: "AL", nipt: null },
+    };
+
+    it("without saved details, the admin enters them; nothing is sent until they're valid", async () => {
+      let body: unknown = null;
+      server.use(
+        http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json([SUB_NONE])),
+        http.get("http://localhost/api/v1/platform/studios/:studioId/billing-details", () => HttpResponse.json(MISSING)),
+        http.post("http://localhost/api/v1/platform/studios/s1/subscription/activate", async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json({ message: "stop here" }, { status: 422 });
+        }),
+      );
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: /^activate$/i }));
+      await user.selectOptions(screen.getByLabelText("Plan"), "plan-1");
+      expect(await screen.findByText(/needed for the tax invoice/i)).toBeInTheDocument();
+      expect(screen.getByLabelText("Name on the invoice")).toHaveValue("Ink Soul");
+      await user.click(screen.getByRole("button", { name: /activate subscription/i }));
+      expect(screen.getByLabelText("NIPT")).toHaveAttribute("aria-invalid", "true");
+      expect(body).toBeNull();
+
+      await user.type(screen.getByLabelText("NIPT"), "X00000000T");
+      await user.click(screen.getByRole("button", { name: /activate subscription/i }));
+
+      await waitFor(() => expect(body).toEqual({
+        planId: "plan-1",
+        billingDetails: {
+          billingName: "Ink Soul", addressLine: "Rruga 3", city: "Tirana", countryCode: "AL",
+          idKind: "Nipt", nipt: "X00000000T", personalNumber: null,
+        },
+      }));
+    });
+
+    it("with saved details, the admin sees them (a personal number by its last three characters) and nothing extra is sent", async () => {
+      let body: unknown = null;
+      server.use(
+        http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json([SUB_NONE])),
+        http.get("http://localhost/api/v1/platform/studios/:studioId/billing-details", () => HttpResponse.json({
+          ...MISSING, isComplete: true, billingName: "Test Owner", addressLine: "Rruga 3", city: "Tirana", countryCode: "AL",
+          idKind: "PersonalNumber", personalNumberLast3: "99Z", prefill: null,
+        })),
+        http.post("http://localhost/api/v1/platform/studios/s1/subscription/activate", async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json({ message: "stop here" }, { status: 422 });
+        }),
+      );
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByRole("button", { name: /^activate$/i }));
+      await user.selectOptions(screen.getByLabelText("Plan"), "plan-1");
+      expect(await screen.findByTestId("activation-billing-summary")).toHaveTextContent("Personal number ending 99Z");
+      await user.click(screen.getByRole("button", { name: /activate subscription/i }));
+
+      await waitFor(() => expect(body).toEqual({ planId: "plan-1" }));
+    });
+  });
 
   describe("cash activation keeps failed input and leaves a receipt (D04)", () => {
     const SUB_NONE: PlatformSubscriptionResponse = { ...SUB, subscriptionId: null, status: "NoSubscription", planName: null };

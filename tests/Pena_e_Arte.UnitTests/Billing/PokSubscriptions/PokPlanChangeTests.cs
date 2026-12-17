@@ -94,6 +94,25 @@ public class PokPlanChangeTests
 
     private Subscription Row() => _bed.Db.Subscriptions.AsNoTracking().Single(s => s.StudioId == _bed.Studio.Id);
 
+    // RUN17 (D1): an upgrade charges now and a downgrade later; without invoice details neither starts, and POK is never asked.
+    [Fact]
+    public async Task A_plan_change_without_business_details_is_refused_before_POK_is_called()
+    {
+        SeedSolo();
+        _bed.SeedCharge(22m, UtcNow.AddDays(-20), null);
+        PokCreatesCheckout();
+        PokPlanChangeQuoteResponse quote = await Quote(PokPlanCatalog.StudioPlanId, BillingInterval.Monthly);
+        _bed.Db.StudioBillingDetails.RemoveRange(_bed.Db.StudioBillingDetails);
+        await _bed.Db.SaveChangesAsync();
+        _bed.Pok.ClearReceivedCalls();
+
+        Func<Task> act = () => Change(quote);
+
+        await act.Should().ThrowAsync<BillingDetailsRequiredException>();
+        _bed.Pok.ReceivedCalls().Should().BeEmpty();
+        Row().PlanId.Should().Be(PokPlanCatalog.SoloPlanId);
+    }
+
     // ── the rules ────────────────────────────────────────────────────────────────────────────────────────────
 
     [Theory]

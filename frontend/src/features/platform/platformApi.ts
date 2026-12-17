@@ -36,12 +36,12 @@ import type {
   LaunchOfferStepUpsQueryParams,
   PlatformHealthResponse,
 } from "./platform.types";
-import type { SubscriptionResponse } from "@/features/billing/billing.types";
+import type { BillingDetailsResponse, SubscriptionResponse, UpdateBillingDetailsRequest } from "@/features/billing/billing.types";
 
 export const platformApi = createApi({
   reducerPath: "platformApi",
   baseQuery,
-  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "Refunds", "PlatformStudioOptions", "AdminStudioList", "LaunchOfferStepUps", "PlatformHealth"],
+  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "Refunds", "PlatformStudioOptions", "AdminStudioList", "LaunchOfferStepUps", "PlatformHealth", "StudioBillingDetails"],
   endpoints: (builder) => ({
     getPlatformStats: builder.query<PlatformStatsResponse, void>({
       query: () => "platform/stats",
@@ -160,14 +160,20 @@ export const platformApi = createApi({
     }),
     activateSubscriptionManually: builder.mutation<
       SubscriptionResponse,
-      { studioId: string; planId: string; note?: string }
+      // RUN17 (D1): billingDetails is what the admin entered or confirmed for the tax invoice.
+      { studioId: string; planId: string; note?: string; billingDetails?: UpdateBillingDetailsRequest }
     >({
       query: ({ studioId, ...body }) => ({
         url:    `platform/studios/${studioId}/subscription/activate`,
         method: "POST",
         body,
       }),
-      invalidatesTags: ["PlatformSubscription", "PlatformStats"],
+      invalidatesTags: (_result, _err, { studioId }) => ["PlatformSubscription", "PlatformStats", { type: "StudioBillingDetails", id: studioId }],
+    }),
+    // RUN17: a studio's business details for the activation form (last three characters of a personal number only).
+    getStudioBillingDetails: builder.query<BillingDetailsResponse, string>({
+      query: (studioId) => `platform/studios/${studioId}/billing-details`,
+      providesTags: (_result, _err, studioId) => [{ type: "StudioBillingDetails", id: studioId }],
     }),
     // D03: what cancelling will do, read fresh every time the review opens (never from cache: it is the figure the
     // admin confirms, and the server refuses a cancel whose figure has moved).
@@ -304,6 +310,7 @@ export const {
   useReactivateReferralCodeMutation,
   useDeleteReferralCodeMutation,
   useActivateSubscriptionManuallyMutation,
+  useGetStudioBillingDetailsQuery,
   useCancelSubscriptionMutation,
   useGetCancellationQuoteQuery,
   useGetFailedRefundsQuery,

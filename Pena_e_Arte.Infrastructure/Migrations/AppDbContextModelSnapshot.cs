@@ -4096,6 +4096,63 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("studio_api_keys", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.StudioBillingDetails", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AddressLine")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("BillingName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("varchar(2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("EncryptedPersonalNumber")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Nipt")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("PersonalNumberLast3")
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudioId")
+                        .IsUnique();
+
+                    b.ToTable("studio_billing_details", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.StudioClosure", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5654,6 +5711,15 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasConstraintName("fk_session_splits_payments");
 
                     b.Navigation("Payment");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.StudioBillingDetails", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.Studio", null)
+                        .WithMany()
+                        .HasForeignKey("StudioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.StudioJoinInvite", b =>

@@ -136,6 +136,9 @@ public class AppDbContext(
     // --- Public reference data (no tenant filter — a central-bank rate belongs to no studio) ---
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
 
+    // --- RUN17: business details for the tax invoice (tenant-filtered; see StudioBillingDetails) ---
+    public DbSet<StudioBillingDetails> StudioBillingDetails => Set<StudioBillingDetails>();
+
     // --- ASP.NET Core Data Protection key ring (no tenant filter — shared by every API replica;
     //     see DataProtectionExtensions) ---
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -296,6 +299,7 @@ public class AppDbContext(
         builder.Entity<WebhookDelivery>().HasQueryFilter(d => d.StudioId == tenant.StudioId && d.DeletedAt == null);
         builder.Entity<PortfolioImage>().HasQueryFilter(p => p.StudioId == tenant.StudioId && p.DeletedAt == null);
         builder.Entity<Design>().HasQueryFilter(d => d.StudioId == tenant.StudioId && d.DeletedAt == null);
+        builder.Entity<StudioBillingDetails>().HasQueryFilter(d => d.StudioId == tenant.StudioId && d.DeletedAt == null);
         builder.Entity<DesignRevision>().HasQueryFilter(d => d.StudioId == tenant.StudioId && d.DeletedAt == null);
         builder.Entity<DesignApproval>().HasQueryFilter(d => d.StudioId == tenant.StudioId && d.DeletedAt == null);
         builder.Entity<DesignShareToken>().HasQueryFilter(t => t.StudioId == tenant.StudioId && t.DeletedAt == null);

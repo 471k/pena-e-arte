@@ -299,6 +299,8 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<IWaitlistClaimTokens, WaitlistClaimTokens>();
         // C05: the same pattern and the same shared ring, under its own purpose.
         services.AddSingleton<IBookingDraftResumeTokens, BookingDraftResumeTokens>();
+        // RUN17 (D2): the owner's personal number for the tax invoice, same shared ring, its own purpose.
+        services.AddSingleton<IPersonalNumberProtector, Services.BillingDetails.PersonalNumberProtector>();
         services.AddTransient<StorageReconciliationJob>();
         services.AddTransient<StorageCapNoticeJob>();
         services.AddTransient<VaultHealthCheckJob>();

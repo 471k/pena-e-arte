@@ -202,6 +202,8 @@ function fakeListResolver(studios: StudioResponse[], subs: PlatformSubscriptionR
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
 const server = setupServer(
+  // RUN17: the studio's saved business details for the tax invoice, shown for a paid cash activation.
+  http.get("http://localhost/api/v1/platform/studios/:studioId/billing-details", () => HttpResponse.json({ isComplete: true, billingName: "Ink Test", addressLine: "Rruga Test 1", city: "Tirana", countryCode: "AL", idKind: "Nipt", nipt: "X00000000T", personalNumberLast3: null, updatedAt: null, prefill: null })),
   fakeList(DEFAULT_STUDIOS, DEFAULT_SUBS),
   http.get("http://localhost/api/v1/platform/plans", () =>
     HttpResponse.json(PLANS),

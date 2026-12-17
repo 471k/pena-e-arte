@@ -16,6 +16,10 @@ public static class AuditActions
     public const string SubscriptionActivatedManually = "Subscription.ActivatedManually";
     public const string SubscriptionDunningExclusionChanged = "Subscription.DunningExclusionChanged";
 
+    /// <summary>RUN17 (D1): the owner saved the studio's business details for the tax invoice. Metadata: the kind of buyer
+    /// id only ("Nipt" or "PersonalNumber"), never the id, the name or the address.</summary>
+    public const string StudioBillingDetailsUpdated = "Studio.BillingDetailsUpdated";
+
     /// <summary>W1 S3: the owner cancelled their POK card subscription on POK's own page (the link in POK's emails or
     /// POK's portal), not in TattooOS. Written by the POK event job (actor Guid.Empty, role "pok-webhook"); the plan
     /// stays until the period end. Deliberately not SubscriptionCancelledByOwner: MrrInputLoader reads that one as

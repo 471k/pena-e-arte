@@ -39,6 +39,7 @@ import { useAppDispatch } from "@/app/hooks";
 import { priceFor, toConfirmation, type SubscriptionResponse, type OwnerPlanResponse, type PlanUsageDimension, type PlanUsageResponse } from "../billing.types";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { BookingCapCallout } from "./BookingCapCallout";
+import { BillingDetailsCard } from "./BillingDetailsCard";
 
 // GetCancellationQuoteQuery's response has no currency field of its own (there's only ever
 // one platform currency, MrrRules.PlatformCurrency) — used only where no PlanResponse with
@@ -1112,6 +1113,9 @@ export function BillingPage() {
             </CardContent>
           </Card>
         )}
+
+        {/* RUN17 (D1): who the tax invoice for each payment names. */}
+        <BillingDetailsCard />
 
         <CancelSubscriptionDialog
           open={cancelDialogOpen}

@@ -1,5 +1,6 @@
 using MediatR;
 using Pena_e_Arte.Application.Billing;
+using Pena_e_Arte.Application.Billing.BillingDetails;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Billing.Queries;
@@ -27,6 +28,9 @@ public static class BillingEndpoints
         billingGroup.MapDelete("/plans/{id:guid}", DeletePlan).RequireAuthorization("AdminOnly");
 
         billingGroup.MapGet("/subscription", GetSubscription).RequireAuthorization("OwnerOnly");
+        // RUN17 (D1): the business details for the tax invoice, needed before the first paid charge.
+        billingGroup.MapGet("/details", GetBillingDetails).RequireAuthorization("OwnerOnly");
+        billingGroup.MapPut("/details", UpdateBillingDetails).RequireAuthorization("OwnerOnly");
         billingGroup.MapGet("/usage", GetPlanUsage).RequireAuthorization("OwnerOnly");
         billingGroup.MapPost("/subscription", CreateSubscription).RequireAuthorization("OwnerOnly");
         // W9 (9 Dec 2026): the Stripe routes are gone: POST /subscription/checkout, POST /subscription/checkout/finalize,
@@ -81,6 +85,18 @@ public static class BillingEndpoints
 
         // A refused event gets 400 so POK records the failure (and retries, in case our secret was being rotated).
         return receipt == PokWebhookReceipt.Rejected ? Results.BadRequest() : Results.Ok();
+    }
+
+    private static async Task<IResult> GetBillingDetails(ISender mediator, CancellationToken ct)
+    {
+        BillingDetailsResponse result = await mediator.Send(new GetMyBillingDetailsQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> UpdateBillingDetails(UpdateBillingDetailsRequest request, ISender mediator, CancellationToken ct)
+    {
+        BillingDetailsResponse result = await mediator.Send(new UpdateMyBillingDetailsCommand(request), ct);
+        return Results.Ok(result);
     }
 
     private static async Task<IResult> GetPlans(

@@ -1,8 +1,10 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing.BillingDetails;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Revenue;
+using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
@@ -16,10 +18,13 @@ namespace Pena_e_Arte.Application.Billing.Commands;
 // (returned by CreateSubscriptionHandler.Map) does not carry PlanName, so this does not affect
 // the immediate return value — the "no plan" display case is a real data state (Subscription.PlanId
 // pointing at a deleted/missing Plan) handled by GetPlatformSubscriptionsQuery + the list page fallback.
+// RUN17 (D1): BillingDetails is what the admin entered or confirmed for the tax invoice (null: keep what is stored). A paid
+// plan needs complete details, stored or given here (BillingDetailsRequiredException otherwise).
 public record ActivateSubscriptionManuallyCommand(
     Guid StudioId,
     Guid PlanId,
-    string? Note)
+    string? Note,
+    UpdateBillingDetailsRequest? BillingDetails = null)
     : IRequest<SubscriptionResponse>, IAuditableCommand
 {
     public string AuditAction => AuditActions.SubscriptionActivatedManually;
@@ -30,6 +35,7 @@ public record ActivateSubscriptionManuallyCommand(
 
 public class ActivateSubscriptionManuallyHandler(
     IAppDbContext db,
+    IPersonalNumberProtector protector,
     TimeProvider clock,
     ILogger<ActivateSubscriptionManuallyHandler> logger)
     : IRequestHandler<ActivateSubscriptionManuallyCommand, SubscriptionResponse>
@@ -51,6 +57,24 @@ public class ActivateSubscriptionManuallyHandler(
         PlanPrice? monthlyPrice = plan.Prices.FirstOrDefault(pp => pp.Interval == BillingInterval.Monthly);
 
         DateTime now = clock.GetUtcNow().UtcDateTime;
+
+        // RUN17 (D1): the details the admin entered replace the stored ones; a paid plan needs complete details either way.
+        // IgnoreQueryFilters approved: usage #64, the admin has no tenant; this one studio's row, by its id. See architecture.md.
+        StudioBillingDetails? billingDetails = await db.StudioBillingDetails.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(d => d.StudioId == studio.Id && d.DeletedAt == null, ct);
+        if (command.BillingDetails is not null)
+        {
+            if (billingDetails is null)
+            {
+                billingDetails = new StudioBillingDetails { StudioId = studio.Id };
+                db.StudioBillingDetails.Add(billingDetails);
+            }
+
+            BillingDetailsRules.Apply(billingDetails, command.BillingDetails, protector, now);
+        }
+
+        if ((monthlyPrice?.Price ?? 0m) > 0m && billingDetails is not { IsComplete: true })
+            throw new BillingDetailsRequiredException(BillingDetailsRequiredException.AdminMessage);
         bool isNewSubscriptionRow = studio.Subscription is null;
         MrrAmount mrrBefore = studio.Subscription is null
             ? MrrAmount.None

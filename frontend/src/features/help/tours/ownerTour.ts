@@ -123,7 +123,7 @@ export const ownerTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="owner-billing-nav"]',
     title: "Billing & subscription",
-    body: "Check your trial status, plan usage, and manage your subscription here.",
+    body: "Check your trial status, plan usage, and manage your subscription here. Before your first payment, add your business details for the tax invoice here too.",
   },
   {
     targetSelector: '[data-tour="owner-reports-nav"]',
