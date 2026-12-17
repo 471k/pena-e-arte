@@ -9,9 +9,8 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
     public AppDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseMySql(
-                "Server=localhost;Port=3306;Database=pena_e_arte_dev;User=root;Password=root;AllowPublicKeyRetrieval=true;",
-                DatabaseServerVersion.MySql)
+            .UseMySQL(
+                "Server=localhost;Port=3306;Database=pena_e_arte_dev;User=root;Password=root;AllowPublicKeyRetrieval=true;")
             .Options;
 
         return new AppDbContext(options, new DesignTimeTenant());

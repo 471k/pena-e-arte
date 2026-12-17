@@ -48,9 +48,10 @@ public static class InfrastructureServiceExtensions
 
         services.AddScoped<SubscriptionCacheInvalidationInterceptor>();
         services.AddDbContext<AppDbContext>((sp, options) =>
-            options.UseMySql(
-                connectionString,
-                DatabaseServerVersion.MySql,
+            options.UseMySQL(
+                // SPIKE B attempt 3: MySql.Data rejects MySqlConnector's canonical key spellings
+                // ("Allow Public Key Retrieval"), so EF gets the configured string, not the pool-capped one.
+                configuration.GetConnectionString("Default")!,
                 mysql => mysql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName))
             .AddInterceptors(sp.GetRequiredService<SubscriptionCacheInvalidationInterceptor>()));
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());

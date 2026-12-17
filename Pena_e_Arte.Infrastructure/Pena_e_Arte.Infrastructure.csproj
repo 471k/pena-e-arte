@@ -16,7 +16,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.15" />
     <PackageReference Include="MySqlConnector" Version="3.0.0" />
-    <PackageReference Include="Microting.EntityFrameworkCore.MySql" Version="10.0.16" />
+    <PackageReference Include="MySql.EntityFrameworkCore" Version="10.0.12" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="QuestPDF" Version="2025.3.0" />
     <PackageReference Include="Resend" Version="0.29.0" />

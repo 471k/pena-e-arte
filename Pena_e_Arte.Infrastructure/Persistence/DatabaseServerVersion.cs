@@ -26,5 +26,6 @@ namespace Pena_e_Arte.Infrastructure.Persistence;
 /// </summary>
 public static class DatabaseServerVersion
 {
-    public static readonly ServerVersion MySql = new MySqlServerVersion(new Version(8, 4, 0));
+    // SPIKE B: Oracle's provider has no ServerVersion; kept as a plain Version so existing references compile.
+    public static readonly Version MySql = new(8, 4, 0);
 }

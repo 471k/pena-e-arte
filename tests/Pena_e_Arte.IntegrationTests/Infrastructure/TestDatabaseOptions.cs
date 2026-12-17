@@ -26,11 +26,11 @@ public static class TestDatabaseOptions
         this DbContextOptionsBuilder<TContext> builder, string connectionString)
         where TContext : DbContext
     {
-        builder.UseMySql(connectionString, DatabaseServerVersion.MySql, mySql => mySql.CommandTimeout(CommandTimeoutSeconds));
+        builder.UseMySQL(connectionString, mySql => mySql.CommandTimeout(CommandTimeoutSeconds));
         return builder;
     }
 
     /// <summary>For <c>services.AddDbContext&lt;AppDbContext&gt;(options =&gt; ...)</c> in a test's own host.</summary>
     public static DbContextOptionsBuilder UseTestMySql(this DbContextOptionsBuilder builder, string connectionString) =>
-        builder.UseMySql(connectionString, DatabaseServerVersion.MySql, mySql => mySql.CommandTimeout(CommandTimeoutSeconds));
+        builder.UseMySQL(connectionString, mySql => mySql.CommandTimeout(CommandTimeoutSeconds));
 }
