@@ -2364,7 +2364,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Platform alerts",
     route: "/notifications",
-    keywords: ["new studio", "registration alert", "notification bell", "email log", "platform alerts", "reminder", "first paying studio", "paying studios", "Resend", "email limit"],
+    keywords: ["new studio", "registration alert", "notification bell", "email log", "platform alerts", "reminder", "first paying studio", "paying studios", "Resend", "email limit", "invoice reminder", "invoices to issue"],
     summary: "Every time a new studio registers on the platform, you get an email and a bell notification — live if you're connected, waiting for you next time you open the bell otherwise. The same way, you're reminded at the first paying studio, at 10 paying studios, and when a day's emails near Resend's free limit.",
     steps: [
       "Watch the bell in the header — its unread count updates instantly when a new studio registers while you're logged in, no refresh needed.",
@@ -2372,6 +2372,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Every admin account also gets the same notice by email, so you won't miss one even while signed out.",
       "Go to Notifications to see the full history, including past studio-registration notices, across every studio — not just one.",
       "The same bell and email also bring three platform reminders: \"First paying studio: switch on the database standby and raise the spend alert to about $90\" (once, when the first studio pays), \"10 paying studios: upgrade Resend to Pro ($20 a month, no daily limit), as you asked on 10 Dec\" (once, with the reminder to build the deposit fee/net and refund history before about 10 studios connect POK), and \"Today's emails reached 70 of Resend's 100-a-day free limit\" (at most once a day).",
+      "Invoices to issue: when a card payment, paid refund or paid cash activation needs a fiscal invoice, you get \"New invoice to issue: <studio>\" (one email for all the new ones), and from 08:00 Tirana time a daily line, \"Invoices to issue: N overdue, N due within 24 hours\", naming the studios. They carry studio names, counts and times only, never the buyer's NIPT, personal number or address; a test studio's items don't remind you.",
     ],
     tips: [
       "Unlike an owner's notification log (scoped to their own studio), yours shows this platform-wide event for every studio that has ever registered.",
@@ -2454,6 +2455,33 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "TattooOS also checks POK every hour for anything it missed, so the list catches up on its own.",
       "Step 1 lists any cash-billed studios it assumed pay their plan's monthly price — check those are right.",
       "Step 2 only seeds subscriptions that are active now, so a month before a since-cancelled subscription can read lower than the old estimate.",
+    ],
+  },
+  {
+    id: "admin-invoices-to-issue",
+    roles: [Admin],
+    title: "Issue the fiscal invoices (Invoices to issue)",
+    route: "/platform/invoices",
+    keywords: ["fiscal invoice", "e-invoice", "tax invoice", "selfcare", "nivf", "nslf", "corrective invoice", "72 hours", "invoices to issue", "nipt", "personal number", "lek"],
+    summary: "Every card payment, paid refund and paid cash activation needs a fiscal invoice, issued by hand on SelfCare within 72 hours. This list shows each one, what to type, and records the NIVF once it's issued.",
+    steps: [
+      "Open Billing → Invoices to issue in the admin menu. The number next to it counts the items due or overdue.",
+      "Each row shows when the payment was received and the deadline (72 hours later, Tirana time), the studio and the buyer (name, NIPT or personal number, address), what the invoice is for (plan and period; for a refund, the invoice it corrects), the amount in lek, and the status: Due, Overdue, Issued or Not needed.",
+      "Click \"Copy for SelfCare\" and paste the buyer, item and amount into SelfCare's invoice form. Issue the invoice there.",
+      "Back here, click \"Record NIVF\", paste the NIVF SelfCare gave the invoice, check the issue date and click \"Record NIVF\". The row becomes Issued.",
+      "Filter by status (to issue, overdue, due, issued, not needed, or all) and by the month the payment was received. The filters are kept in the page's address.",
+    ],
+    tips: [
+      "A euro payment is invoiced in lek at the Bank of Albania rate of the payment's day (Tirana); the row shows the lek amount, the euro amount and the rate. If no rate is stored for it, the row says so instead of guessing.",
+      "A refund needs a corrective invoice linked to the original one: its row names the charge's NIVF once that one is recorded.",
+      "Typed the NIVF wrong? Click \"Edit NIVF\" on the issued row. The change is in the audit log with the old and the new NIVF.",
+      "The buyer's personal number shows in full only here, on rows still to issue; elsewhere only its last three characters. An issued row keeps the buyer it was invoiced to, even if the studio later changes its details.",
+      "A row with no business details yet says so: the owner adds them on Billing, or you enter them when you activate a cash plan. Card payments can't start without them.",
+      "The TattooOS test studios' items are \"Not needed\" (tagged \"Test studio\"). \"Needs an invoice\" switches one back to due; \"Not needed\" (with an optional reason) does the opposite for any other item still to issue.",
+      "If nothing is waiting, the page says \"Nothing to invoice.\"",
+    ],
+    warnings: [
+      "TattooOS doesn't issue the invoice: SelfCare does, and the 72-hour limit for a prepayment is the law's. Recording an NIVF here only keeps track.",
     ],
   },
   {

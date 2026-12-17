@@ -20,6 +20,18 @@ public static class AuditActions
     /// id only ("Nipt" or "PersonalNumber"), never the id, the name or the address.</summary>
     public const string StudioBillingDetailsUpdated = "Studio.BillingDetailsUpdated";
 
+    /// <summary>RUN17 (D4): the platform admin recorded the NIVF of a fiscal invoice issued on SelfCare. Metadata: the item
+    /// (kind, id), the NIVF and the issue date; never the buyer.</summary>
+    public const string FiscalInvoiceRecorded = "FiscalInvoice.Recorded";
+
+    /// <summary>RUN17 (D4): the platform admin corrected a recorded NIVF or issue date. Metadata: the item, the old and new
+    /// NIVF and issue date.</summary>
+    public const string FiscalInvoiceNivfEdited = "FiscalInvoice.NivfEdited";
+
+    /// <summary>RUN17 (D6): the platform admin marked an item as not needing a fiscal invoice, or as needing one again.
+    /// Metadata: the item and the choice; the reason stays on the record.</summary>
+    public const string FiscalInvoiceNeededChanged = "FiscalInvoice.NeededChanged";
+
     /// <summary>W1 S3: the owner cancelled their POK card subscription on POK's own page (the link in POK's emails or
     /// POK's portal), not in TattooOS. Written by the POK event job (actor Guid.Empty, role "pok-webhook"); the plan
     /// stays until the period end. Deliberately not SubscriptionCancelledByOwner: MrrInputLoader reads that one as

@@ -109,7 +109,9 @@ public class CheckPlatformAlertsHandlerTests
         alert.Channel.Should().Be(NotificationChannel.Email);
         alert.IsSuccess.Should().BeTrue();
         await AdminEmailed(CheckPlatformAlertsHandler.FirstPayingText);
-        await _realtime.Received(1).NotifyAdminsAsync("NotificationReceived", Arg.Any<object>(), Arg.Any<CancellationToken>());
+        // RUN17: the charges are also items to invoice, with their own notices; every notice row is pushed live once.
+        int pushed = _realtime.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IRealtimeNotifier.NotifyAdminsAsync));
+        pushed.Should().Be(_db.NotificationLogs.IgnoreQueryFilters().Count(n => n.RecipientType == NotificationRecipientType.Admin));
     }
 
     [Fact]
@@ -196,11 +198,113 @@ public class CheckPlatformAlertsHandlerTests
     }
 
     [Fact]
-    public void Test_studios_are_Phis_test_studio_and_the_seeded_bbbb_ids_only()
+    public void Test_studios_are_Phis_test_studio_the_Meta_reviewers_and_the_seeded_bbbb_ids_only()
     {
         PlatformTestStudios.IsTest(new Guid("09aa7d0c-482e-4cc2-a462-287cb9b744bb")).Should().BeTrue();
+        PlatformTestStudios.IsTest(new Guid("d97e718d-7102-4153-a7f4-6637851da832")).Should().BeTrue();
         PlatformTestStudios.IsTest(new Guid("bbbb0002-0000-0000-0000-000000000000")).Should().BeTrue();
         PlatformTestStudios.IsTest(new Guid("09aa7d0c-482e-4cc2-a462-287cb9b744bc")).Should().BeFalse();
         PlatformTestStudios.IsTest(new Guid("abbb0001-0000-0000-0000-000000000000")).Should().BeFalse();
+    }
+
+    // ---- RUN17 (D5): invoices to issue ----
+
+    private Guid SeedStudioWithPersonalNumber(string name)
+    {
+        Studio studio = new() { Name = name, Slug = name.ToLowerInvariant().Replace(' ', '-') };
+        _db.Studios.Add(studio);
+        StudioBillingDetails details = BillingDetailsTestData.Complete(studio.Id);
+        details.BillingName = "Test Owner";
+        details.Nipt = null;
+        details.EncryptedPersonalNumber = BillingDetailsTestData.Protector().Protect(BillingDetailsTestData.FakePersonalNumber);
+        details.PersonalNumberLast3 = "99Z";
+        _db.StudioBillingDetails.Add(details);
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+        return studio.Id;
+    }
+
+    private string EverythingSentAndStored()
+    {
+        IEnumerable<string> emails = _notifications.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(INotificationService.SendEmailAsync))
+            .SelectMany(c => c.GetArguments().OfType<string>());
+        IEnumerable<string> rows = _db.NotificationLogs.IgnoreQueryFilters().AsNoTracking()
+            .Select(n => n.Subject + "\n" + n.Body).ToList();
+        return string.Join("\n", emails.Concat(rows));
+    }
+
+    [Fact]
+    public async Task A_new_item_to_invoice_emails_the_admins_once_with_the_studio_name_and_never_the_buyer()
+    {
+        Guid studio = SeedStudioWithPersonalNumber("Ink Lab");
+        SeedCharge(studio, Now.UtcDateTime.AddMinutes(-5));
+
+        PlatformAlertsRun run = await RunAsync();
+
+        run.NewInvoiceItems.Should().Be(1);
+        NotificationLog notice = Alerts(CheckPlatformAlertsHandler.InvoiceNewKind).Should().ContainSingle().Subject;
+        notice.Subject.Should().Be("New invoice to issue: Ink Lab");
+        notice.StudioId.Should().Be(studio);
+        // 20 Jan 2027 14:55 UTC is 15:55 in Tirana; due 72 hours later.
+        notice.Body.Should().Contain("Card payment for Ink Lab: received 20 Jan 2027 15:55, due by 23 Jan 2027 15:55 (Tirana time).");
+        await AdminEmailed("New invoice to issue: Ink Lab");
+
+        string everything = EverythingSentAndStored();
+        everything.Should().NotContain(BillingDetailsTestData.FakePersonalNumber).And.NotContain("99Z")
+            .And.NotContain("Test Owner").And.NotContain("Rruga");
+
+        (await RunAsync()).NewInvoiceItems.Should().Be(0, "each item is announced once");
+        Alerts(CheckPlatformAlertsHandler.InvoiceNewKind).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Several_new_items_go_in_one_email()
+    {
+        SeedCharge(SeedStudioWithPersonalNumber("Ink Lab"), Now.UtcDateTime.AddMinutes(-5));
+        SeedCharge(SeedStudioWithPersonalNumber("Black Rose"), Now.UtcDateTime.AddMinutes(-3));
+
+        (await RunAsync()).NewInvoiceItems.Should().Be(2);
+
+        NotificationLog notice = Alerts(CheckPlatformAlertsHandler.InvoiceNewKind).Should().ContainSingle().Subject;
+        notice.Subject.Should().Be("2 new invoices to issue");
+        notice.Body.Should().Contain("Ink Lab").And.Contain("Black Rose");
+        _db.FiscalInvoiceRecords.Should().HaveCount(2).And.OnlyContain(r => r.DueNoticeSentAt == Now.UtcDateTime && r.Nivf == null);
+    }
+
+    [Fact]
+    public async Task A_test_studios_item_reminds_nobody()
+    {
+        SeedCharge(PlatformTestStudios.PhisTestStudioId, Now.UtcDateTime.AddDays(-5));
+
+        PlatformAlertsRun run = await RunAsync();
+
+        run.NewInvoiceItems.Should().Be(0);
+        run.InvoiceDaily.Should().BeFalse();
+        Alerts(CheckPlatformAlertsHandler.InvoiceNewKind).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_daily_line_names_overdue_and_soon_due_studios_once_a_Tirana_day_from_8_oclock()
+    {
+        SeedCharge(SeedStudioWithPersonalNumber("Ink Lab"), new DateTime(2027, 1, 16, 10, 0, 0, DateTimeKind.Utc));    // overdue
+        SeedCharge(SeedStudioWithPersonalNumber("Black Rose"), new DateTime(2027, 1, 18, 12, 0, 0, DateTimeKind.Utc)); // due 21 Jan 12:00 UTC
+        SeedCharge(SeedStudioWithPersonalNumber("Calm"), new DateTime(2027, 1, 20, 6, 0, 0, DateTimeKind.Utc));        // due later
+
+        _now = new DateTimeOffset(2027, 1, 21, 6, 30, 0, TimeSpan.Zero); // 07:30 in Tirana: too early
+        (await RunAsync()).InvoiceDaily.Should().BeFalse();
+
+        _now = new DateTimeOffset(2027, 1, 21, 7, 0, 0, TimeSpan.Zero);  // 08:00 in Tirana
+        (await RunAsync()).InvoiceDaily.Should().BeTrue();
+        NotificationLog line = Alerts(CheckPlatformAlertsHandler.InvoiceDailyKind).Should().ContainSingle().Subject;
+        line.Subject.Should().Be("Invoices to issue: 1 overdue, 1 due within 24 hours");
+        line.Body.Should().Contain("Studios: Ink Lab, Black Rose.").And.NotContain("Calm");
+        EverythingSentAndStored().Should().NotContain(BillingDetailsTestData.FakePersonalNumber);
+
+        _now = new DateTimeOffset(2027, 1, 21, 22, 59, 0, TimeSpan.Zero); // 23:59 in Tirana, same day
+        (await RunAsync()).InvoiceDaily.Should().BeFalse("once a Tirana day");
+
+        _now = new DateTimeOffset(2027, 1, 22, 7, 0, 0, TimeSpan.Zero);
+        (await RunAsync()).InvoiceDaily.Should().BeTrue("a new Tirana day");
     }
 }

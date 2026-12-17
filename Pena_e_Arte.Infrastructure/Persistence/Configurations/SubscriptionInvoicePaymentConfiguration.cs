@@ -20,6 +20,7 @@ public class SubscriptionInvoicePaymentConfiguration : IEntityTypeConfiguration<
         builder.Property(p => p.DiscountAmount).HasColumnType("decimal(10,2)").IsRequired();
         builder.Property(p => p.Currency).HasMaxLength(3).IsRequired();
         builder.Property(p => p.MonthlyReferencePrice).HasPrecision(10, 2);
+        builder.Property(p => p.BillingInterval).HasConversion<string>().HasMaxLength(32);
 
         builder.HasIndex(p => p.PokChargeId).IsUnique().HasDatabaseName("ix_subscription_invoice_payments_pok_charge_id");
         builder.HasIndex(p => p.StudioId).HasDatabaseName("ix_subscription_invoice_payments_studio_id");

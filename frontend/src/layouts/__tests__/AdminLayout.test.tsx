@@ -14,6 +14,7 @@ import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { authApi } from "@/features/auth/authApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
+import { platformApi } from "@/features/platform/platformApi";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { MAIN_CONTENT_ID } from "@/shared/components/SkipToContent";
 
@@ -30,6 +31,8 @@ const server = setupServer(
   http.get("http://localhost/api/v1/platform/conduct-reports", () =>
     HttpResponse.json([]),
   ),
+  // RUN17: the "Invoices to issue" badge (none due by default).
+  http.get("http://localhost/api/v1/platform/invoices-to-issue/count", () => HttpResponse.json({ open: 0, overdue: 0 })),
   // Onboarding tour: complete by default so it doesn't interfere with unrelated assertions.
   http.get("http://localhost/api/v1/onboarding/tour-status", () =>
     HttpResponse.json({ hasCompletedTour: true }),
@@ -52,8 +55,9 @@ function makeStore() {
       [onboardingApi.reducerPath]:     onboardingApi.reducer,
       [authApi.reducerPath]:           authApi.reducer,
       [conductReportsApi.reducerPath]: conductReportsApi.reducer,
+      [platformApi.reducerPath]:       platformApi.reducer,
     },
-    middleware: (gd) => gd().concat(notificationsApi.middleware, feedbackApi.middleware, onboardingApi.middleware, authApi.middleware, conductReportsApi.middleware),
+    middleware: (gd) => gd().concat(notificationsApi.middleware, feedbackApi.middleware, onboardingApi.middleware, authApi.middleware, conductReportsApi.middleware, platformApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u4", email: "admin@platform.test" }, token: "fake", tenantId: null, role: "admin", pendingReferralCode: null, impersonation: null } as any,
@@ -274,5 +278,21 @@ describe("AdminLayout", () => {
     // only the drawer's own Feedback link is queryable by role at this point.
     const drawerFeedbackLink = await screen.findByRole("link", { name: /^feedback/i });
     expect(within(drawerFeedbackLink).getByText("2")).toBeInTheDocument();
+  });
+
+  it("RUN17: Billing has Invoices to issue, badged with the items due or overdue", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/platform/invoices-to-issue/count", () => HttpResponse.json({ open: 3, overdue: 1 })),
+    );
+    const user = userEvent.setup();
+    renderLayout();
+
+    await screen.findByTestId("outlet");
+    if (!screen.queryByRole("link", { name: /^invoices to issue/i })) {
+      await user.click(screen.getAllByRole("button", { name: /^billing/i })[0]);
+    }
+    const link = await screen.findByRole("link", { name: /^invoices to issue/i });
+    expect(link).toHaveAttribute("href", "/platform/invoices");
+    expect(await within(link).findByText("3")).toBeInTheDocument();
   });
 });

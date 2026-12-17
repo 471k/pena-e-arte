@@ -536,6 +536,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#admin-notifications" data-nav-link>Platform alerts</a></li>
           <li><a href="#admin-plans" data-nav-link>Plan management</a></li>
           <li><a href="#admin-subscriptions" data-nav-link>Subscription oversight</a></li>
+          <li><a href="#admin-invoices-to-issue" data-nav-link>Invoices to issue</a></li>
           <li><a href="#admin-launch-offer-step-ups" data-nav-link>Offer step-ups</a></li>
           <li><a href="#admin-referrals" data-nav-link>Platform referral codes</a></li>
           <li><a href="#admin-reports" data-nav-link>Industry reports</a></li>
@@ -4548,11 +4549,12 @@ ol.steps li { margin: 6px 0; }
 <li>Go to <span class="step-title">Notifications</span> for the full history, spanning every studio that has ever registered — not scoped to one studio the way an owner's own log is.</li>
 </ol>
 <h3>Platform reminders</h3>
-<p>The same bell entry and admin email also bring three reminders, checked every 5 minutes:</p>
+<p>The same bell entry and admin email also bring these reminders, checked every 5 minutes:</p>
 <ul>
 <li><span class="step-title">First paying studio: switch on the database standby and raise the spend alert to about $90</span>: once, when the first studio pays for a plan.</li>
 <li><span class="step-title">10 paying studios: upgrade Resend to Pro ($20 a month, no daily limit), as you asked on 10 Dec</span>: once, at the tenth paying studio, with the reminder to build the deposit fee/net and refund history (PB6) before about 10 studios connect POK.</li>
 <li><span class="step-title">Today's emails reached 70 of Resend's 100-a-day free limit.</span> At 100, every studio's booking emails stop until tomorrow. Upgrade Resend to Pro: at most once a day (UTC).</li>
+<li><span class="step-title">New invoice to issue</span> (one email for all the new ones) when a payment, refund or cash activation needs a fiscal invoice, and from 08:00 Tirana time a daily <span class="step-title">Invoices to issue: N overdue, N due within 24 hours</span> naming the studios. Never the buyer's NIPT, personal number or address. See <a href="#admin-invoices-to-issue">Invoices to issue</a>.</li>
 </ul>
 <div class="callout callout-info"><strong>Who counts as paying:</strong> a studio with a paid POK subscription charge. The TattooOS test studio and the demo studios are never counted. Each reminder goes out once even if its email fails; the bell still shows it.</div>
 <div class="crosslinks">See also: <a href="#admin-studios">Studio list</a>, <a href="#admin-studio-detail">Studio detail</a>, <a href="#owner-notifications-log">Owner: review sent notifications</a></div>
@@ -4637,6 +4639,23 @@ ol.steps li { margin: 6px 0; }
 <p><strong>Good to know:</strong> Step 1 lists any cash-billed studios it assumed pay their plan's monthly price — check those are right. Step 2 only seeds subscriptions that are active now, so a month before a since-cancelled subscription can read lower than the old estimate.</p>
 <div class="crosslinks">See also: <a href="#admin-studios">Studio list</a>, <a href="#admin-dashboard">Platform overview</a></div>
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
+</section>
+
+<section id="admin-invoices-to-issue" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Invoices to issue</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<p>At <code>/platform/invoices</code> (Billing → Invoices to issue): every card payment, paid refund and paid cash activation needs a fiscal invoice, issued by hand on SelfCare within 72 hours of the payment. The number next to the menu item counts the items due or overdue.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Each row shows when the payment was received and the deadline (72 hours later, Tirana time), the studio and the buyer (name, NIPT or personal number, address), what the invoice is for (plan and period; for a refund, the invoice it corrects), the amount in lek, and the status: Due, Overdue, Issued or Not needed.</li>
+<li>Click <span class="step-title">Copy for SelfCare</span> and paste the buyer, item and amount into SelfCare's invoice form. Issue the invoice there.</li>
+<li>Back here, click <span class="step-title">Record NIVF</span>, paste the NIVF SelfCare gave the invoice, check the issue date and click <span class="step-title">Record NIVF</span>. The row becomes Issued. A wrong NIVF is corrected with <span class="step-title">Edit NIVF</span>; the audit log keeps the old and the new one.</li>
+<li>Filter by status and by the month the payment was received; the filters are kept in the page's address. If nothing is waiting, the page says "Nothing to invoice."</li>
+</ol>
+<p><strong>Good to know:</strong> a euro payment is invoiced in lek at the Bank of Albania rate of the payment's day; the row shows both amounts and the rate, or says no rate is stored rather than guessing. A refund's corrective invoice names the original invoice's NIVF once that one is recorded. The buyer's personal number shows in full only here, on rows still to issue. An issued row keeps the buyer it was invoiced to. The test studios' items are "Not needed" (tagged "Test studio"); <span class="step-title">Needs an invoice</span> switches one back, and <span class="step-title">Not needed</span> (with an optional reason) does the opposite for any item still to issue.</p>
+<div class="callout callout-info"><strong>Reminders:</strong> a "New invoice to issue" email and bell entry when items become due, and from 08:00 Tirana time a daily line with the items overdue or due within 24 hours. Studio names, counts and times only, never the buyer's NIPT, personal number or address.</div>
+<div class="crosslinks">See also: <a href="#admin-notifications">Platform alerts</a>, <a href="#owner-billing">Owner: billing</a></div>
 </section>
 
 <section id="admin-launch-offer-step-ups" data-role="admin">

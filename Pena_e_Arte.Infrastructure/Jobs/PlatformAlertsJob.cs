@@ -23,5 +23,9 @@ public class PlatformAlertsJob(ISender sender, ILogger<PlatformAlertsJob> logger
             logger.LogInformation(
                 "Platform alerts: first paying {FirstPaying}, 10 paying {TenPaying}, daily volume {SendVolume} ({PayingStudios} paying studios, {SentToday} sent today)",
                 run.FirstPaying, run.TenPaying, run.SendVolume, run.PayingStudios, run.SentToday);
+        // RUN17 (D5): counts only.
+        if (run.NewInvoiceItems > 0 || run.InvoiceDaily)
+            logger.LogInformation("Platform alerts: {NewInvoiceItems} new item(s) to invoice announced, daily invoice line {InvoiceDaily}",
+                run.NewInvoiceItems, run.InvoiceDaily);
     }
 }

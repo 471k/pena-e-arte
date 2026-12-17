@@ -1,3 +1,5 @@
+using Pena_e_Arte.Domain.Enums;
+
 namespace Pena_e_Arte.Domain.Entities;
 
 /// <summary>One row per succeeded POK charge — powers the "Discounts this month"
@@ -36,6 +38,11 @@ public class SubscriptionInvoicePayment
     /// invoices only. Used by YearlyRefundCalculator so a later Monthly price change never
     /// retroactively changes what an already-issued refund would have been.</summary>
     public decimal? MonthlyReferencePrice { get; set; }
+
+    /// <summary>RUN17: the plan and interval this charge paid for (the POK plan row's), for the fiscal invoice. Null for
+    /// charges recorded before RUN17; those fall back to the subscription's plan.</summary>
+    public Guid? PlanId { get; set; }
+    public BillingInterval? BillingInterval { get; set; }
 
     public Subscription Subscription { get; set; } = null!;
 }

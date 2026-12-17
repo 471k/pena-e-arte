@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Notifications.Queries;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Application.Platform.Invoices;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
@@ -20,6 +21,10 @@ namespace Pena_e_Arte.Application.Platform.Commands;
 /// <item><b>10 paying studios</b>: ten such studios. Once, ever.</item>
 /// <item><b>Email volume</b>: the app's successful outgoing emails in one UTC day reach <see cref="EmailVolumeThreshold"/>
 /// of Resend's 100-a-day free limit. At most once a UTC day. The email goes out first, while there's quota left.</item>
+/// <item><b>Invoices to issue</b> (RUN17 D5): one email when items to invoice become due (each item once, marked on its
+/// <see cref="FiscalInvoiceRecord.DueNoticeSentAt"/>), and once a Tirana day from <see cref="InvoiceDailyHourTirane"/>:00 a
+/// line with the items overdue or due within 24 hours. Studio names, counts and times only: never a buyer's name, NIPT,
+/// personal number or address. A test studio's items are not needed by default, so they never remind.</item>
 /// </list>
 /// "Sent" is the admin notice row itself (<see cref="NotificationLog"/>, RecipientType Admin, its <see cref="Kind"/>):
 /// the row the bell shows is also the record that the reminder went out, so no table was added. It is written whether
@@ -28,20 +33,27 @@ namespace Pena_e_Arte.Application.Platform.Commands;
 public record CheckPlatformAlertsCommand : IRequest<PlatformAlertsRun>;
 
 /// <summary>What one run sent, for the job's log line and the tests.</summary>
-public record PlatformAlertsRun(bool FirstPaying, bool TenPaying, bool SendVolume, int PayingStudios, int SentToday);
+public record PlatformAlertsRun(
+    bool FirstPaying, bool TenPaying, bool SendVolume, int PayingStudios, int SentToday,
+    int NewInvoiceItems = 0, bool InvoiceDaily = false);
 
 /// <summary>
 /// Studios that are never counted as paying (Phase 11): Phi's own test studio, which has had a real, succeeded charge
-/// since 11 Dec 2026 (SMK1), and the seeded demo studios (ids starting "bbbb", <c>DataSeeder</c>). There was no flag for
-/// this; the same rule the read-only production counts use.
+/// since 11 Dec 2026 (SMK1), the Meta app reviewer's studio (RUN17), and the seeded demo studios (ids starting "bbbb",
+/// <c>DataSeeder</c>). There was no flag for this; the same rule the read-only production counts use. RUN17 (D6): their
+/// items to invoice are "Not needed" unless the admin says otherwise.
 /// </summary>
 public static class PlatformTestStudios
 {
     /// <summary>Phi's test studio ("ali-kreku"), used for the go-live and SMK1 tests in production.</summary>
     public static readonly Guid PhisTestStudioId = new("09aa7d0c-482e-4cc2-a462-287cb9b744bb");
 
+    /// <summary>The studio made for Meta's app review (Instagram Connect), in production.</summary>
+    public static readonly Guid MetaReviewerStudioId = new("d97e718d-7102-4153-a7f4-6637851da832");
+
     public static bool IsTest(Guid studioId) =>
-        studioId == PhisTestStudioId || studioId.ToString("D").StartsWith("bbbb", StringComparison.Ordinal);
+        studioId == PhisTestStudioId || studioId == MetaReviewerStudioId
+        || studioId.ToString("D").StartsWith("bbbb", StringComparison.Ordinal);
 }
 
 public class CheckPlatformAlertsHandler(
@@ -56,6 +68,12 @@ public class CheckPlatformAlertsHandler(
     public const string FirstPayingKind = "platform-alert-first-paying";
     public const string TenPayingKind = "platform-alert-10-paying";
     public const string SendVolumeKind = "platform-alert-volume-70";
+    public const string InvoiceNewKind = "platform-alert-invoice-new";
+    public const string InvoiceDailyKind = "platform-alert-invoices-daily";
+
+    /// <summary>The daily invoice line waits until 08:00 in Tirana, not the first minutes after midnight.</summary>
+    public const int InvoiceDailyHourTirane = 8;
+    public const string InvoiceAction = "Issue each on SelfCare within 72 hours of the payment, then record its NIVF on Invoices to issue.";
 
     public const int TenPayingStudios = 10;
     public const int EmailVolumeThreshold = 70;
@@ -115,8 +133,81 @@ public class CheckPlatformAlertsHandler(
             tenPaying = true;
         }
 
-        return new PlatformAlertsRun(firstPaying, tenPaying, sendVolume, payers.Count, sentToday);
+        (int newInvoiceItems, bool invoiceDaily) = await RemindInvoicesAsync(now, ct);
+
+        return new PlatformAlertsRun(firstPaying, tenPaying, sendVolume, payers.Count, sentToday, newInvoiceItems, invoiceDaily);
     }
+
+    /// <summary>RUN17 (D5): the invoice reminders. Returns how many items were announced and whether the daily line went.</summary>
+    private async Task<(int NewItems, bool Daily)> RemindInvoicesAsync(DateTime now, CancellationToken ct)
+    {
+        List<InvoiceItem> open = await InvoiceItemsLoader.LoadAsync(db, now, null, null, openOnly: true, ct);
+
+        List<InvoiceItem> fresh = open.Where(i => i.Record?.DueNoticeSentAt is null).ToList();
+        if (fresh.Count > 0)
+        {
+            // Mark each item announced; the save in SendAsync stores these with the notice row.
+            List<Guid> freshIds = fresh.Select(i => i.SourceId).ToList();
+            Dictionary<Guid, FiscalInvoiceRecord> tracked = await db.FiscalInvoiceRecords
+                .Where(r => freshIds.Contains(r.SourceId)).ToDictionaryAsync(r => r.SourceId, ct);
+            foreach (InvoiceItem item in fresh)
+            {
+                if (!tracked.TryGetValue(item.SourceId, out FiscalInvoiceRecord? record))
+                {
+                    record = new FiscalInvoiceRecord { SourceKind = item.Kind, SourceId = item.SourceId, StudioId = item.StudioId };
+                    db.FiscalInvoiceRecords.Add(record);
+                }
+
+                record.DueNoticeSentAt = now;
+                record.UpdatedAt = now;
+            }
+
+            string subject = fresh.Count == 1
+                ? $"New invoice to issue: {StudioLabel(fresh[0])}"
+                : $"{fresh.Count} new invoices to issue";
+            List<string> lines = fresh
+                .Select(i => $"{KindLabel(i.Kind)} for {StudioLabel(i)}: received {TiraneTime(i.ReceivedAt)}, due by {TiraneTime(i.DueBy)} (Tirana time).")
+                .Append(InvoiceAction)
+                .ToList();
+            await SendAsync(InvoiceNewKind, fresh.Count == 1 ? fresh[0].StudioId : Guid.Empty, recipientId: null, subject, lines, now, ct);
+        }
+
+        List<InvoiceItem> urgent = open
+            .Where(i => i.Status == InvoiceItemStatus.Overdue || i.DueBy - now <= InvoiceDeadlines.DueSoonWindow)
+            .ToList();
+        bool daily = false;
+        if (urgent.Count > 0
+            && InvoiceDeadlines.ToTirane(now).Hour >= InvoiceDailyHourTirane
+            && !await AlreadySentAsync(InvoiceDailyKind, InvoiceDeadlines.TiraneDayStartUtc(now), ct))
+        {
+            int overdue = urgent.Count(i => i.Status == InvoiceItemStatus.Overdue);
+            int dueSoon = urgent.Count - overdue;
+            string subject = $"Invoices to issue: {overdue} overdue, {dueSoon} due within 24 hours";
+            List<string> lines =
+            [
+                subject + ".",
+                "Studios: " + string.Join(", ", urgent.Select(StudioLabel).Distinct(StringComparer.Ordinal)) + ".",
+                InvoiceAction,
+            ];
+            await SendAsync(InvoiceDailyKind, Guid.Empty, recipientId: null, subject, lines, now, ct);
+            daily = true;
+        }
+
+        return (fresh.Count, daily);
+    }
+
+    private static string StudioLabel(InvoiceItem item) =>
+        string.IsNullOrWhiteSpace(item.StudioName) ? "a studio" : item.StudioName;
+
+    private static string KindLabel(FiscalInvoiceSourceKind kind) => kind switch
+    {
+        FiscalInvoiceSourceKind.Refund => "Corrective invoice (refund)",
+        FiscalInvoiceSourceKind.ManualActivation => "Cash activation",
+        _ => "Card payment",
+    };
+
+    private static string TiraneTime(DateTime utc) =>
+        InvoiceDeadlines.ToTirane(utc).ToString("d MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     private sealed record FirstCharge(Guid StudioId, DateTime FirstPaidAt);
 

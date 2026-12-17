@@ -2000,6 +2000,87 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("FeedbackReports");
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.FiscalInvoiceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("BuyerAddress")
+                        .HasMaxLength(308)
+                        .HasColumnType("varchar(308)");
+
+                    b.Property<string>("BuyerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("BuyerNipt")
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("BuyerPersonalNumberLast3")
+                        .HasMaxLength(3)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DueNoticeSentAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateOnly?>("IssuedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("NeededChangedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("NeededChangedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Nivf")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<bool?>("NotNeeded")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("NotNeededReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<DateTime?>("RecordedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_fiscal_invoice_records");
+
+                    b.HasIndex("SourceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_fiscal_invoice_records_source_id");
+
+                    b.HasIndex("StudioId")
+                        .HasDatabaseName("ix_fiscal_invoice_records_studio_id");
+
+                    b.ToTable("fiscal_invoice_records", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.GiftCard", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4477,6 +4558,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<decimal>("AmountPaid")
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<string>("BillingInterval")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -4497,6 +4582,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
                     b.Property<DateTime?>("PeriodStart")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("PlanId")
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("PokChargeId")
                         .HasMaxLength(80)

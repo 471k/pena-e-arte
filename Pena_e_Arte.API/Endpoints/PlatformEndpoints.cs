@@ -4,6 +4,7 @@ using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Billing.Queries;
 using Pena_e_Arte.Application.Platform.Commands;
+using Pena_e_Arte.Application.Platform.Invoices;
 using Pena_e_Arte.Application.Platform.Queries;
 using Pena_e_Arte.Application.Platform.Storage;
 using Pena_e_Arte.Application.Support.Commands;
@@ -59,6 +60,12 @@ public static class PlatformEndpoints
         group.MapPost("refunds/{refundId:guid}/mark-paid", MarkRefundPaid);
         // #596 (d): the launch-offer step-up list (read-only), optionally one state, paged.
         group.MapGet("launch-offer/step-ups", GetLaunchOfferStepUps);
+        // RUN17 (D3-D6): fiscal invoices to issue on SelfCare; record or edit the NIVF; mark one (not) needed.
+        group.MapGet("invoices-to-issue", GetInvoicesToIssue);
+        group.MapGet("invoices-to-issue/count", GetInvoicesToIssueCount);
+        group.MapPost("invoices-to-issue/{kind}/{sourceId:guid}/nivf", RecordFiscalInvoice);
+        group.MapPut("invoices-to-issue/{kind}/{sourceId:guid}/nivf", EditFiscalInvoice);
+        group.MapPut("invoices-to-issue/{kind}/{sourceId:guid}/needed", SetFiscalInvoiceNeeded);
         group.MapGet("referral-codes", GetReferralCodes);
         group.MapPatch("referral-codes/{id:guid}/deactivate", DeactivateReferralCode);
         group.MapPost("studios/{studioId:guid}/referral-codes", GenerateReferralCodeForStudio);
@@ -328,6 +335,40 @@ public static class PlatformEndpoints
         CancellationToken ct)
     {
         await mediator.Send(new MarkRefundPaidCommand(refundId, request.Reference ?? string.Empty), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetInvoicesToIssue(
+        ISender mediator, CancellationToken ct, string? status = null, string? month = null)
+    {
+        InvoicesToIssueResponse result = await mediator.Send(new GetInvoicesToIssueQuery(status, month), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetInvoicesToIssueCount(ISender mediator, CancellationToken ct)
+    {
+        InvoicesToIssueCountResponse result = await mediator.Send(new GetInvoicesToIssueCountQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> RecordFiscalInvoice(
+        string kind, Guid sourceId, RecordFiscalInvoiceRequest request, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new RecordFiscalInvoiceCommand(kind, sourceId, request.Nivf ?? string.Empty, request.IssuedOn), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> EditFiscalInvoice(
+        string kind, Guid sourceId, RecordFiscalInvoiceRequest request, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new EditFiscalInvoiceCommand(kind, sourceId, request.Nivf ?? string.Empty, request.IssuedOn), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> SetFiscalInvoiceNeeded(
+        string kind, Guid sourceId, SetFiscalInvoiceNeededRequest request, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new SetFiscalInvoiceNeededCommand(kind, sourceId, request.Needed, request.Reason), ct);
         return Results.NoContent();
     }
 

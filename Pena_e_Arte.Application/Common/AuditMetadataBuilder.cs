@@ -58,6 +58,29 @@ public static class AuditMetadataBuilder
             ["cashBilledSnapshotted"] = c.CashBilledSnapshotted,
         },
         // W1 S4b: amount and currency only; the transfer reference stays out of the audit log.
+        // RUN17 (D4, D6): the item and the NIVF (a public invoice id), never the buyer.
+        Platform.Invoices.RecordFiscalInvoiceCommand c => new Dictionary<string, object?>
+        {
+            ["kind"] = c.Kind,
+            ["sourceId"] = c.SourceId,
+            ["nivf"] = c.Nivf.Trim(),
+            ["issuedOn"] = c.IssuedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        },
+        Platform.Invoices.EditFiscalInvoiceCommand c => new Dictionary<string, object?>
+        {
+            ["kind"] = c.Kind,
+            ["sourceId"] = c.SourceId,
+            ["oldNivf"] = c.OldNivf,
+            ["newNivf"] = c.Nivf.Trim(),
+            ["oldIssuedOn"] = c.OldIssuedOn?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["newIssuedOn"] = c.IssuedOn.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        },
+        Platform.Invoices.SetFiscalInvoiceNeededCommand c => new Dictionary<string, object?>
+        {
+            ["kind"] = c.Kind,
+            ["sourceId"] = c.SourceId,
+            ["needed"] = c.Needed,
+        },
         Platform.Commands.MarkRefundPaidCommand c => new Dictionary<string, object?>
         {
             ["amount"] = c.PaidAmount,
