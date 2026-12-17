@@ -35,7 +35,11 @@ public class BillingDetailsTests
     private readonly IPersonalNumberProtector _protector = Protector();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    public BillingDetailsTests() => _tenant.StudioId.Returns(_studioId);
+    public BillingDetailsTests()
+    {
+        _tenant.StudioId.Returns(_studioId);
+        _tenant.IsSet.Returns(true);
+    }
 
     private UpdateMyBillingDetailsHandler UpdateSut(ListLogger<UpdateMyBillingDetailsHandler>? logger = null) =>
         new(_db, _tenant, _protector, new FixedTimeProvider(Now), (Microsoft.Extensions.Logging.ILogger<UpdateMyBillingDetailsHandler>?)logger

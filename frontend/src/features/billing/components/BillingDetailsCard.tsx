@@ -84,7 +84,7 @@ export function BillingDetailsCard({ beforePayment = false }: BillingDetailsCard
   }
 
   return (
-    <Card data-testid="billing-details-card" data-tour="owner-billing-details">
+    <Card data-testid="billing-details-card">
       <CardContent className="p-5 space-y-3 text-sm">
         <div className="flex items-start justify-between gap-3">
           <p className="font-medium flex items-center gap-2">

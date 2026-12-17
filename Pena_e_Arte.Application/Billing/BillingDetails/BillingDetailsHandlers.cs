@@ -23,6 +23,10 @@ public class GetMyBillingDetailsHandler(IAppDbContext db, ICurrentTenant tenant)
 {
     public async Task<BillingDetailsResponse> Handle(GetMyBillingDetailsQuery query, CancellationToken ct)
     {
+        // OwnerOnly also admits the platform admin, who has no studio of their own: nothing to read.
+        if (!tenant.IsSet)
+            throw new NotFoundException(nameof(Studio), Guid.Empty);
+
         StudioBillingDetails? details = await db.StudioBillingDetails.AsNoTracking()
             .FirstOrDefaultAsync(d => d.StudioId == tenant.StudioId, ct);
         Studio? studio = details is null
@@ -64,6 +68,10 @@ public class UpdateMyBillingDetailsHandler(
 {
     public async Task<BillingDetailsResponse> Handle(UpdateMyBillingDetailsCommand command, CancellationToken ct)
     {
+        // OwnerOnly also admits the platform admin: without a studio there is nothing to save (and no row for Guid.Empty).
+        if (!tenant.IsSet)
+            throw new NotFoundException(nameof(Studio), Guid.Empty);
+
         Guid studioId = tenant.StudioId;
         command.StudioId = studioId;
         DateTime now = clock.GetUtcNow().UtcDateTime;

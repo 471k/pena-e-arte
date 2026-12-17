@@ -50,7 +50,8 @@ describe("BillingDetailsCard", () => {
     server.use(http.get(`${API}/billing/details`, async () => { await delay(50); return HttpResponse.json(EMPTY); }));
     renderCard({ beforePayment: true });
 
-    expect(screen.getByTestId("billing-details-card")).toHaveAttribute("data-tour");
+    expect(screen.getByTestId("billing-details-card")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save details/i })).not.toBeInTheDocument();
     expect(await screen.findByText(/before your first payment, add your business details/i)).toBeInTheDocument();
     expect(screen.getByLabelText("Name on the invoice")).toHaveValue("Ink Test");
     expect(screen.getByLabelText("Address")).toHaveValue("Rruga 3");

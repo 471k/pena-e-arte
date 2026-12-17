@@ -65,16 +65,32 @@ public class BillingDetailsEndpointTests(DatabaseFixture fixture)
     [Theory]
     [InlineData("artist")]
     [InlineData("client")]
-    [InlineData("admin")]
     public async Task OnlyTheOwner_ReadsOrWritesTheirOwnDetails(string role)
     {
         using IHost host = await BuildHost();
         using HttpClient client = host.GetTestServer().CreateClient();
-        string token = BuildToken(role, role == "admin" ? null : Guid.NewGuid());
+        string token = BuildToken(role, Guid.NewGuid());
 
         (await client.SendAsync(Request(HttpMethod.Get, OwnerPath, token))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await client.SendAsync(Request(HttpMethod.Put, OwnerPath, token, BillingDetailsTestData.NiptRequest())))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    // OwnerOnly also admits the platform admin (support). Without a studio of their own there is nothing to read, and a
+    // save must not create a row for no studio.
+    [Fact]
+    public async Task TheAdminWithoutAStudio_GetsNotFound_AndNothingIsWritten()
+    {
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string token = BuildToken("admin", null);
+
+        (await client.SendAsync(Request(HttpMethod.Get, OwnerPath, token))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await client.SendAsync(Request(HttpMethod.Put, OwnerPath, token, BillingDetailsTestData.NiptRequest())))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.NewGuid());
+        (await db.StudioBillingDetails.IgnoreQueryFilters().AnyAsync(d => d.StudioId == Guid.Empty)).Should().BeFalse();
     }
 
     [Theory]
