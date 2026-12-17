@@ -94,7 +94,7 @@ public class RecordFiscalInvoiceHandler(
         DateTime now = clock.GetUtcNow().UtcDateTime;
         if (record is null)
         {
-            record = new FiscalInvoiceRecord { SourceKind = kind, SourceId = command.SourceId, StudioId = source.StudioId };
+            record = new FiscalInvoiceRecord { SourceKind = kind, SourceId = command.SourceId, StudioId = source.StudioId, CreatedAt = now };
             db.FiscalInvoiceRecords.Add(record);
         }
 
@@ -219,7 +219,7 @@ public class SetFiscalInvoiceNeededHandler(
         DateTime now = clock.GetUtcNow().UtcDateTime;
         if (record is null)
         {
-            record = new FiscalInvoiceRecord { SourceKind = kind, SourceId = command.SourceId, StudioId = source.StudioId };
+            record = new FiscalInvoiceRecord { SourceKind = kind, SourceId = command.SourceId, StudioId = source.StudioId, CreatedAt = now };
             db.FiscalInvoiceRecords.Add(record);
         }
 

@@ -154,7 +154,7 @@ public class CheckPlatformAlertsHandler(
             {
                 if (!tracked.TryGetValue(item.SourceId, out FiscalInvoiceRecord? record))
                 {
-                    record = new FiscalInvoiceRecord { SourceKind = item.Kind, SourceId = item.SourceId, StudioId = item.StudioId };
+                    record = new FiscalInvoiceRecord { SourceKind = item.Kind, SourceId = item.SourceId, StudioId = item.StudioId, CreatedAt = now };
                     db.FiscalInvoiceRecords.Add(record);
                 }
 

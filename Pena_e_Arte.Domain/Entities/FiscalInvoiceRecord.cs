@@ -46,6 +46,7 @@ public class FiscalInvoiceRecord
     public string? BuyerNipt { get; set; }
     public string? BuyerPersonalNumberLast3 { get; set; }
 
-    public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
+    /// <summary>Set from the handler's TimeProvider; required so no creation path falls back to the system clock.</summary>
+    public required DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; set; }
 }
