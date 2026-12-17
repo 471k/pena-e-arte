@@ -13,9 +13,10 @@ internal static class PokCheckoutTestData
     public static readonly DateTimeOffset Now = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
     public static DateTime UtcNow => Now.UtcDateTime;
 
-    /// <summary>A studio (currency as given) with a trialing subscription, plus the Solo monthly ALL/EUR plan rows.</summary>
+    /// <summary>A studio (currency as given) with a trialing subscription, plus the Solo monthly ALL/EUR plan rows. RUN17: with
+    /// complete business details for the tax invoice unless <paramref name="withBillingDetails"/> is false.</summary>
     public static (Studio Studio, Subscription Subscription, PokSubscriptionPlan SoloAll, PokSubscriptionPlan SoloEur) Seed(
-        FakeDbContext db, string currency = "ALL", Action<Subscription>? shape = null)
+        FakeDbContext db, string currency = "ALL", Action<Subscription>? shape = null, bool withBillingDetails = true)
     {
         Studio studio = new() { Id = Guid.NewGuid(), Name = "Test studio", Slug = $"s-{Guid.NewGuid():N}", Currency = currency };
         Subscription subscription = new()
@@ -34,6 +35,8 @@ internal static class PokCheckoutTestData
         founding.TotalCycles = 12;
 
         db.Studios.Add(studio);
+        if (withBillingDetails)
+            db.StudioBillingDetails.Add(BillingDetailsTestData.Complete(studio.Id));
         db.Subscriptions.Add(subscription);
         db.PokSubscriptionPlans.AddRange(soloAll, soloEur, founding);
         db.SaveChanges();

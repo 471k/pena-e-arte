@@ -84,6 +84,8 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             ClientReloadRequiredException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CLIENT_RELOAD_REQUIRED"),
             // W9: Billing:Provider = None. Before BusinessRuleViolationException (its base), so the page gets the code.
             PaidPlansUnavailableException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAID_PLANS_UNAVAILABLE"),
+            // RUN17 (D1): the page shows the business-details form on this code.
+            BillingDetailsRequiredException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "BILLING_DETAILS_REQUIRED"),
             BusinessRuleViolationException => (StatusCodes.Status422UnprocessableEntity, ex.Message, null),
             PaymentProviderNotConnectedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAYMENT_PROVIDER_NOT_CONNECTED"),
             ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, ex.Message, null),

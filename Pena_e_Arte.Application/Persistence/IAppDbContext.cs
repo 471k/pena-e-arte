@@ -120,6 +120,9 @@ public interface IAppDbContext
     // Public reference data — no tenant filter (a central-bank rate belongs to no studio)
     DbSet<ExchangeRate> ExchangeRates { get; }
 
+    // RUN17: the studio's business details for the tax invoice (tenant-filtered; the personal number is encrypted)
+    DbSet<StudioBillingDetails> StudioBillingDetails { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -69,6 +69,8 @@ let checkoutBody: unknown = null;
 const quoteParams: string[] = [];
 
 const server = setupServer(
+  // RUN17: complete business details for the tax invoice, so a paid plan can be paid.
+  http.get("http://localhost/api/v1/billing/details", () => HttpResponse.json({ isComplete: true, billingName: "Ink Test", addressLine: "Rruga Test 1", city: "Tirana", countryCode: "AL", idKind: "Nipt", nipt: "X00000000T", personalNumberLast3: null, updatedAt: null, prefill: null })),
   http.get(`${API}/billing/subscription`, () => HttpResponse.json(subscription)),
   http.get(`${API}/billing/plans`, () => HttpResponse.json([FREE, SOLO, STUDIO_PLAN])),
   http.get(`${API}/studios/me`, () => HttpResponse.json(STUDIO)),

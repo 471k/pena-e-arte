@@ -173,6 +173,8 @@ Object.defineProperty(window, "location", {
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
 const server = setupServer(
+  // RUN17: complete business details for the tax invoice, so a paid plan can be paid.
+  http.get("http://localhost/api/v1/billing/details", () => HttpResponse.json({ isComplete: true, billingName: "Ink Test", addressLine: "Rruga Test 1", city: "Tirana", countryCode: "AL", idKind: "Nipt", nipt: "X00000000T", personalNumberLast3: null, updatedAt: null, prefill: null })),
   http.get("http://localhost/api/v1/billing/subscription", () =>
     HttpResponse.json(SUB_ACTIVE_CASH),
   ),

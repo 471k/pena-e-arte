@@ -1194,6 +1194,8 @@ public class PokSubscriptionsIntegrationTests(DatabaseFixture fixture)
             PokMerchantId = pokSubscriptionId is null ? null : _merchant,
             PokSubscriptionPlanId = pokSubscriptionId is null ? null : plan.Id,
         });
+        // RUN17: a studio that may pay has its business details for the tax invoice.
+        ctx.StudioBillingDetails.Add(BillingDetailsTestData.Complete(studio.Id));
         await ctx.SaveChangesAsync();
         return (studio.Id, plan);
     }

@@ -442,8 +442,8 @@ public class CashPaymentIntegrationTests
     private async Task<SubscriptionResponse> RunActivateHandler(Guid studioId, Guid planId)
     {
         await using AppDbContext db = _fixture.CreateDbContext(Guid.Empty);
-        ActivateSubscriptionManuallyHandler handler = new(db, TimeProvider.System, NullLogger<ActivateSubscriptionManuallyHandler>.Instance);
+        ActivateSubscriptionManuallyHandler handler = new(db, BillingDetailsTestData.Protector(), TimeProvider.System, NullLogger<ActivateSubscriptionManuallyHandler>.Instance);
         return await handler.Handle(
-            new ActivateSubscriptionManuallyCommand(studioId, planId, "Cash payment received"), default);
+            new ActivateSubscriptionManuallyCommand(studioId, planId, "Cash payment received", BillingDetailsTestData.NiptRequest()), default);
     }
 }

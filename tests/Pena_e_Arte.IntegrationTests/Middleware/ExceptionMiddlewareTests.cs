@@ -61,6 +61,15 @@ public class ExceptionMiddlewareTests
         body.Should().Contain("Error 2");
     }
 
+    // RUN17 (D1): the subscribe page shows the business-details form on this code.
+    [Fact]
+    public async Task InvokeAsync_BillingDetailsRequired_Returns422WithItsCode()
+    {
+        (int code, string body) = await InvokeWithException(new BillingDetailsRequiredException());
+        code.Should().Be(StatusCodes.Status422UnprocessableEntity);
+        body.Should().Contain("\"code\":\"BILLING_DETAILS_REQUIRED\"");
+    }
+
     [Fact]
     public async Task InvokeAsync_NotFoundException_Returns404()
     {

@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
-import { useActivateSubscriptionManuallyMutation } from "@/features/platform/platformApi";
-import type { PlanResponse } from "@/features/billing/billing.types";
+import { useActivateSubscriptionManuallyMutation, useGetStudioBillingDetailsQuery } from "@/features/platform/platformApi";
+import type { BillingDetailsResponse, PlanResponse } from "@/features/billing/billing.types";
+import { buyerIdLine, draftFrom, draftProblems, draftToRequest, type BillingDetailsDraft } from "@/features/billing/billingDetails";
+import { BillingDetailsFields } from "@/features/billing/components/BillingDetailsFields";
+import { useEditBuffer } from "@/shared/hooks/useEditBuffer";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { CASH_ACTIVATABLE, type SubscriptionKnowledge } from "./subscriptionKnowledge";
 import { ConsequenceReview, ReviewAlert } from "./ConsequenceReview";
@@ -70,6 +73,14 @@ export function CashActivationForm({
   const [note, setNote]       = useState("");
   const [failure, setFailure] = useState<{ message: string; attempt: number } | null>(null);
   const [activate, { isLoading }] = useActivateSubscriptionManuallyMutation();
+  // RUN17 (D1): a paid plan needs the business details for the tax invoice: the saved ones confirmed, or entered here.
+  const { currentData: billingDetails, isLoading: detailsLoading, isError: detailsError, refetch: refetchDetails } =
+    useGetStudioBillingDetailsQuery(studioId);
+  const [changingDetails, setChangingDetails] = useState(false);
+  const [triedToConfirm, setTriedToConfirm]   = useState(false);
+  const detailsFormOpen = billingDetails !== undefined && (changingDetails || !billingDetails.isComplete);
+  const toDraft = useCallback((d: BillingDetailsResponse): BillingDetailsDraft => draftFrom(d), []);
+  const [detailsDraft, setDetailsDraft] = useEditBuffer(billingDetails, detailsFormOpen ? studioId : undefined, toDraft);
 
   const settled             = failure !== null && !checking;
   const rechecking          = failure !== null && (checking || knowledge.kind === "loading");
@@ -79,8 +90,11 @@ export function CashActivationForm({
 
   async function submit() {
     if (!planId) return;
+    setTriedToConfirm(true);
+    if (needsDetails && !detailsReady) return;
     try {
-      const result = await activate({ studioId, planId, note: note || undefined }).unwrap();
+      const billingDetailsToSend = needsDetails && detailsFormOpen && detailsDraft ? draftToRequest(detailsDraft) : undefined;
+      const result = await activate({ studioId, planId, note: note || undefined, billingDetails: billingDetailsToSend }).unwrap();
       onActivated({
         studioId,
         studioName,
@@ -104,6 +118,13 @@ export function CashActivationForm({
   const monthlyPrice = plan?.prices.find((p) => p.interval === "Monthly" && p.isActive)?.price ?? 0;
   const paidThrough  = new Date();
   paidThrough.setUTCMonth(paidThrough.getUTCMonth() + 1);
+
+  // A free plan needs no invoice. A paid one needs the saved details, or complete ones typed here.
+  const needsDetails     = plan !== undefined && monthlyPrice > 0;
+  const savedLast3       = billingDetails?.idKind === "PersonalNumber" ? billingDetails.personalNumberLast3 : null;
+  const detailsProblems  = detailsFormOpen && detailsDraft ? draftProblems(detailsDraft, savedLast3 !== null) : {};
+  const detailsReady     = billingDetails !== undefined
+    && (detailsFormOpen ? detailsDraft !== null && Object.keys(detailsProblems).length === 0 : billingDetails.isComplete);
 
   const happens = !plan
     ? ["Choose a plan to see what activating will do."]
@@ -139,7 +160,7 @@ export function CashActivationForm({
       alert={alert}
       confirmLabel={failure ? "Try again" : "Activate subscription"}
       busy={isLoading}
-      confirmDisabled={!planId || rechecking || recheckFailed || noLongerActivatable}
+      confirmDisabled={!planId || rechecking || recheckFailed || noLongerActivatable || (needsDetails && billingDetails === undefined)}
       onConfirm={() => void submit()}
       onBack={onClose}
     >
@@ -160,6 +181,45 @@ export function CashActivationForm({
         <Input id={`note-${idSuffix}`} value={note} onChange={(e) => setNote(e.target.value)}
           placeholder={notePlaceholder} className="h-8 text-xs" />
       </div>
+      {needsDetails && (
+        <section className="space-y-2 rounded-md border border-input p-3" aria-labelledby={`invoice-${idSuffix}`}>
+          <p id={`invoice-${idSuffix}`} className="text-xs font-medium">Invoice details</p>
+          {detailsLoading && <p className="text-xs text-muted-foreground">Loading the studio's invoice details…</p>}
+          {detailsError && (
+            <p role="alert" className="text-xs text-destructive-text">
+              The invoice details couldn't be loaded.{" "}
+              <button type="button" className="underline" onClick={() => void refetchDetails()}>Try again</button>
+            </p>
+          )}
+          {billingDetails && !detailsFormOpen && (
+            <div className="space-y-0.5 text-xs text-muted-foreground" data-testid="activation-billing-summary">
+              <p className="text-foreground">{billingDetails.billingName}</p>
+              <p>{billingDetails.addressLine}, {billingDetails.city}, {billingDetails.countryCode}</p>
+              <p>{buyerIdLine(billingDetails)}</p>
+              <button type="button" className="underline" onClick={() => setChangingDetails(true)}>Change details</button>
+            </div>
+          )}
+          {billingDetails && detailsFormOpen && detailsDraft && (
+            <>
+              <p className="text-xs text-muted-foreground">
+                {billingDetails.isComplete
+                  ? "These replace the studio's saved details."
+                  : "Needed for the tax invoice: the studio's NIPT, or the owner's personal number if it has none."}
+              </p>
+              <BillingDetailsFields
+                idPrefix={`activation-billing-${idSuffix}`}
+                draft={detailsDraft}
+                onChange={(patch) => setDetailsDraft((d) => (d ? { ...d, ...patch } : d))}
+                problems={detailsProblems}
+                showProblems={triedToConfirm}
+                savedLast3={savedLast3}
+                disabled={isLoading}
+                compact
+              />
+            </>
+          )}
+        </section>
+      )}
     </ConsequenceReview>
   );
 }

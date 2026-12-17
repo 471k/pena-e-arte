@@ -11,7 +11,9 @@ import {
   useGetSubscriptionQuery,
   useCreatePokCheckoutMutation,
   useCreateSubscriptionMutation,
+  useGetBillingDetailsQuery,
 } from "../billingApi";
+import { BillingDetailsCard } from "./BillingDetailsCard";
 import { priceFor, purchasablePriceFor, type OwnerPlanResponse, type OwnerPlanPriceResponse } from "../billing.types";
 import { yearlySavingLabel, yearlySavingPercentFloor } from "../utils/yearlySavingLabel";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
@@ -145,6 +147,8 @@ export function SubscribePage() {
   const { data: sub } = useGetSubscriptionQuery(undefined, { refetchOnMountOrArgChange: true });
   const [createPokCheckout,  { isLoading: pokCheckingOut }] = useCreatePokCheckoutMutation();
   const [activateFree,       { isLoading: activating }]  = useCreateSubscriptionMutation();
+  // RUN17 (D1): a paid plan needs the business details for the tax invoice before POK's page opens.
+  const { currentData: billingDetails } = useGetBillingDetailsQuery();
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [submitError,    setSubmitError]    = useState<string | null>(null);
@@ -220,6 +224,8 @@ export function SubscribePage() {
   const selectedPlan       = plans.find((p) => p.id === selectedPlanId) ?? null;
   const selectedPrice      = selectedPlan ? cardPrice(selectedPlan, billingCycle) : undefined;
   const isFreePlanSelected = selectedPrice?.price === 0;
+  const paidPlanSelected   = selectedPlan !== null && selectedPrice !== undefined && !isFreePlanSelected && !paidUnavailable;
+  const needsBillingDetails = paidPlanSelected && billingDetails?.isComplete !== true;
 
   // A studio already on an active Free plan is "cash-billed" in the existing model
   // (Active, no card plan), but its copy needs to read "upgrade", not
@@ -409,6 +415,9 @@ export function SubscribePage() {
           </div>
         )}
 
+        {/* RUN17 (D1): who the tax invoice names, confirmed before paying; the form opens the first time. */}
+        {paidPlanSelected && !blocked && <BillingDetailsCard beforePayment />}
+
         {submitError && (
           <p className="text-sm text-destructive-text">{submitError}</p>
         )}
@@ -416,7 +425,7 @@ export function SubscribePage() {
         {!blocked && (
           <Button
             className="w-full gap-1.5"
-            disabled={!selectedPlanId || busy || loadingPlans}
+            disabled={!selectedPlanId || busy || loadingPlans || needsBillingDetails}
             onClick={onSubscribe}
           >
             {busy ? (

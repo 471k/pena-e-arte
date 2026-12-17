@@ -1,4 +1,5 @@
 using MediatR;
+using Pena_e_Arte.Application.Billing.BillingDetails;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Billing.Queries;
@@ -47,6 +48,8 @@ public static class PlatformEndpoints
         group.MapPost("subscriptions/{studioId:guid}/pok-sync", ResyncPokSubscription).RequireRateLimiting("billing");
         group.MapPatch("subscriptions/{studioId:guid}/trial", ExtendTrial);
         group.MapPost("studios/{studioId:guid}/subscription/activate", ActivateSubscriptionManually);
+        // RUN17: the studio's business details for the tax invoice, for the activation form (last 3 of a personal number).
+        group.MapGet("studios/{studioId:guid}/billing-details", GetStudioBillingDetails);
         group.MapPost("studios/{studioId:guid}/subscription/dunning-exclusion", SetDunningExclusion);
         group.MapPatch("subscriptions/{studioId:guid}/cancel", CancelSubscription);
         group.MapGet("studios/{studioId:guid}/subscription/cancel-quote", GetCancellationQuote);
@@ -259,7 +262,13 @@ public static class PlatformEndpoints
         CancellationToken ct)
     {
         SubscriptionResponse result = await mediator.Send(
-            new ActivateSubscriptionManuallyCommand(studioId, request.PlanId, request.Note), ct);
+            new ActivateSubscriptionManuallyCommand(studioId, request.PlanId, request.Note, request.BillingDetails), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetStudioBillingDetails(Guid studioId, ISender mediator, CancellationToken ct)
+    {
+        BillingDetailsResponse result = await mediator.Send(new GetStudioBillingDetailsQuery(studioId), ct);
         return Results.Ok(result);
     }
 

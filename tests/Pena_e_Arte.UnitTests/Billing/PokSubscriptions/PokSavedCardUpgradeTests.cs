@@ -647,6 +647,7 @@ public class PokSavedCardUpgradeTests
             GracePeriodEnd = UtcNow.AddDays(17),
         };
         _bed.Db.Studios.Add(other);
+        _bed.Db.StudioBillingDetails.Add(BillingDetailsTestData.Complete(other.Id)); // RUN17: a paying studio has them
         _bed.Db.Subscriptions.Add(subscription);
         _bed.Db.SubscriptionInvoicePayments.Add(new SubscriptionInvoicePayment
         {
