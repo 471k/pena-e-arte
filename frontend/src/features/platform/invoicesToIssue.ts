@@ -29,6 +29,22 @@ const MANUAL_LABELS: Record<ManualPaymentMethod, string> = {
   BankTransfer: "Bank-transfer activation",
 };
 
+const INVOICES_TO_ISSUE = "/platform/invoices";
+
+/** The receipt's next step for a paid activation (RUN18 add-on, D2). */
+export function activationNextStep(method: ManualPaymentMethod | null | undefined) {
+  if (method === "Cash") {
+    return {
+      text: "Cash invoice: issue it on SelfCare now, at the moment of payment, and hand it to the studio.",
+      to: INVOICES_TO_ISSUE, linkLabel: "Open Invoices to issue",
+    };
+  }
+  if (method === "BankTransfer") {
+    return { text: "Bank transfer: issue the e-invoice on SelfCare within 72 hours of receipt.", to: INVOICES_TO_ISSUE, linkLabel: "Open Invoices to issue" };
+  }
+  return null;
+}
+
 /** Cash between businesses is limited to ALL 100,000 per payment (RUN18 add-on, D3): above it, a warning, not a block. */
 export const CASH_CAP_LEK = 100_000;
 

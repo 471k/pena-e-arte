@@ -11,7 +11,7 @@ import { formatCurrency, toWholeLek } from "@/shared/utils/formatCurrency";
 import { useGetEurAllRateQuery } from "@/features/public/publicApi";
 import { isUsableRate } from "@/shared/hooks/useEurAllRate";
 import type { ManualPaymentMethod } from "../platform.types";
-import { CASH_CAP_LEK, exceedsCashCap, formatLek } from "../invoicesToIssue";
+import { activationNextStep, CASH_CAP_LEK, exceedsCashCap, formatLek } from "../invoicesToIssue";
 import { CASH_ACTIVATABLE, type SubscriptionKnowledge } from "./subscriptionKnowledge";
 import { ConsequenceReview, ReviewAlert } from "./ConsequenceReview";
 import { ActionReceiptNotice } from "./ActionReceipt";
@@ -29,22 +29,6 @@ export interface ActivationReceipt {
   at:         string;
   /** RUN18 add-on: how the studio paid (null for a free plan). Cash: the invoice is due now. */
   paymentMethod?: ManualPaymentMethod | null;
-}
-
-const INVOICES_TO_ISSUE = "/platform/invoices";
-
-/** The receipt's next step for a paid activation (RUN18 add-on, D2). */
-export function activationNextStep(method: ManualPaymentMethod | null | undefined) {
-  if (method === "Cash") {
-    return {
-      text: "Cash invoice: issue it on SelfCare now, at the moment of payment, and hand it to the studio.",
-      to: INVOICES_TO_ISSUE, linkLabel: "Open Invoices to issue",
-    };
-  }
-  if (method === "BankTransfer") {
-    return { text: "Bank transfer: issue the e-invoice on SelfCare within 72 hours of receipt.", to: INVOICES_TO_ISSUE, linkLabel: "Open Invoices to issue" };
-  }
-  return null;
 }
 
 const PAYMENT_METHODS: { value: ManualPaymentMethod; label: string; hint: string }[] = [
