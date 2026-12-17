@@ -138,6 +138,8 @@ public class AppDbContext(
 
     // --- RUN17: business details for the tax invoice (tenant-filtered; see StudioBillingDetails) ---
     public DbSet<StudioBillingDetails> StudioBillingDetails => Set<StudioBillingDetails>();
+    // --- RUN17: fiscal invoices to issue (platform scope, AdminOnly; no tenant filter, like the payments it records) ---
+    public DbSet<FiscalInvoiceRecord> FiscalInvoiceRecords => Set<FiscalInvoiceRecord>();
 
     // --- ASP.NET Core Data Protection key ring (no tenant filter — shared by every API replica;
     //     see DataProtectionExtensions) ---

@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, Building2, CreditCard, HeartPulse, HelpCircle, LayoutDashboard, MessageSquare, Receipt, ScrollText, Share2, ShieldAlert, Landmark, TrendingUp } from "lucide-react";
+import { Activity, BarChart3, Building2, CreditCard, FileText, HeartPulse, HelpCircle, LayoutDashboard, MessageSquare, Receipt, ScrollText, Share2, ShieldAlert, Landmark, TrendingUp } from "lucide-react";
 import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
 import { UserMenu } from "@/shared/components/UserMenu";
 import { HeaderActions } from "@/shared/components/HeaderActions";
@@ -17,6 +17,7 @@ import { useAppDispatch } from "@/app/hooks";
 import { signOut } from "@/features/auth/signOut";
 import { useGetFeedbackReportsQuery } from "@/features/feedback";
 import { useGetPlatformConductReportsQuery } from "@/features/conduct-reports";
+import { useGetInvoicesToIssueCountQuery } from "@/features/platform/platformApi";
 import { useAdminNotificationHub } from "@/shared/hooks/useAdminNotificationHub";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
 
@@ -51,6 +52,7 @@ const NAV_SECTIONS: NavSection[] = [
           { label: "Plans",         href: "/platform/plans",         icon: <CreditCard className={ICON} />, tourId: "admin-plans-nav" },
           { label: "Subscriptions", href: "/platform/subscriptions", icon: <Receipt className={ICON} />,    tourId: "admin-subscriptions-nav" },
           { label: "Offer step-ups", href: "/platform/launch-offer-step-ups", icon: <TrendingUp className={ICON} /> },
+          { label: "Invoices to issue", href: "/platform/invoices", icon: <FileText className={ICON} />, tourId: "admin-invoices-nav" },
         ],
       },
     ],
@@ -75,9 +77,12 @@ export function AdminLayout() {
   const openCount = openFeedback?.length ?? 0;
   const { data: openConductReports } = useGetPlatformConductReportsQuery({ status: "Open" });
   const openConductReportCount = openConductReports?.length ?? 0;
+  const { data: invoicesToIssue } = useGetInvoicesToIssueCountQuery();
   const navSections: NavSection[] = withNavBadges(NAV_SECTIONS, {
     "Feedback": openCount,
     "Conduct Reports": openConductReportCount,
+    // RUN17 (D3): fiscal invoices due or overdue.
+    "Invoices to issue": invoicesToIssue?.open ?? 0,
   });
 
   function handleLogout() {

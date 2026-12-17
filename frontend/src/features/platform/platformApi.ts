@@ -34,6 +34,11 @@ import type {
   PokResyncResponse,
   LaunchOfferStepUpsResponse,
   LaunchOfferStepUpsQueryParams,
+  InvoicesToIssueResponse,
+  InvoicesToIssueCount,
+  InvoicesToIssueParams,
+  RecordFiscalInvoiceArgs,
+  SetFiscalInvoiceNeededArgs,
   PlatformHealthResponse,
 } from "./platform.types";
 import type { BillingDetailsResponse, SubscriptionResponse, UpdateBillingDetailsRequest } from "@/features/billing/billing.types";
@@ -41,7 +46,7 @@ import type { BillingDetailsResponse, SubscriptionResponse, UpdateBillingDetails
 export const platformApi = createApi({
   reducerPath: "platformApi",
   baseQuery,
-  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "Refunds", "PlatformStudioOptions", "AdminStudioList", "LaunchOfferStepUps", "PlatformHealth", "StudioBillingDetails"],
+  tagTypes: ["PlatformStats", "PlatformSubscription", "PlatformReferral", "IndustryReport", "MrrHistory", "AdminStudioSummary", "PlanUsageReport", "AuditLog", "LiveTraffic", "TrafficHistory", "TrafficBreakdown", "ImpersonationSession", "CancellationQuote", "FailedRefunds", "Refunds", "PlatformStudioOptions", "AdminStudioList", "LaunchOfferStepUps", "PlatformHealth", "StudioBillingDetails", "InvoicesToIssue"],
   endpoints: (builder) => ({
     getPlatformStats: builder.query<PlatformStatsResponse, void>({
       query: () => "platform/stats",
@@ -215,6 +220,33 @@ export const platformApi = createApi({
       query: (params) => ({ url: "platform/launch-offer/step-ups", params }),
       providesTags: ["LaunchOfferStepUps"],
     }),
+    // RUN17 (D3-D6): fiscal invoices to issue on SelfCare, the menu badge, and the admin's NIVF records.
+    getInvoicesToIssue: builder.query<InvoicesToIssueResponse, InvoicesToIssueParams>({
+      query: (params) => ({ url: "platform/invoices-to-issue", params }),
+      providesTags: ["InvoicesToIssue"],
+    }),
+    getInvoicesToIssueCount: builder.query<InvoicesToIssueCount, void>({
+      query: () => "platform/invoices-to-issue/count",
+      providesTags: ["InvoicesToIssue"],
+    }),
+    recordFiscalInvoice: builder.mutation<void, RecordFiscalInvoiceArgs>({
+      query: ({ kind, sourceId, nivf, issuedOn }) => ({
+        url: `platform/invoices-to-issue/${kind}/${sourceId}/nivf`, method: "POST", body: { nivf, issuedOn },
+      }),
+      invalidatesTags: ["InvoicesToIssue"],
+    }),
+    editFiscalInvoice: builder.mutation<void, RecordFiscalInvoiceArgs>({
+      query: ({ kind, sourceId, nivf, issuedOn }) => ({
+        url: `platform/invoices-to-issue/${kind}/${sourceId}/nivf`, method: "PUT", body: { nivf, issuedOn },
+      }),
+      invalidatesTags: ["InvoicesToIssue"],
+    }),
+    setFiscalInvoiceNeeded: builder.mutation<void, SetFiscalInvoiceNeededArgs>({
+      query: ({ kind, sourceId, needed, reason }) => ({
+        url: `platform/invoices-to-issue/${kind}/${sourceId}/needed`, method: "PUT", body: { needed, reason: reason ?? null },
+      }),
+      invalidatesTags: ["InvoicesToIssue"],
+    }),
     // W1 S4b: record that an owed refund was paid by bank transfer (audited). The reference is the transfer's own.
     markRefundPaid: builder.mutation<void, { refundId: string; reference: string }>({
       query: ({ refundId, reference }) => ({ url: `platform/refunds/${refundId}/mark-paid`, method: "POST", body: { reference } }),
@@ -316,6 +348,11 @@ export const {
   useGetFailedRefundsQuery,
   useGetRefundsQuery,
   useGetLaunchOfferStepUpsQuery,
+  useGetInvoicesToIssueQuery,
+  useGetInvoicesToIssueCountQuery,
+  useRecordFiscalInvoiceMutation,
+  useEditFiscalInvoiceMutation,
+  useSetFiscalInvoiceNeededMutation,
   useMarkRefundPaidMutation,
   useSetDunningExclusionMutation,
   useResyncPokSubscriptionMutation,

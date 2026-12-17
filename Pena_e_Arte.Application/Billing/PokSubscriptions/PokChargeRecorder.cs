@@ -65,6 +65,9 @@ public static class PokChargeRecorder
             PaidAt = stored.EventCreatedAt,
             PeriodStart = body.CurrentPeriodStart,
             MonthlyReferencePrice = await MonthlyReferencePriceAsync(db, plan, ct),
+            // RUN17: what the fiscal invoice names (plan and period).
+            PlanId = plan?.PlanId,
+            BillingInterval = plan?.BillingInterval,
         };
         db.SubscriptionInvoicePayments.Add(payment);
 

@@ -580,3 +580,90 @@ export interface PlatformHealthResponse {
   recentJobFailures: HealthJobFailure[];
   recurringJobs:     HealthRecurringJob[];
 }
+
+// ── RUN17 (D3-D6): fiscal invoices to issue on SelfCare ────────────────────────
+
+export type InvoiceItemKind = "Charge" | "Refund" | "ManualActivation";
+export type InvoiceItemStatus = "Due" | "Overdue" | "Issued" | "NotNeeded";
+/** "Open" = due and overdue. */
+export type InvoiceStatusFilter = InvoiceItemStatus | "Open";
+
+/** The buyer the invoice names: for an issued item as recorded with its NIVF, otherwise the studio's current details.
+ * `personalNumber` is the full number, only on a due or overdue item (this admin list only). */
+export interface InvoiceBuyer {
+  isComplete:               boolean;
+  fromIssuedRecord:         boolean;
+  name:                     string | null;
+  address:                  string | null;
+  idKind:                   "Nipt" | "PersonalNumber" | "None";
+  nipt:                     string | null;
+  personalNumber:           string | null;
+  personalNumberLast3:      string | null;
+  personalNumberUnreadable: boolean;
+}
+
+export interface InvoiceToIssue {
+  kind:             InvoiceItemKind;
+  sourceId:         string;
+  studioId:         string;
+  studioName:       string;
+  isTestStudio:     boolean;
+  receivedAt:       string;
+  dueBy:            string;
+  status:           InvoiceItemStatus;
+  buyer:            InvoiceBuyer;
+  planName:         string | null;
+  interval:         string | null;
+  periodStart:      string | null;
+  periodEnd:        string | null;
+  amount:           number;
+  currency:         string;
+  /** The amount in lek; for a euro item converted at `rate` (Bank of Albania, `rateDate`). Null when no rate is stored. */
+  amountLek:        number | null;
+  rate:             number | null;
+  rateDate:         string | null;
+  correctsSourceId: string | null;
+  correctsNivf:     string | null;
+  nivf:             string | null;
+  issuedOn:         string | null;
+  recordedAt:       string | null;
+  notNeededReason:  string | null;
+}
+
+export interface InvoiceCounts {
+  due:       number;
+  overdue:   number;
+  issued:    number;
+  notNeeded: number;
+}
+
+export interface InvoicesToIssueResponse {
+  items:  InvoiceToIssue[];
+  counts: InvoiceCounts;
+}
+
+export interface InvoicesToIssueCount {
+  open:    number;
+  overdue: number;
+}
+
+export interface InvoicesToIssueParams {
+  status?: InvoiceStatusFilter;
+  /** "yyyy-MM", a Tirana month of receipt. */
+  month?:  string;
+}
+
+export interface RecordFiscalInvoiceArgs {
+  kind:     InvoiceItemKind;
+  sourceId: string;
+  nivf:     string;
+  /** "yyyy-MM-dd", the issue date on SelfCare. */
+  issuedOn: string;
+}
+
+export interface SetFiscalInvoiceNeededArgs {
+  kind:     InvoiceItemKind;
+  sourceId: string;
+  needed:   boolean;
+  reason?:  string;
+}

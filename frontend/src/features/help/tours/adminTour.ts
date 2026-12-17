@@ -27,6 +27,11 @@ export const adminTourSteps: TourStep[] = [
     body: "Review every studio's subscription status and take action — extend a trial, activate, or cancel.",
   },
   {
+    targetSelector: '[data-tour="admin-invoices-nav"]',
+    title: "Invoices to issue",
+    body: "Every payment, refund and cash activation that needs a fiscal invoice. Issue it on SelfCare within 72 hours, then record its NIVF here.",
+  },
+  {
     targetSelector: '[data-tour="admin-audit-log-nav"]',
     title: "Audit log",
     body: "Every suspend, cancel, plan-edit, and other trust-sensitive action taken across the platform, in one searchable log.",
