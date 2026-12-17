@@ -14,6 +14,7 @@ using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Infrastructure.Persistence.Seed;
+using Pena_e_Arte.Infrastructure.Services.DataProtection;
 using Pena_e_Arte.Infrastructure.Services.Pok;
 using Serilog;
 
@@ -64,6 +65,12 @@ try
 
     // Refuses to start with per-pod Data Protection keys (see DataProtectionExtensions).
     DataProtectionExtensions.EnsureSharedKeyRepository(app.Services);
+    // RUN18 (PN-KEYRING): Production and Staging refuse to start without the key ring's encryption key (fail closed).
+    KeyRingEncryptionMode keyRingMode = KeyRingRotation.EnsureMode(app.Services);
+    if (keyRingMode == KeyRingEncryptionMode.AllowedUnencrypted)
+        Log.Warning("Data Protection key ring: not encrypted (DataProtection:AllowUnencryptedKeyRing, staged rollout)");
+    else
+        Log.Information("Data Protection key ring: {KeyRingMode}", keyRingMode);
 
     // Refuses to start a misconfigured billing switch (W1 S2): Pok mode needs the merchant and https POK URLs.
     BillingProviderStartupCheck.Ensure(app.Services);
@@ -105,6 +112,15 @@ try
         AppDbContext migDb = migrationScope.ServiceProvider.GetRequiredService<AppDbContext>();
         await migDb.Database.MigrateAsync();
     }
+
+    // RUN18 (D4): an encrypted key is the default before anything is protected; personal numbers leave plain keys.
+    // Counts only, never key ids or material.
+    KeyRingStatus? keyRing = await KeyRingRotation.EnsureEncryptedDefaultAsync(app.Services);
+    if (keyRing is not null)
+        Log.Information(
+            "Data Protection key ring: {Keys} keys, {EncryptedKeys} encrypted, {UnencryptedKeys} unencrypted; new encrypted default {CreatedEncryptedDefaultKey}; personal numbers re-protected {PersonalNumbersReprotected}, unreadable {PersonalNumbersUnreadable}; unencrypted keys deleted {UnencryptedKeysDeleted}",
+            keyRing.Keys, keyRing.EncryptedKeys, keyRing.UnencryptedKeys, keyRing.CreatedEncryptedDefaultKey,
+            keyRing.PersonalNumbersReprotected, keyRing.PersonalNumbersUnreadable, keyRing.UnencryptedKeysDeleted);
 
     await SeedRolesAsync(app);
 
