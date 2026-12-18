@@ -1,4 +1,4 @@
-import type { FormEvent, ReactElement } from "react";
+import { useState, type FormEvent, type ReactElement } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import { PublicContentLayout } from "./PublicContentLayout";
@@ -15,8 +15,11 @@ import {
   HOME_NEARBY_MAX,
   HOME_LATEST_MIN,
   FEED_RADIUS_KM,
-  discoverSearchPath,
 } from "../homePage";
+import { SearchField } from "../search/SearchField";
+import { searchPath } from "../search/searchPath";
+import { joinSearchText, parseSearchQuery, type SearchParts } from "../search/parseSearchQuery";
+import type { ChipKind } from "../search/searchCopy";
 import {
   HOME_HEADLINE,
   HOME_SUBLINE,
@@ -24,10 +27,6 @@ import {
   HOME_STUDIOS_SENTENCE,
   HOME_STUDIOS_ACTION,
   HOME_SEARCH_LABEL,
-  HOME_SEARCH_WHAT_LABEL,
-  HOME_SEARCH_WHAT_PLACEHOLDER,
-  HOME_SEARCH_WHERE_LABEL,
-  HOME_SEARCH_WHERE_PLACEHOLDER,
   HOME_SEARCH_SUBMIT,
   HOME_STYLES_HEADING,
   HOME_STYLES_ALL,
@@ -76,7 +75,7 @@ const CARTRIDGE_SIZES: string = "(min-width: 900px) clamp(620px, 65vw, 936px), 4
 
 const HOW_IMAGES: readonly string[] = ["stencil", "line", "shade"];
 
-const FIELD_LABEL: string = "text-[15px] text-muted-foreground";
+const FIELD_LABEL: string = "relative z-[2] block text-[15px] text-muted-foreground";
 const FIELD_INPUT: string =
   "block h-[60px] w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(1.25rem,2vw,1.625rem)] font-medium " +
   "tracking-[-0.02em] text-foreground placeholder:text-muted-foreground " +
@@ -97,10 +96,17 @@ export function HomePage(): ReactElement {
   const photos = latest.data ?? [];
   const showLatest: boolean = !latest.isError && photos.length >= HOME_LATEST_MIN;
 
+  // P2: one field, read by the parser as the visitor types; the search goes to Discover as style, where and q.
+  const [searchText, setSearchText] = useState<string>("");
+  const parsed: SearchParts = parseSearchQuery(searchText);
+
   function handleSearch(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    const form: FormData = new FormData(event.currentTarget);
-    navigate(discoverSearchPath(String(form.get("q") ?? ""), String(form.get("where") ?? "")));
+    navigate(searchPath(parsed));
+  }
+
+  function removePart(kind: ChipKind): void {
+    setSearchText(joinSearchText({ ...parsed, [kind]: kind === "rest" ? "" : null }));
   }
 
   return (
@@ -128,37 +134,38 @@ export function HomePage(): ReactElement {
             {HOME_SUBLINE}
           </p>
 
-          {/* S1: the search hands over to Discover through the URL (D11). No geolocation on this page. P1 keeps the
-              two fields; P2 replaces them with one. */}
+          {/* S1: the search hands over to Discover through the URL (D11). No geolocation on this page. P2: one field
+              (a combobox with suggestions), the chips under its line read back what it understood. */}
           <form role="search" aria-label={HOME_SEARCH_LABEL} onSubmit={handleSearch} className="mt-[clamp(2rem,4vw,3.5rem)] max-w-[690px]">
-            <div className="ink-fields">
-              <div className={`${ABOVE_ART} grid gap-x-6 sm:grid-cols-2`}>
-                <div className="min-w-0">
-                  <label htmlFor="home-search-what" className={FIELD_LABEL}>{HOME_SEARCH_WHAT_LABEL}</label>
-                  <input id="home-search-what" name="q" type="search" autoComplete="off" size={1}
-                         placeholder={HOME_SEARCH_WHAT_PLACEHOLDER} className={FIELD_INPUT} />
-                </div>
-                <div className="min-w-0">
-                  <label htmlFor="home-search-where" className={FIELD_LABEL}>{HOME_SEARCH_WHERE_LABEL}</label>
-                  <input id="home-search-where" name="where" type="search" autoComplete="address-level2" size={1}
-                         placeholder={HOME_SEARCH_WHERE_PLACEHOLDER} className={FIELD_INPUT} />
-                </div>
-              </div>
-              {/* The search line: the two fields' shared boundary (16.86:1), drawn from 70 % on load. */}
-              <div aria-hidden="true" data-testid="home-search-line" className="ink-line h-0.5 bg-foreground" />
-              <div aria-hidden="true" data-testid="home-cartridge" className="ink-cartridge">
-                <img
-                  src={CARTRIDGE_SRC}
-                  srcSet={CARTRIDGE_SRCSET}
-                  sizes={CARTRIDGE_SIZES}
-                  width={1254}
-                  height={1254}
-                  alt=""
-                  loading="eager"
-                  decoding="async"
-                />
-              </div>
-            </div>
+            <SearchField
+              text={searchText}
+              onTextChange={setSearchText}
+              parts={parsed}
+              onSearch={(parts) => navigate(searchPath(parts))}
+              onRemovePart={removePart}
+              fieldClassName="ink-fields"
+              labelClassName={FIELD_LABEL}
+              inputClassName={`${ABOVE_ART} ${FIELD_INPUT}`}
+              aboveClassName={ABOVE_ART}
+              decoration={
+                <>
+                  {/* The search line under the field (16.86:1), drawn from 70 % on load. */}
+                  <div aria-hidden="true" data-testid="home-search-line" className="ink-line h-0.5 bg-foreground" />
+                  <div aria-hidden="true" data-testid="home-cartridge" className="ink-cartridge">
+                    <img
+                      src={CARTRIDGE_SRC}
+                      srcSet={CARTRIDGE_SRCSET}
+                      sizes={CARTRIDGE_SIZES}
+                      width={1254}
+                      height={1254}
+                      alt=""
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </div>
+                </>
+              }
+            />
             <button
               type="submit"
               className={cn(buttonVariants({
