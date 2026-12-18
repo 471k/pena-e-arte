@@ -15,7 +15,9 @@ import { RESULTS_DIR, STAGING_BASE_URL } from "./staging";
  *   (d) record a NIVF, edit it, and the audit log shows the old and the new one
  *
  * The studio comes from the public owner sign-up (the same two API calls the sign-up page makes), named
- * "QA staging studio <run id>", with fixture values only. It stays on staging (listed in the run report).
+ * "QA staging studio <run id>", with fixture values only. A new studio is in its trial, and a cash activation starts
+ * only from NoSubscription, PastDue, GracePeriod or Cancelled (subscriptionKnowledge.ts), so the admin first cancels
+ * the trial from the same page. The studio stays on staging (listed in the run report).
  * Nothing here prints, screenshots or stores the admin password (D8).
  */
 
@@ -120,7 +122,14 @@ test.afterAll(async () => {
 test("(e) a paid plan needs how the studio paid, and the business details are asked first", async () => {
   await page.goto(`/platform/studios/${studioId}`);
   await dismissTour();
-  await page.getByRole("button", { name: "Activate", exact: true }).click();
+
+  // Out of the trial first: Activate is offered only once the studio's subscription has ended.
+  await page.getByRole("button", { name: "Cancel Subscription", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel subscription", exact: true }).click();
+  const activate = page.getByRole("button", { name: "Activate", exact: true });
+  await expect(activate).toBeVisible({ timeout: 20_000 });
+  await shot("e0-trial-cancelled");
+  await activate.click();
 
   const plan = page.getByLabel("Plan", { exact: true });
   const options = (await plan.locator("option").allTextContents()).map((o) => o.trim());
