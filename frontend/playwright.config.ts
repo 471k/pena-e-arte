@@ -12,7 +12,8 @@ export default defineConfig({
   testDir: "./e2e",
   // STAGING-TEST-ADMIN: e2e/staging-admin/ runs only through playwright.staging.config.ts (the manual "Staging admin
   // checks" workflow), against the real staging site. CI's normal run must never touch staging.
-  testIgnore: ["**/staging-admin/**"],
+  // REDESIGN-INK P1.6: e2e/live-public/ likewise runs only through playwright.live.config.ts, against a deployed site.
+  testIgnore: ["**/staging-admin/**", "**/live-public/**"],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

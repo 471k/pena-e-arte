@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { PublicTheme } from "./PublicContentLayout";
 
 /**
  * FU8 (6 Dec 2026): the brand accents for public pages that don't render inside PublicContentLayout (Discover, the
@@ -8,10 +9,13 @@ import type { ReactNode } from "react";
  *
  * 7 Dec 2026: also sign-in, client sign-up, the payment return page and the guest booking page. Their buttons were
  * raw violet classes; as tokens they need a scope to stay brand violet (unscoped, `primary` is the neutral near-black).
+ *
+ * REDESIGN-INK (18 Dec 2026): `theme="public-ink"` for /discover only (router.tsx), the always-dark ink palette that
+ * Home has too. Every other page keeps the default.
  */
-export function PublicThemeScope({ children }: { children: ReactNode }) {
+export function PublicThemeScope({ children, theme = "public" }: { children: ReactNode; theme?: PublicTheme }) {
   return (
-    <div data-theme="public" className="contents">
+    <div data-theme={theme} className="contents">
       {children}
     </div>
   );

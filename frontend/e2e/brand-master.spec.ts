@@ -67,6 +67,10 @@ const PUBLIC_CASES = [
   // Signed out. Discover's nav needs 386px beside the small lockup, the portfolio header's 410px.
   { path: "/discover", width: 360, brand: ["cartridge-micro"] },
   { path: "/discover", width: 390, brand: ["small"] },
+  // REDESIGN-INK: Home's header (PublicPageHeader, fullFrom 416) on the ink ground: the on-dark files, same swap.
+  // Tailwind v4's max-[415px] is `width < 415px`, so 414 is the last width with the micro mark.
+  { path: "/", width: 414, brand: ["cartridge-micro"] },
+  { path: "/", width: 416, brand: ["small"] },
   { path: "/s/tinta-alma", width: 390, brand: ["cartridge-micro"] },
   { path: "/s/tinta-alma", width: 420, brand: ["small"] },
   { path: "/login", width: 320, brand: ["cartridge-micro"] },

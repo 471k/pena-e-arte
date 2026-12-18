@@ -104,7 +104,10 @@ test("Discover: studio cards are one column below 800, two from 800, three from 
   }
 });
 
-const ROUTES = ["/artist/maria-silva", "/s/tinta-alma", "/discover"] as const;
+// REDESIGN-INK P1 (18 Dec 2026): Home joined. Its cartridge runs off the window's edge on purpose, inside an
+// overflow-x: clip wrapper, so the page itself must never scroll sideways at any of the ten widths.
+const ROUTES = ["/artist/maria-silva", "/s/tinta-alma", "/discover", "/"] as const;
+const QUICK_BOOK_ROUTES: readonly string[] = ["/artist/maria-silva", "/s/tinta-alma"];
 const WIDTHS = [320, 390, 420, 768, 799, 800, 1024, 1099, 1100, 1440] as const;
 
 // Each route loads once and is then resized through the ten widths (media queries re-evaluate on resize, as in
@@ -152,7 +155,7 @@ test("public headers pin by viewport height, and the quick-book bar always stays
       await page.setViewportSize({ width: c.width, height: c.height });
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       expect(await position("header"), `${route} header, ${c.name} (${c.width}x${c.height})`).toBe(c.pinned ? "sticky" : "relative");
-      if (route !== "/discover" && c.width < 1100) {
+      if (QUICK_BOOK_ROUTES.includes(route) && c.width < 1100) {
         expect(await position('[aria-label="Quick book bar"]'), `${route} quick-book bar, ${c.name}`).toBe("fixed");
       }
     }

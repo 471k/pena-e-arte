@@ -112,7 +112,9 @@ function PortfolioSkeleton() {
       {[0, 1, 2].map((col) => (
         <div key={col} className="flex flex-col gap-3 flex-1 min-w-0">
           {SKELETON_HEIGHTS.slice(col * 4, col * 4 + 4).map((h, i) => (
-            <Skeleton key={i} className={`w-full ${h} rounded-lg bg-muted/60 dark:bg-zinc-800`} />
+            // A token, not `dark:bg-zinc-800`: Discover is the ink palette in both schemes (REDESIGN-INK), so a
+            // device-scheme variant no longer matches the page.
+            <Skeleton key={i} className={`w-full ${h} rounded-lg bg-muted`} />
           ))}
         </div>
       ))}
@@ -236,7 +238,7 @@ function PortfolioLightbox({ images, currentIndex, token, onClose, onNavigate }:
 
                 {image.style && (
                   <span className="inline-block text-[10px] font-medium uppercase tracking-wider
-                                   px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
+                                   px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
                     {image.style}
                   </span>
                 )}

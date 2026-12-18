@@ -48,7 +48,54 @@ export function StudioMonogram({ name }: { name: string }): ReactElement {
 
 // ── StudioCard ────────────────────────────────────────────────────────────────
 
-export function StudioCard({ studio }: { studio: NearbyStudioResponse }): ReactElement {
+/** Home's "Studios near Tirana" on the ink ground (REDESIGN-INK P1.4): the cover on an ivory paper tile, then the
+ *  name at 20px, "City · distance", the artists and the rating (or "No reviews yet") as one wrapping line. */
+function InkStudioCard({ studio }: { studio: NearbyStudioResponse }): ReactElement {
+  const initial: string = studio.name.trim().charAt(0).toUpperCase();
+  const rating: string | null = studio.reviewCount > 0 && studio.averageRating !== null
+    ? studio.averageRating.toFixed(1)
+    : null;
+  return (
+    <Link
+      to={`/s/${studio.slug}`}
+      className="group block rounded-sm text-foreground no-underline focus-visible:outline-hidden
+                 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+    >
+      <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-paper text-paper-foreground">
+        {studio.coverImageUrl ? (
+          // The name follows in text, so the cover is decorative here.
+          <img src={studio.coverImageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+        ) : (
+          <span aria-hidden="true" className="select-none text-6xl font-semibold tracking-tight">{initial}</span>
+        )}
+      </div>
+      <p className="mt-3.5 text-xl font-semibold leading-tight tracking-tight break-words group-hover:underline group-hover:underline-offset-4">
+        {studio.name}
+      </p>
+      <p className="mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-[15px] text-muted-foreground">
+        <span className="min-w-0 break-words">
+          {studio.city} · <DistanceLabel km={studio.distanceKm} />
+        </span>
+        {studio.artistCount > 0 && (
+          <span>{studio.artistCount} artist{studio.artistCount !== 1 ? "s" : ""}</span>
+        )}
+        {rating !== null ? (
+          <span>
+            <span aria-hidden="true">★ {rating} ({studio.reviewCount})</span>
+            <span className="sr-only">
+              Rated {rating} out of 5 from {studio.reviewCount} review{studio.reviewCount !== 1 ? "s" : ""}
+            </span>
+          </span>
+        ) : (
+          <span>No reviews yet</span>
+        )}
+      </p>
+    </Link>
+  );
+}
+
+export function StudioCard({ studio, variant = "card" }: { studio: NearbyStudioResponse; variant?: "card" | "ink" }): ReactElement {
+  if (variant === "ink") return <InkStudioCard studio={studio} />;
   return (
     <Link
       to={`/s/${studio.slug}`}

@@ -33,6 +33,21 @@ describe("BrandMark", () => {
     expect(screen.queryAllByRole("img")).toHaveLength(0);
   });
 
+  it("uses the on-dark files with no colour-scheme switch when the surface is dark (REDESIGN-INK ink pages)", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <BrandMark surface="dark" />
+      </MemoryRouter>,
+    );
+    const srcs = Array.from(container.querySelectorAll("img")).map((i) => i.getAttribute("src"));
+    expect(srcs).toEqual([
+      "/brand/after-hours/1.0.0/lockups/small-on-dark.svg",
+      "/brand/after-hours/1.0.0/marks/cartridge-micro-on-dark.svg",
+    ]);
+    expect(container.querySelector("source")).toBeNull();
+    expect(container.innerHTML).not.toContain("-on-light");
+  });
+
   it("is a 44px target and adds no tab stop of its own inside the link", () => {
     const link = renderMark();
     expect(link.className).toContain("min-h-11");

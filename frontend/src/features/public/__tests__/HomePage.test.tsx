@@ -29,12 +29,14 @@ import {
   HOME_LATEST_HEADING,
   HOME_LATEST_SEE_MORE,
   HOME_HOW_HEADING,
-  HOME_HOW_STEPS,
+  HOME_HOW_STEP_TITLES,
+  HOME_HOW_STEP_LINES,
   HOME_STUDIOS_BULLETS,
   HOME_STUDIOS_PRICING_ACTION,
+  HOME_STUDIOS_REGISTER_ACTION,
+  HOME_STUDIOS_FAQ_ACTION,
+  HOME_STYLES_ALL,
   HOME_EYEBROW,
-  HOME_PLATE_LABEL,
-  HOME_PLATE_SERIES,
   HOME_PLATE_CAPTION,
   HOME_STUDIOS_DISPLAY,
   HOME_STUDIOS_TAGLINE,
@@ -178,43 +180,55 @@ describe("HomePage: hero and search (LP3 S1)", () => {
     expect(params.get("where")).toBe("Sarandë");
   });
 
-  it("shows the decorative hero plate as a sized, eager WebP set with empty alt", async () => {
-    renderHome();
+  it("renders inside the ink scope (REDESIGN-INK D1), with the header logo on its on-dark files", async () => {
+    const { container } = renderHome();
     await settled();
-    const plate = document.querySelector('img[src="/images/home/engraved-plate-800.webp"]');
-    expect(plate).not.toBeNull();
-    expect(plate).toHaveAttribute("alt", "");
-    expect(plate).toHaveAttribute("width", "1254");
-    expect(plate).toHaveAttribute("height", "1254");
-    expect(plate).toHaveAttribute("loading", "eager");
-    expect(plate?.getAttribute("srcset")).toMatch(/480w.*800w.*1254w/);
+    const scope = container.querySelector('[data-theme="public-ink"]');
+    expect(scope).not.toBeNull();
+    expect(container.querySelector('[data-theme="public"]')).toBeNull();
+    const logos = Array.from(scope!.querySelectorAll('header img[src*="/brand/after-hours/"]')).map((i) => i.getAttribute("src"));
+    expect(logos.length).toBeGreaterThan(0);
+    // D2: dark in both schemes, so the "auto" logo's prefers-color-scheme <source> must not be there either.
+    for (const src of logos) expect(src).toMatch(/-on-dark\.svg$/);
+    expect(scope!.querySelector('header source[media*="prefers-color-scheme"]')).toBeNull();
+    expect(scope!.querySelector('header img[src$="-on-light.svg"]')).toBeNull();
   });
 
-  it("frames the plate as the brand composition does: a hidden label strip, the engraving and a read caption (D3)", async () => {
+  it("shows the cartridge as a sized, eager, decorative WebP set whose needle rests on the search line", async () => {
     renderHome();
     await settled();
-    const figure = screen.getByRole("figure");
-    expect(within(figure).getByText(HOME_PLATE_CAPTION).tagName).toBe("FIGCAPTION");
-    expect(figure.querySelector('img[src="/images/home/engraved-plate-800.webp"]')).not.toBeNull();
-    const strip = screen.getByTestId("home-plate-strip");
-    expect(strip).toHaveAttribute("aria-hidden", "true");
-    expect(strip).toHaveTextContent(HOME_PLATE_LABEL);
-    expect(strip).toHaveTextContent(HOME_PLATE_SERIES);
-    // The caption names the figure, so the plate is announced once, by its words, not as an unnamed image.
-    expect(figure).toHaveAccessibleName(HOME_PLATE_CAPTION);
+    const art = screen.getByTestId("home-cartridge");
+    expect(art).toHaveAttribute("aria-hidden", "true");
+    expect(art.className).toContain("ink-cartridge");
+    const img = art.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("/images/home/cartridge-cutout-1254.webp");
+    expect(img).toHaveAttribute("alt", "");
+    expect(img).toHaveAttribute("width", "1254");
+    expect(img).toHaveAttribute("loading", "eager");
+    expect(img.getAttribute("srcset")).toMatch(/cartridge-cutout-800\.webp 800w.*cartridge-cutout-1254\.webp 1254w/);
+    // Hangs from the fields' wrapper, right after the search line, inside the search form.
+    const line = screen.getByTestId("home-search-line");
+    expect(line.nextElementSibling).toBe(art);
+    expect(line.className).toContain("bg-foreground");
+    expect(art.closest("form")).toBe(screen.getByRole("search"));
+    // The retired framed plate is gone (D4).
+    expect(document.querySelector('img[src*="engraved-plate"]')).toBeNull();
+    expect(screen.queryByRole("figure")).not.toBeInTheDocument();
   });
 
-  it("sets the hero as the composition: eyebrow, display h1 in the brand display face, then the accent rule (D3)", async () => {
+  it("sets the hero: eyebrow, then the h1 in the brand display face, and the caption beside the art (D4)", async () => {
     renderHome();
     await settled();
     const h1 = screen.getByRole("heading", { level: 1, name: HOME_HEADLINE });
     expect(h1.className).toContain("font-brand-display");
+    expect(h1.className).toContain("text-balance");
     const eyebrow = screen.getByText(HOME_EYEBROW);
     expect(eyebrow.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const rule = screen.getByTestId("home-hero-rule");
-    expect(rule).toHaveAttribute("aria-hidden", "true");
-    expect(rule.className).toContain("bg-primary");
-    expect(h1.compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const caption = screen.getByText(HOME_PLATE_CAPTION);
+    expect(caption.className).toContain("font-brand-display");
+    // Shown from 900px only (index.css .ink-hero-caption).
+    expect(caption.className).toContain("ink-hero-caption");
+    expect(screen.queryByText("01 / Studio tools")).not.toBeInTheDocument();
   });
 
   it("never asks the browser for the visitor's location", async () => {
@@ -231,15 +245,33 @@ describe("HomePage: hero and search (LP3 S1)", () => {
   });
 });
 
-describe("HomePage: browse by style (LP3 S8)", () => {
-  it("links the 8 app styles, in order, to Discover's style filter", async () => {
+describe("HomePage: browse by style (LP3 S8, REDESIGN-INK tiles)", () => {
+  it("links the 8 app styles, in order, to Discover's style filter, each a drawn tile", async () => {
+    renderHome();
+    await settled();
+    const tiles = screen.getByTestId("home-style-tiles");
+    const links = within(tiles).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual(TATTOO_STYLE_OPTIONS.map((s) => s.label));
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(TATTOO_STYLE_OPTIONS.map((s) => `/discover?style=${s.value}`));
+    for (const [i, a] of links.entries()) {
+      expect(a.className).toContain("min-h-11");
+      expect(a.className).toContain("ink-flash-tile");
+      const img = a.querySelector("img")!;
+      expect(img.getAttribute("src")).toBe(`/images/home/flash/${TATTOO_STYLE_OPTIONS[i].value}-900.webp`);
+      expect(img.getAttribute("srcset")).toContain(`/images/home/flash/${TATTOO_STYLE_OPTIONS[i].value}-480.webp 480w`);
+      // Decorative: the link's name is the style alone.
+      expect(img).toHaveAttribute("alt", "");
+      expect(a).toHaveAccessibleName(TATTOO_STYLE_OPTIONS[i].label);
+    }
+  });
+
+  it("sits on paper, with an All styles link to Discover and 4 columns from 900px", async () => {
     renderHome();
     await settled();
     const section = screen.getByRole("heading", { level: 2, name: HOME_STYLES_HEADING }).closest("section")!;
-    const links = within(section).getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual(TATTOO_STYLE_OPTIONS.map((s) => s.label));
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(TATTOO_STYLE_OPTIONS.map((s) => `/discover?style=${s.value}`));
-    for (const a of links) expect(a.className).toContain("min-h-11");
+    expect(section.className).toContain("bg-paper");
+    expect(within(section).getByRole("link", { name: HOME_STYLES_ALL })).toHaveAttribute("href", "/discover");
+    expect(screen.getByTestId("home-style-tiles").className).toMatch(/grid-cols-2.*min-\[900px\]:grid-cols-4/);
   });
 });
 
@@ -272,7 +304,9 @@ describe("HomePage: studios near Tirana (LP3 S2)", () => {
     expect(within(section).getByRole("link", { name: HOME_NEARBY_SEE_ALL })).toHaveAttribute("href", "/discover?tab=studios");
     // The studio line appears only in the row's place, never beside it.
     expect(screen.queryByRole("link", { name: HOME_FIRST_STUDIOS_LINK })).not.toBeInTheDocument();
-    expect(screen.queryAllByRole("link").filter((a) => a.getAttribute("href") === "/register")).toHaveLength(0);
+    // D6 (REDESIGN-INK): the For studios band's main button goes to /register too; nothing else does.
+    const band = screen.getByRole("heading", { level: 2, name: STUDIOS_H2 }).closest("section")!;
+    expect(screen.queryAllByRole("link").filter((a) => a.getAttribute("href") === "/register" && !band.contains(a))).toHaveLength(0);
   });
 
   it("shows 3 skeleton cards while loading", async () => {
@@ -324,36 +358,69 @@ describe("HomePage: latest work (LP3 S3)", () => {
 });
 
 describe("HomePage: how booking works and the For studios band (LP3 S4, S6)", () => {
-  it("lists the 3 booking steps", async () => {
+  it("lists the 3 booking steps: a numbered h3, its line and its decorative drawing", async () => {
     renderHome();
     await settled();
     const section = screen.getByRole("heading", { level: 2, name: HOME_HOW_HEADING }).closest("section")!;
-    expect(within(section).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...HOME_HOW_STEPS]);
+    const items = within(section).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    expect(within(section).getAllByRole("heading", { level: 3 }).map((h) => h.textContent))
+      .toEqual(HOME_HOW_STEP_TITLES.map((t, i) => `${i + 1}. ${t}`));
+    for (const [i, li] of items.entries()) {
+      expect(within(li).getByText(HOME_HOW_STEP_LINES[i])).toBeInTheDocument();
+      const img = li.querySelector("img")!;
+      expect(img).toHaveAttribute("alt", "");
+      expect(img.getAttribute("src")).toBe(`/images/home/how/${["stencil", "line", "shade"][i]}-1280.webp`);
+      // At most 220px wide below 900px.
+      expect(img.className).toContain("max-w-[220px]");
+    }
   });
 
-  it("has a For studios band: h2, sentence, 3 bullets, See how it works, See pricing and the nav", async () => {
+  it("keeps LP3's meaning in the split steps", () => {
+    expect(HOME_HOW_STEP_TITLES).toEqual(["Find a studio", "Send a booking request", "The studio confirms within 24 hours"]);
+    expect(HOME_HOW_STEP_LINES).toEqual([
+      "Browse portfolios and styles near you.",
+      "Choose an artist and a time, and describe your idea.",
+      "If it takes deposits, you can pay yours as soon as you send the request.",
+    ]);
+  });
+
+  it("has a For studios band with one main button, Register your studio, then the three links (D6)", async () => {
     renderHome();
     await settled();
     const section = screen.getByRole("heading", { level: 2, name: STUDIOS_H2 }).closest("section")!;
+    expect(section.className).toContain("bg-(--ink-band)");
     expect(within(section).getByText(HOME_STUDIOS_SENTENCE)).toBeInTheDocument();
     expect(within(section).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...HOME_STUDIOS_BULLETS]);
-    expect(within(section).getByRole("link", { name: HOME_STUDIOS_ACTION })).toHaveAttribute("href", "/features");
-    const pricing = within(section).getByRole("link", { name: HOME_STUDIOS_PRICING_ACTION });
-    expect(pricing).toHaveAttribute("href", "/pricing");
-    expect(pricing.className).not.toMatch(/(^|\s)bg-primary(\s|$)/);
-    const nav = within(section).getByRole("navigation", { name: "For studios" });
-    expect(within(nav).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/features");
-    expect(within(nav).getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
-    expect(within(nav).getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/faq");
+    const links = within(section).getAllByRole("link");
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      [HOME_STUDIOS_REGISTER_ACTION, "/register"],
+      [HOME_STUDIOS_ACTION, "/features"],
+      [HOME_STUDIOS_PRICING_ACTION, "/pricing"],
+      [HOME_STUDIOS_FAQ_ACTION, "/faq"],
+    ]);
+    // One main button: the register link is the only filled control in the band, on the ink ground.
+    const register = within(section).getByTestId("home-studios-register");
+    expect(register.className).toMatch(/(^|\s)bg-background(\s|$)/);
+    expect(register.className).toContain("min-h-[60px]");
+    for (const a of links.slice(1)) {
+      expect(a.className).not.toMatch(/(^|\s)bg-/);
+      expect(a.className).toContain("underline");
+      expect(a.className).toContain("min-h-11");
+    }
+    // White focus ring inside the band.
+    for (const a of links) expect(a.className).toContain("focus-visible:ring-primary-foreground");
+    // The separate "Features · Pricing · FAQ" nav is gone.
+    expect(within(section).queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "For studios" })).not.toBeInTheDocument();
   });
 
-  it("carries the composition's studio-facing words in the band: eyebrow first, display line, rule, tagline (D3)", async () => {
+  it("carries the composition's studio-facing words in the band: eyebrow first, display line, tagline (D4)", async () => {
     renderHome();
     await settled();
     const h2 = screen.getByRole("heading", { level: 2, name: STUDIOS_H2 });
     expect(within(h2).getByText(HOME_STUDIOS_DISPLAY).className).toContain("font-brand-display");
     const section = h2.closest("section")!;
-    expect(within(section).getByTestId("home-studios-rule")).toHaveAttribute("aria-hidden", "true");
     expect(within(section).getByText(HOME_STUDIOS_TAGLINE)).toBeInTheDocument();
   });
 
@@ -368,6 +435,12 @@ describe("HomePage: how booking works and the For studios band (LP3 S4, S6)", ()
       `H1:${HOME_HEADLINE}`, `H2:${HOME_STYLES_HEADING}`, `H2:${HOME_NEARBY_HEADING}`,
       `H2:${HOME_LATEST_HEADING}`, `H2:${HOME_HOW_HEADING}`, `H2:${STUDIOS_H2}`,
     ]);
+    // Every section is named by its heading.
+    for (const section of Array.from(document.querySelectorAll("main section"))) {
+      const id = section.getAttribute("aria-labelledby");
+      expect(id, section.className).toBeTruthy();
+      expect(document.getElementById(id!)).not.toBeNull();
+    }
   });
 
   it("uses no raw violet classes", async () => {

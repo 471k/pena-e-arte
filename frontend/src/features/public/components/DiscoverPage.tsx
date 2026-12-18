@@ -260,7 +260,8 @@ export function DiscoverPage() {
         {/* flex-wrap on the row and the nav (LP3), as in PublicPageHeader: at 200% text the links drop to
             another line instead of running past a 320px screen. */}
         <div className="flex flex-wrap items-center justify-between gap-y-1 px-4 py-2.5">
-          <BrandMark fullFrom={390} />
+          {/* REDESIGN-INK: Discover is always the ink palette (router.tsx), so the logo uses its on-dark files in both schemes. */}
+          <BrandMark fullFrom={390} surface="dark" />
 
           <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Site navigation">
             <Link to="/map"

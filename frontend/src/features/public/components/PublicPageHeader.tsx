@@ -4,7 +4,7 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath }           from "@/app/router";
 import { signOut }                       from "@/features/auth/signOut";
 import type { Role }                     from "@/shared/types/roles";
-import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
+import { TattooOSLogo, type TattooOSLogoSurface } from "@/shared/components/TattooOSLogo";
 
 // ── Brand mark ─────────────────────────────────────────────────────────────────
 
@@ -24,9 +24,12 @@ const BRAND_SWAP = {
 interface BrandMarkProps {
   /** Window width (px) from which the small lockup shows; below it, the micro mark. */
   fullFrom?: keyof typeof BRAND_SWAP;
+  /** The ground behind the header. "auto" follows the device's colour scheme, as the public palette does; the ink
+   *  pages (Home, Discover: REDESIGN-INK) are dark in both schemes, so they pass "dark". */
+  surface?: TattooOSLogoSurface;
 }
 
-export function BrandMark({ fullFrom = 360 }: BrandMarkProps) {
+export function BrandMark({ fullFrom = 360, surface = "auto" }: BrandMarkProps) {
   const swap = BRAND_SWAP[fullFrom];
   return (
     <Link
@@ -44,10 +47,10 @@ export function BrandMark({ fullFrom = 360 }: BrandMarkProps) {
           39px past a 320px screen). The visibility classes sit on wrappers because
           TattooOSLogo.css sets the logo's own display. */}
       <span className={swap.full}>
-        <TattooOSLogo variant="small" decorative />
+        <TattooOSLogo variant="small" surface={surface} decorative />
       </span>
       <span className={swap.micro}>
-        <TattooOSLogo variant="micro" height={20} decorative />
+        <TattooOSLogo variant="micro" height={20} surface={surface} decorative />
       </span>
     </Link>
   );
@@ -192,7 +195,12 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
 // 114px band, shorter than a 138px portfolio tile, so a focused tile could never be fully visible (WCAG 2.4.11).
 // The quick-book bar stays pinned: it is the booking path.
 
-export function PublicPageHeader() {
+interface PublicPageHeaderProps {
+  /** Passed to BrandMark: "dark" on an ink page (PublicContentLayout's theme="public-ink"). */
+  brandSurface?: TattooOSLogoSurface;
+}
+
+export function PublicPageHeader({ brandSurface = "auto" }: PublicPageHeaderProps = {}) {
   const token = useAppSelector((s) => s.auth.token);
   const user  = useAppSelector((s) => s.auth.user);
   const role  = useAppSelector((s) => s.auth.role);
@@ -206,7 +214,7 @@ export function PublicPageHeader() {
           screen. Now they drop to another line instead. At 100% text nothing wraps at BRAND_SWAP's measured
           widths, so those still hold. */}
       <div className="flex flex-wrap items-center justify-between gap-y-1 px-4 py-2.5">
-        <BrandMark fullFrom={416} />
+        <BrandMark fullFrom={416} surface={brandSurface} />
 
         <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Site navigation">
           <Link
