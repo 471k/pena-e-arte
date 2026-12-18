@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark, MapPin, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, buttonVariants } from "@/shared/components/ui/button";
@@ -42,6 +42,13 @@ interface PortfolioFeedProps {
   initialStyle?:  string;
   /** Told about every style chip change, so Discover can keep ?style= in step. */
   onStyleChange?: (style: string) => void;
+  /**
+   * The style, held by the page instead (REDESIGN-INK P2: Discover's one search field sets it too). When given, the
+   * chips show it and report changes through onStyleChange; initialStyle is then unused.
+   */
+  style?:         string;
+  /** Shown instead of the default "nothing here" message when the feed is empty (Discover's no-results, P2.6). */
+  emptyState?:    ReactNode;
 }
 
 function isKnownStyle(value: string | undefined): value is string {
@@ -472,9 +479,10 @@ function MasonryGrid({ images, onOpen, savedIds, onToggleSave, token }: MasonryG
 // ── Main feed component ───────────────────────────────────────────────────────
 
 export function PortfolioFeed({
-  lat, lng, radiusKm, nearOnly, keyword, locationSource, locationLabel, initialStyle, onStyleChange,
+  lat, lng, radiusKm, nearOnly, keyword, locationSource, locationLabel, initialStyle, onStyleChange, style, emptyState,
 }: PortfolioFeedProps) {
-  const [activeStyle,   setActiveStyle]  = useState<string>(() => (isKnownStyle(initialStyle) ? initialStyle : ""));
+  const [ownStyle,      setOwnStyle]     = useState<string>(() => (isKnownStyle(initialStyle) ? initialStyle : ""));
+  const activeStyle: string = style === undefined ? ownStyle : isKnownStyle(style) ? style : "";
   const [activeCategory, setActiveCategory] = useState("");
   // The open image is remembered by its ID, never by its position (PB7). A position is only right while the list
   // under it doesn't change: a refetch that re-sorts, a new image arriving first or a filter change would leave the
@@ -540,9 +548,9 @@ export function PortfolioFeed({
   const savedSet = useMemo(() => new Set(savedIds), [savedIds]);
 
   // No list to clear when a filter changes: other args are another feed, which starts at page one by itself.
-  function handleStyleChange(style: string) {
-    setActiveStyle(style);
-    onStyleChange?.(style);
+  function handleStyleChange(next: string) {
+    if (style === undefined) setOwnStyle(next);
+    onStyleChange?.(next);
   }
 
   const activeStyleLabel = TATTOO_STYLE_OPTIONS.find((option) => option.value === activeStyle)?.label;
@@ -599,6 +607,16 @@ export function PortfolioFeed({
             Retry
           </button>
         </div>
+      </div>
+    );
+  }
+
+  if (allImages.length === 0 && emptyState !== undefined) {
+    return (
+      <div className="space-y-4">
+        <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
+        <StyleChips activeStyle={activeStyle} onChange={handleStyleChange} />
+        {emptyState}
       </div>
     );
   }

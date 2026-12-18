@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Locate, MapPin, Search } from "lucide-react";
 import { Button }         from "@/shared/components/ui/button";
@@ -11,6 +11,16 @@ import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { useAppSelector } from "@/app/hooks";
 import { SITE_URL } from "@/shared/constants/legalEntity";
 import { ROUTE_META } from "@/shared/seo/siteRoutes";
+import { SearchField } from "../search/SearchField";
+import { NoSearchResults } from "../search/NoSearchResults";
+import {
+  joinSearchText,
+  parseSearchQuery,
+  partsFromParams,
+  searchTitle,
+  type SearchParts,
+} from "../search/parseSearchQuery";
+import { SEARCH_SUBMIT, studiosTabScopeLine, type ChipKind } from "../search/searchCopy";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -55,12 +65,17 @@ export function DiscoverPage() {
   const user   = useAppSelector((s) => s.auth.user);
   const role   = useAppSelector((s) => s.auth.role);
 
-  // The search lives in the URL (LP3 D11): ?q= the "What" keyword, ?where= the "Where" city, ?style= the style
-  // chip, next to ?tab=. The URL seeds the state once on load; every change is written back with replace (no
-  // history entry per keystroke), so a shared link, or Back from a studio page, reproduces the same view.
+  // The search lives in the URL (LP3 D11): ?style= the style, ?where= the city, ?q= the other words, next to ?tab=.
+  // Since REDESIGN-INK P2 one field writes all three (its parser splits the text); the URL is what the page searches
+  // with, read on every render. Changes are written back with replace (no history entry per search), so a shared
+  // link, or Back from a studio page, reproduces the same view. An older link's ?q=fineline&where=Tirana still works:
+  // a style or city typed into ?q= is read as its own part (partsFromParams).
   const [searchParams, setSearchParams] = useSearchParams();
-  const [initialWhere] = useState<string>(() => (searchParams.get("where") ?? "").trim());
-  const [initialQuery] = useState<string>(() => (searchParams.get("q") ?? "").trim());
+  const committed: SearchParts = partsFromParams(searchParams);
+  const [initialWhere] = useState<string>(() => committed.city ?? "");
+  // The field's text. It shows the search the page holds; while it is being edited, the chips read the edit.
+  const [searchText, setSearchText] = useState<string>(() => joinSearchText(committed));
+  const fieldParts: SearchParts = searchText === joinSearchText(committed) ? committed : parseSearchQuery(searchText);
   // A city in the URL takes the place of the automatic location lookup: asking the browser as well would race
   // the geocode, and whichever answered last would win.
   const autoGeo = hasGeo && initialWhere === "";
@@ -82,9 +97,7 @@ export function DiscoverPage() {
   const [locationName,  setLocationName]  = useState<string>(locationPending ? "" : DEFAULT_CITY);
   const [isGeoLocating, setIsGeoLocating] = useState<boolean>(autoGeo);
   const [radiusKm,      setRadiusKm]      = useState<Radius>(50);
-  const [searchInput,   setSearchInput]   = useState<string>(initialWhere);
   const [searchError,   setSearchError]   = useState<string | null>(null);
-  const [isGeocoding,   setIsGeocoding]   = useState(false);
   // Default on: once the user's location resolves, the feed should immediately
   // prioritize nearby work rather than requiring an extra click on "Near me"
   // (the header already displays the resolved location, implying it's in use).
@@ -97,18 +110,10 @@ export function DiscoverPage() {
   type LocationSource = "geo" | "default" | "search";
   const [locationSource, setLocationSource] = useState<LocationSource>(autoGeo ? "geo" : "default");
 
-  // Free-text content search ("What"), independent of the existing city
-  // search ("Where", searchInput below). Debounced the same setTimeout/cleanup
-  // way useAddressGeocode.ts debounces its own input — a timer side-effect,
-  // not data fetching; RTK Query still owns the actual request. A keyword from the URL applies at once (no
-  // 400 ms wait on load).
-  const [keywordInput, setKeywordInput] = useState<string>(initialQuery);
-  const [keyword,      setKeyword]      = useState<string>(initialQuery);
-
-  useEffect(() => {
-    const id = setTimeout(() => setKeyword(keywordInput.trim()), 400);
-    return () => clearTimeout(id);
-  }, [keywordInput]);
+  // The words searched for: the search's words part, applied when the search is (no request per keystroke; P2
+  // dropped the old "What" field's 400 ms debounce with the field). Since P2 they apply on the Portfolio tab only
+  // still: the Studios tab's query can't take them, and says so.
+  const keyword: string = committed.rest.trim();
 
   // Tab state lives in the URL so a shared /discover?tab=studios link opens on the
   // right tab instead of always defaulting to portfolio.
@@ -116,8 +121,6 @@ export function DiscoverPage() {
   function setActiveTab(tab: ActiveTab) {
     writeParams({ tab: tab === "portfolio" ? "" : tab });
   }
-
-  const inputRef = useRef<HTMLInputElement>(null);
 
   // ── Reverse geocode ───────────────────────────────────────────────────────
   const reverseGeocode = useCallback(async (latitude: number, longitude: number) => {
@@ -189,6 +192,7 @@ export function DiscoverPage() {
     setIsGeoLocating(true);
     setLocationName("");
     writeParams({ where: "" });
+    setSearchText(joinSearchText({ ...committed, city: null }));
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         setLat(pos.coords.latitude);
@@ -205,10 +209,9 @@ export function DiscoverPage() {
   // ── Forward geocode ───────────────────────────────────────────────────────
   // fromUrl: the city came from ?where= on load. Nothing else has set a location then, so a failed lookup
   // falls back to the default city (as a denied geolocation does) instead of leaving the page without one.
-  async function handleLocationSearch(query: string = searchInput, fromUrl: boolean = false) {
+  async function handleLocationSearch(query: string, fromUrl: boolean = false) {
     const q = query.trim();
     if (!q) return;
-    setIsGeocoding(true);
     setSearchError(null);
     try {
       const res     = await fetch(
@@ -226,16 +229,35 @@ export function DiscoverPage() {
       setLng(parseFloat(first.lon));
       setLocationName(first.display_name.split(",").slice(0, 2).join(", ").trim());
       setLocationSource("search");
-      setSearchInput("");
-      writeParams({ where: q });
-      inputRef.current?.blur();
     } catch {
       setSearchError("Could not reach location service. Try again.");
       if (fromUrl) handleGeoFailure();
-    } finally {
-      setIsGeocoding(false);
     }
   }
+
+  // ── The one search field (REDESIGN-INK P2) ────────────────────────────────
+  // Runs a search: the URL takes all three parts (style, words, city), the field shows them back, and only a city
+  // that changed is looked up (a city taken away shows every city, as a denied location does).
+  function applySearch(parts: SearchParts) {
+    setSearchText(joinSearchText(parts));
+    writeParams({ style: parts.style ?? "", q: parts.rest.trim(), where: parts.city ?? "" });
+    if ((parts.city ?? "") === (committed.city ?? "")) return;
+    if (parts.city) void handleLocationSearch(parts.city);
+    else handleGeoFailure();
+  }
+
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    applySearch(fieldParts);
+  }
+
+  // A chip's ✕ takes its part out of the text and out of the search.
+  function removePart(kind: ChipKind) {
+    applySearch({ ...fieldParts, [kind]: kind === "rest" ? "" : null });
+  }
+
+  const title: string = searchTitle(committed);
+  const isSearch: boolean = committed.style !== null || committed.city !== null;
 
   // ── Studios query (only runs on Studios tab) ──────────────────────────────
   const { data: studios, isLoading: isStudiosLoading, isFetching: isStudiosFetching } =
@@ -308,59 +330,37 @@ export function DiscoverPage() {
           </div>
         )}
 
-        {/* Bottom row: search + tabs + location toggle. flex-wrap: with two search
-            inputs the cluster no longer fits beside the tabs/location chip below
-            ~640px, so it takes the full row below page-md (800, slice 6e; it was sm). */}
-        <div className="flex flex-wrap items-center gap-2 px-4 pb-2.5 pt-2.5">
-          {/* Search cluster — "What" (keyword, Portfolio tab only) + "Where" (city, unchanged) */}
-          {/* flex-wrap (LP3): at 200% text on a 320px screen the two inputs and the button need ~328px of 288px;
-              the button drops below them instead of running past the edge. */}
-          <div className="flex flex-wrap flex-1 min-w-full page-md:min-w-0 items-center gap-2 max-w-full page-md:max-w-lg">
-            {activeTab === "portfolio" && (
-              <div className="relative flex-1 min-w-[110px]">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5
-                                   text-muted-foreground pointer-events-none" aria-hidden="true" />
-                <input
-                  type="search"
-                  placeholder="Search styles, artists…"
-                  value={keywordInput}
-                  onChange={(e) => {
-                    setKeywordInput(e.target.value);
-                    writeParams({ q: e.target.value.trim() });
-                  }}
-                  aria-label="Search tattoo styles or artist names"
-                  className="w-full h-9 pl-8 pr-3 rounded-md border bg-background text-xs
-                             focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-1
-                             placeholder:text-muted-foreground"
-                />
-              </div>
-            )}
-            <div className="relative flex-1 min-w-[110px]">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5
-                                 text-muted-foreground pointer-events-none" aria-hidden="true" />
-              <input
-                ref={inputRef}
-                type="search"
-                placeholder="Find artists in a city…"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") void handleLocationSearch(); }}
-                aria-label="Search for a city to discover artists"
-                className="w-full h-9 pl-8 pr-3 rounded-md border bg-background text-xs
-                           focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-1
-                           placeholder:text-muted-foreground"
-              />
-            </div>
-            <Button
-              size="sm"
-              onClick={() => void handleLocationSearch()}
-              disabled={isGeocoding || !searchInput.trim()}
-              aria-label="Search"
-              className="h-9 px-3 bg-primary hover:bg-primary-hover text-primary-foreground border-0"
-            >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-            </Button>
-          </div>
+        {/* Bottom row: search + tabs + location toggle. flex-wrap: the search takes the full row below page-md
+            (800, slice 6e; REDESIGN-INK P2.4), and sits beside the tabs and the location chip from there. */}
+        <div className="flex flex-wrap items-start gap-2 px-4 pb-2.5 pt-2.5">
+          {/* The one search field (REDESIGN-INK P2.4): the full row below 800px, beside the tabs from there. */}
+          <form
+            role="search"
+            aria-label="Search studios"
+            onSubmit={handleSearchSubmit}
+            className="min-w-full flex-1 page-md:min-w-0 page-md:max-w-xl"
+          >
+            <SearchField
+              text={searchText}
+              onTextChange={setSearchText}
+              parts={fieldParts}
+              onSearch={applySearch}
+              onRemovePart={removePart}
+              fieldClassName="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1"
+              labelClassName="col-span-2 text-xs text-muted-foreground"
+              inputClassName="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base text-foreground
+                              placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-ring"
+              decoration={
+                <Button
+                  type="submit"
+                  aria-label={SEARCH_SUBMIT}
+                  className="h-11 w-11 bg-primary p-0 text-primary-foreground hover:bg-primary-hover border-0"
+                >
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              }
+            />
+          </form>
 
           {/* Tab toggle — underline style with pronounce active state */}
           <div
@@ -449,12 +449,17 @@ export function DiscoverPage() {
             visitor with no location yet sees; everyone else got a page with no h1 at all. The design has no
             visible heading once the feed is showing, so it is visually hidden: a screen reader still lands on
             it and the page still has a name in the heading outline. */}
-        {(token || locationName) && (
+        {/* P2.4: with a search, the h1 reads it ("Blackwork in Durrës", "Japanese", "Studios in Elbasan"). */}
+        {title ? (
+          <h1 className="mb-4 text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-tight tracking-[-0.03em] [overflow-wrap:anywhere]">
+            {title}
+          </h1>
+        ) : (token || locationName) && (
           <h1 className="sr-only">Discover tattoo artists and studios</h1>
         )}
 
         {/* Value-prop hero for first-time logged-out visitors (before location is known) */}
-        {!token && !locationName && (
+        {!title && !token && !locationName && (
           <section aria-labelledby="hero-heading" className="py-10 text-center space-y-3">
             <h1 id="hero-heading" className="text-2xl font-bold tracking-tight">
               Discover tattoo artists near you
@@ -503,8 +508,9 @@ export function DiscoverPage() {
                 keyword={keyword}
                 locationSource={locationSource}
                 locationLabel={locationName}
-                initialStyle={searchParams.get("style") ?? undefined}
-                onStyleChange={(style) => writeParams({ style })}
+                style={committed.style ?? ""}
+                onStyleChange={(style) => applySearch({ ...committed, style: style || null })}
+                emptyState={isSearch ? <NoSearchResults parts={committed} onSearch={applySearch} /> : undefined}
               />
             )}
           </div>
@@ -536,6 +542,8 @@ export function DiscoverPage() {
 
                 {isLoadingStudios ? (
                   <StudioSkeleton />
+                ) : (!studios || studios.length === 0) && isSearch ? (
+                  <NoSearchResults parts={committed} onSearch={applySearch} />
                 ) : !studios || studios.length === 0 ? (
                   <div className="flex flex-col items-center gap-4 py-20 text-center">
                     <MapPin className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
@@ -550,6 +558,12 @@ export function DiscoverPage() {
                   </div>
                 ) : (
                   <>
+                    {/* P2.4: the nearby query takes no style or words; say so rather than seem to apply them. */}
+                    {(committed.style !== null || keyword !== "") && (
+                      <p className="text-sm text-muted-foreground" data-testid="studios-scope-line">
+                        {studiosTabScopeLine(committed, committed.city ?? locationName)}
+                      </p>
+                    )}
                     <p
                       className="text-sm font-medium"
                       aria-live="polite"

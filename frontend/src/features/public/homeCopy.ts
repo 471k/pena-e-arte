@@ -22,14 +22,8 @@ export const FEATURES_FAQ_LINE: string = "Still have questions? Read the FAQ";
 // S1: the hero search
 // TODO(marketing): placeholder
 export const HOME_SEARCH_LABEL: string = "Search studios";
-// TODO(marketing): placeholder
-export const HOME_SEARCH_WHAT_LABEL: string = "Style or artist";
-// TODO(marketing): placeholder
-export const HOME_SEARCH_WHAT_PLACEHOLDER: string = "e.g. fineline, Blackwork";
-// TODO(marketing): placeholder
-export const HOME_SEARCH_WHERE_LABEL: string = "City";
-// TODO(marketing): placeholder
-export const HOME_SEARCH_WHERE_PLACEHOLDER: string = "e.g. Tirana";
+// The field's own words (label, placeholder, hint, chips) are in search/searchCopy.ts since REDESIGN-INK P2: Home and
+// Discover share one field. The two P1 fields' labels and placeholders retired with them.
 // The single main action (LP1 D1), now the search form's submit button.
 export const HOME_SEARCH_SUBMIT: string = "Discover studios";
 
