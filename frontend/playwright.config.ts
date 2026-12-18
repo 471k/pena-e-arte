@@ -10,6 +10,9 @@ import { defineConfig, devices } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "./e2e",
+  // STAGING-TEST-ADMIN: e2e/staging-admin/ runs only through playwright.staging.config.ts (the manual "Staging admin
+  // checks" workflow), against the real staging site. CI's normal run must never touch staging.
+  testIgnore: ["**/staging-admin/**"],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
