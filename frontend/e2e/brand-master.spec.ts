@@ -84,9 +84,10 @@ for (const c of PUBLIC_CASES) {
     await mockApiFallback(page);
     await page.route("**/api/v1/public/studios/tinta-alma", (r) => r.fulfill(json(PUBLIC_STUDIO)));
     await page.goto(c.path);
-    const link = page.getByRole("link", { name: "TattooOS — Discover studios" });
+    const link = page.getByRole("link", { name: "TattooOS — Home" });
     await expect(link).toBeVisible();
-    await expect.poll(() => shownBrand(page, 'a[aria-label="TattooOS — Discover studios"]')).toEqual([...c.brand]);
+    await expect(link).toHaveAttribute("href", "/");
+    await expect.poll(() => shownBrand(page, 'a[aria-label="TattooOS — Home"]')).toEqual([...c.brand]);
     expect(Math.round((await link.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
     await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   });

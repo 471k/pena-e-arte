@@ -33,8 +33,9 @@ export function BrandMark({ fullFrom = 360, surface = "auto" }: BrandMarkProps) 
   const swap = BRAND_SWAP[fullFrom];
   return (
     <Link
-      to="/discover"
-      aria-label="TattooOS — Discover studios"
+      // The logo goes home (REDESIGN-INK-RELAND R7). Signed in, "/" sends people to their own home screen.
+      to="/"
+      aria-label="TattooOS — Home"
       // min-h-11 makes the link a 44px target; -my-1.5 lets those 44px reach into the header's own
       // py-2.5, so the row (sized by the 32px nav links) and the header height do not change.
       className="flex min-h-11 -my-1.5 items-center focus-visible:outline-hidden

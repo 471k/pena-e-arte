@@ -40,7 +40,7 @@ function artist(name: string, slug: string, specializations: string[] = ["blackw
 
 let searched: SearchParts[] = [];
 
-function Harness(): ReactElement {
+function Harness({ placement }: { placement?: "overlay" | "inline" }): ReactElement {
   const [text, setText] = useState<string>("");
   const parts: SearchParts = parseSearchQuery(text);
   return (
@@ -51,6 +51,8 @@ function Harness(): ReactElement {
         parts={parts}
         onSearch={(p) => searched.push(p)}
         onRemovePart={(kind: ChipKind) => setText(joinSearchText({ ...parts, [kind]: kind === "rest" ? "" : null }))}
+        listPlacement={placement}
+        decoration={<div data-testid="decoration" />}
       />
       <button type="submit">Go</button>
     </form>
@@ -62,7 +64,7 @@ function Where(): ReactElement {
   return <p data-testid="where">{location.pathname}</p>;
 }
 
-function renderField() {
+function renderField(placement?: "overlay" | "inline") {
   searched = [];
   const store = configureStore({
     reducer: { [publicApi.reducerPath]: publicApi.reducer },
@@ -72,7 +74,7 @@ function renderField() {
     <Provider store={store}>
       <MemoryRouter initialEntries={["/"]}>
         <Routes>
-          <Route path="/" element={<Harness />} />
+          <Route path="/" element={<Harness placement={placement} />} />
           <Route path="/artist/:slug" element={<Where />} />
         </Routes>
       </MemoryRouter>
@@ -200,5 +202,33 @@ describe("SearchField (REDESIGN-INK P2)", () => {
       .toEqual(["Remove style: Neo-Traditional", "Remove city: Korçë", "Remove words: rose"]);
     await user.click(within(chips).getByRole("button", { name: "Remove style: Neo-Traditional" }));
     expect(field()).toHaveValue("rose in Korçë");
+  });
+});
+
+describe("SearchField — where the list goes (REDESIGN-INK-RELAND R4)", () => {
+  it("overlay (the default, Discover): the list floats inside the input's box, before the decoration", async () => {
+    const user = userEvent.setup();
+    renderField();
+    await user.type(screen.getByRole("combobox"), "blackwork near Durrës");
+    const list = await screen.findByRole("listbox");
+    expect(list).toHaveClass("absolute", "top-full", "z-30");
+    expect(list.parentElement).toContainElement(screen.getByRole("combobox"));
+    expect(list.compareDocumentPosition(screen.getByTestId("decoration")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("inline (Home): the list comes after the decoration, in the flow, so it pushes what follows down", async () => {
+    const user = userEvent.setup();
+    renderField("inline");
+    await user.type(screen.getByRole("combobox"), "blackwork near Durrës");
+    const list = await screen.findByRole("listbox");
+    expect(list.className).not.toMatch(/\babsolute\b/);
+    expect(list).toHaveClass("relative", "mt-3");
+    expect(screen.getByTestId("decoration").compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // ...and before the chips, which it pushes down with the rest.
+    expect(list.compareDocumentPosition(screen.getByTestId("search-chips")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The combobox wiring is the same in both places.
+    const box = screen.getByRole("combobox");
+    expect(box).toHaveAttribute("aria-controls", list.id);
+    expect(box).toHaveAttribute("aria-expanded", "true");
   });
 });

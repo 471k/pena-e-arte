@@ -31,5 +31,16 @@ export default defineConfig({
   projects: [
     { name: "live-light", use: { ...devices["Desktop Chrome"], colorScheme: "light" } },
     { name: "live-dark", use: { ...devices["Desktop Chrome"], colorScheme: "dark" } },
+    // REDESIGN-INK-RELAND: a 390x844 touch phone for the tests tagged @phone (the search clicks, done as taps).
+    {
+      name: "live-phone-light",
+      grep: /@phone/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "light" },
+    },
+    {
+      name: "live-phone-dark",
+      grep: /@phone/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "dark" },
+    },
   ],
 });

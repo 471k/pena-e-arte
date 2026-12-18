@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
-import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, within, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
@@ -202,6 +202,28 @@ describe("HomePage: hero and search (LP3 S1)", () => {
     expect(field).toHaveValue("Blackwork");
     await user.click(screen.getByRole("button", { name: HOME_SEARCH_SUBMIT }));
     expect(await screen.findByTestId("discover-url")).toHaveTextContent("/discover?style=blackwork");
+  });
+
+  it("with the list open, pressing Discover studios keeps focus in the field and the list where it is, then searches (RELAND R4)", async () => {
+    const user = userEvent.setup();
+    renderHome();
+    await settled();
+    const field = screen.getByRole("combobox", { name: SEARCH_FIELD_LABEL });
+    await user.type(field, "blackwork near Durrës");
+    const list = await screen.findByRole("listbox");
+    expect(list).toBeVisible();
+    // The list is in the flow before the button (it pushes it down), never over it.
+    const submit = screen.getByRole("button", { name: HOME_SEARCH_SUBMIT });
+    expect(list.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.className).not.toMatch(/\babsolute\b/);
+
+    // Mouse-down's default (moving focus to the button) is prevented, so the field keeps focus and the list stays open.
+    expect(fireEvent.mouseDown(submit)).toBe(false);
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole("listbox")).toBeVisible();
+
+    await user.click(submit);
+    expect(await screen.findByTestId("discover-url")).toHaveTextContent("/discover?style=blackwork&where=Durr%C3%ABs");
   });
 
   it("discoverSearchPath trims and drops empty parts, puts the style first; Discover reads the values back decoded", () => {

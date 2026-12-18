@@ -175,3 +175,35 @@ test("owner day has no WCAG 2.2 AA violations at 1440 and at 390", async ({ page
   await expect(page.getByTestId("day-list")).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
+
+test("owner day: the now-line runs behind the session in progress, and the phone list has its now row instead (RELAND R5)", async ({ page }, testInfo) => {
+  await openOwnerDay(page, 1440);
+  const timeline = page.getByTestId("day-timeline");
+  // Ana L., Confirmed 14:00–18:00, is in progress at 14:20 on Ardit Hoxha's lane.
+  const block = timeline.locator('[data-testid="timeline-block"][data-status="Confirmed"]')
+    .filter({ has: page.getByRole("link", { name: named("Ana L.", "Blackwork sleeve, session 2", "Confirmed") }) });
+  await expect(block).toHaveCount(1);
+  const line = timeline.locator('[data-testid="timeline-needle"] > span').first();
+  const lineBox = (await line.boundingBox())!;
+  const blockBox = (await block.boundingBox())!;
+  const x = lineBox.x + lineBox.width / 2;
+  const y = blockBox.y + blockBox.height / 2;
+  expect(x).toBeGreaterThan(blockBox.x);
+  expect(x).toBeLessThan(blockBox.x + blockBox.width);
+  // What's on top where the line crosses the block is the block: the line is behind it. The needle is
+  // pointer-events: none, which elementFromPoint skips, so the probe makes it hit-testable for the one reading;
+  // otherwise this would pass with the line painted over the block too.
+  const hitIsBlock: boolean = await block.evaluate((el, [px, py]) => {
+    const needle = document.querySelector<HTMLElement>('[data-testid="timeline-needle"]')!;
+    needle.style.pointerEvents = "auto";
+    const hit = document.elementFromPoint(px, py);
+    needle.style.pointerEvents = "";
+    return hit?.closest('[data-testid="timeline-block"]') === el;
+  }, [x, y]);
+  expect(hitIsBlock, "the now-line paints over the session in progress").toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("p3-needle-1440.png") });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("timeline-needle")).toBeHidden();
+  await expect(page.getByTestId("day-list").getByTestId("day-list-now")).toBeVisible();
+});
