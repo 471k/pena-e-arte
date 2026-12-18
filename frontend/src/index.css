@@ -692,3 +692,23 @@ body {
 [data-radix-select-viewport].select-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* ── Status texture (REDESIGN-INK P3, 2026-12-18) ─────────────────────────────────────────────────────────────────
+   "Completed" (D13) and the part of a started session that has gone by: a dotwork strip, light at the top and dense
+   at the bottom, 500x80 CSS px anchored to the bottom edge. Ink dots on the light canvas, ivory dots on the dark one
+   (the After Hours scheme follows the device, like the tokens above). Decorative: the block's 1px outline (3.99 / 4.46
+   against the canvas) and its word carry the meaning, and in forced colours the texture is dropped. A new block beside
+   the theme blocks, never inside them. */
+.status-dotwork {
+  background-color: var(--color-background);
+  background-image: url("/images/ui/dotwork-ink.webp");
+  background-size: 500px 80px;
+  background-position: left bottom;
+  background-repeat: repeat-x;
+}
+@media (prefers-color-scheme: dark) {
+  .status-dotwork { background-image: url("/images/ui/dotwork-ivory.webp"); }
+}
+@media (forced-colors: active) {
+  .status-dotwork { background-image: none; }
+}

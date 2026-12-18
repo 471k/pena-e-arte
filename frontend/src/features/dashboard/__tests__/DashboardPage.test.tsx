@@ -241,17 +241,22 @@ describe("DashboardPage", () => {
 
   // ── Header ──────────────────────────────────────────────────────────────────
 
-  it("renders the Dashboard header text", () => {
+  it("titles the page with the studio's date, and offers Book appointment", async () => {
     renderPage();
-    expect(screen.getByText("Dashboard")).toBeInTheDocument();
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1).toHaveAttribute("data-testid", "dashboard-date");
+    expect(await screen.findByRole("button", { name: "Book appointment" })).toBeInTheDocument();
   });
 
-  // ── Today section ────────────────────────────────────────────────────────────
+  // ── Today by artist ──────────────────────────────────────────────────────────
 
-  it("shows the Today section heading", async () => {
+  it("has the Today by artist, Needs you and This week sections, in that order", async () => {
     renderPage();
-    // The TodaySection heading is a <span>; the stat card label is a <div> — use selector to disambiguate
-    expect(await screen.findByText("Today", { selector: "span" })).toBeInTheDocument();
+    await screen.findByText("No appointments today.");
+    // The setup checklist (kept above the day, unchanged) has its own heading.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).filter((t) => t !== "Studio setup")).toEqual([
+      "Today by artist", "Needs you", "This week",
+    ]);
   });
 
   it("shows skeleton rows while appointments are fetching", () => {
@@ -274,55 +279,74 @@ describe("DashboardPage", () => {
     expect(await screen.findByText("Failed to load appointments.")).toBeInTheDocument();
   });
 
-  it("shows appointment count in Today header when appointments exist", async () => {
+  it("the line under the date counts today's appointments: cancelled and no-shows left out, requests named", async () => {
     server.use(
-      http.get("http://localhost/api/v1/appointments", () =>
-        HttpResponse.json([APPOINTMENT]),
-      ),
+      http.get("http://localhost/api/v1/appointments", () => HttpResponse.json([
+        APPOINTMENT,
+        { ...APPOINTMENT, id: "appt-2", status: "Pending" },
+        { ...APPOINTMENT, id: "appt-3", status: "Pending" },
+        { ...APPOINTMENT, id: "appt-4", status: "Cancelled" },
+        { ...APPOINTMENT, id: "appt-5", status: "NoShow" },
+      ])),
     );
     renderPage();
-    expect(await screen.findByText("1 appointment")).toBeInTheDocument();
+    expect(await screen.findByTestId("day-summary")).toHaveTextContent(/^3 appointments today, 2 not confirmed yet$/);
   });
 
-  it("shows the appointment status badge when appointments exist", async () => {
+  it("the line says 'No appointments today' on an empty day, and the day says so with its two buttons", async () => {
+    renderPage();
+    expect(await screen.findByTestId("day-summary")).toHaveTextContent(/^No appointments today$/);
+    expect(screen.getByTestId("day-empty")).toHaveTextContent("No appointments today.");
+  });
+
+  it("a day of only cancelled bookings still shows them on the timeline, but counts none", async () => {
     server.use(
       http.get("http://localhost/api/v1/appointments", () =>
-        HttpResponse.json([APPOINTMENT]),
-      ),
+        HttpResponse.json([{ ...APPOINTMENT, status: "Cancelled", clientName: "Rei K." }])),
     );
     renderPage();
-    expect(await screen.findByText("Confirmed")).toBeInTheDocument();
+    const timeline = await screen.findByTestId("day-timeline");
+    expect(within(timeline).getByRole("link", { name: "Rei K., Cancelled" })).toBeInTheDocument();
+    expect(screen.getByTestId("day-summary")).toHaveTextContent(/^No appointments today$/);
   });
 
-  it("shows the artist name resolved from the appointment's artistId", async () => {
+  it("draws a lane named after the artist, with a block that names the booking and opens it", async () => {
     server.use(
       http.get("http://localhost/api/v1/appointments", () =>
-        HttpResponse.json([APPOINTMENT]),
-      ),
+        HttpResponse.json([{ ...APPOINTMENT, clientName: "Genti B.", serviceName: "Fineline rose" }])),
     );
     renderPage();
-    expect(await screen.findByText("Ana Costa")).toBeInTheDocument();
+    const timeline = await screen.findByTestId("day-timeline");
+    expect(within(timeline).getByRole("heading", { level: 3, name: "Ana Costa" })).toBeInTheDocument();
+    expect(within(timeline).getByRole("link", { name: "Genti B., Fineline rose, Confirmed" }))
+      .toHaveAttribute("href", "/appointments/appt-0001");
+    // The phone list has the same artist and the same booking.
+    const list = screen.getByTestId("day-list");
+    expect(within(list).getByRole("heading", { level: 3, name: "Ana Costa" })).toBeInTheDocument();
+    expect(within(list).getByRole("link", { name: /^Genti B\., Fineline rose, Confirmed/ })).toBeInTheDocument();
   });
 
-  it("shows '—' for an appointment with an unknown artistId", async () => {
-    const unknownArtistAppt: AppointmentResponse = { ...APPOINTMENT, artistId: "artist-unknown" };
+  it("a booking whose artist isn't in the artists list still gets a lane, named from the booking", async () => {
     server.use(
       http.get("http://localhost/api/v1/appointments", () =>
-        HttpResponse.json([unknownArtistAppt]),
-      ),
+        HttpResponse.json([{ ...APPOINTMENT, artistId: "artist-gone", artistName: "Sara Meta" }])),
     );
     renderPage();
-    expect(await screen.findByText("—")).toBeInTheDocument();
+    const timeline = await screen.findByTestId("day-timeline");
+    expect(within(timeline).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Sara Meta"]);
   });
 
-  it("View schedule button navigates to /schedule", async () => {
-    const user = userEvent.setup();
+  it("a request with no artist goes in a 'No artist yet' lane, last", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/appointments", () => HttpResponse.json([
+        { ...APPOINTMENT, id: "appt-free", artistId: null, status: "Pending", clientName: "Lorik D." },
+        APPOINTMENT,
+      ])),
+    );
     renderPage();
-    await screen.findByText("No appointments today.");
-
-    await user.click(screen.getByRole("button", { name: /view schedule/i }));
-
-    expect(screen.getByTestId("schedule-page")).toBeInTheDocument();
+    const timeline = await screen.findByTestId("day-timeline");
+    expect(within(timeline).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Ana Costa", "No artist yet"]);
+    expect(within(timeline).getByRole("link", { name: "Lorik D., Requested" })).toBeInTheDocument();
   });
 
   // ── Cash to confirm (was "Awaiting Cash") ─────────────────────────────────
@@ -592,15 +616,16 @@ describe("DashboardPage", () => {
 
   it("empty state shows 'Book Appointment' button", async () => {
     renderPage();
-    expect(await screen.findByRole("button", { name: /^Book Appointment$/i })).toBeInTheDocument();
+    const empty = await screen.findByTestId("day-empty");
+    expect(within(empty).getByRole("button", { name: "Book Appointment" })).toBeInTheDocument();
   });
 
   it("'Book Appointment' button navigates to /schedule", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText("No appointments today.");
+    const empty = await screen.findByTestId("day-empty");
 
-    await user.click(screen.getByRole("button", { name: /^Book Appointment$/i }));
+    await user.click(within(empty).getByRole("button", { name: "Book Appointment" }));
 
     expect(screen.getByTestId("schedule-page")).toBeInTheDocument();
   });
@@ -622,64 +647,56 @@ describe("DashboardPage", () => {
 
   // ── Header CTA ──────────────────────────────────────────────────────────────
 
-  it("header shows '+ Book Appointment' button always", async () => {
-    // With appointments present, the empty state is gone but header CTA stays
+  it("header shows 'Book appointment' always, with today's bookings on the page too", async () => {
     server.use(
       http.get("http://localhost/api/v1/appointments", () =>
         HttpResponse.json([APPOINTMENT]),
       ),
     );
     renderPage();
-    await screen.findByText("Ana Costa");
-    expect(screen.getByRole("button", { name: /\+ book appointment/i })).toBeInTheDocument();
+    await screen.findByTestId("day-timeline");
+    expect(screen.getByRole("button", { name: "Book appointment" })).toBeInTheDocument();
   });
 
-  it("header '+ Book Appointment' button navigates to /schedule", async () => {
+  it("header 'Book appointment' navigates to /schedule, where today's '+ Book Appointment' went", async () => {
     const user = userEvent.setup();
     renderPage();
-    // Wait for page to settle (no appointments)
     await screen.findByText("No appointments today.");
 
-    await user.click(screen.getByRole("button", { name: /\+ book appointment/i }));
+    await user.click(screen.getByRole("button", { name: "Book appointment" }));
 
     expect(screen.getByTestId("schedule-page")).toBeInTheDocument();
   });
 
   // ── KPI stat cards ──────────────────────────────────────────────────────────
 
-  it("stat cards section renders Today, This Week, and Unpaid deposits labels", async () => {
-    renderPage();
-    await screen.findByText("No appointments today.");
-    expect(screen.getByTestId("stat-today")).toBeInTheDocument();
-    expect(screen.getByTestId("stat-week")).toBeInTheDocument();
-    expect(screen.getByTestId("stat-deposits")).toBeInTheDocument();
-  });
+  // ── This week and unpaid deposits (replace the three stat cards) ──────────────
 
-  it("Today stat shows 0 when no appointments", async () => {
-    renderPage();
-    await screen.findByText("No appointments today.");
-    expect(within(screen.getByTestId("stat-today")).getByText("0")).toBeInTheDocument();
-  });
-
-  it("Today stat shows correct count when appointments exist", async () => {
+  it("This week: one dot per Confirmed or Completed, a ring per request, cancelled and no-shows not counted", async () => {
     server.use(
-      http.get("http://localhost/api/v1/appointments", () =>
-        HttpResponse.json([APPOINTMENT]),
-      ),
+      http.get("http://localhost/api/v1/appointments", () => HttpResponse.json([
+        APPOINTMENT,
+        { ...APPOINTMENT, id: "appt-2", status: "Completed" },
+        { ...APPOINTMENT, id: "appt-3", status: "Pending" },
+        { ...APPOINTMENT, id: "appt-4", status: "Cancelled" },
+        { ...APPOINTMENT, id: "appt-5", status: "NoShow" },
+      ])),
     );
     renderPage();
-    await screen.findByText("Ana Costa");
-    expect(within(screen.getByTestId("stat-today")).getByText("1")).toBeInTheDocument();
+    const week = await screen.findByTestId("this-week");
+    expect(await within(week).findByTestId("week-total")).toHaveTextContent("3 appointments. One dot each.");
+    const today = within(week).getAllByTestId("week-day")[0];
+    expect(today).toHaveAttribute("data-today", "true");
+    expect(within(today).getAllByTestId("week-dot")).toHaveLength(2);
+    expect(within(today).getAllByTestId("week-ring")).toHaveLength(1);
+    expect(today).toHaveTextContent(/3 appointments, 1 waiting/);
+    expect(within(week).getAllByTestId("week-day")).toHaveLength(7);
   });
 
-  it("stat cards show skeleton while appointments are loading", () => {
+  it("This week shows a skeleton while appointments are loading, never a row of zeros", () => {
     renderPage();
-    // Before data arrives, stat-today should show a skeleton (not the number)
-    const todayCard = screen.getByTestId("stat-today");
-    // The Skeleton component renders — the number span is absent
-    expect(within(todayCard).queryByRole("heading")).not.toBeInTheDocument();
-    // And no numeric text yet
-    expect(within(todayCard).queryByText("0")).not.toBeInTheDocument();
+    expect(screen.getByTestId("week-loading")).toBeInTheDocument();
+    expect(screen.queryAllByTestId("week-day")).toHaveLength(0);
   });
 
   it("Unpaid deposits stat shows the server's count of unpaid deposits in the next 7 days", async () => {
@@ -711,22 +728,11 @@ describe("DashboardPage", () => {
     expect(card).not.toHaveTextContent(/Deposits Due/i);
   });
 
-  // At phone width the deposits label wraps in a third-width card. In a flex row centred on its middle, the icon sat
-  // between the lines and was squeezed to 0-7px wide (measured in Chrome, 28 Nov 2026). jsdom has no layout, so this
-  // pins the structure that keeps it on the first line: floated, one text-xs line tall, not shrinkable by flex.
-  it("each stat card's icon sits on the label's first line: floated, one line tall, and the label is plain text", async () => {
+  it("the old stat cards are gone: the week and the day carry those numbers now", async () => {
     renderPage();
     await screen.findByText("No appointments today.");
-    for (const id of ["stat-today", "stat-week", "stat-deposits"]) {
-      const row = screen.getByTestId(id).firstElementChild as HTMLElement;
-      expect(row.className).not.toMatch(/(^| )(flex|items-center)( |$)/);
-      const iconBox = row.firstElementChild as HTMLElement;
-      expect(iconBox.className).toContain("float-left");
-      expect(iconBox.className).toContain("h-4");
-      expect(iconBox).toHaveAttribute("aria-hidden", "true");
-      expect(iconBox.querySelector("svg")).not.toBeNull();
-    }
-    expect(screen.getByTestId("stat-deposits").firstElementChild).toHaveTextContent(/^Unpaid deposits \(7 days\)$/);
+    expect(screen.queryByTestId("stat-today")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("stat-week")).not.toBeInTheDocument();
   });
 });
 
@@ -756,12 +762,13 @@ describe("DashboardPage — the studio's today (S01)", () => {
     expect(screen.getByTestId("dashboard-date")).toHaveTextContent("Sunday 15 November");
   });
 
-  it("shows today's count as unavailable, never 0, when the appointments can't be loaded", async () => {
+  it("says this week couldn't be loaded, never a row of zeros, when the appointments can't be loaded", async () => {
     server.use(http.get("http://localhost/api/v1/appointments", () => HttpResponse.json({ message: "x" }, { status: 500 })));
     renderPage();
-    const stat = await screen.findByTestId("stat-today");
-    expect(await within(stat).findByLabelText("Unavailable")).toBeInTheDocument();
-    expect(stat).not.toHaveTextContent(/\b0\b/);
+    const week = await screen.findByTestId("this-week");
+    expect(await within(week).findByRole("alert")).toHaveTextContent("This week couldn't be loaded.");
+    expect(within(week).queryAllByTestId("week-day")).toHaveLength(0);
+    expect(screen.queryByTestId("day-summary")).not.toBeInTheDocument();
   });
 });
 

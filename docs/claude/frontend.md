@@ -501,6 +501,14 @@ or test name. Check width and spacing too, not height alone.
 - **Where the list goes: `listPlacement`.** `"overlay"` (default) floats the list under the input; use it where the form's button sits beside the field (Discover). `"inline"` puts it in the flow after the search line, so it pushes what follows down; use it whenever the form's own button is under the field (Home), and give that button `onMouseDown={(e) => e.preventDefault()}` so a click doesn't blur the field, close the list and move the button before the click lands. Test any such form by **clicking** its button with the list open, at desktop and 390px (REDESIGN-INK-RELAND: the 18 Dec live check failed on exactly that).
 - **Empty search results** use `NoSearchResults` (paper, real-href links that also work with a plain click through `onSearch`); `PortfolioFeed` takes it as `emptyState` and a controlled `style`.
 
+## Status shapes and the day timeline (REDESIGN-INK P3, 2026-12-18)
+
+- **Status is a shape, and a word.** D13's five shapes live in `features/appointments/components/statusShape.ts` (`STATUS_WORD`, `statusShapeClass`, `statusTextClass`, `statusNameClass`) and `AppointmentStatusBlock.tsx` (`StatusWord`, `StatusShapeKey`). Use them wherever an appointment is drawn as a block; never colour alone. Pending is always said "Requested".
+- **Dotwork** is `.status-dotwork` in `index.css` (its own block after the theme blocks): canvas ground, ink dots on light, ivory dots on dark, none in forced colours. Text on it sits on a canvas chip (`statusTextClass`).
+- **Times on the studio's wall clock.** Position by `minutesIntoDay` / `studioWallClock` (S01), not by elapsed ms since midnight, so a clock-change day stays right. "Now" comes from `useMinuteClock` (one timer, on the minute); pass it down as a prop so tests can fix it.
+- **Block names from content.** A block's name is its visible lines joined by screen-reader-only commas inside the line before plus a `{" "}` between lines: jsdom and Chrome then agree on "Client, Service, Status" (Chrome adds a space before the comma; e2e matches with `\s*,\s*`). Don't use `aria-label` on a block: WCAG 2.5.3.
+- **Wide view vs list.** The timeline is `hidden page-md:block` in a focusable sideways-scrolling region (min 1000px); below 800px the list (`page-md:hidden`). Both are in the DOM; scope queries with `within(getByTestId("day-timeline"|"day-list"))`.
+
 ## Component Rules
 
 - One component per file. File name matches component name.

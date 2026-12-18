@@ -7,7 +7,7 @@ import { STUDIO_ID, ARTIST_ID, OWNER_TOKEN, mockApiFallback, loginAs } from "./h
 //    drawer, or artist mode is only reachable through "My Portfolio", which doesn't say it swaps the menu;
 //  - the onboarding tour's switch step must point at that drawer copy, not at the hidden header one;
 //  - the Dashboard header used to put "Dashboard" against "+ Book Appointment" and wrap the date to
-//    three lines.
+//    three lines (since REDESIGN-INK P3 the date is the title and the button is "Book appointment").
 // jsdom can't see any of this; it needs real layout. Same measuring approach as studio-settings-mobile.
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -147,24 +147,27 @@ test("owner at 768px and 200% text: the header folds and the tour's Owner/Artist
 });
 
 for (const width of [390, 320]) {
+  // REDESIGN-INK P3: the header is the studio's date as the h1, a line on the day under it, and "Book appointment".
+  // On a phone the button drops under the title rather than squeezing it.
   test(`owner: the Dashboard header fits ${width}px with nothing colliding`, async ({ page }) => {
     await signInAsDualRoleOwner(page);
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/dashboard");
 
-    const button = page.getByRole("button", { name: /\+ book appointment/i });
+    const button = page.getByRole("button", { name: "Book appointment", exact: true });
     await expect(button).toBeVisible();
-    const titleEl = page.getByText("Dashboard", { exact: true }).filter({ visible: true }).first();
-    const date = page.getByTestId("dashboard-date");
+    const title = page.getByRole("heading", { level: 1 });
+    await expect(title).toHaveAttribute("data-testid", "dashboard-date");
 
-    const [titleBox, buttonBox, dateBox] = await Promise.all([titleEl.boundingBox(), button.boundingBox(), date.boundingBox()]);
+    const [titleBox, buttonBox] = await Promise.all([title.boundingBox(), button.boundingBox()]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
     expect(overflow, "the page scrolls sideways").toBeLessThanOrEqual(0);
     expect(buttonBox!.x + buttonBox!.width, "the button runs past the viewport edge").toBeLessThanOrEqual(width);
-    expect(titleBox!.x + titleBox!.width, "the title touches the button").toBeLessThan(buttonBox!.x);
-    expect(dateBox!.x + dateBox!.width, "the date runs under the button").toBeLessThan(buttonBox!.x);
-    // One line of text-xs (16px line-height), not the three it used to wrap to.
-    expect(dateBox!.height, "the date wraps").toBeLessThanOrEqual(20);
+    expect(titleBox!.x + titleBox!.width, "the title runs past the viewport edge").toBeLessThanOrEqual(width);
+    // Side by side or stacked, never overlapping.
+    const apart = titleBox!.x + titleBox!.width <= buttonBox!.x || titleBox!.y + titleBox!.height <= buttonBox!.y;
+    expect(apart, "the title and the button overlap").toBe(true);
+    expect(buttonBox!.height, "the button is a 44px target").toBeGreaterThanOrEqual(44);
   });
 }

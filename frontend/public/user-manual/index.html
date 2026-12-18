@@ -2475,38 +2475,55 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-owner">Owner</span> Dashboard</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>The owner's home screen at <code>/dashboard</code>. It leads with what needs a decision from you, under <span class="step-title">Needs you</span>, then shows the counts and today's appointments. Every number is the full count for your studio, worked out by the server, never just the rows that happen to be on screen.</p>
+<p>The owner's home screen at <code>/dashboard</code>. Its title is today's date in your studio, with a line under it such as &ldquo;9 appointments today, 2 not confirmed yet&rdquo; (cancelled bookings and no-shows aren't counted) and the <span class="step-title">Book appointment</span> button. Then <span class="step-title">Today by artist</span>, the day laid out per artist with a needle at the time now, and below it what needs a decision from you, under <span class="step-title">Needs you</span>, beside <span class="step-title">This week</span>. Every number is the full count for your studio, worked out by the server, never just the rows that happen to be on screen. Light and dark follow your device.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 480" role="img" aria-label="Owner dashboard wireframe">
+<svg viewBox="0 0 760 520" role="img" aria-label="Owner dashboard wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
-<text x="16" y="25" font-size="10" font-weight="700">Dashboard · Schedule · Artists · Clients · Designs · Payments · Billing · Studio Settings</text>
-<rect x="0" y="40" width="760" height="26" fill="#3b82f6" fill-opacity="0.12"/>
-<text x="270" y="57" font-size="9">Trial ends in 9 days.</text><text x="600" y="57" font-size="9" font-weight="700">Subscribe</text>
-<rect x="230" y="76" width="300" height="40" rx="6" fill="currentColor" fill-opacity="0.05"/>
-<text x="240" y="94" font-size="9" font-weight="700">Studio setup — 2/3 complete</text>
-<text x="240" y="108" font-size="8" fill-opacity="0.6">◌ Set your hours — we've set opening hours for you. Check they're right.</text>
-<rect x="230" y="124" width="300" height="140" rx="6" fill="currentColor" fill-opacity="0.04"/>
-<text x="240" y="142" font-size="9" font-weight="700">Needs you</text>
-<text x="240" y="162" font-size="8" font-weight="700">Requests with no artist (4)</text>
-<text x="240" y="176" font-size="8" fill-opacity="0.6">Thu 13 Nov, 11:00 · Ard Kola · No artist assigned</text><text x="500" y="176" font-size="8">Assign</text>
-<text x="240" y="190" font-size="8" fill-opacity="0.6">Show 1 more</text>
-<text x="240" y="208" font-size="8" font-weight="700">Not ready yet (next 7 days) (2)</text>
-<text x="240" y="228" font-size="8" font-weight="700">Cash to confirm (1)</text>
-<text x="240" y="242" font-size="8" fill-opacity="0.6">Wed 5 Nov, 14:00 · Elena Martins</text><text x="456" y="242" font-size="8">Mark cash received</text>
-<text x="240" y="255" font-size="8" fill-opacity="0.6">€50 to collect in cash · Session was 6 days ago</text>
-<rect x="230" y="272" width="96" height="50" rx="6" fill="currentColor" fill-opacity="0.04"/><text x="238" y="290" font-size="8">Today</text><text x="238" y="310" font-size="16" font-weight="700">3</text>
-<rect x="332" y="272" width="96" height="50" rx="6" fill="currentColor" fill-opacity="0.04"/><text x="340" y="290" font-size="8">This Week</text><text x="340" y="310" font-size="16" font-weight="700">11</text>
-<rect x="434" y="272" width="96" height="50" rx="6" fill="currentColor" fill-opacity="0.04"/><text x="442" y="286" font-size="8">Unpaid deposits</text><text x="442" y="296" font-size="8">(7 days)</text><text x="442" y="310" font-size="16" font-weight="700">2</text>
-<rect x="230" y="330" width="300" height="60" rx="6" fill="currentColor" fill-opacity="0.04"/>
-<text x="240" y="348" font-size="9" font-weight="700">Today</text>
-<text x="240" y="366" font-size="8" fill-opacity="0.6">10:00 · Confirmed · Elena Martins</text>
+<text x="16" y="25" font-size="10" font-weight="700">TattooOS · Dashboard · Schedule · Messages · People · Payments · Catalog · Reports</text>
+<text x="40" y="78" font-size="22" font-weight="700">Wednesday 16 December</text>
+<text x="40" y="98" font-size="10" fill-opacity="0.7">9 appointments today, 2 not confirmed yet</text>
+<rect x="600" y="60" width="120" height="28" rx="3" fill="#7c3aed"/><text x="615" y="78" font-size="10" fill="#fff">Book appointment</text>
+<text x="40" y="128" font-size="13" font-weight="700">Today by artist</text>
+<text x="130" y="152" font-size="8" fill-opacity="0.6">10:00</text><text x="250" y="152" font-size="8" fill-opacity="0.6">12:00</text><text x="370" y="152" font-size="8" fill-opacity="0.6">14:00</text><text x="490" y="152" font-size="8" fill-opacity="0.6">16:00</text><text x="610" y="152" font-size="8" fill-opacity="0.6">18:00</text><text x="700" y="152" font-size="8" fill-opacity="0.6">20:00</text>
+<text x="398" y="140" font-size="9" font-weight="700">14:20</text>
+<line x1="390" y1="146" x2="390" y2="296" stroke="#7c3aed" stroke-width="2"/>
+<text x="40" y="180" font-size="9">Ardit Hoxha</text>
+<rect x="160" y="164" width="170" height="28" rx="2" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-opacity="0.5"/><text x="166" y="182" font-size="8">Genti B. · Completed (dotted)</text>
+<rect x="370" y="164" width="240" height="28" rx="2" fill="#19161D" stroke="#F5F1E8" stroke-opacity="0.6"/><text x="376" y="182" font-size="8" fill="#F5F1E8">Ana L. · Blackwork sleeve · Confirmed (solid)</text>
+<rect x="640" y="164" width="60" height="28" rx="2" fill="none" stroke="currentColor" stroke-opacity="0.5" stroke-dasharray="3,2"/><text x="645" y="182" font-size="8" text-decoration="line-through">Rei K.</text>
+<text x="40" y="220" font-size="9">Sara Meta</text>
+<rect x="130" y="204" width="90" height="28" rx="2" fill="none" stroke="#b45309" stroke-width="2"/><text x="136" y="222" font-size="8">Edi P. · ⊘ No show</text>
+<text x="40" y="262" font-size="9" fill="#7c3aed">No artist yet</text>
+<rect x="490" y="246" width="120" height="28" rx="2" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="4,3"/><text x="496" y="264" font-size="8" fill="#7c3aed">Lorik D. · Requested</text>
+<text x="40" y="314" font-size="8" fill-opacity="0.7">Key: ┅ Requested · ■ Confirmed · ░ Completed · ┄ Cancelled · ▭ No show</text>
+<text x="40" y="350" font-size="13" font-weight="700">Needs you</text>
+<text x="40" y="374" font-size="8" font-weight="700">Requests with no artist (1)</text><text x="200" y="374" font-size="8" fill-opacity="0.7">Wed 16 Dec, 16:00 · Lorik D. · No artist assigned</text>
+<rect x="420" y="362" width="50" height="20" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.5"/><text x="430" y="376" font-size="8">Assign</text>
+<text x="40" y="404" font-size="8" font-weight="700">Deposits not paid (next 7 days) (2)</text><text x="200" y="404" font-size="8" fill-opacity="0.7">Thu 17 Dec, 11:00 · Dea P.</text>
+<rect x="420" y="392" width="50" height="20" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.5"/><text x="432" y="406" font-size="8">Open</text>
+<text x="530" y="350" font-size="13" font-weight="700">This week</text>
+<text x="530" y="366" font-size="8" fill-opacity="0.7">31 appointments. One dot each.</text>
+<g fill="currentColor"><circle cx="540" cy="440" r="4"/><circle cx="540" cy="430" r="4"/><circle cx="540" cy="420" r="4"/><circle cx="565" cy="440" r="4"/><circle cx="565" cy="430" r="4"/><circle cx="590" cy="440" r="4"/></g>
+<circle cx="540" cy="410" r="4" fill="none" stroke="#7c3aed" stroke-dasharray="2,1.5"/><circle cx="590" cy="430" r="4" fill="none" stroke="#7c3aed" stroke-dasharray="2,1.5"/>
+<line x1="530" y1="452" x2="720" y2="452" stroke="currentColor" stroke-opacity="0.3" stroke-width="2"/><line x1="530" y1="452" x2="552" y2="452" stroke="#7c3aed" stroke-width="3"/>
+<text x="533" y="466" font-size="8" font-weight="700">Wed</text><text x="558" y="466" font-size="8" fill-opacity="0.6">Thu</text><text x="583" y="466" font-size="8" fill-opacity="0.6">Fri</text>
+<text x="530" y="496" font-size="9">Unpaid deposits (7 days)</text><text x="705" y="498" font-size="14" font-weight="700">2</text>
 </svg>
 </figure>
-<figcaption>Owner dashboard — setup, then "Needs you", then the counts and today's schedule</figcaption>
+<figcaption>Owner dashboard: the date and the day's line, today by artist with the needle at now and the five status shapes, then &ldquo;Needs you&rdquo; beside &ldquo;This week&rdquo;</figcaption>
 <h3>Steps (in page order)</h3>
 <ol class="steps">
 <li>Subscription banner (only shown if trialing, past due or cancelled) with a matching call to action.</li>
 <li>Setup checklist, while anything in it is left to do (see <a href="#owner-setup-checklist">Setup checklist</a>).</li>
+<li><span class="step-title">Today by artist</span>: one row for each artist with a booking today, in the order of your artists list, then a <span class="step-title">No artist yet</span> row for requests nobody is assigned to. Each booking is a block from its start to its end that names the client, the service (or the start of the brief) and its status; click it to open the appointment. The hours run from 10:00 to 20:00 and stretch to an earlier start or a later end. The shape says the status, and the block says it in words too:
+  <ul>
+  <li><span class="step-title">Requested</span>: a dashed violet outline.</li>
+  <li><span class="step-title">Confirmed</span>: a solid block. Once the session has started, a dotted strip along its bottom shows the time gone by.</li>
+  <li><span class="step-title">Completed</span>: dotted, with a thin outline.</li>
+  <li><span class="step-title">Cancelled</span>: a thin dashed outline, the name struck through.</li>
+  <li><span class="step-title">No show</span>: an amber outline and a crossed-circle mark.</li>
+  </ul>
+  The needle, a tattoo cartridge standing on a violet line, marks the time now (shown beside it) and moves once a minute; it hides outside the day's hours. A key under the day names the five shapes. Two bookings for one artist that overlap sit one above the other. On a phone, or with a large zoom, the day is a list instead: the time now, then each artist with their bookings in order, the time span on the left, and &ldquo;In progress&rdquo; on the session happening now.</li>
 <li><span class="step-title">Needs you</span>: one group per kind of decision, each only when it has something in it.
   <ul>
   <li><span class="step-title">Requests with no artist</span>: upcoming requests nobody is assigned to. <span class="step-title">Assign</span> opens the appointment.</li>
@@ -2516,8 +2533,8 @@ ol.steps li { margin: 6px 0; }
   <li><span class="step-title">Cash to confirm</span>: every deposit a client said they'd pay in cash and that hasn't been marked received, whatever the date, oldest session first. For a session that has already happened, each one says how long ago the session was; any still unconfirmed a week or more after the session is highlighted, and the group says how many there are. <span class="step-title">Mark cash received</span> once you have the money.</li>
   </ul>
 </li>
-<li>Stat cards: <span class="step-title">Today</span>, <span class="step-title">This Week</span>, and <span class="step-title">Unpaid deposits (7 days)</span> (the same number as "Deposits not paid"). It isn't everything you're owed: cash promises and deposits for sessions more than 7 days away aren't in it.</li>
-<li>Today's appointments, with a shortcut to <span class="step-title">Book Appointment</span> if there are none.</li>
+<li><span class="step-title">This week</span> (beside &ldquo;Needs you&rdquo; on a wide screen, under it on a narrow one): your studio's next seven days, one dot per appointment, a filled dot for confirmed or completed and a dashed ring for a request still waiting, the day's total above it and today underlined. Cancelled bookings and no-shows aren't counted. When any day has more than 12, the week shows bars with the number instead. Under it, <span class="step-title">Unpaid deposits (7 days)</span> (the same number as &ldquo;Deposits not paid&rdquo;). It isn't everything you're owed: cash promises and deposits for sessions more than 7 days away aren't in it.</li>
+<li>On a day with no bookings, the day says &ldquo;No appointments today.&rdquo; with <span class="step-title">Book Appointment</span> and <span class="step-title">View this week</span>.</li>
 </ol>
 <h3>How "Needs you" is arranged</h3>
 <ul>
@@ -2528,7 +2545,7 @@ ol.steps li { margin: 6px 0; }
 </ul>
 <div class="callout callout-tip"><strong>Over the Free plan's bookings:</strong> once more than 20 booking requests come in during a month, an amber note at the top shows the count with an <span class="step-title">Upgrade</span> link. Every request came through: clients can still book.</div>
 <div class="crosslinks">See also: <a href="#owner-setup-checklist">Setup checklist</a>, <a href="#owner-billing">Billing</a></div>
-<div class="callout callout-tip"><strong>Today is the studio's today:</strong> <span class="step-title">Today</span> and <span class="step-title">This Week</span> are your studio's days in its time zone, and today's times are studio time. If the time zone or today's appointments can't be loaded, the counts show "—" and the list offers <span class="step-title">Try again</span>, never a zero that isn't real.</div>
+<div class="callout callout-tip"><strong>Today is the studio's today:</strong> the date, <span class="step-title">Today by artist</span>, the needle and <span class="step-title">This week</span> use your studio's days and clock in its time zone, wherever you're viewing from. If the time zone or the appointments can't be loaded, the page says so and offers <span class="step-title">Try again</span>, never an empty day or a zero that isn't real.</div>
 </section>
 
 <section id="owner-setup-checklist" data-role="owner">
