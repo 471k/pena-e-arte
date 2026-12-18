@@ -12,6 +12,9 @@ name: Staging admin checks
 
 on:
   workflow_dispatch:
+  # TEMPORARY, pre-merge proof on staging only: removed in the next commit, before this PR merges.
+  push:
+    branches: [test/staging-admin-checks-2026-12-18]
 
 permissions:
   contents: read
