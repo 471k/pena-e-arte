@@ -1,8 +1,7 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, ChevronDown, RotateCw } from "lucide-react";
-import { Card, CardContent } from "@/shared/components/ui/card";
-import { Button } from "@/shared/components/ui/button";
+import { Button, buttonVariants } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Money } from "@/shared/components/Money";
 import { cn } from "@/shared/utils/cn";
@@ -24,6 +23,10 @@ import {
  * order by consequence (cash to confirm last) and only when they have something in them; nothing at
  * all is the good state and says so. Cash isn't hidden by sitting last: each promise on a past session
  * says how long ago the session was, and promises older than a week are marked.
+ *
+ * REDESIGN-INK P3 changed how it looks only: no card, each group's title on the left and its items on the right once
+ * the column is 32rem wide (a container query, so it holds beside "This week" and at 200 % text), and every action a
+ * 44px button. Data, order, counts and actions are as before.
  */
 
 /** How many items each group shows before the rest go behind "Show more". */
@@ -140,7 +143,7 @@ function Action({ kind, item }: { kind: OwnerExceptionKind; item: OwnerException
   return (
     <Link
       to={`/appointments/${item.appointmentId}`}
-      className="text-xs text-link underline underline-offset-2 shrink-0"
+      className={cn(buttonVariants({ variant: "outline" }), "min-h-11 shrink-0 px-4")}
       aria-label={`${label}: ${item.clientName}'s booking`}
     >
       {label}
@@ -157,7 +160,7 @@ interface ItemRowProps {
 
 function ItemRow({ kind, item, zone, generatedAt }: ItemRowProps) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5">
       <div className="min-w-0 space-y-0.5">
         <p className="text-sm break-words">
           <span className="font-medium tabular-nums">{formatWhen(item.appointmentDate, zone)}</span>
@@ -168,7 +171,10 @@ function ItemRow({ kind, item, zone, generatedAt }: ItemRowProps) {
           <Detail kind={kind} item={item} generatedAt={generatedAt} />
         </p>
       </div>
-      <Action kind={kind} item={item} />
+      {/* The cash button is the payments feature's own; this only makes its target 44px here. */}
+      <div className="shrink-0 [&_button]:min-h-11">
+        <Action kind={kind} item={item} />
+      </div>
     </li>
   );
 }
@@ -208,10 +214,15 @@ function Group({ group, windowDays, zone, generatedAt }: GroupProps) {
   const notSent = group.total - group.items.length;
 
   return (
-    <section aria-labelledby={headingId} data-testid={`exception-group-${group.kind}`} className="px-4 py-3">
-      <h3 id={headingId} className="text-sm font-medium">
+    <section
+      aria-labelledby={headingId}
+      data-testid={`exception-group-${group.kind}`}
+      className="grid gap-x-6 gap-y-1 py-4 @lg:grid-cols-[10rem_minmax(0,1fr)]"
+    >
+      <h3 id={headingId} className="pt-2.5 font-medium [overflow-wrap:anywhere]">
         {copy.title(windowDays)} <span className="text-muted-foreground font-normal tabular-nums">({group.total})</span>
       </h3>
+      <div className="min-w-0">
       {group.kind === OwnerExceptionKind.CashToConfirm && <AgedCashNote group={group} generatedAt={generatedAt} />}
       <ul className="divide-y divide-border">
         {visible.map((item, i) => (
@@ -244,6 +255,7 @@ function Group({ group, windowDays, zone, generatedAt }: GroupProps) {
           <Link to={copy.moreHref} className="text-link underline underline-offset-2">{copy.moreLabel}</Link>.
         </p>
       )}
+      </div>
     </section>
   );
 }
@@ -260,14 +272,11 @@ export function OwnerExceptions() {
   const groups = data && Array.isArray(data.groups) ? data.groups : null;
 
   return (
-    <Card data-testid="owner-exceptions">
-      <CardContent className="p-0">
-        <div className="flex items-center justify-between px-4 pt-4 pb-1">
-          <h2 className="text-sm font-medium">Needs you</h2>
-        </div>
+    <section data-testid="owner-exceptions" aria-labelledby="needs-you-heading" className="@container min-w-0">
+        <h2 id="needs-you-heading" className="mb-4 text-2xl font-semibold tracking-tight">Needs you</h2>
 
         {isLoading && (
-          <div className="px-4 pb-4 space-y-2" aria-label="Loading what needs you" data-testid="exceptions-loading">
+          <div className="pb-4 space-y-2" aria-label="Loading what needs you" data-testid="exceptions-loading">
             <Skeleton className="h-4 w-1/2" />
             <Skeleton className="h-4 w-3/4" />
             <Skeleton className="h-4 w-2/3" />
@@ -275,9 +284,9 @@ export function OwnerExceptions() {
         )}
 
         {!isLoading && errorMessage && (
-          <div className="px-4 pb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="pb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-destructive-text basis-0 grow min-w-[min(8rem,100%)]" role="alert">{errorMessage}</p>
-            <Button size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={isFetching} onClick={() => void refetch()}>
+            <Button size="sm" variant="outline" className="min-h-11 gap-1" disabled={isFetching} onClick={() => void refetch()}>
               <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
               Try again
             </Button>
@@ -285,7 +294,7 @@ export function OwnerExceptions() {
         )}
 
         {!isLoading && !errorMessage && groups && groups.length === 0 && (
-          <div className="px-4 pb-6 pt-2 flex flex-col items-center gap-2 text-center" data-testid="exceptions-empty">
+          <div className="border-t border-rule pb-6 pt-6 flex flex-col items-center gap-2 text-center" data-testid="exceptions-empty">
             <CheckCircle2 className="h-8 w-8 text-success-text" aria-hidden="true" />
             <p className="text-sm font-medium">Nothing needs you right now</p>
             <p className="text-xs text-muted-foreground max-w-sm">
@@ -296,13 +305,12 @@ export function OwnerExceptions() {
         )}
 
         {!isLoading && !errorMessage && data && groups && groups.length > 0 && (
-          <div className="divide-y divide-border">
+          <div className="divide-y divide-rule border-y border-rule">
             {groups.map((g) => (
               <Group key={g.kind} group={g} windowDays={data.windowDays} zone={zone} generatedAt={data.generatedAt} />
             ))}
           </div>
         )}
-      </CardContent>
-    </Card>
+    </section>
   );
 }

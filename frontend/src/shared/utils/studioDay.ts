@@ -64,6 +64,12 @@ export function studioWallDate(instant: Date, timeZone: string): WallDate {
   return { year: p.year, month: p.month, day: p.day };
 }
 
+/** The studio's wall date and clock time at `instant` (REDESIGN-INK P3: the day timeline and its needle). */
+export function studioWallClock(instant: Date, timeZone: string): WallDate & { hour: number; minute: number } {
+  const p = wallParts(instant, timeZone);
+  return { year: p.year, month: p.month, day: p.day, hour: p.hour, minute: p.minute };
+}
+
 /** `date` moved by `days` calendar days (wall arithmetic, no zone involved). */
 export function addWallDays(date: WallDate, days: number): WallDate {
   const d = new Date(Date.UTC(date.year, date.month - 1, date.day + days));
