@@ -464,6 +464,7 @@ jobs:
             --from-literal=Instagram__TokenEncryptionKey="${{ secrets.STAGING_INSTAGRAM_TOKEN_ENCRYPTION_KEY }}" \
             --from-literal=DataProtection__KeyEncryptionKey="${{ secrets.STAGING_DATA_PROTECTION_KEY_ENCRYPTION_KEY }}" \
             --from-literal=MEDIATR_LICENSE_KEY="${{ secrets.MEDIATR_LICENSE_KEY }}" \
+            --from-literal=StagingTestAdmin__Password="${{ secrets.STAGING_TEST_ADMIN_PASSWORD }}" \
             --from-literal=Social__StateSigningKey="${{ secrets.STAGING_SOCIAL_STATE_SIGNING_KEY }}" \
             --from-literal=Google__ClientId="${{ secrets.VITE_GOOGLE_CLIENT_ID }}" \
             --from-literal=Apple__ClientId="${{ secrets.VITE_APPLE_CLIENT_ID }}" \

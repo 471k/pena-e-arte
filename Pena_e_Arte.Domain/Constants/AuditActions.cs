@@ -137,6 +137,13 @@ public static class AuditActions
     /// never a MediatR command — see AdminBootstrapper.RunAsync.</summary>
     public const string AdminAccountBootstrapped = "Admin.AccountBootstrapped";
 
+    /// <summary>STAGING-TEST-ADMIN (18 Dec 2026): the staging-only test admin's lifecycle, written by
+    /// StagingTestAdminSeeder at startup (actor "system"), never by a MediatR command. Metadata is "{}".</summary>
+    public const string StagingTestAdminSeeded = "Admin.StagingTestAdminSeeded";
+    public const string StagingTestAdminRotated = "Admin.StagingTestAdminRotated";
+    public const string StagingTestAdminLocked = "Admin.StagingTestAdminLocked";
+    public const string StagingTestAdminUnlocked = "Admin.StagingTestAdminUnlocked";
+
     public const string CampaignSent = "Campaign.Sent";
     public const string ImpersonationSessionStarted = "ImpersonationSession.Started";
     public const string ImpersonationSessionEnded = "ImpersonationSession.Ended";
