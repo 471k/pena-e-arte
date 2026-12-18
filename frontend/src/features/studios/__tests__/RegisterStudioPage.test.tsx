@@ -272,11 +272,11 @@ describe("RegisterStudioPage — brand", () => {
     expect(picture.getAttribute("style")).toContain("width: 189px");
   });
 
-  it("the hero brand is not a link and adds no tab stop; the guest header's brand link is unchanged", () => {
+  it("the hero brand is not a link and adds no tab stop; the guest header's brand link goes home", () => {
     renderPage();
     expect(hero().querySelectorAll("a, button, input, [tabindex]")).toHaveLength(0);
-    const link = screen.getByRole("link", { name: "TattooOS — Discover studios" });
-    expect(link.getAttribute("href")).toBe("/discover");
+    const link = screen.getByRole("link", { name: "TattooOS — Home" });
+    expect(link.getAttribute("href")).toBe("/");
   });
 });
 

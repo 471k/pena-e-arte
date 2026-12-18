@@ -12,12 +12,12 @@ describe("BrandMark", () => {
         <BrandMark />
       </MemoryRouter>,
     );
-    return screen.getByRole("link", { name: "TattooOS — Discover studios" });
+    return screen.getByRole("link", { name: "TattooOS — Home" });
   }
 
-  it("keeps the same link, destination and name", () => {
+  it("goes home: one link to /, named TattooOS — Home (REDESIGN-INK-RELAND R7)", () => {
     const link = renderMark();
-    expect(link.getAttribute("href")).toBe("/discover");
+    expect(link.getAttribute("href")).toBe("/");
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 

@@ -63,6 +63,8 @@ public static class PublicEndpoints
         group.MapPost("/artists/{slug}/view", RecordArtistView)
              .AllowAnonymous().RequireRateLimiting("public-write");
         group.MapGet("/portfolio/feed", GetPortfolioFeed).AllowAnonymous().RequireRateLimiting("public-read");
+        // REDESIGN-INK P2: the search field's artist suggestions (architecture.md "AllowAnonymous Exceptions").
+        group.MapGet("/search/suggestions", GetSearchSuggestions).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("/studios/{slug}/design-catalog", GetDesignCatalog).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("/plans", GetPublicPlans).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("/portfolio/{imageId:guid}/reviews", GetPortfolioImageReviews).AllowAnonymous().RequireRateLimiting("public-read");
@@ -404,6 +406,13 @@ public static class PublicEndpoints
 
         List<PortfolioImageResponse> result = await mediator.Send(
             new GetPortfolioFeedQuery(lat, lng, radiusKm, page, pageSize, style, category, search), ct);
+        return Results.Ok(result);
+    }
+
+    // q is optional here so that a missing one is the validator's 422, like a too-short one, not a binding 400.
+    private static async Task<IResult> GetSearchSuggestions(ISender mediator, CancellationToken ct, string? q = null)
+    {
+        SearchSuggestionsResponse result = await mediator.Send(new GetSearchSuggestionsQuery(q ?? string.Empty), ct);
         return Results.Ok(result);
     }
 

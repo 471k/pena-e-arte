@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 // REDESIGN-INK P1.6 (18 Dec 2026): the live smoke checks for the ink Home and Discover, run by
@@ -54,12 +54,62 @@ test("Home: Register your studio points at /register", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Register your studio" })).toHaveAttribute("href", "/register");
 });
 
-test("Home: the search opens Discover with the typed words as q and where", async ({ page }) => {
+/**
+ * Presses a search form's own button with the suggestions list open, the way a visitor does: a click, or a tap on the
+ * phone projects. Never forced: the button must be the topmost element at its centre (REDESIGN-INK-RELAND; on 18 Dec
+ * the open list covered Home's button and this test's click timed out).
+ */
+async function pressWithListOpen(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  const button = page.getByRole("button", { name, exact: true });
+  await button.scrollIntoViewIfNeeded();
+  await expect(page.getByRole("listbox", { name: "Suggestions" })).toBeVisible();
+  const onTop: boolean = await button.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return hit !== null && (hit === el || el.contains(hit));
+  });
+  expect(onTop, `"${name}" is covered at its centre while the list is open`).toBe(true);
+  if (testInfo.project.use.hasTouch) await button.tap();
+  else await button.click();
+}
+
+test("Home: the one field reads a style and a city, says so, and opens Discover with them (P2) @phone", async ({ page }, testInfo) => {
   await page.goto("/");
-  await page.getByLabel("Style or artist").fill("fineline");
-  await page.getByLabel("City").fill("Durrës");
-  await page.getByRole("button", { name: "Discover studios" }).click();
-  await expect(page).toHaveURL(/\/discover\?q=fineline&where=Durr%C3%ABs$/);
+  const field = page.getByRole("combobox", { name: "Search styles, artists or cities" });
+  await field.fill("blackwork near Durrës");
+  await expect(page.getByRole("list", { name: "Understood as" }).getByRole("button"))
+    .toHaveText([/Style\s*Blackwork/, /City\s*Durrës/]);
+  await pressWithListOpen(page, testInfo, "Discover studios");
+  await expect(page).toHaveURL(/\/discover\?style=blackwork&where=Durr%C3%ABs$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Blackwork in Durrës");
+});
+
+test("Discover: the one field's Search button searches what was typed, with the list open (P2) @phone", async ({ page }, testInfo) => {
+  await page.goto("/discover");
+  await page.getByRole("combobox", { name: "Search styles, artists or cities" }).fill("blackwork near Durrës");
+  await pressWithListOpen(page, testInfo, "Search");
+  await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ style: "blackwork", where: "Durrës" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Blackwork in Durrës");
+});
+
+test("Home: every image under /images/home loads", async ({ page }) => {
+  await page.goto("/");
+  const images = page.locator('img[src*="/images/home/"]');
+  await expect.poll(() => images.count()).toBeGreaterThan(0);
+  for (const img of await images.all()) {
+    await img.scrollIntoViewIfNeeded();
+    const src: string = (await img.getAttribute("src")) ?? "";
+    await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth), {
+      message: `${src} didn't load`,
+    }).toBeGreaterThan(0);
+  }
+});
+
+test("The header logo goes home", async ({ page }) => {
+  for (const path of ["/", "/discover"]) {
+    await page.goto(path);
+    await expect(page.getByRole("link", { name: "TattooOS — Home" }).first()).toHaveAttribute("href", "/");
+  }
 });
 
 test("Discover: the ink scope, the on-dark logo, no console error, axe clean", async ({ page }) => {

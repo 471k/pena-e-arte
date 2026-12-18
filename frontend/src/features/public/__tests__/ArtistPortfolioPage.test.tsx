@@ -388,9 +388,9 @@ describe("ArtistPortfolioPage", () => {
       expect(screen.getByRole("button", { name: /account menu/i })).toBeInTheDocument();
     });
 
-    it("renders brand mark link to /discover", () => {
+    it("renders the brand mark link home (REDESIGN-INK-RELAND R7)", () => {
       renderPage();
-      expect(screen.getByRole("link", { name: /tattooos.*discover/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "TattooOS — Home" })).toHaveAttribute("href", "/");
     });
 
     it("header is present in the loading skeleton", () => {

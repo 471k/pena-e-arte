@@ -126,6 +126,10 @@ const server = setupServer(
   http.get("http://localhost/api/v1/saved-images/ids", () =>
     HttpResponse.json([]),
   ),
+  // The search field's artist suggestions (REDESIGN-INK P2).
+  http.get("http://localhost/api/v1/public/search/suggestions", () =>
+    HttpResponse.json({ artists: [] }),
+  ),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "warn" }));
@@ -187,11 +191,11 @@ describe("DiscoverPage", () => {
     expect(penLineElements).toHaveLength(0);
   });
 
-  it("search input has updated placeholder text", () => {
+  it("has one search field (REDESIGN-INK P2.4): a labelled combobox with its placeholder", () => {
     renderPage();
-    expect(
-      screen.getByPlaceholderText(/find artists in a city/i),
-    ).toBeInTheDocument();
+    const field = searchField();
+    expect(field).toHaveAttribute("placeholder", "Fineline in Tirana");
+    expect(within(screen.getByRole("search", { name: "Search studios" })).getAllByRole("combobox")).toHaveLength(1);
   });
 
   it("portfolio tab is active by default (aria-selected=true)", () => {
@@ -337,45 +341,36 @@ describe("DiscoverPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    const input = screen.getByLabelText(/search for a city/i);
-    await user.type(input, "Nowhere Land");
+    await user.type(searchField(), "tattoo in Ksamil");
     await user.click(screen.getByRole("button", { name: "Search" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/location not found/i);
   });
 
-  // ── Keyword search ("What" field) ─────────────────────────────────────────
+  // ── The words of a search (P2: the old "What" field's keyword) ─────────────
 
-  it("keyword input renders on the Portfolio tab with its accessible label", () => {
-    renderPage();
-    expect(
-      screen.getByLabelText(/search tattoo styles or artist names/i),
-    ).toBeInTheDocument();
-  });
-
-  it("keyword input is absent when the Studios tab is active", async () => {
+  it("keeps the one field on the Studios tab too", async () => {
     renderPage();
     await switchToStudiosTab();
-    expect(
-      screen.queryByLabelText(/search tattoo styles or artist names/i),
-    ).not.toBeInTheDocument();
+    expect(searchField()).toBeInTheDocument();
   });
 
-  it("typing a keyword sends a debounced search param in the feed request", async () => {
-    let capturedUrl = "";
+  it("sends the search's words as the feed's search param when the search runs, not per keystroke", async () => {
+    const feedUrls: string[] = [];
     server.use(
       http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
-        capturedUrl = request.url;
+        feedUrls.push(request.url);
         return HttpResponse.json([]);
       }),
     );
     const user = userEvent.setup();
     renderPage();
 
-    const input = screen.getByLabelText(/search tattoo styles or artist names/i);
-    await user.type(input, "dragon");
-
-    await waitFor(() => expect(capturedUrl).toContain("search=dragon"), { timeout: 3000 });
+    await user.type(searchField(), "dragon");
+    await new Promise((r) => setTimeout(r, 500));
+    expect(feedUrls.some((u) => new URL(u).searchParams.has("search"))).toBe(false);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(feedUrls.some((u) => new URL(u).searchParams.get("search") === "dragon")).toBe(true));
   }, 10000);
 
   // ── Tab switching ───────────────────────────────────────────────────────
@@ -396,6 +391,10 @@ describe("DiscoverPage", () => {
 });
 
 // ── LP3 PR-1: Tirana default and the search kept in the URL ────────────────────────────────────
+
+function searchField(): HTMLElement {
+  return screen.getByRole("combobox", { name: "Search styles, artists or cities" });
+}
 
 function styleChip(label: string): HTMLElement {
   return within(screen.getByRole("group", { name: /filter by tattoo style/i })).getByRole("radio", { name: label });
@@ -467,7 +466,7 @@ describe("DiscoverPage — Tirana default (LP3 D7)", () => {
 });
 
 describe("DiscoverPage — search in the URL (LP3 D11)", () => {
-  it("?q= fills the keyword box and the first feed request already carries it (no debounce wait)", async () => {
+  it("?q= fills the field and the first feed request already carries it", async () => {
     const feedUrls: string[] = [];
     server.use(
       http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
@@ -477,7 +476,7 @@ describe("DiscoverPage — search in the URL (LP3 D11)", () => {
     );
     renderPageAt("/discover?q=dragon", () => {});
 
-    expect(screen.getByLabelText(/search tattoo styles or artist names/i)).toHaveValue("dragon");
+    expect(searchField()).toHaveValue("dragon");
     await waitFor(() => expect(feedUrls.length).toBeGreaterThan(0));
     expect(new URL(feedUrls[0]).searchParams.get("search")).toBe("dragon");
   });
@@ -533,8 +532,11 @@ describe("DiscoverPage — search in the URL (LP3 D11)", () => {
     renderPageAt("/discover?style=fineline", () => {});
 
     expect(styleChip("Fineline")).toHaveAttribute("aria-checked", "true");
+    expect(searchField()).toHaveValue("Fineline");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Fineline");
     await waitFor(() => expect(new URL(feedUrl).searchParams.get("style")).toBe("fineline"));
-    expect(await screen.findByText("No Fineline work yet")).toBeInTheDocument();
+    // P2.6: a search with a style that finds nothing shows the no-results block.
+    expect(await screen.findByRole("heading", { level: 2, name: "No studios do Fineline yet" })).toBeInTheDocument();
   });
 
   it("?style= with an unknown value is ignored", async () => {
@@ -548,21 +550,24 @@ describe("DiscoverPage — search in the URL (LP3 D11)", () => {
     expect(screen.getByRole("tab", { name: /studios/i })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("typing a keyword writes ?q= with replace, and clearing it drops q but keeps tab and style", async () => {
+  it("a search writes ?q= with replace, and the words chip's ✕ drops q but keeps tab and style", async () => {
     const user = userEvent.setup();
     let search = "";
     let navigationType = "";
-    renderPageAt("/discover?style=realism", (s, n) => { search = s; navigationType = n; });
+    renderPageAt("/discover?style=realism&tab=studios", (s, n) => { search = s; navigationType = n; });
 
-    const input = screen.getByLabelText(/search tattoo styles or artist names/i);
-    await user.type(input, "koi fish");
+    const field = searchField();
+    expect(field).toHaveValue("Realism");
+    await user.type(field, " koi fish{Enter}");
     expect(new URLSearchParams(search).get("q")).toBe("koi fish");
     expect(new URLSearchParams(search).get("style")).toBe("realism");
     expect(navigationType).toBe("REPLACE");
 
-    await user.clear(input);
+    await user.click(screen.getByRole("button", { name: "Remove words: koi fish" }));
     expect(new URLSearchParams(search).has("q")).toBe(false);
     expect(new URLSearchParams(search).get("style")).toBe("realism");
+    expect(new URLSearchParams(search).get("tab")).toBe("studios");
+    expect(field).toHaveValue("Realism");
   });
 
   it("a style chip click writes ?style=, and 'All' removes it", async () => {
@@ -576,14 +581,17 @@ describe("DiscoverPage — search in the URL (LP3 D11)", () => {
     expect(search).toBe("");
   });
 
-  it("'Show all styles' on a style-filtered empty feed clears ?style=", async () => {
+  it("'Browse all studios' on a style-filtered empty feed clears ?style= (P2.6)", async () => {
     const user = userEvent.setup();
     let search = "";
     renderPageAt("/discover?style=watercolor", (s) => { search = s; });
 
-    await user.click(await screen.findByRole("button", { name: "Show all styles" }));
+    const link = await screen.findByRole("link", { name: "Browse all studios" });
+    expect(link).toHaveAttribute("href", "/discover");
+    await user.click(link);
     expect(search).toBe("");
     expect(styleChip("All")).toHaveAttribute("aria-checked", "true");
+    expect(searchField()).toHaveValue("");
   });
 
   it("a city search writes ?where= with replace", async () => {
@@ -593,11 +601,95 @@ describe("DiscoverPage — search in the URL (LP3 D11)", () => {
     let navigationType = "";
     renderPageAt("/discover?tab=studios", (s, n) => { search = s; navigationType = n; });
 
-    await user.type(screen.getByLabelText(/search for a city/i), "Durrës");
+    await user.type(searchField(), "Durres");
     await user.click(screen.getByRole("button", { name: "Search" }));
     await waitFor(() => expect(new URLSearchParams(search).get("where")).toBe("Durrës"));
     expect(new URLSearchParams(search).get("tab")).toBe("studios");
     expect(navigationType).toBe("REPLACE");
+  });
+
+  it("an old link's ?q=fineline&where=Tirana reads as a style and a city: field, chips, h1 and feed", async () => {
+    server.use(nominatimSearch(() => {}, [{ lat: "41.3275", lon: "19.8187", display_name: "Tirana, Tirana County, Albania" }]));
+    const feedUrls: string[] = [];
+    server.use(
+      http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
+        feedUrls.push(request.url);
+        return HttpResponse.json([]);
+      }),
+    );
+    renderPageAt("/discover?q=fineline&where=Tirana", () => {});
+
+    expect(searchField()).toHaveValue("Fineline in Tirana");
+    const chips = screen.getByRole("list", { name: "Understood as" });
+    expect(within(chips).getAllByRole("button").map((b) => b.getAttribute("aria-label")))
+      .toEqual(["Remove style: Fineline", "Remove city: Tirana"]);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Fineline in Tirana");
+    expect(styleChip("Fineline")).toHaveAttribute("aria-checked", "true");
+    await waitFor(() => expect(feedUrls.length).toBeGreaterThan(0));
+    for (const url of feedUrls) expect(new URL(url).searchParams.has("search")).toBe(false);
+  });
+
+  it.each([
+    ["style=blackwork&where=Durr%C3%ABs", "Blackwork in Durrës"],
+    ["style=japanese", "Japanese"],
+    ["where=Elbasan", "Studios in Elbasan"],
+  ])("the h1 reads the search: ?%s is %s", (query, title) => {
+    server.use(nominatimSearch(() => {}));
+    renderPageAt(`/discover?${query}`, () => {});
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
+  });
+
+  it("a style chip in the feed changes the field's text too", async () => {
+    const user = userEvent.setup();
+    renderPageAt("/discover?q=koi", () => {});
+    await user.click(styleChip("Japanese"));
+    expect(searchField()).toHaveValue("Japanese koi");
+  });
+
+  it("the Studios tab says the style and the words apply to the Portfolio tab", async () => {
+    server.use(nominatimSearch(() => {}));
+    renderPageAt("/discover?tab=studios&style=blackwork&q=koi&where=Durr%C3%ABs", () => {});
+    expect(await screen.findByTestId("studios-scope-line"))
+      .toHaveTextContent("Showing every studio in Durrës. Styles and words apply to the Portfolio tab.");
+  });
+
+  it("no results for a style and a city: the heading and three ways out (P2.6)", async () => {
+    server.use(
+      nominatimSearch(() => {}, [{ lat: "41.11", lon: "20.08", display_name: "Elbasan, Elbasan County, Albania" }]),
+      http.get("http://localhost/api/v1/public/studios/nearby", () => HttpResponse.json([])),
+    );
+    const user = userEvent.setup();
+    let search = "";
+    renderPageAt("/discover?tab=studios&style=japanese&where=Elbasan", (s) => { search = s; });
+
+    const block = await screen.findByTestId("no-search-results");
+    expect(within(block).getByRole("heading", { level: 2 })).toHaveTextContent("No studios in Elbasan do Japanese yet");
+    expect(within(block).getByText("TattooOS is new, so studios are still joining. Try one of these instead.")).toBeInTheDocument();
+    const links = within(block).getAllByRole("link");
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["Japanese in every city", "/discover?style=japanese"],
+      ["Every studio in Elbasan", "/discover?where=Elbasan"],
+      ["Browse all studios", "/discover"],
+    ]);
+    // The drawing is decorative: alt="" takes it out of the accessibility tree.
+    expect(block.querySelector('img[src$="japanese-480.webp"]')).toHaveAttribute("alt", "");
+    expect(within(block).queryByRole("img")).not.toBeInTheDocument();
+
+    await user.click(within(block).getByRole("link", { name: "Every studio in Elbasan" }));
+    expect(new URLSearchParams(search).has("style")).toBe(false);
+    expect(new URLSearchParams(search).get("where")).toBe("Elbasan");
+  });
+
+  it("no results for a city alone: its own heading, and only Browse all studios", async () => {
+    server.use(
+      nominatimSearch(() => {}, [{ lat: "41.11", lon: "20.08", display_name: "Elbasan, Elbasan County, Albania" }]),
+      http.get("http://localhost/api/v1/public/studios/nearby", () => HttpResponse.json([])),
+    );
+    renderPageAt("/discover?tab=studios&where=Elbasan", () => {});
+    const block = await screen.findByTestId("no-search-results");
+    expect(within(block).getByRole("heading", { level: 2 })).toHaveTextContent("No studios in Elbasan yet");
+    expect(within(block).getAllByRole("link").map((l) => l.textContent)).toEqual(["Browse all studios"]);
   });
 
   it("a style kept in the URL survives a tab switch and back", async () => {

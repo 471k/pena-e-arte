@@ -41,10 +41,10 @@ function renderHeader(token: string | null = null, role: Role | null = null) {
 
 describe("PublicPageHeader", () => {
   describe("logged-out state", () => {
-    it("renders the brand mark with link to /discover", () => {
+    it("renders the brand mark with link home (REDESIGN-INK-RELAND R7)", () => {
       renderHeader(null);
-      const brand = screen.getByRole("link", { name: /tattooos.*discover/i });
-      expect(brand).toHaveAttribute("href", "/discover");
+      const brand = screen.getByRole("link", { name: "TattooOS — Home" });
+      expect(brand).toHaveAttribute("href", "/");
     });
 
     it("renders 'Sign in' link pointing to /login", () => {

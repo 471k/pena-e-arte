@@ -191,6 +191,19 @@ export interface PortfolioImageReviewArgs {
   body:    string;
 }
 
+/** One artist under the search field (REDESIGN-INK P2): the public artist page's own fields only. */
+export interface ArtistSuggestion {
+  name:            string;
+  slug:            string;
+  studioName:      string;
+  city:            string;
+  specializations: string[];
+}
+
+export interface SearchSuggestionsResponse {
+  artists: ArtistSuggestion[];
+}
+
 export interface NearbyStudiosArgs {
   lat:      number;
   lng:      number;
@@ -449,6 +462,11 @@ export const publicApi = createApi({
         `studios/nearby?lat=${lat}&lng=${lng}&radiusKm=${radiusKm}`,
       providesTags: ["NearbyStudios"],
     }),
+    // The search field's artist suggestions (REDESIGN-INK P2.3): the words the parser didn't read as a style or a
+    // city, 2 to 60 characters (the API's validator; the caller skips shorter text and trims longer).
+    getSearchSuggestions: builder.query<SearchSuggestionsResponse, string>({
+      query: (q) => `search/suggestions?q=${encodeURIComponent(q)}`,
+    }),
     getDesignCatalog: builder.query<DesignCatalogItemResponse[], string>({
       query: (slug) => `studios/${slug}/design-catalog`,
       providesTags: ["DesignCatalog"],
@@ -613,6 +631,7 @@ export const {
   useGetPublicArtistQuery,
   useGetSharedDesignQuery,
   useGetNearbyStudiosQuery,
+  useGetSearchSuggestionsQuery,
   useGetDesignCatalogQuery,
   useGetPortfolioFeedQuery,
   useGetPortfolioFeedPagesInfiniteQuery,
