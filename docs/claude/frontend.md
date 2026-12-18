@@ -493,13 +493,6 @@ or test name. Check width and spacing too, not height alone.
 - **Contrast** for every ink pair is recomputed from `index.css` by `features/public/__tests__/publicInkTheme.test.tsx`;
   axe checks `/` and `/discover` in both schemes (`accessibility.spec.ts`, "Ink pages").
 
-## One-field public search (REDESIGN-INK P2, 2026-12-18)
-
-- **Parse, don't ask.** `features/public/search/parseSearchQuery.ts` is pure (no network, no React): style, city and the other words from one string, English and Albanian (`searchVocabulary.ts`: forms per style and city, accents folded with `foldWord`). Add a style or a town there and nowhere else; the city's first form is the display name Discover's `?where=` geocodes.
-- **The URL is the committed search.** Discover reads `?style=`, `?where=`, `?q=` with `partsFromParams` (an old link's style or city inside `?q=` becomes its own part); the field shows the live parse while the text differs from `joinSearchText(committed)`. Never search per keystroke: words commit on submit.
-- **`SearchField` is the combobox** (ARIA 1.2: focus stays in the input, `aria-activedescendant`, the list's group headings are `role="presentation"`). Suggestions use RTK Query with `skip` and a 250 ms timer (a timer `useEffect` is allowed; a fetching one is not), `currentData` so stale artists never show for new text. Chips are real buttons named "Remove style: Blackwork"; the visible text keeps a space between kind and value so the name contains it (WCAG 2.5.3, axe `label-content-name-mismatch`).
-- **Empty search results** use `NoSearchResults` (paper, real-href links that also work with a plain click through `onSearch`); `PortfolioFeed` takes it as `emptyState` and a controlled `style`.
-
 ## Component Rules
 
 - One component per file. File name matches component name.

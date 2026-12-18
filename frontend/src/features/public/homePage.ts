@@ -12,13 +12,9 @@ export const HOME_LATEST_MIN: number = 12;
 /** Discover's feed radius when there is no location (PortfolioFeed); ignored by the API without lat/lng. */
 export const FEED_RADIUS_KM: number = 50;
 
-/**
- * `/discover` with the search's non-empty parts as `style`, `q` and `where` (D11; `style` since REDESIGN-INK P2,
- * from the one field's parser), or plain `/discover`.
- */
-export function discoverSearchPath(what: string, where: string, style: string = ""): string {
+/** `/discover` with the search's non-empty fields as `q` and `where` (D11), or plain `/discover`. */
+export function discoverSearchPath(what: string, where: string): string {
   const params: URLSearchParams = new URLSearchParams();
-  if (style.trim()) params.set("style", style.trim());
   if (what.trim()) params.set("q", what.trim());
   if (where.trim()) params.set("where", where.trim());
   const query: string = params.toString();
