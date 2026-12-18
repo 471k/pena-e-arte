@@ -167,7 +167,10 @@ function Timeline({ lanes, hours, needle, nowLabel, nowMinute, zone }: {
           </div>
         </div>
 
-        <ul className="border-y border-rule">
+        {/* The list paints above the needle (REDESIGN-INK-RELAND R5): the now-line runs behind the blocks and shows
+            between them; the lane rows have no ground, so it still crosses empty time. The needle's cartridge and time
+            sit above the lanes, where nothing covers them. */}
+        <ul className="relative z-[1] border-y border-rule">
           {lanes.map((lane) => (
             <li
               key={lane.key}
