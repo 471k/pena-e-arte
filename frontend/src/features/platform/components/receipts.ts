@@ -15,6 +15,8 @@ export interface ActionReceipt {
   studioId?: string | null;
   /** ISO time the action was confirmed by the server. */
   at:        string;
+  /** What to do next, with a link (RUN18 add-on: a cash activation's invoice is due at once). */
+  nextStep?: { text: string; to: string; linkLabel: string } | null;
 }
 
 

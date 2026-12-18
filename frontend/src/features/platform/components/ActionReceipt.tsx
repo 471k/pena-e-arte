@@ -11,6 +11,12 @@ export function ActionReceiptNotice({ receipt, onDismiss }: { receipt: ActionRec
       <CheckCircle2 className="h-4 w-4 shrink-0 text-green-700 dark:text-green-400" aria-hidden="true" />
       <div className="flex-1 min-w-0 space-y-0.5">
         <p className="font-medium">{receipt.summary}</p>
+        {receipt.nextStep && (
+          <p>
+            {receipt.nextStep.text}{" "}
+            <Link to={receipt.nextStep.to} className="underline">{receipt.nextStep.linkLabel}</Link>
+          </p>
+        )}
         <p className="text-muted-foreground">
           {formatUtc(receipt.at)} · <Link to={auditLogHref(receipt.action, receipt.studioId)} className="underline">View in the audit log</Link>
         </p>

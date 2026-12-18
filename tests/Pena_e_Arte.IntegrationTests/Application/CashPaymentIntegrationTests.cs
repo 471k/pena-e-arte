@@ -243,6 +243,11 @@ public class CashPaymentIntegrationTests
 
         result.Status.Should().Be(SubscriptionStatus.Active.ToString());
         result.PlanId.Should().Be(planId);
+
+        // RUN18 add-on: how the studio paid is kept on the activation's ledger row (cash: the invoice is due at once).
+        await using AppDbContext read = _fixture.CreateDbContext(Guid.Empty);
+        (await read.SubscriptionRevenueEvents.AsNoTracking().SingleAsync(e => e.StudioId == tenantId)).PaymentMethod
+            .Should().Be(ManualPaymentMethod.Cash);
     }
 
     [Fact]
@@ -444,6 +449,6 @@ public class CashPaymentIntegrationTests
         await using AppDbContext db = _fixture.CreateDbContext(Guid.Empty);
         ActivateSubscriptionManuallyHandler handler = new(db, BillingDetailsTestData.Protector(), TimeProvider.System, NullLogger<ActivateSubscriptionManuallyHandler>.Instance);
         return await handler.Handle(
-            new ActivateSubscriptionManuallyCommand(studioId, planId, "Cash payment received", BillingDetailsTestData.NiptRequest()), default);
+            new ActivateSubscriptionManuallyCommand(studioId, planId, "Cash payment received", BillingDetailsTestData.NiptRequest(), "Cash"), default);
     }
 }

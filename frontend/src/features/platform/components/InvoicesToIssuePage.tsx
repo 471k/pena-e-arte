@@ -17,7 +17,7 @@ import {
 import type { InvoiceItemStatus, InvoiceToIssue } from "@/features/platform/platform.types";
 import {
   INVOICES_EMPTY, NIVF_MESSAGE, STATUS_FILTERS, amountLines, buyerIdText, formatTiraneDay, formatTiraneTime,
-  isMonth, isNivf, isStatusFilter, itemLine, kindLabel, selfCareText, statusLabel, tiraneToday,
+  isMonth, isNivf, isStatusFilter, itemLine, kindLabel, selfCareText, statusLabel, timingLine, tiraneToday,
 } from "@/features/platform/invoicesToIssue";
 
 const STATUS_STYLES: Record<InvoiceItemStatus, string> = {
@@ -159,6 +159,8 @@ function RowActions({ row, onEdit }: { row: InvoiceToIssue; onEdit: (mode: "nivf
 function InvoiceRow({ row, editing, setEditing }: { row: InvoiceToIssue; editing: Editing; setEditing: (e: Editing) => void }) {
   const { lek, euro } = amountLines(row);
   const mine = editing?.sourceId === row.sourceId ? editing : null;
+  const timing = timingLine(row);
+  const open = row.status === "Due" || row.status === "Overdue";
 
   return (
     <>
@@ -187,8 +189,13 @@ function InvoiceRow({ row, editing, setEditing }: { row: InvoiceToIssue; editing
           )}
         </td>
         <td className="px-3 py-2">
-          <span className="font-medium">{kindLabel(row.kind)}</span>
+          <span className="font-medium">{kindLabel(row)}</span>
           <span className="block text-[11px] text-muted-foreground">{itemLine(row)}</span>
+          {timing && (
+            <span className={`block text-[11px] ${row.paymentMethod === "Cash" && open ? "font-medium text-warning-text" : "text-muted-foreground"}`}>
+              {timing}
+            </span>
+          )}
         </td>
         <td className="px-3 py-2 whitespace-nowrap">
           {lek}

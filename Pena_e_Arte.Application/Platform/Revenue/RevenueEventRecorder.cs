@@ -33,7 +33,7 @@ public static class RevenueEventRecorder
     public static void Record(
         IAppDbContext db, Subscription subscription, MrrAmount before, MrrAmount after,
         RevenueEventType type, string source, string? stripeEventId, DateTime? occurredAt = null,
-        bool recordWhenUnchanged = false)
+        bool recordWhenUnchanged = false, ManualPaymentMethod? paymentMethod = null)
     {
         bool changesCurrency = before.Amount > 0m && after.Amount > 0m && before.Currency != after.Currency;
         if (changesCurrency) type = RevenueEventType.CurrencyChange;
@@ -57,6 +57,7 @@ public static class RevenueEventRecorder
             Currency = MrrRules.CodeOf(currency),
             PreviousCurrency = changesCurrency ? MrrRules.CodeOf(before.Currency) : null,
             Source = source,
+            PaymentMethod = paymentMethod,
             // Webhook sources pass the real Stripe event id (idempotent across redelivery).
             // Non-webhook sources get a deterministic synthetic key so the unique index still
             // rejects an accidental double-call with the same occurredAt, without needing a
@@ -99,7 +100,8 @@ public static class RevenueEventRecorder
     /// ledger orders rows by it, so a row on another clock could sort before the churn it follows.</para></summary>
     public static async Task RecordActivationAsync(
         IAppDbContext db, Subscription subscription, MrrAmount before, MrrAmount after,
-        string source, DateTime occurredAt, CancellationToken ct, bool knownNew = false)
+        string source, DateTime occurredAt, CancellationToken ct, bool knownNew = false,
+        ManualPaymentMethod? paymentMethod = null)
     {
         RevenueEventType type;
         if (before.Amount > 0m)
@@ -113,7 +115,7 @@ public static class RevenueEventRecorder
             type = everBilled ? RevenueEventType.Reactivation : RevenueEventType.New;
         }
 
-        Record(db, subscription, before, after, type, source, stripeEventId: null, occurredAt);
+        Record(db, subscription, before, after, type, source, stripeEventId: null, occurredAt, paymentMethod: paymentMethod);
     }
 
     /// <summary>The Type of the most recent ledger row for a subscription (OccurredAt, then

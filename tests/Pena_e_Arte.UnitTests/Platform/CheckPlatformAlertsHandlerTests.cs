@@ -258,6 +258,50 @@ public class CheckPlatformAlertsHandlerTests
         Alerts(CheckPlatformAlertsHandler.InvoiceNewKind).Should().ContainSingle();
     }
 
+    // RUN18 add-on (CASH-INVOICE-TIMING, D4): a cash activation is invoiced at the moment of payment, so its item is
+    // overdue as soon as it has no NIVF; a bank transfer keeps the 72 hours.
+    private void SeedManualActivation(Guid studioId, DateTime at, ManualPaymentMethod? method)
+    {
+        _db.SubscriptionRevenueEvents.Add(new SubscriptionRevenueEvent
+        {
+            SubscriptionId = Guid.NewGuid(),
+            StudioId = studioId,
+            OccurredAt = at,
+            Type = RevenueEventType.New,
+            MrrBefore = 0m,
+            MrrAfter = 29m,
+            Currency = "eur",
+            Source = nameof(Pena_e_Arte.Application.Billing.Commands.ActivateSubscriptionManuallyHandler),
+            PaymentMethod = method,
+        });
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task A_cash_activation_is_announced_as_due_now_and_counted_overdue_at_once_a_transfer_keeps_72_hours()
+    {
+        SeedManualActivation(SeedStudioWithPersonalNumber("Ink Lab"), Now.UtcDateTime.AddMinutes(-5), ManualPaymentMethod.Cash);
+        SeedManualActivation(SeedStudioWithPersonalNumber("Black Rose"), Now.UtcDateTime.AddMinutes(-5), ManualPaymentMethod.BankTransfer);
+        SeedManualActivation(SeedStudioWithPersonalNumber("Calm"), Now.UtcDateTime.AddMinutes(-5), null);
+
+        PlatformAlertsRun run = await RunAsync();
+
+        run.NewInvoiceItems.Should().Be(3);
+        NotificationLog notice = Alerts(CheckPlatformAlertsHandler.InvoiceNewKind).Should().ContainSingle().Subject;
+        // 14:55 UTC is 15:55 in Tirana. Cash: due at the moment of payment. Transfer and not recorded: 72 hours.
+        notice.Body.Should()
+            .Contain("Cash invoice (issue now, at the moment of payment) for Ink Lab: received 20 Jan 2027 15:55, due by 20 Jan 2027 15:55 (Tirana time).")
+            .And.Contain("Manual activation paid by bank transfer for Black Rose: received 20 Jan 2027 15:55, due by 23 Jan 2027 15:55 (Tirana time).")
+            .And.Contain("Manual activation (cash or transfer, not recorded) for Calm: received 20 Jan 2027 15:55, due by 23 Jan 2027 15:55 (Tirana time).");
+
+        // 16:00 in Tirana, after 08:00: the daily line counts the cash item as overdue already, the others as not yet due.
+        run.InvoiceDaily.Should().BeTrue();
+        NotificationLog line = Alerts(CheckPlatformAlertsHandler.InvoiceDailyKind).Should().ContainSingle().Subject;
+        line.Subject.Should().Be("Invoices to issue: 1 overdue, 0 due within 24 hours");
+        line.Body.Should().Contain("Studios: Ink Lab.");
+    }
+
     [Fact]
     public async Task Several_new_items_go_in_one_email()
     {

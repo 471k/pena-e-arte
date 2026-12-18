@@ -1,7 +1,10 @@
+using FluentValidation;
+using FluentValidation.Results;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Billing.BillingDetails;
+using Pena_e_Arte.Application.Billing.Validators;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Contracts.Requests;
@@ -20,11 +23,14 @@ namespace Pena_e_Arte.Application.Billing.Commands;
 // pointing at a deleted/missing Plan) handled by GetPlatformSubscriptionsQuery + the list page fallback.
 // RUN17 (D1): BillingDetails is what the admin entered or confirmed for the tax invoice (null: keep what is stored). A paid
 // plan needs complete details, stored or given here (BillingDetailsRequiredException otherwise).
+// RUN18 add-on (CASH-INVOICE-TIMING, D1): PaymentMethod is how the studio paid ("Cash" or "BankTransfer"), required for a
+// paid plan and kept on the activation's ledger row: it sets the invoice deadline (cash at once, transfer 72 hours).
 public record ActivateSubscriptionManuallyCommand(
     Guid StudioId,
     Guid PlanId,
     string? Note,
-    UpdateBillingDetailsRequest? BillingDetails = null)
+    UpdateBillingDetailsRequest? BillingDetails = null,
+    string? PaymentMethod = null)
     : IRequest<SubscriptionResponse>, IAuditableCommand
 {
     public string AuditAction => AuditActions.SubscriptionActivatedManually;
@@ -73,8 +79,15 @@ public class ActivateSubscriptionManuallyHandler(
             BillingDetailsRules.Apply(billingDetails, command.BillingDetails, protector, now);
         }
 
-        if ((monthlyPrice?.Price ?? 0m) > 0m && billingDetails is not { IsComplete: true })
+        bool isPaidPlan = (monthlyPrice?.Price ?? 0m) > 0m;
+        if (isPaidPlan && billingDetails is not { IsComplete: true })
             throw new BillingDetailsRequiredException(BillingDetailsRequiredException.AdminMessage);
+
+        // The validator checks the value's shape; whether one is needed depends on the plan's price, known only here.
+        ManualPaymentMethod? paymentMethod = ActivateSubscriptionManuallyValidator.ParsePaymentMethod(command.PaymentMethod);
+        if (isPaidPlan && paymentMethod is null)
+            throw new ValidationException([new ValidationFailure(
+                nameof(ActivateSubscriptionManuallyCommand.PaymentMethod), ActivateSubscriptionManuallyValidator.PaymentMethodRequired)]);
         bool isNewSubscriptionRow = studio.Subscription is null;
         MrrAmount mrrBefore = studio.Subscription is null
             ? MrrAmount.None
@@ -118,12 +131,13 @@ public class ActivateSubscriptionManuallyHandler(
         // A Subscription row that didn't exist a moment ago cannot have prior ledger rows.
         await RevenueEventRecorder.RecordActivationAsync(
             db, studio.Subscription, mrrBefore, MrrRules.Billed(studio.Subscription),
-            nameof(ActivateSubscriptionManuallyHandler), now, ct, knownNew: isNewSubscriptionRow);
+            nameof(ActivateSubscriptionManuallyHandler), now, ct, knownNew: isNewSubscriptionRow,
+            paymentMethod: isPaidPlan ? paymentMethod : null);
 
         // Note is deliberately not logged — free text could contain PII (Rule #3).
         logger.LogInformation(
-            "Subscription manually activated for studio {@StudioId} on plan {@PlanId}",
-            studio.Id, plan.Id);
+            "Subscription manually activated for studio {@StudioId} on plan {@PlanId}, paid by {PaymentMethod}",
+            studio.Id, plan.Id, paymentMethod?.ToString() ?? "none (free plan)");
 
         await db.SaveChangesAsync(ct);
         return CreateSubscriptionHandler.Map(studio.Subscription);

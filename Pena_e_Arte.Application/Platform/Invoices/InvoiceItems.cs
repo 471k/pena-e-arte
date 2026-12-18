@@ -46,13 +46,23 @@ public static class InvoiceDeadlines
         return (TimeZoneInfo.ConvertTimeToUtc(start, Tirane), TimeZoneInfo.ConvertTimeToUtc(start.AddMonths(1), Tirane));
     }
 
-    public static InvoiceItemStatus StatusOf(DateTime receivedAt, FiscalInvoiceRecord? record, bool isTestStudio, DateTime now)
+    /// <summary>
+    /// RUN18 add-on (CASH-INVOICE-TIMING, D2): when the invoice is due. A cash payment gets a cash invoice fiscalised at the
+    /// moment of payment, so it is due at once (the receipt time itself). Every other item (a card charge, a refund, a
+    /// bank transfer, and a manual activation whose method was not recorded) is due within <see cref="IssueWithin"/>.
+    /// </summary>
+    public static DateTime DueByOf(DateTime receivedAt, ManualPaymentMethod? paymentMethod) =>
+        paymentMethod == ManualPaymentMethod.Cash ? receivedAt : receivedAt + IssueWithin;
+
+    /// <summary>Issued, not needed, or due until <paramref name="dueBy"/> and overdue after it. A cash item (due at
+    /// once) is therefore overdue as soon as it exists without an NIVF (D4).</summary>
+    public static InvoiceItemStatus StatusOf(DateTime dueBy, FiscalInvoiceRecord? record, bool isTestStudio, DateTime now)
     {
         if (record?.Nivf is not null)
             return InvoiceItemStatus.Issued;
         if (record?.NotNeeded ?? isTestStudio)
             return InvoiceItemStatus.NotNeeded;
-        return now > receivedAt + IssueWithin ? InvoiceItemStatus.Overdue : InvoiceItemStatus.Due;
+        return now > dueBy ? InvoiceItemStatus.Overdue : InvoiceItemStatus.Due;
     }
 }
 
@@ -78,7 +88,8 @@ public sealed record InvoiceItem(
     decimal? AmountLek,
     decimal? Rate,
     DateOnly? RateDate,
-    FiscalInvoiceRecord? Record);
+    FiscalInvoiceRecord? Record,
+    ManualPaymentMethod? PaymentMethod = null);
 
 /// <summary>
 /// RUN17 (D3): builds the items to invoice from the three sources: each succeeded POK charge
@@ -96,7 +107,8 @@ public static class InvoiceItemsLoader
 
     private sealed record Source(
         FiscalInvoiceSourceKind Kind, Guid Id, Guid StudioId, Guid? SubscriptionId, DateTime ReceivedAt, decimal Amount,
-        string Currency, Guid? PlanId, BillingInterval? Interval, DateTime? PeriodStart, Guid? CorrectsSourceId);
+        string Currency, Guid? PlanId, BillingInterval? Interval, DateTime? PeriodStart, Guid? CorrectsSourceId,
+        ManualPaymentMethod? PaymentMethod = null);
 
     private sealed record SubscriptionPlan(Guid Id, Guid? PlanId, BillingInterval Interval);
 
@@ -142,7 +154,7 @@ public static class InvoiceItemsLoader
         sources.AddRange(await manual
             .Select(e => new Source(
                 FiscalInvoiceSourceKind.ManualActivation, e.Id, e.StudioId, null, e.OccurredAt, e.MrrAfter, e.Currency,
-                e.PlanId, e.Interval ?? BillingInterval.Monthly, e.OccurredAt, null))
+                e.PlanId, e.Interval ?? BillingInterval.Monthly, e.OccurredAt, null, e.PaymentMethod))
             .ToListAsync(ct));
 
         if (sources.Count == 0)
@@ -202,7 +214,8 @@ public static class InvoiceItemsLoader
         {
             bool isTest = PlatformTestStudios.IsTest(s.StudioId);
             records.TryGetValue(s.Id, out FiscalInvoiceRecord? record);
-            InvoiceItemStatus status = InvoiceDeadlines.StatusOf(s.ReceivedAt, record, isTest, now);
+            DateTime dueBy = InvoiceDeadlines.DueByOf(s.ReceivedAt, s.PaymentMethod);
+            InvoiceItemStatus status = InvoiceDeadlines.StatusOf(dueBy, record, isTest, now);
             if (openOnly && status is not (InvoiceItemStatus.Due or InvoiceItemStatus.Overdue))
                 continue;
 
@@ -232,9 +245,9 @@ public static class InvoiceItemsLoader
 
             items.Add(new InvoiceItem(
                 s.Kind, s.Id, s.StudioId, studioNames.GetValueOrDefault(s.StudioId, string.Empty), isTest,
-                s.ReceivedAt, s.ReceivedAt + InvoiceDeadlines.IssueWithin, status, s.Amount, currency,
+                s.ReceivedAt, dueBy, status, s.Amount, currency,
                 s.PlanId, s.PlanId is { } planId ? planNames.GetValueOrDefault(planId) : null, s.Interval, s.PeriodStart,
-                s.CorrectsSourceId, correctsNivf, amountLek, rate, rateDate, record));
+                s.CorrectsSourceId, correctsNivf, amountLek, rate, rateDate, record, s.PaymentMethod));
         }
 
         return items.OrderBy(i => i.ReceivedAt).ThenBy(i => i.SourceId).ToList();

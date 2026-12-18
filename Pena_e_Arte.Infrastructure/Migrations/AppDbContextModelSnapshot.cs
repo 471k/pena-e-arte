@@ -4744,6 +4744,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime>("OccurredAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<Guid?>("PlanId")
                         .HasColumnType("char(36)");
 

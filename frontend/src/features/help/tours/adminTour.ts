@@ -29,7 +29,7 @@ export const adminTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="admin-invoices-nav"]',
     title: "Invoices to issue",
-    body: "Every payment, refund and cash activation that needs a fiscal invoice. Issue it on SelfCare within 72 hours, then record its NIVF here.",
+    body: "Every payment, refund and manual activation that needs a fiscal invoice. Issue it on SelfCare (cash at once, card and bank transfer within 72 hours), then record its NIVF here.",
   },
   {
     targetSelector: '[data-tour="admin-audit-log-nav"]',

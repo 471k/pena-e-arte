@@ -669,9 +669,17 @@ describe("AdminStudioDetailPage", () => {
       expect(screen.getByLabelText("Name on the invoice")).toHaveValue("Ink Soul");
       await user.click(screen.getByRole("button", { name: /activate subscription/i }));
       expect(screen.getByLabelText("NIPT")).toHaveAttribute("aria-invalid", "true");
+      // RUN18 add-on: how the studio paid is required for a paid plan too.
+      expect(screen.getByText("Choose how the studio paid: cash or bank transfer.")).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: /^bank transfer/i })).toHaveAttribute("aria-invalid", "true");
       expect(body).toBeNull();
 
       await user.type(screen.getByLabelText("NIPT"), "X00000000T");
+      await user.click(screen.getByRole("button", { name: /activate subscription/i }));
+      expect(body).toBeNull();
+
+      await user.click(screen.getByRole("radio", { name: /^bank transfer/i }));
+      expect(screen.queryByText("Choose how the studio paid: cash or bank transfer.")).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: /activate subscription/i }));
 
       await waitFor(() => expect(body).toEqual({
@@ -680,6 +688,7 @@ describe("AdminStudioDetailPage", () => {
           billingName: "Ink Soul", addressLine: "Rruga 3", city: "Tirana", countryCode: "AL",
           idKind: "Nipt", nipt: "X00000000T", personalNumber: null,
         },
+        paymentMethod: "BankTransfer",
       }));
     });
 
@@ -702,9 +711,10 @@ describe("AdminStudioDetailPage", () => {
       await user.click(await screen.findByRole("button", { name: /^activate$/i }));
       await user.selectOptions(screen.getByLabelText("Plan"), "plan-1");
       expect(await screen.findByTestId("activation-billing-summary")).toHaveTextContent("Personal number ending 99Z");
+      await user.click(screen.getByRole("radio", { name: /^bank transfer/i }));
       await user.click(screen.getByRole("button", { name: /activate subscription/i }));
 
-      await waitFor(() => expect(body).toEqual({ planId: "plan-1" }));
+      await waitFor(() => expect(body).toEqual({ planId: "plan-1", paymentMethod: "BankTransfer" }));
     });
   });
 
@@ -715,6 +725,7 @@ describe("AdminStudioDetailPage", () => {
       await user.click(await screen.findByRole("button", { name: /^activate$/i }));
       await user.selectOptions(screen.getByLabelText("Plan"), "plan-1");
       await user.type(screen.getByLabelText(/note \(optional\)/i), "Paid in cash at the desk");
+      await user.click(await screen.findByRole("radio", { name: /^bank transfer/i }));
       await user.click(screen.getByRole("button", { name: /activate subscription/i }));
     }
 
@@ -779,6 +790,9 @@ describe("AdminStudioDetailPage", () => {
       expect(receipt).toHaveTextContent(/UTC/);
       expect(within(receipt).getByRole("link", { name: /view in the audit log/i }))
         .toHaveAttribute("href", "/platform/audit-log?studioId=s1&action=Subscription.ActivatedManually");
+      // RUN18 add-on: the receipt says when the invoice is due and links to the list.
+      expect(receipt).toHaveTextContent("Bank transfer: issue the e-invoice on SelfCare within 72 hours of receipt.");
+      expect(within(receipt).getByRole("link", { name: /open invoices to issue/i })).toHaveAttribute("href", "/platform/invoices");
       await user.click(within(receipt).getByRole("button", { name: /dismiss this receipt/i }));
       expect(screen.queryByText(/subscription activated for ink soul/i)).not.toBeInTheDocument();
     });

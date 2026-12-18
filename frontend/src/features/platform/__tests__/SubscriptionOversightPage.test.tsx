@@ -480,7 +480,7 @@ describe("SubscriptionOversightPage", () => {
 
     await user.click(screen.getByRole("button", { name: /activate subscription for grace studio/i }));
 
-    expect(screen.getByRole("region", { name: /activate \(cash payment\)/i })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /activate \(cash or bank transfer\)/i })).toBeInTheDocument();
   });
 
   it("shows Suspended (amber pill) for a studio with isSuspended: true", async () => {
