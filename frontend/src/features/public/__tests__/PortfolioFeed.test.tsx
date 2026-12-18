@@ -663,7 +663,7 @@ describe("PortfolioFeed — after a new rating", () => {
     const user = userEvent.setup();
     renderFeed({}, makeSignedInStore());
 
-    expect(await screen.findByLabelText("Rating: 4.0 out of 5")).toBeInTheDocument();
+    expect(await screen.findByText("Rating: 4.0 out of 5")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /view tattoo by Ana Lima/i }));
     const dialog = await screen.findByRole("dialog");
     expect(feedPages).toEqual(["1"]);
@@ -673,8 +673,8 @@ describe("PortfolioFeed — after a new rating", () => {
     await user.click(within(dialog).getByRole("button", { name: "Post review" }));
 
     // The tile behind the lightbox shows the artist's new average...
-    expect(await screen.findByLabelText("Rating: 4.3 out of 5", {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Rating: 4.0 out of 5")).not.toBeInTheDocument();
+    expect(await screen.findByText("Rating: 4.3 out of 5", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText("Rating: 4.0 out of 5")).not.toBeInTheDocument();
     // ...the lightbox header shows the tattoo's own rating, which it did not have before...
     expect(within(dialog).getByText("(1)")).toBeInTheDocument();
     // ...and it is still the same open lightbox: nothing closed, nothing was loaded twice.
@@ -714,7 +714,7 @@ describe("PortfolioFeed — after a new rating", () => {
 
     // The rated tattoo is on page ONE while page two was the last one fetched: the old paging would have refetched
     // page two only, appended it a second time, and left this number as it was.
-    expect(await screen.findByLabelText("Rating: 4.3 out of 5", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText("Rating: 4.3 out of 5", {}, { timeout: 3000 })).toBeInTheDocument();
     await waitFor(() => expect(feedPages).toEqual(["1", "2", "1", "2"]));
     expect(screen.getAllByRole("listitem")).toHaveLength(25);
     // "Load more" is gone for the same reason as before the rating: page two was short.
@@ -732,7 +732,7 @@ describe("PortfolioFeed — after a new rating", () => {
     );
     const store = makeSignedInStore();
     renderFeed({}, store);
-    await screen.findByLabelText("Rating: 4.0 out of 5");
+    await screen.findByText("Rating: 4.0 out of 5");
 
     const result = await store.dispatch(publicApi.endpoints.createPortfolioImageReview.initiate(
       { imageId: "img-rate", rating: 5, body: "Clean lines, healed beautifully." },
@@ -779,5 +779,35 @@ describe("PortfolioFeed — after a new rating", () => {
 
     releaseFiltered();
     expect(await screen.findByRole("button", { name: /view tattoo by Mira Oni/i })).toBeInTheDocument();
+  });
+});
+
+// INK-FOLLOWUPS F2 (19 Dec 2026): the studio rating on a photo is real text for screen readers. A div with no role
+// can't carry aria-label (axe aria-prohibited-attr), so the badge holds a visually hidden line instead.
+describe("PortfolioFeed — the rating badge for screen readers (INK-FOLLOWUPS)", () => {
+  const RATED: PortfolioImageResponse[] = [{ ...IMAGES[0], imageId: "img-rated", averageRating: 4.5, reviewCount: 3 }];
+  const UNRATED: PortfolioImageResponse[] = [{ ...IMAGES[0], imageId: "img-unrated", averageRating: null, reviewCount: 0 }];
+
+  it("a rated photo carries the rating as text, and the badge has no aria-label", async () => {
+    server.use(http.get("http://localhost/api/v1/public/portfolio/feed", () => HttpResponse.json(RATED)));
+    renderFeed();
+    const text = await screen.findByText("Rating: 4.5 out of 5");
+    expect(text).toHaveClass("sr-only");
+    const card = text.closest('[role="listitem"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    // The badge itself carries no label, and no element carries the badge's label. (The photo's own StarRating,
+    // "Rating: … out of 5 stars", is role="img" and may.)
+    expect(text.parentElement).not.toHaveAttribute("aria-label");
+    expect(card.querySelector('[aria-label="Rating: 4.5 out of 5"]')).toBeNull();
+    // The star and the number stay the visible form, hidden from screen readers so the rating isn't read twice.
+    expect(within(card).getByText("★")).toHaveAttribute("aria-hidden", "true");
+    expect(within(card).getByText("4.5")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("a photo with no reviews has no rating text", async () => {
+    server.use(http.get("http://localhost/api/v1/public/portfolio/feed", () => HttpResponse.json(UNRATED)));
+    renderFeed();
+    await screen.findByLabelText(/Tattoo by Ana Lima/i);
+    expect(screen.queryByText(/^Rating/)).not.toBeInTheDocument();
   });
 });

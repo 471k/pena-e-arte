@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
-  mockHomeRows,
+  mockHomeRows, HOME_PHOTOS,
   STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID, PAYMENT_ID,
   CLIENT_TOKEN, OWNER_TOKEN,
   mockAuthLogin, mockApiFallback, mockStudioZone, mockPublicStudio, PUBLIC_STUDIO_FIXTURE, loginAs,
@@ -813,4 +813,20 @@ test.describe("Ink pages (Home, Discover): dark in both schemes", () => {
       await assertNoViolations(new AxeBuilder({ page }).exclude(".leaflet-container"), page);
     });
   }
+});
+
+// INK-FOLLOWUPS F2 (19 Dec 2026): a photo whose studio has reviews shows a star badge. Its rating was an aria-label on a
+// div with no role (axe aria-prohibited-attr, serious), which no fixture caught because every shared photo had
+// reviewCount 0. The badge now holds the rating as visually hidden text. Light and dark come from the two projects.
+test("Discover: a rated photo's badge reads its rating and has no violations", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+  await mockApiFallback(page);
+  await mockHomeRows(page, 3);
+  const rated = HOME_PHOTOS.map((p, i) => (i === 0 ? { ...p, averageRating: 4.5, reviewCount: 3 } : p));
+  await page.route("**/api/v1/public/portfolio/feed*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(rated) }));
+  await page.goto("/discover");
+  await expect(page.getByText("Rating: 4.5 out of 5", { exact: true })).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  await assertNoViolations(new AxeBuilder({ page }).exclude(".leaflet-container"), page);
 });
