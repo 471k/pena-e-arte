@@ -61,11 +61,17 @@ export interface SearchFieldProps {
   decoration?: ReactNode;
   /** The chips' and hint's surface: "ink" on the ink ground. */
   className?: string;
+  /**
+   * Where the suggestions list goes. "overlay" (default, Discover): it floats under the input and covers what's
+   * below. "inline" (Home): it takes up room after the search line and pushes the rest down, so it never covers the
+   * form's own button (REDESIGN-INK-RELAND: the 18 Dec P2 live check failed on exactly that).
+   */
+  listPlacement?: "overlay" | "inline";
 }
 
 export function SearchField({
   text, onTextChange, parts, onSearch, onRemovePart, fieldClassName, aboveClassName, inputClassName, labelClassName, decoration,
-  className,
+  className, listPlacement = "overlay",
 }: SearchFieldProps): ReactElement {
   const navigate = useNavigate();
   const id: string = useId();
@@ -178,6 +184,35 @@ export function SearchField({
     );
   }
 
+  const inline: boolean = listPlacement === "inline";
+  // One list, in one of two places; its ARIA wiring (aria-controls, aria-activedescendant, hidden) is the same in both.
+  const list: ReactElement = (
+    <ul
+      id={listboxId}
+      role="listbox"
+      aria-label={SEARCH_SUGGESTIONS_LABEL}
+      hidden={!open}
+      data-testid="search-suggestions"
+      className={cn(
+        "overflow-y-auto rounded-md border border-border bg-popover py-1 text-popover-foreground shadow-lg",
+        inline
+          // In the flow after the search line: it pushes the chips, the hint and the form's button down. Shorter, so
+          // the button stays near on a 390x844 phone; above Home's cartridge art the way the chips are.
+          ? cn("relative mt-3 max-h-[min(20rem,45vh)] short-viewport:max-h-[50vh]", aboveClassName)
+          : "absolute inset-x-0 top-full z-30 mt-2 max-h-[min(26rem,60vh)] short-viewport:max-h-[50vh]",
+      )}
+    >
+      {options.map((option, index) => (
+        <OptionWithHeading
+          key={option.key}
+          heading={index === artistStart ? SEARCH_SUGGESTION_ARTISTS : index === aloneStart ? SEARCH_SUGGESTION_STYLES_AND_CITIES : null}
+        >
+          {renderOption(option, index)}
+        </OptionWithHeading>
+      ))}
+    </ul>
+  );
+
   return (
     <div className={cn("min-w-0", className)}>
       <div className={fieldClassName}>
@@ -208,27 +243,11 @@ export function SearchField({
           onBlur={() => { setFocused(false); setActiveIndex(-1); }}
           className={inputClassName}
         />
-        <ul
-          id={listboxId}
-          role="listbox"
-          aria-label={SEARCH_SUGGESTIONS_LABEL}
-          hidden={!open}
-          data-testid="search-suggestions"
-          className="absolute inset-x-0 top-full z-30 mt-2 max-h-[min(26rem,60vh)] overflow-y-auto rounded-md border border-border
-                     bg-popover py-1 text-popover-foreground shadow-lg short-viewport:max-h-[50vh]"
-        >
-          {options.map((option, index) => (
-            <OptionWithHeading
-              key={option.key}
-              heading={index === artistStart ? SEARCH_SUGGESTION_ARTISTS : index === aloneStart ? SEARCH_SUGGESTION_STYLES_AND_CITIES : null}
-            >
-              {renderOption(option, index)}
-            </OptionWithHeading>
-          ))}
-        </ul>
+        {!inline && list}
         </div>
         {decoration}
       </div>
+      {inline && list}
 
       {chips.length > 0 && (
         <div className={cn("mt-3 flex flex-wrap items-center gap-x-3 gap-y-2", aboveClassName)} data-testid="search-chips">
