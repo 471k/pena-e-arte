@@ -1,0 +1,85 @@
+name: Staging admin checks
+
+# STAGING-TEST-ADMIN (18 Dec 2026, docs/infra/staging-environment.md "Staging test admin"): the platform admin's
+# billing flows (manual activation with business details and payment method, Invoices to issue, Copy for SelfCare,
+# NIVF record/edit and its audit entry) run in the real staging UI, signed in as the staging-only test admin. Only this
+# job ever signs in as that admin; nobody reads, types or sees its password. Manual only: a schedule is a separate
+# decision (see the STAGING-TEST-ADMIN handoff). Never production: the Playwright config refuses any host but staging.
+#
+# D8: no trace, video or HTML report (a trace records `fill` values). The run writes named screenshots and a JSON
+# result to frontend/staging-admin-results/, and nothing is uploaded unless the leak check finds no copy of the secret
+# in it. GitHub masks secrets in logs, not in artifacts.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-admin-checks
+  cancel-in-progress: false
+
+jobs:
+  staging-admin:
+    name: Admin flows on staging.tattooos.co
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Enable pnpm (pinned version — must match frontend/Dockerfile)
+        run: corepack enable && corepack prepare pnpm@11.5.1 --activate
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Install (frozen lockfile)
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Admin flows against staging
+        working-directory: frontend
+        env:
+          CI: true
+          PLAYWRIGHT_BASE_URL: https://staging.tattooos.co
+          # The address in k8s/overlays/staging/api-config-patch.yaml (Resend's test sink; not a secret).
+          STAGING_TEST_ADMIN_EMAIL: delivered+staging-test-admin@resend.dev
+          STAGING_TEST_ADMIN_PASSWORD: ${{ secrets.STAGING_TEST_ADMIN_PASSWORD }}
+        run: pnpm exec playwright test --config playwright.staging.config.ts
+
+      - name: Leak check (nothing is uploaded if a result file contains the secret)
+        id: leak
+        if: always()
+        working-directory: frontend
+        env:
+          STAGING_TEST_ADMIN_PASSWORD: ${{ secrets.STAGING_TEST_ADMIN_PASSWORD }}
+        run: |
+          if [ ! -d staging-admin-results ]; then echo "No result folder: nothing to check or upload."; exit 0; fi
+          if [ -z "$STAGING_TEST_ADMIN_PASSWORD" ]; then echo "The secret is not set: nothing to check."; exit 0; fi
+          if grep -rqF -e "$STAGING_TEST_ADMIN_PASSWORD" staging-admin-results; then
+            rm -rf staging-admin-results
+            echo "::error::A result file contained the staging test admin's password. The results were deleted, not uploaded. Rotate STAGING_TEST_ADMIN_PASSWORD."
+            exit 1
+          fi
+          echo "Leak check passed: $(find staging-admin-results -type f | wc -l) files, none contains the secret."
+
+      - name: Upload screenshots and results
+        if: always() && steps.leak.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-admin-results
+          path: frontend/staging-admin-results/
+          retention-days: 7
+          if-no-files-found: ignore
