@@ -508,6 +508,13 @@ or test name. Check width and spacing too, not height alone.
 - **Block names from content.** A block's name is its visible lines joined by screen-reader-only commas inside the line before plus a `{" "}` between lines: jsdom and Chrome then agree on "Client, Service, Status" (Chrome adds a space before the comma; e2e matches with `\s*,\s*`). Don't use `aria-label` on a block: WCAG 2.5.3.
 - **Wide view vs list.** The timeline is `hidden page-md:block` in a focusable sideways-scrolling region (min 1000px); below 800px the list (`page-md:hidden`). Both are in the DOM; scope queries with `within(getByTestId("day-timeline"|"day-list"))`.
 
+## The artist's Today: split at now, paper card (REDESIGN-INK P4, 2026-12-18)
+
+- **The split is pure.** `features/today/todayOrder.ts` `splitAtNow(sessions, now)` gives `before`, `main` (the Pending or Confirmed session in progress, else the next one to start) and `after`; a Completed, Cancelled or No show session is never `main`. No main → the now-line goes after everything that has started. The page keeps its day from mount time (as before) and moves only the split and the line with `useMinuteClock`, so the list query's arguments never change on the minute.
+- **Paper in both schemes.** `.paper-scope` (its own block at the end of `index.css`) re-declares the light After Hours palette and sets `--color-paper` as the ground, so every token inside the card (muted text, links, badges, the accordion) is a light-scheme pair on ivory even in dark mode. Use it for any future "printed card" surface inside the signed-in scope instead of per-element overrides.
+- **Preparation segments** read `GET /appointments/{id}/preparation` (the same cache entry the disclosure uses), sorted by `ReadinessKey` order. While it loads or fails the card shows the count line only (from the list's `readiness`), never a guessed state; the itemised view and its retry stay in "Brief and preparation". Not done is `border-paper-link` dashed with the label in `text-paper-link` 600; each item also says ": done" / ": not done yet" to screen readers.
+- RTK Query re-runs a failed query when a new subscriber mounts: a test that wants the disclosure's error must keep the handler failing until it clicks "Try again".
+
 ## Component Rules
 
 - One component per file. File name matches component name.

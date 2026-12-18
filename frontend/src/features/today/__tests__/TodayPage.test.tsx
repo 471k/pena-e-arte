@@ -200,7 +200,8 @@ describe("TodayPage — states", () => {
     expect(screen.getAllByRole("article")).toHaveLength(3);
     expect(within(card("Done One")).getByText("Completed")).toBeInTheDocument();
     expect(within(card("Gone Two")).getByText("Cancelled")).toBeInTheDocument();
-    expect(within(card("Missed Three")).getByText("No Show")).toBeInTheDocument();
+    // REDESIGN-INK P4: the status word is D13's, shared with the owner's day ("No show", was the badge's "No Show").
+    expect(within(card("Missed Three")).getByText("No show")).toBeInTheDocument();
   });
 
   it("a failed request shows an error with a working retry", async () => {
@@ -262,7 +263,8 @@ describe("TodayPage — a session", () => {
     const c = await screen.findByRole("article", { name: "Mira Hoxha" });
     expect(within(c).getByText("Confirmed")).toBeInTheDocument();
     expect(within(c).getByText("A swallow over the wrist")).toBeInTheDocument();
-    expect(within(c).getByText("Placement: Left wrist")).toBeInTheDocument();
+    // REDESIGN-INK P4: on the main card, placement and deposit are a two-column list.
+    expect(within(c).getByText("Placement", { selector: "dt" }).nextElementSibling).toHaveTextContent("Left wrist");
     expect(within(c).getByText("1 reference image")).toBeInTheDocument();
     expect(within(c).getByText("Pending")).toBeInTheDocument();
     expect(within(c).getByText("Preparation: 2 of 4 done")).toBeInTheDocument();
@@ -339,16 +341,19 @@ describe("TodayPage — progressive disclosure", () => {
   });
 
   it("1. a preparation that can't be read says so and can be retried", async () => {
-    let calls = 0;
-    server.use(http.get("http://localhost/api/v1/appointments/:id/preparation", () => {
-      calls += 1;
-      return calls === 1 ? HttpResponse.json({ message: "boom" }, { status: 500 }) : HttpResponse.json(PREPARATION);
-    }));
+    // Fails until the retry: the main card's segments ask for it first, and opening the disclosure asks again.
+    let failing = true;
+    server.use(http.get("http://localhost/api/v1/appointments/:id/preparation", () =>
+      failing ? HttpResponse.json({ message: "boom" }, { status: 500 }) : HttpResponse.json(PREPARATION)));
     const user = userEvent.setup();
     renderPage();
     const c = await screen.findByRole("article", { name: "Mira Hoxha" });
     await user.click(within(c).getByRole("button", { name: "Brief and preparation" }));
     expect(await within(c).findByText("Couldn't load the preparation details.")).toBeInTheDocument();
+    // The card still says how many are done, from the day's list; only the itemised view is missing.
+    expect(within(c).getByText("Preparation: 2 of 4 done")).toBeInTheDocument();
+    expect(within(c).queryByRole("list", { name: "Preparation steps" })).not.toBeInTheDocument();
+    failing = false;
     await user.click(within(c).getByRole("button", { name: /try again/i }));
     expect(await within(c).findByRole("list", { name: "Preparation" })).toBeInTheDocument();
   });
@@ -466,5 +471,118 @@ describe("TodayPage — artist framing", () => {
     await user.click(within(c).getByRole("button", { name: "Brief and preparation" }));
     await within(c).findByRole("list", { name: "Preparation" });
     expect(within(c).queryByLabelText(/Message .* about this session/)).not.toBeInTheDocument();
+  });
+});
+
+// ── REDESIGN-INK P4: split at now, the main card on paper, compact shapes ──────────────────────────────────────────
+
+function pageOrder(): string[] {
+  return [...document.querySelectorAll("[data-testid='today-compact-card'], [data-testid='today-now-line'], [data-testid='today-main-card']")]
+    .map((el) => el.getAttribute("data-testid") === "today-now-line"
+      ? "now"
+      : `${el.getAttribute("data-testid") === "today-main-card" ? "main" : "compact"}:${el.querySelector("h2")?.textContent ?? ""}`);
+}
+
+describe("TodayPage — the day split at now", () => {
+  it("earlier sessions compact, the now-line, the next session as the main card, later ones compact", async () => {
+    renderPage();
+    await screen.findByTestId("today-main-card");
+    expect(pageOrder()).toEqual(["compact:Elira Dema", "now", "main:Mira Hoxha", "compact:Ardit Kola"]);
+    // The time now in the studio's zone (10:00 UTC is 11:00 in Tirana), named for screen readers.
+    expect(screen.getByTestId("today-now-line")).toHaveTextContent("Now, 11:00");
+    expect(within(card("Mira Hoxha")).getByTestId("main-card-eyebrow")).toHaveTextContent("Next");
+  });
+
+  it("the session in progress is the main card, ahead of the next one", async () => {
+    server.use(listReturns([
+      appt({ id: "now", clientName: "Ilir Gashi", date: "2026-11-04T09:00:00Z", endDate: "2026-11-04T11:00:00Z" }),
+      AFTERNOON,
+    ]));
+    renderPage();
+    await screen.findByTestId("today-main-card");
+    expect(pageOrder()).toEqual(["now", "main:Ilir Gashi", "compact:Mira Hoxha"]);
+    expect(within(card("Ilir Gashi")).getByTestId("main-card-eyebrow")).toHaveTextContent("In progress");
+  });
+
+  it("a finished day has the now-line and no main card", async () => {
+    server.use(listReturns([appt({ id: "d", clientName: "Done One", status: "Completed", date: "2026-11-04T07:00:00Z", endDate: "2026-11-04T08:00:00Z" })]));
+    renderPage();
+    await screen.findByText(/every session today is finished or cancelled/i);
+    expect(pageOrder()).toEqual(["compact:Done One", "now"]);
+    expect(screen.queryByTestId("today-main-card")).not.toBeInTheDocument();
+  });
+});
+
+describe("TodayPage — the main card", () => {
+  it("is on paper, with the client's name large and a full-width 56px 'Open appointment'", async () => {
+    renderPage();
+    const c = await screen.findByRole("article", { name: "Mira Hoxha" });
+    expect(c).toHaveAttribute("data-testid", "today-main-card");
+    expect(c).toHaveClass("paper-scope");
+    expect(within(c).getByRole("heading", { level: 2 })).toHaveClass("text-[2.75rem]", "font-semibold");
+    expect(within(c).getByRole("link", { name: "Open appointment" })).toHaveClass("min-h-14", "w-full");
+    expect(within(c).getByText("Confirmed")).toBeInTheDocument();
+    expect(within(c).getByText("Half sleeve session")).toBeInTheDocument();
+    expect(within(c).getByText("Deposit", { selector: "dt" }).nextElementSibling).toHaveTextContent("Pending");
+  });
+
+  it("shows the first two reference images side by side, with the gallery's alt text", async () => {
+    server.use(listReturns([appt({ attachments: [1, 2, 3].map((n) => ({ url: `https://r2.test/ref-${n}.jpg`, category: "Reference" as const })) })]));
+    renderPage();
+    const refs = await screen.findByTestId("main-card-references");
+    expect(refs).toHaveClass("grid-cols-2");
+    expect(within(refs).getAllByRole("img", { name: "Reference image" })).toHaveLength(2);
+    expect(within(card("Mira Hoxha")).getByText("3 reference images")).toBeInTheDocument();
+  });
+
+  it("preparation as segments, one per required item in the requirement order: done filled, not done dashed", async () => {
+    server.use(http.get("http://localhost/api/v1/appointments/:id/preparation", () => HttpResponse.json({
+      ...PREPARATION,
+      items: [item("ReferenceImage", false), item("ConsentForm", false), item("DepositPaid", true), item("IntakeForm", true)],
+    })));
+    renderPage();
+    const c = await screen.findByRole("article", { name: "Mira Hoxha" });
+    const steps = await within(c).findByRole("list", { name: "Preparation steps" });
+    const items = within(steps).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual([
+      "Deposit: done", "Intake form: done", "Consent form: not done yet", "Reference image: not done yet",
+    ]);
+    expect(items.map((li) => li.getAttribute("data-done"))).toEqual(["true", "true", "false", "false"]);
+    expect(items[0].querySelector("[aria-hidden='true']")).toHaveClass("bg-foreground");
+    expect(items[2].querySelector("[aria-hidden='true']")).toHaveClass("border-dashed", "border-paper-link");
+    expect(within(items[2]).getByText("Consent form")).toHaveClass("font-semibold", "text-paper-link");
+    expect(within(c).getByText("Preparation: 2 of 4 done")).toBeInTheDocument();
+  });
+
+  it("no requirements configured: no segments and no preparation line, as before", async () => {
+    server.use(listReturns([appt({ readiness: { required: 0, satisfied: 0 } })]));
+    renderPage();
+    const c = await screen.findByRole("article", { name: "Mira Hoxha" });
+    expect(within(c).queryByTestId("preparation-segments")).not.toBeInTheDocument();
+    expect(within(c).queryByText(/Preparation:/)).not.toBeInTheDocument();
+  });
+});
+
+describe("TodayPage — compact sessions", () => {
+  it("each shows its status shape and word: Requested dashed, Completed on dotwork, Cancelled struck through, No show", async () => {
+    server.use(listReturns([
+      appt({ id: "c1", clientName: "Done One", status: "Completed", date: "2026-11-04T07:00:00Z", endDate: "2026-11-04T08:00:00Z" }),
+      appt({ id: "c2", clientName: "Gone Two", status: "Cancelled", date: "2026-11-04T08:00:00Z", endDate: "2026-11-04T09:00:00Z" }),
+      appt({ id: "c3", clientName: "Missed Three", status: "NoShow", date: "2026-11-04T08:30:00Z", endDate: "2026-11-04T09:30:00Z" }),
+      AFTERNOON,
+      appt({ id: "c5", clientName: "Asks Five", status: "Pending", date: "2026-11-04T16:00:00Z", endDate: "2026-11-04T17:00:00Z" }),
+    ]));
+    renderPage();
+    await screen.findByTestId("today-main-card");
+    const shape = (name: string): HTMLElement => within(card(name)).getByRole("heading", { level: 2 }).parentElement as HTMLElement;
+    expect(shape("Done One")).toHaveClass("status-dotwork");
+    expect(within(card("Gone Two")).getByRole("heading", { level: 2 })).toHaveClass("line-through");
+    expect(shape("Missed Three")).toHaveClass("border-2", "border-warning-text");
+    expect(within(card("Missed Three")).getByText("No show")).toBeInTheDocument();
+    expect(shape("Asks Five")).toHaveClass("border-dashed", "border-link");
+    expect(within(card("Asks Five")).getByText("Requested")).toBeInTheDocument();
+    expect(pageOrder()).toEqual(["compact:Done One", "compact:Gone Two", "compact:Missed Three", "now", "main:Mira Hoxha", "compact:Asks Five"]);
+    // Every compact session keeps its own way to the appointment.
+    expect(within(card("Asks Five")).getByRole("link", { name: "Open appointment" })).toHaveAttribute("href", "/appointments/c5");
   });
 });
