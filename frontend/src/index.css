@@ -712,3 +712,42 @@ body {
 @media (forced-colors: active) {
   .status-dotwork { background-image: none; }
 }
+
+/* ── Paper inside the signed-in scope (REDESIGN-INK P4, 2026-12-18) ───────────────────────────────────────────────
+   The artist's Today puts the session in progress (or the next one) on an ivory paper card in both schemes. Inside
+   it everything reads as the light After Hours palette, whatever the device's scheme, so a dark-scheme token (muted
+   text #BBB3C4, the lavender link) never lands on ivory at 1.8:1. Same values and ratios as the light After Hours
+   block above (re-declared here, not edited there): foreground 15.87 on paper, muted-foreground 5.76, link and ring
+   7.36, border 3.99, warning-text 6.30, success-text 7.19, destructive-text 6.56; white on primary 6.18. */
+.paper-scope {
+  color-scheme: light;
+  --color-paper: #F5F1E8;
+  --color-paper-foreground: #19161D;
+  --color-paper-link: #6430A8;
+  --color-background: #F5F1E8;
+  --color-foreground: #19161D;
+  --color-card: #FFFDF7;
+  --color-card-foreground: #19161D;
+  --color-popover: #FFFDF7;
+  --color-popover-foreground: #19161D;
+  --color-primary: #751FFF;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-hover: #7130DC;
+  --color-secondary: #EBE5D9;
+  --color-secondary-foreground: #19161D;
+  --color-muted: #EBE5D9;
+  --color-muted-foreground: #635B6A;
+  --color-accent: #EEE7FA;
+  --color-accent-foreground: #19161D;
+  --color-destructive-text: #A22434;
+  --color-border: #80718D;
+  --color-input: #80718D;
+  --color-ring: #6430A8;
+  --color-link: #6430A8;
+  --color-rule: #B6ABBF;
+  --color-success-text: #285A2D;
+  --color-warning-text: #785017;
+  --color-info-text: #2B4C7E;
+  background-color: var(--color-paper);
+  color: var(--color-paper-foreground);
+}

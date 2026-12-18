@@ -12,18 +12,49 @@ import { Role } from "@/shared/types/roles";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
 import { useGetAppointmentsQuery } from "@/features/appointments/appointmentsApi";
-import { AppointmentStatus } from "@/features/appointments/appointment.types";
-import { TodaySessionCard } from "./TodaySessionCard";
+import { AppointmentStatus, type AppointmentResponse } from "@/features/appointments/appointment.types";
+import { CartridgeNeedle } from "@/features/appointments/components/CartridgeNeedle";
+import { useMinuteClock } from "@/shared/hooks/useMinuteClock";
+import { splitAtNow } from "../todayOrder";
+import { CompactSessionCard, MainSessionCard } from "./TodaySessionCard";
 
 // The artist's daily entry point (E04a, A01): the viewer's own assigned sessions for the studio's
 // current day, each with its date and time, brief, placement, references, deposit and preparation.
 // The schedule (week view) is unchanged and one link away. There is no money figure here: earnings are
 // DEC10 and out of scope.
+// REDESIGN-INK P4: in time order, split at now: the sessions before it compact, the now-line, the session in
+// progress (else the next one) as the main card on paper, then the later ones compact.
 
 const FINISHED = new Set<AppointmentStatus>([
   AppointmentStatus.Completed, AppointmentStatus.Cancelled, AppointmentStatus.NoShow,
 ]);
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The time now across the column: the time, a primary rule (decorative, 5.49:1 light / 3.48:1 dark on the canvas as
+ * a graphic) and the brand cartridge laid on its side, tip towards the time (the P3 needle turned 90deg, aria-hidden).
+ */
+function NowLine({ now, timeZone }: { now: Date; timeZone: string | undefined }) {
+  const time = now.toLocaleTimeString("en-GB", withStudioTimeZone({ hour: "2-digit", minute: "2-digit" }, timeZone));
+  return (
+    <div className="flex items-center gap-3 py-1" data-testid="today-now-line">
+      <p className="text-base font-semibold tabular-nums"><span className="sr-only">Now, </span>{time}</p>
+      <span aria-hidden="true" className="h-0.5 min-w-8 flex-1 bg-primary forced-colors:bg-[CanvasText]" />
+      <span aria-hidden="true" className="relative h-5 w-14 shrink-0 forced-colors:hidden">
+        <CartridgeNeedle className="absolute left-1/2 top-1/2 h-14 w-auto -translate-x-1/2 -translate-y-1/2 rotate-90" />
+      </span>
+    </div>
+  );
+}
+
+function CompactList({ sessions, timeZone, label }: { sessions: AppointmentResponse[]; timeZone: string | undefined; label: string }) {
+  if (sessions.length === 0) return null;
+  return (
+    <section aria-label={label} className="space-y-4">
+      {sessions.map((appt) => <CompactSessionCard key={appt.id} appt={appt} timeZone={timeZone} />)}
+    </section>
+  );
+}
 
 function TodaySkeleton() {
   return (
@@ -38,6 +69,8 @@ export function TodayPage() {
   useDocumentMeta({ title: "Today — TattooOS", canonical: "/today" });
   const role = useAppSelector((s) => s.auth.role);
   const [now] = useState(() => new Date());
+  // The day is decided once (as before); the clock only moves the split and the now-line, on the minute.
+  const clock = useMinuteClock();
 
   const studioQuery = useGetMyStudioQuery();
   const timeZone = studioQuery.data?.timezone;
@@ -75,20 +108,22 @@ export function TodayPage() {
   }
 
   const allFinished = !!sessions && sessions.length > 0 && sessions.every((s) => FINISHED.has(s.status));
+  const parts = useMemo(() => (sessions ? splitAtNow(sessions, clock) : null), [sessions, clock]);
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-6 space-y-5">
-      <header className="flex flex-col gap-2 page-md:flex-row page-md:items-end page-md:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Today</h1>
-          {timeZone && <p className="text-sm text-muted-foreground">{dateLabel}</p>}
-        </div>
-        <Button asChild variant="outline" size="sm" wrapLabel className="gap-1.5 self-start page-md:self-auto">
-          <Link to={scheduleHref}>
+    <main className="mx-auto max-w-[48rem] space-y-5 px-4 py-6">
+      <header className="space-y-1">
+        <h1 className="text-[clamp(2.5rem,6vw,3.25rem)] font-semibold leading-none tracking-tight">Today</h1>
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          {timeZone && <p className="text-muted-foreground">{dateLabel}</p>}
+          <Link
+            to={scheduleHref}
+            className="inline-flex min-h-11 items-center gap-1.5 text-link underline underline-offset-4"
+          >
             <CalendarDays aria-hidden="true" className="h-4 w-4" />
             Open schedule
           </Link>
-        </Button>
+        </div>
       </header>
 
       <div aria-live="polite" className="text-xs text-muted-foreground min-h-4">
@@ -112,7 +147,7 @@ export function TodayPage() {
           <p className="text-xs text-muted-foreground">Your schedule shows what&apos;s coming up next.</p>
           <Button asChild size="sm"><Link to={scheduleHref}>Open your schedule</Link></Button>
         </div>
-      ) : sessions ? (
+      ) : sessions && parts ? (
         <>
           {allFinished && (
             <p className="text-sm text-muted-foreground">
@@ -120,8 +155,11 @@ export function TodayPage() {
               <Link to={scheduleHref} className="text-link underline underline-offset-2">See what&apos;s next on your schedule</Link>.
             </p>
           )}
-          <div className="space-y-3">
-            {sessions.map((appt) => <TodaySessionCard key={appt.id} appt={appt} timeZone={timeZone} />)}
+          <div className="space-y-5">
+            <CompactList sessions={parts.before} timeZone={timeZone} label="Earlier today" />
+            <NowLine now={clock} timeZone={timeZone} />
+            {parts.main && <MainSessionCard appt={parts.main} timeZone={timeZone} inProgress={parts.inProgress} />}
+            <CompactList sessions={parts.after} timeZone={timeZone} label="Later today" />
           </div>
         </>
       ) : null}

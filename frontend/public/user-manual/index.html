@@ -1900,17 +1900,50 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-artist">Artist</span> Today</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (own sessions)</td></tr><tr><td>Owner</td><td>✓ (own assigned sessions, in the Artist view)</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>The artist's home screen at <code>/today</code>, first in the menu and where an artist lands after signing in. It lists the sessions assigned to you on the studio's current day, including one that started last night and is still running. Each session shows its date and time in the studio's timezone (both dates when it runs past midnight, e.g. <em>Wed 4 Nov, 23:00 – Thu 5 Nov, 02:00</em>), the client, the status, a short line of the brief, the placement, how many reference images there are, the deposit status and a preparation count such as <em>Preparation: 2 of 4 done</em>. An owner who also works as an artist sees only their own assigned sessions here; requests that still need an artist stay on the schedule and the dashboard.</p>
+<p>The artist's home screen at <code>/today</code>, first in the menu and where an artist lands after signing in. It lists the sessions assigned to you on the studio's current day in time order, including one that started last night and is still running, with a line at the time now. The session in progress (or, if none is, the next one) is a large card on paper; the sessions before the line and after the card are shorter. Each session shows its date and time in the studio's timezone (both dates when it runs past midnight, e.g. <em>Wed 4 Nov, 23:00 – Thu 5 Nov, 02:00</em>), the client, the status, a short line of the brief, the placement, how many reference images there are, the deposit status and a preparation count such as <em>Preparation: 2 of 4 done</em>. An owner who also works as an artist sees only their own assigned sessions here; requests that still need an artist stay on the schedule and the dashboard.</p>
+<figure class="wireframe">
+<svg viewBox="0 0 360 600" role="img" aria-label="Artist Today wireframe on a phone">
+<text x="20" y="52" font-size="30" font-weight="700">Today</text>
+<text x="20" y="74" font-size="10" fill-opacity="0.7">Wednesday, 16 December 2026</text>
+<text x="250" y="74" font-size="10" text-decoration="underline">Open schedule</text>
+<text x="20" y="110" font-size="9" fill-opacity="0.7">10:30 – 13:30</text>
+<rect x="110" y="96" width="230" height="34" rx="2" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-opacity="0.5" stroke-dasharray="1 2"/><text x="118" y="111" font-size="9" font-weight="700">Genti B.</text><text x="118" y="124" font-size="8">Fineline script, Completed</text>
+<text x="20" y="160" font-size="11" font-weight="700">14:20</text>
+<line x1="56" y1="156" x2="300" y2="156" stroke="#7c3aed" stroke-width="2"/>
+<rect x="304" y="150" width="36" height="12" rx="2" fill="currentColor"/><polygon points="304,156 296,153 296,159" fill="currentColor"/>
+<rect x="10" y="176" width="340" height="320" rx="4" fill="#F5F1E8" stroke="currentColor" stroke-opacity="0.3"/>
+<text x="24" y="198" font-size="8" font-weight="700" fill="#19161D" fill-opacity="0.7">IN PROGRESS</text>
+<text x="24" y="216" font-size="10" fill="#19161D">Wed 16 Dec, 14:00 – 18:00</text>
+<rect x="268" y="204" width="68" height="16" rx="2" fill="#19161D"/><text x="276" y="216" font-size="8" fill="#F5F1E8">Confirmed</text>
+<text x="24" y="252" font-size="28" font-weight="700" fill="#19161D">Ana L.</text>
+<text x="24" y="272" font-size="10" fill="#19161D">Blackwork sleeve, session 2</text>
+<rect x="24" y="284" width="152" height="70" fill="#19161D" fill-opacity="0.15" stroke="#19161D"/><rect x="176" y="284" width="152" height="70" fill="#19161D" fill-opacity="0.08" stroke="#19161D"/>
+<text x="24" y="374" font-size="9" fill="#19161D" fill-opacity="0.7">Placement</text><text x="100" y="374" font-size="9" fill="#19161D">Left forearm</text>
+<text x="24" y="388" font-size="9" fill="#19161D" fill-opacity="0.7">Deposit</text><text x="100" y="388" font-size="9" fill="#19161D">Paid</text>
+<text x="24" y="410" font-size="9" font-weight="700" fill="#19161D">Preparation: 2 of 4 done</text>
+<rect x="24" y="418" width="70" height="8" fill="#19161D"/><rect x="100" y="418" width="70" height="8" fill="#19161D"/>
+<rect x="176" y="418" width="70" height="8" fill="none" stroke="#6430A8" stroke-dasharray="3 2"/><rect x="252" y="418" width="70" height="8" fill="none" stroke="#6430A8" stroke-dasharray="3 2"/>
+<text x="24" y="438" font-size="7" fill="#19161D">Deposit</text><text x="100" y="438" font-size="7" fill="#19161D">Intake form</text><text x="176" y="438" font-size="7" font-weight="700" fill="#6430A8">Consent form</text><text x="252" y="438" font-size="7" font-weight="700" fill="#6430A8">Reference image</text>
+<rect x="24" y="450" width="312" height="32" rx="3" fill="#7c3aed"/><text x="140" y="470" font-size="10" font-weight="700" fill="#fff">Open appointment</text>
+<text x="20" y="528" font-size="9" fill-opacity="0.7">18:30 – 19:30</text>
+<rect x="110" y="514" width="230" height="34" rx="2" fill="none" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5 3"/><text x="118" y="529" font-size="9" font-weight="700">Mira S.</text><text x="118" y="542" font-size="8">Consultation, Requested</text>
+</svg>
+<figcaption>Today on a phone at 14:20: a finished session, the now-line, the session in progress on paper with its preparation segments, then a later request.</figcaption>
+</figure>
 <h3>Steps</h3>
 <ol class="steps">
 <li>Open <span class="step-title">Today</span> from the top of the menu. Artists now land here when they sign in (it used to be the Schedule); the week view is still under <span class="step-title">Schedule</span>.</li>
+<li>Read down the day: finished sessions first, then <span class="step-title">the now-line</span> (the time now, a purple rule and the cartridge on its side), which moves on the minute, then the rest.</li>
+<li>The large card on paper is the session <span class="step-title">In progress</span>, or the <span class="step-title">Next</span> one when nothing is: the client's name large, the service and the start of the brief, the first two reference images side by side, placement and deposit, and a full-width <span class="step-title">Open appointment</span> button. It stays ivory with dark text in dark mode too.</li>
+<li>On the large card, <span class="step-title">Preparation</span> is a row of segments, one per thing the service asks for (deposit, intake form, consent form, reference image, in that order), each with its name under it: filled when the client has done it, dashed and in purple when not, and <em>Preparation: 2 of 4 done</em> above them.</li>
+<li>The shorter sessions show the time, then a block with the client and the status drawn the way the dashboard draws it: <em>Requested</em> dashed, <em>Confirmed</em> filled, <em>Completed</em> on dots, <em>Cancelled</em> dashed and struck through, <em>No show</em> with a circle-slash. The same details and buttons are under each.</li>
 <li>Click <span class="step-title">Brief and preparation</span> on a session to open the full brief (long ones have <span class="step-title">Show more</span>), the area photo and reference images, and each preparation requirement: whether the client has done it (for example <em>Not signed yet</em>) and what they can still do about it.</li>
 <li>If something is outstanding, write to the client in the <span class="step-title">Message … about this session</span> box and click <span class="step-title">Send</span>. The message lands in your conversation with them and is labelled with this appointment.</li>
 <li>Click <span class="step-title">Open appointment</span> for the full record (notes, safety notes, forms), or <span class="step-title">Open schedule</span> for the week view.</li>
 </ol>
 <div class="callout callout-tip"><strong>Preparation is never a gate.</strong> It is worked out from the studio's real records (a signed consent form, a submitted intake form, a reference image added when booking or afterwards, the deposit payment), so nothing has to be ticked off by hand, and you can always go ahead with the session, for example by completing a form with the client at the studio. A service that asks for nothing shows no preparation count at all.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> a client can add reference images after booking, from their own appointment page, until the session starts; you get a bell notification when they do. A client without a TattooOS account can't be messaged here.</div>
-<p>When you have no sessions today the page says so and links to your schedule.</p>
+<p>When you have no sessions today the page says so and links to your schedule. When every session of the day is finished or cancelled there's no large card; the page says so and links to your schedule.</p>
 <div class="crosslinks">See also: <a href="#artist-schedule">Weekly schedule</a>, <a href="#artist-appointment-detail">Appointment detail</a>, <a href="#artist-messaging">Artist: messages</a></div>
 </section>
 
