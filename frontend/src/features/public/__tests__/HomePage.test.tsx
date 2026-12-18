@@ -20,6 +20,8 @@ import {
   HOME_STUDIOS_SENTENCE,
   HOME_STUDIOS_ACTION,
   HOME_SEARCH_SUBMIT,
+  HOME_SEARCH_WHAT_LABEL,
+  HOME_SEARCH_WHERE_LABEL,
   HOME_STYLES_HEADING,
   HOME_NEARBY_HEADING,
   HOME_NEARBY_SEE_ALL,
@@ -39,7 +41,6 @@ import {
   HOME_STUDIOS_DISPLAY,
   HOME_STUDIOS_TAGLINE,
 } from "@/features/public/homeCopy";
-import { SEARCH_FIELD_HINT, SEARCH_FIELD_LABEL } from "@/features/public/search/searchCopy";
 
 // D3 (10 Dec 2026): the For studios h2 now holds its eyebrow and the display line, separated by a real space.
 const STUDIOS_H2: string = `${HOME_STUDIOS_HEADING} ${HOME_STUDIOS_DISPLAY}`;
@@ -68,12 +69,7 @@ let studios: NearbyStudioResponse[] = [];
 let photos: PortfolioImageResponse[] = [];
 const nearbyUrls: string[] = [];
 const feedUrls: string[] = [];
-const suggestionUrls: string[] = [];
 const server = setupServer(
-  http.get(`${API}/search/suggestions`, ({ request }) => {
-    suggestionUrls.push(request.url);
-    return HttpResponse.json({ artists: [] });
-  }),
   http.get(`${API}/studios/nearby`, ({ request }) => { nearbyUrls.push(request.url); return HttpResponse.json(studios); }),
   http.get(`${API}/portfolio/feed`, ({ request }) => { feedUrls.push(request.url); return HttpResponse.json(photos); }),
 );
@@ -86,7 +82,6 @@ afterEach(() => {
   photos = [];
   nearbyUrls.length = 0;
   feedUrls.length = 0;
-  suggestionUrls.length = 0;
   vi.restoreAllMocks();
 });
 afterAll(() => server.close());
@@ -137,15 +132,12 @@ describe("HomePage: hero and search (LP3 S1)", () => {
     expect(screen.getByText(HOME_SUBLINE)).toBeInTheDocument();
   });
 
-  it("has one search field (REDESIGN-INK P2): a labelled combobox described by its hint, in the search form", async () => {
+  it("has labelled What and Where fields in a search form", async () => {
     renderHome();
     await settled();
     const form = screen.getByRole("search");
-    const field = within(form).getByRole("combobox", { name: SEARCH_FIELD_LABEL });
-    expect(field).toHaveAccessibleDescription(SEARCH_FIELD_HINT);
-    expect(field).toHaveAttribute("placeholder", "Fineline in Tirana");
-    expect(within(form).queryAllByRole("textbox")).toHaveLength(0);
-    expect(within(form).getAllByRole("combobox")).toHaveLength(1);
+    expect(within(form).getByLabelText(HOME_SEARCH_WHAT_LABEL)).toHaveAttribute("name", "q");
+    expect(within(form).getByLabelText(HOME_SEARCH_WHERE_LABEL)).toHaveAttribute("name", "where");
   });
 
   it("keeps one main action: Discover studios is the only filled control on the page", async () => {
@@ -164,49 +156,25 @@ describe("HomePage: hero and search (LP3 S1)", () => {
   });
 
   it.each([
-    ["a style and a city", "blackwork near Durrës", "/discover?style=blackwork&where=Durr%C3%ABs"],
-    ["a style and words", "Japanese sleeve artist", "/discover?style=japanese&q=sleeve"],
-    ["Albanian words", "japonez në Elbasan", "/discover?style=japanese&where=Elbasan"],
-    ["only a style", "realism", "/discover?style=realism"],
-    ["only a city", "Durres", "/discover?where=Durr%C3%ABs"],
-    ["a name", "Ana Hoxha", "/discover?q=Ana+Hoxha"],
-    ["nothing", "", "/discover"],
-    ["text needing encoding", "black & grey in Sarandë", "/discover?q=black+%26+grey&where=Sarand%C3%AB"],
-  ])("a search with %s opens %s", async (_case, text, expected) => {
+    ["both fields", "fineline", "Tirana", "/discover?q=fineline&where=Tirana"],
+    ["only the style", "realism", "", "/discover?q=realism"],
+    ["only the city", "", "Durrës", "/discover?where=Durr%C3%ABs"],
+    ["neither", "", "", "/discover"],
+    ["text needing encoding", "black & grey", "Sarandë", "/discover?q=black+%26+grey&where=Sarand%C3%AB"],
+  ])("search with %s opens %s", async (_case, what, where, expected) => {
     const user = userEvent.setup();
     renderHome();
     await settled();
-    if (text) await user.type(screen.getByRole("combobox", { name: SEARCH_FIELD_LABEL }), text);
+    if (what) await user.type(screen.getByLabelText(HOME_SEARCH_WHAT_LABEL), what);
+    if (where) await user.type(screen.getByLabelText(HOME_SEARCH_WHERE_LABEL), where);
 
     await user.click(screen.getByRole("button", { name: HOME_SEARCH_SUBMIT }));
 
     expect(await screen.findByTestId("discover-url")).toHaveTextContent(expected);
   });
 
-  it("reads back what it understood as chips, and a chip's button takes its part out of the text", async () => {
-    const user = userEvent.setup();
-    renderHome();
-    await settled();
-    const field = screen.getByRole("combobox", { name: SEARCH_FIELD_LABEL });
-    expect(screen.queryByText("Understood as")).not.toBeInTheDocument();
-
-    await user.type(field, "blackwork sleeve near Durrës");
-    const chips = screen.getByRole("list", { name: "Understood as" });
-    expect(within(chips).getAllByRole("button").map((b) => b.getAttribute("aria-label")))
-      .toEqual(["Remove style: Blackwork", "Remove city: Durrës", "Remove words: sleeve"]);
-
-    await user.click(within(chips).getByRole("button", { name: "Remove city: Durrës" }));
-    expect(field).toHaveValue("Blackwork sleeve");
-    expect(field).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Remove words: sleeve" }));
-    expect(field).toHaveValue("Blackwork");
-    await user.click(screen.getByRole("button", { name: HOME_SEARCH_SUBMIT }));
-    expect(await screen.findByTestId("discover-url")).toHaveTextContent("/discover?style=blackwork");
-  });
-
-  it("discoverSearchPath trims and drops empty parts, puts the style first; Discover reads the values back decoded", () => {
+  it("discoverSearchPath trims and drops empty fields; Discover reads the values back decoded", () => {
     expect(discoverSearchPath("  fineline ", "   ")).toBe("/discover?q=fineline");
-    expect(discoverSearchPath("", "Durrës", "blackwork")).toBe("/discover?style=blackwork&where=Durr%C3%ABs");
     const params = new URLSearchParams(discoverSearchPath("black & grey", "Sarandë").split("?")[1]);
     expect(params.get("q")).toBe("black & grey");
     expect(params.get("where")).toBe("Sarandë");
@@ -241,9 +209,6 @@ describe("HomePage: hero and search (LP3 S1)", () => {
     // Hangs from the fields' wrapper, right after the search line, inside the search form.
     const line = screen.getByTestId("home-search-line");
     expect(line.nextElementSibling).toBe(art);
-    // P2: the line and the art close the field's ink-fields wrapper, so its bottom edge is still the line.
-    expect(art.parentElement!.classList.contains("ink-fields")).toBe(true);
-    expect(art.nextElementSibling).toBeNull();
     expect(line.className).toContain("bg-foreground");
     expect(art.closest("form")).toBe(screen.getByRole("search"));
     // The retired framed plate is gone (D4).

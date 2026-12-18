@@ -54,15 +54,12 @@ test("Home: Register your studio points at /register", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Register your studio" })).toHaveAttribute("href", "/register");
 });
 
-test("Home: the one field reads a style and a city, says so, and opens Discover with them (P2)", async ({ page }) => {
+test("Home: the search opens Discover with the typed words as q and where", async ({ page }) => {
   await page.goto("/");
-  const field = page.getByRole("combobox", { name: "Search styles, artists or cities" });
-  await field.fill("blackwork near Durrës");
-  await expect(page.getByRole("list", { name: "Understood as" }).getByRole("button"))
-    .toHaveText([/Style\s*Blackwork/, /City\s*Durrës/]);
+  await page.getByLabel("Style or artist").fill("fineline");
+  await page.getByLabel("City").fill("Durrës");
   await page.getByRole("button", { name: "Discover studios" }).click();
-  await expect(page).toHaveURL(/\/discover\?style=blackwork&where=Durr%C3%ABs$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Blackwork in Durrës");
+  await expect(page).toHaveURL(/\/discover\?q=fineline&where=Durr%C3%ABs$/);
 });
 
 test("Discover: the ink scope, the on-dark logo, no console error, axe clean", async ({ page }) => {
