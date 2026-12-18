@@ -126,3 +126,53 @@ test("Discover: no results reads the search back, offers three ways out, and is 
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   expect(await violations(page)).toEqual([]);
 });
+
+// ── REDESIGN-INK-RELAND R4: with the list open, the form's own button is clickable and tappable ─────────────────────
+// The 18 Dec live check failed here: on Home the floating list covered "Discover studios", so a click landed on a
+// suggestion. These click and tap, never press Enter, and never force: the button must be the topmost element at its
+// centre while the list is open.
+
+async function pressSearch(page: Page, name: string, touch: boolean): Promise<void> {
+  const button = page.getByRole("button", { name, exact: true });
+  await button.scrollIntoViewIfNeeded();
+  await expect(page.getByRole("listbox", { name: "Suggestions" })).toBeVisible();
+  const onTop: boolean = await button.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return hit !== null && (hit === el || el.contains(hit));
+  });
+  expect(onTop, `"${name}" is covered at its centre while the list is open`).toBe(true);
+  if (touch) await button.tap();
+  else await button.click();
+}
+
+async function homeClick(page: Page, touch: boolean): Promise<void> {
+  await setUp(page);
+  await page.goto("/");
+  await page.getByRole("combobox", FIELD).fill("blackwork near Durrës");
+  await expect(page.getByRole("listbox", { name: "Suggestions" })).toBeVisible();
+  await pressSearch(page, "Discover studios", touch);
+  await expect(page).toHaveURL(/\/discover\?style=blackwork&where=Durr%C3%ABs$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Blackwork in Durrës");
+}
+
+async function discoverClick(page: Page, touch: boolean): Promise<void> {
+  await setUp(page);
+  await page.goto("/discover");
+  await page.getByRole("combobox", FIELD).fill("blackwork near Durrës");
+  await expect(page.getByRole("listbox", { name: "Suggestions" })).toBeVisible();
+  await pressSearch(page, "Search", touch);
+  await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toEqual({ style: "blackwork", where: "Durrës" });
+}
+
+test.describe("with the list open, at 1280x900", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test("Home: a click on Discover studios searches what was typed", async ({ page }) => { await homeClick(page, false); });
+  test("Discover: a click on Search searches what was typed", async ({ page }) => { await discoverClick(page, false); });
+});
+
+test.describe("with the list open, on a 390x844 touch phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("Home: a tap on Discover studios searches what was typed", async ({ page }) => { await homeClick(page, true); });
+  test("Discover: a tap on Search searches what was typed", async ({ page }) => { await discoverClick(page, true); });
+});

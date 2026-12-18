@@ -147,6 +147,9 @@ export function HomePage(): ReactElement {
               labelClassName={FIELD_LABEL}
               inputClassName={`${ABOVE_ART} ${FIELD_INPUT}`}
               aboveClassName={ABOVE_ART}
+              // The list takes up room under the search line and pushes the chips, the hint and "Discover studios"
+              // down, so it never covers the button (REDESIGN-INK-RELAND R4; the 18 Dec live check failed on that).
+              listPlacement="inline"
               decoration={
                 <>
                   {/* The search line under the field (16.86:1), drawn from 70 % on load. */}
@@ -168,6 +171,10 @@ export function HomePage(): ReactElement {
             />
             <button
               type="submit"
+              // Keeps focus in the field on mouse-down, so the list doesn't close and move the button out from under
+              // the pointer before the click lands. Keyboard users are unaffected: Tab moves focus (the list closes),
+              // then Enter submits.
+              onMouseDown={(event) => event.preventDefault()}
               className={cn(buttonVariants({
                 variant: "default",
                 size: "lg",
