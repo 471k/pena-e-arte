@@ -99,6 +99,12 @@
      hard-coded blue-500/600/700 status text colours, which measured 3.34:1 (blue-500 on white)
      and 2.42-3.16:1 in dark mode. 7.95:1 on white; 6.65:1 on the blue-500/15 badge tint. */
   --color-info-text: hsl(221 83% 40%);
+  /* The ivory "paper" sections (REDESIGN-INK, 2026-12-18): a ground, its text and its link. Registered so the
+     utilities exist; these neutral defaults are the unscoped light page, so a paper class outside a scope that sets
+     them looks like any light card. The ink scope below sets the ivory values. */
+  --color-paper: hsl(0 0% 100%);
+  --color-paper-foreground: hsl(240 10% 3.9%);
+  --color-paper-link: hsl(240 5.9% 10%);
   /* Radius baseline 3px (docs/03). `--radius` alone only reaches the bare `rounded` utility
      and the toast variable below; every rounded-sm/-md/-lg/-xl in the app reads Tailwind's
      own scale, so the scale is set to the same baseline. --radius-xs stays Tailwind's 2px:
@@ -345,6 +351,199 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
   }
 }
 
+/* ── Public ink: Home and Discover in the After Hours ink (REDESIGN-INK, 2026-12-18) ──
+   Decision D1 reverses brand decision D3 for these two pages only: HomePage passes theme="public-ink" to
+   PublicContentLayout, and the router wraps /discover in <PublicThemeScope theme="public-ink">. Every other public
+   page keeps data-theme="public" above. D2: always dark, also on a device set to light, so this block has NO
+   prefers-color-scheme twin. Values: the After Hours dark set, with the page ground deepened to the plate's #120F15.
+
+   Reach, as the scopes above: the second selector gives the palette to body's other children (Radix portals), the
+   third to Sonner's toaster, and the fourth to the cookie banner, which main.tsx renders inside #root but beside the
+   router, so no page's wrapper contains it.
+
+   Measured with the WCAG 2.1 relative-luminance formula on the exact hex values (alpha composited first), checked by
+   features/public/__tests__/publicInkTheme.test.ts and in Chromium by accessibility.spec.ts's axe scans:
+     foreground   #F5F1E8  16.86 ground, 14.69 surface, 12.72 muted, 12.05 accent
+     muted-fg     #BBB3C4   9.37 ground,  8.17 surface,  7.07 muted,  6.70 accent
+     link, ring   #CBB6F3  10.43 ground,  9.09 surface,  7.87 muted,  7.45 accent; on primary/10 9.73, /40 6.85
+     primary      #863BFF  white text 5.14 (90 % 5.93, 80 % 6.90 over the ground); fill vs ground 3.70 (non-text)
+     primary-hover #7130DC white text 6.65
+     border/input #877A93   4.74 ground, 4.13 surface, 3.57 muted (control boundaries, >= 3)
+     rule         #514758   2.17 ground: decorative dividers only, never a boundary
+     status text  destructive #FFB7BD 11.55, success #C3DFBF 13.24, warning #E8C994 11.96, info #BCCFEF 12.05 (ground)
+     paper        #19161D on #F5F1E8 15.87; paper-link #6430A8 on #F5F1E8 7.36 (also the focus ring on paper)
+     band         white on #751FFF 6.18; the band's button: #F5F1E8 on the ground #120F15 16.86, that ground vs the
+                  band 3.07 (non-text); a white focus ring on the band 6.18 */
+[data-theme="public-ink"],
+body:has([data-theme="public-ink"]) > :not(#root),
+body:has([data-theme="public-ink"]) [data-sonner-toaster],
+body:has([data-theme="public-ink"]) [data-cookie-banner] {
+  color-scheme: dark;
+  --color-background: #120F15;            /* the plate ground */
+  --color-foreground: #F5F1E8;
+  --color-card: #211D26;                  /* surface */
+  --color-card-foreground: #F5F1E8;
+  --color-popover: #211D26;
+  --color-popover-foreground: #F5F1E8;
+  --color-primary: #863BFF;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-hover: #7130DC;
+  --color-secondary: #2D2834;
+  --color-secondary-foreground: #F5F1E8;
+  --color-muted: #2D2834;
+  --color-muted-foreground: #BBB3C4;
+  --color-accent: #332A40;
+  --color-accent-foreground: #F5F1E8;
+  --color-destructive-text: #FFB7BD;
+  --color-border: #877A93;
+  --color-input: #877A93;
+  --color-ring: #CBB6F3;
+  --color-link: #CBB6F3;
+  --color-rule: #514758;
+  --color-success-text: #C3DFBF;
+  --color-warning-text: #E8C994;
+  --color-info-text: #BCCFEF;
+  --color-paper: #F5F1E8;
+  --color-paper-foreground: #19161D;
+  --color-paper-link: #6430A8;
+  /* Not a token: the For studios band's violet (the After Hours light primary, white text 6.18). */
+  --ink-band: #751FFF;
+}
+
+/* The canvas behind the page while an ink page is mounted, so an overscroll or a short page shows the ink ground,
+   not the unscoped white. Only the paint of <html>: no token changes on <html> or <body>. */
+html:has([data-theme="public-ink"]) {
+  color-scheme: dark;
+  background-color: #120F15;
+}
+
+/* The Leaflet dark rules below follow prefers-color-scheme; inside the ink scope the map is dark in both schemes. */
+[data-theme="public-ink"] .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(0.95) saturate(0.85);
+}
+[data-theme="public-ink"] .leaflet-control-zoom a {
+  color: var(--color-foreground);
+  background-color: var(--color-card);
+  border-color: var(--color-border);
+}
+
+/* The Home hero (REDESIGN-INK P1.4): the cartridge whose needle tip lands on the end of the search line. --ink-s is
+   the image's size; the needle tip sits at 16.27 % / 78.63 % of the image (images/home/README.md).
+   From 900px the image hangs from the search field's line (.ink-fields is its containing block). Below 900px it sits
+   above the h1 with the tip on a 2px line across the page; the hero's top padding makes the room. Its size there is
+   404px, or less on a screen too narrow for the 83.73 % of it right of the tip. A short viewport (400 % zoom) drops
+   it: the art would take the whole screen. The image never takes a click (pointer-events: none) and sits under the
+   text (the hero's text is z-index 2). */
+.ink-hero {
+  --ink-s: min(404px, calc((100vw - 2.5rem) / 0.8373));
+  position: relative;
+  padding-top: calc(0.7863 * var(--ink-s) + 2.5rem);
+}
+.ink-cartridge {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  left: 1.25rem;
+  top: calc(0.7863 * var(--ink-s));
+  width: 0;
+  height: 0;
+}
+.ink-cartridge img {
+  position: absolute;
+  display: block;
+  max-width: none;
+  width: var(--ink-s);
+  height: var(--ink-s);
+  left: calc(-0.1627 * var(--ink-s));
+  top: calc(-0.7863 * var(--ink-s));
+}
+.ink-phone-rule {
+  position: absolute;
+  left: 1.25rem;
+  right: 1.25rem;
+  top: calc(0.7863 * var(--ink-s) - 2px);
+  height: 2px;
+  background-color: var(--color-foreground);
+}
+.ink-hero-caption {
+  display: none;
+}
+@media (min-width: 900px) {
+  .ink-hero {
+    --ink-s: clamp(620px, 65vw, 936px);
+    padding-top: clamp(1.5rem, 6.5vw, 6.25rem);
+  }
+  .ink-fields {
+    position: relative;
+  }
+  .ink-cartridge {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+  }
+  .ink-cartridge img {
+    left: calc(100% - 0.1627 * var(--ink-s));
+  }
+  .ink-phone-rule {
+    display: none;
+  }
+  .ink-hero-caption {
+    display: block;
+  }
+}
+@media (max-height: 30rem) {
+  .ink-hero {
+    padding-top: 1.5rem;
+  }
+  .ink-cartridge,
+  .ink-phone-rule,
+  .ink-hero-caption {
+    display: none;
+  }
+}
+/* One entrance: the cartridge slides in from the left while the line draws from 70 % to full width. */
+@keyframes ink-ride {
+  from { transform: translateX(-30%); }
+}
+@keyframes ink-draw {
+  from { transform: scaleX(0.7); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink-cartridge {
+    animation: ink-ride 1.5s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  }
+  .ink-line {
+    transform-origin: left;
+    animation: ink-draw 1.5s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  }
+}
+/* Browse by style: a 10px violet bar slides in along a tile's top edge on hover and focus. */
+.ink-flash-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background-color: var(--ink-band);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.ink-flash-tile:hover::before,
+.ink-flash-tile:focus-visible::before {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink-flash-tile::before {
+    transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.1, 1);
+  }
+}
+@media (forced-colors: active) {
+  .ink-flash-tile::before {
+    background-color: Highlight;
+  }
+}
+
 /* In `@layer base`, not unlayered like the variables above: Radix Dialog portals its
    DialogContent element itself as a direct child of <body>, so an unlayered `color` here
    would beat any `text-*` utility on that dialog (unlayered styles outrank every layer). */
@@ -369,6 +568,17 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
   [data-theme="after-hours"],
   body:has([data-theme="after-hours"]) > :not(#root),
   body:has([data-theme="after-hours"]) [data-sonner-toaster] {
+    color: var(--color-foreground);
+  }
+}
+
+/* The ink scope's text colour, for the same reason as After Hours' above (body resolves its colour unscoped), in
+   its own block so that one stays as it was. */
+@layer base {
+  [data-theme="public-ink"],
+  body:has([data-theme="public-ink"]) > :not(#root),
+  body:has([data-theme="public-ink"]) [data-sonner-toaster],
+  body:has([data-theme="public-ink"]) [data-cookie-banner] {
     color: var(--color-foreground);
   }
 }

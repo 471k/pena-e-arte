@@ -489,7 +489,8 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     test(`public marketing page ${path} (brand accent scope) has no violations`, async ({ page }) => {
       await mockApiFallback(page);
       await page.goto(path);
-      await expect(page.locator('[data-theme="public"] main h1')).toBeVisible();
+      // REDESIGN-INK (18 Dec 2026): / is in the ink scope (data-theme="public-ink"), the others in "public".
+      await expect(page.locator('[data-theme^="public"] main h1')).toBeVisible();
       await page.waitForLoadState("networkidle");
       await assertNoViolations(new AxeBuilder({ page }), page);
     });
@@ -623,7 +624,9 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
     // /client-register, /payment-result and guest booking are checked in "Public pages inside PublicThemeScope" below:
     // three more pages here ran this test past its 30 s (seen 7 Dec, light scheme).
-    const accentScoped = ["/login", "/", "/features", "/pricing", "/faq", "/contact", "/s/tinta-alma"];
+    // REDESIGN-INK D1 (18 Dec 2026): Home left this list for the ink scope; "Ink pages" below checks that its body
+    // still keeps the unscoped palette (one more page here ran this loop past its 30 s budget).
+    const accentScoped = ["/login", "/features", "/pricing", "/faq", "/contact", "/s/tinta-alma"];
     const studioPages = ["/s/tinta-alma", "/embed/tinta-alma"];
     for (const path of [...accentScoped, ...studioPages]) {
       // LP3: /embed/tinta-alma gets a fresh page (a new page in the same context keeps the colour scheme). The loop's
@@ -645,6 +648,7 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
       }
       await expect(p.locator('[data-theme="after-hours"]'), path).toHaveCount(0);
       await expect(p.locator('[data-theme="public"]'), path).toHaveCount(accentScoped.includes(path) ? 1 : 0);
+      await expect(p.locator('[data-theme="public-ink"]'), path).toHaveCount(0);
       expect(await p.evaluate(() => getComputedStyle(document.body).backgroundColor), path).toBe(UNSCOPED_BACKGROUND[mode]);
       expect(
         await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-background").trim()),
@@ -715,7 +719,9 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       // Sign-in and client sign-up have an h1 since 8 Dec 2026 (A11Y2); the form stays in the list as a fallback.
       await expect(page.locator("h1, [role='tablist'], form").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
-      await expect(page.locator('[data-theme="public"]')).toHaveCount(1);
+      // REDESIGN-INK D1 (18 Dec 2026): /discover is the ink variant of the scope; the rest stay "public".
+      const theme: string = path === "/discover" ? "public-ink" : "public";
+      await expect(page.locator(`[data-theme="${theme}"]`)).toHaveCount(1);
       await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(0);
       await waitForToastsToSettle(page);
       const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
@@ -766,6 +772,45 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       await waitForToastsToSettle(page);
       const results = await new AxeBuilder({ page }).withRules(["page-has-heading-one"]).analyze();
       expect(results.violations, violationSummary(results.violations)).toEqual([]);
+    });
+  }
+});
+
+// REDESIGN-INK P1 (18 Dec 2026): Home and Discover are the ink palette in BOTH colour schemes (D2), so in each project
+// (light and dark) the page ground is #120F15, the header logo is the on-dark file, the cookie banner (rendered beside
+// the router, outside the page's wrapper) takes the ink colours, and the whole page passes axe, banner included.
+test.describe("Ink pages (Home, Discover): dark in both schemes", () => {
+  const INK_GROUND = "rgb(18, 15, 21)";
+  for (const path of ["/", "/discover"]) {
+    test(`${path}: ink ground, on-dark logo, ink cookie banner, no violations`, async ({ page }) => {
+      await mockApiFallback(page);
+      await mockHomeRows(page, 3);
+      await page.goto(path);
+      const scope = page.locator('[data-theme="public-ink"]');
+      await expect(scope).toHaveCount(1);
+      await expect(page.locator("h1")).toHaveCount(1);
+      await page.waitForLoadState("networkidle");
+      // Home's scope draws the page; Discover's is display: contents, so its page root (the first child) does.
+      const ground: string = await page.evaluate(() => {
+        const s = document.querySelector('[data-theme="public-ink"]') as HTMLElement;
+        const box = getComputedStyle(s).display === "contents" ? (s.firstElementChild as HTMLElement) : s;
+        return getComputedStyle(box).backgroundColor;
+      });
+      expect(ground).toBe(INK_GROUND);
+      // Only the page and <html>'s canvas are ink: no token lands on <body> or <html> themselves.
+      const mode = await colourScheme(page);
+      expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(UNSCOPED_BACKGROUND[mode]);
+      await expect(page.locator('[data-theme="public"]')).toHaveCount(0);
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe(INK_GROUND);
+      const logos: string[] = await page.locator('header img[src*="/brand/after-hours/"]').evaluateAll((imgs) =>
+        imgs.map((i) => i.getAttribute("src") ?? ""));
+      expect(logos.length).toBeGreaterThan(0);
+      for (const src of logos) expect(src).toMatch(/-on-dark\.svg$/);
+      const banner = page.locator("[data-cookie-banner]");
+      await expect(banner).toBeVisible();
+      expect(await banner.evaluate((el) => getComputedStyle(el).getPropertyValue("--color-background").trim().toLowerCase())).toBe("#120f15");
+      expect(await banner.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(245, 241, 232)");
+      await assertNoViolations(new AxeBuilder({ page }).exclude(".leaflet-container"), page);
     });
   }
 });

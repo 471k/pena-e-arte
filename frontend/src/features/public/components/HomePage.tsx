@@ -1,13 +1,12 @@
 import type { FormEvent, ReactElement } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Check } from "lucide-react";
 import { PublicContentLayout } from "./PublicContentLayout";
 import { StudioCard, StudioSkeleton } from "./StudioCard";
 import { SITE_TAGLINE, SITE_META_DESCRIPTION } from "@/shared/constants/legalEntity";
 import { TATTOO_STYLE_OPTIONS } from "@/shared/constants/tattooStyles";
 import { buttonVariants } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
-import { Input } from "@/shared/components/ui/input";
-import { Label } from "@/shared/components/ui/label";
 import { useGetNearbyStudiosQuery, useGetPortfolioFeedQuery } from "../publicApi";
 import { DEFAULT_LAT, DEFAULT_LNG } from "../defaultLocation";
 import {
@@ -31,6 +30,7 @@ import {
   HOME_SEARCH_WHERE_PLACEHOLDER,
   HOME_SEARCH_SUBMIT,
   HOME_STYLES_HEADING,
+  HOME_STYLES_ALL,
   HOME_NEARBY_HEADING,
   HOME_NEARBY_SEE_ALL,
   HOME_FIRST_STUDIOS_SENTENCE,
@@ -38,42 +38,55 @@ import {
   HOME_LATEST_HEADING,
   HOME_LATEST_SEE_MORE,
   HOME_HOW_HEADING,
-  HOME_HOW_STEPS,
+  HOME_HOW_STEP_TITLES,
+  HOME_HOW_STEP_LINES,
   HOME_STUDIOS_BULLETS,
   HOME_STUDIOS_PRICING_ACTION,
+  HOME_STUDIOS_REGISTER_ACTION,
+  HOME_STUDIOS_FAQ_ACTION,
   HOME_EYEBROW,
-  HOME_PLATE_LABEL,
-  HOME_PLATE_SERIES,
   HOME_PLATE_CAPTION,
   HOME_STUDIOS_DISPLAY,
   HOME_STUDIOS_TAGLINE,
 } from "../homeCopy";
 
-const BAND_LINK: string = "text-link underline underline-offset-2";
-const SECTION: string = "mt-12";
-const SECTION_HEADING: string = "text-xl font-semibold";
-// Text blocks keep a readable measure inside the wide container (D8).
-const MEASURE: string = "max-w-prose";
-// D3 (2026-12-10), from the brand master's "Before the ink" composition: the small caps line above a display
-// heading, the brand display face (scoped to this page by --font-brand-display) and the 64x3 accent rule in the
-// action violet (the logo's fixed violet stays inside the logo asset).
-const EYEBROW: string = "text-xs font-medium uppercase tracking-[0.15em] text-muted-foreground";
-const DISPLAY: string = "font-brand-display font-bold leading-[1.06] tracking-tight";
-const ACCENT_RULE: string = "block h-[3px] w-16 bg-primary";
+// REDESIGN-INK P1 (18 Dec 2026): the page is the After Hours ink (data-theme="public-ink", dark in both colour
+// schemes, decisions D1 and D2), with ivory "paper" sections and the violet For studios band. The layout follows the
+// design canvas's Main and HomePhone screens; the measurements below come from there.
 
-// The hero plate (D9): the brand's engraved cartridge, converted once to WebP (480/800/1254 w; the command is in
-// the LP3 PR). Decorative: the headline carries the meaning.
-const PLATE_SRC: string = "/images/home/engraved-plate-800.webp";
-const PLATE_SRCSET: string =
-  "/images/home/engraved-plate-480.webp 480w, /images/home/engraved-plate-800.webp 800w, /images/home/engraved-plate-1254.webp 1254w";
-const PLATE_SIZES: string = "(min-width: 1024px) 34rem, calc(100vw - 2rem)";
+/** Each band's content width: 1440px at most, with the screen's side padding (20px below 900, up to 80px). */
+const CONTAINER: string = "mx-auto w-full max-w-[90rem] px-5 min-[900px]:px-[clamp(1.25rem,5.5vw,5rem)]";
+const SECTION_GAP: string = "pt-[clamp(4rem,8vw,7.5rem)]";
+const ROW_HEADING: string = "text-[clamp(1.875rem,3.4vw,3rem)] font-semibold leading-[1.04] tracking-[-0.04em]";
+const BIG_HEADING: string = "text-[clamp(2.125rem,4.2vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.04em]";
+const ROW_LINK: string =
+  "inline-flex min-h-11 items-center text-[17px] font-medium text-link underline underline-offset-4 hover:text-foreground " +
+  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm";
+const EYEBROW: string = "text-[13px] font-medium uppercase tracking-[0.15em]";
+// D4: the hero h1 and the band's display line in the brand display face, scoped to this page by --font-brand-display.
+const DISPLAY: string = "font-brand-display font-bold tracking-[-0.02em]";
+/** Text in the hero sits above the cartridge (index.css .ink-cartridge is z-index 1). */
+const ABOVE_ART: string = "relative z-[2]";
+
+// The cartridge (images/home/README.md): needle tip at 16.27 % / 78.63 % of the image. Decorative, alt="".
+const CARTRIDGE_SRC: string = "/images/home/cartridge-cutout-1254.webp";
+const CARTRIDGE_SRCSET: string =
+  "/images/home/cartridge-cutout-800.webp 800w, /images/home/cartridge-cutout-1254.webp 1254w";
+const CARTRIDGE_SIZES: string = "(min-width: 900px) clamp(620px, 65vw, 936px), 404px";
+
+const HOW_IMAGES: readonly string[] = ["stencil", "line", "shade"];
+
+const FIELD_LABEL: string = "text-[15px] text-muted-foreground";
+const FIELD_INPUT: string =
+  "block h-[60px] w-full min-w-0 border-0 bg-transparent p-0 text-[clamp(1.25rem,2vw,1.625rem)] font-medium " +
+  "tracking-[-0.02em] text-foreground placeholder:text-muted-foreground " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 // First-touch public landing surface for unauthenticated root visits (signed-in users are redirected by
-// IndexRedirect and never see it). Clients first since LP1 (2026-12-04): one main action, now the search form's
+// IndexRedirect and never see it). Clients first since LP1 (2026-12-04): one main action, the search form's
 // "Discover studios" button; the studio owners' path is the "For studios" band and the header's link. LP3
-// (2026-12-06) fills the page with content that needs no venues (search, style links, how booking works, the
-// band) plus two rows that appear once studios exist (studios near Tirana, latest work). No location prompt
-// here (D7): the studios row reads around Tirana.
+// (2026-12-06): two rows appear once studios exist (studios near Tirana, latest work). No location prompt here (D7):
+// the studios row reads around Tirana.
 export function HomePage(): ReactElement {
   const navigate = useNavigate();
   const nearby = useGetNearbyStudiosQuery({ lat: DEFAULT_LAT, lng: DEFAULT_LNG, radiusKm: HOME_NEARBY_RADIUS_KM });
@@ -91,185 +104,248 @@ export function HomePage(): ReactElement {
   }
 
   return (
-    <PublicContentLayout title={SITE_TAGLINE} description={SITE_META_DESCRIPTION} canonicalPath="/" wide>
-      {/* Hero: the whole "Before the ink" composition (D3): one framed surface, the copy (eyebrow, display h1,
-          accent rule, subline, search) left and the plate right from 1024px; one column (plate after the search)
-          below. */}
-      <div className="grid items-stretch overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col justify-center px-5 py-8 sm:px-10 sm:py-12">
-          <p className={EYEBROW}>{HOME_EYEBROW}</p>
-          <h1 className={`mt-4 text-[clamp(2.25rem,4.4vw,3.75rem)] ${DISPLAY}`}>{HOME_HEADLINE}</h1>
-          <span aria-hidden="true" data-testid="home-hero-rule" className={`mt-6 ${ACCENT_RULE}`} />
-          <p className={`mt-6 text-muted-foreground ${MEASURE}`}>{HOME_SUBLINE}</p>
+    <PublicContentLayout
+      title={SITE_TAGLINE}
+      description={SITE_META_DESCRIPTION}
+      canonicalPath="/"
+      theme="public-ink"
+      bleed
+    >
+      {/* overflow-x: clip, so the cartridge can run off the side of the window without a sideways scroll. */}
+      <div className="overflow-x-clip">
+        {/* ── Hero: eyebrow, h1, subline, the search; the cartridge's needle draws the search line. ── */}
+        <section aria-labelledby="home-hero" className={`ink-hero ${CONTAINER} pb-[clamp(4rem,7vw,6.5rem)]`}>
+          {/* Below 900px: the line across the page that the needle tip rests on (index.css). */}
+          <span aria-hidden="true" className="ink-phone-rule" />
+          <p className={`${ABOVE_ART} ${EYEBROW} text-muted-foreground`}>{HOME_EYEBROW}</p>
+          <h1
+            id="home-hero"
+            className={`${ABOVE_ART} ${DISPLAY} mt-4 max-w-[7.4em] text-[clamp(2.875rem,6vw,5.5rem)] leading-[1.02] text-balance`}
+          >
+            {HOME_HEADLINE}
+          </h1>
+          <p className={`${ABOVE_ART} mt-6 max-w-[42ch] text-[clamp(1.0625rem,1.4vw,1.25rem)] text-muted-foreground`}>
+            {HOME_SUBLINE}
+          </p>
 
-          {/* S1: the search hands over to Discover through the URL (D11). No geolocation on this page. */}
-          <form role="search" aria-label={HOME_SEARCH_LABEL} onSubmit={handleSearch} className="mt-6 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="min-w-0 space-y-1.5">
-                <Label htmlFor="home-search-what">{HOME_SEARCH_WHAT_LABEL}</Label>
-                <Input id="home-search-what" name="q" type="search" autoComplete="off" size={1}
-                       placeholder={HOME_SEARCH_WHAT_PLACEHOLDER} className="h-11" />
+          {/* S1: the search hands over to Discover through the URL (D11). No geolocation on this page. P1 keeps the
+              two fields; P2 replaces them with one. */}
+          <form role="search" aria-label={HOME_SEARCH_LABEL} onSubmit={handleSearch} className="mt-[clamp(2rem,4vw,3.5rem)] max-w-[690px]">
+            <div className="ink-fields">
+              <div className={`${ABOVE_ART} grid gap-x-6 sm:grid-cols-2`}>
+                <div className="min-w-0">
+                  <label htmlFor="home-search-what" className={FIELD_LABEL}>{HOME_SEARCH_WHAT_LABEL}</label>
+                  <input id="home-search-what" name="q" type="search" autoComplete="off" size={1}
+                         placeholder={HOME_SEARCH_WHAT_PLACEHOLDER} className={FIELD_INPUT} />
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="home-search-where" className={FIELD_LABEL}>{HOME_SEARCH_WHERE_LABEL}</label>
+                  <input id="home-search-where" name="where" type="search" autoComplete="address-level2" size={1}
+                         placeholder={HOME_SEARCH_WHERE_PLACEHOLDER} className={FIELD_INPUT} />
+                </div>
               </div>
-              <div className="min-w-0 space-y-1.5">
-                <Label htmlFor="home-search-where">{HOME_SEARCH_WHERE_LABEL}</Label>
-                <Input id="home-search-where" name="where" type="search" autoComplete="address-level2" size={1}
-                       placeholder={HOME_SEARCH_WHERE_PLACEHOLDER} className="h-11" />
+              {/* The search line: the two fields' shared boundary (16.86:1), drawn from 70 % on load. */}
+              <div aria-hidden="true" data-testid="home-search-line" className="ink-line h-0.5 bg-foreground" />
+              <div aria-hidden="true" data-testid="home-cartridge" className="ink-cartridge">
+                <img
+                  src={CARTRIDGE_SRC}
+                  srcSet={CARTRIDGE_SRCSET}
+                  sizes={CARTRIDGE_SIZES}
+                  width={1254}
+                  height={1254}
+                  alt=""
+                  loading="eager"
+                  decoding="async"
+                />
               </div>
             </div>
-            <button type="submit" className={cn(buttonVariants({ variant: "default", size: "lg", wrapLabel: true, className: "min-h-11" }))}>
+            <button
+              type="submit"
+              className={cn(buttonVariants({
+                variant: "default",
+                size: "lg",
+                wrapLabel: true,
+                className: `${ABOVE_ART} mt-7 min-h-[60px] px-8 text-lg font-semibold`,
+              }))}
+            >
               {HOME_SEARCH_SUBMIT}
             </button>
           </form>
-        </div>
 
-        {/* S7: the plate, on its own dark ground in both schemes, as the composition frames it: a label strip
-            (decorative, hidden from assistive tech), the engraving (decorative, alt="") and the caption. */}
-        <figure aria-labelledby="home-plate-caption" className="mx-3 mb-3 flex min-w-0 flex-col justify-between gap-3 rounded-md border border-(--home-plate-border)
-                           bg-(--home-plate-bg) p-3 sm:mx-6 sm:mb-6 sm:p-[18px] lg:my-6 lg:ml-0">
-          <div aria-hidden="true" data-testid="home-plate-strip"
-               className="flex justify-between gap-3 text-[10px] uppercase tracking-[0.13em] text-(--home-plate-muted)">
-            <span>{HOME_PLATE_LABEL}</span>
-            <span className="hidden sm:inline">{HOME_PLATE_SERIES}</span>
-          </div>
-          <img
-            src={PLATE_SRC}
-            srcSet={PLATE_SRCSET}
-            sizes={PLATE_SIZES}
-            width={1254}
-            height={1254}
-            alt=""
-            loading="eager"
-            decoding="async"
-            className="block aspect-square h-auto w-full"
-          />
-          <figcaption id="home-plate-caption" className="font-brand-display text-xl font-bold text-(--home-plate-fg) sm:text-[23px]">
+          {/* D4: the caption beside the cartridge, from 900px only (index.css). */}
+          <p className={`ink-hero-caption absolute right-[clamp(1.25rem,5.5vw,5rem)] bottom-[clamp(4rem,7vw,6.5rem)] z-[2] ${DISPLAY} text-[23px]`}>
             {HOME_PLATE_CAPTION}
-          </figcaption>
-        </figure>
-      </div>
-
-      {/* S8: style links into Discover's style filter (D11). */}
-      <section aria-labelledby="home-styles" className={SECTION}>
-        <h2 id="home-styles" className={SECTION_HEADING}>{HOME_STYLES_HEADING}</h2>
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {TATTOO_STYLE_OPTIONS.map((style) => (
-            <li key={style.value}>
-              <Link
-                to={`/discover?style=${encodeURIComponent(style.value)}`}
-                className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm font-medium
-                           hover:bg-accent hover:text-accent-foreground
-                           focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                {style.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* S2: studios near Tirana from 3 studios; below that (or on an error, never shown) one line for studios. */}
-      {nearby.isLoading ? (
-        <section aria-labelledby="home-nearby" className={SECTION}>
-          <h2 id="home-nearby" className={SECTION_HEADING}>{HOME_NEARBY_HEADING}</h2>
-          <div className="mt-4"><StudioSkeleton count={3} /></div>
-        </section>
-      ) : showStudiosRow ? (
-        <section aria-labelledby="home-nearby" className={SECTION}>
-          <h2 id="home-nearby" className={SECTION_HEADING}>{HOME_NEARBY_HEADING}</h2>
-          <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {studios.slice(0, HOME_NEARBY_MAX).map((studio) => (
-              <li key={studio.studioId} className="min-w-0"><StudioCard studio={studio} /></li>
-            ))}
-          </ul>
-          <p className="mt-4">
-            <Link to="/discover?tab=studios" className={`${BAND_LINK} inline-flex min-h-11 items-center`}>
-              {HOME_NEARBY_SEE_ALL}
-            </Link>
           </p>
         </section>
-      ) : (
-        <p className={`${SECTION} ${MEASURE}`}>
-          {HOME_FIRST_STUDIOS_SENTENCE}{" "}
-          <Link to="/register" className={`${BAND_LINK} inline-flex min-h-11 items-center`}>{HOME_FIRST_STUDIOS_LINK}</Link>
-        </p>
-      )}
 
-      {/* S3: latest work, only with 12 or more published photos; otherwise nothing in its place (D4). */}
-      {showLatest && (
-        <section aria-labelledby="home-latest" className={SECTION}>
-          <h2 id="home-latest" className={SECTION_HEADING}>{HOME_LATEST_HEADING}</h2>
-          <ul className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-            {photos.slice(0, HOME_LATEST_MIN).map((photo) => (
-              <li key={photo.imageId} className="min-w-0">
+        {/* ── S8: Browse by style, eight drawn tiles on paper, each into Discover's style filter (D11). ── */}
+        <section aria-labelledby="home-styles" className="bg-paper text-paper-foreground">
+          <div className={`${CONTAINER} flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pt-[clamp(3rem,6vw,5.5rem)] pb-[clamp(1.75rem,3vw,2.75rem)]`}>
+            <h2 id="home-styles" className={BIG_HEADING}>{HOME_STYLES_HEADING}</h2>
+            <Link
+              to="/discover"
+              className="inline-flex min-h-11 items-center rounded-sm text-[17px] font-medium text-paper-link underline underline-offset-4
+                         focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-paper-link"
+            >
+              {HOME_STYLES_ALL}
+            </Link>
+          </div>
+          {/* 1px ink lines between the tiles: the list's own colour shows through a 1px gap. */}
+          <ul data-testid="home-style-tiles" className="grid grid-cols-2 gap-px bg-paper-foreground py-px min-[900px]:grid-cols-4">
+            {TATTOO_STYLE_OPTIONS.map((style) => (
+              <li key={style.value} className="min-w-0 bg-paper">
                 <Link
-                  to={`/artist/${photo.artistSlug}`}
-                  className="block overflow-hidden rounded-md bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  to={`/discover?style=${encodeURIComponent(style.value)}`}
+                  className="ink-flash-tile relative flex h-full min-h-11 flex-col justify-between
+                             px-[clamp(0.875rem,1.6vw,1.5rem)] pt-[clamp(1rem,2.2vw,2rem)] pb-[clamp(0.875rem,1.4vw,1.25rem)]
+                             text-paper-foreground no-underline
+                             focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-paper-link"
                 >
                   <img
-                    src={photo.imageUrl}
-                    alt={`Tattoo by ${photo.artistName} at ${photo.studioName}`}
-                    width={400}
-                    height={400}
+                    src={`/images/home/flash/${style.value}-900.webp`}
+                    srcSet={`/images/home/flash/${style.value}-480.webp 480w, /images/home/flash/${style.value}-900.webp 900w`}
+                    sizes="(min-width: 900px) 25vw, 50vw"
+                    width={900}
+                    height={900}
+                    alt=""
                     loading="lazy"
-                    className="aspect-square h-auto w-full object-cover"
+                    decoding="async"
+                    className="block aspect-square h-auto w-full"
                   />
+                  {/* overflow-wrap: two tiles share a 320px screen, so at 200 % text "Watercolor" must be able to break. */}
+                  <span className="mt-[clamp(0.75rem,1.6vw,1.5rem)] min-w-0 text-[clamp(1.0625rem,1.6vw,1.375rem)] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]">
+                    {style.label}
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
-          <p className="mt-4">
-            <Link to="/discover" className={`${BAND_LINK} inline-flex min-h-11 items-center`}>{HOME_LATEST_SEE_MORE}</Link>
-          </p>
         </section>
-      )}
 
-      {/* S4: how booking works. */}
-      <section aria-labelledby="home-how" className={SECTION}>
-        <h2 id="home-how" className={SECTION_HEADING}>{HOME_HOW_HEADING}</h2>
-        <ol className={`mt-4 list-decimal space-y-2 pl-6 ${MEASURE}`}>
-          {HOME_HOW_STEPS.map((step) => <li key={step}>{step}</li>)}
-        </ol>
-      </section>
+        {/* ── S2: studios near Tirana from 3 studios; below that (or on an error, never shown) one line for studios. ── */}
+        {nearby.isLoading ? (
+          <section aria-labelledby="home-nearby" className={`${CONTAINER} ${SECTION_GAP}`}>
+            <h2 id="home-nearby" className={ROW_HEADING}>{HOME_NEARBY_HEADING}</h2>
+            <div className="mt-8"><StudioSkeleton count={3} /></div>
+          </section>
+        ) : showStudiosRow ? (
+          <section aria-labelledby="home-nearby" className={`${CONTAINER} ${SECTION_GAP}`}>
+            <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+              <h2 id="home-nearby" className={ROW_HEADING}>{HOME_NEARBY_HEADING}</h2>
+              <Link to="/discover?tab=studios" className={ROW_LINK}>{HOME_NEARBY_SEE_ALL}</Link>
+            </div>
+            <ul className="mt-8 grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-x-6 gap-y-10">
+              {studios.slice(0, HOME_NEARBY_MAX).map((studio) => (
+                <li key={studio.studioId} className="min-w-0"><StudioCard studio={studio} variant="ink" /></li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <div className={`${CONTAINER} ${SECTION_GAP}`}>
+            <p className="max-w-prose text-[17px]">
+              {HOME_FIRST_STUDIOS_SENTENCE}{" "}
+              <Link to="/register" className={ROW_LINK}>{HOME_FIRST_STUDIOS_LINK}</Link>
+            </p>
+          </div>
+        )}
 
-      {/* S6: the For studios band. */}
-      <section aria-labelledby="home-for-studios" className="mt-12 border-t pt-8">
-        {/* D3: the composition's studio-facing words live here, for studios: eyebrow, display line, rule,
-            tagline. The eyebrow stays inside the h2 (with a real space) so heading navigation still reads
-            "For studios" first. */}
-        <h2 id="home-for-studios">
-          <span className={`block ${EYEBROW}`}>{HOME_STUDIOS_HEADING}</span>{" "}
-          <span className={`mt-3 block text-4xl sm:text-5xl ${DISPLAY}`}>{HOME_STUDIOS_DISPLAY}</span>
-        </h2>
-        <span aria-hidden="true" data-testid="home-studios-rule" className={`mt-5 ${ACCENT_RULE}`} />
-        <p className={`mt-5 text-lg ${MEASURE}`}>{HOME_STUDIOS_TAGLINE}</p>
-        <p className={`mt-2 text-muted-foreground ${MEASURE}`}>{HOME_STUDIOS_SENTENCE}</p>
-        <ul className={`mt-4 list-disc space-y-1 pl-6 ${MEASURE}`}>
-          {HOME_STUDIOS_BULLETS.map((bullet) => <li key={bullet}>{bullet}</li>)}
-        </ul>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Link to="/features" className={cn(buttonVariants({ variant: "outline", wrapLabel: true, className: "min-h-11" }))}>
-            {HOME_STUDIOS_ACTION}
-          </Link>
-          <Link to="/pricing" className={cn(buttonVariants({ variant: "outline", wrapLabel: true, className: "min-h-11" }))}>
-            {HOME_STUDIOS_PRICING_ACTION}
-          </Link>
-        </div>
+        {/* ── S3: latest work, only with 12 or more published photos; otherwise nothing in its place (D5). ── */}
+        {showLatest && (
+          <section aria-labelledby="home-latest" className={`${CONTAINER} ${SECTION_GAP}`}>
+            <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+              <h2 id="home-latest" className={ROW_HEADING}>{HOME_LATEST_HEADING}</h2>
+              <Link to="/discover" className={ROW_LINK}>{HOME_LATEST_SEE_MORE}</Link>
+            </div>
+            <ul className="mt-8 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+              {photos.slice(0, HOME_LATEST_MIN).map((photo) => (
+                <li key={photo.imageId} className="min-w-0 bg-paper">
+                  <Link
+                    to={`/artist/${photo.artistSlug}`}
+                    className="block p-1.5 sm:p-2.5 focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-paper-link"
+                  >
+                    <img
+                      src={photo.imageUrl}
+                      alt={`Tattoo by ${photo.artistName} at ${photo.studioName}`}
+                      width={400}
+                      height={400}
+                      loading="lazy"
+                      className="aspect-square h-auto w-full object-cover"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-        {/* Policy links are not repeated here — SiteFooter (below, via PublicContentLayout) already
-            renders them identically on every public page, Home included; a second copy on this page
-            was pure duplication (found 2026-09-27, both rows visible on screen at once). */}
-        <nav aria-label="For studios" className="mt-6 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-          <Link to="/features" className={BAND_LINK}>
-            Features
-          </Link>
-          <Link to="/pricing" className={BAND_LINK}>
-            Pricing
-          </Link>
-          <Link to="/faq" className={BAND_LINK}>
-            FAQ
-          </Link>
-        </nav>
-      </section>
+        {/* ── S4: how booking works, three steps with their drawings. ── */}
+        <section aria-labelledby="home-how" className={`${CONTAINER} ${SECTION_GAP} pb-[clamp(4rem,8vw,7.5rem)]`}>
+          <h2 id="home-how" className={BIG_HEADING}>{HOME_HOW_HEADING}</h2>
+          <ol className="mt-[clamp(2rem,4vw,3.5rem)] grid list-none grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-x-[clamp(1.5rem,4vw,4rem)] gap-y-14 p-0">
+            {HOME_HOW_STEP_TITLES.map((title, i) => (
+              <li key={title} className="flex flex-col gap-3">
+                <img
+                  src={`/images/home/how/${HOW_IMAGES[i]}-1280.webp`}
+                  srcSet={`/images/home/how/${HOW_IMAGES[i]}-640.webp 640w, /images/home/how/${HOW_IMAGES[i]}-1280.webp 1280w`}
+                  sizes="(min-width: 900px) 420px, 220px"
+                  width={1280}
+                  height={1200}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="mb-3 block h-auto w-full max-w-[220px] min-[900px]:max-w-[420px]"
+                />
+                <h3 className="text-2xl font-semibold leading-tight tracking-[-0.02em] text-balance">{`${i + 1}. ${title}`}</h3>
+                <p className="max-w-[36ch] text-[17px] text-muted-foreground">{HOME_HOW_STEP_LINES[i]}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* ── S6: the For studios band (D6): one main button, then plain links. ── */}
+        <section aria-labelledby="home-for-studios" className="bg-(--ink-band) text-primary-foreground">
+          <div className={`${CONTAINER} py-[clamp(3rem,6vw,5.5rem)]`}>
+            {/* The eyebrow stays inside the h2 (with a real space) so heading navigation reads "For studios" first. */}
+            <h2 id="home-for-studios">
+              <span className={`block ${EYEBROW}`}>{HOME_STUDIOS_HEADING}</span>{" "}
+              <span className={`mt-3 block text-[clamp(2.75rem,5.4vw,4.75rem)] leading-none ${DISPLAY}`}>{HOME_STUDIOS_DISPLAY}</span>
+            </h2>
+            <p className="mt-5 text-[clamp(1.25rem,1.8vw,1.625rem)] font-medium">{HOME_STUDIOS_TAGLINE}</p>
+            <p className="mt-2.5 max-w-[40em] text-lg">{HOME_STUDIOS_SENTENCE}</p>
+            <ul className="mt-6 flex flex-wrap gap-x-8 gap-y-2.5 text-[17px]">
+              {HOME_STUDIOS_BULLETS.map((bullet) => (
+                <li key={bullet} className="flex items-center gap-2.5">
+                  <Check aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={2.25} />
+                  {bullet}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-[clamp(1.75rem,3vw,2.75rem)] flex flex-wrap items-center gap-x-7 gap-y-3">
+              <Link
+                to="/register"
+                data-testid="home-studios-register"
+                className="inline-flex min-h-[60px] items-center rounded-sm bg-background px-7 text-lg font-semibold text-foreground no-underline
+                           hover:bg-card focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-primary-foreground
+                           focus-visible:ring-offset-2 focus-visible:ring-offset-(--ink-band)"
+              >
+                {HOME_STUDIOS_REGISTER_ACTION}
+              </Link>
+              {([["/features", HOME_STUDIOS_ACTION], ["/pricing", HOME_STUDIOS_PRICING_ACTION], ["/faq", HOME_STUDIOS_FAQ_ACTION]] as const).map(
+                ([to, label]) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    className="inline-flex min-h-11 items-center rounded-sm text-lg font-medium text-primary-foreground underline underline-offset-4
+                               focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-primary-foreground"
+                  >
+                    {label}
+                  </Link>
+                ),
+              )}
+            </div>
+          </div>
+        </section>
+      </div>
     </PublicContentLayout>
   );
 }

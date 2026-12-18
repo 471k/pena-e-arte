@@ -30,6 +30,9 @@ export function CookieConsentBanner() {
     <div
       role="region"
       aria-label="Cookie consent"
+      // A stable hook for index.css: on the ink pages (Home, Discover) the banner takes the ink palette. main.tsx
+      // renders it beside the router, outside every page's theme wrapper, so it can't inherit one.
+      data-cookie-banner=""
       className="fixed bottom-0 inset-x-0 z-50 border-t bg-background/95 backdrop-blur px-4 py-3
                  flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
     >

@@ -597,56 +597,59 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Home page</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✗ (redirected to their home screen)</td></tr><tr><td>Artist</td><td>✗ (redirected to their home screen)</td></tr><tr><td>Owner</td><td>✗ (redirected to their home screen)</td></tr><tr><td>Admin</td><td>✗ (redirected to their home screen)</td></tr></table>
-<p>The home page at <code>/</code>, the first screen for anyone not signed in. It opens on one framed panel: a small line, &ldquo;From idea to appointment&rdquo;, the large headline &ldquo;Find the right studio for your next tattoo&rdquo; with a violet rule under it, and a search beside an engraved tattoo-cartridge picture captioned &ldquo;The drawing is yours.&rdquo;: type a style or an artist, a city, or both, and the main button, <strong>Discover studios</strong>, opens the <a href="#guest-discover">Discover feed</a> already searched. Below it: <strong>Browse by style</strong> (one link per style, each opening Discover filtered to that style), <strong>Studios near Tirana</strong> (up to six studio cards and <strong>See all studios</strong>), <strong>Latest work</strong> (twelve recent portfolio photos and <strong>See more work</strong>), <strong>How booking works</strong> in three steps, and the <strong>For studios</strong> panel, headed &ldquo;Before the ink.&rdquo; and &ldquo;Software for tattoo artists &amp; studios.&rdquo; (&ldquo;Get bookings, deposits, consent forms and design approvals out of your DMs and into one place.&rdquo;) with three things TattooOS does for a studio, <strong>See how it works</strong>, <strong>See pricing</strong>, and links to Features, Pricing and the FAQ. The studios row appears once at least three studios within 100&nbsp;km of Tirana have published a public page, and the latest-work strip once at least twelve photos are published; until then the studios row is replaced by a line for studio owners, &ldquo;Run a tattoo studio? Be one of the first studios on TattooOS&rdquo;, which opens studio sign-up, and the strip is left out. The page never asks your browser for your location. Signed-in users never see this page: visiting <code>/</code> takes them straight to their own home screen.</p>
+<p>The home page at <code>/</code>, the first screen for anyone not signed in. It is always dark (ink, ivory and violet), whatever your device's light or dark setting. It opens on a small line, &ldquo;From idea to appointment&rdquo;, the large headline &ldquo;Find the right studio for your next tattoo&rdquo;, a line about booking, and the search: type a style or an artist, a city, or both, and the main button, <strong>Discover studios</strong>, opens the <a href="#guest-discover">Discover feed</a> already searched. An engraved tattoo cartridge slides in as the page loads, and its needle draws the line under the search; from a medium-width window up, the caption &ldquo;The drawing is yours.&rdquo; sits beside it, and on a phone the cartridge sits above the headline. Below the search: <strong>Browse by style</strong> on an ivory band, eight drawn tiles, one per style, each opening Discover filtered to that style (<strong>All styles</strong> opens it unfiltered); <strong>Studios near Tirana</strong> (up to six studio cards and <strong>See all studios</strong>); <strong>Latest work</strong> (twelve recent portfolio photos and <strong>See more work</strong>); <strong>How booking works</strong>, three steps each with its drawing; and the violet <strong>For studios</strong> band, headed &ldquo;Before the ink.&rdquo; and &ldquo;Software for tattoo artists &amp; studios.&rdquo; (&ldquo;Get bookings, deposits, consent forms and design approvals out of your DMs and into one place.&rdquo;) with three things TattooOS does for a studio, one main button, <strong>Register your studio</strong>, and the links <strong>See how it works</strong>, <strong>See pricing</strong> and <strong>FAQ</strong>. The studios row appears once at least three studios within 100&nbsp;km of Tirana have published a public page, and the latest-work strip once at least twelve photos are published; until then the studios row is replaced by a line for studio owners, &ldquo;Run a tattoo studio? Be one of the first studios on TattooOS&rdquo;, which opens studio sign-up, and the strip is left out. The page never asks your browser for your location. Signed-in users never see this page: visiting <code>/</code> takes them straight to their own home screen.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 560" role="img" aria-label="Home page wireframe">
+<svg viewBox="0 0 760 600" role="img" aria-label="Home page wireframe">
+<rect width="760" height="600" fill="currentColor" fill-opacity="0.08"/>
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
 <text x="16" y="21" font-size="11" font-weight="700">TattooOS</text>
 <text x="560" y="21" font-size="10" fill-opacity="0.6">Discover · Sign in · Sign up · For studios</text>
-<rect x="40" y="60" width="330" height="20" rx="3" fill="currentColor" fill-opacity="0.12"/>
-<rect x="40" y="88" width="300" height="9" rx="3" fill="currentColor" fill-opacity="0.06"/>
-<text x="40" y="118" font-size="9">Style or artist</text>
-<rect x="40" y="123" width="160" height="24" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
-<text x="210" y="118" font-size="9">City</text>
-<rect x="210" y="123" width="160" height="24" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
-<rect x="40" y="157" width="120" height="28" rx="3" fill="currentColor" fill-opacity="0.3"/>
-<text x="100" y="175" font-size="10" text-anchor="middle">Discover studios</text>
-<rect x="420" y="50" width="300" height="160" rx="3" fill="currentColor" fill-opacity="0.18"/>
-<text x="570" y="134" font-size="9" text-anchor="middle" fill-opacity="0.7">Engraved cartridge picture</text>
-<text x="570" y="200" font-size="9" text-anchor="middle" fill-opacity="0.7">&#8220;The drawing is yours.&#8221;</text>
-<rect x="40" y="101" width="40" height="2" fill="currentColor" fill-opacity="0.5"/>
-<text x="40" y="236" font-size="11" font-weight="700">Browse by style</text>
-<rect x="40" y="244" width="70" height="18" rx="9" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
-<rect x="116" y="244" width="60" height="18" rx="9" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
-<rect x="182" y="244" width="76" height="18" rx="9" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
-<text x="268" y="257" font-size="9" fill-opacity="0.6">… 8 styles</text>
-<text x="40" y="290" font-size="11" font-weight="700">Studios near Tirana</text>
-<rect x="40" y="298" width="210" height="70" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
-<rect x="265" y="298" width="210" height="70" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
-<rect x="490" y="298" width="210" height="70" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
-<text x="40" y="384" font-size="9" text-decoration="underline">See all studios</text>
-<text x="40" y="410" font-size="11" font-weight="700">Latest work</text>
-<rect x="40" y="418" width="50" height="40" rx="2" fill="currentColor" fill-opacity="0.12"/>
-<rect x="96" y="418" width="50" height="40" rx="2" fill="currentColor" fill-opacity="0.12"/>
-<rect x="152" y="418" width="50" height="40" rx="2" fill="currentColor" fill-opacity="0.12"/>
-<rect x="208" y="418" width="50" height="40" rx="2" fill="currentColor" fill-opacity="0.12"/>
-<text x="268" y="442" font-size="9" fill-opacity="0.6">… 12 photos · See more work</text>
-<text x="40" y="484" font-size="11" font-weight="700">How booking works</text>
-<text x="40" y="500" font-size="9" fill-opacity="0.7">1. Find a studio  2. Send a booking request  3. The studio confirms</text>
-<rect x="40" y="512" width="680" height="40" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/>
-<text x="56" y="536" font-size="11" font-weight="700">For studios · Before the ink.</text>
-<text x="230" y="536" font-size="9" fill-opacity="0.7">3 bullets · See how it works · See pricing · Features · Pricing · FAQ</text>
-<text x="520" y="190" font-size="10" fill-opacity="0.7">The one main button</text>
-<line x1="515" y1="186" x2="164" y2="172" stroke="currentColor" stroke-opacity="0.4" stroke-dasharray="3,3"/>
+<text x="40" y="58" font-size="8" fill-opacity="0.6">FROM IDEA TO APPOINTMENT</text>
+<text x="40" y="84" font-size="20" font-weight="700" font-family="Georgia, serif">Find the right studio</text>
+<text x="40" y="106" font-size="20" font-weight="700" font-family="Georgia, serif">for your next tattoo</text>
+<rect x="40" y="116" width="260" height="8" rx="3" fill="currentColor" fill-opacity="0.12"/>
+<text x="40" y="146" font-size="9" fill-opacity="0.7">Style or artist</text>
+<text x="200" y="146" font-size="9" fill-opacity="0.7">City</text>
+<line x1="40" y1="166" x2="360" y2="166" stroke="currentColor" stroke-width="2"/>
+<rect x="40" y="178" width="120" height="28" rx="3" fill="currentColor" fill-opacity="0.3"/>
+<text x="100" y="196" font-size="10" text-anchor="middle">Discover studios</text>
+<line x1="360" y1="166" x2="470" y2="56" stroke="currentColor" stroke-width="10" stroke-opacity="0.35"/>
+<text x="480" y="80" font-size="9" fill-opacity="0.7">Cartridge: its needle draws the search line</text>
+<text x="560" y="200" font-size="11" font-weight="700" font-family="Georgia, serif">&#8220;The drawing is yours.&#8221;</text>
+<rect x="0" y="222" width="760" height="120" fill="currentColor" fill-opacity="0.16"/>
+<text x="40" y="246" font-size="11" font-weight="700">Browse by style</text>
+<text x="660" y="246" font-size="9" text-decoration="underline">All styles</text>
+<rect x="40" y="256" width="164" height="76" fill="none" stroke="currentColor" stroke-opacity="0.5"/>
+<rect x="210" y="256" width="164" height="76" fill="none" stroke="currentColor" stroke-opacity="0.5"/>
+<rect x="380" y="256" width="164" height="76" fill="none" stroke="currentColor" stroke-opacity="0.5"/>
+<rect x="550" y="256" width="164" height="76" fill="none" stroke="currentColor" stroke-opacity="0.5"/>
+<text x="50" y="324" font-size="9">Blackwork (drawing)</text>
+<text x="220" y="324" font-size="9">Realism</text>
+<text x="390" y="324" font-size="9">Traditional</text>
+<text x="560" y="324" font-size="9">Geometric · 8 tiles</text>
+<text x="40" y="366" font-size="11" font-weight="700">Studios near Tirana</text>
+<text x="640" y="366" font-size="9" text-decoration="underline">See all studios</text>
+<rect x="40" y="374" width="210" height="50" fill="currentColor" fill-opacity="0.16"/>
+<rect x="265" y="374" width="210" height="50" fill="currentColor" fill-opacity="0.16"/>
+<rect x="490" y="374" width="210" height="50" fill="currentColor" fill-opacity="0.16"/>
+<text x="40" y="452" font-size="11" font-weight="700">Latest work · How booking works</text>
+<text x="40" y="468" font-size="9" fill-opacity="0.7">12 photos · See more work · three steps, each with its drawing</text>
+<rect x="0" y="486" width="760" height="114" fill="currentColor" fill-opacity="0.28"/>
+<text x="40" y="508" font-size="8">FOR STUDIOS</text>
+<text x="40" y="530" font-size="16" font-weight="700" font-family="Georgia, serif">Before the ink.</text>
+<text x="40" y="548" font-size="9" fill-opacity="0.8">Software for tattoo artists &amp; studios. · 3 bullets</text>
+<rect x="40" y="560" width="130" height="28" rx="3" fill="currentColor" fill-opacity="0.5"/>
+<text x="105" y="578" font-size="10" text-anchor="middle">Register your studio</text>
+<text x="186" y="578" font-size="9" text-decoration="underline">See how it works · See pricing · FAQ</text>
 </svg>
 </figure>
-<figcaption>Home page: search and one main button, browse by style, studios near Tirana and latest work (once enough have published), how booking works, and the For studios panel</figcaption>
+<figcaption>Home page: always dark; the search with the cartridge whose needle draws its line, Browse by style as eight drawn tiles, studios near Tirana and latest work (once enough have published), how booking works, and the violet For studios band with one main button</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
 <li><span class="step-title">Search</span>: type a style or an artist (for example &ldquo;fineline&rdquo;) and/or a city, then press <span class="step-title">Discover studios</span>. The <a href="#guest-discover">Discover feed</a> opens with your search filled in; leave both empty to open it unfiltered.</li>
-<li><span class="step-title">Browse by style</span>: pick a style to open Discover showing only that style.</li>
+<li><span class="step-title">Browse by style</span>: pick a drawn tile to open Discover showing only that style, or <span class="step-title">All styles</span> for every style.</li>
 <li><span class="step-title">Studios near Tirana</span>: open a studio card for its public page, or <span class="step-title">See all studios</span> for Discover's Studios tab. <span class="step-title">Latest work</span>: open a photo for the artist's portfolio, or <span class="step-title">See more work</span> for the full feed. These two rows show only once enough studios and photos are published.</li>
-<li>Studio owners: use <span class="step-title">For studios</span> in the site header, or <span class="step-title">See how it works</span> / <span class="step-title">See pricing</span> in the <span class="step-title">For studios</span> panel lower down, to read Features, Pricing and the FAQ before registering. While few studios are listed, the line &ldquo;Be one of the first studios on TattooOS&rdquo; opens <a href="#guest-register-studio">studio sign-up</a> directly.</li>
+<li>Studio owners: <span class="step-title">Register your studio</span> in the violet <span class="step-title">For studios</span> band opens <a href="#guest-register-studio">studio sign-up</a>; <span class="step-title">See how it works</span>, <span class="step-title">See pricing</span> and <span class="step-title">FAQ</span> beside it open Features, Pricing and the FAQ, as does <span class="step-title">For studios</span> in the site header. While few studios are listed, the line &ldquo;Be one of the first studios on TattooOS&rdquo; opens studio sign-up as well.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#guest-discover">Discover feed</a>, <a href="#guest-pricing">Pricing page</a>, <a href="#guest-register-studio">Register a studio</a></div>
 </section>
@@ -727,7 +730,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Discover feed</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>The studio and portfolio feed at <code>/discover</code>, where the home page's main button leads. It detects the visitor's location (or, without one, starts from Tirana), and shows either a scrollable feed of tattoo photos or a grid of nearby studios, switchable with a tab. Your searches and style filter are kept in the page address, so you can share the link or come back with Back and see the same results. Signed-in visitors see their account menu instead of sign-in links.</p>
+<p>The studio and portfolio feed at <code>/discover</code>, where the home page's main button leads. It detects the visitor's location (or, without one, starts from Tirana), and shows either a scrollable feed of tattoo photos or a grid of nearby studios, switchable with a tab. Your searches and style filter are kept in the page address, so you can share the link or come back with Back and see the same results. Signed-in visitors see their account menu instead of sign-in links. Discover uses the same dark look as the <a href="#guest-home">home page</a> (ink, ivory and violet), whatever your device's light or dark setting.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Discover feed wireframe">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>

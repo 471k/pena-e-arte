@@ -36,6 +36,8 @@ export const HOME_SEARCH_SUBMIT: string = "Discover studios";
 // S8: style links
 // TODO(marketing): placeholder
 export const HOME_STYLES_HEADING: string = "Browse by style";
+// REDESIGN-INK (18 Dec 2026): the link beside the heading, to Discover with no style chosen. Engineering's wording (D9).
+export const HOME_STYLES_ALL: string = "All styles";
 
 // S2: studios near Tirana
 // TODO(marketing): placeholder
@@ -59,21 +61,26 @@ export const HOME_LATEST_SEE_MORE: string = "See more work";
 // the studio confirms; the studio replies within 24 hours.
 // TODO(marketing): placeholder
 export const HOME_HOW_HEADING: string = "How booking works";
-// TODO(marketing): placeholder
-export const HOME_HOW_STEPS: readonly string[] = [
-  "Find a studio: browse portfolios and styles near you.",
-  "Send a booking request: choose an artist and a time, and describe your idea.",
-  "The studio confirms within 24 hours. If it takes deposits, you can pay yours as soon as you send the request.",
+// REDESIGN-INK (18 Dec 2026): LP3's three one-line steps, split into a heading (h3, numbered on the page) and a line
+// each, with the same meaning. Engineering's wording (D9), on Marketing's copy sheet.
+export const HOME_HOW_STEP_TITLES: readonly string[] = [
+  "Find a studio",
+  "Send a booking request",
+  "The studio confirms within 24 hours",
+];
+export const HOME_HOW_STEP_LINES: readonly string[] = [
+  "Browse portfolios and styles near you.",
+  "Choose an artist and a time, and describe your idea.",
+  "If it takes deposits, you can pay yours as soon as you send the request.",
 ];
 
 // ── D3 (10 Dec 2026): the rest of the brand master's "Before the ink" composition. ──
 // Hero: the eyebrow above the h1 (the composition's own eyebrow is studio-facing, so the clients-first hero gets
 // its own line).
-// Wording confirmed by Marketing (14 Dec 2026), as are the plate strings and the studios lines below.
+// Wording confirmed by Marketing (14 Dec 2026), as are the caption and the studios lines below.
 export const HOME_EYEBROW: string = "From idea to appointment";
-// The plate's label strip and caption, as the brand package sets them (decorative strip; the caption is read).
-export const HOME_PLATE_LABEL: string = "01 / Studio tools";
-export const HOME_PLATE_SERIES: string = "After Hours";
+// The caption beside the cartridge from 900px (REDESIGN-INK D4). The framed plate's label strip
+// (HOME_PLATE_LABEL "01 / Studio tools", HOME_PLATE_SERIES "After Hours") retired with the plate.
 export const HOME_PLATE_CAPTION: string = "The drawing is yours.";
 // The For studios band carries the composition's studio-facing words, for the audience they were written for:
 // HOME_STUDIOS_HEADING becomes the band's eyebrow, then this display line, the accent rule and the tagline.
@@ -89,3 +96,7 @@ export const HOME_STUDIOS_BULLETS: readonly string[] = [
 ];
 // TODO(marketing): placeholder
 export const HOME_STUDIOS_PRICING_ACTION: string = "See pricing";
+// REDESIGN-INK D6 (18 Dec 2026): the band's one main button; See how it works, See pricing and FAQ are plain links
+// beside it, and the separate "Features · Pricing · FAQ" nav is gone. Engineering's wording (D9).
+export const HOME_STUDIOS_REGISTER_ACTION: string = "Register your studio";
+export const HOME_STUDIOS_FAQ_ACTION: string = "FAQ";

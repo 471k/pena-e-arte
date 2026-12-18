@@ -471,6 +471,28 @@ or test name. Check width and spacing too, not height alone.
 
 ---
 
+## Public ink scope and paper (REDESIGN-INK, 2026-12-18)
+
+- **Two public palettes.** `data-theme="public"` (brand accents on the public palette) is every public page's scope,
+  except Home and Discover, which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
+  ground, **dark in both colour schemes** (no `prefers-color-scheme` block). `PublicContentLayout` and
+  `PublicThemeScope` take `theme?: "public" | "public-ink"` (default `"public"`); only `HomePage` and the router's
+  `/discover` pass the ink value. Never add a page to the ink scope without the decision being made first.
+- **Reach.** Like the other scopes, the ink block also selects `body:has([data-theme="public-ink"]) > :not(#root)`
+  (Radix portals) and `[data-sonner-toaster]`, plus `[data-cookie-banner]` (the banner is rendered by `main.tsx`
+  beside the router, outside every page's wrapper). `html:has([data-theme="public-ink"])` paints the canvas only.
+- **The logo.** On an ink page pass `surface="dark"` to `BrandMark` (`PublicPageHeader brandSurface`), so the on-dark
+  files show whatever the device's scheme. A test fails if the ink header ever renders an `-on-light` file.
+- **Paper.** `--color-paper`, `--color-paper-foreground` and `--color-paper-link` (`bg-paper`, `text-paper-foreground`,
+  `text-paper-link`, `ring-paper-link`) are the ivory sections. Registered in `@theme` with neutral defaults (the
+  unscoped light page); the ink scope sets `#F5F1E8` / `#19161D` / `#6430A8`. Focus on paper: `ring-paper-link`.
+- **Home's art classes** live in `index.css` beside the scope (`.ink-hero`, `.ink-fields`, `.ink-cartridge`,
+  `.ink-line`, `.ink-phone-rule`, `.ink-hero-caption`, `.ink-flash-tile`): the cartridge's needle tip (16.27 % /
+  78.63 % of the image) lands on the search line from 900px and on a line across the page below it; a short viewport
+  (400 % zoom) drops it; motion only under `prefers-reduced-motion: no-preference`.
+- **Contrast** for every ink pair is recomputed from `index.css` by `features/public/__tests__/publicInkTheme.test.tsx`;
+  axe checks `/` and `/discover` in both schemes (`accessibility.spec.ts`, "Ink pages").
+
 ## Component Rules
 
 - One component per file. File name matches component name.

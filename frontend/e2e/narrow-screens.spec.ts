@@ -142,3 +142,62 @@ test("200% text at 1280px: nothing scrolls sideways, and the studio's name never
   await page.getByRole("button", { name: "User menu" }).click();
   await expect(page.getByText("Tinta & Alma · Owner")).toBeVisible();
 });
+
+// REDESIGN-INK P1.4 (18 Dec 2026): Home's cartridge. jsdom has no layout, so the placement is checked here: from 900px
+// the needle tip (16.27 % / 78.63 % of the image) lands on the right end of the search line; below 900px on the line
+// across the page; at 400 % zoom (320x256, a short viewport) the art is gone. It never takes a click, it sits under the
+// text, and the page never scrolls sideways. One load, then resizes (e2e page-load budget).
+test("Home: the cartridge's needle rests on the search line at every width, and drops out at 400% zoom", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockApiFallback(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const measure = () => page.evaluate(() => {
+    const img = document.querySelector('[data-testid="home-cartridge"] img') as HTMLImageElement;
+    const art = img.getBoundingClientRect();
+    const line = document.querySelector('[data-testid="home-search-line"]')!.getBoundingClientRect();
+    const phoneRule = document.querySelector(".ink-phone-rule")!.getBoundingClientRect();
+    return {
+      shown: art.width > 0,
+      tipX: art.left + 0.1627 * art.width, tipY: art.top + 0.7863 * art.height, artRight: art.right, artTop: art.top,
+      line: { right: line.right, bottom: line.bottom }, phoneRule: { left: phoneRule.left, bottom: phoneRule.bottom, width: phoneRule.width },
+      pointer: getComputedStyle(img.parentElement!).pointerEvents, z: getComputedStyle(img.parentElement!).zIndex,
+      h1z: getComputedStyle(document.querySelector("h1")!).zIndex,
+      scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      vw: document.documentElement.clientWidth,
+    };
+  });
+
+  for (const width of [1440, 1100, 900]) {
+    await page.setViewportSize({ width, height: 900 });
+    await settle();
+    const m = await measure();
+    expect(m.shown, `art at ${width}`).toBe(true);
+    expect(Math.abs(m.tipX - m.line.right), `tip x at ${width}`).toBeLessThanOrEqual(3);
+    expect(Math.abs(m.tipY - m.line.bottom), `tip y at ${width}`).toBeLessThanOrEqual(3);
+    expect(m.pointer).toBe("none");
+    expect(Number(m.z)).toBeLessThan(Number(m.h1z));
+    expect(m.scroll, `sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+  for (const width of [899, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await settle();
+    const m = await measure();
+    expect(m.shown, `art at ${width}`).toBe(true);
+    expect(m.phoneRule.width, `phone rule at ${width}`).toBeGreaterThan(0);
+    expect(Math.abs(m.tipX - m.phoneRule.left), `tip x at ${width}`).toBeLessThanOrEqual(3);
+    expect(Math.abs(m.tipY - m.phoneRule.bottom), `tip y at ${width}`).toBeLessThanOrEqual(3);
+    // Inside the window on a phone: nothing of it is cut off on the right or above the hero.
+    expect(m.artRight, `art right edge at ${width}`).toBeLessThanOrEqual(m.vw + 0.5);
+    expect(m.scroll, `sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 320, height: 256 });
+  await settle();
+  const zoomed = await measure();
+  expect(zoomed.shown, "art at 400% zoom").toBe(false);
+  expect(zoomed.phoneRule.width, "phone rule at 400% zoom").toBe(0);
+  expect(zoomed.scroll).toBeLessThanOrEqual(0);
+});

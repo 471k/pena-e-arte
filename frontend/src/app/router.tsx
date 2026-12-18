@@ -185,7 +185,7 @@ export const routes = [
   { path: "/client-register", element: <PublicThemeScope><ClientRegisterPage /></PublicThemeScope> },
   { path: "/map",             element: <StudioMapPage /> },
   // FU8: brand accents (data-theme="public") for the public pages outside PublicContentLayout.
-  { path: "/discover",        element: <PublicThemeScope><DiscoverPage /></PublicThemeScope> },
+  { path: "/discover",        element: <PublicThemeScope theme="public-ink"><DiscoverPage /></PublicThemeScope> },
   { path: "/s/:slug",                 element: <PublicThemeScope><StudioPortfolioPage /></PublicThemeScope> },
   { path: "/artist/:slug",            element: <PublicThemeScope><ArtistPortfolioPage /></PublicThemeScope> },
   { path: "/share/:token",            element: <SharedDesignPage /> },

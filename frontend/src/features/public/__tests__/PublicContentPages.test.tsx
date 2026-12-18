@@ -64,12 +64,15 @@ describe("public content pages", () => {
     errorSpy.mockRestore();
   });
 
-  it("Home links to the marketing pages in the For studios band's nav (LP1: was the Explore nav)", () => {
+  // REDESIGN-INK D6 (18 Dec 2026): the band's separate "Features · Pricing · FAQ" nav duplicated its links and is gone;
+  // the three marketing pages are now plain links beside the band's one main button.
+  it("Home links to the marketing pages from the For studios band (LP1: was the Explore nav)", () => {
     renderPublic(<HomePage />);
-    const explore = screen.getByRole("navigation", { name: "For studios" });
-    expect(within(explore).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/features");
-    expect(within(explore).getByRole("link", { name: "Pricing" })).toHaveAttribute("href", "/pricing");
-    expect(within(explore).getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/faq");
+    expect(screen.queryByRole("navigation", { name: "For studios" })).not.toBeInTheDocument();
+    const band = screen.getByRole("heading", { level: 2, name: /^For studios/ }).closest("section")!;
+    expect(within(band).getByRole("link", { name: "See how it works" })).toHaveAttribute("href", "/features");
+    expect(within(band).getByRole("link", { name: "See pricing" })).toHaveAttribute("href", "/pricing");
+    expect(within(band).getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/faq");
   });
 
   it("Home does not repeat the footer's policy links in its own body (found 2026-09-27, both were visible on screen at once)", () => {
