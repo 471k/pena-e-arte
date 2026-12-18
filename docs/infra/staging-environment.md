@@ -160,6 +160,47 @@ your own phone), which `cd.yml` writes into the staging `tattooos-api-secrets` a
   says "SMS blocked: recipient is not on this environment's allow-list" and never includes the number.
 - Production never sets the restriction. See the Decisions Log row "SMS recipient allow-list for non-production".
 
+## Staging test admin
+
+**What.** A platform admin (role `admin`) that exists only on staging and that only CI signs in as: the manual GitHub
+Actions workflow "Staging admin checks" (`.github/workflows/staging-admin-checks.yml`), which runs the Playwright suite in
+`frontend/e2e/staging-admin/` against `https://staging.tattooos.co`. Email `delivered+staging-test-admin@resend.dev`
+(Resend's test sink: staging sends real email on the `tattooos.co` domain, and a sink never bounces), display name
+"Staging test admin". Decisions Log: "STAGING-TEST-ADMIN".
+
+**Why.** Admin screens (studio activation, Invoices to issue, NIVF recording, the audit log) need checking in the real
+staging UI. The bootstrapped admin's password lives only in a Kubernetes Secret, and nobody should read it, type it or grant
+the role by writing to the database. This account's password is the GitHub Actions secret `STAGING_TEST_ADMIN_PASSWORD`:
+no person ever knows it, only the workflow uses it.
+
+**How it gets there.** `StagingTestAdmin__Enabled: "true"` and `StagingTestAdmin__Email` are in
+`k8s/overlays/staging/api-config-patch.yaml`; cd.yml's staging secret step writes the secret into `tattooos-api-secrets`
+as `StagingTestAdmin__Password`. At startup `StagingTestAdminSeeder` (right after `AdminBootstrapper`) creates the account
+if it is missing, makes sure it is an admin with a confirmed email, re-applies the password, and unlocks it. Its log lines
+carry the user id only ("Staging test admin seeded as user ...", "... unchanged for user ...").
+
+**Never in production.** The seeder throws at startup when it is switched on and `App:BaseUrl` isn't
+`https://staging.tattooos.co` or `Jwt:Issuer` isn't `tattoos-staging`. `StagingTestAdminProductionSettingTests` fails if the
+production overlay, the base manifests or any cd.yml step but staging's mention it.
+
+**How to rotate.** Set a new value straight from a generator, never typed or printed, then redeploy staging (the CD
+workflow's manual run, or any merge to main):
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(36) + 'Aa1', end='')" | gh secret set STAGING_TEST_ADMIN_PASSWORD
+```
+
+At the next boot the seeder sees the password changed, re-applies it, ends every session the old one started, and audits
+`Admin.StagingTestAdminRotated`.
+
+**How to switch it off.** Set `StagingTestAdmin__Enabled: "false"` in the staging overlay (keep the email line so the
+seeder can find the account) and redeploy: the account is locked (lockout end 9999-12-31, every session ended and revoked)
+and `Admin.StagingTestAdminLocked` is audited. Emptying the secret does the same. Switching it back on unlocks it
+(`Admin.StagingTestAdminUnlocked`).
+
+**What the checks leave behind.** Each run signs up one owner studio named `QA staging studio <run id>` with fixture
+values only; they stay on staging, and the run's report lists them.
+
 ## Prerequisites still outstanding (BLOCKING-MANUAL, Phi only)
 
 None of this is created by any Claude Code session — see

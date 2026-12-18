@@ -17,6 +17,15 @@ data:
   Jwt__Issuer: "tattoos-staging"
   Jwt__Audience: "tattoos-staging"
   App__BaseUrl: "https://staging.tattooos.co"
+  # STAGING-TEST-ADMIN (18 Dec 2026, docs/infra/staging-environment.md "Staging test admin"): a platform admin that only
+  # the manual "Staging admin checks" workflow signs in as. Its password is the GitHub secret STAGING_TEST_ADMIN_PASSWORD
+  # (cd.yml's staging block only); nobody reads or types it. StagingTestAdminSeeder re-applies it on every boot and
+  # throws if this is on outside staging. Never copy these lines to the production overlay
+  # (StagingTestAdminProductionSettingTests). To switch it off: set Enabled "false" and keep the email, then redeploy;
+  # the account is locked and its sessions end. The address is Resend's test sink: staging sends real email through
+  # the tattooos.co domain, and a sink address never bounces.
+  StagingTestAdmin__Enabled: "true"
+  StagingTestAdmin__Email: "delivered+staging-test-admin@resend.dev"
   Cors__AllowedOrigins__0: "https://staging.tattooos.co"
   # Same paths as production (k8s/overlays/production/api-config-patch.yaml), backed by this
   # overlay's own geoip-pvc.yaml + geoip-cronjob.yaml.

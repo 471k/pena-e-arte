@@ -129,6 +129,13 @@ try
     // being configured AND no admin already existing. See AdminBootstrapper's own doc comment.
     await AdminBootstrapper.RunAsync(app.Services, app.Configuration);
 
+    // STAGING-TEST-ADMIN (18 Dec 2026): staging only, after the bootstrapper on purpose (it skips once any admin
+    // exists, so on a fresh database the real first admin comes first). Throws when switched on outside staging;
+    // off everywhere else (no StagingTestAdmin settings). See the seeder's doc comment.
+    await StagingTestAdminSeeder.RunAsync(
+        app.Services, app.Configuration,
+        app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("StagingTestAdminSeeder"));
+
     // Unconditional, unlike the rest of DataSeeder below — Free/Starter/Growth/Premium/Pro
     // are baseline product data every environment needs, not demo data.
     // RegisterSoloArtistCommand hard-depends on a Plan named "Free" existing; bundling this
