@@ -117,12 +117,13 @@ describe("PricingPage: states kept from before", () => {
   beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
   afterEach(cleanup);
 
-  it("shows three busy skeleton cards while the plans load", () => {
+  it("shows four busy skeleton cards while the plans load", () => {
     mockUseGetPublicPlansQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false });
     renderPage();
     const loading = screen.getByLabelText(/loading pricing/i);
     expect(loading).toHaveAttribute("aria-busy", "true");
-    expect(loading.children).toHaveLength(3);
+    expect(loading.children).toHaveLength(4);
+    expect(loading).toHaveClass("md:grid-cols-2", "xl:grid-cols-4");
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
   });
 
@@ -199,11 +200,11 @@ describe("PricingPage: layout and billing switch (LP2 phase 1)", () => {
     }
   });
 
-  it("renders three paid cards in API order, each linking to /register", () => {
+  it("renders the Free card, then the three paid cards in API order, each linking to /register", () => {
     loaded(ALL_PLANS);
     renderPage();
     const names = screen.getAllByRole("link", { name: /^choose /i }).map((a) => a.textContent);
-    expect(names).toEqual(["Choose Solo", "Choose Studio", "Choose Studio Plus"]);
+    expect(names).toEqual(["Choose Free", "Choose Solo", "Choose Studio", "Choose Studio Plus"]);
     for (const link of screen.getAllByRole("link", { name: /^choose /i })) expect(link).toHaveAttribute("href", "/register");
   });
 
@@ -264,19 +265,6 @@ describe("PricingPage: layout and billing switch (LP2 phase 1)", () => {
     expect(within(card("Studio")).getByText("250 SMS reminders a month")).toBeInTheDocument();
   });
 
-  it("shows the Free plan as one line with its limits from the API", () => {
-    loaded(ALL_PLANS);
-    renderPage();
-    expect(screen.getByText("Not ready? Stay on Free: 1 artist, 20 appointments a month")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 2, name: "Free" })).not.toBeInTheDocument();
-  });
-
-  it("hides the Free line when there is no zero-price plan", () => {
-    loaded([SOLO, STUDIO, STUDIO_PLUS]);
-    renderPage();
-    expect(screen.queryByText(/stay on free/i)).not.toBeInTheDocument();
-  });
-
   it("has the trial card on top, with its CTA to /register", () => {
     loaded(ALL_PLANS);
     renderPage();
@@ -305,6 +293,141 @@ describe("PricingPage: layout and billing switch (LP2 phase 1)", () => {
     for (const [path, source] of Object.entries(pricingSources)) {
       expect(source, path).not.toMatch(/planHighlights/);
     }
+  });
+});
+
+describe("PricingPage: the Free plan is a card like the others (FC1, 19 Dec 2026)", () => {
+  beforeEach(() => mockUseGetPublicPlansQuery.mockReset());
+  afterEach(cleanup);
+
+  /** What GET /public/plans sends for Free today: no SMS in the plan. */
+  const FREE_LIVE: PublicPlanResponse = { ...FREE, maxSmsPerMonth: 0 };
+  const PRICE_NOTE = "No card, no time limit";
+
+  const planNames = (): (string | null)[] =>
+    screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).filter((t) => !/days free/.test(t ?? ""));
+  const gridOf = (name: string): HTMLElement => card(name).parentElement as HTMLElement;
+  const textOf = (el: Element): string => (el.textContent ?? "").replace(/\u00a0/g, " ");
+
+  it("comes first, even when the API sends it last, and the paid plans keep the API's order", () => {
+    loaded([SOLO, STUDIO, STUDIO_PLUS, FREE_LIVE]);
+    renderPage();
+    expect(planNames()).toEqual(["Free", "Solo", "Studio", "Studio Plus"]);
+  });
+
+  it("shows its tagline, price, note, allowances, button and the same included rows", () => {
+    loaded([FREE_LIVE, SOLO, STUDIO, STUDIO_PLUS]);
+    renderPage();
+    const free = card("Free");
+    expect(within(free).getByText("For getting started, or working alone")).toBeInTheDocument();
+    expect(within(free).getByText(/ALL\s0/)).toBeInTheDocument();
+    expect(within(free).getByText("/ month")).toBeInTheDocument();
+    expect(within(free).getByText(PRICE_NOTE)).toBeInTheDocument();
+    const allowances = within(free).getByRole("list", { name: "Free allowances" });
+    expect(within(allowances).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "1 artist", "Email reminders only", "20 appointments a month",
+    ]);
+    const button = within(free).getByRole("link", { name: "Choose Free" });
+    expect(button).toHaveAttribute("href", "/register");
+    expect(button.className).toBe(within(card("Solo")).getByRole("link", { name: "Choose Solo" }).className);
+    const rows = within(free).getAllByRole("listitem")
+      .filter((li) => li.querySelector('[aria-label="Included"], [aria-label="Not included"]'))
+      .map((li) => [li.textContent, li.querySelector("[aria-label]")!.getAttribute("aria-label")]);
+    expect(rows).toEqual([
+      ["No TattooOS branding", "Not included"],
+      ["Email campaigns", "Not included"],
+      ["API and webhooks", "Not included"],
+      ["File storage: 1 GB", "Included"],
+      ["Locations: Unlimited", "Included"],
+    ]);
+  });
+
+  it("takes its currency from the API", () => {
+    loaded([{ ...FREE_LIVE, currency: "EUR" }, SOLO]);
+    renderPage();
+    expect(within(card("Free")).getByText(/€/)).toBeInTheDocument();
+    expect(within(card("Free")).queryByText(/ALL/)).not.toBeInTheDocument();
+  });
+
+  it("is the same on Annual: no 'Billed monthly only', no yearly wording, no saving badge", () => {
+    loaded([FREE_LIVE, SOLO, STUDIO, STUDIO_PLUS]);
+    renderPage();
+    const monthly = textOf(card("Free"));
+    fireEvent.click(screen.getByRole("radio", { name: /annual/i }));
+    expect(within(card("Solo")).getByText("/mo, billed yearly")).toBeInTheDocument(); // the switch did change the page
+    expect(textOf(card("Free"))).toBe(monthly);
+    expect(monthly).not.toMatch(/billed|a year|save/i);
+    expect(within(card("Free")).getByRole("link")).toHaveTextContent(/^Choose Free$/);
+  });
+
+  it("shows no saving badge even if the API sent a yearly price of zero", () => {
+    loaded([{ ...FREE_LIVE, prices: [{ interval: "Monthly", price: 0 }, { interval: "Yearly", price: 0 }], yearlyMonthsFree: 2 }, SOLO]);
+    renderPage();
+    fireEvent.click(screen.getByRole("radio", { name: /annual/i }));
+    expect(within(card("Solo")).getByText("Save 16%")).toBeInTheDocument();
+    expect(within(card("Free")).getByRole("link")).toHaveTextContent(/^Choose Free$/);
+    expect(within(card("Free")).getByText(PRICE_NOTE)).toBeInTheDocument();
+  });
+
+  it("carries nothing of the launch offer, even if the API sent one for it", () => {
+    const offer = { percentOff: 80, endsAtUtc: "2099-01-31T22:30:00Z", prices: [{ interval: "Monthly", price: 333 }] };
+    loaded([{ ...FREE_LIVE, offer }, { ...SOLO, offer }, STUDIO]);
+    renderPage();
+    expect(within(card("Solo")).getByText("-80%")).toBeInTheDocument();
+    const free = card("Free");
+    expect(within(free).queryByText(/-80%/)).not.toBeInTheDocument();
+    expect(free.querySelector("s")).toBeNull();
+    expect(within(free).queryByTestId("offer-standard-price")).not.toBeInTheDocument();
+    expect(within(free).getByText(/ALL\s0/)).toBeInTheDocument();
+  });
+
+  it("never gets the recommended chip, even if a zero-price plan is named Studio", () => {
+    loaded([FREE_LIVE, SOLO, STUDIO, STUDIO_PLUS]);
+    renderPage();
+    expect(screen.getAllByText("Best for most studios")).toHaveLength(1);
+    expect(within(card("Studio")).getByText("Best for most studios")).toBeInTheDocument();
+    cleanup();
+
+    loaded([{ ...FREE_LIVE, name: "Studio" }, SOLO]);
+    renderPage();
+    expect(card("Studio")).toBeInTheDocument();
+    expect(screen.queryByText("Best for most studios")).not.toBeInTheDocument();
+  });
+
+  it("replaces the old line under the trial card", () => {
+    loaded([FREE_LIVE, SOLO, STUDIO, STUDIO_PLUS]);
+    renderPage();
+    expect(card("Free")).toBeInTheDocument();
+    expect(screen.queryByText(/stay on free/i)).not.toBeInTheDocument();
+  });
+
+  it("with Free there are four cards, 2 x 2 from md and four across from xl", () => {
+    loaded([FREE_LIVE, SOLO, STUDIO, STUDIO_PLUS]);
+    renderPage();
+    expect(gridOf("Free").children).toHaveLength(4);
+    expect(gridOf("Free")).toHaveClass("md:grid-cols-2", "xl:grid-cols-4");
+  });
+
+  it("with no zero-price plan there are three cards, three across, and no empty slot", () => {
+    loaded([SOLO, STUDIO, STUDIO_PLUS]);
+    renderPage();
+    expect(planNames()).toEqual(["Solo", "Studio", "Studio Plus"]);
+    expect(gridOf("Solo").children).toHaveLength(3);
+    expect(gridOf("Solo")).toHaveClass("lg:grid-cols-3");
+    expect(gridOf("Solo")).not.toHaveClass("xl:grid-cols-4");
+  });
+
+  it("with an older response (no maxSmsPerMonth), its line falls back to the reminders allowance", () => {
+    loaded(ALL_PLANS);
+    renderPage();
+    expect(within(card("Free")).getByText("40 reminders a month")).toBeInTheDocument();
+    expect(within(card("Free")).queryByText("Email reminders only")).not.toBeInTheDocument();
+  });
+
+  it("'Email reminders only' is Free's alone: a paid plan with no SMS still states its number", () => {
+    loaded([FREE_LIVE, { ...SOLO, maxSmsPerMonth: 0 }]);
+    renderPage();
+    expect(within(card("Solo")).getByText("0 SMS reminders a month")).toBeInTheDocument();
   });
 });
 
@@ -718,10 +841,11 @@ describe("PricingPage: marketing's copy and the three new slots (5 Dec)", () => 
     expect(dialog.textContent).not.toMatch(/card|charg/i);
   });
 
-  it("shows a tagline under each paid plan's name, matched by the live name", () => {
+  it("shows a tagline under each plan's name, matched by the live name", () => {
     loaded(ALL_PLANS);
     renderPage();
     for (const [name, tagline] of [
+      ["Free", "For getting started, or working alone"],
       ["Solo", "For artists working on their own"],
       ["Studio", "For a small team of artists"],
       ["Studio Plus", "For larger, busier studios"],

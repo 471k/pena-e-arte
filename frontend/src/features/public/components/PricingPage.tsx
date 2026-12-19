@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { PublicContentLayout } from "./PublicContentLayout";
 import { MarketingCtaRow } from "./MarketingCtaRow";
 import { Skeleton } from "@/shared/components/ui/skeleton";
-import { useGetPublicPlansQuery } from "../publicApi";
+import { useGetPublicPlansQuery, type PublicPlanResponse } from "../publicApi";
 import { ROUTE_META } from "@/shared/seo/siteRoutes";
+import { cn } from "@/shared/utils/cn";
 import { BillingSwitch } from "./pricing/BillingSwitch";
 import { TrialCard } from "./pricing/TrialCard";
 import { PlanCard } from "./pricing/PlanCard";
@@ -39,17 +40,19 @@ import {
   TRIAL_ENDS_TRIGGER,
   TRIAL_PRICE_LINE,
   TRIAL_INCLUDES_TRIGGER,
-  appointmentsLine,
-  artistsLine,
-  freeLine,
   offerAfterEnd,
   offerCountdown,
   offerStrip,
 } from "../pricingCopy";
 
-// The pricing page (LP2, 2026-12-04): a Monthly / Annual switch, the free-trial card on top with the Free plan
-// as one line under it (assumption A1), then the paid plans side by side from `lg` (stacked below), each with the
-// same included rows. Every plan name, price and limit comes from GET /public/plans.
+// The pricing page (LP2, 2026-12-04): a Monthly / Annual switch, the free-trial card on top, then the plan
+// cards, Free first, each with the same included rows. Free was one line under the trial card (assumption A1) until
+// Phi made it a card like the others (FC1, 19 Dec 2026). Every plan name, price and limit comes from GET /public/plans.
+
+// Literal strings, so Tailwind generates them. Four cards: 2 x 2 from `md`, side by side from `xl`. Fewer: side by side
+// from `lg`. Stacked below that.
+const GRID_FOUR: string = "md:grid-cols-2 xl:grid-cols-4";
+const GRID_THREE: string = "lg:grid-cols-3";
 
 const TEXT_BUTTON: string =
   "min-h-11 rounded-sm text-sm text-link underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
@@ -60,6 +63,8 @@ export function PricingPage() {
 
   const paid = (plans ?? []).filter(isPaidPlan);
   const free = (plans ?? []).find(isFreePlan);
+  // Free first whatever order the API sends; the paid plans keep the API's order.
+  const cards: PublicPlanResponse[] = [...(free ? [free] : []), ...paid];
   // W2: the trial length comes from the catalogue; 14 (TRIAL_DAYS) until plans arrive or if the API sends none.
   const trialDays = trialDaysFrom(plans ?? []);
   // D29 step 1: the cancel-and-export line follows a server setting (off unless set). Absent reads as off.
@@ -84,7 +89,8 @@ export function PricingPage() {
       <p className="mt-3 max-w-2xl text-muted-foreground">{PRICING_SUBLINE}</p>
 
       {isLoading && (
-        <div className="mt-8 grid gap-6 lg:grid-cols-3" aria-label="Loading pricing" aria-busy="true">
+        <div className={cn("mt-8 grid gap-6", GRID_FOUR)} aria-label="Loading pricing" aria-busy="true">
+          <Skeleton className="h-96 rounded-lg" />
           <Skeleton className="h-96 rounded-lg" />
           <Skeleton className="h-96 rounded-lg" />
           <Skeleton className="h-96 rounded-lg" />
@@ -130,16 +136,11 @@ export function PricingPage() {
                 </>
               }
             />
-            {free && (
-              <p className="mt-3 text-sm text-muted-foreground">
-                {freeLine(artistsLine(free.maxArtists), appointmentsLine(free.maxAppointmentsPerMonth))}
-              </p>
-            )}
           </div>
 
-          {paid.length > 0 && (
-            <div className="mt-8 grid gap-6 lg:grid-cols-3">
-              {paid.map((plan) => (
+          {cards.length > 0 && (
+            <div className={cn("mt-8 grid gap-6", cards.length >= 4 ? GRID_FOUR : GRID_THREE)}>
+              {cards.map((plan) => (
                 <PlanCard key={plan.name} plan={plan} period={period} now={now} />
               ))}
             </div>

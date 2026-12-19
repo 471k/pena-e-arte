@@ -1,5 +1,5 @@
 // Every string on the public pricing page (`/pricing`), LP2 (2026-12-04). The lines marked "marketing" are
-// marketing's copy (engineering handoff, 2026-12-05: P1, P2, P7, P8, P9, P16, P17, P19, P20, P23, P25, P38, P44, P46);
+// marketing's copy (engineering handoff, 2026-12-05: P1, P2, P7, P8, P9, P16, P17, P19, P20, P23, P25, P38, P46);
 // those still marked TODO(marketing) are placeholders marketing kept. No price, plan name or limit is typed here: those come from the API
 // (GET /public/plans). The trial length comes from the API too (`trialDays`, since W2), with TRIAL_DAYS as the
 // fallback; the one deliberate exception is the plan that gets the "best for most studios" chip (assumption A2,
@@ -62,14 +62,17 @@ export const TRIAL_CHIPS: ReadonlyArray<string> = [
   "Client profiles",
 ];
 
-// P44 (marketing)
-export function freeLine(artists: string, appointments: string): string {
-  return `Not ready? Stay on Free: ${artists}, ${appointments}`;
-}
+// The Free plan's card (FC1, 19 Dec 2026). It replaced P44, one line of text under the trial card.
+// TODO(marketing): placeholder. Says "card" on purpose: Free needs no card and never expires.
+export const FREE_PRICE_NOTE: string = "No card, no time limit";
+// TODO(marketing): placeholder. Shown when the API sends maxSmsPerMonth 0: Free's reminders go by email.
+export const FREE_MESSAGES_LINE: string = "Email reminders only";
 
-// P25 (marketing): the tagline under each paid plan's name, matched by the live plan name like
+// P25 (marketing, the paid plans): the tagline under each plan's name, matched by the live plan name like
 // RECOMMENDED_PLAN_NAME (W2's names). A plan with no entry shows no tagline.
 export const PLAN_TAGLINES: Readonly<Record<string, string>> = {
+  // TODO(marketing): placeholder
+  "Free": "For getting started, or working alone",
   "Solo": "For artists working on their own",
   "Studio": "For a small team of artists",
   "Studio Plus": "For larger, busier studios",
