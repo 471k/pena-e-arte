@@ -433,8 +433,8 @@ describe("HomePage: how booking works and the For studios band (LP3 S4, S6)", ()
     }
   });
 
-  it("keeps LP3's meaning in the split steps", () => {
-    expect(HOME_HOW_STEP_TITLES).toEqual(["Find a studio", "Send a booking request", "The studio confirms within 24 hours"]);
+  it("keeps LP3's meaning in the split steps; the studio replies, it may decline (Marketing R1)", () => {
+    expect(HOME_HOW_STEP_TITLES).toEqual(["Find a studio", "Send a booking request", "The studio replies within 24 hours"]);
     expect(HOME_HOW_STEP_LINES).toEqual([
       "Browse portfolios and styles near you.",
       "Choose an artist and a time, and describe your idea.",
@@ -442,7 +442,7 @@ describe("HomePage: how booking works and the For studios band (LP3 S4, S6)", ()
     ]);
   });
 
-  it("has a For studios band with one main button, Register your studio, then the three links (D6)", async () => {
+  it("has a For studios band with one main button, Start your free trial, then the three links (D6, Marketing R2)", async () => {
     renderHome();
     await settled();
     const section = screen.getByRole("heading", { level: 2, name: STUDIOS_H2 }).closest("section")!;
@@ -458,6 +458,7 @@ describe("HomePage: how booking works and the For studios band (LP3 S4, S6)", ()
     ]);
     // One main button: the register link is the only filled control in the band, on the ink ground.
     const register = within(section).getByTestId("home-studios-register");
+    expect(register).toHaveTextContent(/^Start your free trial$/);
     expect(register.className).toMatch(/(^|\s)bg-background(\s|$)/);
     expect(register.className).toContain("min-h-[60px]");
     for (const a of links.slice(1)) {

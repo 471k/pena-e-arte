@@ -724,7 +724,8 @@ describe("DashboardPage", () => {
     renderPage();
     await screen.findByText("No appointments today.");
     const card = screen.getByTestId("stat-deposits");
-    expect(card).toHaveTextContent(/Unpaid deposits \(7 days\)/);
+    // Marketing R4 (19 Dec 2026): "(7 days)" could read as unpaid for 7 days; the number counts the next 7.
+    expect(card).toHaveTextContent(/^Unpaid deposits, next 7 days/);
     expect(card).not.toHaveTextContent(/Deposits Due/i);
   });
 

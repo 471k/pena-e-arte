@@ -98,11 +98,11 @@ export function ThisWeek({
               <DayColumn key={`${d.date.month}-${d.date.day}`} day={d} isToday={sameWallDate(d.date, today)} bars={bars} max={max} />
             ))}
           </ol>
-          {bars && <p className="mt-2 text-xs text-muted-foreground">A busy week: over {WEEK_DOTS_MAX} on a day, so bars instead of dots.</p>}
+          {bars && <p className="mt-2 text-xs text-muted-foreground">{`Busy week: more than ${WEEK_DOTS_MAX} on one day, so it's shown as bars.`}</p>}
         </>
       )}
       <div className="mt-8 flex items-baseline justify-between gap-4 border-t border-rule pt-4" data-testid="stat-deposits">
-        <span>{`Unpaid deposits (${depositWindowDays} days)`}</span>
+        <span>{`Unpaid deposits, next ${depositWindowDays} days`}</span>
         {depositsLoading
           ? <Skeleton className="h-8 w-10" />
           : <span className="text-3xl font-semibold tabular-nums">{depositsDue}</span>}

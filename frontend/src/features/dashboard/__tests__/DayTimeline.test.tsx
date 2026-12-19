@@ -181,6 +181,7 @@ describe("ThisWeek", () => {
     expect(within(week).getAllByTestId("week-bar")).toHaveLength(2);
     expect(within(week).getByTestId("week-total")).toHaveTextContent(/^14 appointments\.$/);
     expect(within(week).getAllByTestId("week-day")[0]).toHaveTextContent("13");
+    expect(within(week).getByText("Busy week: more than 12 on one day, so it's shown as bars.")).toBeInTheDocument();
   });
 
   it("says each day in words for a screen reader and underlines today", () => {
@@ -194,7 +195,7 @@ describe("ThisWeek", () => {
 
   it("shows the unpaid deposits number under the week", () => {
     const week = renderWeek([]);
-    expect(within(week).getByTestId("stat-deposits")).toHaveTextContent(/^Unpaid deposits \(7 days\)2$/);
+    expect(within(week).getByTestId("stat-deposits")).toHaveTextContent(/^Unpaid deposits, next 7 days2$/);
   });
 });
 

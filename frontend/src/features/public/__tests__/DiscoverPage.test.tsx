@@ -647,11 +647,16 @@ describe("DiscoverPage — search in the URL (LP3 D11)", () => {
     expect(searchField()).toHaveValue("Japanese koi");
   });
 
-  it("the Studios tab says the style and the words apply to the Portfolio tab", async () => {
+  // Marketing R3 (19 Dec 2026): says what to do. One search has one style, so "the style", never "Styles".
+  it.each([
+    ["style=blackwork&q=koi", "the style and your words"],
+    ["style=blackwork", "the style"],
+    ["q=koi", "your words"],
+  ])("the Studios tab says to filter by what it left out on the Portfolio tab (%s)", async (query, what) => {
     server.use(nominatimSearch(() => {}));
-    renderPageAt("/discover?tab=studios&style=blackwork&q=koi&where=Durr%C3%ABs", () => {});
+    renderPageAt(`/discover?tab=studios&${query}&where=Durr%C3%ABs`, () => {});
     expect(await screen.findByTestId("studios-scope-line"))
-      .toHaveTextContent("Showing every studio in Durrës. Styles and words apply to the Portfolio tab.");
+      .toHaveTextContent(`Showing every studio in Durrës. To filter by ${what}, open the Portfolio tab.`);
   });
 
   it("no results for a style and a city: the heading and three ways out (P2.6)", async () => {
