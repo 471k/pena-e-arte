@@ -507,7 +507,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
             name="artistId"
             render={({ field }) => (
               <Select disabled={loadingArtists} value={field.value ?? ""} onValueChange={field.onChange}>
-                <SelectTrigger id="artistId" className={cn(errors.artistId && "border-destructive")}>
+                <SelectTrigger id="artistId" className={cn(errors.artistId && "border-destructive-text")}>
                   <SelectValue placeholder={loadingArtists ? "Loading artists…" : "Choose an artist"} />
                 </SelectTrigger>
                 <SelectContent>
@@ -585,7 +585,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
             min={studioTz ? toStudioInputValue(new Date(), studioTz) : undefined}
             aria-describedby="scheduledAt-note"
             {...register("scheduledAt")}
-            className={cn(errors.scheduledAt && "border-destructive")}
+            className={cn(errors.scheduledAt && "border-destructive-text")}
           />
           <StudioDateTimeNote id="scheduledAt-note" zone={zone} value={watchedDate ?? ""} />
           {errors.scheduledAt && (
@@ -613,7 +613,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
               name="durationMinutes"
               render={({ field }) => (
                 <Select value={String(field.value)} onValueChange={(v) => field.onChange(Number(v))}>
-                  <SelectTrigger id="durationMinutes" className={cn(errors.durationMinutes && "border-destructive")}>
+                  <SelectTrigger id="durationMinutes" className={cn(errors.durationMinutes && "border-destructive-text")}>
                     <SelectValue placeholder="Select duration" />
                   </SelectTrigger>
                   <SelectContent>
@@ -706,13 +706,13 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
         <div className="space-y-1.5">
           <FieldLabel htmlFor="firstName" required>First name</FieldLabel>
           <Input id="firstName" {...register("firstName")}
-                 className={cn(errors.firstName && "border-destructive")} />
+                 className={cn(errors.firstName && "border-destructive-text")} />
           {errors.firstName && <p className="text-xs text-destructive-text" role="alert">{errors.firstName.message}</p>}
         </div>
         <div className="space-y-1.5">
           <FieldLabel htmlFor="lastName" required>Last name</FieldLabel>
           <Input id="lastName" {...register("lastName")}
-                 className={cn(errors.lastName && "border-destructive")} />
+                 className={cn(errors.lastName && "border-destructive-text")} />
           {errors.lastName && <p className="text-xs text-destructive-text" role="alert">{errors.lastName.message}</p>}
         </div>
       </div>
@@ -720,7 +720,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
       <div className="space-y-1.5">
         <FieldLabel htmlFor="email" required>Email</FieldLabel>
         <Input id="email" type="email" {...register("email")}
-               className={cn(errors.email && "border-destructive")} />
+               className={cn(errors.email && "border-destructive-text")} />
         {errors.email && <p className="text-xs text-destructive-text" role="alert">{errors.email.message}</p>}
       </div>
 

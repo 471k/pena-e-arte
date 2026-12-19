@@ -282,7 +282,7 @@ function RevisionCard({ revision, latestVersion, latestApproved, canReview, canD
                     placeholder="Describe what needs to change…"
                     disabled={isLoading}
                     {...register("notes")}
-                    className={cn("resize-none", errors.notes && "border-destructive")}
+                    className={cn("resize-none", errors.notes && "border-destructive-text")}
                   />
                   {errors.notes && (
                     <p className="text-xs text-destructive-text">{errors.notes.message}</p>

@@ -162,7 +162,7 @@ export function UploadRevisionPage() {
                 "flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed",
                 "border-input bg-background px-4 py-8 text-sm text-muted-foreground",
                 "cursor-pointer hover:border-ring hover:text-foreground transition-colors",
-                fileError && "border-destructive",
+                fileError && "border-destructive-text",
                 busy && "pointer-events-none opacity-50"
               )}
             >
@@ -195,7 +195,7 @@ export function UploadRevisionPage() {
               placeholder="Describe changes in this revision…"
               disabled={busy}
               {...register("notes")}
-              className={cn(TEXTAREA_CLS, errors.notes && "border-destructive")}
+              className={cn(TEXTAREA_CLS, errors.notes && "border-destructive-text")}
             />
             {errors.notes && (
               <p className="text-xs text-destructive-text">{errors.notes.message}</p>

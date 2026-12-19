@@ -90,7 +90,7 @@
      because a violet that carries white text cannot also pass as text on dark charcoal. */
   --color-link: hsl(240 5.9% 10%);
   /* Decorative dividers ONLY. Never a control boundary — that is --color-border, which the
-     global `* { border-color }` rule below puts on every element. */
+     `border-color` rule in `@layer base` below gives every element that asks for no colour of its own. */
   --color-rule: hsl(240 5.9% 90%);
   /* Semantic status text/icons only, not fills. */
   --color-success-text: hsl(142 72% 29%);
@@ -583,6 +583,20 @@ html:has([data-theme="public-ink"]) {
   }
 }
 
+/* The default border colour (Tailwind v4's own default is currentColor). In `@layer base` so every border-colour
+   utility wins over it. Until 19 Dec 2026 it sat outside the layers, and an unlayered rule beats them all, so
+   `border-primary`, `border-transparent`, `border-border/40`, `border-rule` and the rest never painted
+   (e2e/border-colors.spec.ts). */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border);
+  }
+}
+
 /* ── Toasts (Sonner 2.0.8) — themed through Sonner's own custom properties (2026-11-04) ──
    Why not Tailwind classes: Sonner injects its stylesheet at runtime with NO @layer, and
    unlayered CSS beats every cascade layer — including all of Tailwind v4's utilities —
@@ -629,10 +643,6 @@ html:has([data-theme="public-ink"]) {
   /* Height of the AdminLayout sticky global nav.
      Must be kept in sync if the nav's py or content height changes. */
   --admin-nav-height: 64px;
-}
-
-* {
-  border-color: var(--color-border);
 }
 
 /* ── Leaflet dark mode ───────────────────────────────────────────────────── */

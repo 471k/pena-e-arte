@@ -359,7 +359,7 @@ export function ConductReportDialog({ open, onOpenChange, target }: ConductRepor
                 placeholder="Describe what happened, in your own words…"
                 disabled={isSubmitting}
                 {...register("reason")}
-                className={cn("resize-none", errors.reason && "border-destructive")}
+                className={cn("resize-none", errors.reason && "border-destructive-text")}
               />
               {errors.reason && (
                 <p className="text-xs text-destructive-text">{errors.reason.message}</p>

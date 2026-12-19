@@ -68,7 +68,7 @@ export function FileUploadField({
           "border-input bg-background px-4 py-6 text-sm text-muted-foreground",
           "transition-colors",
           !busy && "cursor-pointer hover:border-ring hover:text-foreground",
-          displayError && "border-destructive",
+          displayError && "border-destructive-text",
           busy && "opacity-50 cursor-not-allowed",
         )}
       >

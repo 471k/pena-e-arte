@@ -113,7 +113,7 @@ export function CreateServicePage() {
               id="name"
               placeholder="e.g. New Tattoo Session"
               {...register("name")}
-              className={cn(errors.name && "border-destructive")}
+              className={cn(errors.name && "border-destructive-text")}
             />
             {errors.name && (
               <p className="text-xs text-destructive-text">{errors.name.message}</p>
@@ -126,7 +126,7 @@ export function CreateServicePage() {
               id="description"
               placeholder="What's included in this service"
               {...register("description")}
-              className={cn(errors.description && "border-destructive")}
+              className={cn(errors.description && "border-destructive-text")}
             />
             {errors.description && (
               <p className="text-xs text-destructive-text">{errors.description.message}</p>
@@ -140,7 +140,7 @@ export function CreateServicePage() {
               type="number"
               step="1"
               {...register("durationMinutes", { valueAsNumber: true })}
-              className={cn(errors.durationMinutes && "border-destructive")}
+              className={cn(errors.durationMinutes && "border-destructive-text")}
             />
             {errors.durationMinutes && (
               <p className="text-xs text-destructive-text">{errors.durationMinutes.message}</p>
@@ -163,7 +163,7 @@ export function CreateServicePage() {
                 {...register("price", {
                   setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
                 })}
-                className={cn(errors.price && "border-destructive")}
+                className={cn(errors.price && "border-destructive-text")}
               />
             ) : (
               <Input
@@ -175,7 +175,7 @@ export function CreateServicePage() {
                 {...register("price", {
                   setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
                 })}
-                className={cn(errors.price && "border-destructive")}
+                className={cn(errors.price && "border-destructive-text")}
               />
             )}
             {errors.price && (
@@ -195,7 +195,7 @@ export function CreateServicePage() {
                 {...register("depositAmount", {
                   setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
                 })}
-                className={cn(errors.depositAmount && "border-destructive")}
+                className={cn(errors.depositAmount && "border-destructive-text")}
               />
             ) : (
               <Input
@@ -207,7 +207,7 @@ export function CreateServicePage() {
                 {...register("depositAmount", {
                   setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
                 })}
-                className={cn(errors.depositAmount && "border-destructive")}
+                className={cn(errors.depositAmount && "border-destructive-text")}
               />
             )}
             {errors.depositAmount && (

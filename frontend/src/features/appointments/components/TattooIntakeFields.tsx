@@ -44,7 +44,7 @@ export function TattooIntakeFields({
           placeholder="Style, size, placement, references you have in mind…"
           value={value.tattooDescription}
           onChange={(e) => onChange({ ...value, tattooDescription: e.target.value })}
-          className={cn("resize-none", tattooDescriptionError && "border-destructive")}
+          className={cn("resize-none", tattooDescriptionError && "border-destructive-text")}
         />
         {tattooDescriptionError && (
           <p className="text-xs text-destructive-text" role="alert">{tattooDescriptionError}</p>
@@ -91,7 +91,7 @@ export function TattooIntakeFields({
               placeholder="Tell us where…"
               value={value.referralSourceOther}
               onChange={(e) => onChange({ ...value, referralSourceOther: e.target.value })}
-              className={cn(referralSourceOtherError && "border-destructive")}
+              className={cn(referralSourceOtherError && "border-destructive-text")}
             />
             {referralSourceOtherError && (
               <p className="text-xs text-destructive-text mt-1" role="alert">{referralSourceOtherError}</p>

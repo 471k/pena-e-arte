@@ -279,7 +279,7 @@ export function DepositRuleDetailPage() {
               <Input
                 id="edit-name"
                 {...register("name")}
-                className={cn(errors.name && "border-destructive")}
+                className={cn(errors.name && "border-destructive-text")}
               />
               {errors.name && (
                 <p className="text-xs text-destructive-text">{errors.name.message}</p>
@@ -311,7 +311,7 @@ export function DepositRuleDetailPage() {
                   id="edit-amount"
                   currency={currency}
                   {...register("amount", { valueAsNumber: true })}
-                  className={cn(errors.amount && "border-destructive")}
+                  className={cn(errors.amount && "border-destructive-text")}
                 />
               ) : (
                 <Input
@@ -320,7 +320,7 @@ export function DepositRuleDetailPage() {
                   step="0.01"
                   min="0.01"
                   {...register("amount", { valueAsNumber: true })}
-                  className={cn(errors.amount && "border-destructive")}
+                  className={cn(errors.amount && "border-destructive-text")}
                 />
               )}
               {errors.amount && (
@@ -339,7 +339,7 @@ export function DepositRuleDetailPage() {
                 {...register("cancellationWindowHours", {
                   setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
                 })}
-                className={cn(errors.cancellationWindowHours && "border-destructive")}
+                className={cn(errors.cancellationWindowHours && "border-destructive-text")}
               />
               {errors.cancellationWindowHours && (
                 <p className="text-xs text-destructive-text">{errors.cancellationWindowHours.message}</p>
@@ -360,7 +360,7 @@ export function DepositRuleDetailPage() {
                 min="0"
                 max="100"
                 {...register("refundPercentOnLateCancel", { valueAsNumber: true })}
-                className={cn(errors.refundPercentOnLateCancel && "border-destructive")}
+                className={cn(errors.refundPercentOnLateCancel && "border-destructive-text")}
               />
               {errors.refundPercentOnLateCancel && (
                 <p className="text-xs text-destructive-text">{errors.refundPercentOnLateCancel.message}</p>

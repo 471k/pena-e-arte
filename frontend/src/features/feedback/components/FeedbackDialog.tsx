@@ -223,7 +223,7 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
                 placeholder="Brief summary"
                 disabled={isLoading}
                 {...register("title")}
-                className={cn(errors.title && "border-destructive")}
+                className={cn(errors.title && "border-destructive-text")}
               />
               {errors.title && (
                 <p className="text-xs text-destructive-text">{errors.title.message}</p>
@@ -246,7 +246,7 @@ export function FeedbackDialog({ open, onOpenChange }: FeedbackDialogProps) {
                 placeholder="Describe the issue or idea in detail…"
                 disabled={isLoading}
                 {...register("body")}
-                className={cn("resize-none", errors.body && "border-destructive")}
+                className={cn("resize-none", errors.body && "border-destructive-text")}
               />
               {errors.body && (
                 <p className="text-xs text-destructive-text">{errors.body.message}</p>

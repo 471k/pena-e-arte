@@ -258,7 +258,7 @@ export function TattooRecordDetailPage() {
                 {...register("description")}
                 className={cn(
                   "flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring resize-none",
-                  errors.description && "border-destructive",
+                  errors.description && "border-destructive-text",
                 )}
               />
               {errors.description && (
@@ -273,7 +273,7 @@ export function TattooRecordDetailPage() {
                 {...register("bodyLocation")}
                 className={cn(
                   "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring",
-                  errors.bodyLocation && "border-destructive",
+                  errors.bodyLocation && "border-destructive-text",
                 )}
               >
                 <option value="">Select zone…</option>
@@ -299,7 +299,7 @@ export function TattooRecordDetailPage() {
                 id="tr-edit-completedAt"
                 type="date"
                 {...register("completedAt")}
-                className={cn(errors.completedAt && "border-destructive")}
+                className={cn(errors.completedAt && "border-destructive-text")}
               />
               {errors.completedAt && (
                 <p className="text-xs text-destructive-text">{errors.completedAt.message}</p>
