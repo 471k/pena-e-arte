@@ -48,7 +48,7 @@ for (const width of [320, 360] as const) {
 // screen at 200% text on main a4df2348 (193px at 360), a header gap no spec covers yet (mobile-header.spec.ts covers
 // the four signed-in headers only). Recorded as a follow-up in the LP1 report; this pins that the page body reflows.
 for (const width of [320, 360] as const) {
-  for (const path of ["/", "/features"]) {
+  for (const path of ["/", "/features", "/faq"]) {
     test(`public ${path} content at ${width}px and 200% text: nothing runs past the screen`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.addInitScript(() => {
@@ -59,12 +59,51 @@ for (const width of [320, 360] as const) {
       await expect(page.locator("main h1")).toBeVisible();
       await expect.poll(() => page.evaluate(() => {
         const vw = document.documentElement.clientWidth;
-        return Array.from(document.querySelectorAll("main *"))
+        const past = Array.from(document.querySelectorAll("main *"))
           .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > vw + 0.5; })
           .map((el) => `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
-      }), { message: "an element in main runs past the screen" }).toEqual([]);
+        // Text lines too: a long word runs past its box without moving the box, which is how /faq's heading scrolled
+        // the page 11px sideways at 320px (SMALL-FIXES, 19 Dec 2026) while every element box stayed inside.
+        const walker = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (n.parentElement?.closest(".sr-only")) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          if (Array.from(range.getClientRects()).some((r) => r.right > vw + 0.5)) past.push(`text "${(n.textContent ?? "").trim().slice(0, 30)}"`);
+        }
+        return past;
+      }), { message: "something in main runs past the screen" }).toEqual([]);
     });
   }
+}
+
+// SMALL-FIXES (19 Dec 2026): sign-in's "Remember me" / "Forgot password?" row didn't wrap, so "Forgot password?" ran past
+// the screen at 320 and 360px with 200% text. Measured on the card, which holds everything the visitor has to reach.
+for (const width of [320, 360] as const) {
+  test(`/login at ${width}px and 200% text: "Forgot password?" and the card stay inside the screen`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+    });
+    await mockApiFallback(page);
+    await page.goto("/login");
+    const forgot = page.getByRole("link", { name: "Forgot password?" });
+    await expect(forgot).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const past: string[] = [];
+      const form = document.querySelector("form")!;
+      for (const el of Array.from(form.querySelectorAll("*"))) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.right > vw + 0.5) past.push(`${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
+      }
+      return past;
+    }), { message: "something on the sign-in form runs past the screen" }).toEqual([]);
+    const box = (await forgot.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+  });
 }
 
 // LP1 (2026-12-04, flag F2): "For studios" replaced "Register studio" in the two public headers without

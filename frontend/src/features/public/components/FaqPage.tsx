@@ -88,7 +88,7 @@ export function FaqPage() {
       description={ROUTE_META["/faq"].description}
       canonicalPath="/faq"
     >
-      <h1 className="text-3xl font-semibold tracking-tight">Frequently asked questions</h1>
+      <h1 className="text-2xl page-sm:text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">Frequently asked questions</h1>
 
       <Accordion type="single" collapsible className="mt-8">
         {FAQ_ENTRIES.map((entry) => (
