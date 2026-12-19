@@ -214,7 +214,7 @@ export function LoginPage() {
                       {errors.password.message}
                     </p>
                   )}
-                  <div className="flex items-center justify-between gap-4 pt-0.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-0.5">
                     <label className="flex items-center gap-2 cursor-pointer select-none">
                       <input
                         type="checkbox"
@@ -228,7 +228,7 @@ export function LoginPage() {
                     <Link
                       to="/forgot-password"
                       className="text-xs text-foreground/65 underline underline-offset-4
-                                 hover:text-foreground py-2 inline-block"
+                                 hover:text-foreground py-2 inline-block text-right"
                     >
                       Forgot password?
                     </Link>
