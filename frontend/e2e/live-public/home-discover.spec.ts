@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { collectErrors } from "./consoleErrors";
 
 // REDESIGN-INK P1.6 (18 Dec 2026): the live smoke checks for the ink Home and Discover, run by
 // playwright.live.config.ts against a deployed site after each merge. Public pages only, signed out, read-only: the
@@ -14,13 +15,6 @@ function violationSummary(violations: { id: string; help: string; nodes: { targe
     .join("\n");
 }
 
-/** Console errors and uncaught page errors while the page is open. */
-function collectErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on("console", (msg) => { if (msg.type() === "error") errors.push(`console: ${msg.text()}`); });
-  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-  return errors;
-}
 
 async function scan(page: Page): Promise<void> {
   // A Sonner toast fades in; axe would read it mid-fade (see accessibility.spec.ts).

@@ -422,10 +422,10 @@ function PortfolioTile({ image, isSaved, onOpen, onToggleSave, showBookmark }: T
           </p>
         </div>
         {image.reviewCount > 0 && (
-          <div
-            className="flex items-center gap-0.5 shrink-0"
-            aria-label={`Rating: ${image.averageRating?.toFixed(1) ?? "0"} out of 5`}
-          >
+          // The rating as text for screen readers; the star and the number are its visible form (a div with no role
+          // can't carry aria-label: axe aria-prohibited-attr).
+          <div className="flex items-center gap-0.5 shrink-0">
+            <span className="sr-only">{`Rating: ${image.averageRating?.toFixed(1) ?? "0"} out of 5`}</span>
             <span aria-hidden="true" className="text-yellow-400 text-[10px]">★</span>
             <span aria-hidden="true" className="text-white/60 text-[10px]">
               {image.averageRating?.toFixed(1)}
