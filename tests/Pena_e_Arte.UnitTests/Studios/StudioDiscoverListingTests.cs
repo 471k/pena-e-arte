@@ -183,7 +183,7 @@ public class StudioDiscoverListingTests
         GetPortfolioFeedQuery query = withLocation
             ? new GetPortfolioFeedQuery(Lat, Lng, 50, 1)
             : new GetPortfolioFeedQuery(null, null, 50, 1);
-        List<PortfolioImageResponse> result = await CreateFeed().Handle(query, default);
+        List<PortfolioImageResponse> result = (await CreateFeed().Handle(query, default)).Items;
 
         result.Should().HaveCount(2);
         result.Select(r => r.ArtistSlug).Distinct().Should().Equal("ana");
@@ -199,8 +199,8 @@ public class StudioDiscoverListingTests
         await SeedArtistAsync(unlisted, "hidden", images: 6);
         await SeedArtistAsync(listed, "ana", images: 3);
 
-        List<PortfolioImageResponse> result = await CreateFeed()
-            .Handle(new GetPortfolioFeedQuery(null, null, 50, 1, 3), default);
+        List<PortfolioImageResponse> result = (await CreateFeed()
+            .Handle(new GetPortfolioFeedQuery(null, null, 50, 1, 3), default)).Items;
 
         result.Should().HaveCount(3);
         result.Should().OnlyContain(r => r.ArtistSlug == "ana");

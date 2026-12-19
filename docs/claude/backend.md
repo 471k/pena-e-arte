@@ -81,6 +81,10 @@ public static class AppointmentEndpoints
 }
 ```
 
+A paged public list that needs a total keeps its body a plain array and sends the total in `X-Total-Count`
+(`GetPortfolioFeed`): the query returns `Items` and `Total`, counted after every filter and before paging, and the
+endpoint sets the header. Order by a key that can't tie (end with the id), or pages can overlap.
+
 ---
 
 ## MediatR Pattern (CQRS)

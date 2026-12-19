@@ -15,12 +15,20 @@ public record GetPortfolioFeedQuery(
     int PageSize = 24,
     string? Style = null,
     string? Category = null,
-    string? Search = null) : IRequest<List<PortfolioImageResponse>>;
+    string? Search = null,
+    string? Sort = null) : IRequest<PortfolioFeedPage>
+{
+    /// <summary>Latest upload first. Also what a missing <see cref="Sort"/> means.</summary>
+    public const string SortNewest = "newest";
+
+    /// <summary>Nearest studio first, then latest upload. Needs <see cref="Lat"/> and <see cref="Lng"/>.</summary>
+    public const string SortNearest = "nearest";
+}
 
 public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer redis)
-    : IRequestHandler<GetPortfolioFeedQuery, List<PortfolioImageResponse>>
+    : IRequestHandler<GetPortfolioFeedQuery, PortfolioFeedPage>
 {
-    public async Task<List<PortfolioImageResponse>> Handle(
+    public async Task<PortfolioFeedPage> Handle(
         GetPortfolioFeedQuery query, CancellationToken ct)
     {
         // Approved: public portfolio discovery — no tenant scope required.
@@ -37,8 +45,8 @@ public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer re
             return R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
         }
 
-        // 1. Optional: resolve studio IDs within radius.
-        HashSet<Guid>? filteredStudioIds = null;
+        // 1. Optional: the studios within radius, with their distance (the nearest sort orders by it).
+        Dictionary<Guid, double>? studioDistance = null;
         if (query.Lat.HasValue && query.Lng.HasValue)
         {
             List<(Guid Id, double Lat, double Lng)> allStudios = await db.Studios
@@ -49,10 +57,10 @@ public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer re
                 .ContinueWith(t => t.Result.Select(s => (s.Id, s.Latitude, s.Longitude)).ToList(),
                     TaskContinuationOptions.ExecuteSynchronously);
 
-            filteredStudioIds = allStudios
-                .Where(s => Haversine(query.Lat.Value, query.Lng.Value, s.Lat, s.Lng) <= query.RadiusKm)
-                .Select(s => s.Id)
-                .ToHashSet();
+            studioDistance = allStudios
+                .Select(s => (s.Id, Km: Haversine(query.Lat.Value, query.Lng.Value, s.Lat, s.Lng)))
+                .Where(s => s.Km <= query.RadiusKm)
+                .ToDictionary(s => s.Id, s => s.Km);
         }
 
         // 2. Load portfolio images with artist.
@@ -62,10 +70,16 @@ public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer re
             .Where(p => p.Artist.DeletedAt == null && !string.IsNullOrEmpty(p.Artist.Slug))
             // A studio whose owner took it off Discover is not offered here either. In the query, not after
             // paging, so a page is never short because of images nobody may see. Studio has no query filter.
-            .Where(p => !db.Studios.Any(s => s.Id == p.StudioId && !s.ListedOnDiscover));
+            .Where(p => !db.Studios.Any(s => s.Id == p.StudioId && !s.ListedOnDiscover))
+            // An inactive studio's images are out here too, before paging and counting, so the total never counts
+            // an image nobody is shown.
+            .Where(p => db.Studios.Any(s => s.Id == p.StudioId && s.IsActive));
 
-        if (filteredStudioIds is not null)
-            imageQuery = imageQuery.Where(p => filteredStudioIds.Contains(p.StudioId));
+        if (studioDistance is not null)
+        {
+            List<Guid> studiosInRadius = studioDistance.Keys.ToList();
+            imageQuery = imageQuery.Where(p => studiosInRadius.Contains(p.StudioId));
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Style))
             imageQuery = imageQuery.Where(p => p.Style == query.Style);
@@ -100,13 +114,22 @@ public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer re
                 specializationMatchArtistIds.Contains(p.ArtistId));
         }
 
-        List<PortfolioImage> images = await imageQuery
-            .OrderByDescending(p => p.CreatedAt)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
-            .ToListAsync(ct);
+        // After every filter, before paging: the same number on every page of one feed.
+        int total = await imageQuery.CountAsync(ct);
 
-        if (images.Count == 0) return [];
+        List<PortfolioImage> images = query.Sort == GetPortfolioFeedQuery.SortNearest && studioDistance is not null
+            ? await NearestPageAsync(imageQuery, studioDistance, query, ct)
+            : await imageQuery
+                .OrderByDescending(p => p.CreatedAt)
+                // Images uploaded together can share a timestamp; without a second key the database may order them
+                // differently for each page, and an image would show twice or never.
+                .ThenBy(p => p.Id)
+                .Skip((query.Page - 1) * query.PageSize)
+                .Take(query.PageSize)
+                .ToListAsync(ct);
+
+        // The total can be above zero here: a page past the end.
+        if (images.Count == 0) return new PortfolioFeedPage([], total);
 
         List<Guid> imageIds = images.Select(p => p.Id).ToList();
         List<Guid> artistIds = images.Select(p => p.ArtistId).Distinct().ToList();
@@ -148,9 +171,10 @@ public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer re
             .Where(s => studioIds.Contains(s.Id) && s.IsActive)
             .ToDictionaryAsync(s => s.Id, ct);
 
-        // 7. Score, sort, project.
-        // Bayesian blend: 60% image rating, 40% artist rating when both have reviews.
-        return images
+        // 7. Project, in the order the page was read (DISCOVER-FIXES D6: the old rating and view score re-sorted each
+        // page on its own, so a feed called "newest" wasn't). The Where is a safety net and should drop nothing: an
+        // inactive studio's images are already filtered out of the query above.
+        List<PortfolioImageResponse> items = images
             .Where(img => studiosById.ContainsKey(img.Artist.StudioId))
             .Select(img =>
             {
@@ -158,19 +182,7 @@ public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer re
                 artistReviews.TryGetValue(img.ArtistId, out (int Sum, int Count) ar);
                 viewCounts.TryGetValue(img.ArtistId, out long views);
 
-                // Ranking, not display: a double mean with a 3.5 prior. The shown numbers come from RatingDisplay below.
-                double imageAvg = ir.Count > 0 ? (double)ir.Sum / ir.Count : 3.5;
-                double artistAvg = ar.Count > 0 ? (double)ar.Sum / ar.Count : 3.5;
-                double blended = ir.Count > 0 ? imageAvg * 0.6 + artistAvg * 0.4 : artistAvg;
-                double bayesian = (ir.Count * blended + 5 * 3.5) / (ir.Count + 5);
-                double score = bayesian * 0.7 + Math.Log10(views + 1) * 0.3;
-
-                return (Image: img, Score: score, Ir: ir, Ar: ar, Views: views);
-            })
-            .OrderByDescending(x => x.Score)
-            .Select(x =>
-            {
-                Artist a = x.Image.Artist;
+                Artist a = img.Artist;
                 Studio studio = studiosById[a.StudioId];
 
                 double? distKm = (query.Lat.HasValue && query.Lng.HasValue)
@@ -178,21 +190,56 @@ public class GetPortfolioFeedHandler(IAppDbContext db, IConnectionMultiplexer re
                     : null;
 
                 return new PortfolioImageResponse(
-                    ImageId: x.Image.Id,
-                    ImageUrl: x.Image.ImageUrl,
-                    Style: x.Image.Style,
-                    Category: x.Image.Category,
+                    ImageId: img.Id,
+                    ImageUrl: img.ImageUrl,
+                    Style: img.Style,
+                    Category: img.Category,
                     ArtistName: $"{a.FirstName} {a.LastName}".Trim(),
                     ArtistSlug: a.Slug!,
                     StudioName: studio.Name,
                     StudioSlug: studio.Slug,
-                    AverageRating: RatingDisplay.Average(x.Ar.Sum, x.Ar.Count),
-                    ReviewCount: x.Ar.Count,
-                    ImageAverageRating: RatingDisplay.Average(x.Ir.Sum, x.Ir.Count),
-                    ImageReviewCount: x.Ir.Count,
+                    AverageRating: RatingDisplay.Average(ar.Sum, ar.Count),
+                    ReviewCount: ar.Count,
+                    ImageAverageRating: RatingDisplay.Average(ir.Sum, ir.Count),
+                    ImageReviewCount: ir.Count,
                     DistanceKm: distKm,
-                    ViewCount: x.Views);
+                    ViewCount: views);
             })
             .ToList();
+
+        return new PortfolioFeedPage(items, total);
+    }
+
+    /// <summary>
+    /// One page ordered by studio distance, then latest upload. The distance isn't in the database, so the matching
+    /// images' ids are read and ordered here. Scale limit: that is one small row per matching image on every page
+    /// request. Past about 5,000 listed images, move the distance into SQL (or page by studio) instead.
+    /// </summary>
+    private async Task<List<PortfolioImage>> NearestPageAsync(
+        IQueryable<PortfolioImage> imageQuery,
+        Dictionary<Guid, double> studioDistance,
+        GetPortfolioFeedQuery query,
+        CancellationToken ct)
+    {
+        var candidates = await imageQuery
+            .Select(p => new { p.Id, p.StudioId, p.CreatedAt })
+            .ToListAsync(ct);
+
+        List<Guid> pageIds = candidates
+            .OrderBy(c => studioDistance[c.StudioId])
+            .ThenByDescending(c => c.CreatedAt)
+            .ThenBy(c => c.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .Select(c => c.Id)
+            .ToList();
+        if (pageIds.Count == 0) return [];
+
+        // From imageQuery, so every filter above still holds for the rows that are sent.
+        Dictionary<Guid, PortfolioImage> byId = await imageQuery
+            .Where(p => pageIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, ct);
+
+        return pageIds.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
     }
 }

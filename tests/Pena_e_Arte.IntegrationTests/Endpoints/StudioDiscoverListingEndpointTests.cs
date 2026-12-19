@@ -247,8 +247,8 @@ public class StudioDiscoverListingEndpointTests(DatabaseFixture fixture)
         IDatabase redisDb = Substitute.For<IDatabase>();
         redis.GetDatabase(Arg.Any<int>(), Arg.Any<object?>()).Returns(redisDb);
         redisDb.StringGetAsync(Arg.Any<RedisKey[]>(), Arg.Any<CommandFlags>()).Returns(Task.FromResult(new RedisValue[100]));
-        List<PortfolioImageResponse> feed = await new GetPortfolioFeedHandler(ctx, redis)
-            .Handle(new GetPortfolioFeedQuery(null, null, 50, 1, Search: s.Marker), default);
+        List<PortfolioImageResponse> feed = (await new GetPortfolioFeedHandler(ctx, redis)
+            .Handle(new GetPortfolioFeedQuery(null, null, 50, 1, Search: s.Marker), default)).Items;
 
         List<string> sitemap = (await new GetSitemapUrlsHandler(ctx).Handle(new GetSitemapUrlsQuery(), default)).Select(u => u.Path).ToList();
 
