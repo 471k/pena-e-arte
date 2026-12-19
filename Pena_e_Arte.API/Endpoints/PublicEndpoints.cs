@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using FluentValidation;
 using MediatR;
@@ -191,6 +192,12 @@ public static class PublicEndpoints
         return Results.Text(SeoShellHtmlWriter.BuildArtistShell(result, SiteBaseUrl), "text/html; charset=utf-8");
     }
 
+    /// <summary>
+    /// The widest radius the nearby list takes: about half the Earth's circumference, so it reaches every studio.
+    /// Discover's "Anywhere" sends it (DISCOVER-FIXES D5). Anything above is a mistake, not a search.
+    /// </summary>
+    private const double MaxNearbyRadiusKm = 20_000;
+
     private static async Task<IResult> GetNearbyStudios(
         double lat,
         double lng,
@@ -198,7 +205,7 @@ public static class PublicEndpoints
         ISender mediator,
         CancellationToken ct)
     {
-        if (lat is < -90 or > 90 || lng is < -180 or > 180 || radiusKm is <= 0 or > 500)
+        if (lat is < -90 or > 90 || lng is < -180 or > 180 || radiusKm is <= 0 or > MaxNearbyRadiusKm)
             return Results.BadRequest("Invalid lat/lng/radiusKm.");
 
         List<NearbyStudioResponse> result =
@@ -389,9 +396,13 @@ public static class PublicEndpoints
         return Results.NoContent();
     }
 
+    /// <summary>How many items a paged public list holds in all, beside a body that stays a plain array.</summary>
+    private const string TotalCountHeader = "X-Total-Count";
+
     private static async Task<IResult> GetPortfolioFeed(
         double? lat,
         double? lng,
+        HttpContext http,
         ISender mediator,
         CancellationToken ct,
         double radiusKm = 50,
@@ -399,14 +410,16 @@ public static class PublicEndpoints
         int pageSize = 24,
         string? style = null,
         string? category = null,
-        string? search = null)
+        string? search = null,
+        string? sort = null)
     {
         if (pageSize is < 1 or > 100) pageSize = 24;
         if (!string.IsNullOrWhiteSpace(search) && search.Length > 100) search = search[..100];
 
-        List<PortfolioImageResponse> result = await mediator.Send(
-            new GetPortfolioFeedQuery(lat, lng, radiusKm, page, pageSize, style, category, search), ct);
-        return Results.Ok(result);
+        PortfolioFeedPage result = await mediator.Send(
+            new GetPortfolioFeedQuery(lat, lng, radiusKm, page, pageSize, style, category, search, sort), ct);
+        http.Response.Headers[TotalCountHeader] = result.Total.ToString(CultureInfo.InvariantCulture);
+        return Results.Ok(result.Items);
     }
 
     // q is optional here so that a missing one is the validator's 422, like a too-short one, not a binding 400.

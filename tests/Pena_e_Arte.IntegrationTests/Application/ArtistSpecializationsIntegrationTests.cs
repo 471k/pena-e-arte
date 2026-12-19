@@ -121,8 +121,8 @@ public class ArtistSpecializationsIntegrationTests(DatabaseFixture fixture)
 
         GetPortfolioFeedHandler handler = new(db, redis);
 
-        List<PortfolioImageResponse> result = await handler.Handle(
-            new GetPortfolioFeedQuery(null, null, 50, 1, Search: "japan"), CancellationToken.None);
+        List<PortfolioImageResponse> result = (await handler.Handle(
+            new GetPortfolioFeedQuery(null, null, 50, 1, Search: "japan"), CancellationToken.None)).Items;
 
         result.Should().ContainSingle(r => r.ArtistSlug == artist.Slug);
     }
