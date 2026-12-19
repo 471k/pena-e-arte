@@ -113,6 +113,13 @@ describe("ClientRegisterPage", () => {
     expect(screen.getByLabelText(/first name/i)).toBeInTheDocument();
   });
 
+  it("the studio line's link reads 'Start your free trial' and goes to /register", () => {
+    renderPage();
+    const link = screen.getByRole("link", { name: "Start your free trial" });
+    expect(link).toHaveAttribute("href", "/register");
+    expect(link.parentElement).toHaveTextContent(/^Registering a studio instead\? Start your free trial$/);
+  });
+
   it("requires first name", async () => {
     const user = userEvent.setup();
     renderPage();

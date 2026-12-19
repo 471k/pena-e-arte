@@ -23,7 +23,7 @@ export function MarketingCtaRow({ showPricing = true }: MarketingCtaRowProps) {
         </Link>
       )}
       <Link to="/register" className={showPricing ? SECONDARY_LINK : PRIMARY_LINK}>
-        Register your studio
+        Start your free trial
       </Link>
     </div>
   );

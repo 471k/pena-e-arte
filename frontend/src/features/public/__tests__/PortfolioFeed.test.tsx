@@ -162,7 +162,7 @@ describe("PortfolioFeed", () => {
     );
     renderFeed();
     expect(await screen.findByText(/no portfolio work yet/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /register your studio/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start your free trial →" })).toHaveAttribute("href", "/register");
   });
 
   it("shows empty state for nearOnly with specific message", async () => {

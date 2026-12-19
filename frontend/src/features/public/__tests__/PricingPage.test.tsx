@@ -147,10 +147,10 @@ describe("PricingPage: states kept from before", () => {
     expect(document.title).toBe("Pricing — TattooOS");
   });
 
-  it("offers a way to register the studio", () => {
+  it("offers a way to start the free trial", () => {
     loaded([]);
     renderPage();
-    expect(screen.getByRole("link", { name: /register your studio/i })).toHaveAttribute("href", "/register");
+    expect(screen.getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
   });
 });
 

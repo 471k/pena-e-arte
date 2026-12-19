@@ -29,7 +29,7 @@ export function StudioMapPage() {
   return (
     <div className="flex flex-col h-screen">
       {/* At 200% text on a phone the nav cannot sit beside the brand: the header wraps it onto its own row and
-          the nav wraps its links, instead of "Register your studio" running off-screen. Padding and gaps are px
+          the nav wraps its links, instead of "Start your free trial" running off-screen. Padding and gaps are px
           so they do not double with the text. At 100% text the row is unchanged. */}
       <header className="flex flex-wrap items-center justify-between gap-x-[12px] gap-y-2 px-[24px] py-3 border-b bg-background shrink-0 z-[1000]">
         {/* Brand master 1.0.0, the same lockup and swap as the other public headers (BrandMark in
@@ -64,7 +64,7 @@ export function StudioMapPage() {
             to="/register"
             className="text-sm font-medium text-center bg-foreground text-background px-3 py-1.5 rounded-md hover:opacity-90 transition-opacity"
           >
-            Register your studio
+            Start your free trial
           </Link>
         </nav>
       </header>

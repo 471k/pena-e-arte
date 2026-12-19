@@ -484,7 +484,7 @@ export function DiscoverPage() {
               <Link to="/register"
                 className="text-sm font-medium px-4 py-1.5 rounded-md
                            bg-primary hover:bg-primary-hover text-primary-foreground transition-colors">
-                Register your studio
+                Start your free trial
               </Link>
             </div>
           </section>
@@ -553,7 +553,7 @@ export function DiscoverPage() {
                     </div>
                     <Link to="/register"
                       className="text-sm text-link hover:text-foreground underline underline-offset-4">
-                      Register your studio →
+                      Start your free trial →
                     </Link>
                   </div>
                 ) : (
@@ -601,7 +601,7 @@ export function DiscoverPage() {
                   Sign up
                 </Link>
                 <Link to="/register" className="hover:text-foreground/80 transition-colors">
-                  Register studio
+                  Start free trial
                 </Link>
               </>
             )}

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, within, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -78,6 +78,18 @@ describe("FaqPage", () => {
     await user.click(screen.getByRole("button", { name: "How do deposits work?" }));
 
     expect(screen.getByRole("link", { name: /more about deposits/i })).toHaveAttribute("href", "/use/deposits");
+  });
+
+  it("'How do I get started?' opens with 'Start your free trial', linked to /register", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: "How do I get started?" }));
+
+    // The closing row under the questions has the same link, so look inside the answer.
+    const link = within(screen.getByRole("region", { name: "How do I get started?" })).getByRole("link", { name: "Start your free trial" });
+    expect(link).toHaveAttribute("href", "/register");
+    expect(link.parentElement).toHaveTextContent(/^Start your free trial and set up your artists and deposit rules\./);
   });
 
   it("sets its own document title", () => {

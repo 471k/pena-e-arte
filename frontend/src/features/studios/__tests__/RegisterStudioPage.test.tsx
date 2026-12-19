@@ -285,7 +285,8 @@ describe("RegisterStudioPage — step 1", () => {
     const user = userEvent.setup();
     renderPage();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Register your studio");
+    // The links here say "Start your free trial"; the heading names the form and stays (decided 19 Dec 2026).
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Register your studio$/);
 
     await user.click(screen.getByRole("button", { name: /independent artist/i }));
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);

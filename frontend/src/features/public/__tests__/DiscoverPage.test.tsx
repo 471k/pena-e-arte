@@ -167,8 +167,9 @@ describe("DiscoverPage", () => {
   });
 
   // LP1 (2026-12-04): the header's bordered "Register studio" became "For studios" -> /features, styled by
-  // tokens; the footer keeps "Register studio" (asserted below).
-  it("'For studios' nav link points to /features with the bordered token style, and the header has no 'Register studio'", () => {
+  // tokens; the sign-up link stays in the footer (asserted below). The absence checks go by href, not by label, so a
+  // change of wording can't empty them.
+  it("'For studios' nav link points to /features with the bordered token style, and the header has no link to /register", () => {
     renderPage();
     const header = document.querySelector("header")!;
     const navLinks = Array.from(header.querySelectorAll("a")).filter((a) =>
@@ -182,7 +183,7 @@ describe("DiscoverPage", () => {
     expect(link.className).not.toMatch(/violet-/);
     expect(link.className).toMatch(/border-2/);
     expect(link.className).toMatch(/border-primary/);
-    expect(Array.from(header.querySelectorAll("a")).filter((a) => /register studio/i.test(a.textContent ?? ""))).toHaveLength(0);
+    expect(header.querySelectorAll('a[href="/register"]')).toHaveLength(0);
   });
 
   it("does NOT render a PenLine icon inside the image placeholder area", () => {
@@ -258,13 +259,28 @@ describe("DiscoverPage", () => {
     expect(links).not.toContain("Discover");
   });
 
-  it("footer renders 'Register studio' for unauthenticated users only", () => {
+  it("footer renders 'Start free trial' for unauthenticated users", () => {
     renderPage();
     const footer = document.querySelector("footer")!;
     const links  = Array.from(footer.querySelectorAll("a")).map((a) => a.textContent?.trim());
-    expect(links).toContain("Register studio");
-    const register = Array.from(footer.querySelectorAll("a")).find((a) => a.textContent?.trim() === "Register studio");
+    expect(links).toContain("Start free trial");
+    const register = Array.from(footer.querySelectorAll("a")).find((a) => a.textContent?.trim() === "Start free trial");
     expect(register).toHaveAttribute("href", "/register");
+  });
+
+  it("the intro's main button reads 'Start your free trial' and goes to /register", () => {
+    // The intro shows only while the location request is unanswered: a secure context and a visitor who hasn't decided.
+    vi.mocked(navigator.geolocation.getCurrentPosition).mockImplementationOnce(() => {});
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    try {
+      renderPage();
+      const intro = screen.getByRole("region", { name: "Discover tattoo artists near you" });
+      const button = within(intro).getByRole("link", { name: "Start your free trial" });
+      expect(button).toHaveAttribute("href", "/register");
+      expect(button.className).toContain("bg-primary");
+    } finally {
+      Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
+    }
   });
 
   it("renders the studio name in the card after switching to Studios tab", async () => {
@@ -317,7 +333,7 @@ describe("DiscoverPage", () => {
     renderPage();
     await switchToStudiosTab();
     expect(await screen.findByText(/no studios found nearby/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Register your studio →" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start your free trial →" })).toHaveAttribute("href", "/register");
   });
 
   it("portfolio skeleton renders while portfolio feed is loading", () => {
@@ -724,11 +740,11 @@ describe("DiscoverPage — authenticated nav", () => {
     expect(avatarBtn.textContent).toBe("P");
   });
 
-  it("hides the 'For studios' and 'Register studio' nav links when authenticated", () => {
+  it("hides the 'For studios' nav link and has no link to /register when authenticated", () => {
     renderLoggedInPage();
     const header = document.querySelector("header")!;
     const ownerLinks = Array.from(header.querySelectorAll("a")).filter((a) =>
-      /register studio|for studios/i.test(a.textContent ?? "")
+      /for studios/i.test(a.textContent ?? "") || a.getAttribute("href") === "/register"
     );
     expect(ownerLinks).toHaveLength(0);
   });
@@ -742,11 +758,10 @@ describe("DiscoverPage — authenticated nav", () => {
     expect(screen.getByRole("menuitem", { name: /sign out/i })).toBeInTheDocument();
   });
 
-  it("footer hides 'Register studio' when authenticated", () => {
+  it("has no sign-up link to /register when authenticated, in the footer or the intro", () => {
     renderLoggedInPage();
-    const footer = document.querySelector("footer")!;
-    const links  = Array.from(footer.querySelectorAll("a")).map((a) => a.textContent?.trim());
-    expect(links).not.toContain("Register studio");
+    expect(document.querySelector("footer")).not.toBeNull();
+    expect(document.querySelectorAll('a[href="/register"]')).toHaveLength(0);
   });
 
   it("footer does not contain a circular 'Discover' link (unauthenticated)", () => {

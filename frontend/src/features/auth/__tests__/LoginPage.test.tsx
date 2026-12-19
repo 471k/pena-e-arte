@@ -135,7 +135,7 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /forgot password/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /register your studio/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start your free trial" })).toBeInTheDocument();
     // Boilerplate CardDescription must be gone
     expect(
       screen.queryByText(/enter your credentials to access your account/i)
@@ -373,11 +373,11 @@ describe("LoginPage", () => {
     expect(errorEl).toHaveAttribute("role", "alert");
   });
 
-  it("registration link is present in the document", () => {
+  it("the studio line's link reads 'Start your free trial' and goes to /register", () => {
     renderPage();
-    expect(
-      screen.getByRole("link", { name: /register your studio/i })
-    ).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Start your free trial" });
+    expect(link).toHaveAttribute("href", "/register");
+    expect(link.parentElement).toHaveTextContent(/^Registering a studio instead\? Start your free trial$/);
   });
 
   it("always shows a generic 'Sign up' link to /client-register (studio-less signup)", () => {
