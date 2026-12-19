@@ -69,7 +69,7 @@ const FAQ_ENTRIES: ReadonlyArray<FaqEntry> = [
     answer: (
       <>
         <Link to="/register" className={LINK_CLASS}>
-          Register your studio
+          Start your free trial
         </Link>{" "}
         and set up your artists and deposit rules. See the{" "}
         <Link to="/pricing" className={LINK_CLASS}>

@@ -274,7 +274,7 @@ export function ClientRegisterPage() {
               to="/register"
               className="underline underline-offset-4 hover:text-foreground/70"
             >
-              Register your studio
+              Start your free trial
             </Link>
           </p>
         </div>

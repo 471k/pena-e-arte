@@ -47,7 +47,7 @@ describe("FeaturesPage", () => {
     renderPage();
 
     expect(screen.getByRole("link", { name: /see pricing/i })).toHaveAttribute("href", "/pricing");
-    expect(screen.getByRole("link", { name: /register your studio/i })).toHaveAttribute("href", "/register");
+    expect(screen.getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
   });
 
   it("links to the FAQ, so the owner area reaches it without the home page (LP1)", () => {

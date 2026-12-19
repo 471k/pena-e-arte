@@ -673,7 +673,7 @@ export function PortfolioFeed({
             className="text-sm text-link hover:text-foreground underline
                        underline-offset-4 transition-colors"
           >
-            Register your studio →
+            Start your free trial →
           </Link>
         </div>
       </div>

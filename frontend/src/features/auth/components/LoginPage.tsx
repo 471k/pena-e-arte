@@ -271,7 +271,7 @@ export function LoginPage() {
                   to="/register"
                   className="underline underline-offset-4 hover:text-foreground/70"
                 >
-                  Register your studio
+                  Start your free trial
                 </Link>
               </div>
             </CardContent>
@@ -282,8 +282,8 @@ export function LoginPage() {
       {/* Legal footer, in normal flow as the last child of the page column. flex-1 on the
           content above pushes it to the bottom of a tall viewport; on a short or zoomed one it
           sits below the card and the page scrolls. It was absolute (bottom-6) inside the
-          centred container, and at 320-375px its wrapped links overlapped "Register your
-          studio", so a tap there opened the wrong legal document (27 Nov 2026). Do not put it
+          centred container, and at 320-375px its wrapped links overlapped the studio
+          sign-up link, so a tap there opened the wrong legal document (27 Nov 2026). Do not put it
           back inside the overflow-hidden container: there the overlap would become clipping. */}
       <footer className="px-4 pb-6 text-center text-xs text-foreground/65">
         <div ref={footerLinksRef} className="flex flex-wrap gap-x-4 gap-y-1.5 justify-center">

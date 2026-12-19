@@ -78,7 +78,7 @@ describe("MarketingCtaRow", () => {
   it("renders the pricing and registration links with their hrefs, styled by the button tokens", () => {
     renderPublic(<MarketingCtaRow />);
     const pricing = screen.getByRole("link", { name: "See pricing" });
-    const register = screen.getByRole("link", { name: "Register your studio" });
+    const register = screen.getByRole("link", { name: "Start your free trial" });
     expect(pricing).toHaveAttribute("href", "/pricing");
     expect(register).toHaveAttribute("href", "/register");
     expect(pricing.className).toContain("bg-primary");
@@ -89,7 +89,7 @@ describe("MarketingCtaRow", () => {
   it("makes registration the filled link when the pricing link is hidden", () => {
     renderPublic(<MarketingCtaRow showPricing={false} />);
     expect(screen.queryByRole("link", { name: "See pricing" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Register your studio" }).className).toContain("bg-primary");
+    expect(screen.getByRole("link", { name: "Start your free trial" }).className).toContain("bg-primary");
   });
 
   it("uses no raw violet classes", () => {

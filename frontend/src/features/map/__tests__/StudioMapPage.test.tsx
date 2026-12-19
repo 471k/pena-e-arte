@@ -113,10 +113,10 @@ describe("StudioMapPage", () => {
     expect(screen.getByText(/no studios on the map yet/i)).toBeInTheDocument();
   });
 
-  it("renders Sign in and Register links in the header", () => {
+  it("renders Sign in and free-trial links in the header", () => {
     renderPage();
     expect(screen.getByRole("link", { name: /sign in/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /register/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
   });
 
   it("renders a 'Get directions' link in each popup pointing to Google Maps", () => {
@@ -166,7 +166,7 @@ describe("StudioMapPage brand", () => {
     expect(links.map((l) => [l.textContent, l.getAttribute("href"), l.getAttribute("aria-label")])).toEqual([
       ["List view", "/discover", null],
       ["Sign in", "/login", null],
-      ["Register your studio", "/register", null],
+      ["Start your free trial", "/register", null],
     ]);
     for (const img of within(header).getAllByRole("img", { name: "TattooOS" })) expect(img.closest("a")).toBeNull();
   });

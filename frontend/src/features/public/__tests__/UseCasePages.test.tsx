@@ -40,7 +40,7 @@ describe("use-case marketing pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
     expect(document.title).toBe(title);
     expect(screen.getByRole("link", { name: /see pricing/i })).toHaveAttribute("href", "/pricing");
-    expect(screen.getByRole("link", { name: /register your studio/i })).toHaveAttribute("href", "/register");
+    expect(screen.getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
   });
 
   it("deposits page states there is no commission and does not name a card processor", () => {

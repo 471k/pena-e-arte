@@ -61,10 +61,10 @@ describe("PublicPageHeader", () => {
     });
 
     // LP1 (2026-12-04): "For studios" -> /features replaced the header's "Register studio".
-    it("renders a 'For studios' link pointing to /features, and no 'Register studio'", () => {
+    it("renders a 'For studios' link pointing to /features, and no link to /register", () => {
       renderHeader(null);
       expect(screen.getByRole("link", { name: "For studios" })).toHaveAttribute("href", "/features");
-      expect(screen.queryByRole("link", { name: /register studio/i })).not.toBeInTheDocument();
+      expect(document.querySelectorAll('a[href="/register"]')).toHaveLength(0);
     });
 
     it.each(["Discover", "Sign in", "Sign up", "For studios"])("gives the %s link a 44px minimum height (FU1)", (name) => {
@@ -121,12 +121,12 @@ describe("PublicPageHeader", () => {
       for (const item of items) expect(item).toHaveClass("min-h-11");
     });
 
-    it("does not render 'Sign in', 'Sign up', 'For studios' or 'Register studio' links", () => {
+    it("does not render 'Sign in', 'Sign up', 'For studios' or /register links", () => {
       renderHeader("fake-token");
       expect(screen.queryByRole("link", { name: /^sign in$/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: /^sign up$/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "For studios" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: /register studio/i })).not.toBeInTheDocument();
+      expect(document.querySelectorAll('a[href="/register"]')).toHaveLength(0);
     });
 
     it("clicking the avatar opens the dropdown menu", () => {

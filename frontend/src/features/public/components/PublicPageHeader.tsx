@@ -244,8 +244,8 @@ export function PublicPageHeader({ brandSurface = "auto" }: PublicPageHeaderProp
               >
                 Sign up
               </Link>
-              {/* The owners' path on a clients-first site (LP1, 2026-12-04): /features ends in "Register your
-                  studio". Narrower than the "Register studio" it replaced, so BRAND_SWAP's measured widths hold.
+              {/* The owners' path on a clients-first site (LP1, 2026-12-04): /features ends in "Start your
+                  free trial". Narrower than the "Register studio" it replaced, so BRAND_SWAP's measured widths hold.
                   Tokens, not raw violets: brand violet inside data-theme="public", neutral outside it. */}
               <Link
                 to="/features"
