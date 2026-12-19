@@ -42,8 +42,8 @@ export function removeChipLabel(kind: ChipKind, value: string): string {
 // Discover (P2.4, P2.6)
 /** The Studios tab's line when the search has words or a style it can't apply. */
 export function studiosTabScopeLine(parts: SearchParts, place: string): string {
-  const what: string = parts.style && parts.rest.trim() ? "Styles and words apply" : parts.style ? "Styles apply" : "Words apply";
-  return `Showing every studio in ${place}. ${what} to the Portfolio tab.`;
+  const what: string = parts.style && parts.rest.trim() ? "the style and your words" : parts.style ? "the style" : "your words";
+  return `Showing every studio in ${place}. To filter by ${what}, open the Portfolio tab.`;
 }
 
 /** No results (P2.6): "No studios in Elbasan do Japanese yet", "No studios in Elbasan yet", "No studios do Japanese yet". */

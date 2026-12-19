@@ -348,7 +348,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "The style buttons above the portfolio change the search's style too, and the box follows.",
-      "On the Studios tab, the city counts; styles and words apply to the Portfolio tab, and a line says so.",
+      "On the Studios tab, the city counts; to filter by a style or words, open the Portfolio tab, and a line says so.",
       "A studio that has taken itself off Discover isn't found by the search, and its artists aren't suggested either. Its own page still works for anyone who has the link.",
       "A link you saved from before the search box changed (with the style typed in the old \"What\" box) still opens the same search.",
     ],
@@ -1039,7 +1039,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The shape of a block says its status, and the block says it in words too: \"Requested\" has a dashed outline in violet, \"Confirmed\" is solid, \"Completed\" is dotted, \"Cancelled\" has a thin dashed outline and the name struck through, and \"No show\" has an amber outline with a crossed-circle mark. The key under the day names all five.",
       "The needle (a tattoo cartridge with a line under it) stands at the time now and moves once a minute. A confirmed session that has started shows the time gone by as a dotted strip along its bottom.",
       "Work through \"Needs you\". Each group is something to decide: \"Requests with no artist\" (click Assign), \"Waiting for confirmation\" (click Review to confirm or decline), \"Deposits not paid (next 7 days)\", \"Not ready yet (next 7 days)\" (forms or other preparation the client hasn't done) and \"Cash to confirm\" (click \"Mark cash received\" once you have the money). Assign, Review and Open take you to the appointment.",
-      "Look at \"This week\": your studio's next seven days, one dot per appointment. A filled dot is confirmed or completed, a dashed ring is a request still waiting; the number above each day is its total, and today is underlined. Under it, \"Unpaid deposits (7 days)\" is the same number as \"Deposits not paid\".",
+      "Look at \"This week\": your studio's next seven days, one dot per appointment. A filled dot is confirmed or completed, a dashed ring is a request still waiting; the number above each day is its total, and today is underlined. Under it, \"Unpaid deposits, next 7 days\" is the same number as \"Deposits not paid\".",
     ],
     tips: [
       "The day's hours run from 10:00 to 20:00, and stretch earlier or later when a booking starts before 10:00 or ends after 20:00. On a narrow screen (a phone, or a large zoom) the timeline becomes a list: the time now first, then each artist with their bookings in order, and \"In progress\" on the session happening now. From a medium-width window up, the timeline scrolls sideways inside itself when it doesn't fit.",
@@ -1049,7 +1049,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The number next to each \"Needs you\" group is the full count for your studio, not just the rows shown. Each group shows the three soonest; click \"Show more\" for the next few, and if there are more still, the group says how many and where to find them all.",
       "Groups always appear in the same order, by what happens if you leave them: a request with no artist can't go ahead, a client waiting for confirmation may book elsewhere, an unpaid deposit is money at risk this week, preparation can still be fixed before the day, and cash to confirm is bookkeeping for money already promised in person. Inside each group, the soonest appointment comes first.",
       "\"Cash to confirm\" is last but not hidden: each promise for a session that has already happened says how long ago the session was, and promises still unconfirmed a week or more after the session are highlighted, with a count under the group's title.",
-      "\"Unpaid deposits (7 days)\" isn't everything you're owed: it leaves out cash the client promised to pay (that's \"Cash to confirm\") and deposits for sessions more than 7 days away.",
+      "\"Unpaid deposits, next 7 days\" isn't everything you're owed: it leaves out cash the client promised to pay (that's \"Cash to confirm\") and deposits for sessions more than 7 days away.",
       "When nothing needs you, \"Needs you\" says so. That's the good state. On a day with no bookings, the day says \"No appointments today.\" with \"Book Appointment\" and \"View this week\".",
       "The \"Book appointment\" button at the top takes you straight to the Schedule to add a new appointment.",
       "On the Free plan, once more than 20 booking requests come in during a month, an amber note at the top shows the count with an Upgrade link. Every request came through: clients can still book.",

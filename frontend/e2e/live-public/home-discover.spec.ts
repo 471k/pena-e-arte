@@ -43,9 +43,12 @@ test("Home answers 200: one h1, the ink scope, the on-dark logo, no console erro
   expect(errors).toEqual([]);
 });
 
-test("Home: Register your studio points at /register", async ({ page }) => {
+// Scoped to the For studios band's main button by its test id, so it can't match another page's trial link.
+test("Home: Start your free trial points at /register", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Register your studio" })).toHaveAttribute("href", "/register");
+  const trial = page.getByTestId("home-studios-register");
+  await expect(trial).toHaveText("Start your free trial");
+  await expect(trial).toHaveAttribute("href", "/register");
 });
 
 /**
