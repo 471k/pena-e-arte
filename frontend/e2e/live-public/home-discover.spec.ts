@@ -124,6 +124,22 @@ test("Discover: the ink scope, the on-dark logo, no console error, axe clean", a
   expect(errors).toEqual([]);
 });
 
+test("Discover: the selected tab has the violet bar and the other has no line @phone", async ({ page }) => {
+  await page.goto("/discover");
+  const selected = page.getByRole("tab", { selected: true }).first();
+  await expect(selected).toBeVisible();
+  const primary = await selected.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--color-primary)";
+    el.appendChild(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await expect(selected).toHaveCSS("border-bottom-color", primary);
+  await expect(page.getByRole("tab", { selected: false }).first()).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+});
+
 for (const path of ["/", "/discover"]) {
   test(`${path} at 320px: no sideways scroll`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });

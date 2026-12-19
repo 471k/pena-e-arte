@@ -83,7 +83,7 @@ export function CreateDesignPage() {
               id="clientId"
               disabled={loadingClients || clientsError}
               {...register("clientId")}
-              className={cn(SELECT_CLS, errors.clientId && "border-destructive")}
+              className={cn(SELECT_CLS, errors.clientId && "border-destructive-text")}
             >
               <option value="">
                 {loadingClients ? "Loading…" : clientsError ? "Failed to load clients" : "Select a client"}
@@ -105,7 +105,7 @@ export function CreateDesignPage() {
               id="artistId"
               disabled={loadingArtists || artistsError}
               {...register("artistId")}
-              className={cn(SELECT_CLS, errors.artistId && "border-destructive")}
+              className={cn(SELECT_CLS, errors.artistId && "border-destructive-text")}
             >
               <option value="">
                 {loadingArtists ? "Loading…" : artistsError ? "Failed to load artists" : "Select an artist"}
@@ -127,7 +127,7 @@ export function CreateDesignPage() {
               id="title"
               placeholder="e.g. Japanese sleeve concept"
               {...register("title")}
-              className={cn(errors.title && "border-destructive")}
+              className={cn(errors.title && "border-destructive-text")}
             />
             {errors.title && (
               <p className="text-xs text-destructive-text">{errors.title.message}</p>

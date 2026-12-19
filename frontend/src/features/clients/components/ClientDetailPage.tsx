@@ -383,7 +383,7 @@ export function ClientDetailPage() {
                 id="dateOfBirth"
                 type="date"
                 {...register("dateOfBirth")}
-                className={cn(errors.dateOfBirth && "border-destructive")}
+                className={cn(errors.dateOfBirth && "border-destructive-text")}
               />
               {errors.dateOfBirth && (
                 <p className="text-xs text-destructive-text">{errors.dateOfBirth.message}</p>
@@ -396,7 +396,7 @@ export function ClientDetailPage() {
                 id="allergies"
                 placeholder="e.g. latex, nickel"
                 {...register("allergies")}
-                className={cn(errors.allergies && "border-destructive")}
+                className={cn(errors.allergies && "border-destructive-text")}
               />
               {errors.allergies && (
                 <p className="text-xs text-destructive-text">{errors.allergies.message}</p>
@@ -410,7 +410,7 @@ export function ClientDetailPage() {
                 rows={4}
                 placeholder="e.g. blood thinners, skin conditions"
                 {...register("medicalNotes")}
-                className={cn("resize-none", errors.medicalNotes && "border-destructive")}
+                className={cn("resize-none", errors.medicalNotes && "border-destructive-text")}
               />
               {errors.medicalNotes && (
                 <p className="text-xs text-destructive-text">{errors.medicalNotes.message}</p>

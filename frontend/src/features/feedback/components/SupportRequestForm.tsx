@@ -52,7 +52,7 @@ export function SupportRequestForm() {
           placeholder="Brief summary"
           disabled={isLoading}
           {...register("title")}
-          className={cn(errors.title && "border-destructive")}
+          className={cn(errors.title && "border-destructive-text")}
         />
         {errors.title && <p className="text-xs text-destructive-text">{errors.title.message}</p>}
       </div>
@@ -65,7 +65,7 @@ export function SupportRequestForm() {
           placeholder="Describe what you need help with…"
           disabled={isLoading}
           {...register("body")}
-          className={cn("resize-none", errors.body && "border-destructive")}
+          className={cn("resize-none", errors.body && "border-destructive-text")}
         />
         {errors.body && <p className="text-xs text-destructive-text">{errors.body.message}</p>}
       </div>

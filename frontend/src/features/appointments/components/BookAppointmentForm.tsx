@@ -959,7 +959,7 @@ export function BookAppointmentForm() {
                 <SelectTrigger
                   id="artistId"
                   aria-label="Select artist"
-                  className={cn(errors.artistId && "border-destructive")}
+                  className={cn(errors.artistId && "border-destructive-text")}
                 >
                   {field.value && selectedArtist ? (
                     <span className="flex items-center gap-2">
@@ -1019,7 +1019,7 @@ export function BookAppointmentForm() {
                 value={field.value}
                 onValueChange={field.onChange}
               >
-                <SelectTrigger id="clientId" className={cn(errors.clientId && "border-destructive")}>
+                <SelectTrigger id="clientId" className={cn(errors.clientId && "border-destructive-text")}>
                   <SelectValue placeholder={loadingClients ? "Loading…" : "Select a client"} />
                 </SelectTrigger>
                 <SelectContent>
@@ -1087,7 +1087,7 @@ export function BookAppointmentForm() {
             min={studioTz ? toStudioInputValue(new Date(), studioTz) : undefined}
             aria-describedby="scheduledAt-note"
             {...register("scheduledAt")}
-            className={cn(errors.scheduledAt && "border-destructive")}
+            className={cn(errors.scheduledAt && "border-destructive-text")}
           />
           <StudioDateTimeNote
             id="scheduledAt-note"
@@ -1128,7 +1128,7 @@ export function BookAppointmentForm() {
                 >
                   <SelectTrigger
                     id="durationMinutes"
-                    className={cn(errors.durationMinutes && "border-destructive")}
+                    className={cn(errors.durationMinutes && "border-destructive-text")}
                   >
                     <SelectValue placeholder="Select duration" />
                   </SelectTrigger>

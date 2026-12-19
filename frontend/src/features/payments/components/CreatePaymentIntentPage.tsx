@@ -435,7 +435,7 @@ function ConfirmPanel({
               setAmount(e.target.value ? parseFloat(e.target.value) : undefined);
               setAmountError(null);
             }}
-            className={cn(amountError && "border-destructive")}
+            className={cn(amountError && "border-destructive-text")}
           />
         ) : (
           <div className="h-10 rounded-md border bg-muted/30 animate-pulse" aria-hidden="true" />

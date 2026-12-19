@@ -103,7 +103,7 @@ export function CreatePromoCodePage() {
             <Input
               id="code"
               placeholder="e.g. SUMMER20"
-              className={cn("uppercase", errors.code && "border-destructive")}
+              className={cn("uppercase", errors.code && "border-destructive-text")}
               {...register("code")}
             />
             {errors.code && (
@@ -140,7 +140,7 @@ export function CreatePromoCodePage() {
                 currency={currency}
                 placeholder="e.g. 20"
                 {...register("amount", { valueAsNumber: true })}
-                className={cn(errors.amount && "border-destructive")}
+                className={cn(errors.amount && "border-destructive-text")}
               />
             ) : (
               <Input
@@ -150,7 +150,7 @@ export function CreatePromoCodePage() {
                 min="0.01"
                 placeholder={discountType === "fixed" ? "e.g. 20" : "e.g. 10"}
                 {...register("amount", { valueAsNumber: true })}
-                className={cn(errors.amount && "border-destructive")}
+                className={cn(errors.amount && "border-destructive-text")}
               />
             )}
             {errors.amount && (
@@ -168,7 +168,7 @@ export function CreatePromoCodePage() {
               id="expiresAt"
               type="date"
               {...register("expiresAt")}
-              className={cn(errors.expiresAt && "border-destructive")}
+              className={cn(errors.expiresAt && "border-destructive-text")}
             />
           </div>
 
@@ -183,7 +183,7 @@ export function CreatePromoCodePage() {
               {...register("maxRedemptions", {
                 setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
               })}
-              className={cn(errors.maxRedemptions && "border-destructive")}
+              className={cn(errors.maxRedemptions && "border-destructive-text")}
             />
             {errors.maxRedemptions && (
               <p className="text-xs text-destructive-text">{errors.maxRedemptions.message}</p>

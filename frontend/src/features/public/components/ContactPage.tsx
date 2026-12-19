@@ -70,7 +70,7 @@ export function ContactPage() {
             autoComplete="name"
             disabled={isLoading}
             {...register("name")}
-            className={cn(errors.name && "border-destructive")}
+            className={cn(errors.name && "border-destructive-text")}
           />
           {errors.name && <p className="text-xs text-destructive-text">{errors.name.message}</p>}
         </div>
@@ -83,7 +83,7 @@ export function ContactPage() {
             autoComplete="email"
             disabled={isLoading}
             {...register("email")}
-            className={cn(errors.email && "border-destructive")}
+            className={cn(errors.email && "border-destructive-text")}
           />
           {errors.email && <p className="text-xs text-destructive-text">{errors.email.message}</p>}
         </div>
@@ -95,7 +95,7 @@ export function ContactPage() {
             rows={5}
             disabled={isLoading}
             {...register("message")}
-            className={cn("resize-y", errors.message && "border-destructive")}
+            className={cn("resize-y", errors.message && "border-destructive-text")}
           />
           {errors.message && <p className="text-xs text-destructive-text">{errors.message.message}</p>}
         </div>

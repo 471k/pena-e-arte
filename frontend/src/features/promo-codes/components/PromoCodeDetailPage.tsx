@@ -268,7 +268,7 @@ export function PromoCodeDetailPage() {
               <Label htmlFor="edit-code">Code</Label>
               <Input
                 id="edit-code"
-                className={cn("uppercase", errors.code && "border-destructive")}
+                className={cn("uppercase", errors.code && "border-destructive-text")}
                 {...register("code")}
               />
               {errors.code && (
@@ -301,7 +301,7 @@ export function PromoCodeDetailPage() {
                   id="edit-amount"
                   currency={currency}
                   {...register("amount", { valueAsNumber: true })}
-                  className={cn(errors.amount && "border-destructive")}
+                  className={cn(errors.amount && "border-destructive-text")}
                 />
               ) : (
                 <Input
@@ -310,7 +310,7 @@ export function PromoCodeDetailPage() {
                   step="0.01"
                   min="0.01"
                   {...register("amount", { valueAsNumber: true })}
-                  className={cn(errors.amount && "border-destructive")}
+                  className={cn(errors.amount && "border-destructive-text")}
                 />
               )}
               {errors.amount && (
@@ -338,7 +338,7 @@ export function PromoCodeDetailPage() {
                 {...register("maxRedemptions", {
                   setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)),
                 })}
-                className={cn(errors.maxRedemptions && "border-destructive")}
+                className={cn(errors.maxRedemptions && "border-destructive-text")}
               />
               {errors.maxRedemptions && (
                 <p className="text-xs text-destructive-text">{errors.maxRedemptions.message}</p>

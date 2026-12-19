@@ -90,7 +90,7 @@ function DynamicIntakeField({
           value={value as string}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
-          className={cn(error && "border-destructive")}
+          className={cn(error && "border-destructive-text")}
         />
       )}
       {field.type === "Textarea" && (
@@ -100,7 +100,7 @@ function DynamicIntakeField({
           value={value as string}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
-          className={cn("resize-none", error && "border-destructive")}
+          className={cn("resize-none", error && "border-destructive-text")}
         />
       )}
       {field.type === "Date" && (
@@ -110,12 +110,12 @@ function DynamicIntakeField({
           value={value as string}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
-          className={cn(error && "border-destructive")}
+          className={cn(error && "border-destructive-text")}
         />
       )}
       {field.type === "Select" && (
         <Select value={(value as string) || undefined} onValueChange={onChange} disabled={disabled}>
-          <SelectTrigger id={id} className={cn(error && "border-destructive")}>
+          <SelectTrigger id={id} className={cn(error && "border-destructive-text")}>
             <SelectValue placeholder="Select…" />
           </SelectTrigger>
           <SelectContent>
@@ -337,7 +337,7 @@ export function SubmitIntakeFormPage() {
                 placeholder="List any allergies, skin conditions, medications, or other relevant health information…"
                 disabled={isLoading}
                 {...register("formData")}
-                className={cn("resize-none", formDataError && "border-destructive")}
+                className={cn("resize-none", formDataError && "border-destructive-text")}
               />
               {formDataError && (
                 <p className="text-xs text-destructive-text">{formDataError}</p>

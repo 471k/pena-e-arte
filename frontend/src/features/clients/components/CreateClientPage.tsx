@@ -101,7 +101,7 @@ export function CreateClientPage() {
               <Input
                 id="firstName"
                 {...register("firstName")}
-                className={cn(errors.firstName && "border-destructive")}
+                className={cn(errors.firstName && "border-destructive-text")}
               />
               {errors.firstName && (
                 <p className="text-xs text-destructive-text">{errors.firstName.message}</p>
@@ -113,7 +113,7 @@ export function CreateClientPage() {
               <Input
                 id="lastName"
                 {...register("lastName")}
-                className={cn(errors.lastName && "border-destructive")}
+                className={cn(errors.lastName && "border-destructive-text")}
               />
               {errors.lastName && (
                 <p className="text-xs text-destructive-text">{errors.lastName.message}</p>
@@ -127,7 +127,7 @@ export function CreateClientPage() {
               id="email"
               type="email"
               {...register("email")}
-              className={cn(errors.email && "border-destructive")}
+              className={cn(errors.email && "border-destructive-text")}
             />
             {errors.email && (
               <p className="text-xs text-destructive-text">{errors.email.message}</p>
@@ -145,7 +145,7 @@ export function CreateClientPage() {
                     <SelectTrigger
                       id="artistId"
                       aria-label="Select artist"
-                      className={cn(errors.artistId && "border-destructive")}
+                      className={cn(errors.artistId && "border-destructive-text")}
                     >
                       <SelectValue placeholder={loadingArtists ? "Loading artists…" : "Choose an artist"} />
                     </SelectTrigger>

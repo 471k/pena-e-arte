@@ -501,6 +501,14 @@ or test name. Check width and spacing too, not height alone.
 - **Where the list goes: `listPlacement`.** `"overlay"` (default) floats the list under the input; use it where the form's button sits beside the field (Discover). `"inline"` puts it in the flow after the search line, so it pushes what follows down; use it whenever the form's own button is under the field (Home), and give that button `onMouseDown={(e) => e.preventDefault()}` so a click doesn't blur the field, close the list and move the button before the click lands. Test any such form by **clicking** its button with the list open, at desktop and 390px (REDESIGN-INK-RELAND: the 18 Dec live check failed on exactly that).
 - **Empty search results** use `NoSearchResults` (paper, real-href links that also work with a plain click through `onSearch`); `PortfolioFeed` takes it as `emptyState` and a controlled `style`.
 
+## Border colours (DISCOVER-FIXES, 2026-12-19)
+
+The default border colour (`--color-border` on every element) is in `@layer base` in `index.css`, so any
+`border-<colour>` class wins over it. Never write it, or any rule that sets a property Tailwind has a utility for, outside
+a layer: an unlayered rule beats every utility, whatever its specificity, and until 19 December 2026 no border-colour
+class painted. An invalid field's border is `border-destructive-text`, not `border-destructive`: the second is a button
+fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdom can't see layers, axe doesn't check borders).
+
 ## Status shapes and the day timeline (REDESIGN-INK P3, 2026-12-18)
 
 - **Status is a shape, and a word.** D13's five shapes live in `features/appointments/components/statusShape.ts` (`STATUS_WORD`, `statusShapeClass`, `statusTextClass`, `statusNameClass`) and `AppointmentStatusBlock.tsx` (`StatusWord`, `StatusShapeKey`). Use them wherever an appointment is drawn as a block; never colour alone. Pending is always said "Requested".

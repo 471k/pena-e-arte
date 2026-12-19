@@ -242,7 +242,7 @@ export function TattooHistorySection({ clientId }: TattooHistorySectionProps) {
                   rows={3}
                   placeholder="Describe the tattoo…"
                   {...register("description")}
-                  className={cn("resize-none", errors.description && "border-destructive")}
+                  className={cn("resize-none", errors.description && "border-destructive-text")}
                 />
                 {errors.description && (
                   <p className="text-xs text-destructive-text">{errors.description.message}</p>
@@ -258,7 +258,7 @@ export function TattooHistorySection({ clientId }: TattooHistorySectionProps) {
                     <Select value={field.value} onValueChange={field.onChange}>
                       <SelectTrigger
                         id="tr-bodyLocation"
-                        className={cn(errors.bodyLocation && "border-destructive")}
+                        className={cn(errors.bodyLocation && "border-destructive-text")}
                       >
                         <SelectValue placeholder="Select zone…" />
                       </SelectTrigger>
@@ -294,7 +294,7 @@ export function TattooHistorySection({ clientId }: TattooHistorySectionProps) {
                       <Select value={field.value} onValueChange={field.onChange}>
                         <SelectTrigger
                           id="tr-artistId"
-                          className={cn(errors.artistId && "border-destructive")}
+                          className={cn(errors.artistId && "border-destructive-text")}
                         >
                           <SelectValue placeholder="Select…" />
                         </SelectTrigger>
@@ -319,7 +319,7 @@ export function TattooHistorySection({ clientId }: TattooHistorySectionProps) {
                     id="tr-completedAt"
                     type="date"
                     {...register("completedAt")}
-                    className={cn(errors.completedAt && "border-destructive")}
+                    className={cn(errors.completedAt && "border-destructive-text")}
                   />
                   {errors.completedAt && (
                     <p className="text-xs text-destructive-text">{errors.completedAt.message}</p>

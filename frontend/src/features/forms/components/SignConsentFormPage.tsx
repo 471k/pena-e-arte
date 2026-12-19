@@ -161,7 +161,7 @@ export function SignConsentFormPage() {
                 >
                   <SelectTrigger
                     id="appointmentId"
-                    className={cn(errors.appointmentId && "border-destructive")}
+                    className={cn(errors.appointmentId && "border-destructive-text")}
                   >
                     <SelectValue
                       placeholder={loadingAppts ? "Loading appointments…" : "Select an appointment"}
@@ -197,7 +197,7 @@ export function SignConsentFormPage() {
               placeholder="e.g. Jane Marie Smith"
               disabled={isLoading}
               {...register("signatureData")}
-              className={cn("resize-none", errors.signatureData && "border-destructive")}
+              className={cn("resize-none", errors.signatureData && "border-destructive-text")}
             />
             {errors.signatureData && (
               <p className="text-xs text-destructive-text">{errors.signatureData.message}</p>
