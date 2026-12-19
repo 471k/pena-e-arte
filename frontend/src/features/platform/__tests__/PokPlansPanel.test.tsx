@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
@@ -137,15 +137,22 @@ describe("PokPlansPanel", () => {
   });
 
   it("explains a run that stopped on the retry policy", async () => {
-    server.use(http.post("http://localhost/api/v1/platform/pok/plans/provision", () => HttpResponse.json({
-      ...RESULT, created: 0, alreadyThere: 0, stopped: true,
-      dunning: { ok: false, retryIntervalsDays: [2, 4], terminalState: "canceled", mismatch: "retry days are [2,4], expected [1,3,7]" },
-    })));
+    // The preview is kept behind the first paint: "Yes, create them" is disabled until it answers, and a click before
+    // that does nothing (the same race as "POK not answering" in SubscriptionConsequenceReviews.test.tsx).
+    server.use(
+      http.get(PREVIEW_URL, async () => { await delay(50); return HttpResponse.json(PREVIEW); }),
+      http.post("http://localhost/api/v1/platform/pok/plans/provision", () => HttpResponse.json({
+        ...RESULT, created: 0, alreadyThere: 0, stopped: true,
+        dunning: { ok: false, retryIntervalsDays: [2, 4], terminalState: "canceled", mismatch: "retry days are [2,4], expected [1,3,7]" },
+      })),
+    );
     const user = userEvent.setup();
     renderPanel();
 
     await user.click(await screen.findByRole("button", { name: /provision missing plans/i }));
-    await user.click(await screen.findByRole("button", { name: /yes, create them/i }));
+    const confirm = await screen.findByRole("button", { name: /yes, create them/i });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/retry days are \[2,4\]/);
   });

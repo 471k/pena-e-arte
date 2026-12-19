@@ -222,15 +222,24 @@ describe("CancelSubscriptionReview", () => {
   });
 
   it("POK not answering: says nothing was changed and keeps the review open (W1 S4a)", async () => {
-    quote = POK_MONTHLY;
-    server.use(http.patch(CANCEL_URL, () => HttpResponse.json({ status: 503, message: "POK unavailable" }, { status: 503 })));
+    // The button is on the page from the first paint and disabled until the quote answers, so finding it isn't enough:
+    // a click that lands before the quote does nothing, and the alert never comes. The sweep's loaded runners lost
+    // that race now and then (18-19 Dec 2026, on no fixed moment). The short delay keeps the quote behind the first paint,
+    // so a click that doesn't wait fails here every time.
+    server.use(
+      http.get(QUOTE_URL, async () => { await delay(50); return HttpResponse.json(POK_MONTHLY); }),
+      http.patch(CANCEL_URL, () => HttpResponse.json({ status: 503, message: "POK unavailable" }, { status: 503 })),
+    );
     const user = userEvent.setup();
     const { onDone, review } = renderCancel();
 
-    await user.click(await within(review()).findByRole("button", { name: /^cancel subscription$/i }));
+    const confirm = within(review()).getByRole("button", { name: /^cancel subscription$/i });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
 
     expect(await within(review()).findByRole("alert")).toHaveTextContent(/pok isn't answering\. nothing was changed\. try again in a few minutes/i);
     expect(onDone).not.toHaveBeenCalled();
+    expect(review()).toBeInTheDocument();
   });
 });
 
