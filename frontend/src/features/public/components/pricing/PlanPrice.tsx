@@ -3,7 +3,7 @@ import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { breakableAtCurrency } from "./priceText";
 import { monthlyEquivalent, offerLastDay, offerPriceFor, priceFor, type BillingPeriod } from "./pricingPlans";
 import {
-  MONTHLY_ONLY, PER_MONTH, PER_MONTH_BILLED_YEARLY, PRICE_NOW, PRICE_WAS, offerStandardPriceLine, yearlyTotal,
+  FREE_PRICE_NOTE, MONTHLY_ONLY, PER_MONTH, PER_MONTH_BILLED_YEARLY, PRICE_NOW, PRICE_WAS, offerStandardPriceLine, yearlyTotal,
 } from "../../pricingCopy";
 
 interface PlanPriceProps {
@@ -24,6 +24,24 @@ interface PlanPriceProps {
 // under the price says until when the offer runs and what the standard price is after that. Both go with the offer.
 function StandardPriceLine({ text }: { text: string }) {
   return <p className="mt-1 text-xs text-muted-foreground" data-testid="offer-standard-price">{text}</p>;
+}
+
+interface FreePlanPriceProps {
+  plan: PublicPlanResponse;
+}
+
+// The Free plan's price, the same on Monthly and Annual: it has no yearly price, and PlanPrice would say "Billed
+// monthly only" for that, which is wrong for a plan that is never billed.
+export function FreePlanPrice({ plan }: FreePlanPriceProps) {
+  return (
+    <div className="mt-3">
+      <p className="text-3xl font-semibold tracking-tight max-[359px]:text-2xl">
+        {breakableAtCurrency(formatCurrency(0, plan.currency))}
+        <span className="text-sm font-normal text-muted-foreground"> {PER_MONTH}</span>
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">{FREE_PRICE_NOTE}</p>
+    </div>
+  );
 }
 
 export function PlanPrice({ plan, period, now }: PlanPriceProps) {

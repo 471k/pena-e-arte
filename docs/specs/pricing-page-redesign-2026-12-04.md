@@ -39,6 +39,7 @@ Phi's reference is a pricing page with this structure. **Copy the structure and 
 
 **Assumptions taken because Phi didn't answer (the PR description repeats them, and Phi can change them):**
 - **A1:** trial card on top, three paid cards, Free as a single line.
+  *Status 2026-12-19: "Free as a single line" is superseded by FC1 (architecture.md, Decisions Log): Free is the first plan card.*
 - **A2:** "Best for most studios" on Studio; the headline block is artists + SMS + appointments.
 
 ## 2. Decisions to flag (money: these are **not** built here)

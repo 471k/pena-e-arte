@@ -3,10 +3,11 @@ import { Link } from "react-router-dom";
 import type { PublicPlanResponse } from "../../publicApi";
 import { buttonVariants } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
-import { PlanPrice } from "./PlanPrice";
+import { FreePlanPrice, PlanPrice } from "./PlanPrice";
 import { IncludedList } from "./IncludedList";
-import { offerPriceFor, yearlySavingPercent, type BillingPeriod } from "./pricingPlans";
+import { isFreePlan, offerPriceFor, yearlySavingPercent, type BillingPeriod } from "./pricingPlans";
 import {
+  FREE_MESSAGES_LINE,
   PLAN_TAGLINES,
   RECOMMENDED_CHIP,
   RECOMMENDED_PLAN_NAME,
@@ -25,21 +26,25 @@ interface PlanCardProps {
   now: number;
 }
 
-// One paid plan. Its button goes to /register: a studio registers first, then picks and pays for a plan from
-// Billing inside the app (registration reads no plan parameter, LP2 phase 0).
+// One plan, Free or paid (FC1). Its button goes to /register: a studio registers first, then picks and pays for a plan from
+// Billing inside the app (registration reads no plan parameter, LP2 phase 0). Free has no offer and no yearly price, so
+// it never carries a badge, a struck price or the recommended chip.
 export function PlanCard({ plan, period, now }: PlanCardProps) {
   const headingId = useId();
   const includedId = useId();
-  const recommended = plan.name === RECOMMENDED_PLAN_NAME;
+  const free: boolean = isFreePlan(plan);
+  const recommended = !free && plan.name === RECOMMENDED_PLAN_NAME;
   // P25: matched by the live name; own keys only, so a plan called e.g. "constructor" gets no tagline.
   const tagline = Object.hasOwn(PLAN_TAGLINES, plan.name) ? PLAN_TAGLINES[plan.name] : null;
   // The offer badge wins over the yearly-saving badge: one badge per button.
-  const offerShown = plan.offer && offerPriceFor(plan, period, now) !== null ? plan.offer.percentOff : null;
-  const saving = period === "Yearly" ? yearlySavingPercent(plan) : null;
+  const offerShown = !free && plan.offer && offerPriceFor(plan, period, now) !== null ? plan.offer.percentOff : null;
+  const saving = !free && period === "Yearly" ? yearlySavingPercent(plan) : null;
   const badge = offerShown !== null ? offerBadge(offerShown) : saving !== null ? planSavingBadge(saving) : null;
   // W3 adds maxSmsPerMonth; until the API sends it the line falls back to the notifications allowance.
   const hasSms = plan.maxSmsPerMonth !== undefined;
   const messages = hasSms ? (plan.maxSmsPerMonth ?? null) : plan.maxNotificationsPerMonth;
+  // "0 SMS reminders a month" would read as no reminders at all; Free's go by email.
+  const messagesText: string = free && plan.maxSmsPerMonth === 0 ? FREE_MESSAGES_LINE : messagesLine(messages, hasSms);
 
   return (
     <section
@@ -59,11 +64,11 @@ export function PlanCard({ plan, period, now }: PlanCardProps) {
       </div>
       {tagline && <p className="mt-1 text-sm text-muted-foreground">{tagline}</p>}
 
-      <PlanPrice plan={plan} period={period} now={now} />
+      {free ? <FreePlanPrice plan={plan} /> : <PlanPrice plan={plan} period={period} now={now} />}
 
       <ul className="mt-4 space-y-1 text-sm" aria-label={`${plan.name} allowances`}>
         <li className="font-medium">{artistsLine(plan.maxArtists)}</li>
-        <li>{messagesLine(messages, hasSms)}</li>
+        <li>{messagesText}</li>
         <li>{appointmentsLine(plan.maxAppointmentsPerMonth)}</li>
       </ul>
 
