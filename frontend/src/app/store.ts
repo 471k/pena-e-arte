@@ -21,7 +21,7 @@ import { promoCodesApi } from "@/features/promo-codes/promoCodesApi";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { remindersApi } from "@/features/reminders/remindersApi";
 import { paymentsApi } from "@/features/payments/paymentsApi";
-import { publicApi }          from "@/features/public";
+import { publicApi }          from "@/features/public/publicApi";
 import { savedImagesApi }     from "@/features/public/savedImagesApi";
 import { contactApi }         from "@/features/public/contactApi";
 import { platformApi } from "@/features/platform/platformApi";

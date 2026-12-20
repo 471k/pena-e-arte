@@ -1,58 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import { Navigate, Outlet, ScrollRestoration, createBrowserRouter, useLocation, useNavigate } from "react-router-dom";
-import type { Location } from "react-router-dom";
-import { LoginPage, ForgotPasswordPage, ResetPasswordPage, ChangePasswordPage, SignedInDevicesPage, RequestChangeEmailPage, ConfirmChangeEmailPage, VerifyEmailPage, ClientRegisterPage, MyStudiosPage } from "@/features/auth";
-import { RegisterStudioPage, StudioProfilePage } from "@/features/studios";
-import { BillingPage, PokReturnPage, SubscribePage } from "@/features/billing";
-import { DashboardPage } from "@/features/dashboard";
-import { StudioMapPage } from "@/features/map";
-import { SchedulePage, BookPage, AppointmentDetailPage, ClientAppointmentDetailPage, MyBookingsPage, BookingDraftResumePage } from "@/features/appointments";
-import { TodayPage } from "@/features/today";
-import { ArtistListPage, ArtistDetailPage, CreateArtistPage, AvailabilityPage } from "@/features/artists";
-import { ClientListPage, CreateClientPage, ClientDetailPage, MyProfilePage, TattooRecordDetailPage } from "@/features/clients";
-import { DesignListPage, CreateDesignPage, UploadRevisionPage, DesignDetailPage } from "@/features/designs";
-import {
-  SubmitIntakeFormPage,
-  IntakeFormListPage,
-  IntakeFormBuilderPage,
-  IntakeFormDetailPage,
-  SignConsentFormPage,
-  ConsentFormListPage,
-  ConsentFormDetailPage,
-} from "@/features/forms";
-import { DepositRuleListPage, DepositRuleDetailPage, CreateDepositRulePage } from "@/features/deposit-rules";
-import { ServiceListPage, ServiceDetailPage, CreateServicePage } from "@/features/services";
-import { SavedPaymentMethodsPage } from "@/features/saved-payment-methods";
-import { PromoCodeListPage, PromoCodeDetailPage, CreatePromoCodePage } from "@/features/promo-codes";
-import { ReportsPage, MyEarningsPage } from "@/features/reports";
-import { NotificationLogListPage } from "@/features/notifications";
-import { PaymentListPage, PaymentDetailPage, CreatePaymentIntentPage, DepositCheckoutPage, PaymentResultPage } from "@/features/payments";
-import {
-  AdminDashboardPage,
-  AdminStudioListPage,
-  AdminStudioDetailPage,
-  PlanManagementPage,
-  PlanEditPage,
-  SubscriptionOversightPage,
-  LaunchOfferStepUpsPage,
-  InvoicesToIssuePage,
-  PlatformReferralPage,
-  IndustryReportsPage,
-  HelpInsightsPage,
-  AuditLogPage,
-  LiveTrafficPage,
-  PlatformHealthPage,
-} from "@/features/platform";
-import { FeedbackInboxPage } from "@/features/feedback";
-import { PublicThemeScope, StudioPortfolioPage, ArtistPortfolioPage, SharedDesignPage, EmbedPage, DiscoverPage, HomePage, PrivacyPolicyPage, TermsOfServicePage, ClientTermsPage, RefundPolicyPage, ContactPage, UnsubscribePage, EmailPreferencesPage, InstagramDataDeletionPage, NotFoundPage, FeaturesPage, PricingPage, UseCaseBookingPage, UseCaseDepositsPage, UseCaseConsentFormsPage, FaqPage } from "@/features/public";
-import { ConductReportsPage, ConductReportInboxPage } from "@/features/conduct-reports";
-import { MessagesInboxPage } from "@/features/messaging";
-import { WaitlistQueuePage, MyWaitlistPage, WaitlistClaimPage } from "@/features/waitlist";
-import { BoothRentManagementPage } from "@/features/booth-rent";
-import { GiftCardListPage, PurchaseGiftCardPage } from "@/features/gift-cards";
-import { PackageListPage, PurchasePackagePage } from "@/features/session-packages";
-import { CampaignsPage } from "@/features/campaigns";
-import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
+import type { Location, RouteObject } from "react-router-dom";
+import { HomePage } from "@/features/public/components/HomePage";
+import { NotFoundPage } from "@/features/public/components/NotFoundPage";
+import { PublicThemeScope } from "@/features/public/components/PublicThemeScope";
 import { SupportViewWriteGuard } from "@/shared/components/SupportViewWriteGuard";
 import { SUPPORT_VIEW_HOME } from "@/shared/hooks/useSupportView";
 import { ImpersonationBanner } from "@/shared/components/ImpersonationBanner";
@@ -64,7 +15,29 @@ import { Role } from "@/shared/types/roles";
 import { logout } from "@/features/auth/authSlice";
 import { clearSessionExpired, clearImpersonationSessionExpired } from "@/features/ui/uiSlice";
 import { useAppDispatch, useAppSelector } from "./hooks";
+import { prefetchPage } from "./chunkReload";
+import { lazyPage } from "./lazyPage";
+import { NavigationProgress } from "./NavigationProgress";
+import { PageFallback } from "./PageFallback";
+import { RouteError } from "./RouteError";
 import { toast } from "sonner";
+
+// PAGES-ON-DEMAND (20 Dec 2026): the first script carries the shell (the layouts, the guards), the home page and
+// "Page not found"; every other page is fetched when it is opened. A page imported here the usual way, or any feature
+// index, brings its code back into the first script.
+
+const loadDiscover = () => import("@/features/public/components/DiscoverPage");
+/** Each role's first page, fetched as soon as the person has signed in. */
+const ROLE_HOME_PAGES: Record<Role, () => Promise<unknown>> = {
+  [Role.Client]: () => import("@/features/appointments/components/MyBookingsPage"),
+  [Role.Artist]: () => import("@/features/today/components/TodayPage"),
+  [Role.Owner]:  () => import("@/features/dashboard/components/DashboardPage"),
+  [Role.Admin]:  () => import("@/features/platform/components/AdminDashboardPage"),
+};
+
+const inPublicTheme = (page: ReactElement): ReactElement => <PublicThemeScope>{page}</PublicThemeScope>;
+const inInk = (page: ReactElement): ReactElement => <PublicThemeScope theme="public-ink">{page}</PublicThemeScope>;
+const inWriteGuard = (page: ReactElement): ReactElement => <SupportViewWriteGuard>{page}</SupportViewWriteGuard>;
 
 // The login page, told where to come back to (LoginPage honours ?redirect= after sign-in), so a
 // link from an email or a bookmark still opens its page once the person has signed in.
@@ -77,13 +50,23 @@ export function loginPathFor(location: Pick<Location, "pathname" | "search">, re
   return query ? `/login?${query}` : "/login";
 }
 
+/** A redirect whose page may still have to be fetched, from a place with no page of its own to show meanwhile. */
+function Redirect({ to }: { to: string }) {
+  return (
+    <>
+      <Navigate to={to} replace />
+      <PageFallback />
+    </>
+  );
+}
+
 export function RoleGuard({ allowedRoles }: { allowedRoles: Role[] }) {
   const role = useAppSelector((s) => s.auth.role);
   const impersonating = useAppSelector((s) => s.auth.impersonation !== null);
   const location = useLocation();
 
-  if (!role) return <Navigate to={loginPathFor(location)} replace />;
-  if (!allowedRoles.includes(role)) return <Navigate to={getRoleRedirectPath(role, impersonating)} replace />;
+  if (!role) return <Redirect to={loginPathFor(location)} />;
+  if (!allowedRoles.includes(role)) return <Redirect to={getRoleRedirectPath(role, impersonating)} />;
 
   return <Outlet />;
 }
@@ -107,14 +90,30 @@ export function getRoleRedirectPath(role: Role, impersonating = false): string {
   }
 }
 
+/** The home page, which fetches Discover, where its main button leads, once the browser has nothing better to do. */
+function SignedOutHome() {
+  // Acceptable useEffect: a browser side effect, with no data in it.
+  useEffect(() => {
+    const run = (): void => prefetchPage(loadDiscover);
+    // Safari has no requestIdleCallback.
+    if (typeof window.requestIdleCallback !== "function") {
+      const timer = setTimeout(run, 2_000);
+      return () => clearTimeout(timer);
+    }
+    const idle: number = window.requestIdleCallback(run);
+    return () => window.cancelIdleCallback(idle);
+  }, []);
+  return <HomePage />;
+}
+
 function IndexRedirect() {
   const role = useAppSelector((s) => s.auth.role);
   const impersonating = useAppSelector((s) => s.auth.impersonation !== null);
   // Unauthenticated root visit now lands on the public Home surface (PENA-102)
   // instead of being bounced straight into /discover. Authenticated users still
   // go to their role home.
-  if (!role) return <HomePage />;
-  return <Navigate to={getRoleRedirectPath(role, impersonating)} replace />;
+  if (!role) return <SignedOutHome />;
+  return <Redirect to={getRoleRedirectPath(role, impersonating)} />;
 }
 
 // Any URL no route matches gets a real "Page not found" instead of a silent redirect, so a broken
@@ -172,47 +171,47 @@ function AppLayout() {
   }
 }
 
-export const routes = [
+export const routes: RouteObject[] = [
   // Sign-in, client sign-up and the payment return page are public pages outside every themed layout. They
   // carry the brand accents through the same scope as the other public pages (FU8), so their buttons and links
   // are the brand violet through tokens, not raw violet classes (7 Dec 2026).
-  { path: "/login",           element: <PublicThemeScope><LoginPage /></PublicThemeScope> },
-  { path: "/forgot-password", element: <ForgotPasswordPage /> },
-  { path: "/reset-password",  element: <ResetPasswordPage /> },
-  { path: "/verify-email",    element: <VerifyEmailPage /> },
-  { path: "/confirm-change-email", element: <ConfirmChangeEmailPage /> },
-  { path: "/register",         element: <RegisterStudioPage /> },
-  { path: "/client-register", element: <PublicThemeScope><ClientRegisterPage /></PublicThemeScope> },
-  { path: "/map",             element: <StudioMapPage /> },
+  { path: "/login",           ...lazyPage(() => import("@/features/auth/components/LoginPage"), "LoginPage", inPublicTheme) },
+  { path: "/forgot-password", ...lazyPage(() => import("@/features/auth/components/ForgotPasswordPage"), "ForgotPasswordPage") },
+  { path: "/reset-password",  ...lazyPage(() => import("@/features/auth/components/ResetPasswordPage"), "ResetPasswordPage") },
+  { path: "/verify-email",    ...lazyPage(() => import("@/features/auth/components/VerifyEmailPage"), "VerifyEmailPage") },
+  { path: "/confirm-change-email", ...lazyPage(() => import("@/features/auth/components/ConfirmChangeEmailPage"), "ConfirmChangeEmailPage") },
+  { path: "/register",         ...lazyPage(() => import("@/features/studios/components/RegisterStudioPage"), "RegisterStudioPage") },
+  { path: "/client-register", ...lazyPage(() => import("@/features/auth/components/ClientRegisterPage"), "ClientRegisterPage", inPublicTheme) },
+  { path: "/map",             ...lazyPage(() => import("@/features/map/components/StudioMapPage"), "StudioMapPage") },
   // FU8: brand accents (data-theme="public") for the public pages outside PublicContentLayout.
-  { path: "/discover",        element: <PublicThemeScope theme="public-ink"><DiscoverPage /></PublicThemeScope> },
-  { path: "/s/:slug",                 element: <PublicThemeScope><StudioPortfolioPage /></PublicThemeScope> },
-  { path: "/artist/:slug",            element: <PublicThemeScope><ArtistPortfolioPage /></PublicThemeScope> },
-  { path: "/share/:token",            element: <SharedDesignPage /> },
-  { path: "/embed/:studioSlug",       element: <EmbedPage /> },
-  { path: "/s/:slug/gift-cards/buy",  element: <PurchaseGiftCardPage /> },
+  { path: "/discover",        ...lazyPage(loadDiscover, "DiscoverPage", inInk) },
+  { path: "/s/:slug",                 ...lazyPage(() => import("@/features/public/components/StudioPortfolioPage"), "StudioPortfolioPage", inPublicTheme) },
+  { path: "/artist/:slug",            ...lazyPage(() => import("@/features/public/components/ArtistPortfolioPage"), "ArtistPortfolioPage", inPublicTheme) },
+  { path: "/share/:token",            ...lazyPage(() => import("@/features/public/components/SharedDesignPage"), "SharedDesignPage") },
+  { path: "/embed/:studioSlug",       ...lazyPage(() => import("@/features/public/components/EmbedPage"), "EmbedPage") },
+  { path: "/s/:slug/gift-cards/buy",  ...lazyPage(() => import("@/features/gift-cards/components/PurchaseGiftCardPage"), "PurchaseGiftCardPage") },
 
   // ── Public policy / legal surfaces (PENA-101, PENA-102) ─────────────────────
   // Top-level, outside the authenticated AppRoot tree. Before these existed,
   // CatchAllRedirect silently bounced /privacy and /terms to /discover.
-  { path: "/privacy",         element: <PrivacyPolicyPage /> },
-  { path: "/terms",           element: <TermsOfServicePage /> },
-  { path: "/client-terms",    element: <ClientTermsPage /> },
-  { path: "/refund-policy",   element: <RefundPolicyPage /> },
-  { path: "/contact",         element: <ContactPage /> },
-  { path: "/features",        element: <FeaturesPage /> },
-  { path: "/pricing",         element: <PricingPage /> },
-  { path: "/use/booking",     element: <UseCaseBookingPage /> },
-  { path: "/use/deposits",    element: <UseCaseDepositsPage /> },
-  { path: "/use/consent-forms", element: <UseCaseConsentFormsPage /> },
-  { path: "/faq",             element: <FaqPage /> },
-  { path: "/unsubscribe",     element: <UnsubscribePage /> },
+  { path: "/privacy",         ...lazyPage(() => import("@/features/public/components/PrivacyPolicyPage"), "PrivacyPolicyPage") },
+  { path: "/terms",           ...lazyPage(() => import("@/features/public/components/TermsOfServicePage"), "TermsOfServicePage") },
+  { path: "/client-terms",    ...lazyPage(() => import("@/features/public/components/ClientTermsPage"), "ClientTermsPage") },
+  { path: "/refund-policy",   ...lazyPage(() => import("@/features/public/components/RefundPolicyPage"), "RefundPolicyPage") },
+  { path: "/contact",         ...lazyPage(() => import("@/features/public/components/ContactPage"), "ContactPage") },
+  { path: "/features",        ...lazyPage(() => import("@/features/public/components/FeaturesPage"), "FeaturesPage") },
+  { path: "/pricing",         ...lazyPage(() => import("@/features/public/components/PricingPage"), "PricingPage") },
+  { path: "/use/booking",     ...lazyPage(() => import("@/features/public/components/UseCaseBookingPage"), "UseCaseBookingPage") },
+  { path: "/use/deposits",    ...lazyPage(() => import("@/features/public/components/UseCaseDepositsPage"), "UseCaseDepositsPage") },
+  { path: "/use/consent-forms", ...lazyPage(() => import("@/features/public/components/UseCaseConsentFormsPage"), "UseCaseConsentFormsPage") },
+  { path: "/faq",             ...lazyPage(() => import("@/features/public/components/FaqPage"), "FaqPage") },
+  { path: "/unsubscribe",     ...lazyPage(() => import("@/features/public/components/UnsubscribePage"), "UnsubscribePage") },
   // OPT2: the signed email-preferences link in reminder and campaign emails. No sign-in: the token is the key.
-  { path: "/email-preferences", element: <PublicThemeScope><EmailPreferencesPage /></PublicThemeScope> },
+  { path: "/email-preferences", ...lazyPage(() => import("@/features/public/components/EmailPreferencesPage"), "EmailPreferencesPage", inPublicTheme) },
   // Status page Meta links to after its Instagram Data Deletion callback (App Review requirement).
-  { path: "/data-deletion/instagram", element: <InstagramDataDeletionPage /> },
+  { path: "/data-deletion/instagram", ...lazyPage(() => import("@/features/public/components/InstagramDataDeletionPage"), "InstagramDataDeletionPage") },
   // Where POK's hosted payment page returns the payer (G-12) — public: the payer may not be signed in.
-  { path: "/payment-result", element: <PublicThemeScope><PaymentResultPage /></PublicThemeScope> },
+  { path: "/payment-result", ...lazyPage(() => import("@/features/payments/components/PaymentResultPage"), "PaymentResultPage", inPublicTheme) },
 
   {
     path: "/",
@@ -227,13 +226,13 @@ export const routes = [
       {
         element: <AppLayout />,
         children: [
-          { path: "book", element: <ErrorBoundary><SupportViewWriteGuard><BookPage /></SupportViewWriteGuard></ErrorBoundary> },
+          { path: "book", ...lazyPage(() => import("@/features/appointments/components/BookPage"), "BookPage", inWriteGuard) },
           // C09: the waitlist email's link. Public like /book (a guest has no account); the claim token
           // is in the URL fragment, never the path, so no server ever logs it.
-          { path: "waitlist/claim", element: <ErrorBoundary><WaitlistClaimPage /></ErrorBoundary> },
+          { path: "waitlist/claim", ...lazyPage(() => import("@/features/waitlist/components/WaitlistClaimPage"), "WaitlistClaimPage") },
           // C05: the "booking attempt" email's link. Public so a signed-out visitor sees why to sign in; the
           // resume token is in the URL fragment (never sent to a server) and the claim itself needs a client sign-in.
-          { path: "booking-drafts/resume", element: <ErrorBoundary><BookingDraftResumePage /></ErrorBoundary> },
+          { path: "booking-drafts/resume", ...lazyPage(() => import("@/features/appointments/components/BookingDraftResumePage"), "BookingDraftResumePage") },
         ],
       },
       {
@@ -246,7 +245,7 @@ export const routes = [
               {
                 path: "my-studios",
                 element: <RoleGuard allowedRoles={[Role.Client]} />,
-                children: [{ index: true, element: <ErrorBoundary><MyStudiosPage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/auth/components/MyStudiosPage"), "MyStudiosPage") }],
               },
               // The client's own appointment page (DEC02) — deep-linkable; a signed-out visitor comes
               // back here after sign-in. Staff keep /appointments/:id, which is unchanged.
@@ -255,8 +254,8 @@ export const routes = [
                 element: <RoleGuard allowedRoles={[Role.Client]} />,
                 children: [
                   // The client's home (C01): their bookings, with booking one action away.
-                  { index: true, element: <ErrorBoundary><MyBookingsPage /></ErrorBoundary> },
-                  { path: ":id", element: <ErrorBoundary><ClientAppointmentDetailPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/appointments/components/MyBookingsPage"), "MyBookingsPage") },
+                  { path: ":id", ...lazyPage(() => import("@/features/appointments/components/ClientAppointmentDetailPage"), "ClientAppointmentDetailPage") },
                 ],
               },
 
@@ -266,15 +265,15 @@ export const routes = [
               {
                 path: "today",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><TodayPage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/today/components/TodayPage"), "TodayPage") }],
               },
               {
                 path: "schedule",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><SchedulePage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/appointments/components/SchedulePage"), "SchedulePage") },
                   // E04c (A06): the viewer's own working hours and time off, next to the schedule.
-                  { path: "availability", element: <ErrorBoundary><AvailabilityPage /></ErrorBoundary> },
+                  { path: "availability", ...lazyPage(() => import("@/features/artists/components/AvailabilityPage"), "AvailabilityPage") },
                 ],
               },
 
@@ -282,7 +281,7 @@ export const routes = [
               {
                 path: "dashboard",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><DashboardPage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/dashboard/components/DashboardPage"), "DashboardPage") }],
               },
 
               // ── Admin platform ─────────────────────────────────────────────
@@ -290,28 +289,28 @@ export const routes = [
                 path: "platform",
                 element: <RoleGuard allowedRoles={[Role.Admin]} />,
                 children: [
-                  { index: true,               element: <ErrorBoundary><AdminDashboardPage /></ErrorBoundary> },
-                  { path: "traffic",           element: <ErrorBoundary><LiveTrafficPage /></ErrorBoundary> },
-                  { path: "health",            element: <ErrorBoundary><PlatformHealthPage /></ErrorBoundary> },
-                  { path: "studios",           element: <ErrorBoundary><AdminStudioListPage /></ErrorBoundary> },
-                  { path: "studios/:studioId", element: <ErrorBoundary><AdminStudioDetailPage /></ErrorBoundary> },
+                  { index: true,               ...lazyPage(() => import("@/features/platform/components/AdminDashboardPage"), "AdminDashboardPage") },
+                  { path: "traffic",           ...lazyPage(() => import("@/features/platform/components/LiveTrafficPage"), "LiveTrafficPage") },
+                  { path: "health",            ...lazyPage(() => import("@/features/platform/components/PlatformHealthPage"), "PlatformHealthPage") },
+                  { path: "studios",           ...lazyPage(() => import("@/features/platform/components/AdminStudioListPage"), "AdminStudioListPage") },
+                  { path: "studios/:studioId", ...lazyPage(() => import("@/features/platform/components/AdminStudioDetailPage"), "AdminStudioDetailPage") },
                   {
                     path: "plans",
                     children: [
-                      { index: true,        element: <ErrorBoundary><PlanManagementPage /></ErrorBoundary> },
-                      { path: "new",        element: <ErrorBoundary><PlanEditPage /></ErrorBoundary> },
-                      { path: ":planId/edit", element: <ErrorBoundary><PlanEditPage /></ErrorBoundary> },
+                      { index: true,        ...lazyPage(() => import("@/features/platform/components/PlanManagementPage"), "PlanManagementPage") },
+                      { path: "new",        ...lazyPage(() => import("@/features/platform/components/PlanEditPage"), "PlanEditPage") },
+                      { path: ":planId/edit", ...lazyPage(() => import("@/features/platform/components/PlanEditPage"), "PlanEditPage") },
                     ],
                   },
-                  { path: "subscriptions",     element: <ErrorBoundary><SubscriptionOversightPage /></ErrorBoundary> },
-                  { path: "launch-offer-step-ups", element: <ErrorBoundary><LaunchOfferStepUpsPage /></ErrorBoundary> },
-                  { path: "invoices",          element: <ErrorBoundary><InvoicesToIssuePage /></ErrorBoundary> },
-                  { path: "referrals",         element: <ErrorBoundary><PlatformReferralPage /></ErrorBoundary> },
-                  { path: "reports",           element: <ErrorBoundary><IndustryReportsPage /></ErrorBoundary> },
-                  { path: "feedback",          element: <ErrorBoundary><FeedbackInboxPage /></ErrorBoundary> },
-                  { path: "help-insights",     element: <ErrorBoundary><HelpInsightsPage /></ErrorBoundary> },
-                  { path: "audit-log",         element: <ErrorBoundary><AuditLogPage /></ErrorBoundary> },
-                  { path: "conduct-reports",   element: <ErrorBoundary><ConductReportInboxPage /></ErrorBoundary> },
+                  { path: "subscriptions",     ...lazyPage(() => import("@/features/platform/components/SubscriptionOversightPage"), "SubscriptionOversightPage") },
+                  { path: "launch-offer-step-ups", ...lazyPage(() => import("@/features/platform/components/LaunchOfferStepUpsPage"), "LaunchOfferStepUpsPage") },
+                  { path: "invoices",          ...lazyPage(() => import("@/features/platform/components/InvoicesToIssuePage"), "InvoicesToIssuePage") },
+                  { path: "referrals",         ...lazyPage(() => import("@/features/platform/components/PlatformReferralPage"), "PlatformReferralPage") },
+                  { path: "reports",           ...lazyPage(() => import("@/features/platform/components/IndustryReportsPage"), "IndustryReportsPage") },
+                  { path: "feedback",          ...lazyPage(() => import("@/features/feedback/components/FeedbackInboxPage"), "FeedbackInboxPage") },
+                  { path: "help-insights",     ...lazyPage(() => import("@/features/platform/components/HelpInsightsPage"), "HelpInsightsPage") },
+                  { path: "audit-log",         ...lazyPage(() => import("@/features/platform/components/AuditLogPage"), "AuditLogPage") },
+                  { path: "conduct-reports",   ...lazyPage(() => import("@/features/conduct-reports/components/ConductReportInboxPage"), "ConductReportInboxPage") },
                 ],
               },
 
@@ -320,7 +319,7 @@ export const routes = [
                 path: "appointments",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
-                  { path: ":id", element: <ErrorBoundary><AppointmentDetailPage /></ErrorBoundary> },
+                  { path: ":id", ...lazyPage(() => import("@/features/appointments/components/AppointmentDetailPage"), "AppointmentDetailPage") },
                 ],
               },
 
@@ -329,13 +328,13 @@ export const routes = [
                 path: "artists",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><ArtistListPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/artists/components/ArtistListPage"), "ArtistListPage") },
                   {
                     path: "new",
                     element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
-                    children: [{ index: true, element: <ErrorBoundary><SupportViewWriteGuard><CreateArtistPage /></SupportViewWriteGuard></ErrorBoundary> }],
+                    children: [{ index: true, ...lazyPage(() => import("@/features/artists/components/CreateArtistPage"), "CreateArtistPage", inWriteGuard) }],
                   },
-                  { path: ":id", element: <ErrorBoundary><ArtistDetailPage /></ErrorBoundary> },
+                  { path: ":id", ...lazyPage(() => import("@/features/artists/components/ArtistDetailPage"), "ArtistDetailPage") },
                 ],
               },
 
@@ -343,14 +342,14 @@ export const routes = [
               {
                 path: "clients/me",
                 element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><MyProfilePage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/clients/components/MyProfilePage"), "MyProfilePage") }],
               },
 
               // ── Client: saved payment methods ───────────────────────────────
               {
                 path: "clients/me/payment-methods",
                 element: <RoleGuard allowedRoles={[Role.Client]} />,
-                children: [{ index: true, element: <ErrorBoundary><SavedPaymentMethodsPage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/saved-payment-methods/components/SavedPaymentMethodsPage"), "SavedPaymentMethodsPage") }],
               },
 
               // ── Shared: clients ─────────────────────────────────────────────
@@ -358,10 +357,10 @@ export const routes = [
                 path: "clients",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true,                   element: <ErrorBoundary><ClientListPage /></ErrorBoundary> },
-                  { path: "new",                   element: <ErrorBoundary><SupportViewWriteGuard><CreateClientPage /></SupportViewWriteGuard></ErrorBoundary> },
-                  { path: ":id",                   element: <ErrorBoundary><ClientDetailPage /></ErrorBoundary> },
-                  { path: ":id/tattoos/:tattooId", element: <ErrorBoundary><TattooRecordDetailPage /></ErrorBoundary> },
+                  { index: true,                   ...lazyPage(() => import("@/features/clients/components/ClientListPage"), "ClientListPage") },
+                  { path: "new",                   ...lazyPage(() => import("@/features/clients/components/CreateClientPage"), "CreateClientPage", inWriteGuard) },
+                  { path: ":id",                   ...lazyPage(() => import("@/features/clients/components/ClientDetailPage"), "ClientDetailPage") },
+                  { path: ":id/tattoos/:tattooId", ...lazyPage(() => import("@/features/clients/components/TattooRecordDetailPage"), "TattooRecordDetailPage") },
                 ],
               },
 
@@ -370,15 +369,15 @@ export const routes = [
                 path: "designs",
                 element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><DesignListPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/designs/components/DesignListPage"), "DesignListPage") },
                   {
                     element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                     children: [
-                      { path: "new",        element: <ErrorBoundary><SupportViewWriteGuard><CreateDesignPage /></SupportViewWriteGuard></ErrorBoundary> },
-                      { path: ":id/upload", element: <ErrorBoundary><SupportViewWriteGuard><UploadRevisionPage /></SupportViewWriteGuard></ErrorBoundary> },
+                      { path: "new",        ...lazyPage(() => import("@/features/designs/components/CreateDesignPage"), "CreateDesignPage", inWriteGuard) },
+                      { path: ":id/upload", ...lazyPage(() => import("@/features/designs/components/UploadRevisionPage"), "UploadRevisionPage", inWriteGuard) },
                     ],
                   },
-                  { path: ":id", element: <ErrorBoundary><DesignDetailPage /></ErrorBoundary> },
+                  { path: ":id", ...lazyPage(() => import("@/features/designs/components/DesignDetailPage"), "DesignDetailPage") },
                 ],
               },
 
@@ -387,13 +386,13 @@ export const routes = [
                 path: "services",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><ServiceListPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/services/components/ServiceListPage"), "ServiceListPage") },
                   {
                     path: "new",
                     element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
-                    children: [{ index: true, element: <ErrorBoundary><SupportViewWriteGuard><CreateServicePage /></SupportViewWriteGuard></ErrorBoundary> }],
+                    children: [{ index: true, ...lazyPage(() => import("@/features/services/components/CreateServicePage"), "CreateServicePage", inWriteGuard) }],
                   },
-                  { path: ":id", element: <ErrorBoundary><ServiceDetailPage /></ErrorBoundary> },
+                  { path: ":id", ...lazyPage(() => import("@/features/services/components/ServiceDetailPage"), "ServiceDetailPage") },
                 ],
               },
 
@@ -402,13 +401,13 @@ export const routes = [
                 path: "deposit-rules",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><DepositRuleListPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/deposit-rules/components/DepositRuleListPage"), "DepositRuleListPage") },
                   {
                     path: "new",
                     element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
-                    children: [{ index: true, element: <ErrorBoundary><SupportViewWriteGuard><CreateDepositRulePage /></SupportViewWriteGuard></ErrorBoundary> }],
+                    children: [{ index: true, ...lazyPage(() => import("@/features/deposit-rules/components/CreateDepositRulePage"), "CreateDepositRulePage", inWriteGuard) }],
                   },
-                  { path: ":id", element: <ErrorBoundary><DepositRuleDetailPage /></ErrorBoundary> },
+                  { path: ":id", ...lazyPage(() => import("@/features/deposit-rules/components/DepositRuleDetailPage"), "DepositRuleDetailPage") },
                 ],
               },
 
@@ -417,14 +416,14 @@ export const routes = [
                 path: "waitlist",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><WaitlistQueuePage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/waitlist/components/WaitlistQueuePage"), "WaitlistQueuePage") },
                 ],
               },
               {
                 path: "waitlist/mine",
                 element: <RoleGuard allowedRoles={[Role.Client]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><MyWaitlistPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/waitlist/components/MyWaitlistPage"), "MyWaitlistPage") },
                 ],
               },
 
@@ -433,7 +432,7 @@ export const routes = [
                 path: "booth-rent",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><BoothRentManagementPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/booth-rent/components/BoothRentManagementPage"), "BoothRentManagementPage") },
                 ],
               },
 
@@ -442,7 +441,7 @@ export const routes = [
                 path: "gift-cards",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><GiftCardListPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/gift-cards/components/GiftCardListPage"), "GiftCardListPage") },
                 ],
               },
 
@@ -453,12 +452,12 @@ export const routes = [
                 children: [
                   {
                     element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
-                    children: [{ index: true, element: <ErrorBoundary><PackageListPage /></ErrorBoundary> }],
+                    children: [{ index: true, ...lazyPage(() => import("@/features/session-packages/components/PackageListPage"), "PackageListPage") }],
                   },
                   {
                     path: "buy",
                     element: <RoleGuard allowedRoles={[Role.Client]} />,
-                    children: [{ index: true, element: <ErrorBoundary><PurchasePackagePage /></ErrorBoundary> }],
+                    children: [{ index: true, ...lazyPage(() => import("@/features/session-packages/components/PurchasePackagePage"), "PurchasePackagePage") }],
                   },
                 ],
               },
@@ -467,7 +466,7 @@ export const routes = [
               {
                 path: "intake-form-builder",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><SupportViewWriteGuard><IntakeFormBuilderPage /></SupportViewWriteGuard></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/forms/components/IntakeFormBuilderPage"), "IntakeFormBuilderPage", inWriteGuard) }],
               },
 
               // ── Owner: promo codes ──────────────────────────────────────────
@@ -475,9 +474,9 @@ export const routes = [
                 path: "promo-codes",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><PromoCodeListPage /></ErrorBoundary> },
-                  { path: "new", element: <ErrorBoundary><CreatePromoCodePage /></ErrorBoundary> },
-                  { path: ":id", element: <ErrorBoundary><PromoCodeDetailPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/promo-codes/components/PromoCodeListPage"), "PromoCodeListPage") },
+                  { path: "new", ...lazyPage(() => import("@/features/promo-codes/components/CreatePromoCodePage"), "CreatePromoCodePage") },
+                  { path: ":id", ...lazyPage(() => import("@/features/promo-codes/components/PromoCodeDetailPage"), "PromoCodeDetailPage") },
                 ],
               },
 
@@ -489,27 +488,27 @@ export const routes = [
                   {
                     path: "intake/new",
                     element: <RoleGuard allowedRoles={[Role.Client]} />,
-                    children: [{ index: true, element: <ErrorBoundary><SubmitIntakeFormPage /></ErrorBoundary> }],
+                    children: [{ index: true, ...lazyPage(() => import("@/features/forms/components/SubmitIntakeFormPage"), "SubmitIntakeFormPage") }],
                   },
                   {
                     path: "intake",
                     element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
                     children: [
-                      { index: true, element: <ErrorBoundary><IntakeFormListPage /></ErrorBoundary> },
-                      { path: ":id", element: <ErrorBoundary><IntakeFormDetailPage /></ErrorBoundary> },
+                      { index: true, ...lazyPage(() => import("@/features/forms/components/IntakeFormListPage"), "IntakeFormListPage") },
+                      { path: ":id", ...lazyPage(() => import("@/features/forms/components/IntakeFormDetailPage"), "IntakeFormDetailPage") },
                     ],
                   },
                   {
                     path: "consent/new",
                     element: <RoleGuard allowedRoles={[Role.Client]} />,
-                    children: [{ index: true, element: <ErrorBoundary><SignConsentFormPage /></ErrorBoundary> }],
+                    children: [{ index: true, ...lazyPage(() => import("@/features/forms/components/SignConsentFormPage"), "SignConsentFormPage") }],
                   },
                   {
                     path: "consent",
                     element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
                     children: [
-                      { index: true, element: <ErrorBoundary><ConsentFormListPage /></ErrorBoundary> },
-                      { path: ":id", element: <ErrorBoundary><ConsentFormDetailPage /></ErrorBoundary> },
+                      { index: true, ...lazyPage(() => import("@/features/forms/components/ConsentFormListPage"), "ConsentFormListPage") },
+                      { path: ":id", ...lazyPage(() => import("@/features/forms/components/ConsentFormDetailPage"), "ConsentFormDetailPage") },
                     ],
                   },
                 ],
@@ -520,7 +519,7 @@ export const routes = [
                 path: "notifications",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><NotificationLogListPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/notifications/components/NotificationLogListPage"), "NotificationLogListPage") },
                 ],
               },
 
@@ -529,10 +528,10 @@ export const routes = [
                 path: "billing",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true,       element: <ErrorBoundary><BillingPage /></ErrorBoundary> },
-                  { path: "subscribe", element: <ErrorBoundary><SubscribePage /></ErrorBoundary> },
+                  { index: true,       ...lazyPage(() => import("@/features/billing/components/BillingPage"), "BillingPage") },
+                  { path: "subscribe", ...lazyPage(() => import("@/features/billing/components/SubscribePage"), "SubscribePage") },
                   // W1 S2: POK sends the owner back here after its secure payment page.
-                  { path: "pok-return", element: <ErrorBoundary><PokReturnPage /></ErrorBoundary> },
+                  { path: "pok-return", ...lazyPage(() => import("@/features/billing/components/PokReturnPage"), "PokReturnPage") },
                 ],
               },
 
@@ -541,7 +540,7 @@ export const routes = [
                 path: "studios",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
                 children: [
-                  { path: "me", element: <ErrorBoundary><StudioProfilePage /></ErrorBoundary> },
+                  { path: "me", ...lazyPage(() => import("@/features/studios/components/StudioProfilePage"), "StudioProfilePage") },
                 ],
               },
 
@@ -550,7 +549,7 @@ export const routes = [
                 path: "reports",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><ReportsPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/reports/components/ReportsPage"), "ReportsPage") },
                 ],
               },
 
@@ -559,7 +558,7 @@ export const routes = [
                 path: "campaigns",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><CampaignsPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/campaigns/components/CampaignsPage"), "CampaignsPage") },
                 ],
               },
 
@@ -568,7 +567,7 @@ export const routes = [
                 path: "earnings",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><MyEarningsPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/reports/components/MyEarningsPage"), "MyEarningsPage") },
                 ],
               },
 
@@ -577,7 +576,7 @@ export const routes = [
                 path: "conduct-reports",
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner]} />,
                 children: [
-                  { index: true, element: <ErrorBoundary><ConductReportsPage /></ErrorBoundary> },
+                  { index: true, ...lazyPage(() => import("@/features/conduct-reports/components/ConductReportsPage"), "ConductReportsPage") },
                 ],
               },
 
@@ -586,7 +585,7 @@ export const routes = [
               {
                 path: "messages",
                 element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner]} />,
-                children: [{ index: true, element: <ErrorBoundary><MessagesInboxPage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/messaging/components/MessagesInboxPage"), "MessagesInboxPage") }],
               },
 
               // ── Owner: payments ─────────────────────────────────────────────
@@ -594,9 +593,9 @@ export const routes = [
                 path: "payments",
                 element: <RoleGuard allowedRoles={[Role.Owner, Role.Admin]} />,
                 children: [
-                  { index: true,            element: <ErrorBoundary><PaymentListPage /></ErrorBoundary> },
-                  { path: "new",            element: <ErrorBoundary><CreatePaymentIntentPage /></ErrorBoundary> },
-                  { path: ":appointmentId", element: <ErrorBoundary><PaymentDetailPage /></ErrorBoundary> },
+                  { index: true,            ...lazyPage(() => import("@/features/payments/components/PaymentListPage"), "PaymentListPage") },
+                  { path: "new",            ...lazyPage(() => import("@/features/payments/components/CreatePaymentIntentPage"), "CreatePaymentIntentPage") },
+                  { path: ":appointmentId", ...lazyPage(() => import("@/features/payments/components/PaymentDetailPage"), "PaymentDetailPage") },
                 ],
               },
 
@@ -604,24 +603,24 @@ export const routes = [
               {
                 path: "pay/:paymentId",
                 element: <RoleGuard allowedRoles={[Role.Client, Role.Owner, Role.Artist, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><DepositCheckoutPage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/payments/components/DepositCheckoutPage"), "DepositCheckoutPage") }],
               },
 
               // ── Auth: account settings ───────────────────────────────────────
               {
                 path: "account/change-password",
                 element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><ChangePasswordPage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/auth/components/ChangePasswordPage"), "ChangePasswordPage") }],
               },
               {
                 path: "account/devices",
                 element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><SignedInDevicesPage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/auth/components/SignedInDevicesPage"), "SignedInDevicesPage") }],
               },
               {
                 path: "account/change-email",
                 element: <RoleGuard allowedRoles={[Role.Client, Role.Artist, Role.Owner, Role.Admin]} />,
-                children: [{ index: true, element: <ErrorBoundary><RequestChangeEmailPage /></ErrorBoundary> }],
+                children: [{ index: true, ...lazyPage(() => import("@/features/auth/components/RequestChangeEmailPage"), "RequestChangeEmailPage") }],
               },
             ],
           },
@@ -636,13 +635,24 @@ export const routes = [
 // going back lost the list position. ScrollRestoration starts each new page at the top and puts a page you
 // return to (browser back) where you left it. It needs a data router, so it wraps the real router only;
 // tests mount `routes` and AppRoot directly.
-function ScrollRestorationRoot() {
+function RouterRoot() {
+  const role = useAppSelector((s) => s.auth.role);
+  const knownRole = useRef<Role | null>(role);
+  // Acceptable useEffect: a browser side effect. Only when someone signs in, not for a tab opened signed in.
+  useEffect(() => {
+    if (role && !knownRole.current) prefetchPage(ROLE_HOME_PAGES[role]);
+    knownRole.current = role;
+  }, [role]);
+
   return (
     <>
       <ScrollRestoration />
+      <NavigationProgress />
       <Outlet />
     </>
   );
 }
 
-export const router = createBrowserRouter([{ element: <ScrollRestorationRoot />, children: routes }]);
+export const router = createBrowserRouter([
+  { element: <RouterRoot />, errorElement: <RouteError />, hydrateFallbackElement: <PageFallback />, children: routes },
+]);

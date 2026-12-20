@@ -18,7 +18,7 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
-import { useChatHub } from "@/features/messaging";
+import { useChatHub } from "@/features/messaging/useChatHub";
 import { useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
 import { RoleHeaderBrand } from "@/shared/components/RoleHeaderBrand";
 import { StudioContextLabel } from "@/shared/components/StudioContextLabel";

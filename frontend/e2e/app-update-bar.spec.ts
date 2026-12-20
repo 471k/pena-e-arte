@@ -37,6 +37,9 @@ async function ownerWithTheBar(page: Page, width: number, height: number) {
   await loginAs(page, OWNER_TOKEN, "owner@tinta-alma.com", /^(?!.*\/login).+/);
   await page.goto("/schedule");
   await expect(bar(page)).toBeVisible();
+  // The layout and its bar are there before the page's code is (PAGES-ON-DEMAND). When the page arrives, the router puts
+  // the scroll position back where it belongs, so a test that scrolls has to wait for it.
+  await expect(page.locator("#main-content").getByText("Schedule", { exact: true }).first()).toBeVisible();
 }
 
 async function expectNoSidewaysScroll(page: Page) {

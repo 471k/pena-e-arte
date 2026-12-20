@@ -11,6 +11,8 @@ src/frontend/src/
 ├── app/
 │   ├── store.ts                root Redux store
 │   ├── router.tsx              React Router v7 setup + role guards
+│   ├── lazyPage.tsx            a route whose page is fetched when it is opened (see "Pages load on demand")
+│   ├── chunkReload.ts          the one automatic reload, when a deploy has replaced the page files
 │   └── hooks.ts                typed useAppDispatch / useAppSelector
 │
 ├── features/                   one folder per domain
@@ -202,17 +204,13 @@ const router = createBrowserRouter([
         path: "platform",
         element: <RoleGuard allowedRoles={["admin"]} />,
         children: [
-          { index: true,           element: <AdminDashboardPage /> },
-          { path: "studios",       element: <AdminStudioListPage /> },
-          { path: "plans",         element: <PlanManagementPage /> },
-          { path: "subscriptions", element: <SubscriptionOversightPage /> },
-          { path: "referrals",     element: <PlatformReferralPage /> },
-          { path: "reports",       element: <IndustryReportsPage /> },
+          // Pages are always lazyPage, never element: see "Pages load on demand" below.
+          { path: "studios", ...lazyPage(() => import("@/features/platform/components/AdminStudioListPage"), "AdminStudioListPage") },
         ],
       },
     ],
   },
-  { path: "/login", element: <LoginPage /> },
+  { path: "/login", ...lazyPage(() => import("@/features/auth/components/LoginPage"), "LoginPage", inPublicTheme) },
 ]);
 
 // After login, redirect by role:
@@ -372,6 +370,31 @@ and on every money record's own response (`PaymentResponse`, `GiftCardResponse`,
 
 ---
 
+## Pages load on demand (PAGES-ON-DEMAND, 2026-12-20)
+
+The first script carries the shell (the store, the four layouts, the guards, the update bar), the home page and
+"Page not found". Every other page is fetched when its route is opened.
+
+- **A new page is one line in `router.tsx`:** `{ path: "x", ...lazyPage(() => import("@/features/<f>/components/XPage"), "XPage") }`.
+  `lazyPage` gives the page its own `ErrorBoundary`. A theme scope or `SupportViewWriteGuard` is the third argument
+  (`inPublicTheme`, `inInk`, `inWriteGuard`).
+- **Eager code never imports from a feature's `index.ts`.** That means `router.tsx`, `store.ts`, the layouts, Home and
+  whatever they import. An index that exports pages brings every one of them into the first script. Import the hook's or
+  the component's own file. `e2e/pages-on-demand.spec.ts` fails when any page but Home and "Page not found" is in the
+  first script, or when `/` fetches more JS than its limit.
+- **While a page is on its way:** from another page, that page stays and `NavigationProgress` shows a 3px bar after 150 ms
+  and says "Loading page…". On a first load the guards and the layout show at once, with `PageFallback` ("Loading…" after
+  300 ms) where the page will be.
+- **Two pages are fetched ahead** (`prefetchPage`): Discover from the home page once the browser is idle, and the role's
+  first page right after sign-in. A failed prefetch does nothing.
+- **After a deploy the old page files are gone** (nginx answers 404 under `/assets/`). Vite then fires
+  `vite:preloadError`; `main.tsx` hands it to `reloadForNewBuild`, which loads the app afresh on the page that was asked
+  for, at most once a minute per tab, never offline and never for a prefetch. If the file still isn't there, `RouteError`
+  says "A new version of TattooOS is out." with a Reload button. Don't retry the import: the browser keeps a failed
+  module failed.
+- **Testing:** Vite's dev server never fires `vite:preloadError` and has no chunks, so `e2e/pages-on-demand.spec.ts` builds the
+  app and serves that. A vitest test that mounts `routes` waits for the page (`findBy…`).
+
 ## New-version check (REL1, 2026-12-08)
 
 `features/app-version/` tells an open tab that a newer build is live and offers a reload.
@@ -387,8 +410,9 @@ features/app-version/components/AppUpdateBar.tsx  the bar; mounted once in main.
 
 Rules:
 
-- **Never reload for the person.** The only `window.location.reload()` is the bar's Reload button. No timer,
-  no route change, no "the form looks empty" guess.
+- **Never reload for the person.** The bar's Reload button reloads, and nothing else here does. No timer,
+  no "the form looks empty" guess. The one automatic reload in the app is not this check's: it is "Pages load on
+  demand" above, when the person opens a page whose file a deploy has removed.
 - **Unknown is never "different".** No commit in the bundle (dev, tests), a failed check, a 404 or a body
   that is not a version file all mean "show nothing".
 - **The check stays outside `shared/api/baseQuery`.** It must not send the session's headers, and a failure
