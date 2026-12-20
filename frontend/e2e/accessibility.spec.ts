@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
-  mockHomeRows, HOME_PHOTOS,
+  mockHomeRows, mockOnlyFarAway, HOME_PHOTOS,
   STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID, PAYMENT_ID,
   CLIENT_TOKEN, OWNER_TOKEN,
   mockAuthLogin, mockApiFallback, mockStudioZone, mockPublicStudio, PUBLIC_STUDIO_FIXTURE, loginAs,
@@ -715,7 +715,6 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
         { id: ARTIST_FIXTURE.artistId, firstName: "Rafaela", lastName: "Costa", specializations: ["fineline"], hourlyRate: 80, avatarUrl: null },
       ])));
       await page.goto(path);
-      // Discover's h1 is visually hidden once a location is known, so wait for its tabs instead.
       // Sign-in and client sign-up have an h1 since 8 Dec 2026 (A11Y2); the form stays in the list as a fallback.
       await expect(page.locator("h1, [role='tablist'], form").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
@@ -729,8 +728,8 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
     });
   }
 
-  // Discover had no h1 once a location was known (every visitor after the first second, and every signed-in
-  // one). axe's "page-has-heading-one" is a best-practice rule outside the WCAG tags the other scans use, so it
+  // Discover once had no h1 when a location was known (every visitor after the first second, and every signed-in
+  // one); since DISCOVER-FIXES (19 Dec 2026) it has one visible heading in every state. axe's "page-has-heading-one" is a best-practice rule outside the WCAG tags the other scans use, so it
   // is asked for by name here, with the count asserted directly as well.
   test("/discover has exactly one h1 once the location is known", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
@@ -741,7 +740,7 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
     await page.waitForLoadState("networkidle");
 
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Discover tattoo artists and studios");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find tattoo work");
     await waitForToastsToSettle(page);
     const results = await new AxeBuilder({ page }).withRules(["page-has-heading-one"]).analyze();
     expect(results.violations, violationSummary(results.violations)).toEqual([]);
@@ -829,4 +828,46 @@ test("Discover: a rated photo's badge reads its rating and has no violations", a
   await expect(page.getByText("Rating: 4.5 out of 5", { exact: true })).toBeAttached();
   await page.waitForLoadState("networkidle");
   await assertNoViolations(new AxeBuilder({ page }).exclude(".leaflet-container"), page);
+});
+
+// DISCOVER-FIXES Step 5 (19 Dec 2026): the states the plain scan of /discover doesn't reach. Light and dark come from
+// the two projects (both render ink).
+test.describe("Discover: its states have no violations", () => {
+  async function open(page: Page, path: string, farOnly: boolean): Promise<void> {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockApiFallback(page);
+    if (farOnly) await mockOnlyFarAway(page);
+    else await mockHomeRows(page, 3);
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+
+  for (const width of [1280, 390] as const) {
+    test(`the open location picker at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page, "/discover", false);
+      await page.getByTestId("location-button").click();
+      const dialog = page.getByRole("dialog", { name: "Where should we look?" });
+      await expect(dialog).toBeVisible();
+      await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      await assertNoViolations(new AxeBuilder({ page }), page);
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("location-button")).toBeFocused();
+    });
+  }
+
+  test("the widened notice, on both tabs", async ({ page }) => {
+    await open(page, "/discover", true);
+    await expect(page.getByTestId("widened-notice")).toContainText("you're seeing work from everywhere");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+    await page.getByRole("tab", { name: "Studios" }).click();
+    await expect(page.getByTestId("widened-notice")).toContainText("you're seeing studios from everywhere");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  });
+
+  test("the empty state", async ({ page }) => {
+    await open(page, "/discover?style=watercolor", true);
+    await expect(page.getByRole("button", { name: "Watercolor anywhere" })).toBeVisible();
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  });
 });

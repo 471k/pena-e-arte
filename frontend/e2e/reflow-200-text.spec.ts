@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { STUDIO_ID, ARTIST_ID, OWNER_TOKEN, CLIENT_TOKEN, ARTIST_TOKEN, mockApiFallback, mockPublicStudio, loginAs, mockHomeRows } from "./helpers";
 
 // Page content at 200% text on the narrowest phones (28 Nov 2026 follow-ups). Each page scrolled sideways on main:
@@ -353,3 +353,73 @@ test("/ at 320px and 200% text with the rows filled: the search, a studio card a
     return past;
   }), { message: "the home page doesn't reflow at 320px and 200% text" }).toEqual([]);
 });
+
+// DISCOVER-FIXES Step 5 (19 Dec 2026): Discover's whole page at 200% text, while the browser is still being asked for the
+// location and once it has answered. Measured on every element box and every line of text in main, and on the picker.
+async function pastTheScreen(page: Page, root: string): Promise<string[]> {
+  return page.evaluate((selector) => {
+    const vw = document.documentElement.clientWidth;
+    const box = document.querySelector(selector)!;
+    const past: string[] = [];
+    for (const el of Array.from(box.querySelectorAll("*"))) {
+      if (el.closest(".sr-only")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && (r.right > vw + 0.5 || r.left < -0.5)) past.push(`${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
+    }
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.parentElement?.closest(".sr-only")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      if (Array.from(range.getClientRects()).some((r) => r.right > vw + 0.5)) past.push(`text "${(n.textContent ?? "").trim().slice(0, 30)}"`);
+    }
+    return past;
+  }, root);
+}
+
+for (const width of [320, 360] as const) {
+  for (const location of ["pending", "answered"] as const) {
+    test(`/discover at ${width}px and 200% text, location ${location}: nothing runs past the screen`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript(() => {
+        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+      });
+      await page.addInitScript((answers) => {
+        const getCurrentPosition = (success: PositionCallback): void => {
+          if (answers) success({ coords: { latitude: 41.3275, longitude: 19.8187 } } as GeolocationPosition);
+        };
+        Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition } });
+      }, location === "answered");
+      await mockApiFallback(page);
+      await mockHomeRows(page, 3);
+      await page.route("https://nominatim.openstreetmap.org/**", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ address: { city: "Tirana" } }) }));
+      await page.goto("/discover");
+      const button = page.getByTestId("location-button");
+      await expect(button).toHaveText(location === "answered" ? "Near Tirana · 50 km" : "Finding your location…");
+      await page.waitForLoadState("networkidle");
+      await expect.poll(() => pastTheScreen(page, "main"), { message: "something in main runs past the screen" }).toEqual([]);
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+
+      await page.getByRole("tab", { name: "Studios" }).click();
+      // The tab's own content first: an empty panel has nothing past the screen. While the location is pending that is
+      // the placeholder cards.
+      await expect(location === "answered" ? page.getByText("Black Lotus Tattoo Collective 0") : page.getByLabel("Loading studios")).toBeVisible();
+      await expect.poll(() => pastTheScreen(page, "main"), { message: "the Studios tab runs past the screen" }).toEqual([]);
+
+      await button.click();
+      const dialog = page.getByRole("dialog", { name: "Where should we look?" });
+      await expect(dialog).toBeVisible();
+      await expect.poll(() => pastTheScreen(page, '[role="dialog"]'), { message: "the picker runs past the screen" }).toEqual([]);
+      // Taller than the screen at this size, so it has to scroll inside itself, to its last button and back to its first field.
+      for (const end of [dialog.getByRole("button", { name: "Show results" }), dialog.getByLabel("City or town")]) {
+        await end.scrollIntoViewIfNeeded();
+        await expect(end).toBeInViewport({ ratio: 1 });
+      }
+      expect((await dialog.boundingBox())!.y, "the picker starts above the screen").toBeGreaterThanOrEqual(0);
+    });
+  }
+}

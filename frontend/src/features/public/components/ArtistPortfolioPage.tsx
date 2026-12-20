@@ -39,6 +39,8 @@ import { useIsClientRole } from "@/shared/hooks/useIsClientRole";
 import { ConductReportDialog } from "@/features/conduct-reports/components/ConductReportDialog";
 import { CategoryTabs } from "./CategoryTabs";
 import { CATEGORIES } from "./categoryConstants";
+import { FilterChips } from "./FilterChips";
+import { ALL_STYLES, emptyWorkHeading, FILTER_STYLE } from "../discoverCopy";
 import { TATTOO_STYLE_OPTIONS } from "@/shared/constants/tattooStyles";
 import { SITE_URL } from "@/shared/constants/legalEntity";
 
@@ -107,15 +109,6 @@ function ArtistAvatar({
 
 // Shared with PortfolioFeed.tsx and TattooIntakeFields.tsx — see tattooStyles.ts.
 const STYLES = TATTOO_STYLE_OPTIONS;
-
-function chipClass(active: boolean): string {
-  return `shrink-0 px-3 py-2 min-h-[44px] rounded-full text-xs font-medium
-          border transition-colors whitespace-nowrap flex items-center
-          ${active
-            ? "bg-primary border-primary text-primary-foreground"
-            : "border-border text-muted-foreground hover:text-foreground hover:border-border/80"
-          }`;
-}
 
 // ── Specialization chips ───────────────────────────────────────────────────────
 
@@ -486,7 +479,7 @@ export function ArtistPortfolioPage() {
   const availableCategories = useMemo(() => {
     if (!artist) return [];
     const seen = new Set(artist.portfolioImages.map((p) => p.category).filter(Boolean));
-    return CATEGORIES.filter(({ value }) => value !== "" && seen.has(value));
+    return CATEGORIES.filter(({ value }) => value === "" || seen.has(value));
   }, [artist]);
 
   function scrollToReviews() {
@@ -528,7 +521,6 @@ export function ArtistPortfolioPage() {
   );
 
   const activeStyleLabel = STYLES.find(({ value }) => value === activeStyle)?.label ?? activeStyle;
-  const activeCategoryLabel = CATEGORIES.find(({ value }) => value === activeCategory)?.label ?? activeCategory;
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -700,40 +692,23 @@ export function ArtistPortfolioPage() {
                 )}
               </div>
 
-              {availableCategories.length > 1 && (
+              {availableCategories.length > 2 && (
                 <CategoryTabs
                   activeCategory={activeCategory}
                   onChange={setActiveCategory}
-                  categories={[{ value: "", label: "All" }, ...availableCategories]}
+                  categories={availableCategories}
                   className="mb-4"
                 />
               )}
 
               {availableStyles.length > 1 && (
-                <div
-                  role="group"
-                  aria-label="Filter by tattoo style"
-                  className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1
-                             -mx-4 px-4 sm:mx-0 sm:px-0 mb-4"
-                >
-                  <button
-                    type="button" role="radio" aria-checked={activeStyle === ""}
-                    onClick={() => setActiveStyle("")}
-                    className={chipClass(activeStyle === "")}
-                  >
-                    All
-                  </button>
-                  {availableStyles.map(({ value, label }) => (
-                    <button
-                      key={value} type="button" role="radio"
-                      aria-checked={activeStyle === value}
-                      onClick={() => setActiveStyle(value)}
-                      className={chipClass(activeStyle === value)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <FilterChips
+                  label={FILTER_STYLE}
+                  options={[{ value: "", label: ALL_STYLES }, ...availableStyles]}
+                  value={activeStyle}
+                  onChange={setActiveStyle}
+                  className="mb-4"
+                />
               )}
 
               <PortfolioGrid
@@ -741,13 +716,11 @@ export function ArtistPortfolioPage() {
                 artistName={artist.name}
                 onImageClick={(item) => setLightboxItem(item)}
                 emptyMessage={
-                  activeStyle && activeCategory
-                    ? `No ${activeStyleLabel} ${activeCategoryLabel.toLowerCase()} yet.`
+                  activeCategory
+                    ? `${emptyWorkHeading({ style: activeStyle ? activeStyleLabel : "", category: activeCategory, words: "", city: "", radius: "anywhere" })}.`
                     : activeStyle
                       ? `No ${activeStyleLabel} images yet.`
-                      : activeCategory
-                        ? `No ${activeCategoryLabel.toLowerCase()} yet.`
-                        : undefined
+                      : undefined
                 }
               />
             </section>

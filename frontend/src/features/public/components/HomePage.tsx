@@ -93,7 +93,7 @@ export function HomePage(): ReactElement {
 
   const studios = nearby.data ?? [];
   const showStudiosRow: boolean = !nearby.isError && studios.length >= HOME_NEARBY_MIN;
-  const photos = latest.data ?? [];
+  const photos = latest.data?.items ?? [];
   const showLatest: boolean = !latest.isError && photos.length >= HOME_LATEST_MIN;
 
   // P2: one field, read by the parser as the visitor types; the search goes to Discover as style, where and q.

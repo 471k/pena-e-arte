@@ -609,7 +609,7 @@ ol.steps li { margin: 6px 0; }
 <text x="40" y="106" font-size="20" font-weight="700" font-family="Georgia, serif">for your next tattoo</text>
 <rect x="40" y="116" width="260" height="8" rx="3" fill="currentColor" fill-opacity="0.12"/>
 <text x="40" y="146" font-size="9" fill-opacity="0.7">Search styles, artists or cities</text>
-<text x="40" y="160" font-size="11" fill-opacity="0.55">Fineline in Tirana</text>
+<text x="40" y="160" font-size="11" fill-opacity="0.55">e.g. fineline in Tirana</text>
 <line x1="40" y1="166" x2="360" y2="166" stroke="currentColor" stroke-width="2"/>
 <text x="40" y="180" font-size="8" fill-opacity="0.7">Understood as</text>
 <rect x="104" y="171" width="78" height="14" rx="7" fill="currentColor" fill-opacity="0.12"/>
@@ -744,50 +744,60 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Discover feed</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>The studio and portfolio feed at <code>/discover</code>, where the home page's main button leads. It detects the visitor's location (or, without one, starts from Tirana), and shows either a scrollable feed of tattoo photos or a grid of nearby studios, switchable with a tab. Your searches and style filter are kept in the page address, so you can share the link or come back with Back and see the same results. Signed-in visitors see their account menu instead of sign-in links. Discover uses the same dark look as the <a href="#guest-home">home page</a> (ink, ivory and violet), whatever your device's light or dark setting.</p>
+<p>Tattoo work and studios at <code>/discover</code>, where the home page's main button leads. It starts from the visitor's location (or, without one, from Tirana) and shows either a feed of tattoo photos, <strong>Tattoo work</strong>, or a grid of studios, <strong>Studios</strong>, switchable with a tab. The search, the city, the distance, the style and the sorting are kept in the page address, so you can share the link or come back with Back and see the same results; your own location is never in the address, only a city you typed. Signed-in visitors see their account menu instead of sign-in links. Discover uses the same dark look as the <a href="#guest-home">home page</a> (ink, ivory and violet), whatever your device's light or dark setting.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 480" role="img" aria-label="Discover feed wireframe">
+<svg viewBox="0 0 760 480" role="img" aria-label="Discover wireframe, wide window">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
-<text x="16" y="21" font-size="11" font-weight="700">TattooOS</text>
-<text x="640" y="21" font-size="10" fill-opacity="0.6">Map · Sign in · Sign up · For studios</text>
-<rect x="16" y="44" width="262" height="26" rx="4" fill="currentColor" fill-opacity="0.06"/>
-<text x="26" y="61" font-size="10" fill-opacity="0.6">Fineline in Tirana</text>
-<rect x="284" y="44" width="26" height="26" rx="4" fill="#7c3aed"/><text x="290" y="61" font-size="10" fill="#fff">🔍</text>
-<rect x="330" y="44" width="70" height="26" rx="4" fill="#7c3aed"/><text x="342" y="61" font-size="10" fill="#fff">Portfolio</text>
-<rect x="406" y="44" width="60" height="26" rx="4" fill="currentColor" fill-opacity="0.06"/><text x="416" y="61" font-size="10">Studios</text>
-<text x="620" y="61" font-size="10" fill-opacity="0.6">📍 Near me · Tirana, AL</text>
-<g>
-<rect x="16" y="90" width="150" height="120" rx="6" fill="currentColor" fill-opacity="0.05"/>
-<rect x="172" y="90" width="150" height="160" rx="6" fill="currentColor" fill-opacity="0.05"/>
-<rect x="328" y="90" width="150" height="90" rx="6" fill="currentColor" fill-opacity="0.05"/>
-<rect x="16" y="216" width="150" height="90" rx="6" fill="currentColor" fill-opacity="0.05"/>
-<rect x="328" y="186" width="150" height="130" rx="6" fill="currentColor" fill-opacity="0.05"/>
-<rect x="172" y="256" width="150" height="70" rx="6" fill="currentColor" fill-opacity="0.05"/>
-</g>
-<text x="500" y="150" font-size="10" fill-opacity="0.7">Style filter chips</text>
-<line x1="495" y1="145" x2="380" y2="130" stroke="currentColor" stroke-opacity="0.4" stroke-dasharray="3,3"/>
-<text x="500" y="230" font-size="10" fill-opacity="0.7">Bookmark (signed-in only)</text>
-<line x1="495" y1="225" x2="330" y2="200" stroke="currentColor" stroke-opacity="0.4" stroke-dasharray="3,3"/>
-<rect x="330" y="360" width="100" height="28" rx="4" fill="currentColor" fill-opacity="0.08"/>
-<text x="345" y="378" font-size="10">Load more</text>
+<text x="40" y="21" font-size="11" font-weight="700">TattooOS</text>
+<text x="720" y="21" font-size="10" fill-opacity="0.6" text-anchor="end">Map · Sign in · Sign up · For studios</text>
+<text x="40" y="66" font-size="18" font-weight="700">Find tattoo work</text>
+<text x="40" y="86" font-size="9" fill-opacity="0.6">Search styles, artists or cities</text>
+<rect x="40" y="92" width="480" height="28" rx="4" fill="currentColor" fill-opacity="0.06"/>
+<text x="50" y="110" font-size="10" fill-opacity="0.6">e.g. fineline in Tirana</text>
+<rect x="526" y="92" width="28" height="28" rx="4" fill="#7c3aed"/><text x="534" y="110" font-size="10" fill="#fff">🔍</text>
+<rect x="562" y="92" width="158" height="28" rx="4" fill="currentColor" fill-opacity="0.06" stroke="currentColor" stroke-opacity="0.4"/><text x="572" y="110" font-size="10">📍 Near Tirana · 50 km ▾</text>
+<text x="40" y="150" font-size="11" font-weight="700">Tattoo work</text><rect x="40" y="157" width="66" height="2" fill="#7c3aed"/>
+<text x="122" y="150" font-size="11" fill-opacity="0.7">Studios</text>
+<line x1="40" y1="159" x2="720" y2="159" stroke="currentColor" stroke-opacity="0.2"/>
+<text x="40" y="184" font-size="9" fill-opacity="0.6">Show</text>
+<rect x="80" y="170" width="70" height="22" rx="11" fill="currentColor" fill-opacity="0.2"/><text x="90" y="185" font-size="9">✓ All work</text>
+<rect x="156" y="170" width="46" height="22" rx="11" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="167" y="185" font-size="9">Fresh</text>
+<rect x="208" y="170" width="52" height="22" rx="11" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="219" y="185" font-size="9">Healed</text>
+<rect x="266" y="170" width="90" height="22" rx="11" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="277" y="185" font-size="9">Flash &amp; designs</text>
+<text x="40" y="212" font-size="9" fill-opacity="0.6">Style</text>
+<rect x="80" y="198" width="72" height="22" rx="11" fill="currentColor" fill-opacity="0.2"/><text x="90" y="213" font-size="9">✓ All styles</text>
+<rect x="158" y="198" width="66" height="22" rx="11" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="168" y="213" font-size="9">Blackwork</text>
+<rect x="230" y="198" width="56" height="22" rx="11" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="240" y="213" font-size="9">Realism</text>
+<text x="294" y="213" font-size="10">…</text>
+<text x="40" y="248" font-size="10" font-weight="700">37 works in Tirana</text>
+<text x="634" y="248" font-size="9" fill-opacity="0.6" text-anchor="end">Sort</text>
+<rect x="640" y="234" width="80" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="650" y="249" font-size="9">Newest ▾</text>
+<rect x="40" y="266" width="220" height="150" rx="4" fill="currentColor" fill-opacity="0.06"/>
+<rect x="270" y="266" width="220" height="110" rx="4" fill="currentColor" fill-opacity="0.06"/>
+<rect x="500" y="266" width="220" height="150" rx="4" fill="currentColor" fill-opacity="0.06"/>
+<rect x="270" y="386" width="220" height="30" rx="4" fill="currentColor" fill-opacity="0.06"/>
+<rect x="330" y="424" width="100" height="24" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="380" y="440" font-size="10" text-anchor="middle">Load more</text>
+<text x="380" y="468" font-size="9" fill-opacity="0.6" text-anchor="middle">Privacy Policy · Terms · Contact</text>
 </svg>
 </figure>
-<figcaption>Discover: one search box, the Portfolio tab active, masonry feed of tattoo photos</figcaption>
+<figcaption>Discover: the search box with the location button beside it, the Tattoo work tab with its two labelled filter rows, the count and the sort menu. On a phone the location button sits under the search box</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li><span class="step-title">Location resolves automatically</span> — the browser is asked for permission; if denied or unavailable, the feed starts from Tirana, Albania. A link that already names a city (for example from the home page's search) looks up that city instead and doesn't ask.</li>
+<li><span class="step-title">Location resolves automatically</span> — the browser is asked for permission; if denied or unavailable, the page starts from Tirana, Albania. A link that already names a city (for example from the home page's search) looks up that city instead and doesn't ask.</li>
 <li><span class="step-title">Search</span> in the one box, <span class="step-title">Search styles, artists or cities</span>, the way you'd say it, in English or Albanian: &ldquo;Japanese sleeve artist&rdquo;, &ldquo;blackwork near Durrës&rdquo;, &ldquo;realizëm afër Shkodrës&rdquo;. A style word sets the style filter, a town (Albanian towns and Prishtina, with or without accents, in any of their forms, such as Durrës, Durrësi or Durrësit) looks up that city, and the other words search artist names and specializations across every studio. Small words such as &ldquo;near&rdquo;, &ldquo;tattoo&rdquo;, &ldquo;në&rdquo; or &ldquo;afër&rdquo; are left out. Press Enter or the search button.</li>
 <li><span class="step-title">Check what it understood</span>: under the box, <em>Understood as</em> shows a <em>Style</em>, a <em>City</em> and any other <em>Words</em>; each has a ✕ that takes that part out of the box and the search. The page title names the search (for example &ldquo;Blackwork in Durrës&rdquo;).</li>
 <li><span class="step-title">Pick a suggestion</span>: while you type, a list opens under the box with the whole search, up to three artists whose name or styles match your words (an artist opens their page), and the style or the city on its own. Use ↑/↓ and Enter, or click; Esc closes the list. Studios that have taken themselves off Discover, and their artists, are never suggested.</li>
-<li><span class="step-title">Switch tabs</span> between <em>Portfolio</em> (photo feed) and <em>Studios</em> (grid of nearby studios with ratings, distance, and artist count).</li>
-<li><span class="step-title">Filter by category</span> using the Fresh Tattoos / Healed Tattoos / Designs tabs above the style chips — combine with a style filter for a narrower result.</li>
-<li><span class="step-title">Filter by style</span> using the chip row (Blackwork, Realism, Traditional, etc.) — Portfolio tab only; the search box follows the chip you pick.</li>
-<li><span class="step-title">No results</span>: when a search with a style or a city finds nothing yet, Discover says so (for example &ldquo;No studios in Elbasan do Japanese yet&rdquo;, &ldquo;TattooOS is new, so studios are still joining&rdquo;) and offers up to three links: the style in every city, every studio in that city, and <em>Browse all studios</em>.</li>
-<li><span class="step-title">Toggle "Near me"</span> to widen the search beyond your immediate area.</li>
+<li><span class="step-title">Choose where to look</span>: the location button says it in words, like <em>Near Tirana · 50 km</em>. Click it to open <em>Where should we look?</em>: type a city or town, or click <span class="step-title">Use my location</span>; pick <em>How far</em> (10, 25, 50 or 100 km, or <em>Anywhere</em>); then <span class="step-title">Show results</span>. <span class="step-title">Cancel</span> or Esc changes nothing. The place and the distance apply to both tabs.</li>
+<li><span class="step-title">Switch tabs</span> between <em>Tattoo work</em> (photos) and <em>Studios</em> (grid of studios, nearest first, with ratings, distance, and artist count).</li>
+<li><span class="step-title">Show</span> picks the kind of photo: All work, Fresh, Healed, or Flash &amp; designs. A check mark shows which is on; it combines with the style.</li>
+<li><span class="step-title">Style</span> picks a tattoo style (Blackwork, Realism, Traditional, etc.). Tattoo work tab only; the search box follows the style you pick.</li>
+<li><span class="step-title">Count and sort</span>: above the photos you see how many works match (for example <em>37 works in Tirana</em>), and <span class="step-title">Sort</span> puts the <em>Newest</em> or the <em>Nearest</em> first. Above the studio cards you see how many studios there are.</li>
+<li><span class="step-title">Nothing near you yet?</span> Discover looks everywhere by itself and says so: &ldquo;Nothing near Tirana yet, so you're seeing work from everywhere.&rdquo; Click <em>Only near Tirana</em> to go back. It does this only when you haven't searched, filtered or named a city.</li>
+<li><span class="step-title">No results</span>: when a search with a style or a city finds nothing yet, Discover says so (for example &ldquo;No studios in Elbasan do Japanese yet&rdquo;, &ldquo;TattooOS is new, so studios are still joining&rdquo;) and offers up to three links: the style in every city, every studio in that city, and <em>Browse all studios</em>. With no city named, the same happens with buttons, for example <em>Watercolor anywhere</em>, <em>Every style in Tirana</em> and <em>Browse studios</em>.</li>
 <li><span class="step-title">Click a photo</span> to open it full-size with reviews and a "Book with [artist]" button; click a studio card to open its full profile.</li>
 <li><span class="step-title">Bookmark photos</span> (signed-in users only) by hovering a tile and clicking the bookmark icon.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> the Studios tab has a radius selector (10/25/50/100 km) for widening or narrowing your search area; it uses the search's city, and a line says that to filter by a style or words you open the Portfolio tab. Words with no city search everywhere; add a city and keep "Near me" on to narrow them to that area. A link saved before the one search box (for example <code>/discover?q=fineline&amp;where=Tirana</code>) still opens the same search, read as the style Fineline in Tirana.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> the Studios tab uses the search's city and the distance you chose, and shows up to 40 studios; a line says that to filter by a style or words you open the Tattoo work tab. Words with no city (an artist's name, say) are searched everywhere; pick a distance or add a city to narrow them. A link saved before the one search box (for example <code>/discover?q=fineline&amp;where=Tirana</code>) still opens the same search, read as the style Fineline in Tirana.</div>
 <div class="crosslinks">See also: <a href="#guest-home">Home page</a>, <a href="#guest-studio-portfolio">Studio profile page</a>, <a href="#guest-artist-portfolio">Artist profile page</a>, <a href="#guest-map">Studio map</a></div>
 </section>
 
@@ -899,13 +909,13 @@ ol.steps li { margin: 6px 0; }
 <text x="90" y="330" font-size="8" fill-opacity="0.5">(own profile only)</text>
 </svg>
 </figure>
-<figcaption>Artist profile — category tabs and style filter chips reflect only categories/styles present in that artist's own work</figcaption>
+<figcaption>Artist profile — the Show and Style filters reflect only categories/styles present in that artist's own work</figcaption>
 <h3>Steps (in page order)</h3>
 <ol class="steps">
 <li><span class="step-title">Profile strength nudge</span> — shown only when viewing your own profile as an artist, listing missing fields (bio, photo, specialties, portfolio, rate).</li>
 <li>Avatar, name, studio link, star rating, bio, specialty chips, hourly rate.</li>
 <li><span class="step-title">Book an Appointment</span> button (also pinned to the bottom of the screen on phones and tablets, as <span class="step-title">Book with [first name]</span>).</li>
-<li><span class="step-title">Portfolio</span> grid with category tabs (Fresh Tattoos / Healed Tattoos / Designs, shown only when the artist has at least 2 categories tagged) and style filter chips — click any photo for a lightbox with per-photo reviews.</li>
+<li><span class="step-title">Portfolio</span> grid with two filter rows: <em>Show</em> (Fresh / Healed / Flash &amp; designs, shown only when the artist has at least 2 categories tagged) and <em>Style</em> — click any photo for a lightbox with per-photo reviews.</li>
 <li><span class="step-title">Flash</span> section (only shown when the artist has catalog items) — a grid of pre-made designs with price and a <span class="step-title">Book this design</span> button per item.</li>
 <li><span class="step-title">Social links</span> next to the artist's name — Instagram, TikTok, Facebook, X, YouTube, whichever they've verified — plus an <span class="step-title">Instagram</span> photo section (only shown if the artist connected an account and has visible posts). The Instagram section follows the artist's account: posts deleted or archived on Instagram disappear here within a day.</li>
 <li><span class="step-title">Reviews</span> at the bottom, with a form to leave one (requires a completed appointment with this artist).</li>
@@ -918,7 +928,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Portfolio feed widget</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓ (bookmarking enabled)</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>The masonry photo grid that powers the Discover page's Portfolio tab. It lays out photos across 1–3 responsive columns, supports infinite "Load more" paging, and opens a full lightbox with keyboard arrow navigation between photos.</p>
+<p>The masonry photo grid that powers the Discover page's Tattoo work tab. It lays out photos across 1–3 responsive columns, supports infinite "Load more" paging, and opens a full lightbox with keyboard arrow navigation between photos.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Portfolio feed lightbox wireframe">
 <rect width="760" height="480" fill="currentColor" fill-opacity="0.9" opacity="0.03"/>
@@ -939,8 +949,9 @@ ol.steps li { margin: 6px 0; }
 <h3>Steps</h3>
 <ol class="steps">
 <li>Browse the masonry grid; each tile shows the artist name, studio, and rating.</li>
-<li><span class="step-title">Filter by category</span> using the Fresh Tattoos / Healed Tattoos / Designs tabs above the style chips.</li>
-<li><span class="step-title">Filter by style</span> using the chip row above the grid.</li>
+<li><span class="step-title">Show</span> filters by the kind of photo: All work, Fresh, Healed, or Flash &amp; designs.</li>
+<li><span class="step-title">Style</span> filters by tattoo style.</li>
+<li>The count above the grid says how many works match, and <span class="step-title">Sort</span> puts the newest or the nearest first.</li>
 <li><span class="step-title">Click a photo</span> to open the lightbox with reviews for that specific tattoo and quick links to book or view the artist.</li>
 <li>Use <span class="step-title">← / →</span> or the on-image arrows to move between photos without closing the lightbox.</li>
 <li><span class="step-title">Bookmark</span> a photo (signed-in users) via the icon that appears on hover.</li>
@@ -987,7 +998,7 @@ ol.steps li { margin: 6px 0; }
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗ (redirected to dashboard)</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
 <p>A two-step wizard at <code>/register</code> that creates a brand-new studio and its owner account together. Step 1 collects the studio's identity, location, and business tax ID (NIPT); step 2 creates the owner's login, either by password or by continuing with Google (an Apple option appears alongside it once Apple Sign-In is configured for this deployment).</p>
-<p>Studio owners usually arrive here from <strong>For studios</strong> in the site header (Features → Start your free trial), from the Discover page's footer, or from the FAQ.</p>
+<p>Studio owners usually arrive here from <strong>For studios</strong> in the site header (Features → Start your free trial), from the line under Discover's results (&ldquo;Run a tattoo studio?&rdquo;), or from the FAQ.</p>
 <p>Choose a plan on <a href="#guest-pricing">Pricing</a>, then register: every <strong>Choose …</strong> and <strong>Start your free trial</strong> button there opens this page, and the studio picks and pays for its plan from Billing once it is set up.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Register studio wireframe">
@@ -2388,7 +2399,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Social</span> tab — one row each for Instagram (also used for photo sync), TikTok, Facebook, X, and YouTube, showing whether each is Verified, has a handle added, or isn't linked. You connect, verify and disconnect them yourself; <span class="step-title">View public profile</span> shows how they look to clients. See <a href="#owner-social-verification">Verify social media accounts</a>.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> your hourly rate is used to calculate percentage-based deposit rules at booking time.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> Discover's category tabs and style filters both match an image's own tags, not the "Specializations" text on your profile — an uncategorized or untagged image stays in your portfolio but won't show up under either filter.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> Discover's Show and Style filters both match an image's own tags, not the "Specializations" text on your profile — an uncategorized or untagged image stays in your portfolio but won't show up under either filter.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> if your studio's owner has switched <a href="#owner-discover-listing">List my studio on Discover</a> off, your work is left out of Discover and search engines, and your own public page shows you a note saying so. Your link still works: anyone you send it to can see your work and book you.</div>
 <div class="crosslinks">See also: <a href="#guest-artist-portfolio">Guest: artist profile page</a>, <a href="#owner-artist-detail">Owner: artist detail</a>, <a href="#owner-social-verification">Verify social media accounts</a></div>
 </section>
@@ -3950,7 +3961,7 @@ ol.steps li { margin: 6px 0; }
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>view only</td></tr></table>
 <p>A single switch, on the Studio Settings page under <span class="step-title">Online booking</span>, that decides whether people who are browsing can find your studio. It is on for every studio unless its owner turns it off, and every plan has it.</p>
-<p><strong>On</strong> (listed): your studio shows in Discover's Studios tab and on the Studio Map, your artists' work shows in Discover's portfolio feed, and your studio and artist pages are in the list TattooOS gives search engines.</p>
+<p><strong>On</strong> (listed): your studio shows in Discover's Studios tab and on the Studio Map, your artists' work shows in Discover's Tattoo work tab, and your studio and artist pages are in the list TattooOS gives search engines.</p>
 <p><strong>Off</strong> (direct link only): your studio and its artists are left out of all of those, and your studio and artist pages ask search engines not to list them. Nothing else changes: your studio page (<code>/s/&lt;slug&gt;</code>), each artist's page (<code>/artist/&lt;slug&gt;</code>), the booking widget on your website, your QR code and every link you have shared keep working, so a client you send there can still see your work and book.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Discover listing settings wireframe">
@@ -5066,7 +5077,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Why do I see "Page not found"?</span> The link points to a page that doesn't exist or has moved — often a mistyped or outdated link. Use the button on that page to go to your home page (or, when you're not signed in, the home page or Discover). If a link inside TattooOS sent you there, let us know through the Contact page.</li>
 <li><span class="step-title">What does "TattooOS has been updated" mean?</span> If you see "TattooOS has been updated. Reload to get the latest version." at the top of a page, a newer version of TattooOS went live while your tab was open. Finish or save what you are working on, then press <span class="step-title">Reload</span>. Reloading is safe once your work is saved, and you stay signed in. Nothing reloads by itself, so a form you are filling in is never lost. Until you reload, your tab keeps running the older version, and now and then something may not work until you do. The bar shows on every page, signed in or not.</li>
 <li><span class="step-title">What does "Reconnecting…" mean?</span> If you see 'Reconnecting…', the app lost its live connection and is getting it back. Your work is saved; the page refreshes on its own when it reconnects.</li>
-<li><span class="step-title">What decides the order of photos on Discover?</span> The upload date: the latest photos come first. Views and ratings don't move a photo up or down.</li>
+<li><span class="step-title">What decides the order of photos on Discover?</span> The upload date: the latest photos come first. A visitor can switch <em>Sort</em> to <em>Nearest</em> to see the closest studios' photos first. Views and ratings don't move a photo up or down.</li>
 <li><span class="step-title">Can I share a design with someone who doesn't have an account?</span> Yes — use <a href="#artist-share-design">Share a design</a> to generate a 30-day public link.</li>
 <li><span class="step-title">What if I forget my password?</span> Use <a href="#guest-forgot-password">Forgot password</a> — a reset link is emailed regardless of whether the account exists, for security.</li>
 </ol>

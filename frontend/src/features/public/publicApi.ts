@@ -1,9 +1,10 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { createApi, fetchBaseQuery, type FetchBaseQueryMeta } from "@reduxjs/toolkit/query/react";
 import type { RootState } from "@/app/store";
 import type { FileConductReportArgs, ReportableAppointment } from "@/features/conduct-reports/conductReports.types";
 import type { PresignUploadResponse } from "@/shared/api/filesApi";
 import type { AvailableSlotsResponse, SlotAvailabilityResponse } from "@/features/appointments/appointment.types";
 import { withReloadPrompt } from "@/features/app-version/reloadRequired";
+import type { FeedSort } from "./discoverLocation";
 
 export interface PublicArtistSummary {
   artistId:        string;
@@ -331,6 +332,19 @@ export interface PortfolioFeedArgs {
   style?:    string;
   category?: string;
   search?:   string;
+  /** Absent = newest first. "nearest" needs lat and lng (the API refuses it without them). */
+  sort?:     FeedSort;
+}
+
+/** One page of the feed: the photos, and how many there are over every page (the X-Total-Count header). */
+export interface PortfolioFeedPage {
+  items: PortfolioImageResponse[];
+  /** NaN when the answer had no such header: show no number rather than a wrong one. */
+  total: number;
+}
+
+function toFeedPage(items: PortfolioImageResponse[], meta: FetchBaseQueryMeta | undefined): PortfolioFeedPage {
+  return { items, total: Number(meta?.response?.headers.get("X-Total-Count") ?? NaN) };
 }
 
 /** One feed (one cache entry): everything but the page, which the infinite query carries itself. */
@@ -339,7 +353,7 @@ export type PortfolioFeedPagesArgs = Omit<PortfolioFeedArgs, "page">;
 export const PORTFOLIO_FEED_PAGE_SIZE = 24;
 
 function portfolioFeedUrl(
-  { lat, lng, radiusKm, page, pageSize = PORTFOLIO_FEED_PAGE_SIZE, style, category, search }: PortfolioFeedArgs,
+  { lat, lng, radiusKm, page, pageSize = PORTFOLIO_FEED_PAGE_SIZE, style, category, search, sort }: PortfolioFeedArgs,
 ): string {
   const params = new URLSearchParams();
   params.set("radiusKm", String(radiusKm));
@@ -350,11 +364,12 @@ function portfolioFeedUrl(
   if (style)        params.set("style",    style);
   if (category)     params.set("category", category);
   if (search)       params.set("search", search);
+  if (sort)         params.set("sort",   sort);
   return `portfolio/feed?${params.toString()}`;
 }
 
 // A new rating changes numbers on screens other than the one it was given on: the Discover feed shows each tattoo's
-// and its artist's average (and ranks by them), the studio cards show the studio's. Only after a rating that was
+// and its artist's average, the studio cards show the studio's. Only after a rating that was
 // saved: a refused one changed nothing.
 const RATING_SHOWN_ELSEWHERE = ["PortfolioFeed", "NearbyStudios"] as const;
 
@@ -472,8 +487,9 @@ export const publicApi = createApi({
       providesTags: ["DesignCatalog"],
     }),
     // One page of the feed (the home page's "Latest work" row).
-    getPortfolioFeed: builder.query<PortfolioImageResponse[], PortfolioFeedArgs>({
+    getPortfolioFeed: builder.query<PortfolioFeedPage, PortfolioFeedArgs>({
       query: portfolioFeedUrl,
+      transformResponse: toFeedPage,
       providesTags: ["PortfolioFeed"],
       // Evict immediately on unmount — navigating back to /discover always
       // fetches fresh data; newly uploaded images won't hide behind stale cache.
@@ -484,14 +500,16 @@ export const publicApi = createApi({
     // the numbers update without a reload and the visitor stays where they scrolled to. Before 7 Dec 2026 the
     // component kept its own list and only the last page was subscribed: a refetch would have appended that page a
     // second time and left the earlier pages stale.
-    getPortfolioFeedPages: builder.infiniteQuery<PortfolioImageResponse[], PortfolioFeedPagesArgs, number>({
+    getPortfolioFeedPages: builder.infiniteQuery<PortfolioFeedPage, PortfolioFeedPagesArgs, number>({
       infiniteQueryOptions: {
         initialPageParam: 1,
-        // A full page means there may be another; a short one is the end (the API returns no total).
+        // A full page means there may be another; a short one is the end. The page's own length, not the total, so
+        // "Load more" doesn't depend on a header.
         getNextPageParam: (lastPage, _allPages, lastPageParam, _allPageParams, queryArg) =>
-          lastPage.length >= (queryArg.pageSize ?? PORTFOLIO_FEED_PAGE_SIZE) ? lastPageParam + 1 : undefined,
+          lastPage.items.length >= (queryArg.pageSize ?? PORTFOLIO_FEED_PAGE_SIZE) ? lastPageParam + 1 : undefined,
       },
       query: ({ queryArg, pageParam }) => portfolioFeedUrl({ ...queryArg, page: pageParam }),
+      transformResponse: toFeedPage,
       providesTags: ["PortfolioFeed"],
       keepUnusedDataFor: 0,
     }),

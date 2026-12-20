@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark, MapPin, X, ChevronLeft, ChevronRight } from "lucide-react";
-import { Button, buttonVariants } from "@/shared/components/ui/button";
+import { Button } from "@/shared/components/ui/button";
 import { Badge }    from "@/shared/components/ui/badge";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
@@ -26,18 +26,54 @@ import {
 import { ReviewSection } from "./ReviewSection";
 import { CategoryTabs } from "./CategoryTabs";
 import { CATEGORIES } from "./categoryConstants";
-import { SHOW_ALL_STYLES_LABEL, styleEmptyHeading } from "../discoverCopy";
+import { FilterChips } from "./FilterChips";
+import { DiscoverEmptyState, DiscoverErrorState, ResultBar, WidenedNotice, type EmptyAction } from "./DiscoverStates";
+import {
+  DEFAULT_RADIUS,
+  radiusInKm,
+  sortFromParam,
+  type FeedSort,
+  type LocationSource,
+  type RadiusChoice,
+} from "../discoverLocation";
+import {
+  ALL_STYLES,
+  EMPTY_ALL_WORK,
+  EMPTY_BROWSE_STUDIOS,
+  EMPTY_BROWSE_WORK,
+  emptyWorkHeading,
+  everyStyle,
+  FILTER_STYLE,
+  inPlace,
+  onlyNear,
+  SORT_LABEL,
+  SORT_NEAREST,
+  SORT_NEWEST,
+  widenedNotice,
+  WORK_ERROR,
+  workAnywhere,
+  worksCount,
+} from "../discoverCopy";
 
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 interface PortfolioFeedProps {
   lat:            number | null;
   lng:            number | null;
-  radiusKm:       number;
-  nearOnly:       boolean;
+  /** How far around lat/lng. */
+  radius:         RadiusChoice;
   keyword:        string;
-  locationSource: "geo" | "default" | "search";
-  locationLabel:  string;
+  locationSource: LocationSource;
+  /** The place's name; "" when the point is known but its town isn't. */
+  city:           string;
+  sort:           FeedSort;
+  onSortChange:   (sort: FeedSort) => void;
+  /** The visitor chose "Only near …" on this visit: an empty place stays empty instead of widening (D3). */
+  stayNear:       boolean;
+  onStayNear:     () => void;
+  onRadiusChange: (radius: RadiusChoice) => void;
+  onClearWords:   () => void;
+  onBrowseStudios: () => void;
   /** The style chip to start on (Discover's ?style=, LP3). Ignored unless it is one of TATTOO_STYLE_OPTIONS' values. */
   initialStyle?:  string;
   /** Told about every style chip change, so Discover can keep ?style= in step. */
@@ -47,8 +83,8 @@ interface PortfolioFeedProps {
    * chips show it and report changes through onStyleChange; initialStyle is then unused.
    */
   style?:         string;
-  /** Shown instead of the default "nothing here" message when the feed is empty (Discover's no-results, P2.6). */
-  emptyState?:    ReactNode;
+  /** Shown instead of the usual empty state when the search named a city (Discover's no-results, P2.6). */
+  noResults?:     ReactNode;
 }
 
 function isKnownStyle(value: string | undefined): value is string {
@@ -59,46 +95,9 @@ function isKnownStyle(value: string | undefined): value is string {
 
 // Keep in sync with TattooStyle.cs constants on the backend.
 const STYLES: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "", label: "All" },
+  { value: "", label: ALL_STYLES },
   ...TATTOO_STYLE_OPTIONS,
 ];
-
-interface StyleChipsProps {
-  activeStyle: string;
-  onChange:    (style: string) => void;
-}
-
-function StyleChips({ activeStyle, onChange }: StyleChipsProps) {
-  return (
-    <div
-      role="group"
-      aria-label="Filter by tattoo style"
-      className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1
-                 -mx-4 px-4 sm:mx-0 sm:px-0"
-    >
-      {STYLES.map(({ value, label }) => {
-        const isActive = activeStyle === value;
-        return (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={isActive}
-            onClick={() => onChange(value)}
-            className={`shrink-0 px-3 py-2 min-h-[44px] rounded-full text-xs font-medium
-                        border transition-colors whitespace-nowrap flex items-center
-                        ${isActive
-                          ? "bg-primary border-primary text-primary-foreground"
-                          : "border-border text-muted-foreground hover:text-foreground hover:border-border/80"
-                        }`}
-          >
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 // ── Skeleton ──────────────────────────────────────────────────────────────────
 
@@ -479,7 +478,8 @@ function MasonryGrid({ images, onOpen, savedIds, onToggleSave, token }: MasonryG
 // ── Main feed component ───────────────────────────────────────────────────────
 
 export function PortfolioFeed({
-  lat, lng, radiusKm, nearOnly, keyword, locationSource, locationLabel, initialStyle, onStyleChange, style, emptyState,
+  lat, lng, radius, keyword, locationSource, city, sort, onSortChange, stayNear, onStayNear, onRadiusChange,
+  onClearWords, onBrowseStudios, initialStyle, onStyleChange, style, noResults,
 }: PortfolioFeedProps) {
   const [ownStyle,      setOwnStyle]     = useState<string>(() => (isKnownStyle(initialStyle) ? initialStyle : ""));
   const activeStyle: string = style === undefined ? ownStyle : isKnownStyle(style) ? style : "";
@@ -489,50 +489,56 @@ export function PortfolioFeed({
   // same number pointing at a different tattoo. By ID the lightbox follows its image wherever it moves, and closes
   // when the image is no longer in the list.
   const [lightboxImageId, setLightboxImageId] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const sortId: string = useId();
 
   const token  = useAppSelector((s) => s.auth.token);
   const userId = useAppSelector((s) => s.auth.user?.id);
 
-  // Effective values actually sent to the backend — distinct from the raw nearOnly/lat/lng
-  // props because of the `nearOnly &&` short-circuit below. The feed is keyed by these, not by
-  // the raw props: e.g. nearOnly flipping true→false while lat is still null (geolocation
-  // still resolving) produces the *same* effective args both before and after, so it is the
-  // same feed and nothing is fetched or cleared.
-  // A keyword search is global by default — it must NOT silently inherit
-  // whatever ambient location DiscoverPage currently has (geolocation result
-  // or the Tirana fallback). It only becomes location-scoped when the visitor
-  // explicitly searched a city (locationSource === "search") AND "Near me" is
-  // still on — so the existing "Near me" pill remains the one on/off switch
-  // for location scoping in every case, keyword or not; a keyword just adds
-  // one more condition on top when the current location isn't an explicit
-  // search. With no keyword, this reduces to exactly today's behavior.
-  const hasKeyword        = keyword.trim().length > 0;
-  const useLocationScope  = nearOnly && (!hasKeyword || locationSource === "search");
-  const effectiveLat      = useLocationScope && lat != null ? lat : undefined;
-  const effectiveLng      = useLocationScope && lng != null ? lng : undefined;
-  const effectiveRadiusKm = useLocationScope ? radiusKm : 50;
+  const words: string = keyword.trim();
+  // Until the browser answers there is no point to measure from, so the feed is everyone's, newest first ("nearest"
+  // without a point is refused by the API).
+  const located: boolean = lat !== null && lng !== null;
+  const scope: RadiusChoice = located ? radius : "anywhere";
 
-  const feedArgs: PortfolioFeedPagesArgs = {
-    lat:      effectiveLat,
-    lng:      effectiveLng,
-    radiusKm: effectiveRadiusKm,
-    style:    activeStyle || undefined,
-    category: activeCategory || undefined,
-    search:   keyword.trim() || undefined,
-  };
+  function argsFor(choice: RadiusChoice): PortfolioFeedPagesArgs {
+    return {
+      lat:      lat ?? undefined,
+      lng:      lng ?? undefined,
+      radiusKm: located ? radiusInKm(choice) : radiusInKm(DEFAULT_RADIUS),
+      style:    activeStyle || undefined,
+      category: activeCategory || undefined,
+      search:   words || undefined,
+      sort:     located && sort === "nearest" ? "nearest" : undefined,
+    };
+  }
 
   // Every loaded page of THIS feed (these args), kept by RTK Query in one cache entry. `currentData`, not `data`:
   // `data` would go on showing the previous filter's tattoos while the new filter loads. A refetch of the same
   // feed (after a rating) keeps `currentData` and swaps it in place, so the list doesn't blink and the page
   // doesn't jump.
-  const { currentData, isFetching, isError, hasNextPage, fetchNextPage, refetch } =
-    useGetPortfolioFeedPagesInfiniteQuery(feedArgs);
+  const near = useGetPortfolioFeedPagesInfiniteQuery(argsFor(scope));
+
+  // D3: nothing near a place the visitor didn't choose, and nothing filtered, so show everywhere's work and say so.
+  // With a filter or a chosen city the empty state offers the wider search as a button instead. One extra request,
+  // and only then. The first page's own length says "none" even when the total's header is missing.
+  const nearIsEmpty: boolean = near.currentData !== undefined && near.currentData.pages[0].items.length === 0;
+  const mayWiden: boolean = nearIsEmpty && scope !== "anywhere" && locationSource !== "search" && !stayNear
+    && words === "" && activeStyle === "" && activeCategory === "";
+  const wide = useGetPortfolioFeedPagesInfiniteQuery(argsFor("anywhere"), { skip: !mayWiden });
+  const widePending: boolean = mayWiden && wide.currentData === undefined && !wide.isError;
+  const wideIsEmpty: boolean = mayWiden && wide.currentData !== undefined && wide.currentData.pages[0].items.length === 0;
+  const widened: boolean = mayWiden && wide.currentData !== undefined && !wideIsEmpty;
+
+  const { currentData, isFetching, isError, hasNextPage, fetchNextPage, refetch } = widened ? wide : near;
+  const shownScope: RadiusChoice = widened ? "anywhere" : scope;
 
   // One list from the pages. By ID, first one wins: if a tattoo is uploaded between two page fetches, everything
   // shifts down one place and the last tattoo of a page comes back as the first of the next.
   const allImages = useMemo(() => {
     const seen = new Set<string>();
-    return (currentData?.pages.flat() ?? []).filter((image) => !seen.has(image.imageId) && seen.add(image.imageId));
+    return (currentData?.pages.flatMap((page) => page.items) ?? [])
+      .filter((image) => !seen.has(image.imageId) && seen.add(image.imageId));
   }, [currentData]);
 
   const lightboxIndex = lightboxImageId === null ? -1 : allImages.findIndex((i) => i.imageId === lightboxImageId);
@@ -553,10 +559,13 @@ export function PortfolioFeed({
     onStyleChange?.(next);
   }
 
-  const activeStyleLabel = TATTOO_STYLE_OPTIONS.find((option) => option.value === activeStyle)?.label;
-
-  function handleCategoryChange(category: string) {
-    setActiveCategory(category);
+  // For a button that its own click takes off the page (the notice's, the empty state's): the focus goes to the
+  // results it changed, not back to the top of the page.
+  function thenFocusResults(run: () => void): () => void {
+    return () => {
+      run();
+      panelRef.current?.focus();
+    };
   }
 
   function handleToggleSave(imageId: string, isSaved: boolean) {
@@ -565,136 +574,78 @@ export function PortfolioFeed({
     else void saveImage(imageId);
   }
 
+  const styleName: string = TATTOO_STYLE_OPTIONS.find((option) => option.value === activeStyle)?.label ?? "";
   // Nothing loaded yet for this feed: the first visit, or a filter that was just changed. (Before 7 Dec 2026 a
   // changed filter showed "nothing found" until its answer arrived.)
-  if (currentData === undefined && isFetching) return (
-    <div className="space-y-4">
-      <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
-      <StyleChips activeStyle={activeStyle} onChange={handleStyleChange} />
-      <PortfolioSkeleton />
-    </div>
-  );
+  const loading: boolean = (currentData === undefined && isFetching) || widePending;
+  const failed:  boolean = !loading && isError && allImages.length === 0;
+  const empty:   boolean = !loading && !failed && allImages.length === 0;
 
-  if (isError && allImages.length === 0) {
-    return (
-      <div className="space-y-4">
-        <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
-        <StyleChips activeStyle={activeStyle} onChange={handleStyleChange} />
-        <div className="flex flex-col items-center gap-4 py-24 text-center">
-          <div className="rounded-full bg-destructive/10 p-6">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="h-9 w-9 stroke-current fill-none stroke-[1.5] text-destructive/60"
-            >
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" strokeLinecap="round" />
-              <circle cx="12" cy="16" r="0.5" fill="currentColor" />
-            </svg>
-          </div>
-          <div className="space-y-1.5">
-            <p className="text-base font-semibold">Could not load portfolio</p>
-            <p className="text-sm text-muted-foreground max-w-xs">
-              The server returned an error. Please try again in a moment.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="text-sm text-link hover:text-foreground underline
-                       underline-offset-4 transition-colors"
-          >
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (allImages.length === 0 && emptyState !== undefined) {
-    return (
-      <div className="space-y-4">
-        <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
-        <StyleChips activeStyle={activeStyle} onChange={handleStyleChange} />
-        {emptyState}
-      </div>
-    );
-  }
-
-  if (allImages.length === 0) {
-    return (
-      <div className="space-y-4">
-        <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
-        <StyleChips activeStyle={activeStyle} onChange={handleStyleChange} />
-        <div className="flex flex-col items-center gap-4 py-24 text-center">
-          <div className="rounded-full bg-muted/40 p-6">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="h-9 w-9 stroke-current fill-none stroke-[1.5] text-muted-foreground/40"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round"
-                d="M15.232 5.232l3.536 3.536M9 11l6.768-6.768a2 2 0 112.828 2.828L11.828
-                   13.828A2 2 0 0110 14.414l-2.828.414.414-2.828A2 2 0 019
-                   10.172V11z" />
-            </svg>
-          </div>
-          <div className="space-y-1.5">
-            {/* With a style chip on, the heading names it (LP3 F2): until portfolios exist, every style link from
-                the home page lands here, and "No portfolio work yet" would hide that a filter is the reason. */}
-            <p className="text-base font-semibold">
-              {activeStyleLabel ? styleEmptyHeading(activeStyleLabel) : "No portfolio work yet"}
-            </p>
-            <p className="text-sm text-muted-foreground max-w-xs">
-              {hasKeyword
-                ? `No tattoos matching "${keyword.trim()}"${useLocationScope ? ` in ${locationLabel}` : ""} found. Try a different search term${useLocationScope ? " or a wider area" : ""}.`
-                : nearOnly
-                  ? "No artists with portfolio images found nearby. Try a larger radius or turn off the location filter."
-                  : activeStyle && activeCategory
-                    ? `No ${activeStyle} ${CATEGORIES.find((c) => c.value === activeCategory)?.label.toLowerCase()} found. Try a different style or category, or browse all.`
-                    : activeStyle
-                      ? `No ${activeStyle} tattoos found. Try a different style or browse all.`
-                      : activeCategory
-                        ? `No ${CATEGORIES.find((c) => c.value === activeCategory)?.label.toLowerCase()} found. Try a different filter or browse all.`
-                        : "Be among the first artists to show your work here."}
-            </p>
-          </div>
-          {activeStyleLabel && (
-            <button
-              type="button"
-              onClick={() => handleStyleChange("")}
-              className={buttonVariants({ variant: "outline", wrapLabel: true, className: "min-h-11" })}
-            >
-              {SHOW_ALL_STYLES_LABEL}
-            </button>
-          )}
-          <Link
-            to="/register"
-            className="text-sm text-link hover:text-foreground underline
-                       underline-offset-4 transition-colors"
-          >
-            Start your free trial →
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
+  const emptyActions: EmptyAction[] = [
+    // Not offered when everywhere was just asked and has nothing either.
+    ...(scope !== "anywhere" && !wideIsEmpty
+      ? [{ label: workAnywhere(styleName), run: thenFocusResults(() => onRadiusChange("anywhere")) }] : []),
+    ...(activeStyle ? [{ label: everyStyle(city, scope), run: thenFocusResults(() => handleStyleChange("")) }] : []),
+    ...(activeCategory ? [{ label: EMPTY_ALL_WORK, run: thenFocusResults(() => setActiveCategory("")) }] : []),
+    ...(words ? [{ label: EMPTY_BROWSE_WORK, run: thenFocusResults(onClearWords) }] : []),
+    { label: EMPTY_BROWSE_STUDIOS, run: onBrowseStudios },
+  ];
 
   return (
-    <div className="space-y-4">
-      <CategoryTabs activeCategory={activeCategory} onChange={handleCategoryChange} />
-      <StyleChips activeStyle={activeStyle} onChange={handleStyleChange} />
+    <div ref={panelRef} tabIndex={-1} className="space-y-4 outline-hidden">
+      <CategoryTabs activeCategory={activeCategory} onChange={setActiveCategory} />
+      <FilterChips label={FILTER_STYLE} options={STYLES} value={activeStyle} onChange={handleStyleChange} />
 
-      <MasonryGrid
-        images={allImages}
-        onOpen={(img) => setLightboxImageId(img.imageId)}
-        savedIds={savedSet}
-        onToggleSave={handleToggleSave}
-        token={token}
+      <WidenedNotice
+        text={widened ? widenedNotice(city, "work") : null}
+        action={onlyNear(city)}
+        onAction={thenFocusResults(onStayNear)}
       />
 
-      {hasNextPage && (
+      <ResultBar
+        text={loading || failed ? "" : worksCount(currentData?.pages[0].total ?? NaN, inPlace(city, shownScope))}
+      >
+        {/* Stays while a new order loads, so the keyboard focus isn't lost; nothing to sort in an empty feed. */}
+        {!empty && !failed && (
+          <div className="flex items-center gap-2.5">
+            <label htmlFor={sortId} className="text-sm text-muted-foreground">{SORT_LABEL}</label>
+            <select
+              id={sortId}
+              value={sort}
+              onChange={(event) => onSortChange(sortFromParam(event.target.value))}
+              className="h-11 rounded-md border border-input bg-background px-3 text-sm text-foreground
+                         focus:outline-hidden focus:ring-2 focus:ring-ring"
+            >
+              <option value="newest">{SORT_NEWEST}</option>
+              <option value="nearest">{SORT_NEAREST}</option>
+            </select>
+          </div>
+        )}
+      </ResultBar>
+
+      {loading && <PortfolioSkeleton />}
+
+      {failed && <DiscoverErrorState message={WORK_ERROR} onRetry={() => void refetch()} />}
+
+      {/* A search that named a city has its own answer (REDESIGN-INK P2.6), unless a category is what emptied it. */}
+      {empty && (noResults !== undefined && activeCategory === "" ? noResults : (
+        <DiscoverEmptyState
+          heading={emptyWorkHeading({ style: styleName, category: activeCategory, words, city, radius: scope })}
+          actions={emptyActions}
+        />
+      ))}
+
+      {!loading && allImages.length > 0 && (
+        <MasonryGrid
+          images={allImages}
+          onOpen={(img) => setLightboxImageId(img.imageId)}
+          savedIds={savedSet}
+          onToggleSave={handleToggleSave}
+          token={token}
+        />
+      )}
+
+      {!loading && hasNextPage && (
         <div className="flex justify-center pt-2 pb-6">
           <Button
             variant="outline"

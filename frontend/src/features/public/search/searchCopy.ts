@@ -2,12 +2,14 @@
 // Marketing's copy sheet (claude-shared/handoffs/code-to-marketing-redesign-ink-copy-sheet-2026-12-18.md).
 
 import type { ArtistSuggestion } from "../publicApi";
+import { inPlace, TAB_WORK } from "../discoverCopy";
+import type { RadiusChoice } from "../discoverLocation";
 import { styleLabel, type SearchParts } from "./parseSearchQuery";
 
 export type ChipKind = "style" | "city" | "rest";
 
 export const SEARCH_FIELD_LABEL: string = "Search styles, artists or cities";
-export const SEARCH_FIELD_PLACEHOLDER: string = "Fineline in Tirana";
+export const SEARCH_FIELD_PLACEHOLDER: string = "e.g. fineline in Tirana";
 export const SEARCH_FIELD_HINT: string =
   "Type it the way you'd say it, like \u201cJapanese sleeve artist\u201d or \u201cblackwork near Durrës\u201d.";
 export const SEARCH_UNDERSTOOD_AS: string = "Understood as";
@@ -41,9 +43,10 @@ export function removeChipLabel(kind: ChipKind, value: string): string {
 
 // Discover (P2.4, P2.6)
 /** The Studios tab's line when the search has words or a style it can't apply. */
-export function studiosTabScopeLine(parts: SearchParts, place: string): string {
+export function studiosTabScopeLine(parts: SearchParts, city: string, radius: RadiusChoice): string {
   const what: string = parts.style && parts.rest.trim() ? "the style and your words" : parts.style ? "the style" : "your words";
-  return `Showing every studio in ${place}. To filter by ${what}, open the Portfolio tab.`;
+  const where: string = radius === "anywhere" ? "" : ` ${inPlace(city, radius)}`;
+  return `Showing every studio${where}. To filter by ${what}, open the ${TAB_WORK} tab.`;
 }
 
 /** No results (P2.6): "No studios in Elbasan do Japanese yet", "No studios in Elbasan yet", "No studios do Japanese yet". */

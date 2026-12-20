@@ -161,9 +161,9 @@ export function StudioSkeleton({ count = 6 }: { count?: number } = {}): ReactEle
         <div key={i} className="rounded-lg overflow-hidden border border-border/40">
           <Skeleton className="h-40 w-full rounded-none" />
           <div className="p-4 space-y-2.5">
-            <Skeleton className="h-4 w-36" />
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-4 w-36 max-w-full" />
+            <Skeleton className="h-3 w-24 max-w-full" />
+            <Skeleton className="h-3 w-20 max-w-full" />
           </div>
         </div>
       ))}
