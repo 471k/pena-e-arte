@@ -7,6 +7,7 @@ import { cn }             from "@/shared/utils/cn";
 import { PortfolioFeed }  from "./PortfolioFeed";
 import { DiscoverLocation } from "./DiscoverLocation";
 import { DiscoverStudios }  from "./DiscoverStudios";
+import { ViewSwitch }       from "./DiscoverView";
 import { AuthenticatedNav, BrandMark } from "./PublicPageHeader";
 import { DEFAULT_CITY, DEFAULT_LAT, DEFAULT_LNG } from "../defaultLocation";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
@@ -29,7 +30,9 @@ import {
   lookUpCity,
   radiusFromParam,
   sortFromParam,
+  viewFromParam,
   type CityLookup,
+  type DiscoverView,
   type FoundPlace,
   type LocationSource,
   type RadiusChoice,
@@ -58,8 +61,8 @@ const TABS: ReadonlyArray<{ value: ActiveTab; label: string }> = [
   { value: "studios",   label: TAB_STUDIOS },
 ];
 
-/** What Discover keeps in its address (LP3 D11): the search, the tab, the distance and the order. */
-type DiscoverParam = "q" | "where" | "style" | "tab" | "km" | "sort";
+/** What Discover keeps in its address (LP3 D11): the search, the tab, the distance, the order and the view. */
+type DiscoverParam = "q" | "where" | "style" | "tab" | "km" | "sort" | "view";
 
 /** Where the page looks. `lat`/`lng` are null until the browser, or the lookup of a link's city, has answered. */
 interface DiscoverPlace {
@@ -148,6 +151,9 @@ export function DiscoverPage(): ReactElement {
 
   // Tab state lives in the URL so a shared /discover?tab=studios link opens on the right tab.
   const activeTab: ActiveTab = searchParams.get("tab") === "studios" ? "studios" : "portfolio";
+
+  const view: DiscoverView = viewFromParam(searchParams.get("view"));
+  const changeView = (next: DiscoverView): void => writeParams({ view: next === "map" ? "map" : "" });
 
   // Words search everywhere unless the visitor named a city or chose a distance: someone looking for an artist by
   // name must not miss them because of a location the page guessed. The button then says "Anywhere" too.
@@ -383,34 +389,38 @@ export function DiscoverPage(): ReactElement {
 
         {searchError && <p className="mt-3 text-sm text-destructive-text" role="alert">{searchError}</p>}
 
-        {/* flex-wrap (LP3): at 200% text the two tabs are wider than a 320px screen; the second drops below. */}
-        <div role="tablist" aria-label="What to show" className="mt-6 flex flex-wrap border-b border-rule">
-          {TABS.map((tab) => {
-            const selected: boolean = activeTab === tab.value;
-            return (
-              <button
-                key={tab.value}
-                ref={(element) => { tabRefs.current[tab.value] = element; }}
-                type="button"
-                role="tab"
-                id={`tab-${tab.value}`}
-                aria-selected={selected}
-                aria-controls={`panel-${tab.value}`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => selectTab(tab.value)}
-                onKeyDown={handleTabKey}
-                className={cn(
-                  "-mb-px min-h-12 border-b-2 px-[16px] text-base transition-colors",
-                  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  selected
-                    ? "border-primary font-semibold text-foreground"
-                    : "border-transparent font-medium text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        {/* flex-wrap (LP3): at 200% text the two tabs are wider than a 320px screen; the second drops below. The switch
+            is beside the tabs from page-md (800px), and in the result bar below it. */}
+        <div className="mt-6 flex items-end justify-between gap-4 border-b border-rule">
+          <div role="tablist" aria-label="What to show" className="flex flex-wrap">
+            {TABS.map((tab) => {
+              const selected: boolean = activeTab === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  ref={(element) => { tabRefs.current[tab.value] = element; }}
+                  type="button"
+                  role="tab"
+                  id={`tab-${tab.value}`}
+                  aria-selected={selected}
+                  aria-controls={`panel-${tab.value}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => selectTab(tab.value)}
+                  onKeyDown={handleTabKey}
+                  className={cn(
+                    "-mb-px min-h-12 border-b-2 px-[16px] text-base transition-colors",
+                    "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    selected
+                      ? "border-primary font-semibold text-foreground"
+                      : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <ViewSwitch view={view} onViewChange={changeView} className="mb-1.5 hidden shrink-0 page-md:inline-flex" />
         </div>
 
         {/* Tab panel with fade transition on switch */}
@@ -418,6 +428,8 @@ export function DiscoverPage(): ReactElement {
           <div id="panel-portfolio" role="tabpanel" aria-labelledby="tab-portfolio" hidden={activeTab !== "portfolio"}>
             {activeTab === "portfolio" && (
               <PortfolioFeed
+                view={view}
+                onViewChange={changeView}
                 lat={place.lat}
                 lng={place.lng}
                 radius={shownRadius}
@@ -441,6 +453,8 @@ export function DiscoverPage(): ReactElement {
           <div id="panel-studios" role="tabpanel" aria-labelledby="tab-studios" hidden={activeTab !== "studios"}>
             {activeTab === "studios" && (
               <DiscoverStudios
+                view={view}
+                onViewChange={changeView}
                 lat={place.lat}
                 lng={place.lng}
                 radius={radius}

@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { Info } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
-import { EMPTY_LINE, TRY_AGAIN } from "../discoverCopy";
+import { emptyLine, TRY_AGAIN } from "../discoverCopy";
 
 // What both Discover tabs show around their results (DISCOVER-FIXES 5.6, 5.8, 5.9): the "you're seeing everywhere"
 // notice, the count, the empty state and the error state.
@@ -57,7 +57,7 @@ export function DiscoverEmptyState({ heading, actions }: { heading: string; acti
   return (
     <section className="max-w-2xl py-8" data-testid="discover-empty">
       <h2 className="text-2xl font-semibold leading-tight [overflow-wrap:anywhere]">{heading}</h2>
-      <p className="mt-3 text-base text-muted-foreground">{EMPTY_LINE}</p>
+      <p className="mt-3 text-base text-muted-foreground">{emptyLine(actions.length)}</p>
       <div className="mt-6 flex flex-wrap gap-3">
         {actions.map((action, index) => (
           <button

@@ -101,3 +101,30 @@ export async function cityAt(latitude: number, longitude: number): Promise<strin
     return "";
   }
 }
+
+/** How the results are shown (D7). In the address as `view=map`; absent means the list. */
+export type DiscoverView = "list" | "map";
+
+export function viewFromParam(value: string | null): DiscoverView {
+  return value === "map" ? "map" : "list";
+}
+
+/** South-west and north-east corners, as Leaflet takes them. */
+export type MapBounds = [[number, number], [number, number]];
+
+/** The square around a circle of `km` at a point: what the map shows for a distance. */
+export function boundsAround(lat: number, lng: number, km: number): MapBounds {
+  const KM_PER_DEGREE = 111.32;
+  const up: number = km / KM_PER_DEGREE;
+  // A degree of longitude gets shorter towards the poles.
+  const across: number = km / (KM_PER_DEGREE * Math.max(Math.cos((lat * Math.PI) / 180), 0.01));
+  return [[lat - up, lng - across], [lat + up, lng + across]];
+}
+
+/** The smallest box around the points; null when there are none. */
+export function boundsOf(points: ReadonlyArray<readonly [number, number]>): MapBounds | null {
+  if (points.length === 0) return null;
+  const lats: number[] = points.map(([lat]) => lat);
+  const lngs: number[] = points.map(([, lng]) => lng);
+  return [[Math.min(...lats), Math.min(...lngs)], [Math.max(...lats), Math.max(...lngs)]];
+}

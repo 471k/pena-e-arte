@@ -507,6 +507,7 @@ or test name. Check width and spacing too, not height alone.
 - **Filter rows are `FilterChips`**: a visible label, `aria-pressed`, a check mark on the chosen one (never colour alone), wrapping instead of scrolling sideways. The artist page uses the same rows.
 - **One empty state per cause** (`DiscoverStates.tsx`, strings in `discoverCopy.ts`): the heading names what was searched, the buttons change the search, and the error state is separate and has Try again.
 - **Status regions stay mounted.** `WidenedNotice` keeps its `role="status"` box and changes only what is inside; a region added together with its text is often not read out.
+- **The map is a view of the list, not another search** (`DiscoverMap`): it filters `useGetStudioMapQuery` to the list's studios, sits in an `isolate` box (Leaflet's z-indexes go to 1000), and its pins are repeated as links under it. Leaflet's stylesheet isn't layered, so a utility inside the map needs `!`.
 - **Several URL params in one action go in one write** (`writeParams`): React Router's functional `setSearchParams` doesn't queue, so a second call in the same handler overwrites the first.
 
 ## Border colours (DISCOVER-FIXES, 2026-12-19)

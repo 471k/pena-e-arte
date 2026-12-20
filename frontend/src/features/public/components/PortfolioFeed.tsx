@@ -27,11 +27,13 @@ import { ReviewSection } from "./ReviewSection";
 import { CategoryTabs } from "./CategoryTabs";
 import { CATEGORIES } from "./categoryConstants";
 import { FilterChips } from "./FilterChips";
+import { MapView, ViewSwitch } from "./DiscoverView";
 import { DiscoverEmptyState, DiscoverErrorState, ResultBar, WidenedNotice, type EmptyAction } from "./DiscoverStates";
 import {
   DEFAULT_RADIUS,
   radiusInKm,
   sortFromParam,
+  type DiscoverView,
   type FeedSort,
   type LocationSource,
   type RadiusChoice,
@@ -45,6 +47,8 @@ import {
   everyStyle,
   FILTER_STYLE,
   inPlace,
+  MAP_EMPTY,
+  MAP_WORK_NOTE,
   onlyNear,
   SORT_LABEL,
   SORT_NEAREST,
@@ -58,6 +62,9 @@ import {
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 interface PortfolioFeedProps {
+  /** The photos, or a map of the studios behind them (D7). */
+  view:           DiscoverView;
+  onViewChange:   (view: DiscoverView) => void;
   lat:            number | null;
   lng:            number | null;
   /** How far around lat/lng. */
@@ -478,7 +485,7 @@ function MasonryGrid({ images, onOpen, savedIds, onToggleSave, token }: MasonryG
 // ── Main feed component ───────────────────────────────────────────────────────
 
 export function PortfolioFeed({
-  lat, lng, radius, keyword, locationSource, city, sort, onSortChange, stayNear, onStayNear, onRadiusChange,
+  view, onViewChange, lat, lng, radius, keyword, locationSource, city, sort, onSortChange, stayNear, onStayNear, onRadiusChange,
   onClearWords, onBrowseStudios, initialStyle, onStyleChange, style, noResults,
 }: PortfolioFeedProps) {
   const [ownStyle,      setOwnStyle]     = useState<string>(() => (isKnownStyle(initialStyle) ? initialStyle : ""));
@@ -574,6 +581,7 @@ export function PortfolioFeed({
     else void saveImage(imageId);
   }
 
+  const studioSlugs = useMemo(() => new Set(allImages.map((image) => image.studioSlug)), [allImages]);
   const styleName: string = TATTOO_STYLE_OPTIONS.find((option) => option.value === activeStyle)?.label ?? "";
   // Nothing loaded yet for this feed: the first visit, or a filter that was just changed. (Before 7 Dec 2026 a
   // changed filter showed "nothing found" until its answer arrived.)
@@ -590,6 +598,14 @@ export function PortfolioFeed({
     ...(words ? [{ label: EMPTY_BROWSE_WORK, run: thenFocusResults(onClearWords) }] : []),
     { label: EMPTY_BROWSE_STUDIOS, run: onBrowseStudios },
   ];
+
+  // A search that named a city has its own answer (REDESIGN-INK P2.6), unless a category is what emptied it.
+  const emptyState: ReactNode = noResults !== undefined && activeCategory === "" ? noResults : (
+    <DiscoverEmptyState
+      heading={emptyWorkHeading({ style: styleName, category: activeCategory, words, city, radius: scope })}
+      actions={emptyActions}
+    />
+  );
 
   return (
     <div ref={panelRef} tabIndex={-1} className="space-y-4 outline-hidden">
@@ -621,21 +637,30 @@ export function PortfolioFeed({
             </select>
           </div>
         )}
+        <ViewSwitch view={view} onViewChange={onViewChange} className="inline-flex page-md:hidden" />
       </ResultBar>
 
-      {loading && <PortfolioSkeleton />}
+      {view === "map" && !failed && (
+        <>
+          {!empty && <p className="text-sm text-muted-foreground">{MAP_WORK_NOTE}</p>}
+          <MapView
+            lat={lat}
+            lng={lng}
+            radius={shownScope}
+            isShown={(studio) => studioSlugs.has(studio.slug)}
+            busy={loading}
+            empty={empty ? emptyState : <DiscoverEmptyState heading={MAP_EMPTY} actions={emptyActions} />}
+          />
+        </>
+      )}
+
+      {view === "list" && loading && <PortfolioSkeleton />}
 
       {failed && <DiscoverErrorState message={WORK_ERROR} onRetry={() => void refetch()} />}
 
-      {/* A search that named a city has its own answer (REDESIGN-INK P2.6), unless a category is what emptied it. */}
-      {empty && (noResults !== undefined && activeCategory === "" ? noResults : (
-        <DiscoverEmptyState
-          heading={emptyWorkHeading({ style: styleName, category: activeCategory, words, city, radius: scope })}
-          actions={emptyActions}
-        />
-      ))}
+      {view === "list" && empty && emptyState}
 
-      {!loading && allImages.length > 0 && (
+      {view === "list" && !loading && allImages.length > 0 && (
         <MasonryGrid
           images={allImages}
           onOpen={(img) => setLightboxImageId(img.imageId)}
