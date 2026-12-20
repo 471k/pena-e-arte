@@ -3,6 +3,11 @@ import { act, render, screen } from "@testing-library/react";
 
 import { GoogleSignInButton } from "@/shared/components/GoogleSignInButton";
 
+// The failure line blames the browser or a blocker, not Google (21 Dec): it shows when Google's script or button
+// never arrives, which is almost always a blocker, a browser setting or no network to Google.
+const FAILURE_LINE =
+  "Google sign-in didn't load. Your browser or an ad blocker may be blocking it. You can sign in with your email instead.";
+
 describe("GoogleSignInButton", () => {
   const originalGoogle = window.google;
 
@@ -27,7 +32,7 @@ describe("GoogleSignInButton", () => {
       await vi.advanceTimersByTimeAsync(8000);
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent(/unavailable right now/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(FAILURE_LINE);
   });
 
   it("hides the button container when the SDK never loads", async () => {
@@ -119,12 +124,14 @@ describe("GoogleSignInButton", () => {
         await vi.advanceTimersByTimeAsync(2500);
       });
 
-      expect(screen.getByRole("alert")).toHaveTextContent(/unavailable right now/i);
+      expect(screen.getByRole("alert")).toHaveTextContent(FAILURE_LINE);
     });
 
     // Release gate, 25 Nov: in Google's refusal state the iframe is 0x0 but tabbable. Until it is
-    // sized, our container must be inert (no Tab stop) and invisible, not only after the 2.5 s check.
-    it("keeps the container inert and invisible while Google has not sized its button", async () => {
+    // sized, our container must be inert (no Tab stop) and unseen, not only after the 2.5 s check.
+    // 21 Dec: unseen means opacity-0, NEVER invisible. Google's FedCM button (real Chrome) doesn't size its
+    // frame inside a visibility: hidden container, so with invisible it never appeared.
+    it("keeps the container inert and see-through (never invisible) while Google has not sized its button", async () => {
       renderButton.mockImplementation((container: HTMLElement) => {
         container.appendChild(document.createElement("iframe"));
       });
@@ -140,7 +147,9 @@ describe("GoogleSignInButton", () => {
         });
         elapsed += step;
         expect(container, `at ${elapsed} ms`).toHaveAttribute("inert");
-        expect(container, `at ${elapsed} ms`).toHaveClass("invisible");
+        expect(container, `at ${elapsed} ms`).toHaveClass("opacity-0");
+        expect(container, `at ${elapsed} ms`).not.toHaveClass("invisible");
+        expect(container, `at ${elapsed} ms`).not.toHaveClass("hidden");
       }
 
       await act(async () => {
@@ -172,9 +181,25 @@ describe("GoogleSignInButton", () => {
       });
 
       expect(container).not.toHaveAttribute("inert");
+      expect(container).not.toHaveClass("opacity-0");
       expect(container).not.toHaveClass("invisible");
       expect(container).not.toHaveClass("hidden");
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("is never invisible while it waits for Google's script either", async () => {
+      delete window.google;
+      render(<GoogleSignInButton onCredential={vi.fn()} />);
+      const container = screen.getByTestId("google-signin-button");
+
+      for (const step of [0, 1000, 3000, 3900]) {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(step);
+        });
+        expect(container).toHaveAttribute("data-status", "loading");
+        expect(container).toHaveClass("opacity-0");
+        expect(container).not.toHaveClass("invisible");
+      }
     });
 
     it("initializes with the credential callback wired to onCredential", () => {

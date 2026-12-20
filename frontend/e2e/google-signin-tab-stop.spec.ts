@@ -12,9 +12,14 @@ import { mockApiFallback } from "./helpers";
  * the real refusal state was measured to be (an iframe that is 0x0 and tabbable), and a "rendered" mode sizes it
  * at ~300 ms as production does. The rendered mode is the control: it must find the stop, which proves the probe
  * can see an iframe stop at all, so the refused mode's zero is not a blind spot.
+ *
+ * 21 Dec: the "needs-visible" mode behaves like Google's real FedCM button in Chrome, which doesn't size its frame
+ * inside a `visibility: hidden` or `display: none` container (measured in a real Chrome 158, 20 Dec). The
+ * "rendered" stub sized its frame whatever the container looked like, which is how a loading state of `invisible`
+ * passed every test while real Chrome visitors only ever saw the failure line.
  */
 
-type Mode = "refused" | "rendered";
+type Mode = "refused" | "rendered" | "needs-visible";
 
 const STUB = `
 (() => {
@@ -32,6 +37,13 @@ const STUB = `
       container.appendChild(iframe);
       if (mode === "rendered") {
         setTimeout(() => { iframe.style.width = "300px"; iframe.style.height = "44px"; }, 300);
+      }
+      if (mode === "needs-visible") {
+        // Like the real FedCM button: it sizes its frame only if, when it is ready to draw, the frame is shown.
+        setTimeout(() => {
+          const shown = getComputedStyle(iframe).visibility !== "hidden" && container.getClientRects().length > 0;
+          if (shown) { iframe.style.width = "300px"; iframe.style.height = "44px"; }
+        }, 300);
       }
     },
   } } };
@@ -135,5 +147,49 @@ test.describe("Google sign-in container: no Tab stop until Google has rendered",
     // And it is reachable within a second, not only after the 2.5 s deadline.
     const firstStop = samples.find((s) => s.inContainer);
     expect(firstStop?.t ?? Infinity).toBeLessThan(1000);
+  });
+});
+
+// GOOGLE-BUTTON-INVISIBLE, 21 Dec: in real Chrome the button never appeared, because the loading state was
+// `invisible`. With the "needs-visible" stub this test goes red if `invisible` comes back (checked when it was written).
+test.describe("Google sign-in button: drawn by a button that only draws when shown", () => {
+  // React's dev StrictMode runs the effect twice, so the stub draws two frames here (production draws one).
+  const frameOf = (page: Page) => page.getByTestId("google-signin-button").locator("iframe").first();
+
+  async function openWith(page: Page, path: string, mode: Mode): Promise<void> {
+    await page.addInitScript((m: Mode) => {
+      (window as unknown as { __gsiMode: Mode }).__gsiMode = m;
+      localStorage.setItem("cookie-consent", "accepted");
+    }, mode);
+    await mockApiFallback(page);
+    await page.route("https://ipapi.co/**", (route) => route.abort());
+    await page.route("https://*.tile.openstreetmap.org/**", (route) => route.abort());
+    await page.route("https://accounts.google.com/gsi/client**", (route) =>
+      route.fulfill({ status: 200, contentType: "application/javascript", body: STUB }),
+    );
+    await page.goto(path);
+  }
+
+  for (const path of ["/login", "/register"]) {
+    test(`${path}: the button is ready, with no failure line`, async ({ page }) => {
+      await openWith(page, path, "needs-visible");
+      const container = page.getByTestId("google-signin-button");
+
+      await expect(container).toHaveAttribute("data-status", "ready", { timeout: 5000 });
+      await expect(frameOf(page)).toHaveCSS("width", "300px");
+      await expect(page.getByText("Google sign-in didn't load", { exact: false })).toHaveCount(0);
+    });
+  }
+
+  // White bars (SIGNUP-FIXES flag 8): on the ink page, Chrome paints an opaque light backdrop beside Google's light
+  // frame because the page is `color-scheme: dark`. The frame gets `color-scheme: light` there, and only there.
+  test("the frame is color-scheme light on the dark ink page, and left alone on a light page", async ({ page }) => {
+    await openWith(page, "/register", "needs-visible");
+    await expect(frameOf(page)).toHaveCSS("color-scheme", "light");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
+
+    await page.goto("/login");
+    await expect(page.getByTestId("google-signin-button")).toHaveAttribute("data-status", "ready", { timeout: 5000 });
+    await expect(frameOf(page)).toHaveCSS("color-scheme", "normal");
   });
 });
