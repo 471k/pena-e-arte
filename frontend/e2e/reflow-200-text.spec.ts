@@ -19,7 +19,7 @@ const PAGES: ReadonlyArray<{ name: string; path: string; ready: string; token?: 
   { name: "owner artist profile", path: `/artists/${ARTIST_ID}`, ready: "[role='tablist']", token: OWNER_TOKEN, email: "owner@tinta-alma.com", landing: /^(?!.*\/login).+/ },
   { name: "artist today", path: "/today", ready: "main h1", token: ARTIST_TOKEN, email: "rafaela@tinta-alma.com", landing: /^(?!.*\/login).+/ },
   { name: "public map", path: "/map", ready: "nav a[href='/register']" },
-  { name: "register", path: "/register", ready: "[aria-label='Registration type']" },
+  { name: "register", path: "/register", ready: "[data-testid='register-mode']" },
 ];
 
 for (const width of [320, 360] as const) {
@@ -41,6 +41,38 @@ for (const width of [320, 360] as const) {
         { message: "the page scrolls sideways" }).toBeLessThanOrEqual(0);
     });
   }
+}
+
+// SIGNUP-FIXES (20 Dec 2026): the sign-up's second step, with its errors open: the joined web address field, the map with
+// its buttons, and the two-column rows are all on it. The page is measured, and every box in the form.
+for (const width of [320, 360] as const) {
+  test(`/register, the studio step, at ${width}px and 200% text: nothing runs past the screen`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = "200%"; });
+    });
+    await mockApiFallback(page);
+    await page.route("**/api/v1/public/countries/*/default-currency", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ currency: "ALL" }) }));
+    await page.goto("/register");
+    await page.getByLabel("Email").fill("owner@tinta-alma.com");
+    await page.getByLabel("Password", { exact: true }).fill("Password123!");
+    await page.getByLabel("Confirm password", { exact: true }).fill("Password123!");
+    await page.getByRole("button", { name: "Next: your studio" }).click();
+    await expect(page.locator(".leaflet-container")).toBeVisible();
+    await page.getByRole("button", { name: "Start your free trial" }).click();
+    await expect(page.getByRole("heading", { name: "Fix 5 things to continue" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const past = Array.from(document.querySelectorAll("main *"))
+        .filter((el) => !el.closest(".leaflet-container")) // tiles are larger than the map, which cuts them off
+        .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > vw + 0.5; })
+        .map((el) => `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
+      if (document.documentElement.scrollWidth > vw) past.push("the page scrolls sideways");
+      return past;
+    }), { message: "something on the studio step runs past the screen" }).toEqual([]);
+  });
 }
 
 // LP1 (2026-12-04): the public marketing pages' CONTENT at 200% text. Scoped to <main>: the shared public header

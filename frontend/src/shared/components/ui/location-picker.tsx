@@ -1,9 +1,9 @@
 "use client";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
-import { Loader2, LocateFixed, MapPin } from "lucide-react";
+import { Crosshair, Loader2, LocateFixed, MapPin } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "@/shared/utils/cn";
 import { DEFAULT_LAT, DEFAULT_LNG } from "@/features/public/defaultLocation";
@@ -96,11 +96,18 @@ interface LocationPickerProps {
   onChange:  (val: LocationPickerValue & { streetAddress: string; countryCode: string }) => void;
   error?:    string;
   className?: string;
+  /** The id of "Pin the centre of the map", so a form's error summary can lead there. */
+  pinButtonId?: string;
 }
+
+// 32px with a mouse, 44px where the pointer is a finger. They wrap rather than overflow at large text.
+const MAP_BUTTON = "h-auto min-h-8 whitespace-normal py-1 gap-1.5 text-xs shadow-md pointer-coarse:min-h-11";
 
 // ── component ────────────────────────────────────────────────────────────────
 
-export function LocationPicker({ value, onChange, error, className }: LocationPickerProps) {
+export function LocationPicker({ value, onChange, error, className, pinButtonId }: LocationPickerProps) {
+  const mapRef  = useRef<L.Map | null>(null);
+  const errorId = useId();
   const hasInitial = value != null && !isNaN(value.lat) && !isNaN(value.lng) && value.lat !== 0;
 
   const [pin,       setPin]       = useState<[number, number] | null>(
@@ -157,6 +164,12 @@ export function LocationPicker({ value, onChange, error, className }: LocationPi
     onChange({ lat, lng, city: geo.city, streetAddress: geo.streetAddress, countryCode: geo.countryCode });
   }
 
+  // The keyboard's way to place the pin: Leaflet moves the focused map with the arrow keys, this pins where it stands.
+  function handlePinCentre() {
+    const centre = mapRef.current?.getCenter().wrap(); // wrap: the map can be moved around the world more than once
+    if (centre) void handlePin(centre.lat, centre.lng);
+  }
+
   function handleUseMyLocation() {
     if (!("geolocation" in navigator)) return;
     setLocating(true);
@@ -173,16 +186,25 @@ export function LocationPicker({ value, onChange, error, className }: LocationPi
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("@container space-y-1.5", className)}>
       {/* Map */}
       {/* isolate: Leaflet's panes and controls use z-indexes up to 1000; without their own stacking
           context they paint over any dropdown or dialog that opens above the map. */}
-      <div className="relative isolate rounded-md overflow-hidden border border-input h-[260px]">
+      <div className="relative isolate">
+        <div className="h-[260px] overflow-hidden rounded-md border border-input">
         <MapContainer
           center={DEFAULT_CENTER}
           zoom={DEFAULT_ZOOM}
           className="h-full w-full"
           zoomControl
+          // The wheel scrolls the page past the map. Zooming: the + and - buttons, a double click, a pinch.
+          scrollWheelZoom={false}
+          ref={(map) => {
+            mapRef.current = map;
+            const container = map?.getContainer();
+            container?.setAttribute("role", "region");
+            container?.setAttribute("aria-label", "Map: move it to your studio, then pin the centre");
+          }}
         >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -206,30 +228,44 @@ export function LocationPicker({ value, onChange, error, className }: LocationPi
             />
           )}
         </MapContainer>
+        </div>
 
-        {/* "My location" button */}
-        <div className="absolute top-2 right-2 z-[1000]">
+        {/* Over the map where it is at least 24rem wide, else under it: on a phone, and on any screen at large text,
+            two buttons and the hint would cover most of the map. left-14 keeps clear of Leaflet's zoom buttons. */}
+        <div className="mt-2 flex flex-wrap gap-2 @sm:absolute @sm:top-2 @sm:right-2 @sm:left-14 @sm:z-[1000] @sm:mt-0 @sm:justify-end">
+          <Button
+            id={pinButtonId}
+            type="button"
+            size="sm"
+            variant="secondary"
+            className={MAP_BUTTON}
+            onClick={handlePinCentre}
+            aria-describedby={error ? errorId : undefined}
+          >
+            <Crosshair className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Pin the centre of the map
+          </Button>
           <Button
             type="button"
             size="sm"
             variant="secondary"
-            className="h-8 gap-1.5 shadow-md text-xs"
+            className={MAP_BUTTON}
             onClick={handleUseMyLocation}
             disabled={locating}
           >
             {locating
-              ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              : <LocateFixed className="h-3.5 w-3.5" />}
+              ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+              : <LocateFixed className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
             My location
           </Button>
         </div>
 
         {/* Hint before any pin */}
         {!pin && !locating && (
-          // w-max with a cap, not nowrap: at 200% text the one-line pill was wider than the map (30px past a 320px screen).
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-[1000] bg-background/90 backdrop-blur-sm border rounded-full px-3 py-1 text-xs text-center text-muted-foreground shadow-sm pointer-events-none w-max max-w-[calc(100%-24px)]">
-            Click the map to pin your studio
-          </div>
+          // A pill over a wide map, clear of the map's credit line; a line under a narrow one (see the buttons above).
+          <p className="mt-2 text-xs text-muted-foreground @sm:pointer-events-none @sm:absolute @sm:bottom-7 @sm:left-1/2 @sm:z-[1000] @sm:mt-0 @sm:w-max @sm:max-w-[calc(100%-24px)] @sm:-translate-x-1/2 @sm:rounded-full @sm:border @sm:bg-background/90 @sm:px-3 @sm:py-1 @sm:text-center @sm:shadow-sm @sm:backdrop-blur-sm">
+            Click the map, or move it and choose 'Pin the centre of the map'
+          </p>
         )}
       </div>
 
@@ -255,7 +291,7 @@ export function LocationPicker({ value, onChange, error, className }: LocationPi
               </span>
             </>
           ) : (
-            <span>{error ?? "No location pinned yet"}</span>
+            <span id={error ? errorId : undefined}>{error ?? "No location pinned yet"}</span>
           )}
         </span>
         {pin && !resolving && (
@@ -267,7 +303,7 @@ export function LocationPicker({ value, onChange, error, className }: LocationPi
 
       {/* Validation error when there's a pin but city is empty */}
       {error && label && (
-        <p className="text-xs text-destructive-text">{error}</p>
+        <p id={errorId} className="text-xs text-destructive-text">{error}</p>
       )}
     </div>
   );

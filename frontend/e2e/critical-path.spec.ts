@@ -5,37 +5,32 @@ import { STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID, OWNER_TOKEN, CLIENT_TOKEN, mo
 // Mock helpers
 // ---------------------------------------------------------------------------
 
-async function mockStudioRegistration(page: Page) {
-  await page.route("**/api/v1/studios", async (route) => {
-    if (route.request().method() === "POST") {
-      await route.fulfill({
-        status: 201,
-        contentType: "application/json",
-        body: JSON.stringify({
-          id:                   STUDIO_ID,
-          name:                 "Tinta & Alma",
-          slug:                 "tinta-alma",
-          city:                 "Porto",
-          latitude:             41.1579,
-          longitude:            -8.6291,
-          showPlatformBranding: true,
-          allowBrandingRemoval: false,
-          trialExpiresAt:       new Date(Date.now() + 14 * 86_400_000).toISOString(),
-          createdAt:            new Date().toISOString(),
-          isActive:             true,
-          slugLockedAt:         null,
-          countryCode:          "PT",
-          currency:             "EUR",
-          currencyLocked:       false,
-        }),
-      });
-    } else {
-      await route.continue();
-    }
-  });
-
-  await page.route("**/api/v1/auth/register", async (route) => {
-    await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+/** The sign-up is ONE request with the account and the studio. Returns the bodies sent. */
+async function mockStudioRegistration(page: Page): Promise<Record<string, unknown>[]> {
+  const sent: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/auth/register/studio-owner", async (route) => {
+    sent.push(route.request().postDataJSON() as Record<string, unknown>);
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id:                   STUDIO_ID,
+        name:                 "Tinta & Alma",
+        slug:                 "tinta-alma",
+        city:                 "Porto",
+        latitude:             41.1579,
+        longitude:            -8.6291,
+        showPlatformBranding: true,
+        allowBrandingRemoval: false,
+        trialExpiresAt:       new Date(Date.now() + 14 * 86_400_000).toISOString(),
+        createdAt:            new Date().toISOString(),
+        isActive:             true,
+        slugLockedAt:         null,
+        countryCode:          "PT",
+        currency:             "EUR",
+        currencyLocked:       false,
+      }),
+    });
   });
 
   // Nominatim reverse geocoding (triggered by clicking the LocationPicker map)
@@ -59,6 +54,8 @@ async function mockStudioRegistration(page: Page) {
       body: JSON.stringify({ countryCode: "PT", currency: "EUR" }),
     });
   });
+
+  return sent;
 }
 
 async function mockStudioMe(page: Page) {
@@ -151,23 +148,24 @@ async function mockBookingApis(page: Page) {
 test.describe("Critical path — register, login, create appointment", () => {
 
   test("owner registers a studio successfully", async ({ page }) => {
-    await mockStudioRegistration(page);
+    const sent = await mockStudioRegistration(page);
     await mockAuthLogin(page, OWNER_TOKEN);
 
     await page.goto("/register");
 
-    // ── Step 1: Studio details ─────────────────────────────────────────────
-    // The Label text is "Studio name" (htmlFor="name")
+    // ── Step 1: the account ────────────────────────────────────────────────
+    await page.getByLabel("Email").fill("owner@tinta-alma.com");
+    await page.getByLabel("Password", { exact: true }).fill("Password123!");
+    await page.getByLabel("Confirm password", { exact: true }).fill("Password123!");
+    await page.getByRole("button", { name: "Next: your studio" }).click();
+
+    // ── Step 2: the studio ─────────────────────────────────────────────────
+    await expect(page.getByLabel("Studio name")).toBeFocused();
     await page.getByLabel("Studio name").fill("Tinta & Alma");
-    // Slug auto-fills from name; leave as-is
+    // The web address fills itself from the name.
+    await expect(page.getByLabel("Your studio's web address")).toHaveValue("tinta-alma");
 
-    // NIPT (business tax ID) is required as of the 2026-07-22 NIPT feature —
-    // format is a letter, 8 digits, then a letter (see UpdateStudioNiptValidator).
-    await page.getByLabel("Business tax ID (NIPT)").fill("L01234567A");
-
-    // Street address is required as of the 2026-09-16 studio-address feature —
-    // STEP_1_FIELDS includes addressLine1, so "Next" can't advance without it. Kept
-    // under useAddressGeocode's 5-char minLength so it never fires the debounced
+    // Kept under useAddressGeocode's 5-char minLength so it never fires the debounced
     // forward-geocode fetch (whose mocked response below isn't shaped for that call,
     // only for the map's reverse-geocode) — avoids a race with the manual pin placed below.
     await page.getByLabel("Street address").fill("N/A");
@@ -177,23 +175,20 @@ test.describe("Critical path — register, login, create appointment", () => {
     const mapContainer = page.locator(".leaflet-container");
     await mapContainer.waitFor({ state: "visible", timeout: 15_000 });
     await mapContainer.click();
+    await expect(page.getByLabel("City")).toHaveValue("Porto", { timeout: 5_000 });
 
-    // Wait for the location label to appear (geocoding mock resolves immediately)
-    await expect(page.getByText("Porto")).toBeVisible({ timeout: 5_000 });
-
-    await page.getByRole("button", { name: "Next" }).click();
-
-    // ── Step 2: Owner account ──────────────────────────────────────────────
-    // Label "Email" (htmlFor="email"), "Password" (htmlFor="password"),
-    // "Confirm password" (htmlFor="confirmPassword")
-    await page.getByLabel("Email").fill("owner@tinta-alma.com");
-    await page.getByLabel("Password", { exact: true }).fill("Password123!");
-    await page.getByLabel("Confirm password", { exact: true }).fill("Password123!");
-
-    await page.getByRole("button", { name: "Register" }).click();
+    // The tax ID is optional (SIGNUP-FIXES, 20 Dec 2026) and left empty here.
+    expect(sent).toHaveLength(0);
+    await page.getByRole("button", { name: "Start your free trial" }).click();
 
     // After registration the app dispatches setCredentials and navigates to /dashboard
     await expect(page).toHaveURL(/\/dashboard/i, { timeout: 10_000 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      password: "Password123!",
+      studio: { name: "Tinta & Alma", slug: "tinta-alma", city: "Porto", ownerEmail: "owner@tinta-alma.com" },
+    });
+    expect(sent[0].studio).not.toHaveProperty("nipt");
   });
 
   test("owner logs in successfully", async ({ page }) => {
