@@ -36,7 +36,7 @@
        - System.Data.SqlClient 4.9.1: CVE-2022-41064 and CVE-2024-0056, through Hangfire.MySqlStorage 2.0.3 -> Dapper 1.50.5.
          Never used to connect (the app talks to MySQL only); pinned so the shipped copy is not a vulnerable one. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
     <PackageReference Include="System.Text.Json" Version="11.0.1" />
   </ItemGroup>
