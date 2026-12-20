@@ -116,6 +116,10 @@ public class CreateAppointmentHandler
 }
 ```
 
+**A tenant and its first user in one request:** anything that creates both follows `RegisterStudioOwnerHandler`'s order.
+Check everything that can refuse, before any write; create the account with the in-memory tenant id; save the tenant; if
+that save throws, delete the account with `CancellationToken.None` and rethrow; only then jobs, notifications and emails.
+
 ---
 
 ## FluentValidation Pattern

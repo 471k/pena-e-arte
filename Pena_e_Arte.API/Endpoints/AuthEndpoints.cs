@@ -18,6 +18,7 @@ public static class AuthEndpoints
         group.MapPost("/login", Login).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/register", Register).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/register/solo-artist", RegisterSoloArtist).AllowAnonymous().RequireRateLimiting("auth");
+        group.MapPost("/register/studio-owner", RegisterStudioOwner).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/oauth/login", OAuthLogin).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/oauth/register", OAuthRegister).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/forgot-password", ForgotPassword).AllowAnonymous().RequireRateLimiting("auth");
@@ -75,6 +76,15 @@ public static class AuthEndpoints
     {
         await mediator.Send(new RegisterSoloArtistCommand(request), ct);
         return Results.NoContent();
+    }
+
+    private static async Task<IResult> RegisterStudioOwner(
+        RegisterStudioOwnerRequest request,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        StudioResponse result = await mediator.Send(new RegisterStudioOwnerCommand(request), ct);
+        return Results.Created($"/api/v1/studios/{result.Id}", result);
     }
 
     private static async Task<IResult> OAuthLogin(

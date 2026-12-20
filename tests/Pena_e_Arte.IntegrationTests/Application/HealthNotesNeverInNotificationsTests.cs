@@ -78,6 +78,7 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Application/Auth/Commands/ConfirmChangeEmailCommand.cs"] = "account email: notice and links only",
         ["Pena_e_Arte.Application/Auth/Commands/ForgotPasswordCommand.cs"] = "account email: reset link only",
         ["Pena_e_Arte.Application/Auth/Commands/RegisterSoloArtistCommand.cs"] = "account email: verification link only",
+        ["Pena_e_Arte.Application/Auth/Commands/RegisterStudioOwnerCommand.cs"] = "account email: verification link only",
         ["Pena_e_Arte.Application/Auth/Commands/RegisterUserCommand.cs"] = "account email: verification link only",
         ["Pena_e_Arte.Application/Auth/Commands/RequestChangeEmailCommand.cs"] = "account email: confirmation link only",
         ["Pena_e_Arte.Application/Auth/Commands/ResendVerificationEmailCommand.cs"] = "account email: verification link only",
