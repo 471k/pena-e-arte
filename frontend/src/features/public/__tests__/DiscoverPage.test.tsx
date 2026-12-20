@@ -1155,6 +1155,8 @@ describe("DiscoverPage — nothing near: widen by itself, and say so (D3)", () =
     const empty = await screen.findByTestId("discover-empty");
     expect(within(empty).getByRole("heading", { level: 2 })).toHaveTextContent("No work in Tirana yet");
     expect(within(empty).getAllByRole("button").map((b) => b.textContent)).toEqual(["Browse studios"]);
+    // One button: no "Try one of these".
+    expect(within(empty).getByText("TattooOS is new, so studios are still joining.")).toBeInTheDocument();
     expect(screen.queryByTestId("widened-notice")).not.toBeInTheDocument();
   });
 

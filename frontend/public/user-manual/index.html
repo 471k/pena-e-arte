@@ -744,7 +744,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Discover feed</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>Tattoo work and studios at <code>/discover</code>, where the home page's main button leads. It starts from the visitor's location (or, without one, from Tirana) and shows either a feed of tattoo photos, <strong>Tattoo work</strong>, or a grid of studios, <strong>Studios</strong>, switchable with a tab. The search, the city, the distance, the style and the sorting are kept in the page address, so you can share the link or come back with Back and see the same results; your own location is never in the address, only a city you typed. Signed-in visitors see their account menu instead of sign-in links. Discover uses the same dark look as the <a href="#guest-home">home page</a> (ink, ivory and violet), whatever your device's light or dark setting.</p>
+<p>Tattoo work and studios at <code>/discover</code>, where the home page's main button leads. It starts from the visitor's location (or, without one, from Tirana) and shows either a feed of tattoo photos, <strong>Tattoo work</strong>, or a grid of studios, <strong>Studios</strong>, switchable with a tab. The search, the city, the distance, the style, the sorting and the map view are kept in the page address, so you can share the link or come back with Back and see the same results; your own location is never in the address, only a city you typed. Signed-in visitors see their account menu instead of sign-in links. Discover uses the same dark look as the <a href="#guest-home">home page</a> (ink, ivory and violet), whatever your device's light or dark setting.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Discover wireframe, wide window">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
@@ -759,6 +759,8 @@ ol.steps li { margin: 6px 0; }
 <text x="40" y="150" font-size="11" font-weight="700">Tattoo work</text><rect x="40" y="157" width="66" height="2" fill="#7c3aed"/>
 <text x="122" y="150" font-size="11" fill-opacity="0.7">Studios</text>
 <line x1="40" y1="159" x2="720" y2="159" stroke="currentColor" stroke-opacity="0.2"/>
+<rect x="624" y="132" width="96" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<rect x="626" y="134" width="44" height="18" rx="3" fill="currentColor" fill-opacity="0.2"/><text x="638" y="147" font-size="9">List</text><text x="684" y="147" font-size="9">Map</text>
 <text x="40" y="184" font-size="9" fill-opacity="0.6">Show</text>
 <rect x="80" y="170" width="70" height="22" rx="11" fill="currentColor" fill-opacity="0.2"/><text x="90" y="185" font-size="9">✓ All work</text>
 <rect x="156" y="170" width="46" height="22" rx="11" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="167" y="185" font-size="9">Fresh</text>
@@ -780,7 +782,24 @@ ol.steps li { margin: 6px 0; }
 <text x="380" y="468" font-size="9" fill-opacity="0.6" text-anchor="middle">Privacy Policy · Terms · Contact</text>
 </svg>
 </figure>
-<figcaption>Discover: the search box with the location button beside it, the Tattoo work tab with its two labelled filter rows, the count and the sort menu. On a phone the location button sits under the search box</figcaption>
+<figcaption>Discover: the search box with the location button beside it, the Tattoo work tab with its two labelled filter rows, the List / Map switch, the count and the sort menu. On a phone the location button sits under the search box and the switch beside the count</figcaption>
+<figure class="wireframe">
+<svg viewBox="0 0 760 300" role="img" aria-label="Discover map view wireframe">
+<text x="40" y="24" font-size="11" fill-opacity="0.7">Tattoo work</text>
+<text x="122" y="24" font-size="11" font-weight="700">Studios</text><rect x="122" y="31" width="42" height="2" fill="#7c3aed"/>
+<rect x="624" y="6" width="96" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+<rect x="670" y="8" width="48" height="18" rx="3" fill="currentColor" fill-opacity="0.2"/><text x="638" y="21" font-size="9">List</text><text x="684" y="21" font-size="9">Map</text>
+<rect x="40" y="44" width="680" height="190" rx="4" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.2"/>
+<circle cx="200" cy="150" r="6" fill="#7c3aed"/><circle cx="340" cy="190" r="6" fill="#7c3aed"/><circle cx="520" cy="110" r="6" fill="#7c3aed"/>
+<rect x="265" y="106" width="150" height="72" rx="4" fill="currentColor" fill-opacity="0.08" stroke="currentColor" stroke-opacity="0.2"/>
+<text x="275" y="124" font-size="10" font-weight="700">Ink &amp; Soul Studio</text>
+<text x="275" y="140" font-size="9" fill-opacity="0.6">Tirana</text>
+<text x="275" y="155" font-size="9">View studio →</text><text x="275" y="169" font-size="9">Get directions →</text>
+<text x="40" y="256" font-size="10" font-weight="700">3 studios on the map</text>
+<text x="40" y="276" font-size="9">Ink &amp; Soul Studio · Tirana</text><text x="270" y="276" font-size="9">Black Lotus · Tirana</text><text x="500" y="276" font-size="9">Studio Hije · Durrës</text>
+</svg>
+</figure>
+<figcaption>Discover's map view: the same results as pins, and the same studios listed under the map</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
 <li><span class="step-title">Location resolves automatically</span> — the browser is asked for permission; if denied or unavailable, the page starts from Tirana, Albania. A link that already names a city (for example from the home page's search) looks up that city instead and doesn't ask.</li>
@@ -792,6 +811,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Show</span> picks the kind of photo: All work, Fresh, Healed, or Flash &amp; designs. A check mark shows which is on; it combines with the style.</li>
 <li><span class="step-title">Style</span> picks a tattoo style (Blackwork, Realism, Traditional, etc.). Tattoo work tab only; the search box follows the style you pick.</li>
 <li><span class="step-title">Count and sort</span>: above the photos you see how many works match (for example <em>37 works in Tirana</em>), and <span class="step-title">Sort</span> puts the <em>Newest</em> or the <em>Nearest</em> first. Above the studio cards you see how many studios there are.</li>
+<li><span class="step-title">List or Map</span>: <span class="step-title">Map</span> shows the same results on a map. On <em>Studios</em>, each pin is a studio from the list. On <em>Tattoo work</em>, the pins are the studios behind the photos loaded so far; <em>Load more</em> can add pins. Click a pin for the studio's page or directions in Google Maps. The same studios are listed under the map, for the keyboard and for screen readers.</li>
 <li><span class="step-title">Nothing near you yet?</span> Discover looks everywhere by itself and says so: &ldquo;Nothing near Tirana yet, so you're seeing work from everywhere.&rdquo; Click <em>Only near Tirana</em> to go back. It does this only when you haven't searched, filtered or named a city.</li>
 <li><span class="step-title">No results</span>: when a search with a style or a city finds nothing yet, Discover says so (for example &ldquo;No studios in Elbasan do Japanese yet&rdquo;, &ldquo;TattooOS is new, so studios are still joining&rdquo;) and offers up to three links: the style in every city, every studio in that city, and <em>Browse all studios</em>. With no city named, the same happens with buttons, for example <em>Watercolor anywhere</em>, <em>Every style in Tirana</em> and <em>Browse studios</em>.</li>
 <li><span class="step-title">Click a photo</span> to open it full-size with reviews and a "Book with [artist]" button; click a studio card to open its full profile.</li>
@@ -805,7 +825,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Studio map</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>A full-screen interactive map (at <code>/map</code>) showing every registered studio as a pin. Useful for browsing by geography rather than by search term.</p>
+<p>A full-screen interactive map (at <code>/map</code>) showing every registered studio as a pin. Useful for browsing by geography rather than by search term. To see only the results of a search on a map, use the <strong>List / Map</strong> switch on <a href="#guest-discover">Discover</a> instead.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Studio map wireframe">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>

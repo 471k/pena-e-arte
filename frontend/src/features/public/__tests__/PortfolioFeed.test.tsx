@@ -31,6 +31,7 @@ function renderFeed(
     <Provider store={store}>
       <MemoryRouter>
         <PortfolioFeed
+          view="list" onViewChange={() => {}}
           lat={null} lng={null} radius={50} keyword="" locationSource="default" city="Tirana"
           sort="newest" onSortChange={() => {}} stayNear={false} onStayNear={() => {}} onRadiusChange={() => {}}
           onClearWords={() => {}} onBrowseStudios={() => {}}

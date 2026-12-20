@@ -1,11 +1,12 @@
-import { useRef, type ReactElement } from "react";
+import { useRef, type ReactElement, type ReactNode } from "react";
 import { useGetNearbyStudiosQuery, type NearbyStudioResponse } from "../publicApi";
-import { radiusInKm, type LocationSource, type RadiusChoice } from "../discoverLocation";
+import { radiusInKm, type DiscoverView, type LocationSource, type RadiusChoice } from "../discoverLocation";
 import {
   EMPTY_SEE_WORK,
   EMPTY_STUDIOS_ANYWHERE,
   emptyStudiosHeading,
   inPlace,
+  MAP_EMPTY,
   onlyNear,
   STUDIOS_ERROR,
   studiosCount,
@@ -15,9 +16,13 @@ import { NoSearchResults } from "../search/NoSearchResults";
 import type { SearchParts } from "../search/parseSearchQuery";
 import { studiosTabScopeLine } from "../search/searchCopy";
 import { StudioCard, StudioSkeleton } from "./StudioCard";
+import { MapView, ViewSwitch } from "./DiscoverView";
 import { DiscoverEmptyState, DiscoverErrorState, ResultBar, WidenedNotice, type EmptyAction } from "./DiscoverStates";
 
 interface DiscoverStudiosProps {
+  /** The studio cards, or the same studios on a map (D7). */
+  view:           DiscoverView;
+  onViewChange:   (view: DiscoverView) => void;
   lat:            number | null;
   lng:            number | null;
   radius:         RadiusChoice;
@@ -36,7 +41,7 @@ interface DiscoverStudiosProps {
 
 /** Discover's Studios tab: the studios around the page's location, nearest first (the API's order). */
 export function DiscoverStudios({
-  lat, lng, radius, locationSource, city, search, onSearch, stayNear, onStayNear, onRadiusChange, onSeeWork,
+  view, onViewChange, lat, lng, radius, locationSource, city, search, onSearch, stayNear, onStayNear, onRadiusChange, onSeeWork,
 }: DiscoverStudiosProps): ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
   const located: boolean = lat !== null && lng !== null;
@@ -71,6 +76,13 @@ export function DiscoverStudios({
     { label: EMPTY_SEE_WORK, run: onSeeWork },
   ];
 
+  const studioIds: ReadonlySet<string> = new Set(studios.map((studio) => studio.studioId));
+  function emptyState(heading: string): ReactNode {
+    return search.city !== null
+      ? <NoSearchResults parts={search} onSearch={onSearch} />
+      : <DiscoverEmptyState heading={heading} actions={emptyActions} />;
+  }
+
   return (
     <div ref={panelRef} tabIndex={-1} className="space-y-4 outline-hidden">
       <WidenedNotice
@@ -79,30 +91,40 @@ export function DiscoverStudios({
         onAction={thenFocusResults(onStayNear)}
       />
 
-      <ResultBar text={loading || failed ? "" : studiosCount(studios.length, inPlace(city, widened ? "anywhere" : radius))} />
+      <ResultBar text={loading || failed ? "" : studiosCount(studios.length, inPlace(city, widened ? "anywhere" : radius))}>
+        <ViewSwitch view={view} onViewChange={onViewChange} className="inline-flex page-md:hidden" />
+      </ResultBar>
 
-      {loading && <StudioSkeleton />}
+      {view === "list" && loading && <StudioSkeleton />}
 
       {failed && <DiscoverErrorState message={STUDIOS_ERROR} onRetry={() => void shown.refetch()} />}
 
-      {empty && (search.city !== null
-        ? <NoSearchResults parts={search} onSearch={onSearch} />
-        : <DiscoverEmptyState heading={emptyStudiosHeading(city, radius)} actions={emptyActions} />)}
+      {view === "list" && empty && emptyState(emptyStudiosHeading(city, radius))}
 
-      {!loading && studios.length > 0 && (
-        <>
-          {/* P2.4: the nearby query takes no style or words; say so rather than seem to apply them. */}
-          {leftOut && (
-            <p className="text-sm text-muted-foreground" data-testid="studios-scope-line">
-              {studiosTabScopeLine(search, city, radius)}
-            </p>
-          )}
-          <div className="grid grid-cols-1 gap-4 page-md:grid-cols-2 page-lg:grid-cols-3">
-            {studios.map((studio) => (
-              <StudioCard key={studio.studioId} studio={studio} />
-            ))}
-          </div>
-        </>
+      {/* P2.4: the nearby query takes no style or words; say so rather than seem to apply them. */}
+      {!loading && studios.length > 0 && leftOut && (
+        <p className="text-sm text-muted-foreground" data-testid="studios-scope-line">
+          {studiosTabScopeLine(search, city, radius)}
+        </p>
+      )}
+
+      {view === "map" && !failed && (
+        <MapView
+          lat={lat}
+          lng={lng}
+          radius={widened ? "anywhere" : radius}
+          isShown={(studio) => studioIds.has(studio.id)}
+          busy={loading}
+          empty={emptyState(MAP_EMPTY)}
+        />
+      )}
+
+      {view === "list" && !loading && studios.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 page-md:grid-cols-2 page-lg:grid-cols-3">
+          {studios.map((studio) => (
+            <StudioCard key={studio.studioId} studio={studio} />
+          ))}
+        </div>
       )}
     </div>
   );

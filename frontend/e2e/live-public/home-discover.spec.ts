@@ -158,6 +158,16 @@ test("Discover: the location button says where it looks and opens the picker @ph
   await expect(button).toBeFocused();
 });
 
+// DISCOVER-FIXES Step 6 (19 Dec 2026). Whether there are studios to pin depends on the site, so only the map itself is asked for.
+test("Discover: the Map view opens @phone", async ({ page }) => {
+  await page.goto("/discover?tab=studios");
+  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Map" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/view=map/);
+  const region = page.getByRole("region", { name: "Map of studios" });
+  await expect(region).toBeVisible();
+  await expect(region.locator(".leaflet-container")).toBeVisible();
+});
+
 for (const path of ["/", "/discover"]) {
   test(`${path} at 320px: no sideways scroll`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });

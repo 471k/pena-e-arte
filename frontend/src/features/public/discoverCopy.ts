@@ -72,7 +72,9 @@ export function onlyNear(city: string): string {
 }
 
 // Empty and error states
-export const EMPTY_LINE: string = "TattooOS is new, so studios are still joining. Try one of these:";
+export function emptyLine(ways: number): string {
+  return `TattooOS is new, so studios are still joining.${ways > 1 ? " Try one of these:" : ""}`;
+}
 export const EMPTY_ALL_WORK: string = "All work";
 export const EMPTY_BROWSE_WORK: string = "Browse all work";
 export const EMPTY_BROWSE_STUDIOS: string = "Browse studios";
@@ -117,6 +119,22 @@ export function workAnywhere(style: string): string {
 /** "Every style in Tirana", or "Every style" when the search is already everywhere. */
 export function everyStyle(city: string, radius: RadiusChoice): string {
   return radius === "anywhere" ? "Every style" : `Every style ${inPlace(city, radius)}`;
+}
+
+// The List / Map switch (D7)
+export const VIEW_LABEL: string = "View";
+export const VIEW_LIST: string = "List";
+export const VIEW_MAP: string = "Map";
+export const MAP_REGION: string = "Map of studios";
+export const MAP_WORK_NOTE: string = "Pins show the studios behind the work in the list.";
+export const MAP_EMPTY: string = "No studios to show on the map here yet.";
+export const MAP_VIEW_STUDIO: string = "View studio →";
+export const MAP_DIRECTIONS: string = "Get directions →";
+export const MAP_ERROR: string = "Couldn't load the map's studios. Check your connection and try again.";
+export const MAP_CHUNK_ERROR: string = "Couldn't load the map. Check your connection and try again.";
+
+export function mapStudiosCount(count: number): string {
+  return `${count} ${count === 1 ? "studio" : "studios"} on the map`;
 }
 
 // The studio line (D11)
