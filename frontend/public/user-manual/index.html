@@ -1017,7 +1017,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Register a studio</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗ (redirected to dashboard)</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
-<p>A two-step wizard at <code>/register</code> that creates a brand-new studio and its owner account together. Step 1 collects the studio's identity, location, and business tax ID (NIPT); step 2 creates the owner's login, either by password or by continuing with Google (an Apple option appears alongside it once Apple Sign-In is configured for this deployment).</p>
+<p>A two-step sign-up at <code>/register</code>. Step 1 creates the owner's login details (a password, or Google, or Apple where configured); step 2 describes the studio. Nothing is created until you press &ldquo;Start your free trial&rdquo;.</p>
 <p>Studio owners usually arrive here from <strong>For studios</strong> in the site header (Features → Start your free trial), from the line under Discover's results (&ldquo;Run a tattoo studio?&rdquo;), or from the FAQ.</p>
 <p>Choose a plan on <a href="#guest-pricing">Pricing</a>, then register: every <strong>Choose …</strong> and <strong>Start your free trial</strong> button there opens this page, and the studio picks and pays for its plan from Billing once it is set up.</p>
 <figure class="wireframe">
@@ -1026,24 +1026,28 @@ ol.steps li { margin: 6px 0; }
 <text x="16" y="25" font-size="11" font-weight="700">TattooOS</text>
 <rect x="270" y="60" width="220" height="380" rx="10" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
 <text x="380" y="90" font-size="12" font-weight="700" text-anchor="middle">Register your studio</text>
-<text x="380" y="106" font-size="9" fill-opacity="0.6" text-anchor="middle">Step 1 of 2 — Studio details</text>
+<text x="380" y="106" font-size="9" fill-opacity="0.6" text-anchor="middle">Your account ✓ — Your studio</text>
 <text x="290" y="128" font-size="9" fill-opacity="0.6">Studio name</text><rect x="290" y="134" width="180" height="20" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<text x="290" y="168" font-size="9" fill-opacity="0.6">URL slug</text><rect x="290" y="174" width="180" height="20" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<text x="290" y="208" font-size="9" fill-opacity="0.6">Studio location (map picker)</text>
+<text x="290" y="168" font-size="9" fill-opacity="0.6">Your studio's web address</text><rect x="290" y="174" width="180" height="20" rx="4" fill="currentColor" fill-opacity="0.05"/>
+<text x="290" y="208" font-size="9" fill-opacity="0.6">Country, street address and map</text>
 <rect x="290" y="214" width="180" height="90" rx="4" fill="currentColor" fill-opacity="0.06"/>
-<rect x="290" y="316" width="180" height="26" rx="4" fill="#7c3aed"/><text x="360" y="333" font-size="10" fill="#fff">Next</text>
-<text x="500" y="200" font-size="9" fill-opacity="0.7">Slug auto-fills from name</text>
+<rect x="290" y="316" width="180" height="26" rx="4" fill="#7c3aed"/><text x="380" y="333" font-size="10" fill="#fff" text-anchor="middle">Start your free trial</text>
+<text x="500" y="200" font-size="9" fill-opacity="0.7">Fills itself from the name</text>
 <line x1="495" y1="195" x2="472" y2="145" stroke="currentColor" stroke-opacity="0.4" stroke-dasharray="3,3"/>
 </svg>
 </figure>
-<figcaption>Studio registration — step 1 shown; step 2 swaps in owner email / password or OAuth</figcaption>
+<figcaption>Studio registration: step 2 shown; step 1 asks for the email and a password, or Google</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li><span class="step-title">Step 1 — Studio details:</span> Studio name (auto-generates a URL slug you can still edit), pick the studio's location on the map picker, and enter your business tax ID (NIPT) — one letter, 8 digits, one letter (e.g. L01234567A). This is used for invoicing and business verification and is never shown publicly.</li>
-<li>Click <span class="step-title">Next</span> to proceed to step 2.</li>
-<li><span class="step-title">Step 2 — Owner account:</span> enter the owner's email, then either set a password + confirm, or click the Google button to continue with OAuth instead (this replaces the password fields; an Apple option appears alongside Google once Apple Sign-In is configured for this deployment).</li>
-<li>Submit to create the studio, create the owner account, sign in, and land on the Dashboard.</li>
+<li>Under <span class="step-title">Who's signing up?</span>, keep <span class="step-title">I run a studio</span>. (<span class="step-title">I'm an independent artist</span> is a shorter, one-step form on the Free plan.)</li>
+<li><span class="step-title">Your account:</span> enter your email, then choose a password (at least 8 characters, with an uppercase letter, a lowercase letter and a number) and confirm it, or use the Google button instead, which fills in your email and needs no password (an Apple option appears alongside Google once Apple Sign-In is configured for this deployment). Click <span class="step-title">Next: your studio</span>.</li>
+<li><span class="step-title">Your studio:</span> enter the studio's name. <span class="step-title">Your studio's web address</span> fills itself from the name, and the line under it shows the full link clients will use; edit it if you like. If it's taken, a number is added, and you can change it once later in Studio Settings.</li>
+<li>Choose the <span class="step-title">Country</span>, then type the <span class="step-title">Street address</span>: the map under it moves to the address. You can also click the map, drag the pin, or use <span class="step-title">My location</span>. Without a mouse: move to the map with Tab, move it with the arrow keys, then choose <span class="step-title">Pin the centre of the map</span>. The mouse wheel scrolls the page, not the map.</li>
+<li>Check the <span class="step-title">City</span>. The address or the pin fills it in; what you type yourself is kept. Address line 2 and the postal code are optional.</li>
+<li><span class="step-title">Business details:</span> the tax ID (NIPT) is optional: one letter, 8 digits, one letter (e.g. L01234567A). You can add it later in Studio Settings; Billing asks for a NIPT or a personal number before your first payment. It's never shown publicly. Then check the <span class="step-title">Currency</span> your studio prices in.</li>
+<li>Click <span class="step-title">Start your free trial</span>. This creates your account and your studio together, signs you in and opens the Dashboard. If something is missing, a list at the top says what to fix; click a line to go to that field.</li>
 </ol>
+<div class="callout callout-tip"><strong>Tip:</strong> if you refresh the page, what you typed is kept in this tab (not your password) until you finish or close the tab.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> a referral code in the link (<code>?ref=CODE</code>) is applied automatically and gives you 44 days free instead of 14. The code has to be active: one that is deactivated or past its expiry date is refused with a message.</div>
 <div class="crosslinks">See also: <a href="#owner-dashboard">Owner dashboard</a>, <a href="#owner-referral">Referral programme</a></div>
 </section>
@@ -3805,7 +3809,7 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Click a group's name to open it, and again to close it. Groups don't stay open between visits.</li>
 <li>Under <span class="step-title">Business details</span>, edit your <span class="step-title">Studio URL</span> slug (one-time only — it locks after the first change).</li>
-<li>Update <span class="step-title">Studio name</span>, <span class="step-title">Street address</span> (stays in sync with the map below — type an address to move the pin, or drag the pin to update the address), <span class="step-title">Phone</span> (the country prefix follows your studio's country; change it if needed, then type the number), <span class="step-title">Country</span> (in this and the phone-prefix dropdown, typing a country's first letters jumps to it), and <span class="step-title">Timezone</span> (controls how appointment times are shown in emails, texts, and reports; each option shows its UTC offset and a readable name, your country's zones are listed first under "Suggested", and typing a city's first letters jumps to it), then <span class="step-title">Save changes</span>.</li>
+<li>Update <span class="step-title">Studio name</span>, <span class="step-title">Street address</span> (stays in sync with the map below — type an address to move the pin, or drag the pin to update the address; without a mouse, move the map with the arrow keys and choose <span class="step-title">Pin the centre of the map</span>), <span class="step-title">Phone</span> (the country prefix follows your studio's country; change it if needed, then type the number), <span class="step-title">Country</span> (in this and the phone-prefix dropdown, typing a country's first letters jumps to it), and <span class="step-title">Timezone</span> (controls how appointment times are shown in emails, texts, and reports; each option shows its UTC offset and a readable name, your country's zones are listed first under "Suggested", and typing a city's first letters jumps to it), then <span class="step-title">Save changes</span>.</li>
 <li>New studios and artists start with the country, phone prefix, currency and timezone filled in from your location (your internet connection's location, or your browser's settings). Check them and change any that are wrong.</li>
 <li>If you haven't added your <span class="step-title">Business tax ID (NIPT)</span> yet, a banner prompts you to add it — its <span class="step-title">Add now</span> opens Business details and puts you in the field. Format is one letter, 8 digits, one letter (e.g. L01234567A). Once saved, the field becomes read-only; contact support to change it. It's never shown to clients.</li>
 <li><span class="step-title">Hours and closures</span>: <span class="step-title">Studio hours</span> (weekly opening hours — clients can only book within these, regardless of any individual artist's own working hours; a default Mon–Fri, 9am–6pm schedule is applied automatically at registration; studio hours, artists' hours, closures and time off all follow your studio's timezone, all year round) and <span class="step-title">Studio closures</span> (dates the whole studio is shut).</li>

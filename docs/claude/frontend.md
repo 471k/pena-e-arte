@@ -498,10 +498,10 @@ or test name. Check width and spacing too, not height alone.
 ## Public ink scope and paper (REDESIGN-INK, 2026-12-18)
 
 - **Two public palettes.** `data-theme="public"` (brand accents on the public palette) is every public page's scope,
-  except Home and Discover, which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
+  except Home, Discover and (since 20 Dec 2026) studio sign-up, which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
   ground, **dark in both colour schemes** (no `prefers-color-scheme` block). `PublicContentLayout` and
   `PublicThemeScope` take `theme?: "public" | "public-ink"` (default `"public"`); only `HomePage` and the router's
-  `/discover` pass the ink value. Never add a page to the ink scope without the decision being made first.
+  `/discover` and `/register` pass the ink value. Never add a page to the ink scope without the decision being made first.
 - **Reach.** Like the other scopes, the ink block also selects `body:has([data-theme="public-ink"]) > :not(#root)`
   (Radix portals) and `[data-sonner-toaster]`, plus `[data-cookie-banner]` (the banner is rendered by `main.tsx`
   beside the router, outside every page's wrapper). `html:has([data-theme="public-ink"])` paints the canvas only.
@@ -533,6 +533,22 @@ or test name. Check width and spacing too, not height alone.
 - **Status regions stay mounted.** `WidenedNotice` keeps its `role="status"` box and changes only what is inside; a region added together with its text is often not read out.
 - **The map is a view of the list, not another search** (`DiscoverMap`): it filters `useGetStudioMapQuery` to the list's studios, sits in an `isolate` box (Leaflet's z-indexes go to 1000), and its pins are repeated as links under it. Leaflet's stylesheet isn't layered, so a utility inside the map needs `!`.
 - **Several URL params in one action go in one write** (`writeParams`): React Router's functional `setSearchParams` doesn't queue, so a second call in the same handler overwrites the first.
+
+## Long forms: the error list and the kept answers (SIGNUP-FIXES, 2026-12-20)
+
+`/register` is the model (`features/studios/components/register/`); reuse both on other long forms.
+
+- **An error list at the top** (`RegisterErrorSummary`, the GOV.UK Design System's pattern): when a button finds errors, a
+  `role="alert"` box says "Fix N things to continue", takes the focus, and has one link per error, in the order the
+  fields stand on the page, that focuses the field. The messages under the fields stay, tied with `aria-describedby`.
+  A server's refusal uses the same box; if it is about a field, with a link.
+- **One schema per step.** A zod refinement over the whole object does not run while any other field of it is invalid
+  (a map without a pin is `NaN`), so a rule about two fields of step 1 stays silent until step 2 is filled in.
+- **Answers survive a refresh** (`registerDraft.ts`): `sessionStorage`, key `tattooos.register.draft.v1`, saved 500 ms after
+  a change and at once on `pagehide`, read once, cleared after sign-up. **Never** the password, the provider or its token.
+  Every read and write is in a `try/catch`: no storage means no draft, never an error on screen.
+- **PII note:** that draft holds the owner's email, the studio's address and its NIPT in this tab only, until sign-up or
+  until the tab closes. Nothing is sent anywhere, and it must never be logged.
 
 ## Border colours (DISCOVER-FIXES, 2026-12-19)
 

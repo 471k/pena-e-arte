@@ -60,6 +60,37 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
     await assertNoViolations(new AxeBuilder({ page }).exclude(".leaflet-container"), page);
   });
 
+  // SIGNUP-FIXES (20 Dec 2026): the states the plain scan of /register doesn't reach.
+  test("studio sign-up: both steps with their errors open, and the independent artist's form, have no violations", async ({ page }) => {
+    const scan = () => assertNoViolations(new AxeBuilder({ page }).exclude(".leaflet-container"), page);
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockApiFallback(page);
+    await page.route("**/api/v1/public/countries/*/default-currency", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ currency: "ALL" }) }));
+    await page.goto("/register");
+
+    await page.getByRole("button", { name: "Next: your studio" }).click();
+    await expect(page.getByRole("heading", { name: "Fix 2 things to continue" })).toBeVisible();
+    await scan();
+
+    await page.getByLabel("Email").fill("owner@tinta-alma.com");
+    await page.getByLabel("Password", { exact: true }).fill("Password123!");
+    await page.getByLabel("Confirm password", { exact: true }).fill("Password123!");
+    await page.getByRole("button", { name: "Next: your studio" }).click();
+    await expect(page.getByLabel("Studio name")).toBeVisible();
+    await expect(page.locator(".leaflet-container")).toBeVisible();
+    await scan();
+    await page.getByRole("button", { name: "Start your free trial" }).click();
+    await expect(page.getByRole("heading", { name: "Fix 5 things to continue" })).toBeVisible();
+    await scan();
+
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("radio", { name: "I'm an independent artist" }).check();
+    await page.getByRole("button", { name: "Create my account" }).click();
+    await expect(page.getByRole("heading", { name: "Fix 4 things to continue" })).toBeVisible();
+    await scan();
+  });
+
   test("public guest booking flow has no violations", async ({ page }) => {
     await page.route("**/api/v1/public/studios/*/booking/artists", async (route) => {
       await route.fulfill({
@@ -812,12 +843,12 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
   }
 });
 
-// REDESIGN-INK P1 (18 Dec 2026): Home and Discover are the ink palette in BOTH colour schemes (D2), so in each project
+// REDESIGN-INK P1 (18 Dec 2026), and studio sign-up since 20 Dec 2026: Home and Discover are the ink palette in BOTH colour schemes (D2), so in each project
 // (light and dark) the page ground is #120F15, the header logo is the on-dark file, the cookie banner (rendered beside
 // the router, outside the page's wrapper) takes the ink colours, and the whole page passes axe, banner included.
-test.describe("Ink pages (Home, Discover): dark in both schemes", () => {
+test.describe("Ink pages (Home, Discover, studio sign-up): dark in both schemes", () => {
   const INK_GROUND = "rgb(18, 15, 21)";
-  for (const path of ["/", "/discover"]) {
+  for (const path of ["/", "/discover", "/register"]) {
     test(`${path}: ink ground, on-dark logo, ink cookie banner, no violations`, async ({ page }) => {
       await mockApiFallback(page);
       await mockHomeRows(page, 3);

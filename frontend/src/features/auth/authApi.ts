@@ -1,5 +1,6 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
+import type { RegisterStudioRequest, StudioResponse } from "@/features/studios/studiosApi";
 
 interface LoginRequest {
   email:    string;
@@ -29,6 +30,14 @@ export interface RegisterSoloArtistRequest {
   currency?:    string;
   /** IANA zone id; omitted lets the server keep its default. */
   timezone?:    string;
+}
+
+/** Studio sign-up in one request: the studio, and a password or a provider with its ID token (never both). */
+export interface RegisterStudioOwnerRequest {
+  studio:         RegisterStudioRequest;
+  password?:      string;
+  oAuthProvider?: "google" | "apple";
+  oAuthIdToken?:  string;
 }
 
 interface OAuthLoginRequest {
@@ -134,6 +143,9 @@ export const authApi = createApi({
     registerSoloArtist: builder.mutation<void, RegisterSoloArtistRequest>({
       query: (body) => ({ url: "auth/register/solo-artist", method: "POST", body }),
     }),
+    registerStudioOwner: builder.mutation<StudioResponse, RegisterStudioOwnerRequest>({
+      query: (body) => ({ url: "auth/register/studio-owner", method: "POST", body }),
+    }),
     oauthLogin: builder.mutation<AuthResponse, OAuthLoginRequest>({
       query: (body) => ({ url: "auth/oauth/login", method: "POST", body }),
     }),
@@ -230,6 +242,7 @@ export const {
   useLoginMutation,
   useRegisterUserMutation,
   useRegisterSoloArtistMutation,
+  useRegisterStudioOwnerMutation,
   useOauthLoginMutation,
   useOauthRegisterMutation,
   useRequestPasswordResetMutation,

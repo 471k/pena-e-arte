@@ -116,7 +116,7 @@ describe("CurrencySettingsCard", () => {
 
   it("shows the currency picker and a disabled Save button when unchanged", async () => {
     renderCard();
-    await screen.findByText("€ — EUR");
+    await screen.findByText("Euro — EUR");
     expect(screen.getByRole("button", { name: /^save$/i })).toBeDisabled();
   });
 
@@ -130,7 +130,7 @@ describe("CurrencySettingsCard", () => {
     );
     const user = userEvent.setup();
     renderCard();
-    await screen.findByText("€ — EUR");
+    await screen.findByText("Euro — EUR");
 
     await user.click(screen.getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: /Albanian Lek \(ALL\)/i }));
@@ -155,7 +155,7 @@ describe("CurrencySettingsCard", () => {
     );
     const user = userEvent.setup();
     renderCard();
-    await screen.findByText("€ — EUR");
+    await screen.findByText("Euro — EUR");
 
     await user.click(screen.getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: /Albanian Lek \(ALL\)/i }));
@@ -174,7 +174,7 @@ describe("CurrencySettingsCard", () => {
     );
     const user = userEvent.setup();
     renderCard();
-    await screen.findByText("€ — EUR");
+    await screen.findByText("Euro — EUR");
 
     await user.click(screen.getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: /Albanian Lek \(ALL\)/i }));
@@ -185,10 +185,20 @@ describe("CurrencySettingsCard", () => {
     expect(await screen.findByText(/card provider does not support this currency/i)).toBeInTheDocument();
   });
 
+  it("names the lek in words on the closed picker, not by its code twice", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json({ ...UNLOCKED_STUDIO, currency: "ALL" })),
+    );
+    renderCard();
+
+    expect(await screen.findByText("Albanian lek — ALL")).toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveTextContent(/^Albanian lek — ALL$/);
+  });
+
   it("offers only Albanian Lek (ALL) then Euro (EUR)", async () => {
     const user = userEvent.setup();
     renderCard();
-    await screen.findByText("€ — EUR");
+    await screen.findByText("Euro — EUR");
 
     await user.click(screen.getByRole("combobox"));
     const options = await screen.findAllByRole("option");

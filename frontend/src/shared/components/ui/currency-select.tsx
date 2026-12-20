@@ -1,8 +1,12 @@
 "use client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 import { buildCurrencyOptions } from "@/shared/utils/currencies";
-import { currencyLabel } from "@/shared/utils/formatCurrency";
 import { cn } from "@/shared/utils/cn";
+
+/** "Albanian Lek" -> "Albanian lek": the browser's currency names are in title case. */
+function inSentenceCase(name: string): string {
+  return name.replace(/ \p{Lu}\p{Ll}+$/u, (lastWord) => lastWord.toLowerCase());
+}
 
 interface CurrencySelectProps {
   value: string | null;
@@ -26,6 +30,7 @@ export function CurrencySelect({
   "aria-invalid": ariaInvalid, "aria-describedby": ariaDescribedBy,
 }: CurrencySelectProps) {
   const options = buildCurrencyOptions(value);
+  const selected = options.find((o) => o.code === value);
 
   return (
     <Select value={value ?? ""} onValueChange={onChange} disabled={disabled}>
@@ -36,7 +41,7 @@ export function CurrencySelect({
         aria-describedby={ariaDescribedBy}
       >
         <SelectValue placeholder={placeholder ?? "Select a currency"}>
-          {value ? `${currencyLabel(value)} — ${value}` : undefined}
+          {selected ? `${inSentenceCase(selected.name)} — ${selected.code}` : undefined}
         </SelectValue>
       </SelectTrigger>
       <SelectContent>

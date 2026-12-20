@@ -10,7 +10,8 @@ export interface RegisterStudioRequest {
   latitude:      number;
   longitude:     number;
   ownerEmail:    string;
-  nipt:          string;
+  /** Optional when registering; one that is sent is checked. */
+  nipt?:         string;
   addressLine1:  string;
   addressLine2?: string;
   postalCode?:   string;
