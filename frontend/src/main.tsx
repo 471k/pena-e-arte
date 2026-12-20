@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
-import { RouterProvider } from "react-router-dom";
+import { createPath, RouterProvider } from "react-router-dom";
 import { Toaster } from "./shared/components/ui/sonner";
 import { ErrorBoundary } from "./shared/components/ErrorBoundary";
 import { CookieConsentBanner } from "./shared/components/CookieConsentBanner";
@@ -11,10 +11,17 @@ import { PinnedChromeScrollPadding } from "./shared/hooks/usePinnedChromeScrollP
 import { AppUpdateBar } from "./features/app-version/components/AppUpdateBar";
 import { store } from "./app/store";
 import { router } from "./app/router";
+import { reloadForNewBuild } from "./app/chunkReload";
 import "./index.css";
 // POK's checkout widget (GuestCheckoutForm) ships its own stylesheet, scoped under
 // #pok-payment-container — imported once here per the SDK's own guidance.
 import "@nebula-ltd/pok-payments-js/index.css";
+
+// A tab opened before a deploy can't fetch the next page's code: load the new build once (app/chunkReload.ts).
+window.addEventListener("vite:preloadError", () => {
+  const next = router.state.navigation.location;
+  reloadForNewBuild(next ? createPath(next) : null);
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
