@@ -1,5 +1,6 @@
 import { useRef, type ReactElement, type ReactNode } from "react";
 import { useGetNearbyStudiosQuery, type NearbyStudioResponse } from "../publicApi";
+import { DEFAULT_LAT, DEFAULT_LNG } from "../defaultLocation";
 import { radiusInKm, type DiscoverView, type LocationSource, type RadiusChoice } from "../discoverLocation";
 import {
   EMPTY_SEE_WORK,
@@ -10,6 +11,7 @@ import {
   onlyNear,
   STUDIOS_ERROR,
   studiosCount,
+  studiosWhilePending,
   widenedNotice,
 } from "../discoverCopy";
 import { NoSearchResults } from "../search/NoSearchResults";
@@ -44,12 +46,15 @@ export function DiscoverStudios({
   view, onViewChange, lat, lng, radius, locationSource, city, search, onSearch, stayNear, onStayNear, onRadiusChange, onSeeWork,
 }: DiscoverStudiosProps): ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Until the browser's location question is answered (which may be never) there is no "near": list studios from
+  // everywhere, as the Tattoo work tab shows everyone's work. The located query takes over as soon as there is a point.
   const located: boolean = lat !== null && lng !== null;
-  const near = useGetNearbyStudiosQuery({ lat: lat ?? 0, lng: lng ?? 0, radiusKm: radiusInKm(radius) }, { skip: !located });
+  const scope: RadiusChoice = located ? radius : "anywhere";
+  const near = useGetNearbyStudiosQuery({ lat: lat ?? DEFAULT_LAT, lng: lng ?? DEFAULT_LNG, radiusKm: radiusInKm(scope) });
 
   const leftOut: boolean = search.style !== null || search.rest.trim() !== "";
   // D3, the same rule as the work feed's (PortfolioFeed.tsx).
-  const mayWiden: boolean = near.currentData?.length === 0 && radius !== "anywhere" && locationSource !== "search"
+  const mayWiden: boolean = located && near.currentData?.length === 0 && radius !== "anywhere" && locationSource !== "search"
     && !stayNear && !leftOut;
   const wide = useGetNearbyStudiosQuery({ lat: lat ?? 0, lng: lng ?? 0, radiusKm: radiusInKm("anywhere") }, { skip: !mayWiden });
   const widePending: boolean = mayWiden && wide.currentData === undefined && !wide.isError;
@@ -71,7 +76,7 @@ export function DiscoverStudios({
   }
 
   const emptyActions: EmptyAction[] = [
-    ...(radius !== "anywhere" && !wideIsEmpty
+    ...(scope !== "anywhere" && !wideIsEmpty
       ? [{ label: EMPTY_STUDIOS_ANYWHERE, run: thenFocusResults(() => onRadiusChange("anywhere")) }] : []),
     { label: EMPTY_SEE_WORK, run: onSeeWork },
   ];
@@ -85,13 +90,22 @@ export function DiscoverStudios({
 
   return (
     <div ref={panelRef} tabIndex={-1} className="space-y-4 outline-hidden">
-      <WidenedNotice
-        text={widened ? widenedNotice(city, "studios") : null}
-        action={onlyNear(city)}
-        onAction={thenFocusResults(onStayNear)}
-      />
+      {/* One or the other, so one wrapper: two empty regions would leave two gaps. Like the notice's, the pending
+          line's region is always there and only its text comes and goes. */}
+      <div>
+        <WidenedNotice
+          text={widened ? widenedNotice(city, "studios") : null}
+          action={onlyNear(city)}
+          onAction={thenFocusResults(onStayNear)}
+        />
+        <div role="status">
+          {!located && studios.length > 0 && (
+            <p className="text-sm text-muted-foreground" data-testid="studios-pending-line">{studiosWhilePending(city)}</p>
+          )}
+        </div>
+      </div>
 
-      <ResultBar text={loading || failed ? "" : studiosCount(studios.length, inPlace(city, widened ? "anywhere" : radius))}>
+      <ResultBar text={loading || failed ? "" : studiosCount(studios.length, inPlace(city, widened ? "anywhere" : scope))}>
         <ViewSwitch view={view} onViewChange={onViewChange} className="inline-flex page-md:hidden" />
       </ResultBar>
 
@@ -99,12 +113,12 @@ export function DiscoverStudios({
 
       {failed && <DiscoverErrorState message={STUDIOS_ERROR} onRetry={() => void shown.refetch()} />}
 
-      {view === "list" && empty && emptyState(emptyStudiosHeading(city, radius))}
+      {view === "list" && empty && emptyState(emptyStudiosHeading(city, scope))}
 
       {/* P2.4: the nearby query takes no style or words; say so rather than seem to apply them. */}
       {!loading && studios.length > 0 && leftOut && (
         <p className="text-sm text-muted-foreground" data-testid="studios-scope-line">
-          {studiosTabScopeLine(search, city, radius)}
+          {studiosTabScopeLine(search, city, scope)}
         </p>
       )}
 
@@ -112,7 +126,7 @@ export function DiscoverStudios({
         <MapView
           lat={lat}
           lng={lng}
-          radius={widened ? "anywhere" : radius}
+          radius={widened ? "anywhere" : scope}
           isShown={(studio) => studioIds.has(studio.id)}
           busy={loading}
           empty={emptyState(MAP_EMPTY)}

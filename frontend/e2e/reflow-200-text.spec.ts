@@ -405,9 +405,10 @@ for (const width of [320, 360] as const) {
       expect(box.x + box.width).toBeLessThanOrEqual(width);
 
       await page.getByRole("tab", { name: "Studios" }).click();
-      // The tab's own content first: an empty panel has nothing past the screen. While the location is pending that is
-      // the placeholder cards.
-      await expect(location === "answered" ? page.getByText("Black Lotus Tattoo Collective 0") : page.getByLabel("Loading studios")).toBeVisible();
+      // The tab's own content first: an empty panel has nothing past the screen. While the location is pending the cards
+      // are studios from everywhere, under a line that says so (DISCOVER-LEFTOVERS, 20 Dec 2026).
+      await expect(page.getByText("Black Lotus Tattoo Collective 0")).toBeVisible();
+      await expect(page.getByTestId("studios-pending-line")).toHaveCount(location === "answered" ? 0 : 1);
       await expect.poll(() => pastTheScreen(page, "main"), { message: "the Studios tab runs past the screen" }).toEqual([]);
 
       await button.click();

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
+import { act, render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useNavigationType, useSearchParams } from "react-router-dom";
 import { Provider }     from "react-redux";
@@ -1186,6 +1186,63 @@ describe("DiscoverPage — nothing near: widen by itself, and say so (D3)", () =
     renderPageAt("/discover?tab=studios&style=fineline", () => {});
     expect(await screen.findByRole("button", { name: "Studios anywhere" })).toBeInTheDocument();
     expect(radii).toEqual(["50"]);
+  });
+});
+
+describe("DiscoverPage — the Studios tab before the location is known (DISCOVER-LEFTOVERS)", () => {
+  /** Answers with the studio and keeps every request's query. */
+  function nearbyAnswers(answer: (params: URLSearchParams) => unknown[] = () => STUDIOS): URLSearchParams[] {
+    const asked: URLSearchParams[] = [];
+    server.use(http.get(NEARBY, ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      asked.push(params);
+      return HttpResponse.json(answer(params));
+    }));
+    return asked;
+  }
+
+  it("lists studios from everywhere, says so, and goes to the near ones when the browser answers", async () => {
+    const asked = nearbyAnswers();
+    server.use(http.get("https://nominatim.openstreetmap.org/reverse", () => HttpResponse.json({ address: { city: "Durrës" } })));
+    let answer: PositionCallback = () => {};
+    vi.mocked(navigator.geolocation.getCurrentPosition).mockImplementationOnce((success) => { answer = success; });
+    await inSecureContext(async () => {
+      renderPageAt("/discover?tab=studios", () => {});
+      expect(await screen.findByText("Ink & Soul")).toBeInTheDocument();
+      const line = screen.getByTestId("studios-pending-line");
+      expect(line).toHaveTextContent(
+        "Finding your location… Meanwhile, here are studios from everywhere. Distances are from Tirana.");
+      expect(line.closest('[role="status"]')).not.toBeNull();
+      expect(screen.queryByLabelText("Loading studios")).not.toBeInTheDocument();
+      expect(screen.getByText("1 studio everywhere")).toBeInTheDocument();
+      expect(asked.map((p) => [p.get("lat"), p.get("lng"), p.get("radiusKm")])).toEqual([["41.3275", "19.8187", "20000"]]);
+
+      act(() => answer({ coords: { latitude: 41.31, longitude: 19.45 } } as GeolocationPosition));
+      expect(await screen.findByText("1 studio in Durrës")).toBeInTheDocument();
+      expect(screen.queryByTestId("studios-pending-line")).not.toBeInTheDocument();
+      expect(asked.slice(1).map((p) => [p.get("lat"), p.get("lng"), p.get("radiusKm")])).toEqual([["41.31", "19.45", "50"]]);
+    });
+  });
+
+  it("with no studio anywhere it says that, without the line and without offering everywhere", async () => {
+    const asked = nearbyAnswers(() => []);
+    vi.mocked(navigator.geolocation.getCurrentPosition).mockImplementationOnce(() => {});
+    await inSecureContext(async () => {
+      renderPageAt("/discover?tab=studios", () => {});
+      const empty = await screen.findByTestId("discover-empty");
+      expect(within(empty).getByRole("heading", { level: 2 })).toHaveTextContent("No studios yet");
+      expect(within(empty).getAllByRole("button").map((b) => b.textContent)).toEqual(["See tattoo work"]);
+      expect(screen.queryByTestId("studios-pending-line")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("widened-notice")).not.toBeInTheDocument();
+      expect(asked).toHaveLength(1);
+    });
+  });
+
+  it("names the city a link asks for while that city is looked up", async () => {
+    nearbyAnswers();
+    server.use(http.get("https://nominatim.openstreetmap.org/search", () => new Promise<never>(() => {})));
+    renderPageAt("/discover?tab=studios&where=Durr%C3%ABs", () => {});
+    expect(await screen.findByTestId("studios-pending-line")).toHaveTextContent(/^Finding Durrës… Meanwhile/);
   });
 });
 

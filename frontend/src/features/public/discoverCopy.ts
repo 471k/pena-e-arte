@@ -1,5 +1,6 @@
 import type { RadiusChoice } from "./discoverLocation";
 import { NEARBY_STUDIOS_MAX } from "./discoverLocation";
+import { DEFAULT_CITY } from "./defaultLocation";
 
 // Discover's own words (DISCOVER-FIXES, 19 Dec 2026). Engineering's wording ships (D9); every string here is on
 // Marketing's copy sheet (claude-shared/handoffs/code-to-marketing-discover-copy-sheet-2026-12-19.md).
@@ -69,6 +70,12 @@ export function widenedNotice(city: string, what: "work" | "studios"): string {
 }
 export function onlyNear(city: string): string {
   return `Only near ${city || "you"}`;
+}
+
+// The Studios tab before the page knows where to look (DISCOVER-LEFTOVERS, 20 Dec 2026). `city` is the one a link
+// named, while it is being looked up. The cards show a distance, so the line says what it is measured from.
+export function studiosWhilePending(city: string): string {
+  return `Finding ${city || "your location"}… Meanwhile, here are studios from everywhere. Distances are from ${DEFAULT_CITY.split(",")[0]}.`;
 }
 
 // Empty and error states
