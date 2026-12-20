@@ -8,6 +8,8 @@ async function openStudioStep(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await mockApiFallback(page);
   await page.route("https://*.tile.openstreetmap.org/**", (route) => route.abort());
+  // No answer to "where is this visitor?": the map would fly there, and move and zoom by itself during a test.
+  await page.route("https://ipapi.co/**", (route) => route.abort());
   await page.route("https://nominatim.openstreetmap.org/**", (route) => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ address: { city: "Durr\u00ebs", country: "Albania", country_code: "al", road: "Rruga Taulantia" } }),
