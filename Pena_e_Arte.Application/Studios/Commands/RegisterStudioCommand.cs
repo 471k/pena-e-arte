@@ -32,14 +32,18 @@ public class RegisterStudioHandler(
         while (await db.Studios.AnyAsync(s => s.Slug == slug, ct))
             slug = $"{req.Slug}-{suffix++}";
 
-        string normalizedNipt = req.Nipt.Trim().ToUpperInvariant();
-        Studio? conflictingStudio = await db.Studios.IgnoreQueryFilters()
-            .Where(s => s.Nipt == normalizedNipt && s.IsActive)
-            .FirstOrDefaultAsync(ct);
-        if (conflictingStudio is not null &&
-            !string.Equals(conflictingStudio.OwnerEmail, req.OwnerEmail, StringComparison.OrdinalIgnoreCase))
+        // Without a NIPT there is nothing to look up: "none" would match every studio that has none.
+        string? normalizedNipt = string.IsNullOrWhiteSpace(req.Nipt) ? null : req.Nipt.Trim().ToUpperInvariant();
+        if (normalizedNipt is not null)
         {
-            throw new DuplicateNiptException();
+            Studio? conflictingStudio = await db.Studios.IgnoreQueryFilters()
+                .Where(s => s.Nipt == normalizedNipt && s.IsActive)
+                .FirstOrDefaultAsync(ct);
+            if (conflictingStudio is not null &&
+                !string.Equals(conflictingStudio.OwnerEmail, req.OwnerEmail, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DuplicateNiptException();
+            }
         }
 
         DateTime now = clock.GetUtcNow().UtcDateTime;

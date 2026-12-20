@@ -353,6 +353,42 @@ public class RegisterStudioHandlerTests
         _db.Studios.Single().Nipt.Should().Be("L01234567A");
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Handle_NoNipt_CreatesTheStudioWithoutOne(string? nipt)
+    {
+        StudioResponse result = await CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { Nipt = nipt }), default);
+
+        _db.Studios.Single().Nipt.Should().BeNull();
+        result.Nipt.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task Handle_NoNipt_IsNoDuplicateOfAnotherOwnersStudioWithoutOne(string? storedNipt)
+    {
+        // Every independent artist's studio has none: looking up "no NIPT" would find theirs and refuse this one.
+        _db.Studios.Add(new Studio
+        {
+            Name = "Independent Artist",
+            Slug = "independent-artist",
+            City = "Lisbon",
+            OwnerEmail = "other-owner@example.com",
+            Nipt = storedNipt,
+            IsActive = true,
+        });
+        await _db.SaveChangesAsync();
+
+        await CreateSut().Handle(
+            new RegisterStudioCommand(ValidRequest() with { Slug = "new-studio", Nipt = null }), default);
+
+        _db.Studios.Should().Contain(s => s.Slug == "new-studio" && s.Nipt == null);
+    }
+
     [Fact]
     public async Task Handle_DuplicateNiptDifferentOwner_ThrowsDuplicateNiptException()
     {

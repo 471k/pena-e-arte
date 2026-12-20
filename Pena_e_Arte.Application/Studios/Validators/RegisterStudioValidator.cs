@@ -19,10 +19,10 @@ public class RegisterStudioValidator : AbstractValidator<RegisterStudioCommand>
         RuleFor(x => x.Request.City).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Request.OwnerEmail).NotEmpty().MaximumLength(256).EmailAddress();
         RuleFor(x => x.Request.Nipt)
-            .NotEmpty()
             .Length(10)
-            .Must(n => NiptFormat.IsMatch(n.Trim().ToUpperInvariant()))
-            .WithMessage("NIPT must be 10 characters: a letter, 8 digits, then a letter (e.g. L01234567A).");
+            .Must(n => NiptFormat.IsMatch(n!.Trim().ToUpperInvariant()))
+            .WithMessage("NIPT must be 10 characters: a letter, 8 digits, then a letter (e.g. L01234567A).")
+            .When(x => !string.IsNullOrWhiteSpace(x.Request.Nipt));
         RuleFor(x => x.Request.AddressLine1).NotEmpty().MaximumLength(300);
         RuleFor(x => x.Request.AddressLine2).MaximumLength(150);
         RuleFor(x => x.Request.PostalCode).MaximumLength(20);
