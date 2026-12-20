@@ -380,8 +380,8 @@ The first script carries the shell (the store, the four layouts, the guards, the
   (`inPublicTheme`, `inInk`, `inWriteGuard`).
 - **Eager code never imports from a feature's `index.ts`.** That means `router.tsx`, `store.ts`, the layouts, Home and
   whatever they import. An index that exports pages brings every one of them into the first script. Import the hook's or
-  the component's own file. `e2e/pages-on-demand.spec.ts` fails when `/` fetches a signed-in page's file or more JS than
-  its limit.
+  the component's own file. `e2e/pages-on-demand.spec.ts` fails when any page but Home and "Page not found" is in the
+  first script, or when `/` fetches more JS than its limit.
 - **While a page is on its way:** from another page, that page stays and `NavigationProgress` shows a 3px bar after 150 ms
   and says "Loading page…". On a first load the guards and the layout show at once, with `PageFallback` ("Loading…" after
   300 ms) where the page will be.

@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import { build, preview, type PreviewServer } from "vite";
+import { build, preview, type PreviewServer, type Rolldown } from "vite";
+import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page, type Response } from "@playwright/test";
 import { loginAs, mockApiFallback, OWNER_TOKEN } from "./helpers";
 
@@ -23,11 +24,13 @@ test.use({ baseURL: ORIGIN, serviceWorkers: "block" });
 
 let outDir: string;
 let server: PreviewServer;
+let chunks: Rolldown.OutputChunk[];
 
 test.beforeAll(async () => {
   test.setTimeout(120_000);
   outDir = mkdtempSync(path.join(tmpdir(), "tattooos-build-"));
-  await build({ logLevel: "error", build: { outDir, emptyOutDir: true } });
+  const built = (await build({ logLevel: "error", build: { outDir, emptyOutDir: true } })) as Rolldown.RolldownOutput;
+  chunks = built.output.filter((file) => file.type === "chunk");
   server = await preview({ logLevel: "error", build: { outDir }, preview: { port: PORT, strictPort: true, proxy: {} } });
 });
 
@@ -69,6 +72,23 @@ const discoverLink = (page: Page) => page.getByRole("banner").getByRole("link", 
 const loadingPage = (page: Page) => page.getByRole("status").filter({ hasText: "Loading page…" });
 const loadingBar = (page: Page) => page.getByTestId("navigation-progress");
 const newVersion = (page: Page) => page.getByRole("heading", { name: "A new version of TattooOS is out." });
+
+test("the first script carries two pages: Home and Page not found", () => {
+  // The entry and every file it can't start without.
+  const first = new Set<string>();
+  const add = (fileName: string): void => {
+    if (first.has(fileName)) return;
+    first.add(fileName);
+    chunks.find((chunk) => chunk.fileName === fileName)?.imports.forEach(add);
+  };
+  add(chunks.find((chunk) => chunk.isEntry)!.fileName);
+  const pages = chunks.filter((chunk) => first.has(chunk.fileName))
+    .flatMap((chunk) => chunk.moduleIds)
+    .filter((id) => /\/src\/features\/.+Page\.tsx$/.test(id.replaceAll("\\", "/")))
+    .map((id) => path.basename(id));
+  expect(pages.sort(), "a page is imported the usual way somewhere in the shell, or through a feature's index.ts")
+    .toEqual(["HomePage.tsx", "NotFoundPage.tsx"]);
+});
 
 test("the home page fetches its own code and Discover's, and no page behind a sign-in", async ({ page }) => {
   const scripts: Response[] = [];
@@ -207,6 +227,8 @@ test.describe("a deploy has replaced the files this tab expects", () => {
     await expect(newVersion(page)).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect(pageLoads()).toBe(2);
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(violations).toEqual([]);
 
     await page.unroute(DISCOVER_CHUNK);
     await page.getByRole("button", { name: "Reload" }).click();
