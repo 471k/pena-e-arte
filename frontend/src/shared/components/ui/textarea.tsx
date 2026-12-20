@@ -13,7 +13,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           "disabled:cursor-not-allowed disabled:opacity-50",
           // Error state by construction: a field marked aria-invalid looks invalid (slice 6a).
-          "aria-invalid:border-destructive-text aria-invalid:focus-visible:ring-destructive",
+          "aria-invalid:border-destructive-text aria-invalid:focus-visible:ring-destructive-text",
           className
         )}
         ref={ref}
