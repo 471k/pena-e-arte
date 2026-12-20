@@ -7,7 +7,9 @@ public record RegisterStudioRequest(
     double Latitude,
     double Longitude,
     string OwnerEmail,
-    string Nipt,
+    /// <summary>Optional at registration. When given, the validator's format rule applies and another
+    /// owner's active studio must not already use it.</summary>
+    string? Nipt,
     string AddressLine1,
     string? AddressLine2 = null,
     string? PostalCode = null,

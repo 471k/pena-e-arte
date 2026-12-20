@@ -121,11 +121,26 @@ public class RegisterStudioValidatorTests
         _sut.ShouldFailOn(Command("Studio", "my-studio", "Lisbon", 38.7, -9.1, "not-an-email"), "Request.OwnerEmail");
     }
 
-    [Fact]
-    public void Validate_EmptyNipt_FailsOnNipt()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Validate_NoNipt_IsValid(string? nipt)
     {
-        _sut.ShouldFailOn(
-            Command("Studio", "my-studio", "Lisbon", 38.7, -9.1, "owner@example.com", ""), "Request.Nipt");
+        _sut.ShouldBeValid(
+            Command("Studio", "my-studio", "Lisbon", 38.7, -9.1, "owner@example.com", nipt));
+    }
+
+    [Theory]
+    [InlineData("L0123456")]
+    [InlineData("10123456789")]
+    public void Validate_NiptGivenInTheWrongFormat_SaysWhichFormat(string nipt)
+    {
+        ValidationResult result = _sut.Validate(
+            Command("Studio", "my-studio", "Lisbon", 38.7, -9.1, "owner@example.com", nipt));
+
+        result.Errors.Should().Contain(e => e.PropertyName == "Request.Nipt" &&
+            e.ErrorMessage == "NIPT must be 10 characters: a letter, 8 digits, then a letter (e.g. L01234567A).");
     }
 
     [Theory]
@@ -237,7 +252,7 @@ public class RegisterStudioValidatorTests
 
     private static RegisterStudioCommand Command(
         string name, string slug, string city, double lat, double lon,
-        string ownerEmail = "owner@example.com", string nipt = "L01234567A",
+        string ownerEmail = "owner@example.com", string? nipt = "L01234567A",
         string addressLine1 = "Rua Central 5") =>
         new(new RegisterStudioRequest(name, slug, city, lat, lon, ownerEmail, nipt, addressLine1,
             CountryCode: "AL"));
