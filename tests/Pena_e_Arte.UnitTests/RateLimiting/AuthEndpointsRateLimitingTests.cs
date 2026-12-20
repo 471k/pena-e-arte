@@ -29,6 +29,7 @@ public class AuthEndpointsRateLimitingTests
     [InlineData("POST", "/api/v1/auth/reset-password")]
     [InlineData("POST", "/api/v1/auth/refresh")]
     [InlineData("GET", "/api/v1/auth/verify-email")]
+    [InlineData("POST", "/api/v1/auth/register/studio-owner")]
     public void Endpoint_CarriesAuthRateLimitingPolicy(string method, string pattern)
     {
         using WebApplication app = BuildApp();
