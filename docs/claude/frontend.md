@@ -460,8 +460,8 @@ page's fixed "Book with …" bar and the padding that clears it (`page-lg:hidden
 **with** its side column: the bar shows exactly while the column holding the booking button is stacked, so the
 three change together or not at all. Left on the shell scale there: the two image lightboxes' split (`md:`,
 sized to the dialog's own `max-w-3xl` = 768px, not to the page), the horizontal scrollers' gutter bleed
-(`-mx-4 px-4 sm:mx-0 sm:px-0`, a gutter), and Discover's location name beside "Near me" (shown whenever that
-chip row has room, which it does from 640 in both search layouts). **The marketing pages stay out**
+(`-mx-4 px-4 sm:mx-0 sm:px-0`, a gutter). Discover's location button sits beside the search from 800 and on its own
+line below it, always with its words (DISCOVER-FIXES, 2026-12-19). **The marketing pages stay out**
 (pricing, features, use cases, legal): handoff pack `docs/01:24` reserves those.
 
 **Target sizes: 44px and 46px are project targets, not WCAG.** docs/03 sets frequent controls at a
@@ -499,7 +499,15 @@ or test name. Check width and spacing too, not height alone.
 - **The URL is the committed search.** Discover reads `?style=`, `?where=`, `?q=` with `partsFromParams` (an old link's style or city inside `?q=` becomes its own part); the field shows the live parse while the text differs from `joinSearchText(committed)`. Never search per keystroke: words commit on submit.
 - **`SearchField` is the combobox** (ARIA 1.2: focus stays in the input, `aria-activedescendant`, the list's group headings are `role="presentation"`). Suggestions use RTK Query with `skip` and a 250 ms timer (a timer `useEffect` is allowed; a fetching one is not), `currentData` so stale artists never show for new text. Chips are real buttons named "Remove style: Blackwork"; the visible text keeps a space between kind and value so the name contains it (WCAG 2.5.3, axe `label-content-name-mismatch`).
 - **Where the list goes: `listPlacement`.** `"overlay"` (default) floats the list under the input; use it where the form's button sits beside the field (Discover). `"inline"` puts it in the flow after the search line, so it pushes what follows down; use it whenever the form's own button is under the field (Home), and give that button `onMouseDown={(e) => e.preventDefault()}` so a click doesn't blur the field, close the list and move the button before the click lands. Test any such form by **clicking** its button with the list open, at desktop and 390px (REDESIGN-INK-RELAND: the 18 Dec live check failed on exactly that).
-- **Empty search results** use `NoSearchResults` (paper, real-href links that also work with a plain click through `onSearch`); `PortfolioFeed` takes it as `emptyState` and a controlled `style`.
+- **Empty search results** use `NoSearchResults` (paper, real-href links that also work with a plain click through `onSearch`); `PortfolioFeed` takes it as `noResults` and a controlled `style`.
+
+## Discover (DISCOVER-FIXES, 2026-12-19)
+
+- **The visible text is the name.** The location button has no `aria-label`; its text says the place and the distance. A control that carries state shows that state in words at every width.
+- **Filter rows are `FilterChips`**: a visible label, `aria-pressed`, a check mark on the chosen one (never colour alone), wrapping instead of scrolling sideways. The artist page uses the same rows.
+- **One empty state per cause** (`DiscoverStates.tsx`, strings in `discoverCopy.ts`): the heading names what was searched, the buttons change the search, and the error state is separate and has Try again.
+- **Status regions stay mounted.** `WidenedNotice` keeps its `role="status"` box and changes only what is inside; a region added together with its text is often not read out.
+- **Several URL params in one action go in one write** (`writeParams`): React Router's functional `setSearchParams` doesn't queue, so a second call in the same handler overwrites the first.
 
 ## Border colours (DISCOVER-FIXES, 2026-12-19)
 

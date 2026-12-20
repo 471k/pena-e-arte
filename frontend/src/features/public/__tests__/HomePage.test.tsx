@@ -143,7 +143,7 @@ describe("HomePage: hero and search (LP3 S1)", () => {
     const form = screen.getByRole("search");
     const field = within(form).getByRole("combobox", { name: SEARCH_FIELD_LABEL });
     expect(field).toHaveAccessibleDescription(SEARCH_FIELD_HINT);
-    expect(field).toHaveAttribute("placeholder", "Fineline in Tirana");
+    expect(field).toHaveAttribute("placeholder", "e.g. fineline in Tirana");
     expect(within(form).queryAllByRole("textbox")).toHaveLength(0);
     expect(within(form).getAllByRole("combobox")).toHaveLength(1);
   });

@@ -31,8 +31,9 @@ function renderFeed(
     <Provider store={store}>
       <MemoryRouter>
         <PortfolioFeed
-          lat={null} lng={null} radiusKm={50} nearOnly={false}
-          keyword="" locationSource="default" locationLabel="Lisbon, Portugal"
+          lat={null} lng={null} radius={50} keyword="" locationSource="default" city="Tirana"
+          sort="newest" onSortChange={() => {}} stayNear={false} onStayNear={() => {}} onRadiusChange={() => {}}
+          onClearWords={() => {}} onBrowseStudios={() => {}}
           {...props}
         />
       </MemoryRouter>
@@ -154,26 +155,25 @@ describe("PortfolioFeed", () => {
     expect(screen.queryByText("(0)")).not.toBeInTheDocument();
   });
 
-  it("shows empty state with register link when feed is empty", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/public/portfolio/feed", () =>
-        HttpResponse.json([]),
-      ),
-    );
+  it("an empty feed with no location says so without a place, and has no sign-up link", async () => {
+    server.use(http.get("http://localhost/api/v1/public/portfolio/feed", () => HttpResponse.json([])));
     renderFeed();
-    expect(await screen.findByText(/no portfolio work yet/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start your free trial →" })).toHaveAttribute("href", "/register");
+    const empty = await screen.findByTestId("discover-empty");
+    expect(within(empty).getByRole("heading", { level: 2, name: "No work yet" })).toBeInTheDocument();
+    expect(within(empty).getAllByRole("button").map((b) => b.textContent)).toEqual(["Browse studios"]);
+    expect(document.querySelector('a[href="/register"]')).toBeNull();
   });
 
-  it("shows empty state for nearOnly with specific message", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/public/portfolio/feed", () =>
-        HttpResponse.json([]),
-      ),
-    );
-    renderFeed({ nearOnly: true, lat: 38.7, lng: -9.1 });
-    expect(await screen.findByText(/no artists with portfolio images found nearby/i))
-      .toBeInTheDocument();
+  it("a feed that can't be loaded says so, and 'Try again' asks again", async () => {
+    let fail = true;
+    server.use(http.get("http://localhost/api/v1/public/portfolio/feed", () =>
+      fail ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(IMAGES)));
+    const user = userEvent.setup();
+    renderFeed();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load tattoo work. Check your connection and try again.");
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText(/Tattoo by Ana Lima/i)).toBeInTheDocument();
   });
 
   it("each tile is a button (opens lightbox, not a direct link)", async () => {
@@ -237,26 +237,29 @@ describe("PortfolioFeed", () => {
 
   // ── Style chips ────────────────────────────────────────────────────────────
 
-  it("style chip group has accessible label", () => {
+  it("the style row is named by its visible label", () => {
     renderFeed();
-    expect(screen.getByRole("group", { name: /filter by tattoo style/i })).toBeInTheDocument();
+    expect(screen.getByText("Style")).toBeVisible();
+    expect(screen.getByRole("group", { name: "Style" })).toBeInTheDocument();
   });
 
-  it("'All' chip is selected by default", () => {
-    renderFeed();
-    const styleGroup = screen.getByRole("group", { name: /filter by tattoo style/i });
-    const allChip = within(styleGroup).getByRole("radio", { name: /^all$/i });
-    expect(allChip).toHaveAttribute("aria-checked", "true");
-  });
-
-  it("clicking a style chip deselects 'All'", async () => {
+  it("'All styles' is on by default, and a click moves the pressed state and its check mark", async () => {
     const user = userEvent.setup();
     renderFeed();
-    const styleGroup = screen.getByRole("group", { name: /filter by tattoo style/i });
-    const blackworkChip = within(styleGroup).getByRole("radio", { name: /blackwork/i });
-    await user.click(blackworkChip);
-    expect(blackworkChip).toHaveAttribute("aria-checked", "true");
-    expect(within(styleGroup).getByRole("radio", { name: /^all$/i })).toHaveAttribute("aria-checked", "false");
+    const styleGroup = screen.getByRole("group", { name: "Style" });
+    const all = within(styleGroup).getByRole("button", { name: "All styles" });
+    const blackwork = within(styleGroup).getByRole("button", { name: "Blackwork" });
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(blackwork).toHaveAttribute("aria-pressed", "false");
+    // Not by colour alone: the one that is on has an icon, the others have none.
+    expect(all.querySelector("svg")).not.toBeNull();
+    expect(blackwork.querySelector("svg")).toBeNull();
+
+    await user.click(blackwork);
+    expect(blackwork).toHaveAttribute("aria-pressed", "true");
+    expect(blackwork.querySelector("svg")).not.toBeNull();
+    expect(all).toHaveAttribute("aria-pressed", "false");
+    expect(all.querySelector("svg")).toBeNull();
   });
 
   it("clicking a style chip sends the style param in the feed request", async () => {
@@ -269,8 +272,7 @@ describe("PortfolioFeed", () => {
       }),
     );
     renderFeed();
-    await screen.findByRole("group", { name: /filter by tattoo style/i });
-    await user.click(screen.getByRole("radio", { name: /realism/i }));
+    await user.click(screen.getByRole("button", { name: "Realism" }));
     // Wait for the network call to fire (LP3: a style-filtered empty feed names the style)
     await screen.findByText("No Realism work yet");
     expect(capturedUrl).toContain("style=realism");
@@ -287,11 +289,11 @@ describe("PortfolioFeed", () => {
       }),
     );
     renderFeed({ keyword: "dragon" });
-    await screen.findByText(/no tattoos matching/i);
+    await screen.findByText(/no work matching/i);
     expect(capturedUrl).toContain("search=dragon");
   });
 
-  it("a keyword search ignores ambient (non-explicit) location", async () => {
+  it("with no limit on distance, the location still goes along, so the distances and 'nearest' work (D5)", async () => {
     let capturedUrl = "";
     server.use(
       http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
@@ -300,11 +302,13 @@ describe("PortfolioFeed", () => {
       }),
     );
     renderFeed({
-      keyword: "dragon", lat: 38.7, lng: -9.1, nearOnly: true, locationSource: "geo",
+      keyword: "dragon", lat: 38.7, lng: -9.1, radius: "anywhere", locationSource: "geo", sort: "nearest",
     });
-    await screen.findByText(/no tattoos matching/i);
-    expect(capturedUrl).not.toContain("lat=");
-    expect(capturedUrl).not.toContain("lng=");
+    await screen.findByText(/no work matching/i);
+    const params = new URL(capturedUrl).searchParams;
+    expect(params.get("radiusKm")).toBe("20000");
+    expect(params.get("lat")).toBe("38.7");
+    expect(params.get("sort")).toBe("nearest");
   });
 
   it("a keyword search respects an explicit city search", async () => {
@@ -316,15 +320,15 @@ describe("PortfolioFeed", () => {
       }),
     );
     renderFeed({
-      keyword: "dragon", lat: 38.7, lng: -9.1, nearOnly: true, locationSource: "search",
+      keyword: "dragon", lat: 38.7, lng: -9.1, locationSource: "search",
     });
-    await screen.findByText(/no tattoos matching/i);
+    await screen.findByText(/no work matching/i);
     expect(capturedUrl).toContain("search=dragon");
     expect(capturedUrl).toContain("lat=");
     expect(capturedUrl).toContain("lng=");
   });
 
-  it("no-keyword behavior is unchanged: location still applies regardless of locationSource", async () => {
+  it("with no words, the location applies whatever its source", async () => {
     let capturedUrl = "";
     server.use(
       http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
@@ -332,7 +336,7 @@ describe("PortfolioFeed", () => {
         return HttpResponse.json(IMAGES);
       }),
     );
-    renderFeed({ keyword: "", lat: 38.7, lng: -9.1, nearOnly: true, locationSource: "geo" });
+    renderFeed({ keyword: "", lat: 38.7, lng: -9.1, locationSource: "geo" });
     await screen.findByLabelText(/Tattoo by Ana Lima/i);
     expect(capturedUrl).toContain("lat=");
     expect(capturedUrl).toContain("lng=");
@@ -345,7 +349,7 @@ describe("PortfolioFeed", () => {
       ),
     );
     renderFeed({ keyword: "oni" });
-    expect(await screen.findByText(/no tattoos matching "oni"/i)).toBeInTheDocument();
+    expect(await screen.findByText("No work matching “oni” yet")).toBeInTheDocument();
   });
 
   // ── Lightbox navigation ────────────────────────────────────────────────────
@@ -468,33 +472,28 @@ describe("PortfolioFeed", () => {
 });
 
 describe("PortfolioFeed — style chips accessibility", () => {
-  it("all style filter chips have min-h-[44px] for WCAG 2.5.5 touch target compliance", async () => {
+  it("every filter chip is at least 44px tall, for WCAG 2.5.5 touch target compliance", async () => {
     renderFeed();
     await waitFor(() =>
       expect(screen.queryByLabelText("Loading portfolio")).not.toBeInTheDocument()
     );
 
-    const styleGroup = screen.getByRole("group", { name: /filter by tattoo style/i });
-    const chips = within(styleGroup).getAllByRole("radio");
+    const chips = ["Show", "Style"].flatMap((name) => within(screen.getByRole("group", { name })).getAllByRole("button"));
+    expect(chips).toHaveLength(13);
     chips.forEach((chip) => {
-      expect(chip.className).toContain("min-h-[44px]");
+      expect(chip.className).toContain("min-h-11");
     });
   });
 });
 
-describe("PortfolioFeed — category tabs", () => {
-  it("category tab group has accessible label", async () => {
+describe("PortfolioFeed — the Show row (categories)", () => {
+  it("is named by its visible label and starts on 'All work'", async () => {
     renderFeed();
     await screen.findByLabelText(/Tattoo by Ana Lima/i);
-    expect(screen.getByRole("group", { name: /filter by portfolio category/i })).toBeInTheDocument();
-  });
-
-  it("'All' tab is selected by default", async () => {
-    renderFeed();
-    await screen.findByLabelText(/Tattoo by Ana Lima/i);
-    const categoryGroup = screen.getByRole("group", { name: /filter by portfolio category/i });
-    const allTab = within(categoryGroup).getByRole("radio", { name: /^all$/i });
-    expect(allTab).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("Show")).toBeVisible();
+    const row = screen.getByRole("group", { name: "Show" });
+    expect(within(row).getAllByRole("button").map((b) => b.textContent)).toEqual(["All work", "Fresh", "Healed", "Flash & designs"]);
+    expect(within(row).getByRole("button", { name: "All work" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("selecting a category tab calls the feed query with the category arg and resets accumulated images", async () => {
@@ -507,11 +506,15 @@ describe("PortfolioFeed — category tabs", () => {
       }),
     );
     renderFeed();
-    const categoryGroup = await screen.findByRole("group", { name: /filter by portfolio category/i });
-    await user.click(within(categoryGroup).getByRole("radio", { name: /healed tattoos/i }));
-    await screen.findByText(/no portfolio work yet/i);
+    const categoryGroup = screen.getByRole("group", { name: "Show" });
+    await user.click(within(categoryGroup).getByRole("button", { name: "Healed" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "No healed work yet" })).toBeInTheDocument();
     expect(capturedUrl).toContain("category=healed");
     expect(capturedUrl).toContain("page=1");
+
+    await user.click(within(screen.getByTestId("discover-empty")).getByRole("button", { name: "All work" }));
+    await waitFor(() => expect(capturedUrl).not.toContain("category="));
+    expect(within(categoryGroup).getByRole("button", { name: "All work" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("combining a category tab and a style chip sends both params", async () => {
@@ -524,10 +527,10 @@ describe("PortfolioFeed — category tabs", () => {
       }),
     );
     renderFeed();
-    const categoryGroup = await screen.findByRole("group", { name: /filter by portfolio category/i });
-    await user.click(within(categoryGroup).getByRole("radio", { name: /fresh tattoos/i }));
-    await user.click(screen.getByRole("radio", { name: /blackwork/i }));
-    await screen.findByText("No Blackwork work yet");
+    const categoryGroup = screen.getByRole("group", { name: "Show" });
+    await user.click(within(categoryGroup).getByRole("button", { name: "Fresh" }));
+    await user.click(screen.getByRole("button", { name: "Blackwork" }));
+    await screen.findByText("No fresh Blackwork work yet");
     expect(capturedUrl).toContain("category=fresh");
     expect(capturedUrl).toContain("style=blackwork");
   });
@@ -538,7 +541,7 @@ describe("PortfolioFeed — category tabs", () => {
     await screen.findByLabelText(/Tattoo by Ana Lima/i);
     await user.click(screen.getByLabelText(/Tattoo by Ana Lima/i));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/fresh tattoos/i)).toBeInTheDocument();
+    expect(within(dialog).getByText("Fresh")).toBeInTheDocument();
   });
 });
 
@@ -555,12 +558,12 @@ describe("PortfolioFeed — initial style and style-filtered empty state (LP3)",
     );
     renderFeed({ initialStyle: "realism" });
 
-    const group = screen.getByRole("group", { name: /filter by tattoo style/i });
-    expect(within(group).getByRole("radio", { name: "Realism" })).toHaveAttribute("aria-checked", "true");
+    const group = screen.getByRole("group", { name: "Style" });
+    expect(within(group).getByRole("button", { name: "Realism" })).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(new URL(capturedUrl).searchParams.get("style")).toBe("realism"));
   });
 
-  it("ignores an unknown initialStyle: 'All' stays checked and no style param is sent", async () => {
+  it("ignores an unknown initialStyle: 'All styles' stays on and no style param is sent", async () => {
     let capturedUrl = "";
     server.use(
       http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) => {
@@ -570,8 +573,8 @@ describe("PortfolioFeed — initial style and style-filtered empty state (LP3)",
     );
     renderFeed({ initialStyle: "tribal-not-a-style" });
 
-    const group = screen.getByRole("group", { name: /filter by tattoo style/i });
-    expect(within(group).getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
+    const group = screen.getByRole("group", { name: "Style" });
+    expect(within(group).getByRole("button", { name: "All styles" })).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(capturedUrl).not.toBe(""));
     expect(new URL(capturedUrl).searchParams.has("style")).toBe(false);
   });
@@ -581,11 +584,11 @@ describe("PortfolioFeed — initial style and style-filtered empty state (LP3)",
     const user = userEvent.setup();
     renderFeed({ onStyleChange: (style) => changes.push(style) });
 
-    await user.click(screen.getByRole("radio", { name: "Japanese" }));
+    await user.click(screen.getByRole("button", { name: "Japanese" }));
     expect(changes).toEqual(["japanese"]);
   });
 
-  it("an empty feed with a style on names the style and offers 'Show all styles', which clears it", async () => {
+  it("an empty feed with a style on names the style and offers 'Every style', which clears it", async () => {
     server.use(
       http.get("http://localhost/api/v1/public/portfolio/feed", ({ request }) =>
         HttpResponse.json(new URL(request.url).searchParams.get("style") ? [] : IMAGES)),
@@ -595,24 +598,14 @@ describe("PortfolioFeed — initial style and style-filtered empty state (LP3)",
     renderFeed({ initialStyle: "blackwork", onStyleChange: (style) => changes.push(style) });
 
     expect(await screen.findByText("No Blackwork work yet")).toBeInTheDocument();
-    expect(screen.queryByText("No portfolio work yet")).not.toBeInTheDocument();
-    const showAll = screen.getByRole("button", { name: "Show all styles" });
-    expect(showAll.className).toMatch(/min-h-11/);
-    expect(showAll.className).not.toMatch(/violet-/);
+    const every = screen.getByRole("button", { name: "Every style" });
+    expect(every.className).toMatch(/min-h-12/);
 
-    await user.click(showAll);
+    await user.click(every);
     expect(changes).toEqual([""]);
     expect(await screen.findByLabelText(/Tattoo by Ana Lima/i)).toBeInTheDocument();
-    expect(within(screen.getByRole("group", { name: /filter by tattoo style/i }))
-      .getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
-  });
-
-  it("an empty feed with no style keeps the general heading and no 'Show all styles'", async () => {
-    server.use(http.get("http://localhost/api/v1/public/portfolio/feed", () => HttpResponse.json([])));
-    renderFeed();
-
-    expect(await screen.findByText("No portfolio work yet")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Show all styles" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Style" }))
+      .getByRole("button", { name: "All styles" })).toHaveAttribute("aria-pressed", "true");
   });
 });
 
@@ -771,9 +764,9 @@ describe("PortfolioFeed — after a new rating", () => {
     renderFeed();
     await screen.findAllByRole("listitem");
 
-    await user.click(screen.getByRole("radio", { name: /blackwork/i }));
+    await user.click(screen.getByRole("button", { name: "Blackwork" }));
     expect(await screen.findByLabelText("Loading portfolio")).toBeInTheDocument();
-    expect(screen.queryByText(/No blackwork tattoos found/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("discover-empty")).not.toBeInTheDocument();
     // The previous filter's tattoos are not shown under the new filter's name either.
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
 

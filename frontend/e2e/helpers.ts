@@ -168,5 +168,18 @@ export async function mockHomeRows(page: Page, studios: number = 6) {
   await page.route("**/api/v1/public/studios/nearby*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(HOME_STUDIOS.slice(0, studios)) }));
   await page.route("**/api/v1/public/portfolio/feed*", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(HOME_PHOTOS) }));
+    route.fulfill({ status: 200, contentType: "application/json", headers: { "X-Total-Count": "12" }, body: JSON.stringify(HOME_PHOTOS) }));
+}
+
+/** Nothing within the visitor's distance, something everywhere: Discover widens by itself (DISCOVER-FIXES D3). */
+export async function mockOnlyFarAway(page: Page) {
+  const far = (url: string): boolean => new URL(url).searchParams.get("radiusKm") === "20000";
+  await page.route("**/api/v1/public/studios/nearby*", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(far(route.request().url()) ? HOME_STUDIOS : []) }));
+  await page.route("**/api/v1/public/portfolio/feed*", (route) => {
+    const photos = far(route.request().url()) ? HOME_PHOTOS : [];
+    return route.fulfill({
+      status: 200, contentType: "application/json", headers: { "X-Total-Count": String(photos.length) }, body: JSON.stringify(photos),
+    });
+  });
 }

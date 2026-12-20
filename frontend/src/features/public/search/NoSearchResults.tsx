@@ -1,7 +1,8 @@
 import type { MouseEvent, ReactElement } from "react";
 import { Link } from "react-router-dom";
+import { cn } from "@/shared/utils/cn";
 import { EMPTY_PARTS, type SearchParts } from "./parseSearchQuery";
-import { searchPath } from "./searchPath";
+import { searchEverywherePath, searchPath } from "./searchPath";
 import {
   NO_RESULTS_BROWSE_ALL,
   NO_RESULTS_LINE,
@@ -55,14 +56,20 @@ export function NoSearchResults({ parts, onSearch }: { parts: SearchParts; onSea
           {noResultsHeading(parts)}
         </h2>
         <p className="text-base">{NO_RESULTS_LINE}</p>
-        <ul className="flex flex-col gap-1">
-          {ways.map((way) => (
+        <ul className="flex flex-wrap justify-center gap-3 pt-2 page-md:justify-start">
+          {ways.map((way, index) => (
             <li key={way.label}>
               <Link
-                to={searchPath(way.parts)}
+                to={parts.city && !way.parts.city ? searchEverywherePath(way.parts) : searchPath(way.parts)}
                 onClick={(event) => inPlace(event, () => onSearch(way.parts))}
-                className="inline-flex min-h-11 items-center rounded-sm text-base font-medium text-paper-link underline underline-offset-4
-                           [overflow-wrap:anywhere] focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-paper-link"
+                // The empty state's buttons (DiscoverStates.tsx) in this block's own colours: the first filled, the rest outlined.
+                className={cn(
+                  "inline-flex min-h-12 max-w-full items-center justify-center rounded-md border border-paper-foreground px-[20px] py-2 text-center text-sm",
+                  "[overflow-wrap:anywhere] focus-visible:outline-hidden focus-visible:ring-[3px] focus-visible:ring-paper-link focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
+                  index === 0
+                    ? "bg-paper-foreground font-semibold text-paper hover:bg-paper-foreground/90"
+                    : "text-paper-foreground hover:underline hover:underline-offset-4",
+                )}
               >
                 {way.label}
               </Link>

@@ -410,7 +410,7 @@ describe("ArtistPortfolioPage", () => {
   describe("category filtering", () => {
     it("does not render category tabs when fewer than 2 distinct categories are present", () => {
       renderPage();
-      expect(screen.queryByRole("group", { name: /filter by portfolio category/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Show" })).not.toBeInTheDocument();
     });
 
     it("renders category tabs and filters images when >= 2 distinct categories are present", () => {
@@ -427,12 +427,12 @@ describe("ArtistPortfolioPage", () => {
       });
       renderPage();
 
-      const group = screen.getByRole("group", { name: /filter by portfolio category/i });
+      const group = screen.getByRole("group", { name: "Show" });
       expect(group).toBeInTheDocument();
 
       expect(screen.getAllByRole("button", { name: /view portfolio image/i })).toHaveLength(2);
 
-      fireEvent.click(screen.getByRole("radio", { name: "Designs" }));
+      fireEvent.click(screen.getByRole("button", { name: "Flash & designs" }));
       expect(screen.getAllByRole("button", { name: /view portfolio image/i })).toHaveLength(1);
     });
 
@@ -451,8 +451,8 @@ describe("ArtistPortfolioPage", () => {
       });
       renderPage();
 
-      fireEvent.click(screen.getByRole("radio", { name: "Fresh Tattoos" }));
-      fireEvent.click(screen.getByRole("radio", { name: "Blackwork" }));
+      fireEvent.click(screen.getByRole("button", { name: "Fresh" }));
+      fireEvent.click(screen.getByRole("button", { name: "Blackwork" }));
 
       expect(screen.getAllByRole("button", { name: /view portfolio image/i })).toHaveLength(1);
     });

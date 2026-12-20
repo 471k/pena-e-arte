@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Locate, MapPin, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button }         from "@/shared/components/ui/button";
+import { SiteFooter }     from "@/shared/components/SiteFooter";
+import { cn }             from "@/shared/utils/cn";
 import { PortfolioFeed }  from "./PortfolioFeed";
-import { StudioCard, StudioSkeleton } from "./StudioCard";
+import { DiscoverLocation } from "./DiscoverLocation";
+import { DiscoverStudios }  from "./DiscoverStudios";
 import { AuthenticatedNav, BrandMark } from "./PublicPageHeader";
-import { useGetNearbyStudiosQuery } from "../publicApi";
 import { DEFAULT_CITY, DEFAULT_LAT, DEFAULT_LNG } from "../defaultLocation";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { useAppSelector } from "@/app/hooks";
@@ -20,27 +22,60 @@ import {
   searchTitle,
   type SearchParts,
 } from "../search/parseSearchQuery";
-import { SEARCH_SUBMIT, studiosTabScopeLine, type ChipKind } from "../search/searchCopy";
+import { SEARCH_SUBMIT, type ChipKind } from "../search/searchCopy";
+import {
+  cityAt,
+  DEFAULT_RADIUS,
+  lookUpCity,
+  radiusFromParam,
+  sortFromParam,
+  type CityLookup,
+  type FoundPlace,
+  type LocationSource,
+  type RadiusChoice,
+} from "../discoverLocation";
+import {
+  DISCOVER_HEADING_STUDIOS,
+  DISCOVER_HEADING_WORK,
+  locationFailed,
+  STUDIO_LINE,
+  STUDIO_LINE_LINK,
+  TAB_STUDIOS,
+  TAB_WORK,
+} from "../discoverCopy";
+
+// Discover (DISCOVER-FIXES Step 5, 19 Dec 2026): one column with one left edge; a heading that says what the page is
+// for, the search beside one location button, two tabs, labelled filters, a count, and never a dead end.
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const RADII = [10, 25, 50, 100] as const;
-type Radius = (typeof RADII)[number];
-
-// The fallback location (Tirana since LP3, D7) lives in ../defaultLocation so the home page reads the same one.
+/** The fallback city's short name ("Tirana"); the location itself lives in ../defaultLocation (LP3, D7). */
+const FALLBACK_CITY: string = DEFAULT_CITY.split(",")[0];
 
 type ActiveTab = "portfolio" | "studios";
+const TABS: ReadonlyArray<{ value: ActiveTab; label: string }> = [
+  { value: "portfolio", label: TAB_WORK },
+  { value: "studios",   label: TAB_STUDIOS },
+];
 
-/** The search state Discover keeps in its address (LP3 D11), next to the existing `tab`. */
-type DiscoverParam = "q" | "where" | "style" | "tab";
+/** What Discover keeps in its address (LP3 D11): the search, the tab, the distance and the order. */
+type DiscoverParam = "q" | "where" | "style" | "tab" | "km" | "sort";
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-
-interface NominatimResult {
-  lat:          string;
-  lon:          string;
-  display_name: string;
+/** Where the page looks. `lat`/`lng` are null until the browser, or the lookup of a link's city, has answered. */
+interface DiscoverPlace {
+  lat:    number | null;
+  lng:    number | null;
+  /** "" while the point is known but its town isn't: the page then says "near you". */
+  city:   string;
+  source: LocationSource;
 }
+
+const FALLBACK_PLACE: DiscoverPlace = { lat: DEFAULT_LAT, lng: DEFAULT_LNG, city: FALLBACK_CITY, source: "default" };
+
+// One column for every block of the page, so they all share a left edge.
+const COLUMN: string = "mx-auto w-full max-w-6xl px-4";
+const NAV_LINK: string =
+  "inline-flex items-center rounded-md px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground";
 
 // ── Meta ──────────────────────────────────────────────────────────────────────
 
@@ -55,12 +90,12 @@ function DiscoverMeta() {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-export function DiscoverPage() {
+export function DiscoverPage(): ReactElement {
   // window.isSecureContext guards against Chrome logging "A Geolocation request can
   // only be fulfilled in a secure context" on every mount when the app is reached over
   // plain HTTP on a non-localhost origin (e.g. a LAN IP) — the API object is present
   // either way, but calling it there is a guaranteed, noisy failure.
-  const hasGeo = "geolocation" in navigator && window.isSecureContext;
+  const hasGeo: boolean = "geolocation" in navigator && window.isSecureContext;
   const token  = useAppSelector((s) => s.auth.token);
   const user   = useAppSelector((s) => s.auth.user);
   const role   = useAppSelector((s) => s.auth.role);
@@ -76,12 +111,9 @@ export function DiscoverPage() {
   // The field's text. It shows the search the page holds; while it is being edited, the chips read the edit.
   const [searchText, setSearchText] = useState<string>(() => joinSearchText(committed));
   const fieldParts: SearchParts = searchText === joinSearchText(committed) ? committed : parseSearchQuery(searchText);
-  // A city in the URL takes the place of the automatic location lookup: asking the browser as well would race
-  // the geocode, and whichever answered last would win.
-  const autoGeo = hasGeo && initialWhere === "";
-  const locationPending = autoGeo || initialWhere !== "";
 
-  function writeParams(changes: Partial<Record<DiscoverParam, string>>) {
+  /** One call per action: React Router hands every call in the same tick the same `prev`, so a second one would undo the first. */
+  function writeParams(changes: Partial<Record<DiscoverParam, string>>): void {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       for (const [key, value] of Object.entries(changes)) {
@@ -92,181 +124,178 @@ export function DiscoverPage() {
     }, { replace: true });
   }
 
-  const [lat,           setLat]           = useState<number | null>(locationPending ? null : DEFAULT_LAT);
-  const [lng,           setLng]           = useState<number | null>(locationPending ? null : DEFAULT_LNG);
-  const [locationName,  setLocationName]  = useState<string>(locationPending ? "" : DEFAULT_CITY);
-  const [isGeoLocating, setIsGeoLocating] = useState<boolean>(autoGeo);
-  const [radiusKm,      setRadiusKm]      = useState<Radius>(50);
-  const [searchError,   setSearchError]   = useState<string | null>(null);
-  // Default on: once the user's location resolves, the feed should immediately
-  // prioritize nearby work rather than requiring an extra click on "Near me"
-  // (the header already displays the resolved location, implying it's in use).
-  const [nearOnly,      setNearOnly]      = useState(true);
+  // ── Where, and how far ────────────────────────────────────────────────────
+  // A city in the URL takes the place of the automatic location lookup: asking the browser as well would race
+  // the geocode, and whichever answered last would win.
+  const autoGeo: boolean = hasGeo && initialWhere === "";
+  const [place, setPlace] = useState<DiscoverPlace>(() =>
+    initialWhere !== "" ? { lat: null, lng: null, city: initialWhere, source: "search" }
+      : autoGeo ? { lat: null, lng: null, city: "", source: "geo" }
+        : FALLBACK_PLACE);
+  const [locating,    setLocating]    = useState<boolean>(autoGeo);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  // "Only near …" after an automatic widening (D3): for this visit, so in state, not in the URL.
+  const [stayNear,    setStayNear]    = useState<boolean>(false);
+  // The browser and the city lookup can answer in any order; only the last thing asked for may set the place.
+  const placeRequest = useRef<number>(0);
 
-  // Tracks WHY lat/lng currently holds the value it does — needed because a
-  // keyword search must ignore ambient location ("geo"/"default") but must
-  // respect an explicit city search ("search"). See PortfolioFeed.tsx's
-  // useLocationScope for how this is consumed.
-  type LocationSource = "geo" | "default" | "search";
-  const [locationSource, setLocationSource] = useState<LocationSource>(autoGeo ? "geo" : "default");
+  const chosenRadius: RadiusChoice | null = radiusFromParam(searchParams.get("km"));
+  const radius: RadiusChoice = chosenRadius ?? DEFAULT_RADIUS;
 
-  // The words searched for: the search's words part, applied when the search is (no request per keystroke; P2
-  // dropped the old "What" field's 400 ms debounce with the field). Since P2 they apply on the Portfolio tab only
-  // still: the Studios tab's query can't take them, and says so.
+  // The words searched for, applied when the search is (no request per keystroke), on the work tab only: the Studios
+  // tab's query can't take them, and says so.
   const keyword: string = committed.rest.trim();
 
-  // Tab state lives in the URL so a shared /discover?tab=studios link opens on the
-  // right tab instead of always defaulting to portfolio.
+  // Tab state lives in the URL so a shared /discover?tab=studios link opens on the right tab.
   const activeTab: ActiveTab = searchParams.get("tab") === "studios" ? "studios" : "portfolio";
-  function setActiveTab(tab: ActiveTab) {
-    writeParams({ tab: tab === "portfolio" ? "" : tab });
-  }
 
-  // ── Reverse geocode ───────────────────────────────────────────────────────
-  const reverseGeocode = useCallback(async (latitude: number, longitude: number) => {
-    try {
-      const res  = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
-        { headers: { "Accept-Language": "en" } },
-      );
-      const data = (await res.json()) as {
-        address?: { city?: string; town?: string; village?: string; country?: string };
-      };
-      const place   = data.address?.city ?? data.address?.town ?? data.address?.village ?? "";
-      const country = data.address?.country ?? "";
-      setLocationName(place && country ? `${place}, ${country}` : place || DEFAULT_CITY);
-    } catch {
-      setLocationName(DEFAULT_CITY);
-    }
-  }, []);
+  // Words search everywhere unless the visitor named a city or chose a distance: someone looking for an artist by
+  // name must not miss them because of a location the page guessed. The button then says "Anywhere" too.
+  const shownRadius: RadiusChoice =
+    activeTab === "portfolio" && keyword !== "" && place.source !== "search" && chosenRadius === null ? "anywhere" : radius;
 
-  // Geolocation denied/unavailable/timed out — don't silently pretend DEFAULT_CITY was
-  // the user's detected location: that combined with nearOnly's default 50km radius
-  // made real, unrelated-city results disappear with no indication anything failed.
-  // Falling back to the default anchor with nearOnly off shows all results instead.
-  function handleGeoFailure() {
-    setLat(DEFAULT_LAT);
-    setLng(DEFAULT_LNG);
-    setLocationName(DEFAULT_CITY);
-    setLocationSource("default");
-    setNearOnly(false);
-    setIsGeoLocating(false);
-  }
-
-  // ── Geolocation on mount ──────────────────────────────────────────────────
-  // Acceptable useEffect: browser API side-effect, not data fetching.
-  useEffect(() => {
-    if (!autoGeo) return;
+  /** Asks the browser. `byHand`: the visitor pressed "Use my location", so a refusal is said out loud. */
+  function askBrowser(byHand: boolean): void {
+    const request: number = ++placeRequest.current;
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        setLat(pos.coords.latitude);
-        setLng(pos.coords.longitude);
-        setIsGeoLocating(false);
-        setLocationSource("geo");
-        await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+      (position) => {
+        if (request !== placeRequest.current) return;
+        const { latitude, longitude } = position.coords;
+        setLocating(false);
+        setPlace({ lat: latitude, lng: longitude, city: "", source: "geo" });
+        void cityAt(latitude, longitude).then((city) => {
+          if (request === placeRequest.current) setPlace({ lat: latitude, lng: longitude, city, source: "geo" });
+        });
       },
-      () => handleGeoFailure(),
+      () => {
+        if (request !== placeRequest.current) return;
+        setLocating(false);
+        setPlace(FALLBACK_PLACE);
+        if (byHand) setSearchError(locationFailed(FALLBACK_CITY));
+      },
       // 8s was too tight for a cold location fix (Windows Location Services can take
       // several seconds to warm up on the first request of a session) — a real,
-      // reproduced timeout on first mount fell through to handleGeoFailure below even
+      // reproduced timeout on first mount fell through to the fallback even
       // though a retry moments later resolved correctly.
-      { timeout: 15_000, maximumAge: 60_000 },
+      { timeout: 15_000, maximumAge: byHand ? 0 : 60_000 },
     );
-  }, [autoGeo, reverseGeocode]);
+  }
 
-  // ── ?where= on load ───────────────────────────────────────────────────────
-  // Runs the same city search a submit runs, once (F3: one Nominatim call per page load, the call a submit
-  // makes; useAddressGeocode calls the same service from an effect too). The ref keeps StrictMode's double
-  // mount from geocoding twice.
-  const geocodedWhereRef = useRef(false);
+  /** The search names a city: find it. `fromUrl`: nothing else has set a place yet, so a failure needs the fallback. */
+  function findCity(city: string, fromUrl: boolean): void {
+    const request: number = ++placeRequest.current;
+    void lookUpCity(city).then((found: CityLookup) => {
+      if (request !== placeRequest.current) return;
+      if (found.ok) {
+        setPlace({ lat: found.place.lat, lng: found.place.lng, city: found.place.label, source: "search" });
+        return;
+      }
+      setSearchError(found.message);
+      if (fromUrl) setPlace(FALLBACK_PLACE);
+    });
+  }
+
+  // On load: ask the browser, or look up the link's city, once. Acceptable useEffect: a browser API's side effect,
+  // and one lookup per page load (the one a search makes); the ref keeps StrictMode's double mount from asking twice.
+  const startedRef = useRef<boolean>(false);
   useEffect(() => {
-    if (initialWhere === "" || geocodedWhereRef.current) return;
-    geocodedWhereRef.current = true;
-    void handleLocationSearch(initialWhere, true);
+    if (startedRef.current) return;
+    startedRef.current = true;
+    if (initialWhere !== "") findCity(initialWhere, true);
+    else if (autoGeo) askBrowser(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount, with the URL's value
   }, []);
 
-  // ── Re-trigger geolocation ────────────────────────────────────────────────
-  function handleUseMyLocation() {
-    if (!hasGeo) return;
-    setIsGeoLocating(true);
-    setLocationName("");
-    writeParams({ where: "" });
-    setSearchText(joinSearchText({ ...committed, city: null }));
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        setLat(pos.coords.latitude);
-        setLng(pos.coords.longitude);
-        setIsGeoLocating(false);
-        setLocationSource("geo");
-        await reverseGeocode(pos.coords.latitude, pos.coords.longitude);
-      },
-      () => handleGeoFailure(),
-      { timeout: 15_000, maximumAge: 0 },
-    );
+  function forgetCity(): void {
+    placeRequest.current += 1;
+    setLocating(false);
+    setSearchError(null);
+    setPlace(FALLBACK_PLACE);
   }
 
-  // ── Forward geocode ───────────────────────────────────────────────────────
-  // fromUrl: the city came from ?where= on load. Nothing else has set a location then, so a failed lookup
-  // falls back to the default city (as a denied geolocation does) instead of leaving the page without one.
-  async function handleLocationSearch(query: string, fromUrl: boolean = false) {
-    const q = query.trim();
-    if (!q) return;
+  // ── The location picker ───────────────────────────────────────────────────
+  function handlePlace(found: FoundPlace, chosen: RadiusChoice): void {
+    placeRequest.current += 1;
+    setLocating(false);
     setSearchError(null);
-    try {
-      const res     = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`,
-        { headers: { "Accept-Language": "en" } },
-      );
-      const results = (await res.json()) as NominatimResult[];
-      if (results.length === 0) {
-        setSearchError("Location not found. Try a different city name.");
-        if (fromUrl) handleGeoFailure();
-        return;
-      }
-      const [first] = results;
-      setLat(parseFloat(first.lat));
-      setLng(parseFloat(first.lon));
-      setLocationName(first.display_name.split(",").slice(0, 2).join(", ").trim());
-      setLocationSource("search");
-    } catch {
-      setSearchError("Could not reach location service. Try again.");
-      if (fromUrl) handleGeoFailure();
-    }
+    setPlace({ lat: found.lat, lng: found.lng, city: found.label, source: "search" });
+    setSearchText(joinSearchText({ ...committed, city: found.where }));
+    writeParams({ where: found.where, km: String(chosen) });
+  }
+
+  function handleNoCity(): void {
+    forgetCity();
+    setSearchText(joinSearchText({ ...committed, city: null }));
+    writeParams({ where: "", km: "anywhere" });
+  }
+
+  function handleUseMyLocation(chosen: RadiusChoice): void {
+    setSearchError(null);
+    setLocating(true);
+    setSearchText(joinSearchText({ ...committed, city: null }));
+    writeParams({ where: "", km: String(chosen) });
+    askBrowser(true);
   }
 
   // ── The one search field (REDESIGN-INK P2) ────────────────────────────────
   // Runs a search: the URL takes all three parts (style, words, city), the field shows them back, and only a city
-  // that changed is looked up (a city taken away shows every city, as a denied location does).
-  function applySearch(parts: SearchParts) {
+  // that changed is looked up. A city taken away means every city ("Japanese in every city"), so the distance goes
+  // to Anywhere with it; a new city after that starts from the usual distance again.
+  function applySearch(parts: SearchParts): void {
+    const changes: Partial<Record<DiscoverParam, string>> = {
+      style: parts.style ?? "", q: parts.rest.trim(), where: parts.city ?? "",
+    };
+    const cityChanged: boolean = (parts.city ?? "") !== (committed.city ?? "");
+    if (cityChanged && !parts.city) changes.km = "anywhere";
+    else if (cityChanged && radius === "anywhere") changes.km = "";
     setSearchText(joinSearchText(parts));
-    writeParams({ style: parts.style ?? "", q: parts.rest.trim(), where: parts.city ?? "" });
-    if ((parts.city ?? "") === (committed.city ?? "")) return;
-    if (parts.city) void handleLocationSearch(parts.city);
-    else handleGeoFailure();
+    writeParams(changes);
+    if (!cityChanged) return;
+    if (!parts.city) {
+      forgetCity();
+      return;
+    }
+    setLocating(false);
+    setSearchError(null);
+    findCity(parts.city, false);
   }
 
-  function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSearchSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     applySearch(fieldParts);
   }
 
   // A chip's ✕ takes its part out of the text and out of the search.
-  function removePart(kind: ChipKind) {
+  function removePart(kind: ChipKind): void {
     applySearch({ ...fieldParts, [kind]: kind === "rest" ? "" : null });
   }
 
-  const title: string = searchTitle(committed);
-  const isSearch: boolean = committed.style !== null || committed.city !== null;
+  // ── Tabs (the APG tabs pattern: one tab stop, the arrow keys move and select) ─────────────────────────────
+  const tabRefs = useRef<Record<ActiveTab, HTMLButtonElement | null>>({ portfolio: null, studios: null });
 
-  // ── Studios query (only runs on Studios tab) ──────────────────────────────
-  const { data: studios, isLoading: isStudiosLoading, isFetching: isStudiosFetching } =
-    useGetNearbyStudiosQuery(
-      { lat: lat!, lng: lng!, radiusKm },
-      { skip: activeTab !== "studios" || lat === null || lng === null },
-    );
+  function selectTab(tab: ActiveTab): void {
+    writeParams({ tab: tab === "portfolio" ? "" : tab });
+  }
 
-  const isLoadingStudios = lat === null || isStudiosLoading || isStudiosFetching;
+  function goToTab(tab: ActiveTab): void {
+    selectTab(tab);
+    tabRefs.current[tab]?.focus();
+  }
+
+  function handleTabKey(event: KeyboardEvent<HTMLButtonElement>): void {
+    const other: ActiveTab = activeTab === "portfolio" ? "studios" : "portfolio";
+    const target: ActiveTab | null =
+      event.key === "ArrowRight" || event.key === "ArrowLeft" ? other
+        : event.key === "Home" ? TABS[0].value
+          : event.key === "End" ? TABS[TABS.length - 1].value
+            : null;
+    if (target === null) return;
+    event.preventDefault();
+    goToTab(target);
+  }
+
+  // P2.4: with a search, the h1 reads it ("Blackwork in Durrës", "Japanese", "Studios in Elbasan").
+  const heading: string = searchTitle(committed) || (activeTab === "studios" ? DISCOVER_HEADING_STUDIOS : DISCOVER_HEADING_WORK);
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -274,44 +303,30 @@ export function DiscoverPage() {
       <DiscoverMeta />
 
       {/* ── Sticky header ───────────────────────────────────────────────── */}
-      {/* Not sticky on a short viewport (short-viewport, max-height 30rem; see index.css): at 400% zoom (320x256)
-          this header is 234px tall and would leave 22px of the viewport for the page and for any focused control
-          (WCAG 2.4.11). A portrait phone has the height, so it stays pinned there. */}
-      <header className="sticky short-viewport:relative top-0 z-[100] border-b bg-background/95 backdrop-blur-sm">
-        {/* Top row: brand + nav */}
+      {/* Not sticky on a short viewport (short-viewport, max-height 30rem; see index.css): at 400% zoom it would cover
+          too much of the page and of any focused control (WCAG 2.4.11). z-40, below the dialogs' z-50: the location
+          picker and the photo viewer open over it. */}
+      <header className="sticky short-viewport:relative top-0 z-40 border-b border-rule bg-background/95 backdrop-blur-sm">
         {/* flex-wrap on the row and the nav (LP3), as in PublicPageHeader: at 200% text the links drop to
             another line instead of running past a 320px screen. */}
-        <div className="flex flex-wrap items-center justify-between gap-y-1 px-4 py-2.5">
+        <div className={cn(COLUMN, "flex flex-wrap items-center justify-between gap-y-1 py-2.5")}>
           {/* REDESIGN-INK: Discover is always the ink palette (router.tsx), so the logo uses its on-dark files in both schemes. */}
           <BrandMark fullFrom={390} surface="dark" />
 
           <nav className="flex flex-wrap items-center justify-end gap-1" aria-label="Site navigation">
-            <Link to="/map"
-              className="text-xs text-muted-foreground hover:text-foreground
-                         transition-colors px-3 py-2 rounded-md hover:bg-muted/40">
-              Map
-            </Link>
+            <Link to="/map" className={NAV_LINK}>Map</Link>
 
             {token ? (
               <AuthenticatedNav user={user} role={role} />
             ) : (
               <>
-                <Link to="/login"
-                  className="text-xs text-muted-foreground hover:text-foreground
-                             transition-colors px-3 py-2 rounded-md hover:bg-muted/40">
-                  Sign in
-                </Link>
-                <Link to="/client-register"
-                  className="text-xs text-muted-foreground hover:text-foreground
-                             transition-colors px-3 py-2 rounded-md hover:bg-muted/40">
-                  Sign up
-                </Link>
-                {/* "For studios" replaced "Register studio" here (LP1, 2026-12-04); registration stays one
-                    click away in this page's footer. Same classes as PublicPageHeader's link. */}
+                <Link to="/login" className={NAV_LINK}>Sign in</Link>
+                <Link to="/client-register" className={NAV_LINK}>Sign up</Link>
+                {/* "For studios" replaced "Register studio" here (LP1, 2026-12-04). A plain outline since
+                    DISCOVER-FIXES 5.2: the one filled violet on the page is the Search button. */}
                 <Link to="/features"
-                  className="text-xs font-medium px-3 py-2 rounded-md
-                             border-2 border-primary text-link bg-accent/40 hover:bg-accent
-                             transition-colors
+                  className="inline-flex items-center rounded-md border border-border px-3 py-2 text-xs font-medium text-foreground
+                             transition-colors hover:bg-accent hover:text-accent-foreground
                              focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                   For studios
                 </Link>
@@ -319,27 +334,17 @@ export function DiscoverPage() {
             )}
           </nav>
         </div>
+      </header>
 
-        {/* Value-prop strip for logged-out visitors */}
-        {!token && (
-          <div className="px-4 pt-1 pb-2.5 border-b border-border/40">
-            <p className="text-xs text-muted-foreground max-w-sm">
-              Discover tattoo artists and studios near you. Browse portfolios, read
-              reviews, and book your next session.
-            </p>
-          </div>
-        )}
+      {/* ── Content area ─────────────────────────────────────────────────── */}
+      <main className={cn(COLUMN, "flex-1 pb-8 pt-7 page-md:pt-10")}>
+        <h1 className="mb-5 text-3xl font-semibold leading-tight tracking-[-0.01em] [overflow-wrap:anywhere] page-md:text-4xl">
+          {heading}
+        </h1>
 
-        {/* Bottom row: search + tabs + location toggle. flex-wrap: the search takes the full row below page-md
-            (800, slice 6e; REDESIGN-INK P2.4), and sits beside the tabs and the location chip from there. */}
-        <div className="flex flex-wrap items-start gap-2 px-4 pb-2.5 pt-2.5">
-          {/* The one search field (REDESIGN-INK P2.4): the full row below 800px, beside the tabs from there. */}
-          <form
-            role="search"
-            aria-label="Search studios"
-            onSubmit={handleSearchSubmit}
-            className="min-w-full flex-1 page-md:min-w-0 page-md:max-w-xl"
-          >
+        {/* The search, and the location beside it from page-md (800px), under it and full width on a phone. */}
+        <div className="flex flex-col gap-3 page-md:flex-row page-md:items-start">
+          <form role="search" aria-label="Search studios" onSubmit={handleSearchSubmit} className="min-w-0 page-md:flex-1">
             <SearchField
               text={searchText}
               onTextChange={setSearchText}
@@ -347,7 +352,7 @@ export function DiscoverPage() {
               onSearch={applySearch}
               onRemovePart={removePart}
               fieldClassName="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1"
-              labelClassName="col-span-2 text-xs text-muted-foreground"
+              labelClassName="col-span-2 text-sm text-muted-foreground"
               inputClassName="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base text-foreground
                               placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-ring"
               decoration={
@@ -361,253 +366,112 @@ export function DiscoverPage() {
               }
             />
           </form>
-
-          {/* Tab toggle — underline style with pronounce active state */}
-          <div
-            role="tablist"
-            aria-label="Content type"
-            // flex-wrap (LP3): at 200% text the two tabs are wider than a 320px screen; the second drops below.
-            className="flex flex-wrap items-center gap-0 border-b border-border/40"
-          >
-            {(["portfolio", "studios"] as const).map((tab) => (
-              <button
-                key={tab}
-                role="tab"
-                id={`tab-${tab}`}
-                aria-selected={activeTab === tab}
-                aria-controls={`panel-${tab}`}
-                onClick={() => setActiveTab(tab)}
-                className={`px-4 py-2 text-xs font-medium transition-colors capitalize
-                            border-b-2 -mb-px
-                            ${activeTab === tab
-                              ? "border-primary text-foreground font-semibold"
-                              : "border-transparent text-muted-foreground hover:text-foreground"
-                            }`}
-              >
-                {tab === "portfolio" ? "Portfolio" : "Studios"}
-              </button>
-            ))}
-          </div>
-
-          {/* Location state. flex-wrap + min-w-0 (LP3): at 200% text on a 320px screen it ran past the edge. */}
-          <div className="flex flex-wrap min-w-0 items-center gap-1.5 ml-auto">
-            {isGeoLocating ? (
-              <span className="text-xs text-muted-foreground animate-pulse flex items-center gap-1">
-                <Locate className="h-3 w-3" aria-hidden="true" />
-                Detecting…
-              </span>
-            ) : locationName ? (
-              <>
-                {/* "Near me" toggle — shown only on portfolio tab */}
-                {activeTab === "portfolio" && lat !== null && (
-                  <button
-                    type="button"
-                    aria-pressed={nearOnly}
-                    aria-label={nearOnly
-                      ? "Location filter active — click to show all"
-                      : "Filter to near me"}
-                    onClick={() => setNearOnly((v) => !v)}
-                    className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border
-                                transition-colors ${
-                                  nearOnly
-                                    ? "bg-primary/20 border-primary/60 text-link"
-                                    : "border-border text-muted-foreground hover:text-foreground"
-                                }`}
-                  >
-                    <MapPin className="h-3 w-3" aria-hidden="true" />
-                    Near me
-                  </button>
-                )}
-                <span aria-hidden="true" className="text-border select-none hidden sm:block">·</span>
-                <span className="text-xs text-muted-foreground hidden sm:block truncate max-w-[140px]"
-                      aria-label={`Current location: ${locationName}`}>
-                  {locationName}
-                </span>
-              </>
-            ) : hasGeo ? (
-              <button
-                type="button"
-                onClick={handleUseMyLocation}
-                className="flex items-center gap-1 text-xs text-link hover:text-foreground transition-colors"
-              >
-                <Locate className="h-3 w-3" aria-hidden="true" />
-                Use my location
-              </button>
-            ) : null}
+          {/* pt-6: the search label's line and the gap under it, so the button sits level with the field. */}
+          <div className="min-w-0 page-md:max-w-xs page-md:shrink-0 page-md:pt-6">
+            <DiscoverLocation
+              city={place.city}
+              radius={shownRadius}
+              locating={locating}
+              hasGeo={hasGeo}
+              onPlace={handlePlace}
+              onRadius={(chosen) => writeParams({ km: String(chosen) })}
+              onNoCity={handleNoCity}
+              onUseMyLocation={handleUseMyLocation}
+            />
           </div>
         </div>
 
-        {searchError && (
-          <p className="px-4 pb-2 text-xs text-destructive-text" role="alert">{searchError}</p>
-        )}
-      </header>
+        {searchError && <p className="mt-3 text-sm text-destructive-text" role="alert">{searchError}</p>}
 
-      {/* ── Content area ─────────────────────────────────────────────────── */}
-      <main className="flex-1 px-4 py-5 max-w-6xl mx-auto w-full">
-
-        {/* Exactly one h1 in every state. The visible one belongs to the hero below, which only a signed-out
-            visitor with no location yet sees; everyone else got a page with no h1 at all. The design has no
-            visible heading once the feed is showing, so it is visually hidden: a screen reader still lands on
-            it and the page still has a name in the heading outline. */}
-        {/* P2.4: with a search, the h1 reads it ("Blackwork in Durrës", "Japanese", "Studios in Elbasan"). */}
-        {title ? (
-          <h1 className="mb-4 text-[clamp(1.75rem,4vw,2.5rem)] font-semibold leading-tight tracking-[-0.03em] [overflow-wrap:anywhere]">
-            {title}
-          </h1>
-        ) : (token || locationName) && (
-          <h1 className="sr-only">Discover tattoo artists and studios</h1>
-        )}
-
-        {/* Value-prop hero for first-time logged-out visitors (before location is known) */}
-        {!title && !token && !locationName && (
-          <section aria-labelledby="hero-heading" className="py-10 text-center space-y-3">
-            <h1 id="hero-heading" className="text-2xl font-bold tracking-tight">
-              Discover tattoo artists near you
-            </h1>
-            <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              Browse portfolios from studios worldwide, filter by style, and find the
-              artist who matches your vision.
-            </p>
-            <div className="flex items-center justify-center gap-3 pt-1">
-              <Link to="/login"
-                className="text-sm text-link hover:text-foreground underline
-                           underline-offset-4 transition-colors">
-                Sign in
-              </Link>
-              <span aria-hidden="true" className="text-border">·</span>
-              <Link to="/client-register"
-                className="text-sm text-link hover:text-foreground underline
-                           underline-offset-4 transition-colors">
-                Sign up as a client
-              </Link>
-              <span aria-hidden="true" className="text-border">·</span>
-              <Link to="/register"
-                className="text-sm font-medium px-4 py-1.5 rounded-md
-                           bg-primary hover:bg-primary-hover text-primary-foreground transition-colors">
-                Start your free trial
-              </Link>
-            </div>
-          </section>
-        )}
+        {/* flex-wrap (LP3): at 200% text the two tabs are wider than a 320px screen; the second drops below. */}
+        <div role="tablist" aria-label="What to show" className="mt-6 flex flex-wrap border-b border-rule">
+          {TABS.map((tab) => {
+            const selected: boolean = activeTab === tab.value;
+            return (
+              <button
+                key={tab.value}
+                ref={(element) => { tabRefs.current[tab.value] = element; }}
+                type="button"
+                role="tab"
+                id={`tab-${tab.value}`}
+                aria-selected={selected}
+                aria-controls={`panel-${tab.value}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => selectTab(tab.value)}
+                onKeyDown={handleTabKey}
+                className={cn(
+                  "-mb-px min-h-12 border-b-2 px-[16px] text-base transition-colors",
+                  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  selected
+                    ? "border-primary font-semibold text-foreground"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
         {/* Tab panel with fade transition on switch */}
-        <div key={activeTab} className="animate-in fade-in">
-          {/* Portfolio tab */}
-          <div
-            id="panel-portfolio"
-            role="tabpanel"
-            aria-labelledby="tab-portfolio"
-            hidden={activeTab !== "portfolio"}
-          >
+        <div key={activeTab} className="animate-in fade-in pt-5">
+          <div id="panel-portfolio" role="tabpanel" aria-labelledby="tab-portfolio" hidden={activeTab !== "portfolio"}>
             {activeTab === "portfolio" && (
               <PortfolioFeed
-                lat={lat}
-                lng={lng}
-                radiusKm={radiusKm}
-                nearOnly={nearOnly}
+                lat={place.lat}
+                lng={place.lng}
+                radius={shownRadius}
                 keyword={keyword}
-                locationSource={locationSource}
-                locationLabel={locationName}
+                locationSource={place.source}
+                city={place.city}
+                sort={sortFromParam(searchParams.get("sort"))}
+                onSortChange={(sort) => writeParams({ sort: sort === "newest" ? "" : sort })}
+                stayNear={stayNear}
+                onStayNear={() => setStayNear(true)}
+                onRadiusChange={(chosen) => writeParams({ km: String(chosen) })}
+                onClearWords={() => applySearch({ ...committed, rest: "" })}
+                onBrowseStudios={() => goToTab("studios")}
                 style={committed.style ?? ""}
                 onStyleChange={(style) => applySearch({ ...committed, style: style || null })}
-                emptyState={isSearch ? <NoSearchResults parts={committed} onSearch={applySearch} /> : undefined}
+                noResults={committed.city !== null ? <NoSearchResults parts={committed} onSearch={applySearch} /> : undefined}
               />
             )}
           </div>
 
-          {/* Studios tab */}
-          <div
-            id="panel-studios"
-            role="tabpanel"
-            aria-labelledby="tab-studios"
-            hidden={activeTab !== "studios"}
-          >
+          <div id="panel-studios" role="tabpanel" aria-labelledby="tab-studios" hidden={activeTab !== "studios"}>
             {activeTab === "studios" && (
-              <div className="space-y-4">
-                {/* Radius selector */}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">Within</span>
-                  <select
-                    value={radiusKm}
-                    onChange={(e) => setRadiusKm(parseInt(e.target.value, 10) as Radius)}
-                    aria-label="Search radius"
-                    className="h-9 rounded-md border bg-background px-3 text-sm text-foreground
-                               focus:outline-hidden focus:ring-2 focus:ring-ring"
-                  >
-                    {RADII.map((r) => (
-                      <option key={r} value={r}>{r} km</option>
-                    ))}
-                  </select>
-                </div>
-
-                {isLoadingStudios ? (
-                  <StudioSkeleton />
-                ) : (!studios || studios.length === 0) && isSearch ? (
-                  <NoSearchResults parts={committed} onSearch={applySearch} />
-                ) : !studios || studios.length === 0 ? (
-                  <div className="flex flex-col items-center gap-4 py-20 text-center">
-                    <MapPin className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
-                    <div className="space-y-1">
-                      <p className="text-base font-semibold">No studios found nearby</p>
-                      <p className="text-sm text-muted-foreground">Try a larger radius.</p>
-                    </div>
-                    <Link to="/register"
-                      className="text-sm text-link hover:text-foreground underline underline-offset-4">
-                      Start your free trial →
-                    </Link>
-                  </div>
-                ) : (
-                  <>
-                    {/* P2.4: the nearby query takes no style or words; say so rather than seem to apply them. */}
-                    {(committed.style !== null || keyword !== "") && (
-                      <p className="text-sm text-muted-foreground" data-testid="studios-scope-line">
-                        {studiosTabScopeLine(committed, committed.city ?? locationName)}
-                      </p>
-                    )}
-                    <p
-                      className="text-sm font-medium"
-                      aria-live="polite"
-                      aria-atomic="true"
-                    >
-                      {studios.length} studio{studios.length !== 1 ? "s" : ""} near{" "}
-                      <span className="text-foreground/70">{locationName}</span>{" "}
-                      within {radiusKm} km
-                    </p>
-                    <div className="grid grid-cols-1 gap-4 page-md:grid-cols-2 page-lg:grid-cols-3">
-                      {studios.map((s) => (
-                        <StudioCard key={s.studioId} studio={s} />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
+              <DiscoverStudios
+                lat={place.lat}
+                lng={place.lng}
+                radius={radius}
+                locationSource={place.source}
+                city={place.city}
+                search={committed}
+                onSearch={applySearch}
+                stayNear={stayNear}
+                onStayNear={() => setStayNear(true)}
+                onRadiusChange={(chosen) => writeParams({ km: String(chosen) })}
+                onSeeWork={() => goToTab("portfolio")}
+              />
             )}
           </div>
         </div>
+
+        {/* D11: the studios' way in, once, after the clients' results. */}
+        {!token && (
+          <p className="mt-10 border-t border-rule pt-5 text-sm text-muted-foreground">
+            {STUDIO_LINE}{" "}
+            <Link
+              to="/register"
+              className="text-link underline underline-offset-4 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {STUDIO_LINE_LINK}
+            </Link>
+          </p>
+        )}
       </main>
 
-      {/* ── Footer ───────────────────────────────────────────────────────── */}
-      <footer className="py-5 border-t border-border/40">
-        <div className="max-w-6xl mx-auto px-4 flex flex-col page-md:flex-row items-center
-                        justify-between gap-3 text-xs text-foreground/65">
-          <span>© {new Date().getFullYear()} TattooOS. All rights reserved.</span>
-          <nav aria-label="Footer links" className="flex items-center gap-4">
-            <Link to="/map" className="hover:text-foreground/80 transition-colors">
-              Map
-            </Link>
-            {!token && (
-              <>
-                <Link to="/client-register" className="hover:text-foreground/80 transition-colors">
-                  Sign up
-                </Link>
-                <Link to="/register" className="hover:text-foreground/80 transition-colors">
-                  Start free trial
-                </Link>
-              </>
-            )}
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

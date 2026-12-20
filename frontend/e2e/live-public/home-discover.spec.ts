@@ -114,7 +114,10 @@ test("Discover: the ink scope, the on-dark logo, no console error, axe clean", a
   const response = await page.goto("/discover");
   expect(response?.status()).toBe(200);
   await expect(page.locator('[data-theme="public-ink"]')).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find tattoo work");
   await expect(page.locator("[role='tablist']").first()).toBeVisible();
+  // The shared footer (DISCOVER-FIXES D8).
+  await expect(page.locator("footer").getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   const logos: string[] = await page.locator('header img[src*="/brand/after-hours/"]').evaluateAll((imgs) =>
     imgs.map((i) => i.getAttribute("src") ?? ""));
   for (const src of logos) expect(src).toMatch(/-on-dark\.svg$/);
@@ -138,6 +141,21 @@ test("Discover: the selected tab has the violet bar and the other has no line @p
   });
   await expect(selected).toHaveCSS("border-bottom-color", primary);
   await expect(page.getByRole("tab", { selected: false }).first()).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+});
+
+// DISCOVER-FIXES Step 5 (19 Dec 2026): where the page looks is on screen in words, on phones too, and opens the picker.
+test("Discover: the location button says where it looks and opens the picker @phone", async ({ page }) => {
+  await page.goto("/discover");
+  const button = page.getByTestId("location-button");
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await expect(button).toHaveText(/^Near .+ · 50 km$/);
+  await button.click();
+  const picker = page.getByRole("dialog", { name: "Where should we look?" });
+  await expect(picker.getByLabel("City or town")).toBeVisible();
+  await expect(picker.getByRole("radio")).toHaveCount(5);
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(button).toBeFocused();
 });
 
 for (const path of ["/", "/discover"]) {
