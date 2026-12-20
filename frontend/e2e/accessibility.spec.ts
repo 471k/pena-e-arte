@@ -682,6 +682,43 @@ test.describe("Signed-in public header (avatar tokens)", () => {
 // PublicContentLayout. Their raw violet classes became tokens and they now sit inside the same data-theme="public"
 // scope (PublicThemeScope), so their accents are the brand violet measured for the marketing pages. No scan covered
 // these pages before. Colour contrast only, on purpose: that is what this change can affect, in both schemes.
+// DISCOVER-LEFTOVERS (20 Dec 2026): the ring of a focused invalid field used the destructive FILL, too dark to see on a
+// dark canvas. It is the destructive text colour now; both Chromium projects run this, so both schemes are covered.
+test("an invalid field's focus ring can be seen, in both schemes", async ({ page }) => {
+  await mockApiFallback(page);
+  await page.goto("/login");
+  const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  await submit.click();
+  const password = page.locator("#password");
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  // Back to the field the way a keyboard visitor goes. A "show password" button may sit between the two.
+  await submit.focus();
+  for (let i = 0; i < 4 && !(await password.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Shift+Tab");
+  await expect(password).toBeFocused();
+
+  const ring = await password.evaluate((el) => {
+    const probe = document.createElement("span");
+    el.parentElement!.append(probe);
+    const resolve = (token: string): string => {
+      probe.style.color = `var(${token})`;
+      return getComputedStyle(probe).color;
+    };
+    const colours = { text: resolve("--color-destructive-text"), fill: resolve("--color-destructive"), canvas: resolve("--color-background") };
+    probe.remove();
+    const luminance = (rgb: string): number => {
+      const [r, g, b] = rgb.match(/[\d.]+/g)!.slice(0, 3).map((v) => Number(v) / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [light, dark] = [luminance(colours.text), luminance(colours.canvas)].sort((a, b) => b - a);
+    return { shadow: getComputedStyle(el).boxShadow, ...colours, contrast: (light + 0.05) / (dark + 0.05) };
+  });
+  expect(ring.shadow).toContain(ring.text);
+  expect(ring.shadow).not.toContain(ring.fill);
+  expect(ring.contrast).toBeGreaterThanOrEqual(3);
+  await assertNoViolations(new AxeBuilder({ page }), page);
+});
+
 test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", () => {
   const ARTIST_FIXTURE = {
     artistId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", name: "Rafaela Costa", slug: "rafaela-costa", bio: "Fine line and botanicals.",
@@ -862,6 +899,19 @@ test.describe("Discover: its states have no violations", () => {
     await assertNoViolations(new AxeBuilder({ page }), page);
     await page.getByRole("tab", { name: "Studios" }).click();
     await expect(page.getByTestId("widened-notice")).toContainText("you're seeing studios from everywhere");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  });
+
+  test("studios from everywhere while the browser's location question is unanswered", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: () => undefined } });
+    });
+    await mockApiFallback(page);
+    await mockHomeRows(page, 3);
+    await page.goto("/discover?tab=studios");
+    await expect(page.getByTestId("location-button")).toHaveText("Finding your location…");
+    await expect(page.getByText("Black Lotus Tattoo Collective 0")).toBeVisible();
+    await expect(page.getByTestId("studios-pending-line")).toBeVisible();
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 
