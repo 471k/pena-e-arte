@@ -21,13 +21,21 @@ public class RedisConnectionWaitTests
         sw.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(500));
     }
 
+    /// <summary>
+    /// Waits through three failed checks and stops at the fourth. The clock steps 10 ms per read, so the wait never
+    /// sees more than 30 ms of its 5 s maximum, however slow the runner is; on the real clock two busy runners used
+    /// up the 5 s on 18 Dec and checked three times. The count proves it waited for the check that connected.
+    /// </summary>
     [Fact]
     public async Task WaitsUntilTheConnectionComesUp()
     {
         IConnectionMultiplexer connection = Substitute.For<IConnectionMultiplexer>();
         connection.IsConnected.Returns(false, false, false, true);
+        SteppingMonotonicClock clock = new(stepPerRead: TimeSpan.FromMilliseconds(10));
 
-        await RedisConnectionWait.WaitUntilConnectedAsync(connection, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(10));
+        await RedisConnectionWait.WaitUntilConnectedAsync(
+                connection, TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(1), CancellationToken.None, clock)
+            .WaitAsync(TimeSpan.FromSeconds(10));
 
         _ = connection.Received(4).IsConnected;
     }
