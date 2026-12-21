@@ -92,6 +92,14 @@ distinctly-tagged image (`ghcr.io/471k/tattooos-frontend:staging-<sha>`) with st
 build-args — same class of fix already applied for the `ci.yml`-placeholder version of this
 identical bug (see the Sept 3 CD prompt).
 
+**Old page files (OLD-BUILD-FILES, 21 Dec 2026).** Both frontend build jobs also carry the previous two builds'
+`assets/` files into the new image, so a tab opened before a deploy still finds the page code it asks for. Each job
+reads the image built for the commit's first parent (`tattooos-frontend:<parent>` for production,
+`:staging-<parent>` for staging, exact tags only) as the Dockerfile's `previous` build context; the merge itself is
+`frontend/scripts/merge-previous-assets.ts`, and `/usr/share/nginx/asset-history.json` (not served) lists each
+build's files. No parent image (it was never built, or GHCR can't be read): a warning, and the build goes on with its
+own files only. The job summary says which.
+
 ## Deploy trigger
 
 `deploy-staging` runs `needs: [deploy, build-and-push-frontend-staging]`, gated so it proceeds

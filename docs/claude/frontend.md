@@ -392,6 +392,11 @@ The first script carries the shell (the store, the four layouts, the guards, the
   for, at most once a minute per tab, never offline and never for a prefetch. If the file still isn't there, `RouteError`
   says "A new version of TattooOS is out." with a Reload button. Don't retry the import: the browser keeps a failed
   module failed.
+- **Since OLD-BUILD-FILES (2026-12-21) the old files mostly stay.** Each CD-built frontend image also holds the
+  previous two builds' `assets/` files, copied from the parent commit's image (`frontend/Dockerfile`'s `previous`
+  stage, `scripts/merge-previous-assets.ts`); `/usr/share/nginx/asset-history.json` (outside the served folder) lists
+  which build each file belongs to, newest last. A tab two deploys old still opens its pages; only an older one, or a
+  build whose parent image was missing, reaches the reload above. Local and `ci.yml` builds carry nothing.
 - **Testing:** Vite's dev server never fires `vite:preloadError` and has no chunks, so `e2e/pages-on-demand.spec.ts` builds the
   app and serves that. A vitest test that mounts `routes` waits for the page (`findBy…`).
 - **Help text loads on demand too (HELP-TEXT-ON-DEMAND, 2026-12-21).** `helpContent.ts` (about 88 KB gzipped) is read

@@ -35,6 +35,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          # Two commits: the parent's sha names the previous frontend image (OLD-BUILD-FILES).
+          fetch-depth: 2
 
       - uses: docker/setup-buildx-action@v4
 
@@ -57,12 +59,36 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
 
+      # OLD-BUILD-FILES (21 Dec 2026): the parent commit's image, whose assets/ files this build carries forward so
+      # a tab opened before the deploy still finds its page code (frontend/Dockerfile, merge-previous-assets.ts).
+      # Exact tag only. Fail open: without it the build goes on with this build's files only, and says so.
+      - name: Find the previous frontend image
+        id: previous
+        env:
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          parent="$(git rev-parse "${BUILD_SHA}^1" 2>/dev/null || true)"
+          if [ -z "$parent" ]; then
+            reason="the parent commit can't be read"
+          elif docker buildx imagetools inspect "ghcr.io/471k/tattooos-frontend:${parent}" > /dev/null 2>&1; then
+            echo "context=previous=docker-image://ghcr.io/471k/tattooos-frontend:${parent}" >> "$GITHUB_OUTPUT"
+            echo "parent=${parent}" >> "$GITHUB_OUTPUT"
+            echo "Previous image: ${parent:0:8}"
+            exit 0
+          else
+            reason="no image tagged ${parent:0:8}"
+          fi
+          echo "::warning::No previous image (${reason}): building without old files"
+          echo "No previous image (${reason}): building without old files" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build and push frontend image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: frontend/Dockerfile
           push: true
+          # Empty when there is no previous image: the Dockerfile's own empty `previous` stage is used.
+          build-contexts: ${{ steps.previous.outputs.context }}
           tags: |
             ghcr.io/471k/tattooos-frontend:${{ github.event.workflow_run.head_sha }}
             ghcr.io/471k/tattooos-frontend:latest
@@ -86,6 +112,23 @@ jobs:
             VITE_PUBLIC_URL=https://app.tattooos.co
             APP_COMMIT_SHA=${{ github.event.workflow_run.head_sha }}
 
+      # OLD-BUILD-FILES: what the new image carries, in the job summary. A report only: it never fails the job.
+      - name: Report the old files carried
+        if: steps.previous.outputs.context != ''
+        continue-on-error: true
+        env:
+          IMAGE: ghcr.io/471k/tattooos-frontend:${{ github.event.workflow_run.head_sha }}
+          PARENT: ${{ steps.previous.outputs.parent }}
+        run: |
+          docker run --rm --entrypoint sh "$IMAGE" -c 'ls /usr/share/nginx/html/assets | wc -l; cat /usr/share/nginx/asset-history.json' > carried.txt
+          total="$(head -1 carried.txt)"
+          tail -n +2 carried.txt > history.json
+          own="$(jq '.[-1].files | length' history.json)"
+          builds="$(jq -r '[.[:-1][] | .commit[0:8]] | join(", ")' history.json)"
+          line="Carried $((total - own)) old files from ${PARENT:0:8} (builds: ${builds})"
+          echo "$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+
   build-and-push-frontend-staging:
     name: Build and push staging-tagged frontend image
     # Runs on the normal push-to-main flow (right alongside build-and-push, independently —
@@ -104,6 +147,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.SHA }}
+          # Two commits: the parent's sha names the previous frontend image (OLD-BUILD-FILES).
+          fetch-depth: 2
 
       - uses: docker/setup-buildx-action@v4
 
@@ -114,12 +159,36 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # OLD-BUILD-FILES (21 Dec 2026): the parent commit's image, whose assets/ files this build carries forward so
+      # a tab opened before the deploy still finds its page code (frontend/Dockerfile, merge-previous-assets.ts).
+      # Exact tag only. Fail open: without it the build goes on with this build's files only, and says so.
+      - name: Find the previous frontend image
+        id: previous
+        env:
+          BUILD_SHA: ${{ env.SHA }}
+        run: |
+          parent="$(git rev-parse "${BUILD_SHA}^1" 2>/dev/null || true)"
+          if [ -z "$parent" ]; then
+            reason="the parent commit can't be read"
+          elif docker buildx imagetools inspect "ghcr.io/471k/tattooos-frontend:staging-${parent}" > /dev/null 2>&1; then
+            echo "context=previous=docker-image://ghcr.io/471k/tattooos-frontend:staging-${parent}" >> "$GITHUB_OUTPUT"
+            echo "parent=${parent}" >> "$GITHUB_OUTPUT"
+            echo "Previous image: staging-${parent:0:8}"
+            exit 0
+          else
+            reason="no image tagged staging-${parent:0:8}"
+          fi
+          echo "::warning::No previous image (${reason}): building without old files"
+          echo "No previous image (${reason}): building without old files" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build and push staging frontend image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: frontend/Dockerfile
           push: true
+          # Empty when there is no previous image: the Dockerfile's own empty `previous` stage is used.
+          build-contexts: ${{ steps.previous.outputs.context }}
           # Exact-sha tag only, no floating "staging-latest" — deploy-staging always deploys
           # by exact sha, same discipline as production's own image tagging.
           tags: ghcr.io/471k/tattooos-frontend:staging-${{ env.SHA }}
@@ -139,6 +208,23 @@ jobs:
             VITE_APPLE_CLIENT_ID=${{ secrets.VITE_APPLE_CLIENT_ID }}
             VITE_PUBLIC_URL=https://staging.tattooos.co
             APP_COMMIT_SHA=${{ env.SHA }}
+
+      # OLD-BUILD-FILES: what the new image carries, in the job summary. A report only: it never fails the job.
+      - name: Report the old files carried
+        if: steps.previous.outputs.context != ''
+        continue-on-error: true
+        env:
+          IMAGE: ghcr.io/471k/tattooos-frontend:staging-${{ env.SHA }}
+          PARENT: ${{ steps.previous.outputs.parent }}
+        run: |
+          docker run --rm --entrypoint sh "$IMAGE" -c 'ls /usr/share/nginx/html/assets | wc -l; cat /usr/share/nginx/asset-history.json' > carried.txt
+          total="$(head -1 carried.txt)"
+          tail -n +2 carried.txt > history.json
+          own="$(jq '.[-1].files | length' history.json)"
+          builds="$(jq -r '[.[:-1][] | .commit[0:8]] | join(", ")' history.json)"
+          line="Carried $((total - own)) old files from ${PARENT:0:8} (builds: ${builds})"
+          echo "$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
 
   # Deploy only main's newest commit (8 Dec 2026). A CD run deploys the commit of the CI run that started it
   # (workflow_run.head_sha), and nothing used to compare that commit with main. A CI run on an OLDER commit that
