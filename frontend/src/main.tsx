@@ -12,6 +12,7 @@ import { AppUpdateBar } from "./features/app-version/components/AppUpdateBar";
 import { store } from "./app/store";
 import { router } from "./app/router";
 import { reloadForNewBuild } from "./app/chunkReload";
+import { apply as applyColorScheme, read as readColorScheme } from "./shared/theme/colorScheme";
 import "./index.css";
 // POK's checkout widget (GuestCheckoutForm) ships its own stylesheet, scoped under
 // #pok-payment-container — imported once here per the SDK's own guidance.
@@ -22,6 +23,11 @@ window.addEventListener("vite:preloadError", () => {
   const next = router.state.navigation.location;
   reloadForNewBuild(next ? createPath(next) : null);
 });
+
+// OWNER-DASHBOARD 3.1: the Light / Dark / Device choice goes on <html> before the first render, so the first painted
+// page already uses it. Here rather than an inline script in index.html: an inline script would need its own CSP
+// allowance (a hash or 'unsafe-inline'), and this change makes no CSP change.
+applyColorScheme(readColorScheme());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

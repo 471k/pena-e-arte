@@ -952,3 +952,141 @@ test.describe("Discover: its states have no violations", () => {
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 });
+
+// ── Theme choice: Device / Light / Dark (OWNER-DASHBOARD 3.5) ──────────────────────────────────────────────────
+// The device scheme is set here with emulateMedia, so these run once (chromium-light) and cover all four
+// combinations themselves: device light + Device, device dark + Device (switched live), device dark + Light,
+// device light + Dark (each a reload with the choice stored, so it also proves the choice survives a reload and is
+// applied before the page paints). Each state is axe-checked. References are the page's own Device renders, so the
+// test pins "the choice picks the same set the device would", with no colour values copied in.
+test.describe("Theme choice: every combination of device scheme and choice", () => {
+  test.beforeEach(({ browserName }, testInfo) => {
+    test.skip(browserName !== "chromium" || testInfo.project.name !== "chromium-light", "sets the device scheme itself; one project is enough");
+  });
+
+  const KEY = "tattooos.colorScheme";
+  type Paint = { body: string; behind: string; text: string };
+
+  async function paint(page: Page, selector: string): Promise<Paint> {
+    const behind = await paintedBackground(page, selector);
+    return page.evaluate(([sel, b]) => ({
+      body: getComputedStyle(document.body).backgroundColor,
+      behind: b,
+      text: getComputedStyle(document.querySelector(sel)!).color,
+    }), [selector, behind] as const);
+  }
+
+  /** <html>'s computed color-scheme. The choice never sets it (D6, Google's frame): "normal" off the ink pages, as
+   *  today; "dark" on them, from the ink rule. */
+  const htmlScheme = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+
+  async function storeChoice(page: Page, choice: "light" | "dark" | null) {
+    await page.evaluate(([k, c]) => (c ? localStorage.setItem(k, c) : localStorage.removeItem(k)), [KEY, choice] as const);
+  }
+
+  /** Runs the four combinations on the page that is open, reading `selector`. */
+  async function fourCombinations(page: Page, selector: string, ready: () => Promise<void>) {
+    await page.emulateMedia({ colorScheme: "light" });
+    await storeChoice(page, null);
+    await page.reload();
+    await ready();
+    expect(await page.evaluate(() => document.documentElement.hasAttribute("data-color-scheme"))).toBe(false);
+    expect(await htmlScheme(page)).toBe("normal");
+    const light = await paint(page, selector);
+    await assertNoViolations(new AxeBuilder({ page }), page);
+
+    // Device follows the device, live: no reload.
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(() => paint(page, selector)).not.toEqual(light);
+    const dark = await paint(page, selector);
+    expect(dark.behind).not.toBe(light.behind);
+    await assertNoViolations(new AxeBuilder({ page }), page);
+
+    // Device dark, Light chosen: the light set.
+    await storeChoice(page, "light");
+    await page.reload();
+    await ready();
+    expect(await page.evaluate(() => document.documentElement.dataset.colorScheme)).toBe("light");
+    expect(await htmlScheme(page)).toBe("normal");
+    expect(await paint(page, selector)).toEqual(light);
+    await assertNoViolations(new AxeBuilder({ page }), page);
+
+    // Device light, Dark chosen: the dark set.
+    await page.emulateMedia({ colorScheme: "light" });
+    await storeChoice(page, "dark");
+    await page.reload();
+    await ready();
+    expect(await htmlScheme(page)).toBe("normal");
+    expect(await paint(page, selector)).toEqual(dark);
+    await assertNoViolations(new AxeBuilder({ page }), page);
+    return { light, dark };
+  }
+
+  test("/login (public, default scope)", async ({ page }) => {
+    await page.goto("/login");
+    await fourCombinations(page, "h1", () => expect(page.getByLabel("Email")).toBeVisible());
+  });
+
+  test("a client page (/my-studios)", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockApiFallback(page);
+    await page.route("**/api/v1/auth/my-studios", (route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([{ studioId: STUDIO_ID, name: "Tinta & Alma", slug: "tinta-alma", city: "Porto", coverImageUrl: null, isStudioActive: true }]),
+    }));
+    await loginAs(page, CLIENT_TOKEN, "ana@example.com", /\/my-appointments/i);
+    await page.goto("/my-studios");
+    await fourCombinations(page, "main", () => expect(page.getByText("Tinta & Alma")).toBeVisible());
+  });
+
+  test("the owner's home, and picking Dark from the account menu is applied at once and kept after a reload", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockApiFallback(page);
+    const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    await page.route("**/api/v1/studios/me", (route) =>
+      route.fulfill(json({ id: STUDIO_ID, slug: "tinta-alma", name: "Tinta & Alma", timezone: "Europe/Tirane", currency: "EUR", countryCode: "AL" })));
+    await page.route("**/api/v1/reports/revenue-summary?*", (route) => route.fulfill(json({
+      monthlyTrend: [], perArtist: [], currency: "EUR", excludedOtherCurrencyCount: 0, periodTotal: 205, periodPaymentCount: 3,
+    })));
+    await page.route("**/api/v1/dashboard/exceptions", (route) => route.fulfill(json({
+      generatedAt: new Date().toISOString(), windowDays: 7, maxItemsPerGroup: 10, groups: [],
+    })));
+    await loginAs(page, OWNER_TOKEN, "owner@tinta-alma.com", /\/dashboard/i);
+    const ready = () => expect(page.getByTestId("tile-revenue")).toHaveAttribute("data-state", "ready");
+    const { light, dark } = await fourCombinations(page, "h1", ready);
+
+    // Back to Device on a light device, then choose Dark in the menu: applied at once, and kept after a reload.
+    await storeChoice(page, null);
+    await page.reload();
+    await ready();
+    expect(await paint(page, "h1")).toEqual(light);
+    await page.getByRole("button", { name: /user menu$/i }).click();
+    await page.getByRole("menuitemradio", { name: "Dark" }).click();
+    await expect(page.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    expect(await paint(page, "h1")).toEqual(dark);
+    expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBe("dark");
+    await page.reload();
+    await ready();
+    expect(await paint(page, "h1")).toEqual(dark);
+  });
+
+  test("public-ink pages look the same under every choice", async ({ page }) => {
+    await mockApiFallback(page);
+    await page.goto("/register");
+    const h1 = page.locator("h1").first();
+    const seen: Paint[] = [];
+    const combos = [["light", null], ["dark", null], ["light", "dark"], ["dark", "light"]] as const;
+    for (const [i, [device, choice]] of combos.entries()) {
+      await page.emulateMedia({ colorScheme: device });
+      await storeChoice(page, choice);
+      if (i > 0) await page.reload();
+      await expect(h1).toBeVisible();
+      expect(await htmlScheme(page), `${device} device, choice ${choice ?? "Device"}`).toBe("dark");
+      seen.push(await paint(page, "h1"));
+    }
+    // What the page paints (the ink ground behind the heading, and its ivory text) is the same every time. <body>
+    // itself, under the ink wrapper and never visible here, follows the scheme as it did before on a dark device.
+    for (const p of seen.slice(1)) expect({ behind: p.behind, text: p.text }).toEqual({ behind: seen[0].behind, text: seen[0].text });
+  });
+});

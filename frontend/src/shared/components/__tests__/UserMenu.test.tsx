@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeAll, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, act } from "@testing-library/react";
+import { COLOR_SCHEME_KEY, setColorScheme, resetColorSchemeForTests } from "@/shared/theme/colorScheme";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -247,7 +248,7 @@ describe("UserMenu", () => {
     trigger.focus();
     await user.keyboard("{Enter}");
     const menu = await screen.findByRole("menu");
-    const items = within(menu).getAllByRole("menuitem");
+    const items = [...within(menu).getAllByRole("menuitem"), ...within(menu).getAllByRole("menuitemradio")];
     await user.keyboard("{ArrowDown}");
     expect(items).toContain(document.activeElement);
     const first = document.activeElement;
@@ -265,5 +266,62 @@ describe("UserMenu", () => {
     await open(user);
     await user.click(document.body);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  // ── Theme (OWNER-DASHBOARD 3.4) ───────────────────────────────────────────────
+
+  describe("Theme", () => {
+    afterEach(() => {
+      act(() => setColorScheme("device"));
+      localStorage.clear();
+      resetColorSchemeForTests();
+    });
+
+    const radios = (menu: HTMLElement) => within(menu).getAllByRole("menuitemradio");
+    const checked = (menu: HTMLElement) =>
+      radios(menu).filter((r) => r.getAttribute("aria-checked") === "true").map((r) => (r.textContent ?? "").trim());
+
+    it.each(["admin", "owner", "artist", "client"] as const)("%s: Device, Light and Dark under Theme, Device checked", async (role) => {
+      const user = userEvent.setup();
+      renderMenu({ role });
+      const menu = await open(user);
+      expect(within(menu).getByRole("group", { name: "Theme" })).toBeInTheDocument();
+      expect(radios(menu).map((r) => (r.textContent ?? "").trim())).toEqual(["Device", "Light", "Dark"]);
+      expect(checked(menu)).toEqual(["Device"]);
+    });
+
+    it("picking Dark applies it at once, remembers it, and keeps the menu open with the check moved", async () => {
+      const user = userEvent.setup();
+      renderMenu();
+      const menu = await open(user);
+      await user.click(within(menu).getByRole("menuitemradio", { name: "Dark" }));
+      expect(document.documentElement.getAttribute("data-color-scheme")).toBe("dark");
+      expect(localStorage.getItem(COLOR_SCHEME_KEY)).toBe("dark");
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      expect(checked(menu)).toEqual(["Dark"]);
+      await user.click(within(menu).getByRole("menuitemradio", { name: "Device" }));
+      expect(document.documentElement.hasAttribute("data-color-scheme")).toBe(false);
+      expect(localStorage.getItem(COLOR_SCHEME_KEY)).toBeNull();
+    });
+
+    it("opens with the stored choice checked", async () => {
+      localStorage.setItem(COLOR_SCHEME_KEY, "light");
+      resetColorSchemeForTests();
+      const user = userEvent.setup();
+      renderMenu();
+      expect(checked(await open(user))).toEqual(["Light"]);
+    });
+
+    it("works from the keyboard: arrow to Light, Enter picks it", async () => {
+      const user = userEvent.setup();
+      renderMenu();
+      const menu = await open(user);
+      within(menu).getByRole("menuitemradio", { name: "Device" }).focus();
+      await user.keyboard("{ArrowDown}");
+      expect(document.activeElement).toBe(within(menu).getByRole("menuitemradio", { name: "Light" }));
+      await user.keyboard("{Enter}");
+      expect(document.documentElement.getAttribute("data-color-scheme")).toBe("light");
+      expect(checked(menu)).toEqual(["Light"]);
+    });
   });
 });

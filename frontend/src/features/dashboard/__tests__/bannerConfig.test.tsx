@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import indexCss from "../../../index.css?raw";
-import { contrast, over, parseColour, parseCssBlocks } from "@/test/contrast";
+import { contrast, over, parseColour, parseCssBlocks, withoutSchemeChoice } from "@/test/contrast";
 import { bannerConfig } from "../components/DashboardPage";
 import type { SubscriptionResponse } from "@/features/billing/billing.types";
 
@@ -93,7 +93,7 @@ describe("bannerConfig", () => {
 // OWNER-DASHBOARD 2.12: the banners use the theme's text tokens (no raw blue/amber/red), so they follow After Hours in
 // both schemes. The text must stay readable on its own 10% tint over the owner shell's canvas: WCAG AA, 4.5:1.
 describe("bannerConfig — contrast on the After Hours canvas", () => {
-  const blocks = parseCssBlocks(indexCss);
+  const blocks = parseCssBlocks(indexCss).map((b) => ({ ...b, path: b.path.map(withoutSchemeChoice) }));
   const DARK = "@media (prefers-color-scheme: dark)";
   const isScope = (h: string) => h.startsWith('[data-theme="after-hours"]');
   const light = blocks.find((b) => b.path.length === 1 && isScope(b.path[0]))!;

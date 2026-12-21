@@ -29,8 +29,8 @@ export default defineConfig({
     trace: process.env.CI ? "retain-on-first-failure" : "on-first-retry",
     screenshot: "only-on-failure",
   },
-  // Two full projects, not one — this app has no manual light/dark toggle, it renders
-  // purely from `prefers-color-scheme` (see index.css), and Playwright's own default
+  // Two full projects, not one — on Device (the default Theme choice, OWNER-DASHBOARD 3.1) this app renders
+  // from `prefers-color-scheme` (see index.css), and Playwright's own default
   // color scheme is "light". A single "chromium" project here previously meant every
   // e2e run — locally and in CI — silently only ever exercised the light-mode styles;
   // the entire dark theme (most of this app's real-world traffic, since Chromium/most
