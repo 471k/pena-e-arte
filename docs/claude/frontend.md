@@ -630,8 +630,10 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   tests they are `menuitem`s, not links or buttons. Feedback is no longer a header icon: it is the Help panel's last item
   and an account-menu item.
 - **The cookie bar** takes the After Hours palette inside the signed-in shell through the same selector lists as the
-  toaster (`body:has([data-theme="after-hours"]) [data-cookie-banner]`), and pads `body` by its measured height while it
-  shows (a `ResizeObserver`), so no page's end sits under it.
+  toaster (`body:has([data-theme="after-hours"]) [data-cookie-banner]`). While it shows it publishes its measured height
+  (a `ResizeObserver`) as `--cookie-bar-h` on `<html>`, and each signed-in layout's content area (`MAIN_CONTENT_ID`) has
+  `pb-[var(--cookie-bar-h,0px)]`, so no page's end sits under it. Not on `<body>`: that sits outside the `min-h-screen`
+  shell and gave every short page a scrollbar (`artist-profile-page.spec.ts`).
 - **Banners on tokens:** `bannerConfig` uses `text-info-text` / `text-warning-text` / `text-destructive-text` with `/30`
   borders and `/10` grounds; `bannerConfig.test.tsx` checks 4.5:1 on the After Hours canvas in both schemes.
 
