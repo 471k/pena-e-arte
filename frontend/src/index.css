@@ -222,7 +222,8 @@
    table: docs/claude/architecture.md, "After Hours slice 0" Decisions Log entry. */
 [data-theme="after-hours"],
 body:has([data-theme="after-hours"]) > :not(#root),
-body:has([data-theme="after-hours"]) [data-sonner-toaster] {
+body:has([data-theme="after-hours"]) [data-sonner-toaster],
+body:has([data-theme="after-hours"]) [data-cookie-banner] {
   --color-background: #F5F1E8;            /* canvas */
   --color-foreground: #19161D;            /* 15.87:1 on canvas, 17.59:1 on surface */
   --color-card: #FFFDF7;                  /* surface */
@@ -262,7 +263,8 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
 @media (prefers-color-scheme: dark) {
   [data-theme="after-hours"],
   body:has([data-theme="after-hours"]) > :not(#root),
-  body:has([data-theme="after-hours"]) [data-sonner-toaster] {
+  body:has([data-theme="after-hours"]) [data-sonner-toaster],
+  body:has([data-theme="after-hours"]) [data-cookie-banner] {
     --color-background: #19161D;          /* canvas */
     --color-foreground: #F5F1E8;          /* 15.87:1 on canvas, 14.69:1 on surface */
     --color-card: #211D26;                /* surface */
@@ -567,7 +569,8 @@ html:has([data-theme="public-ink"]) {
 
   [data-theme="after-hours"],
   body:has([data-theme="after-hours"]) > :not(#root),
-  body:has([data-theme="after-hours"]) [data-sonner-toaster] {
+  body:has([data-theme="after-hours"]) [data-sonner-toaster],
+  body:has([data-theme="after-hours"]) [data-cookie-banner] {
     color: var(--color-foreground);
   }
 }

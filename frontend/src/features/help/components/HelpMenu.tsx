@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HelpCircle, ChevronRight } from "lucide-react";
+import { HelpCircle, ChevronRight, MessageSquareMore } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
@@ -48,11 +48,13 @@ interface HelpMenuProps extends HelpMenuTourProps {
   showTrigger?: boolean;
   /** The header's fold (useHeaderFold): the tour's Help step points at "More" instead of the hidden button. */
   headerFolded?: boolean;
+  /** Owner and artist: "Send feedback", the panel's last item (OWNER-DASHBOARD 2.6; it was a header icon). */
+  onFeedback?: () => void;
 }
 
 export function HelpMenu({
   onBeforeTourStep, onTourEnd, showPaymentMethodsTourStep = false, ownerTourFacts,
-  open: controlledOpen, onOpenChange, showTrigger = true, headerFolded = false,
+  open: controlledOpen, onOpenChange, showTrigger = true, headerFolded = false, onFeedback,
 }: HelpMenuProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
@@ -231,6 +233,17 @@ export function HelpMenu({
                 <ContactSupportPanel />
               </TabsContent>
             </Tabs>
+          )}
+          {onFeedback && (
+            <div className="border-t pt-3">
+              <Button
+                type="button" variant="outline" className="min-h-10 w-full gap-2"
+                onClick={() => { setOpen(false); onFeedback(); }}
+              >
+                <MessageSquareMore className="h-4 w-4" aria-hidden="true" />
+                Send feedback
+              </Button>
+            </div>
           )}
         </SheetContent>
       </Sheet>

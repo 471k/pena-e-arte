@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -239,9 +239,37 @@ describe("OwnerLayout", () => {
     expect(screen.getByRole("link", { name: /^designs$/i })).toBeInTheDocument();
     await expandGroup(user, /^payments$/i);
     expect(screen.getByRole("link", { name: /^payments$/i })).toBeInTheDocument();
-    await expandGroup(user, /^manage studio$/i);
+    await expandGroup(user, /^manage studio/i);
     expect(screen.getByRole("link", { name: /^billing$/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /studio settings/i })).toBeInTheDocument();
+  });
+
+  // OWNER-DASHBOARD D4 (2.10): Conduct Reports is "Client conduct" inside Manage studio, its count on the closed group.
+  it("Client conduct sits in Manage studio, with the same page and tour anchor", async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    expect(screen.queryByRole("link", { name: /conduct/i })).not.toBeInTheDocument();
+    await expandGroup(user, /^manage studio/i);
+    const link = screen.getByRole("link", { name: /^client conduct$/i });
+    expect(link).toHaveAttribute("href", "/conduct-reports");
+    expect(link).toHaveAttribute("data-tour", "owner-conduct-reports-nav");
+  });
+
+  it("the open conduct reports count shows on the closed Manage studio group", async () => {
+    server.use(http.get("http://localhost/api/v1/studios/me/conduct-reports", () =>
+      HttpResponse.json([{ id: "r1" }, { id: "r2" }])));
+    renderLayout();
+    const group = await screen.findByRole("button", { name: /^manage studio/i });
+    await waitFor(() => expect(group).toHaveTextContent(/2/));
+  });
+
+  it("an owner with an artist profile gets no 'My artist profile' group: the switch leads there", async () => {
+    server.use(http.get("http://localhost/api/v1/artists/me", () => HttpResponse.json(MY_ARTIST_PROFILE)));
+    renderLayout();
+    await screen.findByRole("tab", { name: /artist/i });
+    expect(screen.queryByText(/^my artist profile$/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^my portfolio$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^my earnings$/i })).not.toBeInTheDocument();
   });
 
   it("Notifications is not a top-nav link (access via header bell icon)", () => {
@@ -265,7 +293,7 @@ describe("OwnerLayout", () => {
     const user = userEvent.setup();
     renderLayout();
     await user.click(screen.getByRole("button", { name: /user menu/i }));
-    expect(await screen.findByRole("button", { name: /log out/i })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: /log out/i })).toBeInTheDocument();
   });
 
   it("clicking Log out clears the Redux auth state", async () => {
@@ -273,7 +301,7 @@ describe("OwnerLayout", () => {
     const store = renderLayout();
 
     await user.click(screen.getByRole("button", { name: /user menu/i }));
-    await user.click(await screen.findByRole("button", { name: /log out/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /log out/i }));
 
     expect(store.getState().auth.user).toBeNull();
     expect(store.getState().auth.token).toBeNull();
@@ -284,7 +312,7 @@ describe("OwnerLayout", () => {
     renderLayout();
 
     await user.click(screen.getByRole("button", { name: /user menu/i }));
-    await user.click(await screen.findByRole("button", { name: /log out/i }));
+    await user.click(await screen.findByRole("menuitem", { name: /log out/i }));
 
     expect(screen.getByTestId("login-page")).toBeInTheDocument();
   });
@@ -551,7 +579,7 @@ describe("OwnerLayout", () => {
     await screen.findByTestId("outlet");
 
     const user = userEvent.setup();
-    await expandGroup(user, /^manage studio$/i);
+    await expandGroup(user, /^manage studio/i);
     expect(screen.getByRole("link", { name: /^billing$/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /studio settings/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /forms & rules/i })).not.toBeInTheDocument();
@@ -607,7 +635,7 @@ describe("OwnerLayout", () => {
     await user.click(await screen.findByRole("link", { name: /^owner dashboard$/i }));
 
     await screen.findByTestId("outlet");
-    await expandGroup(user, /^manage studio$/i);
+    await expandGroup(user, /^manage studio/i);
     expect(screen.getByRole("link", { name: /^billing$/i })).toBeInTheDocument();
   });
 });

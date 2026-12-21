@@ -1,91 +1,243 @@
-import { useNavigate } from "react-router-dom";
+import { useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Check, Circle, CircleDashed } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Button } from "@/shared/components/ui/button";
+import { cn } from "@/shared/utils/cn";
+import { useAppSelector } from "@/app/hooks";
 import {
   useConfirmStudioHoursMutation,
+  useGetMyStudioQuery,
   useGetSetupReadinessQuery,
+  useGetStudioHoursQuery,
+  useLazyGetStudioQrCodeQuery,
+  useMarkBookingPageSharedMutation,
   type SetupAreaKey,
-  type SetupAreaState,
+  type SetupAreaResponse,
 } from "@/features/studios/studiosApi";
 import { settingsSectionHref } from "@/features/studios/settingsGroups";
+import { saveQrCode } from "@/features/studios/qrCodeDownload";
+import { SITE_URL } from "@/shared/constants/legalEntity";
+import { summariseHours } from "../setupHours";
 
 /**
- * The owner's setup checklist (E05a, O02). Each area is one of three states from the server:
- * not configured, set for you but not yet reviewed, or reviewed. It used to count rows, which called
- * every new studio's hours done because registration seeds a Mon–Fri schedule. Only "Reviewed" counts
- * as complete, so a studio with nothing but seeded rows is never shown as set up.
+ * "Finish setting up" (E05a O02, redone by OWNER-DASHBOARD 2.4). Each area is one of three states from the server:
+ * not configured ("To do"), set for the owner but not yet reviewed ("Review"), or reviewed (done). Only "Reviewed"
+ * counts as done, so a studio with nothing but registration's seeded rows is never shown as set up. Open steps come
+ * first in the order a new studio needs them; finished ones fold into one line. The owner can hide it per studio.
  */
 
 interface AreaCopy {
-  label: string;
+  title: string;
   href:  string;
   cta:   string;
   tourId?: string;
-  /** For an area that can be "set for you, not yet reviewed": what to tell the owner, and the button to check it. */
-  unreviewed?: { note: string; cta: string; canConfirm: boolean };
-  /** Why a not-configured area matters, when the label alone doesn't say. */
-  notConfiguredNote?: string;
+  /** Under the title when the area is "To do". */
+  todoNote?: string;
+  /** For an area that can be "set for you, not yet reviewed": the note and the button to change it. */
+  review?: { note: string; cta: string };
 }
 
 const COPY: Record<SetupAreaKey, AreaCopy> = {
-  Artists:      { label: "Add your first artist", href: "/artists/new", cta: "Add artist" },
-  // C04: with no active service, clients booking online are asked for a session length instead of a service.
   Services: {
-    label: "Add your services", href: "/services", cta: "Add services",
-    notConfiguredNote: "Until a service is active, clients booking online choose a session length themselves.",
+    title: "Add your services", href: "/services", cta: "Add services",
+    todoNote: "Until a service is active, clients booking online choose a session length themselves.",
   },
-  DepositRules: { label: "Set a deposit rule",    href: "/deposit-rules/new", cta: "Set rule", tourId: "owner-deposit-rules-nav" },
+  BookingPage: {
+    title: "Share your booking page", href: "/studios/me", cta: "Copy link",
+    todoNote: "Put this link in your Instagram bio and messages so clients can book you.",
+  },
   Hours: {
     // E05c: Studio Settings is grouped; the link opens the group with the hours in it.
-    label: "Set your hours", href: settingsSectionHref("hours"), cta: "Set hours", tourId: "owner-studio-profile-nav",
-    unreviewed: { note: "We've set opening hours for you. Check they're right.", cta: "Check hours", canConfirm: true },
+    title: "Set your hours", href: settingsSectionHref("hours"), cta: "Set hours", tourId: "owner-studio-profile-nav",
+    review: { note: "We've set opening hours for you. Check they're right.", cta: "Change hours" },
   },
-  // A07a. No "They're right" here: every studio starts on commission with no rate, which can't be
-  // confirmed (the server refuses terms that give artists no share), so the owner sets it in the form.
+  // A07a. No confirm here: every studio starts on commission with no rate, which can't be confirmed (the server
+  // refuses terms that give artists no share), so the owner sets it in the form.
   PayModel: {
-    label: "Set how artists get paid", href: settingsSectionHref("money"), cta: "Set pay model",
-    unreviewed: {
-      note: "Every studio starts on commission with no rate set, so artists can't see their share yet.",
-      cta: "Set pay model",
-      canConfirm: false,
-    },
+    title: "Set how artists get paid", href: settingsSectionHref("money"), cta: "Set pay model",
+    review: { note: "Artists can't see their earnings until you set their rate.", cta: "Set pay model" },
   },
+  Artists:      { title: "Add your first artist", href: "/artists/new", cta: "Add artist" },
+  DepositRules: { title: "Set a deposit rule", href: "/deposit-rules/new", cta: "Set a rule", tourId: "owner-deposit-rules-nav" },
 };
 
-function StateIcon({ state }: { state: SetupAreaState }) {
-  if (state === "Reviewed") {
-    return <Check className="h-4 w-4 text-success-text shrink-0" aria-hidden="true" />;
+/** Open steps are shown in this order (Phi's form, D2): what a new studio needs before clients can book comes first. */
+const ORDER: SetupAreaKey[] = ["Services", "BookingPage", "Hours", "PayModel", "Artists", "DepositRules"];
+
+const ACTION = "min-h-10";
+
+function hiddenKey(studioId: string): string {
+  return `tattooos.setupHidden.${studioId}`;
+}
+
+function readHidden(studioId: string | null): boolean {
+  if (!studioId) return false;
+  try {
+    return localStorage.getItem(hiddenKey(studioId)) === "1";
+  } catch {
+    return false; // storage refused: the checklist stays shown
   }
-  if (state === "DefaultUnreviewed") {
-    return <CircleDashed className="h-4 w-4 text-warning-text shrink-0" aria-hidden="true" />;
+}
+
+function writeHidden(studioId: string, hidden: boolean): boolean {
+  try {
+    if (hidden) localStorage.setItem(hiddenKey(studioId), "1");
+    else localStorage.removeItem(hiddenKey(studioId));
+    return true;
+  } catch {
+    return false;
   }
-  return <Circle className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />;
+}
+
+function StateBadge({ state }: { state: SetupAreaResponse["state"] }) {
+  const review = state === "DefaultUnreviewed";
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-medium",
+        review ? "border-warning-text/60 text-warning-text" : "border-border text-foreground",
+      )}
+      data-testid="setup-badge"
+    >
+      {review ? "Review" : "To do"}
+    </span>
+  );
+}
+
+/** The booking-page step's own body: the address, Copy link, QR code and Done. Each marks the step done. */
+function BookingPageActions() {
+  const { data: studio } = useGetMyStudioQuery();
+  const [markShared, { isLoading: marking }] = useMarkBookingPageSharedMutation();
+  const [fetchQr, { isFetching: fetchingQr }] = useLazyGetStudioQrCodeQuery();
+  const [copyHint, setCopyHint] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  if (!studio) return null;
+
+  const address = `${SITE_URL.replace(/^https?:\/\//, "")}/s/${studio.slug}`;
+  const url = `${SITE_URL}/s/${studio.slug}`;
+
+  async function mark() {
+    try {
+      await markShared().unwrap();
+    } catch {
+      toast.error("Couldn't save that. Please try again.");
+    }
+  }
+
+  async function copy() {
+    try {
+      if (!navigator.clipboard) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Refused (no permission, an insecure page): select it so the keyboard copies it.
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      setCopyHint(true);
+      return;
+    }
+    setCopyHint(false);
+    toast.success("Link copied");
+    await mark();
+  }
+
+  async function downloadQr() {
+    const result = await fetchQr({ id: studio!.id, format: "png" });
+    if (!result.data) {
+      toast.error("Couldn't load the QR code. Please try again.");
+      return;
+    }
+    saveQrCode(result.data, studio!.slug, "png");
+    await mark();
+  }
+
+  return (
+    <div className="mt-3 space-y-2">
+      <input
+        ref={inputRef}
+        readOnly
+        value={address}
+        aria-label="Your booking page's address"
+        onFocus={(e) => e.currentTarget.select()}
+        className="w-full min-w-0 rounded-md border bg-background px-3 py-2 font-mono text-sm"
+        data-testid="booking-page-address"
+      />
+      {copyHint && <p className="text-sm text-muted-foreground" role="status">Press Ctrl C to copy.</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button wrapLabel type="button" variant="outline" className={ACTION} onClick={() => void copy()}>Copy link</Button>
+        <Button wrapLabel type="button" variant="outline" className={ACTION} disabled={fetchingQr} onClick={() => void downloadQr()}>
+          QR code
+        </Button>
+        <Button wrapLabel type="button" variant="link" className={ACTION} disabled={marking} onClick={() => void mark()}>Done</Button>
+      </div>
+    </div>
+  );
+}
+
+/** The hours-review note with the hours themselves; today's note when they can't be read. */
+function HoursNote({ fallback }: { fallback: string }) {
+  const { data: studio } = useGetMyStudioQuery();
+  const { data: hours, isError } = useGetStudioHoursQuery(studio?.id ?? "", { skip: !studio?.id });
+  const summary = isError ? null : summariseHours(hours);
+  if (!summary) return <p className="text-sm text-muted-foreground">{fallback}</p>;
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="setup-hours-note">
+      We set these for you: <strong className="font-semibold text-foreground">{summary.open}</strong>.
+      {summary.closed && ` ${summary.closed}`}
+    </p>
+  );
+}
+
+function Step({ area, index, children }: { area: SetupAreaResponse; index: number; children: ReactNode }) {
+  const copy = COPY[area.area];
+  return (
+    <li
+      className="flex gap-3 border-t border-rule py-4 first:border-t-0 first:pt-0"
+      data-testid={`setup-area-${area.area}`}
+      data-state={area.state}
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border text-sm font-semibold tabular-nums"
+      >
+        {index}
+      </span>
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h3 className="font-medium [overflow-wrap:anywhere]">{copy.title}</h3>
+          <StateBadge state={area.state} />
+        </div>
+        {children}
+      </div>
+    </li>
+  );
 }
 
 export function SetupChecklist() {
   const navigate = useNavigate();
+  const studioId = useAppSelector((s) => s.auth.tenantId);
+  const [hidden, setHidden] = useState(() => readHidden(studioId));
   // Refetch on every dashboard visit: adding an artist or a deposit rule happens in other API slices,
   // whose cache tags can't reach this one.
   const { data, isLoading, isError, refetch } =
     useGetSetupReadinessQuery(undefined, { refetchOnMountOrArgChange: true });
   const [confirmHours, { isLoading: confirming }] = useConfirmStudioHoursMutation();
 
-  // Nothing until the answer arrives: a loading checklist would flash "0/3" at a set-up studio.
+  // Nothing until the answer arrives: a loading checklist would flash "0 of 6" at a set-up studio.
   if (isLoading) return null;
 
-  // A response without an areas list (a broken proxy, a test's catch-all mock) is treated like a
-  // failed read: never as "nothing left to set up".
+  // A response without an areas list (a broken proxy, a test's catch-all mock) is treated like a failed read:
+  // never as "nothing left to set up".
   if (isError || !data || !Array.isArray(data.areas)) {
-    // Never fall back to "complete": say we couldn't check, and let the owner retry.
     return (
       <Card data-testid="setup-checklist">
         <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground basis-0 grow min-w-[min(8rem,100%)]" role="alert">
             We couldn't check your studio setup just now.
           </p>
-          <Button size="sm" variant="outline" className="h-6 text-xs px-2 shrink-0" onClick={() => void refetch()}>
+          <Button wrapLabel variant="outline" className="min-h-10 shrink-0 gap-1.5" onClick={() => void refetch()}>
+            <RotateCw aria-hidden="true" className="size-3.5" />
             Try again
           </Button>
         </CardContent>
@@ -94,10 +246,34 @@ export function SetupChecklist() {
   }
 
   // Only areas this build knows how to show. A newer server can add an area before an open tab has reloaded
-  // (or before the frontend finishes rolling out); an unknown key used to crash the dashboard on COPY[key].label.
+  // (or before the frontend finishes rolling out); an unknown key used to crash the dashboard on COPY[key].
   const areas = data.areas.filter((a) => Object.prototype.hasOwnProperty.call(COPY, a.area));
-  const doneCount = areas.filter((a) => a.state === "Reviewed").length;
-  if (doneCount === areas.length) return null;
+  const done = areas.filter((a) => a.state === "Reviewed");
+  const open = ORDER.flatMap((key) => areas.filter((a) => a.area === key && a.state !== "Reviewed"));
+  if (open.length === 0) return null;
+
+  function hide(next: boolean) {
+    if (!studioId) return;
+    // Storage refused: it stays as it is (shown), rather than hiding for this visit only and coming back unexplained.
+    if (writeHidden(studioId, next)) setHidden(next);
+  }
+
+  if (hidden) {
+    return (
+      <p data-testid="setup-checklist-hidden">
+        <button
+          type="button"
+          className="min-h-10 text-link underline underline-offset-2"
+          onClick={() => hide(false)}
+        >
+          {`Show setup (${open.length} left)`}
+        </button>
+      </p>
+    );
+  }
+
+  const servicesOpen = open.some((a) => a.area === "Services");
+  const doneKeys = ORDER.filter((k) => done.some((a) => a.area === k));
 
   async function onConfirmHours() {
     try {
@@ -108,73 +284,91 @@ export function SetupChecklist() {
     }
   }
 
+  function actionsFor(area: SetupAreaResponse): ReactNode {
+    const copy = COPY[area.area];
+    const review = area.state === "DefaultUnreviewed";
+    if (area.area === "BookingPage") return <BookingPageActions />;
+    return (
+      <div className="mt-3 flex flex-wrap gap-2">
+        {area.area === "Hours" && review && (
+          <Button wrapLabel variant="outline" className={ACTION} disabled={confirming} onClick={() => void onConfirmHours()}>
+            Keep these hours
+          </Button>
+        )}
+        <Button wrapLabel variant="outline" className={ACTION} onClick={() => navigate(copy.href)} data-tour={copy.tourId}>
+          {review && copy.review ? copy.review.cta : copy.cta}
+        </Button>
+      </div>
+    );
+  }
+
+  function noteFor(area: SetupAreaResponse): ReactNode {
+    const copy = COPY[area.area];
+    if (area.state === "DefaultUnreviewed" && copy.review) {
+      return area.area === "Hours"
+        ? <HoursNote fallback={copy.review.note} />
+        : <p className="text-sm text-muted-foreground">{copy.review.note}</p>;
+    }
+    if (area.state === "NotConfigured" && copy.todoNote) {
+      return <p className="text-sm text-muted-foreground">{copy.todoNote}</p>;
+    }
+    return null;
+  }
+
   return (
-    <Card data-testid="setup-checklist">
-      <CardContent className="p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-medium">Studio setup</h2>
-          <span className="text-xs text-muted-foreground">
-            {doneCount}/{areas.length} complete
-          </span>
-        </div>
-        <ul className="space-y-2">
-          {areas.map((area) => {
-            const copy = COPY[area.area];
-            const reviewed = area.state === "Reviewed";
-            const unreviewedDefault = area.state === "DefaultUnreviewed";
-            return (
-              <li
-                key={area.area}
-                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
-                data-testid={`setup-area-${area.area}`}
-                data-state={area.state}
-              >
-                <div className="flex items-start gap-2 min-w-0">
-                  <span className="mt-0.5"><StateIcon state={area.state} /></span>
-                  <div className="min-w-0">
-                    <span className={reviewed ? "text-sm text-muted-foreground line-through" : "text-sm"}>
-                      {copy.label}
-                    </span>
-                    {unreviewedDefault && copy.unreviewed && (
-                      <p className="text-xs text-muted-foreground">{copy.unreviewed.note}</p>
-                    )}
-                    {area.state === "NotConfigured" && copy.notConfiguredNote && (
-                      <p className="text-xs text-muted-foreground">{copy.notConfiguredNote}</p>
-                    )}
-                    <span className="sr-only">
-                      {reviewed ? " (done)" : unreviewedDefault ? " (set for you, not yet reviewed)" : " (not set up yet)"}
-                    </span>
-                  </div>
-                </div>
-                {!reviewed && (
-                  <div className="flex gap-2 shrink-0">
-                    {unreviewedDefault && copy.unreviewed?.canConfirm && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-6 text-xs px-2"
-                        disabled={confirming}
-                        onClick={() => void onConfirmHours()}
-                      >
-                        They're right
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-6 text-xs px-2"
-                      onClick={() => navigate(copy.href)}
-                      data-tour={copy.tourId}
-                    >
-                      {unreviewedDefault && copy.unreviewed ? copy.unreviewed.cta : copy.cta}
-                    </Button>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
+    <section aria-labelledby="setup-heading" data-testid="setup-checklist">
+      <Card>
+        <CardContent className="p-5">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0 basis-0 grow min-w-[min(14rem,100%)]">
+              <h2 id="setup-heading" className="text-2xl font-semibold tracking-tight">Finish setting up</h2>
+              <p className="mt-1 text-muted-foreground" data-testid="setup-progress-text">
+                {`${done.length} of ${areas.length} done.`}
+                {servicesOpen && " Clients can book once your services are in."}
+              </p>
+            </div>
+            <Button wrapLabel variant="ghost" className="min-h-10 shrink-0" onClick={() => hide(true)}>Hide for now</Button>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Setup progress"
+            aria-valuemin={0}
+            aria-valuemax={areas.length}
+            aria-valuenow={done.length}
+            aria-valuetext={`${done.length} of ${areas.length} done`}
+            className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full rounded-full bg-primary forced-colors:bg-[Highlight]"
+              style={{ width: `${areas.length === 0 ? 0 : (done.length / areas.length) * 100}%` }}
+            />
+          </div>
+
+          <ol className="mt-5">
+            {open.map((area, i) => (
+              <Step key={area.area} area={area} index={i + 1}>
+                {noteFor(area)}
+                {actionsFor(area)}
+              </Step>
+            ))}
+          </ol>
+
+          {done.length > 0 && (
+            <details className="mt-4 border-t border-rule pt-3" data-testid="setup-done">
+              <summary className="min-h-10 cursor-pointer py-2 text-sm text-muted-foreground">
+                {`${done.length} done: ${doneKeys.map((k) => COPY[k].title).join(", ")}`}
+              </summary>
+              <ul className="space-y-1 pb-1 pl-4 text-sm">
+                {doneKeys.map((k) => (
+                  <li key={k}>
+                    <Link to={COPY[k].href} className="text-link underline underline-offset-2">{COPY[k].title}</Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </CardContent>
+      </Card>
+    </section>
   );
 }

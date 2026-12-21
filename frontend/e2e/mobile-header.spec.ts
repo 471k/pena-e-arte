@@ -142,10 +142,11 @@ for (const width of [320, 360] as const) {
 
       const userMenu = header.getByRole("button", { name: /user menu$/i });
       await userMenu.click();
-      const logOut = page.getByRole("button", { name: /log out/i });
+      // OWNER-DASHBOARD 2.8: a Radix menu now (role=menu, items are menuitems).
+      const logOut = page.getByRole("menuitem", { name: /log out/i });
       await expect(logOut).toBeVisible();
       const panel = await logOut.evaluate((el) => {
-        const box = el.closest("div.absolute")!.getBoundingClientRect();
+        const box = el.closest("[role='menu']")!.getBoundingClientRect();
         return { left: box.left, right: box.right };
       });
       expect(panel.left, "the open account menu starts off the left edge").toBeGreaterThanOrEqual(0);

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
 import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
@@ -10,27 +10,55 @@ import { setupServer } from "msw/node";
 import authReducer from "@/features/auth/authSlice";
 import {
   studiosApi,
-  type SetupAreaState,
   type SetupAreaKey,
+  type SetupAreaState,
   type SetupReadinessResponse,
+  type StudioHoursEntry,
 } from "@/features/studios/studiosApi";
 import { SetupChecklist } from "@/features/dashboard/components/SetupChecklist";
 
-// E05a (O02): the checklist reads GET /studios/me/setup-readiness, which reports each area as
-// NotConfigured / DefaultUnreviewed / Reviewed. It no longer counts artist, deposit-rule or hours rows.
-function readiness(artists: SetupAreaState, depositRules: SetupAreaState, hours: SetupAreaState): SetupReadinessResponse {
+// The QR step saves a file through the shared helper; the test checks it was asked to, not jsdom's anchor download.
+const saveQrCode = vi.fn();
+vi.mock("@/features/studios/qrCodeDownload", () => ({
+  saveQrCode: (...args: unknown[]) => saveQrCode(...args),
+  qrCodeFileName: (slug: string, format: string) => `${slug}-qr.${format}`,
+}));
+
+const toastSuccess = vi.fn();
+const toastError = vi.fn();
+vi.mock("sonner", () => ({ toast: { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m) } }));
+
+// E05a (O02) + OWNER-DASHBOARD 2.4: the checklist reads GET /studios/me/setup-readiness, each area NotConfigured /
+// DefaultUnreviewed / Reviewed. Areas are listed here in the server's order, which is not the order shown.
+type Areas = Partial<Record<SetupAreaKey, SetupAreaState>>;
+function readiness(areas: Areas): SetupReadinessResponse {
   return {
-    areas: [
-      { area: "Artists",      state: artists,      reviewedAt: null },
-      { area: "DepositRules", state: depositRules, reviewedAt: null },
-      { area: "Hours",        state: hours,        reviewedAt: hours === "Reviewed" ? "2026-11-07T12:00:00Z" : null },
-    ],
+    areas: (Object.keys(areas) as SetupAreaKey[]).map((area) => ({
+      area, state: areas[area]!, reviewedAt: areas[area] === "Reviewed" ? "2026-12-21T09:00:00Z" : null,
+    })),
   };
 }
 
-let readinessResponse: SetupReadinessResponse = readiness("NotConfigured", "NotConfigured", "NotConfigured");
+const ALL_OPEN: Areas = {
+  Artists: "NotConfigured", Services: "NotConfigured", BookingPage: "NotConfigured",
+  DepositRules: "NotConfigured", Hours: "DefaultUnreviewed", PayModel: "DefaultUnreviewed",
+};
+
+const SEEDED_HOURS: StudioHoursEntry[] = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
+  dayOfWeek: d, startTime: "09:00", endTime: "18:00", isOpen: d >= 1 && d <= 5,
+}) as StudioHoursEntry);
+
+let readinessResponse: SetupReadinessResponse = readiness(ALL_OPEN);
 let readinessStatus = 200;
+let hoursStatus = 200;
 let confirmCalls = 0;
+let sharedCalls = 0;
+
+function markReviewed(area: SetupAreaKey) {
+  readinessResponse = {
+    areas: readinessResponse.areas.map((a) => (a.area === area ? { ...a, state: "Reviewed" } : a)),
+  };
+}
 
 const server = setupServer(
   http.get("http://localhost/api/v1/studios/me/setup-readiness", () =>
@@ -38,22 +66,42 @@ const server = setupServer(
       ? HttpResponse.json(readinessResponse)
       : HttpResponse.json({ title: "boom" }, { status: readinessStatus }),
   ),
+  http.get("http://localhost/api/v1/studios/me", () =>
+    HttpResponse.json({ id: "stud-0001", slug: "ink-house", name: "Ink House", timezone: "Europe/Tirane", currency: "EUR" })),
+  http.get("http://localhost/api/v1/studios/stud-0001/hours", () =>
+    hoursStatus === 200 ? HttpResponse.json(SEEDED_HOURS) : HttpResponse.json({}, { status: hoursStatus })),
+  http.get("http://localhost/api/v1/studios/stud-0001/qr", () =>
+    new HttpResponse(new Blob(["png"], { type: "image/png" }), { headers: { "Content-Type": "image/png" } })),
   http.post("http://localhost/api/v1/studios/me/hours/confirm", () => {
     confirmCalls += 1;
-    readinessResponse = {
-      areas: readinessResponse.areas.map((a) => (a.area === "Hours" ? { ...a, state: "Reviewed" } : a)),
-    };
+    markReviewed("Hours");
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("http://localhost/api/v1/studios/me/booking-page-shared", () => {
+    sharedCalls += 1;
+    markReviewed("BookingPage");
     return new HttpResponse(null, { status: 204 });
   }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  // jsdom has no object URLs; the studios API turns the QR blob into one.
+  if (!URL.createObjectURL) Object.defineProperty(URL, "createObjectURL", { value: () => "blob:qr", configurable: true });
+});
 afterEach(() => {
   server.resetHandlers();
   cleanup();
-  readinessResponse = readiness("NotConfigured", "NotConfigured", "NotConfigured");
+  localStorage.clear();
+  vi.restoreAllMocks();
+  saveQrCode.mockReset();
+  toastSuccess.mockReset();
+  toastError.mockReset();
+  readinessResponse = readiness(ALL_OPEN);
   readinessStatus = 200;
+  hoursStatus = 200;
   confirmCalls = 0;
+  sharedCalls = 0;
 });
 afterAll(() => server.close());
 
@@ -84,206 +132,201 @@ function renderChecklist() {
   );
 }
 
+function openStepKeys(): string[] {
+  return screen.getAllByRole("listitem")
+    .map((li) => li.getAttribute("data-testid"))
+    .filter((id): id is string => id !== null && id.startsWith("setup-area-"))
+    .map((id) => id.replace("setup-area-", ""));
+}
+
 describe("SetupChecklist", () => {
-  it("shows all three steps as incomplete when nothing is set up", async () => {
+  it("lists open steps in the order a new studio needs them, numbered, whatever order the server sends", async () => {
     renderChecklist();
-    expect(await screen.findByTestId("setup-checklist")).toBeInTheDocument();
-    expect(screen.getByText("Add your first artist")).toBeInTheDocument();
-    expect(screen.getByText("Set a deposit rule")).toBeInTheDocument();
-    expect(screen.getByText("Set your hours")).toBeInTheDocument();
-    expect(screen.getByText("0/3 complete")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Finish setting up" })).toBeInTheDocument();
+    expect(openStepKeys()).toEqual(["Services", "BookingPage", "Hours", "PayModel", "Artists", "DepositRules"]);
   });
 
-  it("marks 'Add your first artist' done once the server reports artists reviewed", async () => {
-    readinessResponse = readiness("Reviewed", "NotConfigured", "NotConfigured");
+  it("says how many are done, and that clients can book once services are in", async () => {
+    readinessResponse = readiness({ ...ALL_OPEN, Artists: "Reviewed" });
     renderChecklist();
-    expect(await screen.findByText("1/3 complete")).toBeInTheDocument();
+    const text = await screen.findByTestId("setup-progress-text");
+    expect(text).toHaveTextContent("1 of 6 done. Clients can book once your services are in.");
+    const bar = screen.getByRole("progressbar", { name: "Setup progress" });
+    expect(bar).toHaveAttribute("aria-valuenow", "1");
+    expect(bar).toHaveAttribute("aria-valuemax", "6");
   });
 
-  // Replaces "marks 'Set your hours' done once hours rows exist", which asserted the O02 bug:
-  // registration seeds hours rows, so rows existing proves nothing about the owner reviewing them.
-  it("does NOT mark hours done for registration's seeded hours: it says they were set for the owner", async () => {
-    readinessResponse = readiness("NotConfigured", "NotConfigured", "DefaultUnreviewed");
+  it("leaves the services sentence out once services are done", async () => {
+    readinessResponse = readiness({ ...ALL_OPEN, Services: "Reviewed" });
     renderChecklist();
-    expect(await screen.findByText("0/3 complete")).toBeInTheDocument();
-    const hours = screen.getByTestId("setup-area-Hours");
-    expect(hours).toHaveAttribute("data-state", "DefaultUnreviewed");
-    expect(within(hours).getByText("We've set opening hours for you. Check they're right.")).toBeInTheDocument();
-    expect(within(hours).getByText(/set for you, not yet reviewed/)).toBeInTheDocument();
-    expect(within(hours).getByText("Set your hours")).not.toHaveClass("line-through");
+    expect(await screen.findByTestId("setup-progress-text")).toHaveTextContent(/^1 of 6 done\.$/);
   });
 
-  it("never claims setup is complete while the hours are only the seeded default", async () => {
-    readinessResponse = readiness("Reviewed", "Reviewed", "DefaultUnreviewed");
-    renderChecklist();
-    expect(await screen.findByTestId("setup-checklist")).toBeInTheDocument();
-    expect(screen.getByText("2/3 complete")).toBeInTheDocument();
-    expect(screen.queryByText("3/3 complete")).not.toBeInTheDocument();
-  });
-
-  it("shows each of the three states distinctly", async () => {
-    readinessResponse = readiness("Reviewed", "NotConfigured", "DefaultUnreviewed");
+  it("badges a step 'To do' when nothing is set and 'Review' when it was set for the owner", async () => {
     renderChecklist();
     await screen.findByTestId("setup-checklist");
-    expect(within(screen.getByTestId("setup-area-Artists")).getByText(/\(done\)/)).toBeInTheDocument();
-    expect(within(screen.getByTestId("setup-area-DepositRules")).getByText(/not set up yet/)).toBeInTheDocument();
-    expect(within(screen.getByTestId("setup-area-Hours")).getByText(/set for you, not yet reviewed/)).toBeInTheDocument();
-    expect(within(screen.getByTestId("setup-area-Artists")).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("setup-area-Services")).getByTestId("setup-badge")).toHaveTextContent("To do");
+    expect(within(screen.getByTestId("setup-area-Hours")).getByTestId("setup-badge")).toHaveTextContent("Review");
+    expect(within(screen.getByTestId("setup-area-PayModel")).getByTestId("setup-badge")).toHaveTextContent("Review");
   });
 
-  it("'They're right' confirms the seeded hours, and the card goes once everything is reviewed", async () => {
-    const user = userEvent.setup();
-    readinessResponse = readiness("Reviewed", "Reviewed", "DefaultUnreviewed");
+  it("folds finished steps into one line, without strike-through", async () => {
+    readinessResponse = readiness({ ...ALL_OPEN, Artists: "Reviewed", DepositRules: "Reviewed" });
     renderChecklist();
-    await user.click(await screen.findByRole("button", { name: "They're right" }));
-    expect(confirmCalls).toBe(1);
-    await waitFor(() => expect(screen.queryByTestId("setup-checklist")).not.toBeInTheDocument());
+    const done = await screen.findByTestId("setup-done");
+    expect(done.tagName).toBe("DETAILS");
+    expect(within(done).getByText("2 done: Add your first artist, Set a deposit rule")).toBeInTheDocument();
+    expect(screen.queryByTestId("setup-area-Artists")).not.toBeInTheDocument();
+    expect(document.querySelector(".line-through")).toBeNull();
   });
 
-  it("'Check hours' on seeded hours goes to Studio Settings", async () => {
+  it("Hide for now hides it for this studio, and Show setup brings it back", async () => {
     const user = userEvent.setup();
-    readinessResponse = readiness("Reviewed", "Reviewed", "DefaultUnreviewed");
     renderChecklist();
-    await user.click(await screen.findByRole("button", { name: "Check hours" }));
+    await user.click(await screen.findByRole("button", { name: "Hide for now" }));
+    expect(screen.queryByRole("heading", { name: "Finish setting up" })).not.toBeInTheDocument();
+    expect(localStorage.getItem("tattooos.setupHidden.stud-0001")).toBe("1");
+    await user.click(screen.getByRole("button", { name: "Show setup (6 left)" }));
+    expect(screen.getByRole("heading", { name: "Finish setting up" })).toBeInTheDocument();
+    expect(localStorage.getItem("tattooos.setupHidden.stud-0001")).toBeNull();
+  });
+
+  it("stays hidden on the next visit", async () => {
+    localStorage.setItem("tattooos.setupHidden.stud-0001", "1");
+    renderChecklist();
+    expect(await screen.findByRole("button", { name: "Show setup (6 left)" })).toBeInTheDocument();
+  });
+
+  it("when storage refuses, it stays shown rather than hiding for this visit only", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
+    const user = userEvent.setup();
+    renderChecklist();
+    await user.click(await screen.findByRole("button", { name: "Hide for now" }));
+    expect(screen.getByRole("heading", { name: "Finish setting up" })).toBeInTheDocument();
+  });
+
+  it("shows the hours it set for the owner, and Keep these hours confirms them", async () => {
+    const user = userEvent.setup();
+    renderChecklist();
+    const step = await screen.findByTestId("setup-area-Hours");
+    expect(await within(step).findByTestId("setup-hours-note"))
+      .toHaveTextContent("We set these for you: Mon–Fri, 09:00–18:00. Weekends closed.");
+    await user.click(within(step).getByRole("button", { name: "Keep these hours" }));
+    await waitFor(() => expect(confirmCalls).toBe(1));
+    expect(toastSuccess).toHaveBeenCalledWith("Opening hours confirmed");
+    await waitFor(() => expect(screen.queryByTestId("setup-area-Hours")).not.toBeInTheDocument());
+  });
+
+  it("falls back to the general note when the hours can't be read", async () => {
+    hoursStatus = 500;
+    renderChecklist();
+    const step = await screen.findByTestId("setup-area-Hours");
+    expect(await within(step).findByText("We've set opening hours for you. Check they're right.")).toBeInTheDocument();
+    expect(within(step).queryByTestId("setup-hours-note")).not.toBeInTheDocument();
+  });
+
+  it("Change hours goes to the hours in Studio Settings", async () => {
+    const user = userEvent.setup();
+    renderChecklist();
+    const step = await screen.findByTestId("setup-area-Hours");
+    await user.click(within(step).getByRole("button", { name: "Change hours" }));
     expect(screen.getByTestId("studio-settings-page")).toBeInTheDocument();
   });
 
-  it("offers no 'They're right' for hours that don't exist: a missing area can't be confirmed away", async () => {
-    readinessResponse = readiness("Reviewed", "Reviewed", "NotConfigured");
-    renderChecklist();
-    expect(await screen.findByRole("button", { name: "Set hours" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "They're right" })).not.toBeInTheDocument();
-  });
-
-  it("renders null (no card) once every step is complete", async () => {
-    readinessResponse = readiness("Reviewed", "Reviewed", "Reviewed");
-    renderChecklist();
-    await waitFor(() => expect(screen.queryByTestId("setup-checklist")).not.toBeInTheDocument());
-  });
-
-  it("says it couldn't check, rather than hiding as if complete, when the read fails", async () => {
-    readinessStatus = 500;
-    renderChecklist();
-    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't check your studio setup just now.");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
-  });
-
-  it("treats a response without an areas list as a failed read, never as set up", async () => {
-    server.use(http.get("http://localhost/api/v1/studios/me/setup-readiness", () => HttpResponse.json([])));
-    renderChecklist();
-    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't check your studio setup just now.");
-  });
-
-  it("'Set rule' button navigates to /deposit-rules/new", async () => {
+  it("the pay model step says why it matters and goes to the form", async () => {
     const user = userEvent.setup();
     renderChecklist();
-    await screen.findByText("Set a deposit rule");
-
-    await user.click(screen.getByRole("button", { name: "Set rule" }));
-
-    expect(screen.getByTestId("new-deposit-rule-page")).toBeInTheDocument();
-  });
-
-  it("'Set hours' button navigates to /studios/me", async () => {
-    const user = userEvent.setup();
-    renderChecklist();
-    await screen.findByText("Set your hours");
-
-    await user.click(screen.getByRole("button", { name: "Set hours" }));
-
+    const step = await screen.findByTestId("setup-area-PayModel");
+    expect(step).toHaveTextContent("Artists can't see their earnings until you set their rate.");
+    await user.click(within(step).getByRole("button", { name: "Set pay model" }));
     expect(screen.getByTestId("studio-settings-page")).toBeInTheDocument();
   });
 
-  it("'Add artist' button navigates to /artists/new", async () => {
+  it("the booking page step shows the address, read-only and labelled", async () => {
+    renderChecklist();
+    const step = await screen.findByTestId("setup-area-BookingPage");
+    expect(step).toHaveTextContent("Put this link in your Instagram bio and messages so clients can book you.");
+    const field = await within(step).findByRole("textbox", { name: "Your booking page's address" });
+    expect(field).toHaveAttribute("readonly");
+    expect((field as HTMLInputElement).value).toMatch(/\/s\/ink-house$/);
+  });
+
+  it("Copy link copies the address, says so, and marks the step done", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    renderChecklist();
+    const step = await screen.findByTestId("setup-area-BookingPage");
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await user.click(await within(step).findByRole("button", { name: "Copy link" }));
+    await waitFor(() => expect(sharedCalls).toBe(1));
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/s\/ink-house$/));
+    expect(toastSuccess).toHaveBeenCalledWith("Link copied");
+    await waitFor(() => expect(screen.queryByTestId("setup-area-BookingPage")).not.toBeInTheDocument());
+  });
+
+  it("when the clipboard refuses, it selects the address and says how to copy, without marking", async () => {
     const user = userEvent.setup();
     renderChecklist();
-    await user.click(await screen.findByRole("button", { name: "Add artist" }));
+    const step = await screen.findByTestId("setup-area-BookingPage");
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) }, configurable: true,
+    });
+    await user.click(await within(step).findByRole("button", { name: "Copy link" }));
+    expect(await within(step).findByText("Press Ctrl C to copy.")).toBeInTheDocument();
+    expect(document.activeElement).toBe(within(step).getByRole("textbox"));
+    expect(sharedCalls).toBe(0);
+  });
+
+  it("QR code downloads the code and marks the step done", async () => {
+    const user = userEvent.setup();
+    renderChecklist();
+    const step = await screen.findByTestId("setup-area-BookingPage");
+    await user.click(await within(step).findByRole("button", { name: "QR code" }));
+    await waitFor(() => expect(sharedCalls).toBe(1));
+    expect(saveQrCode).toHaveBeenCalledWith(expect.any(String), "ink-house", "png");
+  });
+
+  it("Done marks the step without copying", async () => {
+    const user = userEvent.setup();
+    renderChecklist();
+    const step = await screen.findByTestId("setup-area-BookingPage");
+    await user.click(await within(step).findByRole("button", { name: "Done" }));
+    await waitFor(() => expect(sharedCalls).toBe(1));
+  });
+
+  it("the other steps' buttons go to their pages", async () => {
+    const user = userEvent.setup();
+    renderChecklist();
+    await user.click(within(await screen.findByTestId("setup-area-Artists")).getByRole("button", { name: "Add artist" }));
     expect(screen.getByTestId("new-artist-page")).toBeInTheDocument();
   });
-  // ── A07a: the pay model, a fourth area ──────────────────────────────────
 
-  function withPayModel(state: SetupAreaState): SetupReadinessResponse {
-    return {
-      areas: [
-        ...readiness("Reviewed", "Reviewed", "Reviewed").areas,
-        { area: "PayModel", state, reviewedAt: state === "Reviewed" ? "2026-11-11T10:00:00Z" : null },
-      ],
-    };
-  }
-
-  it("shows the pay model as set for the owner but not reviewed, with no 'They're right'", async () => {
-    readinessResponse = withPayModel("DefaultUnreviewed");
-    renderChecklist();
-    expect(await screen.findByText("3/4 complete")).toBeInTheDocument();
-    const payModel = screen.getByTestId("setup-area-PayModel");
-    expect(within(payModel).getByText("Set how artists get paid")).toBeInTheDocument();
-    expect(within(payModel).getByText(/no rate set, so artists can't see their share yet/)).toBeInTheDocument();
-    expect(within(payModel).getByText(/set for you, not yet reviewed/)).toBeInTheDocument();
-    // Registration's commission-with-no-rate default can't be confirmed (the server refuses it).
-    expect(within(payModel).queryByRole("button", { name: "They're right" })).not.toBeInTheDocument();
-    // And the hours copy doesn't leak onto it.
-    expect(within(payModel).queryByText(/opening hours/)).not.toBeInTheDocument();
-  });
-
-  it("'Set pay model' goes to Studio Settings", async () => {
-    const user = userEvent.setup();
-    readinessResponse = withPayModel("DefaultUnreviewed");
-    renderChecklist();
-    await user.click(await screen.findByRole("button", { name: "Set pay model" }));
-    expect(screen.getByTestId("studio-settings-page")).toBeInTheDocument();
-  });
-
-  it("goes once the pay model is reviewed too", async () => {
-    readinessResponse = withPayModel("Reviewed");
-    renderChecklist();
-    await waitFor(() => expect(screen.queryByTestId("setup-checklist")).not.toBeInTheDocument());
-  });
-
-  // 22 Nov 2026: a newer server can send an area this build doesn't know (an open tab, or a rollout where the API
-  // lands first). COPY[key].label on an unknown key used to throw and take the dashboard down with it.
   it("ignores an area it doesn't know: no crash, and it doesn't count toward the total", async () => {
     readinessResponse = {
       areas: [
-        ...readiness("Reviewed", "NotConfigured", "Reviewed").areas,
-        { area: "SomethingNewer" as SetupAreaKey, state: "NotConfigured", reviewedAt: null },
+        ...readiness({ Services: "NotConfigured" }).areas,
+        { area: "SomethingNew" as SetupAreaKey, state: "NotConfigured", reviewedAt: null },
       ],
     };
     renderChecklist();
-    expect(await screen.findByTestId("setup-checklist")).toBeInTheDocument();
-    expect(screen.getByText("2/3 complete")).toBeInTheDocument();
-    expect(screen.queryByTestId("setup-area-SomethingNewer")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("setup-progress-text")).toHaveTextContent(/^0 of 1 done\./);
+    expect(openStepKeys()).toEqual(["Services"]);
   });
 
-  it("an unknown area that isn't done can't keep the card up once every known area is", async () => {
-    readinessResponse = {
-      areas: [
-        ...readiness("Reviewed", "Reviewed", "Reviewed").areas,
-        { area: "SomethingNewer" as SetupAreaKey, state: "NotConfigured", reviewedAt: null },
-      ],
-    };
+  it("is gone once every step is done", async () => {
+    readinessResponse = readiness({
+      Artists: "Reviewed", Services: "Reviewed", BookingPage: "Reviewed",
+      DepositRules: "Reviewed", Hours: "Reviewed", PayModel: "Reviewed",
+    });
     renderChecklist();
     await waitFor(() => expect(screen.queryByTestId("setup-checklist")).not.toBeInTheDocument());
+    expect(screen.queryByTestId("setup-checklist-hidden")).not.toBeInTheDocument();
   });
 
-  it("Services: says why it matters while no service is active, and 'Add services' goes to /services", async () => {
-    readinessResponse = {
-      areas: [...readiness("Reviewed", "Reviewed", "Reviewed").areas, { area: "Services", state: "NotConfigured", reviewedAt: null }],
-    };
+  it("never claims setup is complete when the read fails: it says so with a 40px Try again", async () => {
+    readinessStatus = 500;
     renderChecklist();
-    const row = await screen.findByTestId("setup-area-Services");
-    expect(within(row).getByText("Add your services")).toBeInTheDocument();
-    expect(within(row).getByText(/clients booking online choose a session length themselves/i)).toBeInTheDocument();
-    await userEvent.click(within(row).getByRole("button", { name: "Add services" }));
-    expect(await screen.findByTestId("services-page")).toBeInTheDocument();
-  });
-
-  it("Services: once a service is active the row is done and the note is gone", async () => {
-    readinessResponse = {
-      areas: [...readiness("NotConfigured", "Reviewed", "Reviewed").areas, { area: "Services", state: "Reviewed", reviewedAt: null }],
-    };
-    renderChecklist();
-    const row = await screen.findByTestId("setup-area-Services");
-    expect(row).toHaveAttribute("data-state", "Reviewed");
-    expect(within(row).queryByText(/choose a session length themselves/i)).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("We couldn't check your studio setup just now.");
+    expect(screen.getByRole("button", { name: /try again/i })).toHaveClass("min-h-10");
   });
 });

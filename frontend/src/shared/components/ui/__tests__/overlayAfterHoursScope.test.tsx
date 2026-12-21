@@ -76,7 +76,18 @@ describe("overlays opened from an After Hours screen", () => {
       '[data-theme="after-hours"]',
       'body:has([data-theme="after-hours"]) > :not(#root)',
       'body:has([data-theme="after-hours"]) [data-sonner-toaster]',
+      // OWNER-DASHBOARD 2.9: the cookie bar, rendered beside the router (outside every layout), takes the palette too.
+      'body:has([data-theme="after-hours"]) [data-cookie-banner]',
     ]);
+  });
+
+  it("the cookie bar beside the router is in the scope only while a themed screen is mounted", () => {
+    const { unmount } = renderApp(<><div data-theme="after-hours" /><div data-cookie-banner="" data-testid="bar" /></>, false);
+    expect(inScope(screen.getByTestId("bar"))).toBe(true);
+    unmount();
+    document.body.innerHTML = "";
+    renderApp(<div data-cookie-banner="" data-testid="bar" />, false);
+    expect(inScope(screen.getByTestId("bar"))).toBe(false);
   });
 
   it("a Dialog portalled to <body> from a themed screen is inside the scope", async () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cookie } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 
@@ -12,8 +12,30 @@ function hasConsented(): boolean {
   }
 }
 
+/** The bar's measured height while it shows; the signed-in layouts' content areas pad by it. */
+export const COOKIE_BAR_HEIGHT_VAR = "--cookie-bar-h";
+
 export function CookieConsentBanner() {
   const [visible, setVisible] = useState(() => !hasConsented());
+  const barRef = useRef<HTMLDivElement>(null);
+
+  // OWNER-DASHBOARD 2.9: while the bar shows it publishes its height as --cookie-bar-h on <html>, and each signed-in
+  // layout's content area pads its bottom by it (MAIN_CONTENT_ID), so the end of every page scrolls clear of the bar.
+  // The padding sits inside the layout's flex-1 area, not on <body>: a short page stays short (no scrollbar), and only
+  // content that reaches the bar's height gets pushed. Measured, because the bar wraps on a phone or at 200% text.
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!visible || !bar) return;
+    const root = document.documentElement;
+    const apply = () => { root.style.setProperty(COOKIE_BAR_HEIGHT_VAR, `${bar.offsetHeight}px`); };
+    apply();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
+    observer?.observe(bar);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty(COOKIE_BAR_HEIGHT_VAR);
+    };
+  }, [visible]);
 
   function accept() {
     try {
@@ -28,10 +50,12 @@ export function CookieConsentBanner() {
 
   return (
     <div
+      ref={barRef}
       role="region"
       aria-label="Cookie consent"
-      // A stable hook for index.css: on the ink pages (Home, Discover) the banner takes the ink palette. main.tsx
-      // renders it beside the router, outside every page's theme wrapper, so it can't inherit one.
+      // A stable hook for index.css: on the ink pages (Home, Discover) the banner takes the ink palette, and in the
+      // signed-in shell After Hours' (OWNER-DASHBOARD D3). main.tsx renders it beside the router, outside every page's
+      // theme wrapper, so it can't inherit one.
       data-cookie-banner=""
       className="fixed bottom-0 inset-x-0 z-50 border-t bg-background/95 backdrop-blur px-4 py-3
                  flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
@@ -56,7 +80,8 @@ export function CookieConsentBanner() {
               analytics vs. marketing) at that point — do not add categories before then. */}
         </p>
       </div>
-      <Button size="sm" onClick={accept} className="shrink-0 self-end sm:self-auto">
+      {/* A quiet button (D3): the bar is a notice, not the page's main action. Words unchanged. */}
+      <Button size="sm" variant="outline" onClick={accept} className="shrink-0 self-end sm:self-auto">
         Got it
       </Button>
     </div>

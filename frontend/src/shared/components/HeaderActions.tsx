@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { HelpCircle, MessageCircle, MessageSquareMore, MoreHorizontal } from "lucide-react";
+import { HelpCircle, MessageCircle, MoreHorizontal } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -10,11 +10,13 @@ import { HelpMenu, type HelpMenuTourProps } from "@/features/help/components/Hel
 import { MessagesNavBadge } from "@/features/messaging/components/MessagesNavBadge";
 import { useGetUnreadCountQuery } from "@/features/messaging/messagingApi";
 import { HEADER_MORE_TOUR_ID } from "@/features/help/tours/headerFold";
+import { AccountMenuActionsContext } from "./accountMenuActions";
 
 interface HeaderActionsProps {
   /** From useHeaderFold on the layout's header: the one value that decides both this and the tour. */
   folded: boolean;
-  /** Owner and artist: opens the layout's feedback dialog. */
+  /** Owner and artist: opens the layout's feedback dialog. Offered in the Help panel and the account menu
+   *  (OWNER-DASHBOARD 2.6), no longer as a header icon. */
   onFeedback?: () => void;
   /** Owner, artist and client. */
   showMessages?: boolean;
@@ -31,7 +33,7 @@ const BADGE = "absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-ce
 
 /**
  * The header's right-hand controls (S05). Inline when there is room. When the header is too narrow for them
- * (useHeaderFold, measured in rem so 200% text folds), feedback, help and messages go into one "More" menu, whose
+ * (useHeaderFold, measured in rem so 200% text folds), help and messages go into one "More" menu, whose
  * trigger carries the unread-message count. The notification bell and the account menu never fold: they are what
  * people reach for under pressure, and the bell carries unread state (Phi, 23 Nov).
  *
@@ -57,7 +59,8 @@ function Actions({
   const [helpOpen, setHelpOpen] = useState(false);
 
   // A menu holding only Help would be one control swapped for another: fold only when it saves something.
-  const foldableCount = 1 + (onFeedback ? 1 : 0) + (showMessages ? 1 : 0);
+  // Feedback isn't a header icon any more (OWNER-DASHBOARD 2.6): it lives in Help and the account menu.
+  const foldableCount = 1 + (showMessages ? 1 : 0);
   const useMore = folded && foldableCount > 1;
 
   const moreLabel = unread > 0 ? `More: help, messages and more, ${unread} unread messages` : "More: help, messages and more";
@@ -65,15 +68,10 @@ function Actions({
   return (
     // gap-[4px], not gap-1: px spacing so 200% text doesn't double it (see the layouts' header comment).
     <div className="ml-auto flex items-center gap-[4px] sm:gap-3">
-      {!useMore && onFeedback && (
-        <Button
-          variant="ghost" size="icon" className="h-8 w-8"
-          onClick={onFeedback} title="Send feedback" aria-label="Send feedback"
-        >
-          <MessageSquareMore className="h-4 w-4" />
-        </Button>
-      )}
-      <HelpMenu {...help} open={helpOpen} onOpenChange={setHelpOpen} showTrigger={!useMore} headerFolded={useMore} />
+      <HelpMenu
+        {...help} open={helpOpen} onOpenChange={setHelpOpen} showTrigger={!useMore} headerFolded={useMore}
+        onFeedback={onFeedback}
+      />
       {!useMore && showMessages && <MessagesNavBadge />}
       {useMore && (
         <DropdownMenu>
@@ -104,18 +102,14 @@ function Actions({
                 </Link>
               </DropdownMenuItem>
             )}
-            {onFeedback && (
-              <DropdownMenuItem onSelect={onFeedback}>
-                <MessageSquareMore className="h-4 w-4" aria-hidden="true" />
-                Send feedback
-              </DropdownMenuItem>
-            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
       {pinned}
       <NotificationBell />
-      {userMenu}
+      <AccountMenuActionsContext.Provider value={{ openHelp: () => setHelpOpen(true), onFeedback }}>
+        {userMenu}
+      </AccountMenuActionsContext.Provider>
     </div>
   );
 }

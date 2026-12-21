@@ -225,7 +225,8 @@ describe("ConductReportsPage — owner viewing via their own artist-mode nav", (
 
     await screen.findByText(/poor service quality/i);
 
-    expect(screen.getByText("Conduct Reports")).toBeInTheDocument();
+    // OWNER-DASHBOARD 2.10: the owner's page is "Client conduct" (the artist's stays "Reports About Me").
+    expect(screen.getByText("Client conduct")).toBeInTheDocument();
     expect(screen.getByText(/reported by jane doe$/i)).toBeInTheDocument();
   });
 });

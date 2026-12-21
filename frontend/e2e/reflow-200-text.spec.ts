@@ -15,7 +15,7 @@ const ARTIST = {
 
 const PAGES: ReadonlyArray<{ name: string; path: string; ready: string; token?: string; email?: string; landing?: RegExp }> = [
   { name: "client bookings", path: "/my-appointments", ready: "main", token: CLIENT_TOKEN, email: "ana@example.com", landing: /\/my-appointments/i },
-  { name: "owner dashboard", path: "/dashboard", ready: "[data-testid='stat-deposits']", token: OWNER_TOKEN, email: "owner@tinta-alma.com", landing: /^(?!.*\/login).+/ },
+  { name: "owner dashboard", path: "/dashboard", ready: "[data-testid='numbers-row']", token: OWNER_TOKEN, email: "owner@tinta-alma.com", landing: /^(?!.*\/login).+/ },
   { name: "owner artist profile", path: `/artists/${ARTIST_ID}`, ready: "[role='tablist']", token: OWNER_TOKEN, email: "owner@tinta-alma.com", landing: /^(?!.*\/login).+/ },
   { name: "artist today", path: "/today", ready: "main h1", token: ARTIST_TOKEN, email: "rafaela@tinta-alma.com", landing: /^(?!.*\/login).+/ },
   { name: "public map", path: "/map", ready: "nav a[href='/register']" },
