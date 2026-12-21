@@ -35,6 +35,8 @@ public class StudioConfiguration : IEntityTypeConfiguration<Studio>
                .HasDefaultValue(ArtistPayArrangement.Commission);
         builder.Property(s => s.DefaultCommissionRate).HasColumnType("decimal(5,2)");
         builder.Property(s => s.DefaultFlatFeePerSession).HasColumnType("decimal(18,4)");
+        // OWNER-DASHBOARD: nullable, no default; null = the setup checklist's booking-page step is still to do.
+        builder.Property(s => s.BookingPageSharedAt).IsRequired(false);
 
         builder.HasIndex(s => s.Slug).IsUnique().HasDatabaseName("ix_studios_slug");
         builder.HasIndex(s => s.IsActive).HasDatabaseName("ix_studios_is_active");

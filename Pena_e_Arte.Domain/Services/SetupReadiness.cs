@@ -51,4 +51,11 @@ public static class SetupReadiness
     /// </summary>
     public static SetupAreaState PayModel(DateTime? payModelReviewedAt) =>
         payModelReviewedAt is null ? SetupAreaState.DefaultUnreviewed : SetupAreaState.Reviewed;
+
+    /// <summary>
+    /// Sharing the booking page (OWNER-DASHBOARD, 21 Dec 2026). Nothing is set for the owner, so there is no
+    /// default to review: done once they copied the link, downloaded the QR code or said they had shared it.
+    /// </summary>
+    public static SetupAreaState BookingPage(DateTime? bookingPageSharedAt) =>
+        bookingPageSharedAt is null ? SetupAreaState.NotConfigured : SetupAreaState.Reviewed;
 }

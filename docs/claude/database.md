@@ -208,6 +208,13 @@ first `Payment`, `GiftCard`, `PackagePurchase`, or `BoothRentCharge` row exists 
 - `artists.PayArrangement` varchar(32), null = use the studio default. `studios.PayModelReviewedAt` has the same
   semantics as `HoursReviewedAt`; it was backfilled to null for every studio.
 
+## Booking Page Shared (OWNER-DASHBOARD, 2026-12-21)
+
+- `studios.BookingPageSharedAt` datetime(6), nullable, no default, no backfill (migration
+  `AddStudioBookingPageSharedAt`; `Down` drops it). Null = the setup checklist's "Share your booking page" step is
+  to do. Set once, by `POST /studios/me/booking-page-shared`, when the owner first copies the link, downloads the
+  QR code or presses Done; never moved afterwards. Safe with the previous code running: nothing else reads it.
+
 ---
 
 ## Client Notification Preferences: Whose Id Is `UserId` (OPT2/OPT3, 2026-12-10)
