@@ -67,6 +67,8 @@ public static class StudioEndpoints
         // E05a (O02): where each setup area stands, and confirming the hours registration set.
         group.MapGet("/me/setup-readiness", GetSetupReadiness).RequireAuthorization("OwnerOnly");
         group.MapPost("/me/hours/confirm", ConfirmHours).RequireAuthorization("OwnerOnly");
+        // OWNER-DASHBOARD (21 Dec 2026): the setup checklist's "Share your booking page" step is done.
+        group.MapPost("/me/booking-page-shared", MarkBookingPageShared).RequireAuthorization("OwnerOnly");
 
         // A07a: how the studio's artists are paid by default.
         group.MapGet("/me/pay-model", GetPayModel).RequireAuthorization("OwnerOnly");
@@ -223,6 +225,12 @@ public static class StudioEndpoints
     private static async Task<IResult> ConfirmHours(ISender mediator, CancellationToken ct)
     {
         await mediator.Send(new ConfirmStudioHoursCommand(), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> MarkBookingPageShared(ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new MarkBookingPageSharedCommand(), ct);
         return Results.NoContent();
     }
 

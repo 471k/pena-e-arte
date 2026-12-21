@@ -86,6 +86,12 @@ public class GetRevenueSummaryHandler(IAppDbContext db, ICurrentTenant tenant, I
         if (periodPayments.Count == 0)
             return new RevenueSummaryResponse(monthlyTrend, [], studioCurrency, excludedOtherCurrencyCount);
 
+        // The period's total and count (OWNER-DASHBOARD): every payment above, artist or not, so the dashboard's
+        // "Revenue today" never needs to add up PerArtist (which leaves out payments with no artist). A payment
+        // that kept nothing (fully refunded) adds nothing and isn't counted, as PerArtist shows no zero rows.
+        decimal periodTotal = periodPayments.Sum(p => p.RetainedAmount());
+        int periodPaymentCount = periodPayments.Count(p => p.RetainedAmount() > 0m);
+
         List<Guid> appointmentIds = periodPayments.Select(p => p.AppointmentId).Distinct().ToList();
         Dictionary<Guid, Guid?> artistIdByAppointment = await db.Appointments
             .Where(a => appointmentIds.Contains(a.Id))
@@ -118,6 +124,7 @@ public class GetRevenueSummaryHandler(IAppDbContext db, ICurrentTenant tenant, I
             .OrderByDescending(a => a.Revenue)
             .ToList();
 
-        return new RevenueSummaryResponse(monthlyTrend, perArtist, studioCurrency, excludedOtherCurrencyCount);
+        return new RevenueSummaryResponse(
+            monthlyTrend, perArtist, studioCurrency, excludedOtherCurrencyCount, periodTotal, periodPaymentCount);
     }
 }

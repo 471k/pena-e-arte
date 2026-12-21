@@ -117,6 +117,11 @@ public class Studio
     /// <see cref="HoursReviewedAt"/>.</summary>
     public DateTime? PayModelReviewedAt { get; set; }
 
+    /// <summary>When the owner first copied the booking page's link, downloaded its QR code or said they had shared
+    /// it, from the setup checklist (OWNER-DASHBOARD, 21 Dec 2026). Null = the "Share your booking page" step is
+    /// still to do. Set once and kept: sharing again doesn't move it.</summary>
+    public DateTime? BookingPageSharedAt { get; set; }
+
     public void UpdateBranding(bool show) => ShowPlatformBranding = show;
     public DateTime TrialExpiresAt { get; set; }
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
