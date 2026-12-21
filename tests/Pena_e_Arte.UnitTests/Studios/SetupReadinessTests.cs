@@ -164,7 +164,7 @@ public class SetupReadinessTests
 
     // ── helpers ─────────────────────────────────────────────────────────────
 
-    /// <summary>What RegisterStudioHandler writes: Mon–Fri 09:00–18:00, nothing confirmed.</summary>
+    /// <summary>What a new studio is given (NewStudio): Mon–Fri 09:00–18:00, nothing confirmed.</summary>
     private void SeedRegistrationHours()
     {
         foreach (DayOfWeek day in new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday })

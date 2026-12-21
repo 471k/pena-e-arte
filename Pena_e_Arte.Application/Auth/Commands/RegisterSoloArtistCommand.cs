@@ -26,7 +26,7 @@ public class RegisterSoloArtistValidator : AbstractValidator<RegisterSoloArtistC
         RuleFor(x => x.Request.LastName).NotEmpty().MaximumLength(100);
 
         // Optional here only for backward compat with old clients (the handler defaults to
-        // AL/ALL when omitted) — RegisterStudioValidator's studio-registration path requires it.
+        // AL/ALL when omitted) — the studio sign-up (RegisterStudioRequestValidator) requires it.
         RuleFor(x => x.Request.CountryCode)
             .Length(2)
             .Must(c => CountryCurrency.IsKnownCountry(c!.ToUpperInvariant()))
@@ -56,7 +56,7 @@ public class RegisterSoloArtistHandler(
     {
         RegisterSoloArtistRequest req = command.Request;
 
-        // Studio auto-provisioning mirrors RegisterStudioHandler's slug-uniqueness loop,
+        // Studio auto-provisioning mirrors NewStudio's slug-uniqueness loop,
         // minus the NIPT/City/Lat-Long requirements a solo artist hasn't provided yet.
         string baseSlug = SlugHelper.GenerateSlug($"{req.FirstName} {req.LastName}");
         string slug = baseSlug;
@@ -118,9 +118,9 @@ public class RegisterSoloArtistHandler(
         // error), nothing has been written to db yet, so there's no orphaned Studio/Subscription
         // left behind with no owning user. "owner" role, not "artist" — mirrors the existing
         // "owner who is also an artist" pattern via CreateOwnArtistProfileCommand, rather than
-        // inventing a second role model. No owner-email-must-match-an-existing-studio check here
-        // (unlike RegisterUserHandler's owner branch): this handler IS what creates the studio,
-        // in the same request, so there is nothing to cross-check against.
+        // inventing a second role model. No owner-email-must-match-an-existing-studio check here:
+        // this handler IS what creates the studio, in the same request, so there is nothing to
+        // cross-check against.
         (bool success, Guid userId, string[] errors) =
             await identity.CreateUserAsync(req.Email, req.Password, "owner", studio.Id, req.FirstName);
 
@@ -129,8 +129,9 @@ public class RegisterSoloArtistHandler(
 
         db.Studios.Add(studio);
         db.Subscriptions.Add(subscription);
+        List<StudioHours> hours = [];
 
-        // Same default Mon–Fri, 09:00–18:00 seeding as RegisterStudioHandler — without it, a
+        // Same default Mon–Fri, 09:00–18:00 seeding as NewStudio — without it, a
         // solo studio would have zero StudioHours rows and be permanently unbookable under the
         // ArtistAvailabilityExtensions hard gate (StudioHours' own "no entry = closed" rule).
         foreach (DayOfWeek day in new[]
@@ -139,17 +140,29 @@ public class RegisterSoloArtistHandler(
                      DayOfWeek.Thursday, DayOfWeek.Friday,
                  })
         {
-            db.StudioHours.Add(new StudioHours
+            StudioHours open = new()
             {
                 StudioId = studio.Id,
                 DayOfWeek = day,
                 StartTime = new TimeSpan(9, 0, 0),
                 EndTime = new TimeSpan(18, 0, 0),
                 IsOpen = true,
-            });
+            };
+            hours.Add(open);
+            db.StudioHours.Add(open);
         }
 
-        await db.SaveChangesAsync(ct);
+        // SIGNUP-CLEANUP (21 Dec 2026): the account exists already, so a failed save would leave an owner account with
+        // no studio, unable to sign up again with that email. Delete it, as RegisterStudioOwnerHandler does.
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            await DeleteAccountAsync(userId, studio, subscription, hours);
+            throw;
+        }
 
         // Send email verification (non-blocking; failure must not abort registration).
         // Duplicated verbatim from RegisterUserHandler rather than extracted into a shared
@@ -174,5 +187,38 @@ public class RegisterSoloArtistHandler(
 
         logger.LogInformation(
             "Solo artist registered {@UserId} studio {@StudioId}", userId, studio.Id);
+    }
+
+    /// <summary>
+    /// Undoes the account after the studio failed to save, exactly as RegisterStudioOwnerHandler does. Never throws, so
+    /// the caller still sees why the save failed, and ignores the request's cancellation, which may be that reason.
+    /// Copied, not shared: the owner handler's rows come from NewStudio, and a solo studio's are built here.
+    /// </summary>
+    private async Task DeleteAccountAsync(Guid userId, Studio studio, Subscription subscription, List<StudioHours> hours)
+    {
+        try
+        {
+            // The refused rows leave the context, so the delete below isn't tried with them again.
+            foreach (StudioHours day in hours)
+                db.StudioHours.Remove(day);
+            db.Subscriptions.Remove(subscription);
+            db.Studios.Remove(studio);
+
+            // A save can report a failure after the database committed it (the connection dropped before the answer).
+            // The studio has its owner then, and deleting the account would leave a studio nobody can open.
+            if (await db.Studios.AnyAsync(s => s.Id == studio.Id, CancellationToken.None))
+            {
+                logger.LogWarning("Solo studio {@StudioId} was saved although its save reported a failure; kept its owner {@UserId}",
+                    studio.Id, userId);
+                return;
+            }
+
+            await identity.DeleteUserAsync(userId, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not delete account {@UserId} after solo studio {@StudioId} failed to save",
+                userId, studio.Id);
+        }
     }
 }

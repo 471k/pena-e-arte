@@ -22,7 +22,6 @@ public static class StudioEndpoints
 
         group.MapGet("/map", GetStudioMap).AllowAnonymous().RequireRateLimiting("public-read");
         group.MapGet("{id:guid}/qr", GetQrCode).AllowAnonymous().RequireRateLimiting("public-read");
-        group.MapPost("/", RegisterStudio).AllowAnonymous().RequireRateLimiting("auth");
 
         // All authenticated users can read their own studio (clients need it for booking context)
         group.MapGet("/me", GetMyStudio).RequireAuthorization("ClientAndAbove");
@@ -87,15 +86,6 @@ public static class StudioEndpoints
     {
         List<StudioMapItemResponse> result = await mediator.Send(new GetStudioMapQuery(), ct);
         return Results.Ok(result);
-    }
-
-    private static async Task<IResult> RegisterStudio(
-        RegisterStudioRequest request,
-        ISender mediator,
-        CancellationToken ct)
-    {
-        StudioResponse result = await mediator.Send(new RegisterStudioCommand(request), ct);
-        return Results.Created($"/api/v1/studios/{result.Id}", result);
     }
 
     private static async Task<IResult> GetMyStudio(

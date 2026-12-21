@@ -1,17 +1,11 @@
 using System.Text.RegularExpressions;
 using FluentValidation;
-using Pena_e_Arte.Application.Studios.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Money;
 
 namespace Pena_e_Arte.Application.Studios.Validators;
 
-public class RegisterStudioValidator : AbstractValidator<RegisterStudioCommand>
-{
-    public RegisterStudioValidator() => RuleFor(x => x.Request).SetValidator(new RegisterStudioRequestValidator());
-}
-
-/// <summary>A new studio's fields, the same for POST /studios/register and POST /auth/register/studio-owner.</summary>
+/// <summary>A new studio's fields, for POST /auth/register/studio-owner (RegisterStudioOwnerValidator).</summary>
 public class RegisterStudioRequestValidator : AbstractValidator<RegisterStudioRequest>
 {
     private static readonly Regex NiptFormat = new(@"^[A-Z]\d{8}[A-Z]$", RegexOptions.Compiled);
@@ -40,7 +34,7 @@ public class RegisterStudioRequestValidator : AbstractValidator<RegisterStudioRe
             .NotEmpty().Length(2)
             .Must(CountryCurrency.IsKnownCountry)
             .WithMessage("Country must be a known ISO 3166-1 alpha-2 code.");
-        // No currency sent -> RegisterStudioHandler uses StudioCurrencies.DefaultFor, which is never null.
+        // No currency sent -> NewStudio uses StudioCurrencies.DefaultFor, which is never null.
         RuleFor(x => x.Currency)
             .Must(StudioCurrencies.IsOffered)
             .WithMessage("Currency must be ALL (Albanian lek) or EUR (euro).")

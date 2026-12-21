@@ -1,7 +1,6 @@
 export { RegisterStudioPage }   from "./components/RegisterStudioPage";
 export { StudioProfilePage }    from "./components/StudioProfilePage";
 export {
-  useRegisterStudioMutation,
   useGetStudioMapQuery,
   useGetMyStudioQuery,
   useUpdateMyStudioMutation,

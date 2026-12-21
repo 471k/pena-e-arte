@@ -27,21 +27,6 @@ public class RegisterOAuthUserHandler(
                              $"Unsupported OAuth provider: {req.Provider}"),
         };
 
-        // Same rule as RegisterUserHandler: owner self-registration must be bound to the
-        // studio's declared OwnerEmail, so a caller cannot attach an "owner" account to a
-        // studio they didn't create by guessing/reusing a publicly-visible studioId.
-        if (string.Equals(req.Role, "owner", StringComparison.OrdinalIgnoreCase))
-        {
-            Studio? studio = await db.Studios
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(s => s.Id == req.StudioId, ct);
-
-            if (studio is null ||
-                !string.Equals(studio.OwnerEmail, info.Email, StringComparison.OrdinalIgnoreCase))
-                throw new UnauthorizedAccessException(
-                    "You are not authorized to register as the owner of this studio.");
-        }
-
         (bool success, Guid userId, string[] errors) =
             await identity.CreateOAuthUserAsync(
                 info.Email, req.Role, req.StudioId, info.FirstName);

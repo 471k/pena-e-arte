@@ -2,6 +2,7 @@ using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using Pena_e_Arte.Application.Auth.Commands;
 using Pena_e_Arte.Application.Studios.Commands;
 using Pena_e_Arte.Application.Studios.Queries;
 using Pena_e_Arte.Contracts.Requests;
@@ -171,8 +172,8 @@ public class StudioHandlerIntegrationTests(DatabaseFixture fixture)
     private async Task<StudioResponse> RunRegisterHandler(RegisterStudioRequest req)
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        RegisterStudioHandler handler = new(db, _jobs, _sender, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<RegisterStudioHandler>.Instance);
-        return await handler.Handle(new RegisterStudioCommand(req), default);
+        RegisterStudioOwnerHandler handler = OwnerSignUp.Handler(db, _jobs, _sender, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<RegisterStudioOwnerHandler>.Instance);
+        return await handler.Handle(OwnerSignUp.Command(req), default);
     }
 
     private static string UniqueSlug() =>

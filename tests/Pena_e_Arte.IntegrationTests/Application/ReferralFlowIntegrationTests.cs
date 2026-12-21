@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Pena_e_Arte.Application.Auth.Commands;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Referrals.Commands;
 using Pena_e_Arte.Application.Referrals.Queries;
@@ -87,15 +88,15 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
         Guid referringStudioId = await SeedReferringStudio();
         string code = await GenerateCode(referringStudioId);
 
-        RegisterStudioHandler registerHandler = new(
+        RegisterStudioOwnerHandler registerHandler = OwnerSignUp.Handler(
             fixture.CreateDbContext(Guid.Empty),
             Substitute.For<IJobScheduler>(),
             Substitute.For<ISender>(),
             TimeProvider.System,
-            NullLogger<RegisterStudioHandler>.Instance);
+            NullLogger<RegisterStudioOwnerHandler>.Instance);
         string newSlug = ("ref-" + Guid.NewGuid().ToString("N"))[..20];
         StudioResponse newStudio = await registerHandler.Handle(
-            new RegisterStudioCommand(new RegisterStudioRequest(
+            OwnerSignUp.Command(new RegisterStudioRequest(
                 Name: "New Referred Studio",
                 Slug: newSlug,
                 City: "Lisboa",
@@ -141,16 +142,16 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
     [Fact]
     public async Task RegisterWithInvalidCode_ThrowsBusinessRuleViolationException()
     {
-        RegisterStudioHandler handler = new(
+        RegisterStudioOwnerHandler handler = OwnerSignUp.Handler(
             fixture.CreateDbContext(Guid.Empty),
             Substitute.For<IJobScheduler>(),
             Substitute.For<ISender>(),
             TimeProvider.System,
-            NullLogger<RegisterStudioHandler>.Instance);
+            NullLogger<RegisterStudioOwnerHandler>.Instance);
 
         string newSlug = ("bad-" + Guid.NewGuid().ToString("N"))[..20];
         Func<Task> act = () => handler.Handle(
-            new RegisterStudioCommand(new RegisterStudioRequest(
+            OwnerSignUp.Command(new RegisterStudioRequest(
                 Name: "Bad Code Studio",
                 Slug: newSlug,
                 City: "Porto",
@@ -176,16 +177,16 @@ public class ReferralFlowIntegrationTests(DatabaseFixture fixture)
         DateTime now = new(2026, 12, 8, 10, 30, 0, DateTimeKind.Utc);
         string? code = withCode ? await GenerateCode(await SeedReferringStudio()) : null;
 
-        RegisterStudioHandler handler = new(
+        RegisterStudioOwnerHandler handler = OwnerSignUp.Handler(
             fixture.CreateDbContext(Guid.Empty),
             Substitute.For<IJobScheduler>(),
             Substitute.For<ISender>(),
             new TestClock(now),
-            NullLogger<RegisterStudioHandler>.Instance);
+            NullLogger<RegisterStudioOwnerHandler>.Instance);
 
         string newSlug = ("trial-" + Guid.NewGuid().ToString("N"))[..20];
         StudioResponse newStudio = await handler.Handle(
-            new RegisterStudioCommand(new RegisterStudioRequest(
+            OwnerSignUp.Command(new RegisterStudioRequest(
                 Name: "Trial Length Studio",
                 Slug: newSlug,
                 City: "Tirana",

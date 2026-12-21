@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MediatR;
 using NSubstitute;
+using Pena_e_Arte.Application.Auth.Commands;
 using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Studios.Commands;
 using Pena_e_Arte.Application.Studios.Validators;
@@ -14,7 +15,9 @@ using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Studios;
 
-public class RegisterStudioHandlerTests
+// SIGNUP-CLEANUP (21 Dec 2026): these were RegisterStudioHandlerTests. POST /studios/register is gone, and every rule
+// they checked now runs through the one sign-up path, RegisterStudioOwnerHandler (OwnerSignUp), unchanged.
+public class RegisterStudioOwnerStudioRulesTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
@@ -23,16 +26,16 @@ public class RegisterStudioHandlerTests
     // The handler reads its clock from TimeProvider, so trial and grace dates are exact here.
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 10, 30, 0, TimeSpan.Zero);
 
-    private RegisterStudioHandler CreateSut() =>
-        new(_db, _jobs, _sender, new FixedTimeProvider(Now),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<RegisterStudioHandler>.Instance);
+    private RegisterStudioOwnerHandler CreateSut() =>
+        OwnerSignUp.Handler(_db, _jobs, _sender, new FixedTimeProvider(Now),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<RegisterStudioOwnerHandler>.Instance);
 
     [Fact]
     public async Task Handle_NewSlug_ReturnsStudioResponse()
     {
         RegisterStudioRequest req = ValidRequest();
 
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(req), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(req), default);
 
         result.Name.Should().Be(req.Name);
         result.Slug.Should().Be(req.Slug);
@@ -45,7 +48,7 @@ public class RegisterStudioHandlerTests
     {
         RegisterStudioRequest req = ValidRequest();
 
-        await CreateSut().Handle(new RegisterStudioCommand(req), default);
+        await CreateSut().Handle(OwnerSignUp.Command(req), default);
 
         _db.Studios.Should().ContainSingle(s => s.Slug == req.Slug);
     }
@@ -54,9 +57,9 @@ public class RegisterStudioHandlerTests
     public async Task Handle_NewStudio_DefaultsToPlatformPrimaryTimezone()
     {
         // Confirms the entity's own C# property-initializer default ("Europe/Tirane") survives
-        // through the object initializer + EF Core Add()/SaveChangesAsync flow — RegisterStudioCommand
+        // through the object initializer + EF Core Add()/SaveChangesAsync flow — the sign-up
         // never explicitly assigns Timezone, per 2-C's design decision.
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         result.Timezone.Should().Be("Europe/Tirane");
         _db.Studios.Single().Timezone.Should().Be("Europe/Tirane");
@@ -65,7 +68,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NewStudio_SeedsDefaultWeekdayHours()
     {
-        await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         Studio studio = _db.Studios.Single();
         List<StudioHours> hours = _db.StudioHours.Where(h => h.StudioId == studio.Id).ToList();
@@ -81,7 +84,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NewStudio_CreatesTrialingSubscription()
     {
-        await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         Studio studio = _db.Studios.Single();
         _db.Subscriptions.Should().ContainSingle(sub =>
@@ -92,7 +95,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NewStudio_SetsTrialExpiresAt14DaysFromNow()
     {
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         DateTime trialEnd = new(2026, 12, 22, 10, 30, 0, DateTimeKind.Utc);
         result.TrialExpiresAt.Should().Be(trialEnd);
@@ -104,7 +107,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NewStudio_SetsGracePeriodEnd21DaysFromNow()
     {
-        await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         Domain.Entities.Subscription sub = _db.Subscriptions.Single();
         sub.GracePeriodEnd.Should().Be(new DateTime(2026, 12, 29, 10, 30, 0, DateTimeKind.Utc));
@@ -118,7 +121,7 @@ public class RegisterStudioHandlerTests
         ReferralCode code = await SeedReferralCode();
 
         StudioResponse result = await CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+            OwnerSignUp.Command(ValidRequest() with { ReferralCode = code.Code }), default);
 
         // 8 Dec 2026 + 44 days = 21 Jan 2027; the grace period ends 7 days after that.
         DateTime trialEnd = new(2027, 1, 21, 10, 30, 0, DateTimeKind.Utc);
@@ -140,7 +143,7 @@ public class RegisterStudioHandlerTests
         ReferralCode code = await SeedReferralCode();
 
         StudioResponse result = await CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+            OwnerSignUp.Command(ValidRequest() with { ReferralCode = code.Code }), default);
 
         DateTimeOffset trialEnd = new(2027, 1, 21, 10, 30, 0, TimeSpan.Zero);
         _jobs.Received(1).ScheduleTrialExpiryWarning(result.Id, trialEnd.AddHours(-48));
@@ -151,7 +154,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NoReferralCode_SchedulesTheTrialJobsForTheStandardTrial()
     {
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         DateTimeOffset trialEnd = new(2026, 12, 22, 10, 30, 0, TimeSpan.Zero);
         _jobs.Received(1).ScheduleTrialExpiryWarning(result.Id, trialEnd.AddHours(-48));
@@ -166,7 +169,7 @@ public class RegisterStudioHandlerTests
     public async Task Handle_BlankReferralCode_IsTheStandardTrial(string blank)
     {
         StudioResponse result = await CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { ReferralCode = blank }), default);
+            OwnerSignUp.Command(ValidRequest() with { ReferralCode = blank }), default);
 
         result.TrialExpiresAt.Should().Be(new DateTime(2026, 12, 22, 10, 30, 0, DateTimeKind.Utc));
         _db.Subscriptions.Single().GracePeriodEnd.Should().Be(new DateTime(2026, 12, 29, 10, 30, 0, DateTimeKind.Utc));
@@ -176,7 +179,7 @@ public class RegisterStudioHandlerTests
     public async Task Handle_UnknownReferralCode_IsRefusedAndNothingIsCreated()
     {
         Func<Task> act = () => CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { ReferralCode = "NOSUCHCODE" }), default);
+            OwnerSignUp.Command(ValidRequest() with { ReferralCode = "NOSUCHCODE" }), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>()
             .WithMessage("Referral code is invalid or no longer active.");
@@ -191,7 +194,7 @@ public class RegisterStudioHandlerTests
         ReferralCode code = await SeedReferralCode(isActive: false);
 
         Func<Task> act = () => CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+            OwnerSignUp.Command(ValidRequest() with { ReferralCode = code.Code }), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>()
             .WithMessage("Referral code is invalid or no longer active.");
@@ -205,7 +208,7 @@ public class RegisterStudioHandlerTests
         ReferralCode code = await SeedReferralCode(expiresAt: Now.UtcDateTime.AddSeconds(-1));
 
         Func<Task> act = () => CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+            OwnerSignUp.Command(ValidRequest() with { ReferralCode = code.Code }), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>().WithMessage("Referral code has expired.");
         _db.Studios.Should().ContainSingle("only the referring studio seeded by the test exists");
@@ -219,7 +222,7 @@ public class RegisterStudioHandlerTests
         ReferralCode code = await SeedReferralCode(expiresAt: Now.UtcDateTime);
 
         StudioResponse result = await CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+            OwnerSignUp.Command(ValidRequest() with { ReferralCode = code.Code }), default);
 
         result.TrialExpiresAt.Should().Be(new DateTime(2027, 1, 21, 10, 30, 0, DateTimeKind.Utc));
     }
@@ -247,7 +250,7 @@ public class RegisterStudioHandlerTests
         ReferralCode code = await SeedReferralCode();
 
         StudioResponse result = await CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+            OwnerSignUp.Command(ValidRequest() with { ReferralCode = code.Code }), default);
 
         ReferralRedemption redemption = _db.ReferralRedemptions.Single();
         redemption.ReferralCodeId.Should().Be(code.Id);
@@ -260,7 +263,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NoReferralCode_RecordsNoRedemption()
     {
-        await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         _db.ReferralRedemptions.Should().BeEmpty();
     }
@@ -271,7 +274,7 @@ public class RegisterStudioHandlerTests
         ReferralCode code = await SeedReferralCode(isActive: false);
 
         Func<Task> act = () => CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { ReferralCode = code.Code }), default);
+            OwnerSignUp.Command(ValidRequest() with { ReferralCode = code.Code }), default);
 
         await act.Should().ThrowAsync<BusinessRuleViolationException>();
         _db.ReferralRedemptions.Should().BeEmpty();
@@ -303,7 +306,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NewStudio_SchedulesAllThreeTrialJobs()
     {
-        await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         _jobs.Received(1).ScheduleTrialExpiryWarning(Arg.Any<Guid>(), Arg.Any<DateTimeOffset>());
         _jobs.Received(1).ScheduleTrialExpiry(Arg.Any<Guid>(), Arg.Any<DateTimeOffset>());
@@ -313,7 +316,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NewStudio_SendsStudioRegisteredNotificationForNewStudio()
     {
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         await _sender.Received(1).Send(
             Arg.Is<SendStudioRegisteredNotificationCommand>(c => c.StudioId == result.Id),
@@ -330,7 +333,7 @@ public class RegisterStudioHandlerTests
 
         // Act
         StudioResponse result = await CreateSut()
-            .Handle(new RegisterStudioCommand(ValidRequest() with { Slug = "my-studio" }), default);
+            .Handle(OwnerSignUp.Command(ValidRequest() with { Slug = "my-studio" }), default);
 
         // Assert
         result.Slug.Should().Be("my-studio-3");
@@ -340,7 +343,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NewStudio_IsActiveByDefault()
     {
-        await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         _db.Studios.Single().IsActive.Should().BeTrue();
     }
@@ -348,7 +351,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_ValidNipt_PersistsNiptToStudio()
     {
-        await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         _db.Studios.Single().Nipt.Should().Be("L01234567A");
     }
@@ -360,7 +363,7 @@ public class RegisterStudioHandlerTests
     public async Task Handle_NoNipt_CreatesTheStudioWithoutOne(string? nipt)
     {
         StudioResponse result = await CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { Nipt = nipt }), default);
+            OwnerSignUp.Command(ValidRequest() with { Nipt = nipt }), default);
 
         _db.Studios.Single().Nipt.Should().BeNull();
         result.Nipt.Should().BeNull();
@@ -384,7 +387,7 @@ public class RegisterStudioHandlerTests
         await _db.SaveChangesAsync();
 
         await CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { Slug = "new-studio", Nipt = null }), default);
+            OwnerSignUp.Command(ValidRequest() with { Slug = "new-studio", Nipt = null }), default);
 
         _db.Studios.Should().Contain(s => s.Slug == "new-studio" && s.Nipt == null);
     }
@@ -404,7 +407,7 @@ public class RegisterStudioHandlerTests
         await _db.SaveChangesAsync();
 
         Func<Task> act = () => CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { Slug = "new-studio" }), default);
+            OwnerSignUp.Command(ValidRequest() with { Slug = "new-studio" }), default);
 
         await act.Should().ThrowAsync<DuplicateNiptException>();
     }
@@ -425,7 +428,7 @@ public class RegisterStudioHandlerTests
         await _db.SaveChangesAsync();
 
         StudioResponse result = await CreateSut().Handle(
-            new RegisterStudioCommand(firstReq with { Slug = "second-location" }), default);
+            OwnerSignUp.Command(firstReq with { Slug = "second-location" }), default);
 
         result.Should().NotBeNull();
         _db.Studios.Should().Contain(s => s.Slug == "second-location" && s.Nipt == firstReq.Nipt);
@@ -446,7 +449,7 @@ public class RegisterStudioHandlerTests
         await _db.SaveChangesAsync();
 
         StudioResponse result = await CreateSut().Handle(
-            new RegisterStudioCommand(ValidRequest() with { Slug = "new-studio" }), default);
+            OwnerSignUp.Command(ValidRequest() with { Slug = "new-studio" }), default);
 
         result.Should().NotBeNull();
     }
@@ -456,7 +459,7 @@ public class RegisterStudioHandlerTests
     {
         RegisterStudioRequest req = ValidRequest() with { AddressLine1 = "  Rua das Flores 10  " };
 
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(req), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(req), default);
 
         _db.Studios.Single().AddressLine1.Should().Be("Rua das Flores 10");
         result.AddressLine1.Should().Be("Rua das Flores 10");
@@ -467,7 +470,7 @@ public class RegisterStudioHandlerTests
     {
         RegisterStudioRequest req = ValidRequest() with { AddressLine2 = "   ", PostalCode = "" };
 
-        await CreateSut().Handle(new RegisterStudioCommand(req), default);
+        await CreateSut().Handle(OwnerSignUp.Command(req), default);
 
         Studio studio = _db.Studios.Single();
         studio.AddressLine2.Should().BeNull();
@@ -479,7 +482,7 @@ public class RegisterStudioHandlerTests
     {
         RegisterStudioRequest req = ValidRequest() with { Timezone = " Europe/Lisbon " };
 
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(req), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(req), default);
 
         _db.Studios.Single().Timezone.Should().Be("Europe/Lisbon");
         result.Timezone.Should().Be("Europe/Lisbon");
@@ -488,7 +491,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_WithoutTimezone_KeepsTheDefaultForOldClients()
     {
-        await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         _db.Studios.Single().Timezone.Should().Be("Europe/Tirane");
     }
@@ -504,7 +507,7 @@ public class RegisterStudioHandlerTests
     {
         RegisterStudioRequest req = ValidRequest() with { CountryCode = "AL", Currency = null };
 
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(req), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(req), default);
 
         result.CountryCode.Should().Be("AL");
         result.Currency.Should().Be("ALL");
@@ -516,7 +519,7 @@ public class RegisterStudioHandlerTests
     {
         RegisterStudioRequest req = ValidRequest() with { CountryCode = "XK", Currency = null };
 
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(req), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(req), default);
 
         result.Currency.Should().Be("EUR");
     }
@@ -527,7 +530,7 @@ public class RegisterStudioHandlerTests
         // Studios may only use ALL or EUR (2026-10-26); Japan's own JPY isn't one of them.
         RegisterStudioRequest req = ValidRequest() with { CountryCode = "JP", Currency = null };
 
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(req), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(req), default);
 
         result.Currency.Should().Be("ALL");
     }
@@ -537,7 +540,7 @@ public class RegisterStudioHandlerTests
     {
         RegisterStudioRequest req = ValidRequest() with { CountryCode = "AL", Currency = "EUR" };
 
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(req), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(req), default);
 
         result.Currency.Should().Be("EUR");
         _db.Studios.Single().Currency.Should().Be("EUR");
@@ -546,7 +549,7 @@ public class RegisterStudioHandlerTests
     [Fact]
     public async Task Handle_NewStudio_CurrencyIsNeverLocked()
     {
-        StudioResponse result = await CreateSut().Handle(new RegisterStudioCommand(ValidRequest()), default);
+        StudioResponse result = await CreateSut().Handle(OwnerSignUp.Command(ValidRequest()), default);
 
         result.CurrencyLocked.Should().BeFalse();
     }
@@ -555,24 +558,24 @@ public class RegisterStudioHandlerTests
     public void Validator_MissingCountryCode_Fails()
     {
         RegisterStudioRequest req = ValidRequest() with { CountryCode = null };
-        new RegisterStudioValidator()
-            .ShouldFailOn(new RegisterStudioCommand(req), "Request.CountryCode");
+        new RegisterStudioRequestValidator()
+            .ShouldFailOn(req, "CountryCode");
     }
 
     [Fact]
     public void Validator_UnknownCountryCode_Fails()
     {
         RegisterStudioRequest req = ValidRequest() with { CountryCode = "ZZ" };
-        new RegisterStudioValidator()
-            .ShouldFailOn(new RegisterStudioCommand(req), "Request.CountryCode");
+        new RegisterStudioRequestValidator()
+            .ShouldFailOn(req, "CountryCode");
     }
 
     [Fact]
     public void Validator_UnknownCurrency_Fails()
     {
         RegisterStudioRequest req = ValidRequest() with { CountryCode = "AL", Currency = "EURO" };
-        new RegisterStudioValidator()
-            .ShouldFailOn(new RegisterStudioCommand(req), "Request.Currency");
+        new RegisterStudioRequestValidator()
+            .ShouldFailOn(req, "Currency");
     }
 
     [Theory]
@@ -582,8 +585,8 @@ public class RegisterStudioHandlerTests
     public void Validator_RealCurrencyThatIsNotOffered_Fails(string currency)
     {
         RegisterStudioRequest req = ValidRequest() with { CountryCode = "AL", Currency = currency };
-        new RegisterStudioValidator()
-            .ShouldFailOn(new RegisterStudioCommand(req), "Request.Currency");
+        new RegisterStudioRequestValidator()
+            .ShouldFailOn(req, "Currency");
     }
 
     [Theory]
@@ -593,7 +596,7 @@ public class RegisterStudioHandlerTests
     public void Validator_OfferedCurrency_IsValid(string currency)
     {
         RegisterStudioRequest req = ValidRequest() with { CountryCode = "AL", Currency = currency };
-        new RegisterStudioValidator().ShouldBeValid(new RegisterStudioCommand(req));
+        new RegisterStudioRequestValidator().ShouldBeValid(req);
     }
 
     [Fact]
@@ -601,7 +604,7 @@ public class RegisterStudioHandlerTests
     {
         // The handler falls back to ALL, so a missing currency is never an error.
         RegisterStudioRequest req = ValidRequest() with { CountryCode = "JP", Currency = null };
-        new RegisterStudioValidator().ShouldBeValid(new RegisterStudioCommand(req));
+        new RegisterStudioRequestValidator().ShouldBeValid(req);
     }
 
 }

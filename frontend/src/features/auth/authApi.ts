@@ -45,13 +45,6 @@ interface OAuthLoginRequest {
   idToken:  string;
 }
 
-interface OAuthRegisterRequest {
-  provider: string;
-  idToken:  string;
-  role:     string;
-  studioId: string;
-}
-
 interface ResetPasswordRequest {
   email:       string;
   token:       string;
@@ -149,9 +142,6 @@ export const authApi = createApi({
     oauthLogin: builder.mutation<AuthResponse, OAuthLoginRequest>({
       query: (body) => ({ url: "auth/oauth/login", method: "POST", body }),
     }),
-    oauthRegister: builder.mutation<void, OAuthRegisterRequest>({
-      query: (body) => ({ url: "auth/oauth/register", method: "POST", body }),
-    }),
     requestPasswordReset: builder.mutation<{ message: string }, string>({
       query: (email) => ({ url: "auth/forgot-password", method: "POST", body: { email } }),
     }),
@@ -244,7 +234,6 @@ export const {
   useRegisterSoloArtistMutation,
   useRegisterStudioOwnerMutation,
   useOauthLoginMutation,
-  useOauthRegisterMutation,
   useRequestPasswordResetMutation,
   useResetPasswordMutation,
   useRefreshTokenMutation,

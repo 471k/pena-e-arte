@@ -97,7 +97,7 @@ public class RegisterSoloArtistHandlerTests
     {
         // Without this, a solo studio would have zero StudioHours rows and be permanently
         // unbookable under the ArtistAvailabilityExtensions hard gate — this path creates a
-        // Studio too, just like RegisterStudioHandler, so needs the same seeding.
+        // Studio too, just like NewStudio's, so needs the same seeding.
         IdentitySucceeds();
 
         await CreateSut().Handle(new RegisterSoloArtistCommand(ValidRequest()), default);

@@ -7,12 +7,9 @@ public class RegisterOAuthUserValidator : AbstractValidator<RegisterOAuthUserCom
 {
     private static readonly string[] AllowedProviders = ["google", "apple"];
 
-    // Same restriction as RegisterUserValidator: this endpoint is [AllowAnonymous], so
-    // "artist" and "admin" accounts must never be self-registered here — artists are
-    // provisioned by an authenticated owner, and admin is the cross-tenant platform-admin
-    // role. Only "client" (public signup) and "owner" (studio self-registration, see
-    // RegisterOAuthUserHandler's OwnerEmail check) may pass through this public endpoint.
-    private static readonly string[] AllowedRoles = ["client", "owner"];
+    // Same restriction as RegisterUserValidator: this endpoint is [AllowAnonymous], so only "client" may pass.
+    // Studio owners sign up at POST /auth/register/studio-owner (SIGNUP-CLEANUP, 21 Dec 2026).
+    private static readonly string[] AllowedRoles = ["client"];
 
     public RegisterOAuthUserValidator()
     {
@@ -28,7 +25,7 @@ public class RegisterOAuthUserValidator : AbstractValidator<RegisterOAuthUserCom
         RuleFor(x => x.Request.Role)
             .NotEmpty()
             .Must(r => AllowedRoles.Contains(r, StringComparer.OrdinalIgnoreCase))
-            .WithMessage("Role must be 'owner' or 'client'.");
+            .WithMessage("Role must be 'client'. Studio owners sign up at /register.");
 
         RuleFor(x => x.Request.StudioId)
             .NotEmpty();

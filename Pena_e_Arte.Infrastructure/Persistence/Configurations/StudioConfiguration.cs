@@ -42,7 +42,7 @@ public class StudioConfiguration : IEntityTypeConfiguration<Studio>
 
         // Not unique: the business rule is "no two DIFFERENT owners may share a NIPT",
         // not "no two studios may share a NIPT" — the same owner legitimately reuses
-        // their NIPT across multiple locations (see RegisterStudioHandler /
+        // their NIPT across multiple locations (see NewStudio /
         // UpdateMyStudioHandler). A plain SQL unique index cannot express that
         // conditional exception, so uniqueness is enforced at the application layer;
         // this index exists only to make the handlers' Nipt lookups efficient.
