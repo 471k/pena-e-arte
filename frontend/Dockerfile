@@ -1,5 +1,11 @@
 # syntax=docker/dockerfile:1
 
+# OLD-BUILD-FILES (21 Dec 2026): the previous build's image, whose page files this one carries forward (see the merge
+# step below). cd.yml points this stage at the parent commit's image with a named build context
+# (`build-contexts: previous=docker-image://…`), which replaces it. Everywhere else (docker compose, a local build,
+# ci.yml's docker-build) it stays this empty stage, and the image holds only its own build's files.
+FROM scratch AS previous
+
 FROM node:24-alpine AS build
 WORKDIR /src
 
@@ -21,6 +27,12 @@ ARG VITE_PUBLIC_URL
 ARG APP_COMMIT_SHA=""
 RUN pnpm build
 
+# OLD-BUILD-FILES: add the previous builds' assets/ files (the last three builds in all), so a tab opened before a
+# deploy still finds the page code it asks for. Never fails the build: no previous image means no old files.
+# A bind mount, not COPY --from: the empty stage has no /usr/share/nginx to copy.
+RUN --mount=type=bind,from=previous,target=/previous \
+    node scripts/merge-previous-assets.ts dist /previous/usr/share/nginx /src/asset-history.json "$APP_COMMIT_SHA"
+
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
 
 ENV BACKEND_HOST=api \
@@ -29,6 +41,8 @@ ENV BACKEND_HOST=api \
 
 COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /src/dist /usr/share/nginx/html
+# Which build each file in assets/ belongs to, newest last (merge-previous-assets.ts). Outside the served folder.
+COPY --from=build /src/asset-history.json /usr/share/nginx/asset-history.json
 
 EXPOSE 8080
 
