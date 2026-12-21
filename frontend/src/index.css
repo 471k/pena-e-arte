@@ -144,6 +144,20 @@
    quick-book bar is NOT under this rule: it stays pinned everywhere, because it is the booking path. */
 @custom-variant short-viewport (@media (max-height: 30rem));
 
+/* OWNER-DASHBOARD 3.2: `dark:` follows the Theme choice in the account menu, as the dark token sets below do.
+   On Device (no data-color-scheme on <html>) it is the device's prefers-color-scheme, as before; "light" turns it
+   off, "dark" turns it on. :where() adds no specificity, like Tailwind's own media-query variant. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-color-scheme="light"]) *) {
+      @slot;
+    }
+  }
+  &:where(:root[data-color-scheme="dark"] *) {
+    @slot;
+  }
+}
+
 /* `@theme` only registers the DEFAULT (light) token values above and generates the
    corresponding utility classes at build time — it cannot itself be conditionally scoped.
    Tailwind v4 silently collapses a `@theme` block nested inside `@media` into the same
@@ -157,7 +171,7 @@
    block — that's normal CSS variable cascade, doesn't need `@theme` a second time, and
    actually respects the media query at runtime. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:where(:not([data-color-scheme="light"])) {
     --color-background: hsl(240 10% 3.9%);
     --color-foreground: hsl(0 0% 98%);
     --color-card: hsl(240 10% 3.9%);
@@ -181,19 +195,51 @@
     --color-ring: hsl(240 4.9% 83.9%);
   }
 }
+/* The same dark values when Dark is chosen in the account menu (OWNER-DASHBOARD 3.2; the twin test keeps them equal). */
+:root:where([data-color-scheme="dark"]) {
+  --color-background: hsl(240 10% 3.9%);
+  --color-foreground: hsl(0 0% 98%);
+  --color-card: hsl(240 10% 3.9%);
+  --color-card-foreground: hsl(0 0% 98%);
+  --color-popover: hsl(240 10% 3.9%);
+  --color-popover-foreground: hsl(0 0% 98%);
+  --color-primary: hsl(0 0% 98%);
+  --color-primary-foreground: hsl(240 5.9% 10%);
+  --color-secondary: hsl(240 3.7% 15.9%);
+  --color-secondary-foreground: hsl(0 0% 98%);
+  --color-muted: hsl(240 3.7% 15.9%);
+  --color-muted-foreground: hsl(240 5% 64.9%);
+  --color-accent: hsl(240 3.7% 15.9%);
+  --color-accent-foreground: hsl(0 0% 98%);
+  --color-destructive: hsl(0 62.8% 30.6%);
+  --color-destructive-foreground: hsl(0 0% 98%);
+  /* Text-on-background use only — see light-mode comment above. */
+  --color-destructive-text: hsl(0 90% 65%);
+  --color-border: hsl(240 5% 40%);
+  --color-input: hsl(240 5% 40%);
+  --color-ring: hsl(240 4.9% 83.9%);
+}
 
 /* Dark defaults for the tokens added on 2026-11-03 only — kept out of the block above so
    that block's existing declarations are byte-for-byte what they were. Same plain-`@media`
    pattern, for the same reason. (--color-primary-hover needs no dark value: it derives from
    --color-primary, which the block above already switches.) */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:where(:not([data-color-scheme="light"])) {
     --color-link: hsl(0 0% 98%);
     --color-rule: hsl(240 3.7% 15.9%);
     --color-success-text: hsl(142 69% 58%);
     --color-warning-text: hsl(43 96% 56%);
     --color-info-text: hsl(213 94% 68%);    /* 7.90:1 on the dark background */
   }
+}
+/* The same dark values when Dark is chosen in the account menu (OWNER-DASHBOARD 3.2; the twin test keeps them equal). */
+:root:where([data-color-scheme="dark"]) {
+  --color-link: hsl(0 0% 98%);
+  --color-rule: hsl(240 3.7% 15.9%);
+  --color-success-text: hsl(142 69% 58%);
+  --color-warning-text: hsl(43 96% 56%);
+  --color-info-text: hsl(213 94% 68%);    /* 7.90:1 on the dark background */
 }
 
 /* ── After Hours: scoped palette for the authenticated role layouts (DEC01, 2026-11-03) ──
@@ -260,9 +306,9 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
 }
 
 @media (prefers-color-scheme: dark) {
-  [data-theme="after-hours"],
-  body:has([data-theme="after-hours"]) > :not(#root),
-  body:has([data-theme="after-hours"]) [data-sonner-toaster] {
+  :where(:root:not([data-color-scheme="light"])) [data-theme="after-hours"],
+  :where(:root:not([data-color-scheme="light"])) body:has([data-theme="after-hours"]) > :not(#root),
+  :where(:root:not([data-color-scheme="light"])) body:has([data-theme="after-hours"]) [data-sonner-toaster] {
     --color-background: #19161D;          /* canvas */
     --color-foreground: #F5F1E8;          /* 15.87:1 on canvas, 14.69:1 on surface */
     --color-card: #211D26;                /* surface */
@@ -293,6 +339,40 @@ body:has([data-theme="after-hours"]) [data-sonner-toaster] {
     --color-warning-text: #E8C994;        /* 11.26 canvas, 10.42 surface */
     --color-info-text: #BCCFEF;           /* 11.34 canvas, 10.49 surface (added 2026-11-04) */
   }
+}
+/* The same dark values when Dark is chosen in the account menu (OWNER-DASHBOARD 3.2; the twin test keeps them equal). */
+:where(:root[data-color-scheme="dark"]) [data-theme="after-hours"],
+:where(:root[data-color-scheme="dark"]) body:has([data-theme="after-hours"]) > :not(#root),
+:where(:root[data-color-scheme="dark"]) body:has([data-theme="after-hours"]) [data-sonner-toaster] {
+  --color-background: #19161D;          /* canvas */
+  --color-foreground: #F5F1E8;          /* 15.87:1 on canvas, 14.69:1 on surface */
+  --color-card: #211D26;                /* surface */
+  --color-card-foreground: #F5F1E8;
+  --color-popover: #211D26;
+  --color-popover-foreground: #F5F1E8;
+  --color-primary: #863BFF;             /* white on it 5.14:1; 90% hover 5.91 / 5.83 */
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-hover: #7130DC;       /* 6.65:1 */
+  /* Derived: muted + secondary = the canvas's hue (265deg) one step above the surface;
+     accent = the primary's hue at low saturation, a step above that. */
+  --color-secondary: #2D2834;
+  --color-secondary-foreground: #F5F1E8; /* 12.72:1 */
+  --color-muted: #2D2834;
+  --color-muted-foreground: #BBB3C4;    /* 8.82 canvas, 8.17 surface, 7.07 muted, 6.70 accent */
+  --color-accent: #332A40;
+  --color-accent-foreground: #F5F1E8;   /* 12.05:1 */
+  --color-destructive-text: #FFB7BD;    /* 10.87 canvas, 10.06 surface */
+  --color-border: #877A93;              /* 4.46 canvas, 4.13 surface, 3.57 muted */
+  --color-input: #877A93;
+  --color-ring: #CBB6F3;                /* 9.82 canvas, 9.09 surface */
+  /* #863BFF as TEXT measured 3.48:1 on canvas / 3.22:1 on surface — and no single
+     lightness can serve both white-on-violet (needs luminance <= 0.183) and
+     violet-on-charcoal (needs >= 0.215), so text uses read --color-link instead. */
+  --color-link: #CBB6F3;                /* 9.82 canvas, 9.09 surface */
+  --color-rule: #514758;                /* decorative only (2.04 / 1.89) */
+  --color-success-text: #C3DFBF;        /* 12.46 canvas, 11.53 surface */
+  --color-warning-text: #E8C994;        /* 11.26 canvas, 10.42 surface */
+  --color-info-text: #BCCFEF;           /* 11.34 canvas, 10.49 surface (added 2026-11-04) */
 }
 
 /* ── Public: brand accents for the public marketing pages (LP1, 2026-12-04) ──
@@ -338,9 +418,9 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
 }
 
 @media (prefers-color-scheme: dark) {
-  [data-theme="public"],
-  body:has([data-theme="public"]) > :not(#root),
-  body:has([data-theme="public"]) [data-sonner-toaster] {
+  :where(:root:not([data-color-scheme="light"])) [data-theme="public"],
+  :where(:root:not([data-color-scheme="light"])) body:has([data-theme="public"]) > :not(#root),
+  :where(:root:not([data-color-scheme="light"])) body:has([data-theme="public"]) [data-sonner-toaster] {
     --color-primary: #863BFF;
     --color-primary-foreground: #FFFFFF;
     --color-primary-hover: #7130DC;
@@ -349,6 +429,18 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
     --color-accent: #332A40;
     --color-accent-foreground: #F5F1E8;
   }
+}
+/* The same dark values when Dark is chosen in the account menu (OWNER-DASHBOARD 3.2; the twin test keeps them equal). */
+:where(:root[data-color-scheme="dark"]) [data-theme="public"],
+:where(:root[data-color-scheme="dark"]) body:has([data-theme="public"]) > :not(#root),
+:where(:root[data-color-scheme="dark"]) body:has([data-theme="public"]) [data-sonner-toaster] {
+  --color-primary: #863BFF;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-hover: #7130DC;
+  --color-ring: #CBB6F3;
+  --color-link: #CBB6F3;
+  --color-accent: #332A40;
+  --color-accent-foreground: #F5F1E8;
 }
 
 /* ── Public ink: Home, Discover and /register in the After Hours ink (REDESIGN-INK, 2026-12-18) ──
@@ -649,19 +741,31 @@ html:has([data-theme="public-ink"]) {
 /* Invert map tiles in dark theme to avoid the jarring light-mode island.    */
 /* The pin icon is re-inverted so it stays visible against dark tiles.       */
 @media (prefers-color-scheme: dark) {
-  .leaflet-tile-pane {
+  :where(:root:not([data-color-scheme="light"])) .leaflet-tile-pane {
     filter: invert(92%) hue-rotate(180deg) brightness(0.95) saturate(0.85);
   }
 
-  .leaflet-control-zoom a {
+  :where(:root:not([data-color-scheme="light"])) .leaflet-control-zoom a {
     color: var(--color-foreground);
     background-color: var(--color-card);
     border-color: var(--color-border);
   }
 
-  .leaflet-marker-icon {
+  :where(:root:not([data-color-scheme="light"])) .leaflet-marker-icon {
     filter: none;
   }
+}
+/* The same dark values when Dark is chosen in the account menu (OWNER-DASHBOARD 3.2; the twin test keeps them equal). */
+:where(:root[data-color-scheme="dark"]) .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(0.95) saturate(0.85);
+}
+:where(:root[data-color-scheme="dark"]) .leaflet-control-zoom a {
+  color: var(--color-foreground);
+  background-color: var(--color-card);
+  border-color: var(--color-border);
+}
+:where(:root[data-color-scheme="dark"]) .leaflet-marker-icon {
+  filter: none;
 }
 
 body {
@@ -717,8 +821,10 @@ body {
   background-repeat: repeat-x;
 }
 @media (prefers-color-scheme: dark) {
-  .status-dotwork { background-image: url("/images/ui/dotwork-ivory.webp"); }
+  :where(:root:not([data-color-scheme="light"])) .status-dotwork { background-image: url("/images/ui/dotwork-ivory.webp"); }
 }
+/* The same dark values when Dark is chosen in the account menu (OWNER-DASHBOARD 3.2; the twin test keeps them equal). */
+:where(:root[data-color-scheme="dark"]) .status-dotwork { background-image: url("/images/ui/dotwork-ivory.webp"); }
 @media (forced-colors: active) {
   .status-dotwork { background-image: none; }
 }

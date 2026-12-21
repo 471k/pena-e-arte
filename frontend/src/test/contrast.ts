@@ -96,3 +96,12 @@ export function parseCssBlocks(css: string): CssBlock[] {
   }
   return blocks;
 }
+
+/** OWNER-DASHBOARD 3.2: each dark rule's selectors now say "unless Light is chosen", and each has a twin for
+ *  "Dark chosen". This gives a block header without the first, so tests that find the device-dark blocks by their
+ *  old header keep finding them; the twins (`[data-color-scheme="dark"]`) are left as they are. */
+export function withoutSchemeChoice(header: string): string {
+  return header
+    .split(':root:where(:not([data-color-scheme="light"]))').join(":root")
+    .split(':where(:root:not([data-color-scheme="light"])) ').join("");
+}

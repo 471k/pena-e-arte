@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 // `?raw` returns the stylesheet source untransformed (vite.config.ts lets these through).
 import indexCss from "../../index.css?raw";
 import sonnerCss from "sonner/dist/styles.css?raw";
-import { contrast, parseColour, parseCssBlocks, type Rgb } from "@/test/contrast";
+import { contrast, parseColour, parseCssBlocks, withoutSchemeChoice, type Rgb } from "@/test/contrast";
 
 // Toast theming (accessibility cleanup, 2026-11-04).
 //
@@ -13,7 +13,7 @@ import { contrast, parseColour, parseCssBlocks, type Rgb } from "@/test/contrast
 // inside the After Hours scope. The painted colours of a real toast are asserted in
 // e2e/accessibility.spec.ts (jsdom cannot resolve the cascade).
 
-const blocks = parseCssBlocks(indexCss);
+const blocks = parseCssBlocks(indexCss).map((b) => ({ ...b, path: b.path.map(withoutSchemeChoice) }));
 const DARK = "@media (prefers-color-scheme: dark)";
 const TOAST_SELECTOR = ":root [data-sonner-toaster][data-sonner-theme]";
 const isScope = (h: string) => h.startsWith('[data-theme="after-hours"]');

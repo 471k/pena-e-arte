@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 // `?raw` (declared by vite/client) returns the stylesheet's source text, untransformed.
 import indexCss from "../../index.css?raw";
+import { withoutSchemeChoice } from "@/test/contrast";
 
 // Contract + contrast tests for the scoped After Hours palette (DEC01, slice 0).
 //
@@ -47,7 +48,7 @@ function parseBlocks(css: string): Block[] {
   return blocks;
 }
 
-const blocks = parseBlocks(indexCss);
+const blocks = parseBlocks(indexCss).map((b) => ({ ...b, path: b.path.map(withoutSchemeChoice) }));
 const DARK = "@media (prefers-color-scheme: dark)";
 
 const theme = blocks.find((b) => b.path.length === 1 && b.path[0] === "@theme");
