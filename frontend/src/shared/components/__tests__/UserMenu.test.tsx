@@ -18,9 +18,9 @@ type Role = "admin" | "owner" | "artist" | "client";
 const SUB: SubscriptionResponse = {
   id: "sub-1", studioId: "stud-1", planId: "plan-free", billingInterval: "Monthly", pendingPlanId: null,
   pendingBillingInterval: null, status: "Active", trialExpiresAt: null, currentPeriodEnd: "2027-01-21T00:00:00Z",
-  gracePeriodEnd: null, cancelAtPeriodEnd: false, billingProvider: "Pok", pokCurrency: null, pokSubscriptionState: null,
-  pastDueSince: null, pokBilled: false,
-} as SubscriptionResponse;
+  gracePeriodEnd: "2027-01-28T00:00:00Z", cancelAtPeriodEnd: false, billingProvider: "Pok", pokCurrency: null,
+  pokSubscriptionState: null, pastDueSince: null, pokBilled: false,
+};
 let subscription: SubscriptionResponse = SUB;
 
 const server = setupServer(
