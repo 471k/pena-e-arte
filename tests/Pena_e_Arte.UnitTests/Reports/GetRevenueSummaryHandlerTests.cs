@@ -203,6 +203,68 @@ public class GetRevenueSummaryHandlerTests
         result.ExcludedOtherCurrencyCount.Should().Be(1);
     }
 
+    // OWNER-DASHBOARD (21 Dec 2026): the dashboard's "Revenue today" reads PeriodTotal, so it must be exactly what
+    // PerArtist shows plus what no artist can show (a payment on an unassigned appointment), by the same rules:
+    // the retained amount, the studio's currency only.
+    [Fact]
+    public async Task Handle_PeriodTotal_IsPerArtistPlusPaymentsWithNoArtist_SameRules()
+    {
+        Guid luna = await SeedArtist("Luna", "Artista");
+        Guid mira = await SeedArtist("Mira", "Artista");
+        await SeedPayment(await SeedAppointment(luna), 120m, PaymentStatus.Paid, DateTime.UtcNow);
+        // Partly refunded: 100 paid, 40 back, 60 kept.
+        await SeedPayment(await SeedAppointment(mira), 100m, PaymentStatus.Refunded, DateTime.UtcNow, refundedAmount: 40m);
+        // Fully refunded: kept nothing, so it adds nothing and isn't counted.
+        await SeedPayment(await SeedAppointment(mira), 70m, PaymentStatus.Refunded, DateTime.UtcNow, refundedAmount: 70m);
+        // No artist yet (a studio-choice request): in the total, not in PerArtist.
+        Guid unassigned = await SeedAppointment(luna);
+        Appointment stored = _db.Appointments.Single(a => a.Id == unassigned);
+        stored.ArtistId = null;
+        await _db.SaveChangesAsync();
+        await SeedPayment(unassigned, 25m, PaymentStatus.Paid, DateTime.UtcNow);
+        // Another currency: excluded and counted as today.
+        _db.Payments.Add(new Payment
+        {
+            StudioId = _studioId, AppointmentId = await SeedAppointment(luna), ClientId = Guid.NewGuid(),
+            Amount = 9000m, Currency = "ALL", Status = PaymentStatus.Paid, Method = ClientPaymentMethod.Card, PaidAt = DateTime.UtcNow,
+        });
+        // Outside the period: in the trend only.
+        await SeedPayment(await SeedAppointment(luna), 500m, PaymentStatus.Paid, DateTime.UtcNow.AddMonths(-3));
+        await _db.SaveChangesAsync();
+
+        RevenueSummaryResponse result = await CreateSut().Handle(new GetRevenueSummaryQuery(), default);
+
+        result.PerArtist.Sum(a => a.Revenue).Should().Be(180m);
+        result.PeriodTotal.Should().Be(result.PerArtist.Sum(a => a.Revenue) + 25m);
+        result.PeriodTotal.Should().Be(205m);
+        result.PeriodPaymentCount.Should().Be(3, "the full payment, the partly refunded one and the unassigned one kept money");
+        result.ExcludedOtherCurrencyCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_PeriodTotal_FollowsTheRequestedPeriod()
+    {
+        Guid luna = await SeedArtist("Luna", "Artista");
+        DateTime today = DateTime.UtcNow.Date;
+        await SeedPayment(await SeedAppointment(luna), 40m, PaymentStatus.Paid, today.AddHours(1));
+        await SeedPayment(await SeedAppointment(luna), 60m, PaymentStatus.Paid, today.AddDays(-1).AddHours(1));
+
+        RevenueSummaryResponse result = await CreateSut().Handle(
+            new GetRevenueSummaryQuery(today, today.AddDays(1).AddTicks(-1)), default);
+
+        result.PeriodTotal.Should().Be(40m);
+        result.PeriodPaymentCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_NoPaymentsInThePeriod_TotalAndCountAreZero()
+    {
+        RevenueSummaryResponse result = await CreateSut().Handle(new GetRevenueSummaryQuery(), default);
+
+        result.PeriodTotal.Should().Be(0m);
+        result.PeriodPaymentCount.Should().Be(0);
+    }
+
     private async Task<Guid> SeedArtist(string firstName, string lastName)
     {
         Artist artist = new()

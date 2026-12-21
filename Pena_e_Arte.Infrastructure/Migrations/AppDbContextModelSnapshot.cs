@@ -3977,6 +3977,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("varchar(150)");
 
+                    b.Property<DateTime?>("BookingPageSharedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<int?>("BookingSlotStepMinutes")
                         .HasColumnType("int");
 

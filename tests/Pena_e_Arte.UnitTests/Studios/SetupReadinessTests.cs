@@ -44,6 +44,13 @@ public class SetupReadinessTests
     public void Hours_Confirmed_AreReviewed() =>
         SetupReadiness.Hours(true, Now.UtcDateTime).Should().Be(SetupAreaState.Reviewed);
 
+    [Fact]
+    public void BookingPage_NotShared_IsNotConfigured_Shared_IsReviewed()
+    {
+        SetupReadiness.BookingPage(null).Should().Be(SetupAreaState.NotConfigured);
+        SetupReadiness.BookingPage(Now.UtcDateTime).Should().Be(SetupAreaState.Reviewed);
+    }
+
     [Theory]
     [InlineData(false, SetupAreaState.NotConfigured)]
     [InlineData(true, SetupAreaState.Reviewed)]
@@ -63,6 +70,7 @@ public class SetupReadinessTests
         {
             ["Artists"] = "NotConfigured",
             ["Services"] = "NotConfigured",
+            ["BookingPage"] = "NotConfigured",
             ["DepositRules"] = "NotConfigured",
             ["Hours"] = "DefaultUnreviewed",
             ["PayModel"] = "DefaultUnreviewed",
@@ -146,7 +154,51 @@ public class SetupReadinessTests
     [Fact]
     public async Task AreasComeBackInAFixedOrder()
     {
-        (await Read()).Areas.Select(a => a.Area).Should().Equal("Artists", "Services", "DepositRules", "Hours", "PayModel");
+        (await Read()).Areas.Select(a => a.Area).Should().Equal("Artists", "Services", "BookingPage", "DepositRules", "Hours", "PayModel");
+    }
+
+    // OWNER-DASHBOARD (21 Dec 2026): "Share your booking page" is done once the owner copied the link, downloaded
+    // the QR code or pressed Done, and the first time is kept.
+    [Fact]
+    public async Task MarkingTheBookingPageShared_MarksItReviewed_AndKeepsTheFirstTime()
+    {
+        SetupAreaResponse before = (await Read()).Areas.Single(a => a.Area == "BookingPage");
+        before.State.Should().Be("NotConfigured");
+        before.ReviewedAt.Should().BeNull();
+
+        await new MarkBookingPageSharedHandler(_db, _tenant, new FixedTimeProvider(Now)).Handle(new MarkBookingPageSharedCommand(), default);
+        await new MarkBookingPageSharedHandler(_db, _tenant, new FixedTimeProvider(Now.AddDays(2)))
+            .Handle(new MarkBookingPageSharedCommand(), default);
+
+        SetupAreaResponse after = (await Read()).Areas.Single(a => a.Area == "BookingPage");
+        after.State.Should().Be("Reviewed");
+        after.ReviewedAt.Should().Be(Now.UtcDateTime, "sharing again doesn't move the first time");
+        _db.Studios.Single(s => s.Id == _studioId).BookingPageSharedAt.Should().Be(Now.UtcDateTime);
+    }
+
+    [Fact]
+    public async Task MarkingTheBookingPageShared_ChangesNoOtherArea()
+    {
+        SeedRegistrationHours();
+        Dictionary<string, string> before = await States();
+
+        await new MarkBookingPageSharedHandler(_db, _tenant, new FixedTimeProvider(Now)).Handle(new MarkBookingPageSharedCommand(), default);
+
+        Dictionary<string, string> after = await States();
+        after.Where(kv => kv.Key != "BookingPage").Should().Equal(before.Where(kv => kv.Key != "BookingPage"));
+    }
+
+    [Fact]
+    public async Task MarkingTheBookingPageShared_ForAStudioThatIsntThere_IsNotFound()
+    {
+        ICurrentTenant elsewhere = Substitute.For<ICurrentTenant>();
+        elsewhere.StudioId.Returns(Guid.NewGuid());
+
+        Func<Task> act = () => new MarkBookingPageSharedHandler(_db, elsewhere, new FixedTimeProvider(Now))
+            .Handle(new MarkBookingPageSharedCommand(), default);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+        _db.Studios.Single(s => s.Id == _studioId).BookingPageSharedAt.Should().BeNull();
     }
 
     // C04 (22 Nov 2026). The tenant half is pinned in OwnerDashboardIntegrationTests (this fake applies no filters).
