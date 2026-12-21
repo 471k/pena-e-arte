@@ -242,6 +242,23 @@
   --color-info-text: hsl(213 94% 68%);    /* 7.90:1 on the dark background */
 }
 
+/* COLOR-SCHEME-NATIVE (22 Dec): the browser's own parts (scroll bars, date and time pickers, native drop-downs,
+   checkboxes, autofill) follow the same choice as the palette: dark under Device on a dark device, or with Dark
+   chosen. With Light chosen, or Device on a light device, nothing is set (`normal`, which browsers draw light), as
+   before. The ink pages keep their own `color-scheme: dark` (html:has(...) is more specific than :root:where(...)),
+   and .paper-scope keeps `light`. Frames that stay light inside a dark page say so themselves: Google's sign-in
+   button (GoogleSignInButton) and the email preview (NotificationDetailModal); without that, Chrome paints an
+   opaque backdrop around a light frame in a dark page (the white bars). */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-color-scheme="light"])) {
+    color-scheme: dark;
+  }
+}
+/* The same when Dark is chosen in the account menu (the twin test keeps them equal). */
+:root:where([data-color-scheme="dark"]) {
+  color-scheme: dark;
+}
+
 /* ── After Hours: scoped palette for the authenticated role layouts (DEC01, 2026-11-03) ──
    The four role layouts (Client/Artist/Owner/Admin) set data-theme="after-hours" on their
    root div. Everything else (public portfolios, marketing, embeds, sign-in) keeps the

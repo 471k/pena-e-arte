@@ -60,7 +60,9 @@ export function NotificationDetailModal({ log, onClose }: Props) {
               title="Email body"
               data-testid="email-body-iframe"
               tabIndex={-1}
-              className="w-full rounded border bg-white"
+              // The email is a light document on white: `color-scheme: light` on the frame, so a dark page
+              // (COLOR-SCHEME-NATIVE, index.css) doesn't paint an opaque backdrop or dark scroll bars around it.
+              className="w-full rounded border bg-white [color-scheme:light]"
               style={{ height: "480px" }}
               // allow-top-navigation-by-user-activation: several email templates (e.g.
               // AppointmentConfirmation, StudioRegisteredAdmin) include a real link. Without

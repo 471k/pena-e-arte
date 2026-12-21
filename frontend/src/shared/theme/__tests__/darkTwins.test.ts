@@ -18,8 +18,8 @@ const selectors = (header: string) => header.split(/,\s*/);
 const asList = (b: CssBlock) => [...b.decls.entries()];
 
 describe("dark sets: the media rule and its Dark-chosen twin (3.2)", () => {
-  it("finds every dark rule (6 media blocks in index.css)", () => {
-    expect(blocks.filter((b) => b.path.length === 1 && b.path[0] === MEDIA)).toHaveLength(6);
+  it("finds every dark rule (7 media blocks in index.css)", () => {
+    expect(blocks.filter((b) => b.path.length === 1 && b.path[0] === MEDIA)).toHaveLength(7);
     expect(mediaRules.length).toBeGreaterThanOrEqual(8);
   });
 
@@ -59,12 +59,18 @@ describe("dark sets: the media rule and its Dark-chosen twin (3.2)", () => {
     expect(indexCss).toMatch(/@custom-variant dark \{[\s\S]*?@media \(prefers-color-scheme: dark\)[\s\S]*?:root:not\(\[data-color-scheme="light"\]\) \*[\s\S]*?:root\[data-color-scheme="dark"\] \*/);
   });
 
-  it("the choice sets no color-scheme: Device is exactly today's behaviour, and only the ink pages set one (dark)", () => {
-    // A dark color-scheme on a page with Google's light sign-in frame paints white bars beside it (fixed for the ink
-    // pages in GoogleSignInButton on 20 Dec); so the choice changes the palette only, never color-scheme.
-    const withScheme = blocks.filter((b) => b.decls.has("color-scheme")).map((b) => b.path.join(" > "));
-    expect(withScheme.filter((p) => p.includes("data-color-scheme"))).toEqual([]);
-    expect(withScheme.some((p) => p.includes('html:has([data-theme="public-ink"])'))).toBe(true);
+  it("color-scheme follows the choice: dark exactly where the dark set applies, and nowhere else on <html> (COLOR-SCHEME-NATIVE)", () => {
+    // Scroll bars and the browser's own controls follow the palette. The only color-scheme rules on the root are the
+    // dark pair (media + Dark-chosen twin; the twin rule above keeps them equal) and the ink pages' own dark.
+    const withScheme = blocks.filter((b) => b.decls.has("color-scheme"));
+    const onRoot = withScheme.filter((b) => b.path[b.path.length - 1].startsWith(":root"));
+    expect(onRoot.map((b) => [b.path.join(" > "), b.decls.get("color-scheme")])).toEqual([
+      [MEDIA + " > :root:where(" + NO_LIGHT + ")", "dark"],
+      [":root:where(" + DARK + ")", "dark"],
+    ]);
+    // Light chosen sets nothing (normal, drawn light), and no rule sets a light scheme on the whole page.
+    expect(withScheme.filter((b) => b.path.join(" ").includes('[data-color-scheme="light"]') && !b.path.join(" ").includes(NO_LIGHT))).toEqual([]);
+    expect(withScheme.some((b) => b.path.includes('html:has([data-theme="public-ink"])') && b.decls.get("color-scheme") === "dark")).toBe(true);
   });
 });
 

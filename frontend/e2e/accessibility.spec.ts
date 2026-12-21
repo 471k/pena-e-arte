@@ -976,8 +976,9 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     }), [selector, behind] as const);
   }
 
-  /** <html>'s computed color-scheme. The choice never sets it (D6, Google's frame): "normal" off the ink pages, as
-   *  today; "dark" on them, from the ink rule. */
+  /** <html>'s computed color-scheme. COLOR-SCHEME-NATIVE (22 Dec): "dark" wherever the dark set applies, so scroll
+   *  bars and the browser's own controls follow the choice; "normal" (drawn light) otherwise; always "dark" on the
+   *  ink pages, from the ink rule. */
   const htmlScheme = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
 
   /** A live switch (device setting, or a pick in the menu) starts the pages' colour transitions (`transition-colors`, about
@@ -1008,6 +1009,7 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     await page.emulateMedia({ colorScheme: "dark" });
     await expect.poll(() => paint(page, selector)).not.toEqual(light);
     await transitionsDone(page);
+    expect(await htmlScheme(page)).toBe("dark");
     const dark = await paint(page, selector);
     expect(dark.behind).not.toBe(light.behind);
     await assertNoViolations(new AxeBuilder({ page }), page);
@@ -1026,7 +1028,7 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     await storeChoice(page, "dark");
     await page.reload();
     await ready();
-    expect(await htmlScheme(page)).toBe("normal");
+    expect(await htmlScheme(page)).toBe("dark");
     expect(await paint(page, selector)).toEqual(dark);
     await assertNoViolations(new AxeBuilder({ page }), page);
     return { light, dark };

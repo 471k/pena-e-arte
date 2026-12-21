@@ -181,15 +181,48 @@ test.describe("Google sign-in button: drawn by a button that only draws when sho
     });
   }
 
-  // White bars (SIGNUP-FIXES flag 8): on the ink page, Chrome paints an opaque light backdrop beside Google's light
-  // frame because the page is `color-scheme: dark`. The frame gets `color-scheme: light` there, and only there.
-  test("the frame is color-scheme light on the dark ink page, and left alone on a light page", async ({ page }) => {
+  // White bars (SIGNUP-FIXES flag 8): on a dark page Chrome paints an opaque light backdrop around Google's light frame,
+  // because the frame's document is light and the page is `color-scheme: dark`. Since COLOR-SCHEME-NATIVE (22 Dec)
+  // every page is dark when its dark set applies, not only the ink pages, so the frame is `color-scheme: light` on
+  // every page. Checked on the pixels: the stub's frame is an empty light document, so with the fix the page shows
+  // through it, and without it Chrome fills it with the light backdrop.
+  async function frameCentre(page: Page): Promise<[number, number, number]> {
+    const png = await frameOf(page).screenshot();
+    return page.evaluate(async (b64) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(Math.floor(img.width / 2), Math.floor(img.height / 2), 1, 1).data;
+      return [d[0], d[1], d[2]] as [number, number, number];
+    }, png.toString("base64"));
+  }
+  const isLight = ([r, g, b]: [number, number, number]) => (r + g + b) / 3 > 200;
+
+  test("the frame is color-scheme light on every page, and no light backdrop is painted on a dark one", async ({ page }) => {
+    // The ink page: dark in every scheme.
     await openWith(page, "/register", "needs-visible");
+    await expect(frameOf(page)).toHaveCSS("width", "300px");
     await expect(frameOf(page)).toHaveCSS("color-scheme", "light");
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
+    expect(isLight(await frameCentre(page)), "a light backdrop in the frame on /register").toBe(false);
 
+    // /login on a dark device: the page is dark now (COLOR-SCHEME-NATIVE), and the frame still light.
+    await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/login");
     await expect(page.getByTestId("google-signin-button")).toHaveAttribute("data-status", "ready", { timeout: 5000 });
-    await expect(frameOf(page)).toHaveCSS("color-scheme", "normal");
+    await expect(frameOf(page)).toHaveCSS("width", "300px");
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
+    await expect(frameOf(page)).toHaveCSS("color-scheme", "light");
+    expect(isLight(await frameCentre(page)), "a light backdrop in the frame on a dark /login").toBe(false);
+
+    // /login on a light device: nothing set on the page, the frame light, nothing to see.
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("normal");
+    await expect(frameOf(page)).toHaveCSS("color-scheme", "light");
   });
 });

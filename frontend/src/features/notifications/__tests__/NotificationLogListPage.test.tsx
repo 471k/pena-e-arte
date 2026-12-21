@@ -277,6 +277,16 @@ describe("NotificationLogListPage", () => {
     expect(iframe?.getAttribute("sandbox")).toContain("allow-top-navigation-by-user-activation");
   });
 
+  it("email body iframe stays a light frame on a dark page (COLOR-SCHEME-NATIVE)", async () => {
+    // The page is `color-scheme: dark` when its dark set applies; the email is a light document on white, so the
+    // frame says `color-scheme: light` itself (jsdom can't compute it, so this reads the class that sets it).
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /open notification.*Appointment Confirmed/i }));
+    await screen.findByRole("dialog");
+    expect(screen.getByTestId("email-body-iframe")).toHaveClass("bg-white", "[color-scheme:light]");
+  });
+
   it("SMS notification modal shows plain text body, not an iframe", async () => {
     const user = userEvent.setup();
     renderPage();
