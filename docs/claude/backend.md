@@ -119,6 +119,10 @@ public class CreateAppointmentHandler
 **A tenant and its first user in one request:** anything that creates both follows `RegisterStudioOwnerHandler`'s order.
 Check everything that can refuse, before any write; create the account with the in-memory tenant id; save the tenant; if
 that save throws, delete the account with `CancellationToken.None` and rethrow; only then jobs, notifications and emails.
+`RegisterSoloArtistHandler` does the same (2026-12-21).
+
+**Owners sign up only through `/auth/register/studio-owner`; `/auth/register` and `/auth/oauth/register` are for
+clients** (their validators refuse any other role with 422). `POST /api/v1/studios` was removed on 2026-12-21.
 
 ---
 
