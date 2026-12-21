@@ -23,7 +23,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Can't find a page? Open the category it most likely belongs to — related pages are always kept together.",
       "Ctrl+B does nothing while you're typing in a text box, so it never gets in the way of writing.",
       "Owners who also have their own artist profile see a separate artist menu when they switch to \"Artist\" at the top of the page.",
-      "Your account menu (your name or initial, top right) starts with your name and email and where you are (an owner also sees the plan, with Upgrade on Free or a trial). Below that: your profile (clients and artists), Studio settings and Billing and plan (owners), Help and guides, Send feedback (owners and artists), Change password, Change email, Signed-in devices, and Log out last. Use the arrow keys to move through it and Escape to close it.",
+      "Your account menu (your name or initial, top right) starts with your name and email and where you are (an owner also sees the plan, with Upgrade on Free or a trial). Below that: your profile (clients and artists), Studio settings and Billing and plan (owners), Help and guides, Send feedback (owners and artists), Theme (Device, Light or Dark), Change password, Change email, Signed-in devices, and Log out last. Use the arrow keys to move through it and Escape to close it.",
       "On a phone the top bar shows just your initial next to the account menu. When the bar is too narrow for everything, for example with a large text size, Help and Messages move into one \"More\" button (three dots), which shows your unread message count, the TattooOS name is hidden, your account menu shows just your initial, and an owner's Owner/Artist switch moves to the top of the menu (three lines), as on a phone. The bell and your account menu always stay in the bar. So the page never scrolls sideways.",
       "The top bar names the studio you're working in, next to the TattooOS name. On a phone or small tablet there's no room for it there, so open the menu (three lines): its top line names the studio and your role. The same line is at the top of your account menu (your initial or name, top right) at any screen size or text size. If you belong to more than one studio, that's how to check which one you're in before you change anything.",
       "A button you can't use right now says why. Hover over it, or move to it with the Tab key, and the reason appears just under it (a screen reader reads it too). For example, while a studio's subscription is inactive, Save on some pages explains that changes can't be saved instead of just looking faded.",
@@ -45,6 +45,24 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "For privacy or data requests, write to support@tattooos.co or use the Contact page.",
       "Studios: cancel in your first paid month (a yearly plan: within 30 days of the first payment) and the first payment comes back in full, once per studio. After that, a yearly plan cancelled early is refunded the amount paid minus the months started at the monthly price. The exact amount is shown before you confirm.",
+    ],
+  },
+  {
+    id: "choose-light-or-dark",
+    roles: [Client, Artist, Owner, Admin],
+    title: "Choose light or dark",
+    keywords: ["dark mode", "light mode", "theme", "appearance", "night", "dark", "light", "colours", "colors", "device setting", "system setting", "contrast"],
+    summary: "Pick how TattooOS looks: Device follows your phone or computer, Light and Dark stay as you choose.",
+    steps: [
+      "Open your account menu (your name or initial, top right).",
+      "Under \"Theme\", choose Device, Light or Dark. The page changes at once, and the menu stays open so you can see it; the tick shows your choice.",
+      "Device, the starting choice, follows your phone or computer's own light or dark setting, and changes with it, for example at sunset if your device switches by itself.",
+      "Light or Dark keeps that look whatever your device is set to.",
+    ],
+    tips: [
+      "Your choice is remembered on this device and in this browser only. On another phone, computer or browser, choose again there.",
+      "The public pages that are always dark (Home, Discover and the studio sign-up page) stay dark whatever you choose.",
+      "The colours themselves don't change: Light and Dark are the same two looks Device already switches between.",
     ],
   },
   // ── Client ──────────────────────────────────────────────────────────────

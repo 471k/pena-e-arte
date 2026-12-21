@@ -635,6 +635,27 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 - **Banners on tokens:** `bannerConfig` uses `text-info-text` / `text-warning-text` / `text-destructive-text` with `/30`
   borders and `/10` grounds; `bannerConfig.test.tsx` checks 4.5:1 on the After Hours canvas in both schemes.
 
+## Light, dark and Device (OWNER-DASHBOARD Step 3, 2026-12-21)
+
+- **The choice** lives in `shared/theme/colorScheme.ts`: `read()` / `write()` / `apply()` and `useColorScheme()`
+  (`{ choice, effective, setChoice }`). Stored per browser in `localStorage["tattooos.colorScheme"]` ("light" | "dark";
+  absent = Device); any storage failure reads as Device. `apply` sets `data-color-scheme` on `<html>` (removed for Device)
+  and `style.colorScheme` (`light`, `dark`, or `light dark`). `main.tsx` applies it before the first render (not an inline
+  script in `index.html`, which would need a CSP allowance).
+- **The switch** is the Theme radio group in the account menu (`UserMenu`, `menuitemradio`), for every role. It keeps the
+  menu open after a pick so the change is seen.
+- **The twin rule.** Every dark rule in `index.css` exists twice with identical declarations: inside
+  `@media (prefers-color-scheme: dark)` as `:where(:root:not([data-color-scheme="light"])) <selector>` (`:root` itself:
+  `:root:where(...)`), and right after the media block as `:where(:root[data-color-scheme="dark"]) <selector>`. **A new dark
+  value goes in both blocks; `shared/theme/__tests__/darkTwins.test.ts` enforces it.** The `:where()` keeps each rule's
+  old specificity, so which scope wins is unchanged. Tests that look up the device-dark blocks by header map them through
+  `withoutSchemeChoice` (`src/test/contrast.ts`).
+- **`dark:` utilities** follow the same rule through `@custom-variant dark` in `index.css` (media + "not light", or
+  "dark"). Never add a `prefers-color-scheme` media query in a component; use `useColorScheme().effective`.
+- **The logo** (`TattooOSLogo` surface "auto") picks its file from `effective` when a choice is set, and keeps
+  `<source media>` on Device so the first paint matches the device.
+- **`public-ink`** (Home, Discover, `/register`) is dark under every choice and has no twin.
+
 ## Component Rules
 
 - One component per file. File name matches component name.
