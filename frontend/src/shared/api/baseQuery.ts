@@ -162,6 +162,29 @@ export async function freshAccessToken(
   return (getState() as RootState).auth.token;
 }
 
+/**
+ * Renews the session now, whatever the token's expiry: for a change the token itself must show, as after leaving the
+ * studio it names (LEAVE-LANDS-ON-DISCOVER). The same renewal every request uses, one at a time across tabs; a refused
+ * one signs out as usual. True when the session was renewed.
+ */
+export async function renewSessionNow(
+  dispatch: BaseQueryApi["dispatch"],
+  getState: () => unknown,
+): Promise<boolean> {
+  if (refreshLock) await refreshLock;
+  if (!(getState() as RootState).auth.refreshToken) return false;
+  const api: BaseQueryApi = {
+    dispatch,
+    getState,
+    signal:   new AbortController().signal,
+    abort:    () => {},
+    extra:    undefined,
+    endpoint: "renewSessionNow",
+    type:     "mutation",
+  };
+  return renewSession(api, {});
+}
+
 export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   async (args, api, extraOptions) => {
     if (refreshLock) await refreshLock;

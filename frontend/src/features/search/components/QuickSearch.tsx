@@ -11,7 +11,7 @@ import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
 import { useStudioZone } from "@/features/studios/useStudioZone";
 import { useGetAdminStudioListQuery } from "@/features/platform/platformApi";
-import { HELP_ARTICLES } from "@/features/help/helpContent";
+import { useHelpContent } from "@/features/help/loadHelpContent";
 import { searchHelp } from "@/features/help/helpSearch";
 import { openHelpArticle, openHelpSearch } from "@/features/help/openHelpArticle";
 import type { HelpRole } from "@/features/help/help.types";
@@ -123,6 +123,11 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
   const listId = useId();
   const [query, setQuery] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  // HELP-TEXT-ON-DEMAND: the Help text starts loading when the box first gets focus, so it is there by the first
+  // keystroke. Until it is, a search waits for it (Searching…) rather than saying "No matches" too early.
+  const [helpWanted, setHelpWanted] = useState(false);
+  const help = useHelpContent(helpWanted);
+  const helpFailed = helpWanted && help.status === "error";
 
   const term = query.trim();
   const ready = term.length >= QUICK_SEARCH_MIN_LENGTH;
@@ -139,7 +144,7 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
   // The server's answer counts only when it is the answer to what is in the box now.
   const caughtUp = ready && debounced === term && !server.isFetching;
   const failed = caughtUp && server.isError;
-  const pending = ready && !caughtUp;
+  const pending = ready && (!caughtUp || help.status === "loading");
 
   const pages = pagesOf(sections);
   // A "See all" row never leads somewhere the role's own menu doesn't: the same rule as the Pages group.
@@ -198,7 +203,9 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
         action: { type: "navigate", to: p.href },
       })),
     });
-    const articles = role ? HELP_ARTICLES.filter((a) => a.roles.includes(role)) : [];
+  }
+  if (ready && help.status === "ready") {
+    const articles = role ? help.content.articles.filter((a) => a.roles.includes(role)) : [];
     const helpMatches = searchHelp(term, articles, []);
     groups.push({
       id: "help",
@@ -271,7 +278,12 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
     // holds more than was read out before they reach its last row.
     const count = resultCount === 0 ? `No matches for "${term}".` : `${resultCount} ${resultCount === 1 ? "result" : "results"}.`;
     const more = shown.flatMap((g) => (g.seeAll ? [`Showing ${g.items.length} of ${g.seeAll.total} ${g.seeAll.noun}.`] : []));
-    announcement = [count, ...more, ...(failed ? [`${serverNoun} couldn't be searched.`] : [])].join(" ");
+    announcement = [
+      count,
+      ...more,
+      ...(failed ? [`${serverNoun} couldn't be searched.`] : []),
+      ...(helpFailed ? ["Help articles couldn't be searched."] : []),
+    ].join(" ");
   }
 
   return (
@@ -292,8 +304,9 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
           maxLength={QUICK_SEARCH_MAX_LENGTH}
           placeholder={scope === "studio" ? "Find a client, appointment or page" : "Find a studio or page"}
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setActiveKey(null); }}
+          onChange={(e) => { setQuery(e.target.value); setActiveKey(null); setHelpWanted(true); }}
           onKeyDown={onKeyDown}
+          onFocus={() => setHelpWanted(true)}
           className="h-12 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground"
         />
         {pending && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />}
@@ -304,6 +317,15 @@ function QuickSearchPanel({ sections, scope, onClose }: PanelProps) {
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm text-destructive-text">
           <span>{serverNoun} couldn&apos;t be searched. Check your connection and try again.</span>
           <Button type="button" variant="outline" size="sm" onClick={() => void server.refetch()}>Try again</Button>
+        </div>
+      )}
+
+      {helpFailed && ready && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm text-destructive-text">
+          <span>
+            {navigator.onLine ? "A new version of TattooOS is out." : "You're offline."} Reload to search help articles.
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={() => window.location.reload()}>Reload</Button>
         </div>
       )}
 

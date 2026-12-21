@@ -19,9 +19,13 @@ import {
 } from "@/shared/components/ui/alert-dialog";
 import { StudioNotificationSheet } from "@/features/auth/components/StudioNotificationSheet";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
+import { useStore } from "react-redux";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import type { RootState } from "@/app/store";
 import { setCredentials, logout } from "@/features/auth/authSlice";
 import { decodeToken } from "@/shared/utils/jwt";
+import { renewSessionNow } from "@/shared/api/baseQuery";
+import { useLeaveThen } from "@/shared/hooks/useLeaveThen";
 import {
   useGetMyStudiosQuery,
   useSwitchStudioMutation,
@@ -194,6 +198,8 @@ export function MyStudiosPage() {
   useDocumentMeta({ title: "My Studios — TattooOS", canonical: "/my-studios" });
 
   const dispatch        = useAppDispatch();
+  const reduxStore      = useStore<RootState>();
+  const leaveThen       = useLeaveThen();
   const currentTenantId = useAppSelector((s) => s.auth.tenantId);
   const navigate        = useNavigate();
 
@@ -246,8 +252,14 @@ export function MyStudiosPage() {
       const result = await leaveStudio({ studioId: leaveTarget.studioId }).unwrap();
       toast.success(`Left ${leaveTarget.name}.`);
       if (result.isLeavingActiveTenant) {
-        dispatch(logout());
-        navigate("/discover", { replace: true });
+        // LEAVE-LANDS-ON-DISCOVER: the client keeps their account, so they stay signed in, on Discover, with a renewed
+        // token that names another of their studios, or none. Renewed once this page is gone: a renewal the server
+        // refuses signs out, and this page's role guard would then send them to sign-in (useLeaveThen says why).
+        const left: string = leaveTarget.studioId;
+        await leaveThen("/discover", async () => {
+          const renewed: boolean = await renewSessionNow(dispatch, reduxStore.getState);
+          if (!renewed || reduxStore.getState().auth.tenantId === left) dispatch(logout());
+        });
       }
     } catch {
       toast.error("Couldn't leave the studio. Please try again.");

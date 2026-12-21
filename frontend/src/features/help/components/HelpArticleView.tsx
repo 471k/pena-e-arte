@@ -1,19 +1,20 @@
 import { ArrowLeft, ExternalLink, AlertTriangle, Lightbulb } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
-import { HELP_ARTICLES } from "../helpContent";
 import type { HelpArticle } from "../help.types";
 
 interface HelpArticleViewProps {
   article: HelpArticle;
+  /** Every article, for the related list: the Help text is loaded on demand (loadHelpContent), never imported here. */
+  articles: HelpArticle[];
   onBack: () => void;
   onGoToPage: (route: string) => void;
   onSelectRelated: (id: string) => void;
 }
 
-export function HelpArticleView({ article, onBack, onGoToPage, onSelectRelated }: HelpArticleViewProps) {
+export function HelpArticleView({ article, articles, onBack, onGoToPage, onSelectRelated }: HelpArticleViewProps) {
   const related = (article.relatedArticleIds ?? [])
-    .map((id) => HELP_ARTICLES.find((a) => a.id === id))
+    .map((id) => articles.find((a) => a.id === id))
     .filter((a): a is HelpArticle => a !== undefined);
 
   return (

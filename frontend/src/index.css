@@ -351,10 +351,10 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
   }
 }
 
-/* ── Public ink: Home and Discover in the After Hours ink (REDESIGN-INK, 2026-12-18) ──
-   Decision D1 reverses brand decision D3 for these two pages only: HomePage passes theme="public-ink" to
-   PublicContentLayout, and the router wraps /discover in <PublicThemeScope theme="public-ink">. Every other public
-   page keeps data-theme="public" above. D2: always dark, also on a device set to light, so this block has NO
+/* ── Public ink: Home, Discover and /register in the After Hours ink (REDESIGN-INK, 2026-12-18) ──
+   Decision D1 reverses brand decision D3 for these pages only: HomePage passes theme="public-ink" to
+   PublicContentLayout, and the router wraps the others in <PublicThemeScope theme="public-ink"> (its `inInk` routes in
+   router.tsx; PublicThemeScope's comment keeps the list). Every other public page keeps data-theme="public" above. D2: always dark, also on a device set to light, so this block has NO
    prefers-color-scheme twin. Values: the After Hours dark set, with the page ground deepened to the plate's #120F15.
 
    Reach, as the scopes above: the second selector gives the palette to body's other children (Radix portals), the

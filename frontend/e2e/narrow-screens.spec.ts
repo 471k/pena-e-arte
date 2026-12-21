@@ -112,6 +112,9 @@ for (const width of [320, 390]) {
 test("2.5.8: the Show archived switch answers a pointer beyond its 20px-high track (a target of at least 24x24)", async ({ page }) => {
   await owner(page, 390);
   await page.goto("/clients");
+  // The list first, then the measure: since pages load on demand the clients can arrive after the switch is drawn, and
+  // their cards move it down 32px between the measure and the pointer.
+  await expect(page.getByText("Ana Hoxhaj-Papadopoulou").first()).toBeVisible();
   const sw = page.getByRole("switch", { name: "Show archived clients" });
   const box = (await sw.boundingBox())!;
   expect(box.height).toBeLessThan(24);

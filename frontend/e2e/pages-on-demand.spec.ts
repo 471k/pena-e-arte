@@ -73,8 +73,8 @@ const loadingPage = (page: Page) => page.getByRole("status").filter({ hasText: "
 const loadingBar = (page: Page) => page.getByTestId("navigation-progress");
 const newVersion = (page: Page) => page.getByRole("heading", { name: "A new version of TattooOS is out." });
 
-test("the first script carries two pages: Home and Page not found", () => {
-  // The entry and every file it can't start without.
+/** The entry and every file it can't start without. */
+function firstScript(): Set<string> {
   const first = new Set<string>();
   const add = (fileName: string): void => {
     if (first.has(fileName)) return;
@@ -82,12 +82,32 @@ test("the first script carries two pages: Home and Page not found", () => {
     chunks.find((chunk) => chunk.fileName === fileName)?.imports.forEach(add);
   };
   add(chunks.find((chunk) => chunk.isEntry)!.fileName);
+  return first;
+}
+
+test("the first script carries two pages: Home and Page not found", () => {
+  const first = firstScript();
   const pages = chunks.filter((chunk) => first.has(chunk.fileName))
     .flatMap((chunk) => chunk.moduleIds)
     .filter((id) => /\/src\/features\/.+Page\.tsx$/.test(id.replaceAll("\\", "/")))
     .map((id) => path.basename(id));
   expect(pages.sort(), "a page is imported the usual way somewhere in the shell, or through a feature's index.ts")
     .toEqual(["HomePage.tsx", "NotFoundPage.tsx"]);
+});
+
+// HELP-TEXT-ON-DEMAND (21 Dec 2026): the Help articles and FAQ (about 88 KB gzipped) load when Help is opened, through
+// loadHelpContent. Two article titles that appear nowhere else in the app stand for the whole text.
+test("the first script carries no Help text", () => {
+  const first = firstScript();
+  const helpTitles = ["Come back to a booking request you started", "Activate a subscription paid in cash or by bank transfer"];
+  for (const chunk of chunks.filter((c) => first.has(c.fileName))) {
+    for (const title of helpTitles) {
+      expect(chunk.code.includes(title), `${chunk.fileName} carries "${title}": helpContent.ts is imported statically`).toBe(false);
+    }
+  }
+  const help = chunks.find((chunk) => chunk.moduleIds.some((id) => id.replaceAll("\\", "/").endsWith("/src/features/help/helpContent.ts")));
+  expect(help, "helpContent.ts has its own chunk").toBeDefined();
+  expect(help!.code).toContain(helpTitles[0]);
 });
 
 test("the home page fetches its own code and Discover's, and no page behind a sign-in", async ({ page }) => {

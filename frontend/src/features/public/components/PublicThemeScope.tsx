@@ -10,8 +10,9 @@ import type { PublicTheme } from "./PublicContentLayout";
  * 7 Dec 2026: also sign-in, client sign-up, the payment return page and the guest booking page. Their buttons were
  * raw violet classes; as tokens they need a scope to stay brand violet (unscoped, `primary` is the neutral near-black).
  *
- * REDESIGN-INK (18 Dec 2026): `theme="public-ink"` for /discover only (router.tsx), the always-dark ink palette that
- * Home has too. Every other page keeps the default.
+ * REDESIGN-INK (18 Dec 2026): `theme="public-ink"`, the always-dark ink palette, is what Home (through
+ * PublicContentLayout), Discover and /register show. The router's `inInk` routes (router.tsx) are the list: today
+ * /discover and /register. Every other page keeps the default.
  */
 export function PublicThemeScope({ children, theme = "public" }: { children: ReactNode; theme?: PublicTheme }) {
   return (
