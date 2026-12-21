@@ -128,6 +128,29 @@ public class RegisterStudioOwnerEndpointTests(DatabaseFixture fixture)
         (await db.Users.CountAsync(u => u.Email == email)).Should().Be(1);
     }
 
+    // SIGNUP-CLEANUP (21 Dec 2026): the account half of the old two-call sign-up is gone; clients still sign up here.
+    [Fact]
+    public async Task OwnerRoleOnTheClientRoutes_Is422_AndNoAccountIsMade_ClientsStillSignUp()
+    {
+        using IHost host = await StartHostAsync();
+        HttpClient http = host.GetTestClient();
+        string email = UniqueEmail();
+
+        HttpResponseMessage owner = await http.PostAsJsonAsync(
+            "/api/v1/auth/register", new { email, password = Password, role = "owner", studioId = Guid.NewGuid() });
+        HttpResponseMessage oauthOwner = await http.PostAsJsonAsync(
+            "/api/v1/auth/oauth/register", new { provider = "google", idToken = "token", role = "owner", studioId = Guid.NewGuid() });
+
+        owner.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await owner.Content.ReadAsStringAsync()).Should().Contain("Studio owners sign up at /register.");
+        oauthOwner.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+            (await db.Users.AnyAsync(u => u.Email == email)).Should().BeFalse();
+
+        (await http.PostAsJsonAsync("/api/v1/auth/register", new { email, password = Password, role = "client" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
     [Fact]
     public async Task NoStudioInTheBody_IsAValidationError()
     {

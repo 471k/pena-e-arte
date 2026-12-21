@@ -16,7 +16,7 @@ public class Studio
     public string? Nipt { get; set; }
 
     /// <summary>Street address — nullable for backfill (pre-existing studios), required at
-    /// the app layer (RegisterStudioValidator) for new registrations. Drives live forward-
+    /// the app layer (RegisterStudioRequestValidator) for new registrations. Drives live forward-
     /// geocoding on the frontend; never rewritten from a manually-dropped map pin.</summary>
     public string? AddressLine1 { get; set; }
 

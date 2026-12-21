@@ -17,7 +17,7 @@ export function buildGoogleMapsDirectionsUrl(latitude: number, longitude: number
 /**
  * A studio's location is only meaningfully "pinned" once it's away from (0, 0) —
  * same sentinel convention `LocationPicker`'s `hasInitial` check already uses
- * (`shared/components/ui/location-picker.tsx`). `RegisterStudioValidator` only
+ * (`shared/components/ui/location-picker.tsx`). `RegisterStudioRequestValidator` only
  * range-checks latitude/longitude ([-90,90]/[-180,180]); it doesn't reject the
  * origin outright, so this guard is a real, load-bearing check, not defensive
  * paranoia — a studio whose location was never actually set should not render a

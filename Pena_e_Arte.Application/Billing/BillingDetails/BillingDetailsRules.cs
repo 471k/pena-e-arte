@@ -18,7 +18,7 @@ public static partial class BillingDetailsRules
 {
     public const string KindNone = "None";
 
-    /// <summary>The NIPT shape registration accepts (RegisterStudioValidator): a letter, 8 digits, a letter.</summary>
+    /// <summary>The NIPT shape registration accepts (RegisterStudioRequestValidator): a letter, 8 digits, a letter.</summary>
     [GeneratedRegex(@"^[A-Z]\d{8}[A-Z]$")]
     private static partial Regex NiptShape();
 

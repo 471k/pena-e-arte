@@ -11,12 +11,10 @@ public class RegisterOAuthUserValidatorTests
 {
     private readonly RegisterOAuthUserValidator _sut = new();
 
-    [Theory]
-    [InlineData("client")]
-    [InlineData("owner")]
-    public void Validate_ValidRole_IsValid(string role)
+    [Fact]
+    public void Validate_ClientRole_IsValid()
     {
-        ValidationResult result = _sut.Validate(Command("google", "token", role, Guid.NewGuid()));
+        ValidationResult result = _sut.Validate(Command("google", "token", "client", Guid.NewGuid()));
         result.Errors.Should().NotContain(e => e.PropertyName == "Request.Role");
     }
 
@@ -34,13 +32,25 @@ public class RegisterOAuthUserValidatorTests
     [Fact]
     public void Validate_EmptyStudioId_FailsOnStudioId()
     {
-        _sut.ShouldFailOn(Command("google", "token", "owner", Guid.Empty), "Request.StudioId");
+        _sut.ShouldFailOn(Command("google", "token", "client", Guid.Empty), "Request.StudioId");
     }
 
     [Fact]
     public void Validate_ValidCommand_IsValid()
     {
-        _sut.ShouldBeValid(Command("google", "token", "owner", Guid.NewGuid()));
+        _sut.ShouldBeValid(Command("google", "token", "client", Guid.NewGuid()));
+    }
+
+    // SIGNUP-CLEANUP (21 Dec 2026): owners sign up only at /auth/register/studio-owner (a Google/Apple token included).
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("Owner")]
+    public void Validate_OwnerRole_IsRefused_OwnersSignUpAtRegister(string role)
+    {
+        ValidationResult result = _sut.Validate(Command("google", "token", role, Guid.NewGuid()));
+
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "Request.Role")
+            .Which.ErrorMessage.Should().Be("Role must be 'client'. Studio owners sign up at /register.");
     }
 
     private static RegisterOAuthUserCommand Command(string provider, string idToken, string role, Guid studioId) =>

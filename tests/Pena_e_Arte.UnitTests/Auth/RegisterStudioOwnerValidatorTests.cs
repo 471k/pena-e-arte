@@ -61,7 +61,7 @@ public class RegisterStudioOwnerValidatorTests
         _sut.ShouldFailOn(Command(idToken: "token"), "Request.OAuthProvider");
 
     [Fact]
-    public void StudioRules_GiveTheSameMessagesAsStudiosRegister()
+    public void StudioRules_GiveTheSameMessagesAsTheStudioRequestValidator()
     {
         RegisterStudioRequest wrong = Studio() with
         {
@@ -78,10 +78,10 @@ public class RegisterStudioOwnerValidatorTests
         };
 
         ValidationResult here = _sut.Validate(Command("Password1", studio: wrong));
-        ValidationResult there = new RegisterStudioValidator().Validate(new RegisterStudioCommand(wrong));
+        ValidationResult there = new RegisterStudioRequestValidator().Validate(wrong);
 
         there.Errors.Should().HaveCountGreaterThan(9);
-        here.Errors.Select(e => (Field: e.PropertyName.Replace("Request.Studio.", "Request."), e.ErrorMessage))
+        here.Errors.Select(e => (Field: e.PropertyName.Replace("Request.Studio.", ""), e.ErrorMessage))
             .Should().BeEquivalentTo(there.Errors.Select(e => (Field: e.PropertyName, e.ErrorMessage)));
     }
 

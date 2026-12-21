@@ -13,8 +13,8 @@ using Pena_e_Arte.Domain.Money;
 namespace Pena_e_Arte.Application.Studios;
 
 /// <summary>
-/// The rows a newly registered studio is made of, shared by RegisterStudioHandler (POST /studios/register) and
-/// RegisterStudioOwnerHandler (POST /auth/register/studio-owner). <see cref="BuildAsync"/> makes every check that can
+/// The rows a newly registered studio is made of, for RegisterStudioOwnerHandler (POST /auth/register/studio-owner;
+/// POST /studios/register, which shared it, was removed on 21 Dec 2026). <see cref="BuildAsync"/> makes every check that can
 /// refuse the studio and writes nothing; the caller decides when the rows are added and saved, and what runs after.
 /// </summary>
 internal sealed class NewStudio

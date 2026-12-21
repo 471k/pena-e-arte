@@ -11,12 +11,10 @@ public class RegisterUserValidatorTests
 {
     private readonly RegisterUserValidator _sut = new();
 
-    [Theory]
-    [InlineData("client")]
-    [InlineData("owner")]
-    public void Validate_ValidRole_IsValid(string role)
+    [Fact]
+    public void Validate_ClientRole_IsValid()
     {
-        ValidationResult result = _sut.Validate(Command("user@example.com", "Password1!", role, Guid.NewGuid()));
+        ValidationResult result = _sut.Validate(Command("user@example.com", "Password1!", "client", Guid.NewGuid()));
         result.Errors.Should().NotContain(e => e.PropertyName == "Request.Role");
     }
 
@@ -40,7 +38,7 @@ public class RegisterUserValidatorTests
     [Fact]
     public void Validate_EmptyEmail_FailsOnEmail()
     {
-        _sut.ShouldFailOn(Command("", "Password1!", "owner", Guid.NewGuid()), "Request.Email");
+        _sut.ShouldFailOn(Command("", "Password1!", "client", Guid.NewGuid()), "Request.Email");
     }
 
     [Theory]
@@ -48,25 +46,25 @@ public class RegisterUserValidatorTests
     [InlineData("bad@")]
     public void Validate_InvalidEmailFormat_FailsOnEmail(string email)
     {
-        _sut.ShouldFailOn(Command(email, "Password1!", "owner", Guid.NewGuid()), "Request.Email");
+        _sut.ShouldFailOn(Command(email, "Password1!", "client", Guid.NewGuid()), "Request.Email");
     }
 
     [Fact]
     public void Validate_EmptyPassword_FailsOnPassword()
     {
-        _sut.ShouldFailOn(Command("u@example.com", "", "owner", Guid.NewGuid()), "Request.Password");
+        _sut.ShouldFailOn(Command("u@example.com", "", "client", Guid.NewGuid()), "Request.Password");
     }
 
     [Fact]
     public void Validate_PasswordTooShort_FailsOnPassword()
     {
-        _sut.ShouldFailOn(Command("u@example.com", "Pass1!", "owner", Guid.NewGuid()), "Request.Password");
+        _sut.ShouldFailOn(Command("u@example.com", "Pass1!", "client", Guid.NewGuid()), "Request.Password");
     }
 
     [Fact]
     public void Validate_PasswordExactlyEightChars_DoesNotFailOnPassword()
     {
-        ValidationResult result = _sut.Validate(Command("u@example.com", "Pass1234", "owner", Guid.NewGuid()));
+        ValidationResult result = _sut.Validate(Command("u@example.com", "Pass1234", "client", Guid.NewGuid()));
         result.Errors.Should().NotContain(e => e.PropertyName == "Request.Password");
     }
 
@@ -81,23 +79,24 @@ public class RegisterUserValidatorTests
 
     [Theory]
     [InlineData("CLIENT")]
-    [InlineData("OWNER")]
+    [InlineData("Client")]
     public void Validate_RoleCaseInsensitive_IsValid(string role)
     {
         ValidationResult result = _sut.Validate(Command("u@example.com", "Password1!", role, Guid.NewGuid()));
         result.Errors.Should().NotContain(e => e.PropertyName == "Request.Role");
     }
 
-    [Fact]
-    public void Validate_OwnerWithEmptyStudioId_FailsOnStudioId()
+    // SIGNUP-CLEANUP (21 Dec 2026): owners sign up only at /auth/register/studio-owner, which creates the studio and
+    // its account together. This route took the account half of the old two-call sign-up.
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("OWNER")]
+    public void Validate_OwnerRole_IsRefused_OwnersSignUpAtRegister(string role)
     {
-        _sut.ShouldFailOn(Command("u@example.com", "Password1!", "owner", Guid.Empty), "Request.StudioId");
-    }
+        ValidationResult result = _sut.Validate(Command("u@example.com", "Password1!", role, Guid.NewGuid()));
 
-    [Fact]
-    public void Validate_OwnerWithNullStudioId_FailsOnStudioId()
-    {
-        _sut.ShouldFailOn(Command("u@example.com", "Password1!", "owner", null), "Request.StudioId");
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "Request.Role")
+            .Which.ErrorMessage.Should().Be("Role must be 'client'. Studio owners sign up at /register.");
     }
 
     // Client registration is studio-less: a client's first Client row is created on
@@ -115,7 +114,7 @@ public class RegisterUserValidatorTests
     }
 
     private static RegisterUserCommand ValidCommand() =>
-        Command("user@example.com", "Password1!", "owner", Guid.NewGuid());
+        Command("user@example.com", "Password1!", "client", Guid.NewGuid());
 
     private static RegisterUserCommand Command(string email, string password, string role, Guid? studioId) =>
         new(new RegisterUserRequest(email, password, role, studioId));

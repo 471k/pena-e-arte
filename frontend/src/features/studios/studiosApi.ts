@@ -261,9 +261,6 @@ export const studiosApi = createApi({
     "WebhookEndpoint", "WebhookDeliveries", "StudioPayModel", "BookingSettings",
   ],
   endpoints: (builder) => ({
-    registerStudio: builder.mutation<StudioResponse, RegisterStudioRequest>({
-      query: (body) => ({ url: "studios", method: "POST", body }),
-    }),
     getStudioMap: builder.query<StudioMapItem[], void>({
       query: () => "studios/map",
     }),
@@ -451,7 +448,6 @@ export const {
   useConfirmStudioHoursMutation,
   useGetStudioPayModelQuery,
   useUpdateStudioPayModelMutation,
-  useRegisterStudioMutation,
   useGetStudioMapQuery,
   useGetMyStudioQuery,
   useUpdateMyStudioMutation,

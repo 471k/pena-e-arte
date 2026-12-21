@@ -69,23 +69,22 @@ function invoiceRow() {
 test.beforeAll(async ({ browser, playwright }) => {
   mkdirSync(SHOTS, { recursive: true });
 
-  // The public owner sign-up, as RegisterStudioPage does it: the studio, then its owner's account.
+  // The public owner sign-up, as RegisterStudioPage does it: the studio and its owner's account in one request
+  // (SIGNUP-CLEANUP, 21 Dec 2026: the old two calls, POST /studios then /auth/register as owner, are gone).
   const api = await playwright.request.newContext({ baseURL: STAGING_BASE_URL });
   try {
-    const studio = await api.post("/api/v1/studios", {
+    const signUp = await api.post("/api/v1/auth/register/studio-owner", {
       data: {
-        name: STUDIO_NAME, slug: SLUG, city: "Tirana", latitude: 41.3275, longitude: 19.8187,
-        ownerEmail: OWNER_EMAIL, nipt: NIPT, addressLine1: "Rruga e Testit 1",
-        countryCode: "AL", currency: "ALL", timezone: "Europe/Tirane",
+        studio: {
+          name: STUDIO_NAME, slug: SLUG, city: "Tirana", latitude: 41.3275, longitude: 19.8187,
+          ownerEmail: OWNER_EMAIL, nipt: NIPT, addressLine1: "Rruga e Testit 1",
+          countryCode: "AL", currency: "ALL", timezone: "Europe/Tirane",
+        },
+        password: `${randomUUID()}Aa1`,
       },
     });
-    expect(studio.ok(), `studio sign-up answered ${studio.status()}`).toBeTruthy();
-    studioId = ((await studio.json()) as { id: string }).id;
-
-    const owner = await api.post("/api/v1/auth/register", {
-      data: { email: OWNER_EMAIL, password: `${randomUUID()}Aa1`, role: "owner", studioId },
-    });
-    expect(owner.ok(), `owner sign-up answered ${owner.status()}`).toBeTruthy();
+    expect(signUp.ok(), `owner sign-up answered ${signUp.status()}`).toBeTruthy();
+    studioId = ((await signUp.json()) as { id: string }).id;
   } finally {
     await api.dispose();
   }
