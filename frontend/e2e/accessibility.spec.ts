@@ -980,6 +980,15 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
    *  today; "dark" on them, from the ink rule. */
   const htmlScheme = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
 
+  /** A live switch (device setting, or a pick in the menu) starts the pages' colour transitions (`transition-colors`, about
+   *  40 of them on /login); paint and axe must read the end state, not a frame mid-way (main CI 50812262004 measured a
+   *  link at the light grey on the dark ground). Transitions only: a looping animation (a spinner) never finishes. */
+  async function transitionsDone(page: Page) {
+    await page.evaluate(() => Promise.all(document.getAnimations()
+      .filter((a) => a instanceof CSSTransition)
+      .map((a) => a.finished.catch(() => undefined))));
+  }
+
   async function storeChoice(page: Page, choice: "light" | "dark" | null) {
     await page.evaluate(([k, c]) => (c ? localStorage.setItem(k, c) : localStorage.removeItem(k)), [KEY, choice] as const);
   }
@@ -998,6 +1007,7 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     // Device follows the device, live: no reload.
     await page.emulateMedia({ colorScheme: "dark" });
     await expect.poll(() => paint(page, selector)).not.toEqual(light);
+    await transitionsDone(page);
     const dark = await paint(page, selector);
     expect(dark.behind).not.toBe(light.behind);
     await assertNoViolations(new AxeBuilder({ page }), page);
@@ -1064,6 +1074,7 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     await page.getByRole("menuitemradio", { name: "Dark" }).click();
     await expect(page.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
+    await transitionsDone(page);
     expect(await paint(page, "h1")).toEqual(dark);
     expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBe("dark");
     await page.reload();
