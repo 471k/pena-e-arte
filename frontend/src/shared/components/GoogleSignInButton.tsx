@@ -26,12 +26,23 @@ const SDK_WAIT_MS = 8000;
  * the container empty with no visible sign that anything went wrong. We poll
  * for a rendered iframe and surface a fallback message if none appears in time.
  *
- * Until Google has sized its iframe, our container is `inert` and invisible, so it
- * holds no Tab stop (release gate, 25 Nov). In Google's refusal state the iframe is
- * 0x0 but still tabbable; before this, keyboard users met an invisible stop for up
- * to 2.5 s. `invisible` (not `hidden`) keeps the layout, so the width we pass to
- * renderButton() is real and the page doesn't jump when the button appears. We
- * only change our own container; Google's injected markup is never touched.
+ * Until Google has sized its iframe, our container is `inert` and see-through
+ * (`opacity-0`). `inert` keeps the Tab stop out (release gate, 25 Nov): in Google's
+ * refusal state the iframe is 0x0 but still tabbable, and keyboard users used to meet
+ * an invisible stop for up to 2.5 s. `opacity-0` keeps the layout, so the width we
+ * pass to renderButton() is real and the page doesn't jump when the button appears.
+ *
+ * Never `visibility: hidden` (`invisible`) or `display: none` while waiting: Google's
+ * FedCM button, which a real Chrome uses, doesn't size its frame inside a hidden
+ * container. Measured in a real Chrome 158 on 20 Dec: invisible, never sized in 6 s;
+ * opacity-0 + inert, sized in 0.65 s with the frame unable to take focus. While
+ * it was `invisible` (25 Nov to 21 Dec), such browsers showed the failure line.
+ *
+ * On a dark page (the ink scope sets `color-scheme: dark`), Chrome paints an opaque
+ * light backdrop beside Google's light-scheme frame: white bars at its sides.
+ * `color-scheme: light` on the frame, in the ink scope only, removes them. We only
+ * style our own container and select the frame with CSS; Google's injected markup is
+ * never changed.
  */
 export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSignInButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -62,7 +73,7 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
     // production 25 Nov: in 4 of 5 loads the component mounted 17-25 ms before window.google existed, and the old
     // "SDK missing at mount means failed" check turned Google sign-in off for good. So we wait for the SDK
     // (SDK_WAIT_MS), then give Google RENDER_CHECK_DELAY_MS to size its button. The container stays inert and
-    // invisible throughout, so waiting adds no Tab stop.
+    // see-through (opacity-0, never invisible: see above) throughout, so waiting adds no Tab stop.
     const mountedAt = Date.now();
     let renderedAt: number | null = null;
 
@@ -126,14 +137,16 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
         inert={status !== "ready"}
         className={[
           "flex w-full justify-center",
+          // White bars on dark pages, see the comment above the component.
+          "[[data-theme=public-ink]_&]:[&_iframe]:[color-scheme:light]",
           disabled ? "pointer-events-none opacity-50" : "",
-          status === "loading" ? "invisible" : "",
+          status === "loading" ? "opacity-0" : "",
           status === "failed" ? "hidden" : "",
         ].filter(Boolean).join(" ")}
       />
       {status === "failed" && (
         <p className="text-xs text-destructive-text text-center" role="alert">
-          Google Sign-In is unavailable right now. Please try again later or sign in with email.
+          Google sign-in didn't load. Your browser or an ad blocker may be blocking it. You can sign in with your email instead.
         </p>
       )}
     </div>

@@ -573,6 +573,20 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 - **Preparation segments** read `GET /appointments/{id}/preparation` (the same cache entry the disclosure uses), sorted by `ReadinessKey` order. While it loads or fails the card shows the count line only (from the list's `readiness`), never a guessed state; the itemised view and its retry stay in "Brief and preparation". Not done is `border-paper-link` dashed with the label in `text-paper-link` 600; each item also says ": done" / ": not done yet" to screen readers.
 - RTK Query re-runs a failed query when a new subscriber mounts: a test that wants the disclosure's error must keep the handler failing until it clicks "Try again".
 
+## Google's sign-in button (GOOGLE-BUTTON-INVISIBLE, 2026-12-21)
+
+- **A container that must keep its place, hold no Tab stop and stay unseen while a third-party frame draws inside it
+  uses `opacity-0` with `inert`, never `invisible`.** Google's FedCM button (real Chrome) doesn't draw in a
+  `visibility: hidden` container: from 25 Nov to 21 Dec `GoogleSignInButton`'s loading state was `invisible`, and
+  real Chrome visitors only ever saw the failure line while every automated check passed.
+- **Its test stub must draw only when shown.** `e2e/google-signin-tab-stop.spec.ts` has a `"needs-visible"` mode
+  that sizes the frame only if it is visible and in the layout; a stub that draws regardless hides this bug.
+- **Playwright's Chromium is not a real Chrome for Google sign-in** (no FedCM button mode). A release check of
+  Google's button is done in Phi's own Chrome through the Claude in Chrome extension, read-only.
+- **White bars on the ink page:** Chrome paints an opaque light backdrop beside a light-scheme frame on a
+  `color-scheme: dark` page. The container gives Google's frame `color-scheme: light` in the ink scope only
+  (`[[data-theme=public-ink]_&]:[&_iframe]:[color-scheme:light]`); other pages leave it alone.
+
 ## Component Rules
 
 - One component per file. File name matches component name.
