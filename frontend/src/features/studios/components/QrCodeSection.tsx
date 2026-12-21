@@ -4,6 +4,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { useGetMyStudioQuery, useGetStudioQrCodeQuery, useLazyGetStudioQrCodeQuery } from "../studiosApi";
 import { SITE_URL } from "@/shared/constants/legalEntity";
+import { saveQrCode } from "../qrCodeDownload";
 
 export function QrCodeSection() {
   const { data: studio } = useGetMyStudioQuery();
@@ -23,19 +24,13 @@ export function QrCodeSection() {
 
   function handleDownload() {
     if (!blobUrl) return;
-    const anchor = document.createElement("a");
-    anchor.href  = blobUrl;
-    anchor.download = `${studio!.slug}-qr.png`;
-    anchor.click();
+    saveQrCode(blobUrl, studio!.slug, "png");
   }
 
   async function handleDownloadSvg() {
     const result = await fetchSvg({ id: studio!.id, format: "svg" });
     if (!result.data) return;
-    const anchor = document.createElement("a");
-    anchor.href = result.data;
-    anchor.download = `${studio!.slug}-qr.svg`;
-    anchor.click();
+    saveQrCode(result.data, studio!.slug, "svg");
     URL.revokeObjectURL(result.data);
   }
 

@@ -147,14 +147,14 @@ test("owner at 768px and 200% text: the header folds and the tour's Owner/Artist
 });
 
 for (const width of [390, 320]) {
-  // REDESIGN-INK P3: the header is the studio's date as the h1, a line on the day under it, and "Book appointment".
+  // REDESIGN-INK P3: the header is the studio's date as the h1, a line on the day under it, and "Book an appointment".
   // On a phone the button drops under the title rather than squeezing it.
   test(`owner: the Dashboard header fits ${width}px with nothing colliding`, async ({ page }) => {
     await signInAsDualRoleOwner(page);
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/dashboard");
 
-    const button = page.getByRole("button", { name: "Book appointment", exact: true });
+    const button = page.getByRole("button", { name: "Book an appointment", exact: true });
     await expect(button).toBeVisible();
     const title = page.getByRole("heading", { level: 1 });
     await expect(title).toHaveAttribute("data-testid", "dashboard-date");

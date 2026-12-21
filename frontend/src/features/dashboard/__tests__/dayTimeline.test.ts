@@ -102,8 +102,8 @@ describe("daySummaryLine", () => {
   it("is singular for one, leaves the clause out when nothing waits, and says so for none", () => {
     expect(s(["Confirmed"])).toBe("1 appointment today");
     expect(s(["Pending"])).toBe("1 appointment today, 1 not confirmed yet");
-    expect(s([])).toBe("No appointments today");
-    expect(s(["Cancelled", "NoShow"])).toBe("No appointments today");
+    expect(s([])).toBe("Nothing booked today.");
+    expect(s(["Cancelled", "NoShow"])).toBe("Nothing booked today.");
   });
 });
 

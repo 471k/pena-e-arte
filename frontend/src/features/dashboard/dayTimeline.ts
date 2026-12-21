@@ -126,7 +126,8 @@ export function isCounted(status: AppointmentStatus): boolean {
 export function daySummaryLine(appointments: AppointmentResponse[]): string {
   const booked = appointments.filter((a) => isCounted(a.status)).length;
   const requested = appointments.filter((a) => a.status === AppointmentStatus.Pending).length;
-  if (booked === 0) return "No appointments today";
+  // OWNER-DASHBOARD 2.3: the header's line; the empty "Today by artist" box below says the rest.
+  if (booked === 0) return "Nothing booked today.";
   const line = `${booked} ${booked === 1 ? "appointment" : "appointments"} today`;
   return requested > 0 ? `${line}, ${requested} not confirmed yet` : line;
 }

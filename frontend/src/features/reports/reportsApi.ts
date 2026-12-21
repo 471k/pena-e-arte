@@ -11,6 +11,11 @@ export const reportsApi = createApi({
       query: () => "reports/revenue-summary",
       providesTags: ["RevenueSummary"],
     }),
+    // OWNER-DASHBOARD: the same summary for one period (the owner home's "Revenue today", the studio's day as UTC).
+    getRevenueSummaryForPeriod: builder.query<RevenueSummaryResponse, { from: string; to: string }>({
+      query: ({ from, to }) => ({ url: "reports/revenue-summary", params: { from, to } }),
+      providesTags: ["RevenueSummary"],
+    }),
     getMyEarnings: builder.query<ArtistEarningsResponse, void>({
       query: () => "reports/my-earnings",
       providesTags: ["MyEarnings"],
@@ -23,4 +28,6 @@ export const reportsApi = createApi({
   }),
 });
 
-export const { useGetRevenueSummaryQuery, useGetMyEarningsQuery, useGetMonthlySummariesQuery } = reportsApi;
+export const {
+  useGetRevenueSummaryQuery, useGetRevenueSummaryForPeriodQuery, useGetMyEarningsQuery, useGetMonthlySummariesQuery,
+} = reportsApi;

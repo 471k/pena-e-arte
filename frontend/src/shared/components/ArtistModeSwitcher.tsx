@@ -52,9 +52,10 @@ export function ArtistModeSwitcher({ artistId, layout = "compact", onSwitch }: A
         className={cn(
           "flex items-center gap-1.5 rounded-xs transition-colors",
           fill ? "flex-1 justify-center px-3 py-2" : "px-2.5 py-1",
+          // OWNER-DASHBOARD 2.7: the active side is outlined, not filled, so it doesn't read as the page's main action.
           !isArtistView
-            ? "bg-primary text-primary-foreground"
-            : "text-muted-foreground hover:text-foreground hover:bg-muted",
+            ? "border border-primary bg-accent text-foreground"
+            : "border border-transparent text-muted-foreground hover:text-foreground hover:bg-muted",
         )}
       >
         <LayoutDashboard className="h-3.5 w-3.5" />
@@ -69,8 +70,8 @@ export function ArtistModeSwitcher({ artistId, layout = "compact", onSwitch }: A
           "flex items-center gap-1.5 rounded-xs transition-colors",
           fill ? "flex-1 justify-center px-3 py-2" : "px-2.5 py-1",
           isArtistView
-            ? "bg-primary text-primary-foreground"
-            : "text-muted-foreground hover:text-foreground hover:bg-muted",
+            ? "border border-primary bg-accent text-foreground"
+            : "border border-transparent text-muted-foreground hover:text-foreground hover:bg-muted",
         )}
       >
         <Palette className="h-3.5 w-3.5" />

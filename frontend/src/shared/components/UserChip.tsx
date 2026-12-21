@@ -23,7 +23,7 @@ export function UserChip({ compact = false }: { compact?: boolean }) {
     <div className="flex items-center gap-2.5">
       <InitialsGlyph
         initials={displayName[0].toUpperCase()}
-        className="h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-semibold shrink-0"
+        className="h-7 w-7 rounded-full bg-muted text-foreground flex items-center justify-center text-xs font-semibold shrink-0"
       />
       {/* Name and role drop out below sm: on a phone the avatar alone keeps the header inside the viewport
           (the button's aria-label still names the person and the menu). */}

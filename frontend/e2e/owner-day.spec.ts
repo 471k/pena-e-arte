@@ -132,7 +132,7 @@ test("owner day: the timeline from 800px, the list below, the needle at 14:20, n
     await expect(list.getByTestId("day-list-now")).toContainText("14:20");
     await expect(list.getByRole("link", { name: named("Ana L.", "Blackwork sleeve, session 2", "Confirmed", "In progress") })).toBeVisible();
     expect(await sideways(page), `the page scrolls sideways at ${width}px`).toBeLessThanOrEqual(0);
-    const book = await page.getByRole("button", { name: "Book appointment", exact: true }).boundingBox();
+    const book = await page.getByRole("button", { name: "Book an appointment", exact: true }).boundingBox();
     expect(book!.x + book!.width).toBeLessThanOrEqual(width);
     expect(book!.height).toBeGreaterThanOrEqual(44);
   }

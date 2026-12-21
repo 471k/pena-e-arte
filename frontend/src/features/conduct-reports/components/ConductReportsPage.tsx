@@ -184,7 +184,7 @@ export function ConductReportsPage() {
   const isArtist = role === Role.Artist || (role === Role.Owner && searchParams.has("artistId"));
 
   useDocumentMeta({
-    title: isArtist ? "Reports About Me — TattooOS" : "Conduct Reports — TattooOS",
+    title: isArtist ? "Reports About Me — TattooOS" : "Client conduct — TattooOS",
     canonical: "/conduct-reports",
   });
 
@@ -193,7 +193,7 @@ export function ConductReportsPage() {
       <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-0 z-10">
         <ShieldAlert className="h-5 w-5" />
         <span className="font-semibold tracking-tight">
-          {isArtist ? "Reports About Me" : "Conduct Reports"}
+          {isArtist ? "Reports About Me" : "Client conduct"}
         </span>
       </header>
 

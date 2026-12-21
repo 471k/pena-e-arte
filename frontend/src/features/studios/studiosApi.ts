@@ -190,7 +190,7 @@ export interface UpsertStudioHoursRequest {
 
 /** E05a (O02): where one setup area stands. Hours and PayModel can be "DefaultUnreviewed" (registration seeds them).
  *  "Services" (22 Nov 2026): at least one active service, so a client books a service rather than a length. */
-export type SetupAreaKey = "Artists" | "DepositRules" | "Hours" | "PayModel" | "Services";
+export type SetupAreaKey = "Artists" | "BookingPage" | "DepositRules" | "Hours" | "PayModel" | "Services";
 export type SetupAreaState = "NotConfigured" | "DefaultUnreviewed" | "Reviewed";
 
 export interface SetupAreaResponse {
@@ -424,6 +424,12 @@ export const studiosApi = createApi({
       query: () => ({ url: "studios/me/hours/confirm", method: "POST" }),
       invalidatesTags: ["StudioHours"],
     }),
+    // OWNER-DASHBOARD: the setup checklist's "Share your booking page" step is done (copied, QR downloaded or Done).
+    // Idempotent on the server. Tagged like the hours confirm so the checklist refetches.
+    markBookingPageShared: builder.mutation<void, void>({
+      query: () => ({ url: "studios/me/booking-page-shared", method: "POST" }),
+      invalidatesTags: ["StudioHours"],
+    }),
     // A07a: how the studio's artists are paid by default. Saving is the owner reviewing it.
     getStudioPayModel: builder.query<StudioPayModel, void>({
       query: () => "studios/me/pay-model",
@@ -446,6 +452,7 @@ export const {
   useUpdateMyBookingSettingsMutation,
   useGetSetupReadinessQuery,
   useConfirmStudioHoursMutation,
+  useMarkBookingPageSharedMutation,
   useGetStudioPayModelQuery,
   useUpdateStudioPayModelMutation,
   useGetStudioMapQuery,

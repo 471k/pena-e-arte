@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -16,6 +16,7 @@ import { paymentsApi } from "@/features/payments/paymentsApi";
 import { depositRulesApi } from "@/features/deposit-rules/depositRulesApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { servicesApi } from "@/features/services/servicesApi";
+import { reportsApi } from "@/features/reports/reportsApi";
 import { DashboardPage } from "@/features/dashboard/components/DashboardPage";
 import type { SubscriptionResponse } from "@/features/billing/billing.types";
 import type { AppointmentResponse } from "@/features/appointments/appointment.types";
@@ -169,6 +170,10 @@ const server = setupServer(
   http.get("http://localhost/api/v1/dashboard/exceptions", () =>
     HttpResponse.json(exceptions([])),
   ),
+  // OWNER-DASHBOARD 2.2: "Revenue today" reads the revenue summary for the studio's day.
+  http.get("http://localhost/api/v1/reports/revenue-summary", () => HttpResponse.json({
+    monthlyTrend: [], perArtist: [], currency: "EUR", excludedOtherCurrencyCount: 0, periodTotal: 0, periodPaymentCount: 0,
+  })),
   // E05a (O02): the setup checklist's own read (the same partial setup the row mocks above described).
   http.get("http://localhost/api/v1/studios/me/setup-readiness", () =>
     HttpResponse.json({
@@ -199,6 +204,7 @@ function makeStore() {
       [depositRulesApi.reducerPath]:     depositRulesApi.reducer,
       [studiosApi.reducerPath]:          studiosApi.reducer,
       [servicesApi.reducerPath]:         servicesApi.reducer,
+      [reportsApi.reducerPath]:          reportsApi.reducer,
     },
     middleware: (gd) =>
       gd().concat(
@@ -209,6 +215,7 @@ function makeStore() {
         depositRulesApi.middleware,
         studiosApi.middleware,
         servicesApi.middleware,
+        reportsApi.middleware,
       ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -241,20 +248,20 @@ describe("DashboardPage", () => {
 
   // ── Header ──────────────────────────────────────────────────────────────────
 
-  it("titles the page with the studio's date, and offers Book appointment", async () => {
+  it("titles the page with the studio's date, and offers Book an appointment", async () => {
     renderPage();
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1).toHaveAttribute("data-testid", "dashboard-date");
-    expect(await screen.findByRole("button", { name: "Book appointment" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Book an appointment" })).toBeInTheDocument();
   });
 
   // ── Today by artist ──────────────────────────────────────────────────────────
 
   it("has the Today by artist, Needs you and This week sections, in that order", async () => {
     renderPage();
-    await screen.findByText("No appointments today.");
-    // The setup checklist (kept above the day, unchanged) has its own heading.
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).filter((t) => t !== "Studio setup")).toEqual([
+    await screen.findByText("No appointments today");
+    // The setup checklist (above the day) has its own heading.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).filter((t) => t !== "Finish setting up")).toEqual([
       "Today by artist", "Needs you", "This week",
     ]);
   });
@@ -264,9 +271,9 @@ describe("DashboardPage", () => {
     expect(screen.getAllByTestId("appointment-skeleton")).toHaveLength(3);
   });
 
-  it("shows 'No appointments today.' when the appointment list is empty", async () => {
+  it("shows 'No appointments today' when the appointment list is empty", async () => {
     renderPage();
-    expect(await screen.findByText("No appointments today.")).toBeInTheDocument();
+    expect(await screen.findByText("No appointments today")).toBeInTheDocument();
   });
 
   it("shows an error message when the appointments fetch fails", async () => {
@@ -293,10 +300,12 @@ describe("DashboardPage", () => {
     expect(await screen.findByTestId("day-summary")).toHaveTextContent(/^3 appointments today, 2 not confirmed yet$/);
   });
 
-  it("the line says 'No appointments today' on an empty day, and the day says so with its two buttons", async () => {
+  it("the line says 'Nothing booked today.' on an empty day, and the day's empty state says what to do", async () => {
     renderPage();
-    expect(await screen.findByTestId("day-summary")).toHaveTextContent(/^No appointments today$/);
-    expect(screen.getByTestId("day-empty")).toHaveTextContent("No appointments today.");
+    expect(await screen.findByTestId("day-summary")).toHaveTextContent(/^Nothing booked today\.$/);
+    const empty = screen.getByTestId("day-empty");
+    expect(empty).toHaveTextContent("No appointments today");
+    expect(empty).toHaveTextContent("Book one yourself, or share your booking page so clients can.");
   });
 
   it("a day of only cancelled bookings still shows them on the timeline, but counts none", async () => {
@@ -307,7 +316,7 @@ describe("DashboardPage", () => {
     renderPage();
     const timeline = await screen.findByTestId("day-timeline");
     expect(within(timeline).getByRole("link", { name: "Rei K., Cancelled" })).toBeInTheDocument();
-    expect(screen.getByTestId("day-summary")).toHaveTextContent(/^No appointments today$/);
+    expect(screen.getByTestId("day-summary")).toHaveTextContent(/^Nothing booked today\.$/);
   });
 
   it("draws a lane named after the artist, with a block that names the booking and opens it", async () => {
@@ -356,7 +365,7 @@ describe("DashboardPage", () => {
 
   it("does not show the cash group when there are no CashPending payments", async () => {
     renderPage();
-    await screen.findByText("No appointments today.");
+    await screen.findByText("No appointments today");
     expect(screen.queryByText("Awaiting Cash")).not.toBeInTheDocument();
     expect(screen.queryByText("Cash to confirm")).not.toBeInTheDocument();
   });
@@ -405,7 +414,7 @@ describe("DashboardPage", () => {
       }),
     );
     renderPage();
-    await screen.findByText("No appointments today.");
+    await screen.findByText("No appointments today");
     await screen.findByTestId("exceptions-empty");
     expect(paymentsRequested).toBe(false);
   });
@@ -414,7 +423,7 @@ describe("DashboardPage", () => {
 
   it("Active → no subscription banner is shown", async () => {
     renderPage();
-    await screen.findByText("No appointments today.");
+    await screen.findByText("No appointments today");
     // None of the banner CTAs should appear
     expect(screen.queryByRole("button", { name: /^subscribe$/i     })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /subscribe now/i   })).not.toBeInTheDocument();
@@ -614,20 +623,11 @@ describe("DashboardPage", () => {
 
   // ── Empty state CTAs ────────────────────────────────────────────────────────
 
-  it("empty state shows 'Book Appointment' button", async () => {
+  it("the empty day has no second primary button: booking stays the header's one action (2.3)", async () => {
     renderPage();
     const empty = await screen.findByTestId("day-empty");
-    expect(within(empty).getByRole("button", { name: "Book Appointment" })).toBeInTheDocument();
-  });
-
-  it("'Book Appointment' button navigates to /schedule", async () => {
-    const user = userEvent.setup();
-    renderPage();
-    const empty = await screen.findByTestId("day-empty");
-
-    await user.click(within(empty).getByRole("button", { name: "Book Appointment" }));
-
-    expect(screen.getByTestId("schedule-page")).toBeInTheDocument();
+    expect(within(empty).queryByRole("button", { name: /book/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /book an appointment/i })).toHaveLength(1);
   });
 
   it("empty state shows 'View this week' button", async () => {
@@ -635,7 +635,7 @@ describe("DashboardPage", () => {
     expect(await screen.findByRole("button", { name: /view this week/i })).toBeInTheDocument();
   });
 
-  it("'View this week →' button navigates to /schedule", async () => {
+  it("'View this week' button navigates to /schedule", async () => {
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole("button", { name: /view this week/i });
@@ -655,15 +655,15 @@ describe("DashboardPage", () => {
     );
     renderPage();
     await screen.findByTestId("day-timeline");
-    expect(screen.getByRole("button", { name: "Book appointment" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Book an appointment" })).toBeInTheDocument();
   });
 
   it("header 'Book appointment' navigates to /schedule, where today's '+ Book Appointment' went", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText("No appointments today.");
+    await screen.findByText("No appointments today");
 
-    await user.click(screen.getByRole("button", { name: "Book appointment" }));
+    await user.click(screen.getByRole("button", { name: "Book an appointment" }));
 
     expect(screen.getByTestId("schedule-page")).toBeInTheDocument();
   });
@@ -684,7 +684,11 @@ describe("DashboardPage", () => {
     );
     renderPage();
     const week = await screen.findByTestId("this-week");
-    expect(await within(week).findByTestId("week-total")).toHaveTextContent("3 appointments. One dot each.");
+    expect(await within(week).findByTestId("week-total")).toHaveTextContent(/^3 appointments\.$/);
+    // The legend replaces "One dot each." and describes the chart (aria-describedby).
+    const legend = within(week).getByTestId("week-legend");
+    expect(legend).toHaveTextContent("One appointment");
+    expect(within(week).getByRole("list", { name: "Appointments per day" })).toHaveAttribute("aria-describedby", legend.id);
     const today = within(week).getAllByTestId("week-day")[0];
     expect(today).toHaveAttribute("data-today", "true");
     expect(within(today).getAllByTestId("week-dot")).toHaveLength(2);
@@ -699,41 +703,126 @@ describe("DashboardPage", () => {
     expect(screen.queryAllByTestId("week-day")).toHaveLength(0);
   });
 
-  it("Unpaid deposits stat shows the server's count of unpaid deposits in the next 7 days", async () => {
-    server.use(
-      http.get("http://localhost/api/v1/dashboard/exceptions", () =>
-        HttpResponse.json(exceptions([{
-          kind: "UnpaidDeposit",
-          total: 1,
-          items: [{
-            appointmentId: "appt-deposit-pending", appointmentDate: IN_1_DAY, clientName: "João Silva",
-            artistName: "Ana Costa", appointmentStatus: "Confirmed", readiness: null,
-            deposit: { amount: 50, currency: "EUR", payment: null },
-          }],
-        }])),
-      ),
-    );
+  it("This week at 0 says so, with no legend, and still draws seven days", async () => {
     renderPage();
-    await screen.findByText("Deposits not paid (next 7 days)");
-    expect(within(screen.getByTestId("stat-deposits")).getByText("1")).toBeInTheDocument();
+    const week = await screen.findByTestId("this-week");
+    expect(await within(week).findByTestId("week-total")).toHaveTextContent(/^No appointments this week yet\.$/);
+    expect(within(week).queryByTestId("week-legend")).not.toBeInTheDocument();
+    expect(within(week).getAllByTestId("week-day")).toHaveLength(7);
   });
 
-  // The count leaves out cash promises and anything past 7 days, so a bare "Deposits Due" read as
-  // everything owed. The label must keep naming the unpaid-only sense and the window.
-  it("Unpaid deposits stat's label names the unpaid-only sense and the window, never a bare total", async () => {
+  it("the unpaid-deposits number left This week: it is the Deposits due tile now", async () => {
     renderPage();
-    await screen.findByText("No appointments today.");
-    const card = screen.getByTestId("stat-deposits");
-    // Marketing R4 (19 Dec 2026): "(7 days)" could read as unpaid for 7 days; the number counts the next 7.
-    expect(card).toHaveTextContent(/^Unpaid deposits, next 7 days/);
-    expect(card).not.toHaveTextContent(/Deposits Due/i);
+    await screen.findByText("No appointments today");
+    expect(screen.queryByTestId("stat-deposits")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("this-week")).queryByText(/unpaid deposits/i)).not.toBeInTheDocument();
   });
 
   it("the old stat cards are gone: the week and the day carry those numbers now", async () => {
     renderPage();
-    await screen.findByText("No appointments today.");
+    await screen.findByText("No appointments today");
     expect(screen.queryByTestId("stat-today")).not.toBeInTheDocument();
     expect(screen.queryByTestId("stat-week")).not.toBeInTheDocument();
+  });
+});
+
+// OWNER-DASHBOARD 2.2: four numbers under the header. Each tile loads and fails on its own, and never shows a 0
+// it doesn't know.
+describe("DashboardPage — the numbers row", () => {
+  // A tile's element changes with its state (a link once ready), so wait for the state, then read the current one.
+  async function tileIn(id: string, state: "ready" | "error"): Promise<HTMLElement> {
+    await waitFor(() => expect(screen.getByTestId(id)).toHaveAttribute("data-state", state));
+    return screen.getByTestId(id);
+  }
+
+  it("shows the four tiles in order, each a link to where its number comes from", async () => {
+    renderPage();
+    const row = await screen.findByTestId("numbers-row");
+    // A tile is a link once its number is known (loading and error tiles aren't).
+    await within(row).findByText("No payments yet");
+    await within(row).findByText("New requests show here");
+    await within(row).findByTestId("tile-week-value");
+    const tiles = within(row).getAllByRole("link");
+    expect(tiles.map((a) => a.getAttribute("data-testid"))).toEqual(["tile-revenue", "tile-deposits", "tile-requests", "tile-week"]);
+    expect(screen.getByTestId("tile-revenue")).toHaveAttribute("href", "/reports");
+    expect(screen.getByTestId("tile-requests")).toHaveAttribute("href", "#needs-you");
+    expect(screen.getByTestId("tile-week")).toHaveAttribute("href", "/schedule");
+  });
+
+  it("Revenue today: the period total in the studio's currency and the payment count", async () => {
+    server.use(http.get("http://localhost/api/v1/reports/revenue-summary", ({ request }) => {
+      const url = new URL(request.url);
+      // The studio's day, as a from/to pair: never the all-time summary.
+      if (!url.searchParams.get("from") || !url.searchParams.get("to")) return HttpResponse.json({}, { status: 400 });
+      return HttpResponse.json({
+        monthlyTrend: [], perArtist: [], currency: "EUR", excludedOtherCurrencyCount: 0, periodTotal: 205, periodPaymentCount: 3,
+      });
+    }));
+    renderPage();
+    const tile = await tileIn("tile-revenue", "ready");
+    expect(within(tile).getByText("3 payments")).toBeInTheDocument();
+    expect(within(tile).getByTestId("tile-revenue-value")).toHaveTextContent(/205/);
+  });
+
+  it("Revenue today at 0 says no payments yet", async () => {
+    renderPage();
+    const tile = await tileIn("tile-revenue", "ready");
+    expect(within(tile).getByText("No payments yet")).toBeInTheDocument();
+  });
+
+  it("Revenue today from a server without the period total is an error with Try again, never a 0", async () => {
+    server.use(http.get("http://localhost/api/v1/reports/revenue-summary", () =>
+      HttpResponse.json({ monthlyTrend: [], perArtist: [], currency: "EUR", excludedOtherCurrencyCount: 0 })));
+    renderPage();
+    const tile = await tileIn("tile-revenue", "error");
+    expect(within(tile).getByText("Couldn't load")).toBeInTheDocument();
+    expect(within(tile).getByRole("button", { name: "Try again: revenue today" })).toBeInTheDocument();
+    expect(within(tile).queryByTestId("tile-revenue-value")).not.toBeInTheDocument();
+  });
+
+  it("Deposits due and Requests waiting are Needs you's own numbers", async () => {
+    server.use(http.get("http://localhost/api/v1/dashboard/exceptions", () => HttpResponse.json(exceptions([
+      { kind: "UnpaidDeposit", total: 4, items: [] },
+      { kind: "Unassigned", total: 2, items: [] },
+      { kind: "AwaitingConfirmation", total: 3, items: [] },
+    ]))));
+    renderPage();
+    await tileIn("tile-deposits", "ready");
+    expect(screen.getByTestId("tile-deposits-value")).toHaveTextContent("4");
+    expect(screen.getByTestId("tile-deposits")).toHaveTextContent("Next 7 days");
+    expect(screen.getByTestId("tile-requests-value")).toHaveTextContent("5");
+  });
+
+  it("Requests waiting at 0 says where new requests show", async () => {
+    renderPage();
+    const tile = await tileIn("tile-requests", "ready");
+    expect(within(tile).getByText("New requests show here")).toBeInTheDocument();
+  });
+
+  it("a failed exceptions read makes both of its tiles errors, and the others still load", async () => {
+    server.use(http.get("http://localhost/api/v1/dashboard/exceptions", () => HttpResponse.json({}, { status: 500 })));
+    renderPage();
+    expect(within(await tileIn("tile-deposits", "error")).getByText("Couldn't load")).toBeInTheDocument();
+    expect(within(await tileIn("tile-requests", "error")).getByText("Couldn't load")).toBeInTheDocument();
+    expect(within(await tileIn("tile-revenue", "ready")).getByText("No payments yet")).toBeInTheDocument();
+  });
+
+  it("Booked this week counts the week's booked appointments and names the week", async () => {
+    server.use(http.get("http://localhost/api/v1/appointments", () => HttpResponse.json([
+      APPOINTMENT,
+      { ...APPOINTMENT, id: "appt-2", status: "Completed" },
+      { ...APPOINTMENT, id: "appt-3", status: "Cancelled" },
+    ])));
+    renderPage();
+    const tile = await tileIn("tile-week", "ready");
+    expect(within(tile).getByTestId("tile-week-value")).toHaveTextContent("2");
+    expect(tile).toHaveTextContent(/Mon \d+ – Sun \d+/);
+  });
+
+  it("while loading, the tiles show skeletons, never a 0", () => {
+    renderPage();
+    expect(screen.queryByTestId("tile-week-value")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("tile-deposits-value")).not.toBeInTheDocument();
   });
 });
 
@@ -756,7 +845,7 @@ describe("DashboardPage — the studio's today (S01)", () => {
       }),
     );
     renderPage();
-    expect(await screen.findByText("No appointments today.")).toBeInTheDocument();
+    expect(await screen.findByText("No appointments today")).toBeInTheDocument();
     // PST is UTC-8: the studio's Sun 15 Nov runs 08:00Z to 08:00Z; its week ends Sun 22 Nov 08:00Z.
     expect(ranges).toContainEqual({ from: "2026-11-15T08:00:00.000Z", to: "2026-11-16T08:00:00.000Z" });
     expect(ranges).toContainEqual({ from: "2026-11-15T08:00:00.000Z", to: "2026-11-22T08:00:00.000Z" });
