@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
-  ChevronDown, CircleHelp, CreditCard, Lock, LogOut, Mail, MessageSquareMore, MonitorSmartphone, Settings, UserRound,
+  ChevronDown, CircleHelp, CreditCard, Laptop, Lock, LogOut, Mail, MessageSquareMore, MonitorSmartphone, Moon, Settings, Sun,
+  UserRound,
 } from "lucide-react";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/shared/components/ui/dropdown-menu";
+import { useColorScheme, type ColorSchemeChoice } from "@/shared/theme/colorScheme";
 import { useAppSelector } from "@/app/hooks";
 import { useGetPlansQuery, useGetSubscriptionQuery } from "@/features/billing/billingApi";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
@@ -59,6 +62,41 @@ function OwnerStudioBox({ context }: { context?: ReactNode }) {
         </DropdownMenuItem>
       )}
     </div>
+  );
+}
+
+const THEMES: { value: ColorSchemeChoice; label: string; icon: typeof Sun }[] = [
+  { value: "device", label: "Device", icon: Laptop },
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+];
+
+const isChoice = (v: string): v is ColorSchemeChoice => THEMES.some((t) => t.value === v);
+
+/** OWNER-DASHBOARD 3.4: Device / Light / Dark, every role. Picking applies at once and is remembered in this browser;
+ *  the menu stays open so the change and the moved check are seen. */
+function ThemeChoice() {
+  const { choice, setChoice } = useColorScheme();
+  return (
+    <>
+      <DropdownMenuLabel id="account-menu-theme" className="px-3 pt-2 text-muted-foreground">Theme</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        aria-labelledby="account-menu-theme"
+        value={choice}
+        onValueChange={(v) => { if (isChoice(v)) setChoice(v); }}
+      >
+        {THEMES.map(({ value, label, icon: Icon }) => (
+          <DropdownMenuRadioItem
+            key={value}
+            value={value}
+            className={`${ITEM} pr-9`}
+            onSelect={(e) => e.preventDefault()}
+          >
+            <Icon aria-hidden="true" />{label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </>
   );
 }
 
@@ -140,6 +178,8 @@ export function UserMenu({ onLogout, context, compact = false }: { onLogout: () 
             <MessageSquareMore aria-hidden="true" />Send feedback
           </DropdownMenuItem>
         )}
+        <DropdownMenuSeparator />
+        <ThemeChoice />
         <DropdownMenuSeparator />
 
         <DropdownMenuItem asChild className={ITEM}>
