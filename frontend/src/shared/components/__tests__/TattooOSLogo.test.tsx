@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/react";
+import { describe, it, expect, afterEach } from "vitest";
+import { render, act } from "@testing-library/react";
+import { setColorScheme, resetColorSchemeForTests } from "@/shared/theme/colorScheme";
 import { TattooOSLogo, type TattooOSLogoVariant } from "@/shared/components/TattooOSLogo";
 
 // Brand master 1.0.0: the package's variant table, restated here as the expected values so a
@@ -92,5 +93,42 @@ describe("TattooOSLogo", () => {
     const box = container.querySelector("picture") as HTMLElement;
     expect(parseFloat(box.style.width)).toBeCloseTo(124, 5);
     expect(parseFloat(box.style.height)).toBeCloseTo(33.38, 2);
+  });
+
+  // OWNER-DASHBOARD 3.3: "auto" follows the Theme choice; a <source media> can't see data-color-scheme.
+  describe("surface=auto and the Theme choice", () => {
+    afterEach(() => {
+      act(() => setColorScheme("device"));
+      localStorage.clear();
+      resetColorSchemeForTests();
+    });
+
+    it("Device: keeps the media <source>, so the first paint matches the device", () => {
+      const { container } = render(<TattooOSLogo variant="header" />);
+      expect(container.querySelectorAll("source")).toHaveLength(1);
+      expect(imgOf(container).getAttribute("src")).toMatch(/-on-light\.svg$/);
+    });
+
+    it("Dark chosen: the on-dark file, no media source", () => {
+      act(() => setColorScheme("dark"));
+      const { container } = render(<TattooOSLogo variant="header" />);
+      expect(container.querySelectorAll("source")).toHaveLength(0);
+      expect(imgOf(container).getAttribute("src")).toMatch(/-on-dark\.svg$/);
+    });
+
+    it("Light chosen: the on-light file, no media source, and it switches live", () => {
+      act(() => setColorScheme("light"));
+      const { container } = render(<TattooOSLogo variant="header" />);
+      expect(container.querySelectorAll("source")).toHaveLength(0);
+      expect(imgOf(container).getAttribute("src")).toMatch(/-on-light\.svg$/);
+      act(() => setColorScheme("dark"));
+      expect(imgOf(container).getAttribute("src")).toMatch(/-on-dark\.svg$/);
+    });
+
+    it("a fixed surface ignores the choice", () => {
+      act(() => setColorScheme("dark"));
+      const { container } = render(<TattooOSLogo variant="header" surface="light" />);
+      expect(imgOf(container).getAttribute("src")).toMatch(/-on-light\.svg$/);
+    });
   });
 });
