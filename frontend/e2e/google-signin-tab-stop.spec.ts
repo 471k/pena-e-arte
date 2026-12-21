@@ -39,6 +39,9 @@ const STUB = `
         setTimeout(() => { iframe.style.width = "300px"; iframe.style.height = "44px"; }, 300);
       }
       if (mode === "needs-visible") {
+        // Like Google's frame, a light document with nothing painted behind its button: on a dark page whose frame
+        // isn't color-scheme light, Chrome fills it with an opaque light backdrop (the white bars).
+        iframe.srcdoc = '<!doctype html><html style="color-scheme:light"><body style="margin:0"></body></html>';
         // Like the real FedCM button: it sizes its frame only if, when it is ready to draw, the frame is shown.
         setTimeout(() => {
           const shown = getComputedStyle(iframe).visibility !== "hidden" && container.getClientRects().length > 0;
