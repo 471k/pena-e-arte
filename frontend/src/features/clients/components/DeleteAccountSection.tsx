@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AlertTriangle, Download, Loader2 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { logout } from "@/features/auth/authSlice";
+import { useLeaveThen } from "@/shared/hooks/useLeaveThen";
 import { downloadAuthenticatedFile } from "@/shared/utils/downloadAuthenticatedFile";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Button } from "@/shared/components/ui/button";
@@ -29,7 +29,7 @@ export function DeleteAccountSection() {
   const [exporting, setExporting] = useState(false);
   const [eraseAccount, { isLoading }] = useRequestMyDataErasureMutation();
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
+  const leaveThen = useLeaveThen();
   const { token, tenantId } = useAppSelector((s) => s.auth);
 
   async function handleExport() {
@@ -48,8 +48,8 @@ export function DeleteAccountSection() {
     if ("data" in result) {
       toast.success("Your account data has been scheduled for deletion.");
       setOpen(false);
-      dispatch(logout());
-      navigate("/");
+      // To Discover, signed out once this page is gone (LEAVE-LANDS-ON-DISCOVER, useLeaveThen says why).
+      await leaveThen("/discover", () => { dispatch(logout()); });
     } else {
       toast.error("Couldn't delete your account. Please try again or contact support.");
     }

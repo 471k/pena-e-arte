@@ -323,6 +323,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Leaving a studio doesn't delete your history — your appointment records are kept and you can rejoin any time.",
+      "If you leave your active studio, you land on Discover and stay signed in: another of your studios becomes active, if you have one.",
       "Turning off reminder emails doesn't stop reminder texts. Booking confirmations, changes, cancellations and receipts always come by email.",
       "Each reminder email and each studio news email has a \"Change your email preferences\" link at the bottom. It opens a page for that studio where you can turn off the two reminder emails and the studio's news and offers. You don't need to sign in or have an account. The link works for 90 days; after that, use the link in a newer email from the studio.",
       "Signed in or through the link, you see the same switches with the same settings: a change you made through the link (for example unsubscribing from news) shows here when you sign in, and the other way round. If you changed a switch both ways, the latest change counts.",
@@ -495,7 +496,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Read the warning, type DELETE to confirm, and click \"Delete my account\" in the dialog.",
     ],
     warnings: [
-      "You're signed out immediately and can't log back in. Your data is then permanently deleted after a 30-day grace period, after which it's unrecoverable. It cannot be undone.",
+      "You're signed out immediately, land on Discover, and can't log back in. Your data is then permanently deleted after a 30-day grace period, after which it's unrecoverable. It cannot be undone.",
       "You only ever delete your own account — it can never affect anyone else's data.",
       "If you're a client at more than one studio, this deletes your account and data everywhere you're a client — not just here.",
     ],

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
@@ -13,6 +13,8 @@ import { helpApi } from "../helpApi";
 import { onboardingApi } from "../onboardingApi";
 import { HelpMenu } from "../components/HelpMenu";
 import { openHelpArticle, openHelpSearch } from "../openHelpArticle";
+import * as helpText from "../helpContent";
+import { resetHelpContentForTests } from "../loadHelpContent";
 import { act } from "@testing-library/react";
 import type { Role } from "@/shared/types/roles";
 
@@ -315,5 +317,83 @@ describe("HelpMenu", () => {
 
     expect(await screen.findByText("Need help")).toBeInTheDocument();
     expect(screen.queryByLabelText(/subject/i)).not.toBeInTheDocument();
+  });
+});
+
+// HELP-TEXT-ON-DEMAND (21 Dec 2026): the articles and FAQ load the first time Help opens. Each test here holds that
+// load open, so what shows before the text arrives can be seen.
+describe("HelpMenu: the Help text, loaded on demand", () => {
+  let loads = 0;
+  let release: () => void = () => undefined;
+  let fail: () => void = () => undefined;
+
+  beforeEach(() => {
+    loads = 0;
+    resetHelpContentForTests(() => {
+      loads += 1;
+      return new Promise((resolve, reject) => {
+        release = () => resolve(helpText);
+        fail = () => reject(new TypeError("Failed to fetch dynamically imported module"));
+      });
+    });
+  });
+  afterEach(() => resetHelpContentForTests());
+
+  it("nothing is fetched until Help opens; then Loading help…, then the guides", async () => {
+    renderMenu("client" as Role);
+    expect(loads).toBe(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "Open help menu" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Loading help…");
+    expect(loads).toBe(1);
+    act(() => release());
+    expect(await screen.findByRole("tab", { name: "Guides" })).toBeInTheDocument();
+    expect(screen.queryByText("Loading help…")).toBeNull();
+  });
+
+  it("an article asked for from outside shows Loading help…, then the article", async () => {
+    renderMenu("owner" as Role);
+
+    act(() => openHelpArticle("staff-quick-search"));
+
+    expect(await screen.findByText("Loading help…")).toBeInTheDocument();
+    act(() => release());
+    expect(await screen.findByRole("heading", { name: "Find a client, appointment or page with quick search" })).toBeInTheDocument();
+  });
+
+  it("a failed load says a new version is out and offers a reload", async () => {
+    renderMenu("client" as Role);
+    await userEvent.click(screen.getByRole("button", { name: "Open help menu" }));
+    act(() => fail());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A new version of TattooOS is out.");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Guides" })).toBeNull();
+  });
+
+  it("offline, the failure says so", async () => {
+    const online = Object.getOwnPropertyDescriptor(window.navigator, "onLine");
+    Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => false });
+    try {
+      renderMenu("client" as Role);
+      await userEvent.click(screen.getByRole("button", { name: "Open help menu" }));
+      act(() => fail());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("You're offline.");
+    } finally {
+      if (online) Object.defineProperty(window.navigator, "onLine", online);
+      else delete (window.navigator as { onLine?: boolean }).onLine;
+    }
+  });
+
+  it("a search asked for while the text loads is answered once it arrives", async () => {
+    renderMenu("owner" as Role);
+    act(() => openHelpSearch("quick search"));
+    expect(await screen.findByText("Loading help…")).toBeInTheDocument();
+
+    act(() => release());
+
+    expect(await screen.findByText("Find a client, appointment or page with quick search")).toBeInTheDocument();
   });
 });

@@ -601,6 +601,9 @@ role gets an additional toggle to browse Client/Artist/Owner guides for support 
 Keep this file and the standalone manual in sync when either is updated — they cover the
 same screens from two different delivery mechanisms (in-app panel vs. offline document).
 
+HELP-TEXT-ON-DEMAND (2026-12-21): the text is loaded when Help opens (or the quick search's box first gets focus) through
+`features/help/loadHelpContent.ts`, never imported statically from eager code; see `frontend.md`, "Pages load on demand".
+
 Added `@radix-ui/react-accordion` + `frontend/src/shared/components/ui/accordion.tsx` —
 the FAQ tab needed a shadcn Accordion and none existed yet. Consistent with the codebase's
 existing use of many other `@radix-ui/react-*` headless primitives (Tabs, Dialog, Select,

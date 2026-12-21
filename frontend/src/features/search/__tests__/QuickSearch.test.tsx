@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
-import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from "vitest";
+import { render, screen, cleanup, within, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -12,7 +12,9 @@ import uiReducer from "@/features/ui/uiSlice";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { platformApi } from "@/features/platform/platformApi";
 import { OPEN_HELP_ARTICLE_EVENT, OPEN_HELP_SEARCH_EVENT } from "@/features/help/openHelpArticle";
+import * as helpText from "@/features/help/helpContent";
 import { HELP_ARTICLES } from "@/features/help/helpContent";
+import { resetHelpContentForTests } from "@/features/help/loadHelpContent";
 import { searchHelp } from "@/features/help/helpSearch";
 import { searchApi, type QuickSearchResponse } from "../searchApi";
 import { readSearchHandoff, resetSearchHandoff } from "../quickSearchHandoff";
@@ -598,5 +600,65 @@ describe("QuickSearch: See all", () => {
 
     expect(within(group("Studios")).getAllByRole("option")).toHaveLength(5);
     expect(screen.queryByRole("option", { name: /studios$/ })).toBeNull();
+  });
+});
+
+// HELP-TEXT-ON-DEMAND (21 Dec 2026): the Help articles load when the box first gets focus. Each test here holds that
+// load open, so what shows before the text arrives can be seen.
+describe("QuickSearch: the Help text, loaded on demand", () => {
+  let loads = 0;
+  let release: () => void = () => undefined;
+  let fail: () => void = () => undefined;
+
+  beforeEach(() => {
+    loads = 0;
+    resetHelpContentForTests(() => {
+      loads += 1;
+      return new Promise((resolve, reject) => {
+        release = () => resolve(helpText);
+        fail = () => reject(new TypeError("Failed to fetch dynamically imported module"));
+      });
+    });
+  });
+  afterEach(() => resetHelpContentForTests());
+
+  it("nothing is fetched until the box gets focus, then once", async () => {
+    renderShell();
+    expect(loads).toBe(0);
+
+    await openAndType("qu");
+    await userEvent.type(await box(), "ick");
+
+    expect(loads).toBe(1);
+  });
+
+  it("a search typed before the text arrives says Searching…, never No matches, then finds the article", async () => {
+    renderShell();
+    await openAndType("quick search");
+
+    // The server has answered (nothing), and the Help text is still on its way: that is not "no matches" yet.
+    await waitFor(() => expect(asked).toContain("quick search"));
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(screen.getByText("Searching…")).toBeInTheDocument();
+    expect(screen.queryByText(/No matches/)).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("");
+
+    act(() => release());
+
+    const help = await screen.findByRole("group", { name: "Help articles" });
+    expect(within(help).getAllByRole("option")[0]).toHaveTextContent("Find a client, appointment or page with quick search");
+    expect(screen.queryByText("Searching…")).toBeNull();
+  });
+
+  it("a failed load says to reload, and clients and pages are still searched", async () => {
+    renderShell();
+    await openAndType("an");
+    act(() => fail());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A new version of TattooOS is out. Reload to search help articles.");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Clients" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Help articles" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Help articles couldn't be searched."));
   });
 });

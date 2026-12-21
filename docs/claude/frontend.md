@@ -394,6 +394,17 @@ The first script carries the shell (the store, the four layouts, the guards, the
   module failed.
 - **Testing:** Vite's dev server never fires `vite:preloadError` and has no chunks, so `e2e/pages-on-demand.spec.ts` builds the
   app and serves that. A vitest test that mounts `routes` waits for the page (`findBy…`).
+- **Help text loads on demand too (HELP-TEXT-ON-DEMAND, 2026-12-21).** `helpContent.ts` (about 88 KB gzipped) is read
+  through `features/help/loadHelpContent.ts`: `useHelpContent(wanted)` in a component, `loadHelpContent()` elsewhere. Never
+  import `helpContent.ts` statically from eager code. Help starts the load when it opens, the quick search when its box
+  first gets focus; meanwhile Help shows "Loading help…" (`role="status"`) and the quick search "Searching…", and a failed
+  load gets the same "A new version…" / offline words as `RouteError`. `e2e/pages-on-demand.spec.ts` fails when two of the
+  articles' titles are in the first script. Tests: `resetHelpContentForTests(load)` holds the load open or fails it.
+- **Moving away, then signing out (LEAVE-LANDS-ON-DISCOVER, 2026-12-21).** Don't `dispatch(logout())` and then
+  `navigate(...)` from a guarded page: the move waits for the next page's code, and React shows it in a transition, so the
+  sign-out is drawn first, on the old page, whose `RoleGuard` sends the visitor to `/login?redirect=…`. Use
+  `useLeaveThen()` (`shared/hooks/useLeaveThen.ts`): it moves, waits until the calling page is gone, then signs out.
+  Deleting an account and leaving the active studio use it; leaving keeps the client signed in (`renewSessionNow`).
 
 ## New-version check (REL1, 2026-12-08)
 

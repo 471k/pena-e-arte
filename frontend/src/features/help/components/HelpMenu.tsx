@@ -8,7 +8,7 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/shared/components/ui/tabs";
 import { Alert, AlertDescription } from "@/shared/components/ui/alert";
 import { useAppSelector } from "@/app/hooks";
-import { HELP_ARTICLES, FAQ_ITEMS } from "../helpContent";
+import { useHelpContent } from "../loadHelpContent";
 import { searchHelp } from "../helpSearch";
 import { OPEN_HELP_ARTICLE_EVENT, OPEN_HELP_SEARCH_EVENT } from "../openHelpArticle";
 import { useLogHelpSearchMutation } from "../helpApi";
@@ -17,12 +17,15 @@ import { HelpSearchInput } from "./HelpSearchInput";
 import { HelpArticleView } from "./HelpArticleView";
 import { FaqAccordion } from "./FaqAccordion";
 import { ContactSupportPanel } from "./ContactSupportPanel";
+import { HelpLoadError, HelpLoading } from "./HelpContentStatus";
 import type { HelpArticle, FaqItem, HelpRole, HelpSearchResult } from "../help.types";
 import type { Role } from "@/shared/types/roles";
 import type { TourStep } from "@/shared/components/OnboardingTour";
 import type { OwnerTourFacts } from "../tours/ownerTour";
 
 const SEARCH_LOG_DEBOUNCE_MS = 800;
+const NO_ARTICLES: HelpArticle[] = [];
+const NO_FAQS: FaqItem[] = [];
 
 /** The layout's tour wiring, which HeaderActions passes through unchanged. */
 export interface HelpMenuTourProps {
@@ -65,16 +68,21 @@ export function HelpMenu({
     role as Role | null, onBeforeTourStep, onTourEnd, showPaymentMethodsTourStep, ownerTourFacts, headerFolded,
   );
 
+  // HELP-TEXT-ON-DEMAND: the articles and FAQ load the first time Help opens (this menu stays mounted for the tours).
+  const help = useHelpContent(open);
+  const allArticles = help.status === "ready" ? help.content.articles : NO_ARTICLES;
+  const allFaqs = help.status === "ready" ? help.content.faqs : NO_FAQS;
+
   const scopedArticles = useMemo(() => {
     if (!role) return [];
-    if (role === "admin" && showAllRoles) return HELP_ARTICLES;
-    return HELP_ARTICLES.filter((a) => a.roles.includes(role));
-  }, [role, showAllRoles]);
+    if (role === "admin" && showAllRoles) return allArticles;
+    return allArticles.filter((a) => a.roles.includes(role));
+  }, [role, showAllRoles, allArticles]);
 
   const scopedFaqs = useMemo(() => {
     if (!role) return [];
-    return FAQ_ITEMS.filter((f) => f.roles.includes(role));
-  }, [role]);
+    return allFaqs.filter((f) => f.roles.includes(role));
+  }, [role, allFaqs]);
 
   const results = useMemo(
     () => searchHelp(query, scopedArticles, scopedFaqs),
@@ -100,7 +108,8 @@ export function HelpMenu({
   // Debounce the search-analytics log call so it never fires on every keystroke —
   // the visible search above stays instant, only this side-channel call is delayed.
   useEffect(() => {
-    if (query.trim().length < 2) return;
+    // Nothing is logged while the text loads: the count would be 0 for a search that has results.
+    if (query.trim().length < 2 || help.status !== "ready") return;
     const timer = setTimeout(() => {
       const normalized = query.trim().toLowerCase();
       if (loggedQueriesRef.current.has(normalized)) return;
@@ -110,7 +119,7 @@ export function HelpMenu({
         .catch(() => {});
     }, SEARCH_LOG_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [query, results.length, logHelpSearch]);
+  }, [query, results.length, logHelpSearch, help.status]);
 
   useEffect(() => {
     function handler(e: KeyboardEvent) {
@@ -173,7 +182,11 @@ export function HelpMenu({
 
           <HelpSearchInput value={query} onChange={setQuery} autoFocus />
 
-          {query.length >= 2 ? (
+          {help.status === "error" ? (
+            <HelpLoadError />
+          ) : help.status === "loading" ? (
+            <HelpLoading />
+          ) : query.length >= 2 ? (
             <SearchResultsList
               results={results}
               query={query}
@@ -185,6 +198,7 @@ export function HelpMenu({
           ) : selectedArticle ? (
             <HelpArticleView
               article={selectedArticle}
+              articles={allArticles}
               onBack={() => setSelectedArticleId(null)}
               onGoToPage={handleGoToPage}
               onSelectRelated={setSelectedArticleId}
