@@ -10,8 +10,8 @@ import { weekDays, weekUsesBars, WEEK_DOTS_MAX, type WeekDay } from "../dayTimel
  * Completed (--color-foreground, 15.87:1 on the canvas), a dashed ring for a request (--color-link, 7.36 / 9.82).
  * Cancelled and No show aren't counted. A week with any day over 12 is drawn as bars with the number instead. Today's
  * column is underlined in the primary colour (5.49 / 3.48). Each day is also said in words for a screen reader, and the
- * drawing is hidden from it. Under it, the unpaid-deposits number the old third stat card showed (same source, the
- * server's count from /dashboard/exceptions).
+ * drawing is hidden from it. A legend beside the chart says what a dot (or a bar) means. The unpaid-deposits number
+ * that sat under it is a tile in the numbers row now (OWNER-DASHBOARD 2.2).
  */
 
 interface ThisWeekProps {
@@ -20,9 +20,6 @@ interface ThisWeekProps {
   timeZone:           string | null;
   isLoading:          boolean;
   isError:            boolean;
-  depositsDue:        number;
-  depositWindowDays:  number;
-  depositsLoading:    boolean;
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -66,10 +63,9 @@ function DayColumn({ day, isToday, bars, max }: { day: WeekDay; isToday: boolean
   );
 }
 
-export function ThisWeek({
-  appointments, today, timeZone, isLoading, isError, depositsDue, depositWindowDays, depositsLoading,
-}: ThisWeekProps) {
+export function ThisWeek({ appointments, today, timeZone, isLoading, isError }: ThisWeekProps) {
   const headingId = useId();
+  const legendId = useId();
   const days = appointments && today && timeZone ? weekDays(appointments, today, timeZone) : null;
   const bars = days ? weekUsesBars(days) : false;
   const total = days ? days.reduce((n, d) => n + d.booked + d.requested, 0) : 0;
@@ -79,21 +75,40 @@ export function ThisWeek({
     <section aria-labelledby={headingId} className="min-w-0" data-testid="this-week">
       <h2 id={headingId} className="text-2xl font-semibold tracking-tight">This week</h2>
       {isLoading && (
-        <div className="mt-4 space-y-2" aria-label="Loading this week" data-testid="week-loading">
+        <div className="mt-3 space-y-2" aria-label="Loading this week" data-testid="week-loading">
           <Skeleton className="h-4 w-1/2" />
           <Skeleton className="h-40 w-full" />
         </div>
       )}
       {!isLoading && isError && (
         // Never a row of zeros for a week that couldn't be read.
-        <p className="mt-2 text-sm text-destructive-text" role="alert">This week couldn't be loaded.</p>
+        <p className="mt-3 text-sm text-destructive-text" role="alert">This week couldn't be loaded.</p>
       )}
       {!isLoading && !isError && days && today && (
         <>
-          <p className="mt-1 text-muted-foreground" data-testid="week-total">
-            {bars ? `${plural(total, "appointment", "appointments")}.` : `${plural(total, "appointment", "appointments")}. One dot each.`}
+          <p className="mt-3 text-muted-foreground" data-testid="week-total">
+            {total === 0 ? "No appointments this week yet." : `${plural(total, "appointment", "appointments")}.`}
           </p>
-          <ol className="mt-6 grid min-h-40 grid-cols-7 gap-1" aria-label="Appointments per day">
+          {total > 0 && (
+            <p id={legendId} className="mt-3 flex items-center gap-2 text-sm text-muted-foreground" data-testid="week-legend">
+              {bars ? (
+                <>
+                  <span aria-hidden="true" className="h-3 w-2 rounded-t-sm bg-foreground forced-colors:bg-[CanvasText]" />
+                  Bars show the number
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true" className="size-3.5 rounded-full bg-foreground forced-colors:bg-[CanvasText]" />
+                  One appointment
+                </>
+              )}
+            </p>
+          )}
+          <ol
+            className="mt-6 grid min-h-40 grid-cols-7 gap-1"
+            aria-label="Appointments per day"
+            aria-describedby={total > 0 ? legendId : undefined}
+          >
             {days.map((d) => (
               <DayColumn key={`${d.date.month}-${d.date.day}`} day={d} isToday={sameWallDate(d.date, today)} bars={bars} max={max} />
             ))}
@@ -101,12 +116,6 @@ export function ThisWeek({
           {bars && <p className="mt-2 text-xs text-muted-foreground">{`Busy week: more than ${WEEK_DOTS_MAX} on one day, so it's shown as bars.`}</p>}
         </>
       )}
-      <div className="mt-8 flex items-baseline justify-between gap-4 border-t border-rule pt-4" data-testid="stat-deposits">
-        <span>{`Unpaid deposits, next ${depositWindowDays} days`}</span>
-        {depositsLoading
-          ? <Skeleton className="h-8 w-10" />
-          : <span className="text-3xl font-semibold tabular-nums">{depositsDue}</span>}
-      </div>
     </section>
   );
 }

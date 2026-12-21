@@ -194,7 +194,7 @@ describe("Studio Settings groups (E05c, O04)", () => {
   });
 
   it.each([
-    ["Check hours", "card-Hours"],
+    ["Change hours", "card-Hours"],
     ["Set pay model", "card-PayModel"],
   ])("the setup checklist's %s lands with its card's group open", async (cta, card) => {
     const user = userEvent.setup();

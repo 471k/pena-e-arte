@@ -3,7 +3,7 @@ import type { TourStep } from "@/shared/components/OnboardingTour";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   CalendarDays, LayoutDashboard, Users, UserSquare, Palette, CreditCard,
-  Receipt, Settings, BarChart3, ImagePlus, ShieldAlert, MessageCircle, Wallet,
+  Receipt, Settings, BarChart3, ShieldAlert, MessageCircle,
   ListOrdered, ListChecks, Banknote, Gift, Package as PackageIcon,
   Megaphone, Tag, DollarSign, FileText,
 } from "lucide-react";
@@ -119,12 +119,14 @@ const OWNER_SECTIONS: NavSection[] = [
     id: "studio",
     label: "Studio",
     entries: [
-      { label: "Conduct Reports", href: "/conduct-reports", icon: <ShieldAlert className={ICON} />, tourId: "owner-conduct-reports-nav" },
+      // OWNER-DASHBOARD D4: "Client conduct" (was Conduct Reports) sits in Manage studio; its open count shows on the
+      // closed group (SidebarNav sums a group's badges).
       {
         id: "manage-studio", label: "Manage studio", icon: <Settings className={ICON} />,
         children: [
-          { label: "Studio Settings", href: "/studios/me", icon: <Settings className={ICON} />, tourId: "owner-studio-profile-nav" },
-          { label: "Billing",         href: "/billing",    icon: <Receipt className={ICON} />,  tourId: "owner-billing-nav" },
+          { label: "Studio Settings", href: "/studios/me",      icon: <Settings className={ICON} />,    tourId: "owner-studio-profile-nav" },
+          { label: "Billing",         href: "/billing",         icon: <Receipt className={ICON} />,     tourId: "owner-billing-nav" },
+          { label: "Client conduct",  href: "/conduct-reports", icon: <ShieldAlert className={ICON} />, tourId: "owner-conduct-reports-nav" },
         ],
       },
     ],
@@ -196,24 +198,9 @@ export function OwnerLayout() {
   }, [studio?.isSolo, myArtistLoading, hasArtistProfile]);
   const { data: openConductReports } = useGetMyStudioConductReportsQuery({ status: "Open" });
   const openConductReportCount = openConductReports?.length ?? 0;
-  // The owner's own dual-role artist identity gets its own section so "My Portfolio" / "My Earnings"
-  // stay one click away from owner mode without cluttering the studio-management groups.
-  const ownerSections: NavSection[] = withNavBadges(
-    hasArtistProfile
-      ? [
-          ...OWNER_SECTIONS,
-          {
-            id: "my-artist-profile",
-            label: "My artist profile",
-            entries: [
-              { label: "My Portfolio", href: `/artists/${myArtist!.id}`, icon: <ImagePlus className={ICON} /> },
-              { label: "My Earnings",  href: "/earnings",                icon: <Wallet    className={ICON} /> },
-            ],
-          },
-        ]
-      : OWNER_SECTIONS,
-    { "Conduct Reports": openConductReportCount },
-  );
+  // OWNER-DASHBOARD D4: no "My artist profile" group any more. An owner with an artist profile reaches My Portfolio and
+  // My Earnings through the Owner/Artist switch (Artist mode lists both, buildArtistSections).
+  const ownerSections: NavSection[] = withNavBadges(OWNER_SECTIONS, { "Client conduct": openConductReportCount });
 
   // Only queried once the owner actually has a linked artist profile — every other owner
   // never needs this, and firing it unconditionally would be a wasted request on every load.

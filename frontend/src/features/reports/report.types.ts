@@ -16,6 +16,11 @@ export interface RevenueSummaryResponse {
   perArtist:                  ArtistRevenuePoint[];
   currency:                   string;
   excludedOtherCurrencyCount: number;
+  /** OWNER-DASHBOARD: what the studio kept in the period, every payment (artist or not), studio currency only.
+   *  Optional: a server from before the change doesn't send it. */
+  periodTotal?:               number;
+  /** How many of those payments kept money. */
+  periodPaymentCount?:        number;
 }
 
 export interface EarningsPaymentLine {

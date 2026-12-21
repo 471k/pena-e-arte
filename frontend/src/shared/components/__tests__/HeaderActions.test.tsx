@@ -15,6 +15,19 @@ import { messagingApi } from "@/features/messaging/messagingApi";
 import { HeaderActions } from "../HeaderActions";
 import { HEADER_MORE_TOUR_ID } from "@/features/help/tours/headerFold";
 import { Role } from "@/shared/types/roles";
+import { useAccountMenuActions } from "../accountMenuActions";
+
+// Stands in for the account menu: shows which header actions reach it.
+function MenuProbe() {
+  const { openHelp, onFeedback } = useAccountMenuActions();
+  return (
+    <>
+      <button type="button" aria-label="User menu" />
+      {openHelp && <button type="button" onClick={openHelp}>Probe help</button>}
+      {onFeedback && <button type="button" onClick={onFeedback}>Probe feedback</button>}
+    </>
+  );
+}
 
 // The bell has its own slice and API and isn't what's under test; it only has to be there in both states.
 vi.mock("@/features/notifications/components/NotificationBell", () => ({
@@ -60,7 +73,7 @@ function renderActions(props: { folded: boolean; feedback?: boolean; messages?: 
           onFeedback={props.feedback === false ? undefined : onFeedback}
           showMessages={props.messages !== false}
           help={{ ownerTourFacts: { hasArtistProfile: true, showsPublishBanner: false, hasJoinInvite: false } }}
-          userMenu={<button type="button" aria-label="User menu" />}
+          userMenu={<MenuProbe />}
         />
       </MemoryRouter>
     </Provider>,
@@ -79,13 +92,14 @@ describe("HeaderActions (S05: the header at 200% text)", () => {
   it("with room, every control is inline and there is no More menu", async () => {
     renderActions({ folded: false });
 
-    expect(screen.getByRole("button", { name: "Send feedback" })).toBeInTheDocument();
+    // OWNER-DASHBOARD 2.6: feedback isn't a header icon any more (Help panel and account menu).
+    expect(screen.queryByRole("button", { name: "Send feedback" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open help menu" })).toHaveAttribute("data-tour", "owner-help-button");
     expect(await screen.findByRole("link", { name: "View messages, 3 unread" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^More/ })).not.toBeInTheDocument();
   });
 
-  it("folded, feedback, help and messages are in More, whose trigger carries the unread count", async () => {
+  it("folded, help and messages are in More, whose trigger carries the unread count", async () => {
     renderActions({ folded: true });
 
     const more = await screen.findByRole("button", { name: "More: help, messages and more, 3 unread messages" });
@@ -121,13 +135,49 @@ describe("HeaderActions (S05: the header at 200% text)", () => {
     expect(await screen.findByRole("heading", { name: "Help" })).toBeInTheDocument();
   });
 
-  it("Send feedback in More calls the layout's feedback dialog", async () => {
+  it("More no longer holds Send feedback (2.6)", async () => {
     const user = userEvent.setup();
-    const { onFeedback } = renderActions({ folded: true });
+    renderActions({ folded: true });
 
     await user.click(await screen.findByRole("button", { name: /^More/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Send feedback" }));
+    expect(screen.queryByRole("menuitem", { name: "Send feedback" })).not.toBeInTheDocument();
+  });
+
+  it("Send feedback is the Help panel's last item: it closes Help and opens the layout's dialog", async () => {
+    const user = userEvent.setup();
+    const { onFeedback } = renderActions({ folded: false });
+
+    await user.click(screen.getByRole("button", { name: "Open help menu" }));
+    const sheet = await screen.findByRole("dialog");
+    // After everything Help lists (its tabs and their panels), the panel's last item.
+    // (The Guides tab also lists the "Send feedback" article; the action is the last button of that name.)
+    const feedback = within(sheet).getAllByRole("button", { name: "Send feedback" }).at(-1)!;
+    const tabs = within(sheet).getByRole("tablist");
+    expect(tabs.compareDocumentPosition(feedback) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const panel of within(sheet).getAllByRole("tabpanel")) {
+      expect(panel.compareDocumentPosition(feedback) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    await user.click(feedback);
     expect(onFeedback).toHaveBeenCalledTimes(1);
+  });
+
+  it("the account menu gets Help and feedback from the header", async () => {
+    const user = userEvent.setup();
+    const { onFeedback } = renderActions({ folded: false });
+
+    await user.click(screen.getByRole("button", { name: "Probe feedback" }));
+    expect(onFeedback).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Probe help" }));
+    expect(await screen.findByRole("heading", { name: "Help" })).toBeInTheDocument();
+  });
+
+  it("without feedback (admin, client), the Help panel and the account menu offer none", async () => {
+    const user = userEvent.setup();
+    renderActions({ folded: false, feedback: false, role: Role.Admin });
+
+    expect(screen.queryByRole("button", { name: "Probe feedback" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open help menu" }));
+    expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: "Send feedback" })).not.toBeInTheDocument();
   });
 
   it("with Help as the only foldable control (admin), it stays inline even when folded", () => {

@@ -9,6 +9,7 @@ import { formatStudioTime, type StudioZone } from "@/shared/utils/formatInStudio
 import { useSuspensionAwareError } from "@/shared/hooks/useSuspensionAwareError";
 import { useGetOwnerExceptionsQuery } from "@/features/appointments/appointmentsApi";
 import { useStudioZone } from "@/features/studios/useStudioZone";
+import { EmptyState } from "./EmptyState";
 import { describeDeposit } from "@/features/payments/depositOutcome";
 import { CashDepositConfirmButton } from "@/features/payments/components/CashDepositConfirmButton";
 import {
@@ -272,8 +273,9 @@ export function OwnerExceptions() {
   const groups = data && Array.isArray(data.groups) ? data.groups : null;
 
   return (
-    <section data-testid="owner-exceptions" aria-labelledby="needs-you-heading" className="@container min-w-0">
-        <h2 id="needs-you-heading" className="mb-4 text-2xl font-semibold tracking-tight">Needs you</h2>
+    // id="needs-you": the numbers row's "Requests waiting" tile links here (OWNER-DASHBOARD 2.2).
+    <section id="needs-you" data-testid="owner-exceptions" aria-labelledby="needs-you-heading" className="@container min-w-0 scroll-mt-20">
+        <h2 id="needs-you-heading" className="mb-3 text-2xl font-semibold tracking-tight">Needs you</h2>
 
         {isLoading && (
           <div className="pb-4 space-y-2" aria-label="Loading what needs you" data-testid="exceptions-loading">
@@ -294,14 +296,14 @@ export function OwnerExceptions() {
         )}
 
         {!isLoading && !errorMessage && groups && groups.length === 0 && (
-          <div className="border-t border-rule pb-6 pt-6 flex flex-col items-center gap-2 text-center" data-testid="exceptions-empty">
-            <CheckCircle2 className="h-8 w-8 text-success-text" aria-hidden="true" />
-            <p className="text-sm font-medium">Nothing needs you right now</p>
-            <p className="text-xs text-muted-foreground max-w-sm">
-              Requests with no artist, bookings waiting for confirmation, unpaid deposits, sessions that
-              aren't ready and cash to confirm will show up here.
-            </p>
-          </div>
+          // The home's one empty-state pattern (OWNER-DASHBOARD 2.5), same words as before.
+          <EmptyState
+            icon={CheckCircle2}
+            testId="exceptions-empty"
+            title="Nothing needs you right now"
+            description={"Requests with no artist, bookings waiting for confirmation, unpaid deposits, sessions that "
+              + "aren't ready and cash to confirm will show up here."}
+          />
         )}
 
         {!isLoading && !errorMessage && data && groups && groups.length > 0 && (

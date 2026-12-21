@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { useSuspensionAwareError } from "@/shared/hooks/useSuspensionAwareError";
 import { useMinuteClock } from "@/shared/hooks/useMinuteClock";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, RotateCw, Zap } from "lucide-react";
+import { AlertTriangle, CalendarX2, RotateCw, Zap } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
@@ -14,8 +14,9 @@ import { SetupChecklist } from "./SetupChecklist";
 import { OwnerExceptions } from "./OwnerExceptions";
 import { DayTimeline } from "./DayTimeline";
 import { ThisWeek } from "./ThisWeek";
+import { NumbersRow } from "./NumbersRow";
+import { EmptyState } from "./EmptyState";
 import { OwnerBookingCapCallout } from "@/features/billing/components/BookingCapCallout";
-import { OwnerExceptionKind } from "../dashboard.types";
 import { daySummaryLine } from "../dayTimeline";
 import { useStudioZone } from "@/features/studios/useStudioZone";
 import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
@@ -55,7 +56,7 @@ export function bannerConfig(sub: SubscriptionResponse): BannerConfig | null {
   switch (sub.status) {
     case "Trialing":
       return {
-        bg:   "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300",
+        bg:   "border-info-text/30 bg-info-text/10 text-info-text",
         icon: <Zap className="h-4 w-4 shrink-0" />,
         text: `Trial ends in ${daysUntil(sub.trialExpiresAt ?? sub.currentPeriodEnd)} day${daysUntil(sub.trialExpiresAt ?? sub.currentPeriodEnd) !== 1 ? "s" : ""}.`,
         cta:  "Subscribe",
@@ -63,7 +64,7 @@ export function bannerConfig(sub: SubscriptionResponse): BannerConfig | null {
       };
     case "GracePeriod":
       return {
-        bg:   "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-400",
+        bg:   "border-warning-text/30 bg-warning-text/10 text-warning-text",
         icon: <AlertTriangle className="h-4 w-4 shrink-0" />,
         text: `Trial expired — read-only mode. ${daysUntil(sub.gracePeriodEnd)} day${daysUntil(sub.gracePeriodEnd) !== 1 ? "s" : ""} left.`,
         cta:  "Subscribe now",
@@ -71,7 +72,7 @@ export function bannerConfig(sub: SubscriptionResponse): BannerConfig | null {
       };
     case "PastDue":
       return {
-        bg:   "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400",
+        bg:   "border-destructive-text/30 bg-destructive-text/10 text-destructive-text",
         icon: <AlertTriangle className="h-4 w-4 shrink-0" />,
         text: "Last payment failed. Studio access may be restricted.",
         cta:  "Update billing",
@@ -79,7 +80,7 @@ export function bannerConfig(sub: SubscriptionResponse): BannerConfig | null {
       };
     case "Cancelled":
       return {
-        bg:   "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400",
+        bg:   "border-destructive-text/30 bg-destructive-text/10 text-destructive-text",
         icon: <AlertTriangle className="h-4 w-4 shrink-0" />,
         text: "Subscription cancelled.",
         cta:  "Reactivate",
@@ -155,6 +156,7 @@ export function DashboardPage() {
     data:      weekAppts,
     isLoading: weekLoading,
     isError:   weekError,
+    refetch:   refetchWeek,
   } = useGetAppointmentsQuery({
     from: ranges?.todayStart.toISOString() ?? "",
     to:   ranges?.weekEnd.toISOString() ?? "",
@@ -167,27 +169,27 @@ export function DashboardPage() {
   const errorMessage     = useSuspensionAwareError(apptError, "Failed to load appointments.");
   const { data: artists = [] } = useGetArtistsQuery(undefined);
 
-  // The server's count of unpaid deposits in the next 7 days (E05a), the same number as the "Deposits
-  // not paid" group, rather than a second derivation of deposit state here that could disagree
-  // with it. Cash promises are left out (they're "Cash to confirm"), so this is not everything owed,
-  // and the label names the window and the unpaid-only sense so it can't read as a total.
-  const { data: exceptions, isLoading: loadingExceptions } = useGetOwnerExceptionsQuery();
-  const depositsDue =
-    (exceptions && Array.isArray(exceptions.groups) ? exceptions.groups : [])
-      .find((g) => g.kind === OwnerExceptionKind.UnpaidDeposit)?.total ?? 0;
-  const depositWindowDays = exceptions?.windowDays ?? 7;
+  // The numbers row reads Needs you's own response (E05a), so "Deposits due" and "Requests waiting" are the same
+  // numbers as its groups. Cash promises are left out of deposits (they're "Cash to confirm").
+  const {
+    data:      exceptions,
+    isLoading: loadingExceptions,
+    isError:   exceptionsError,
+    refetch:   refetchExceptions,
+  } = useGetOwnerExceptionsQuery();
 
   const showDay = !loadingAppts && !apptError && todayAppts !== undefined && ranges !== null && zone.status === "ready";
 
   return (
     <div className="min-h-screen bg-background">
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 page-lg:px-10 page-lg:py-8">
+      {/* OWNER-DASHBOARD 2.1: one 40px gap between sections, 12px from a section's heading to its content. */}
+      <main className="mx-auto max-w-7xl space-y-10 px-4 py-6 sm:px-6 page-lg:px-10 page-lg:py-8" data-testid="dashboard-main">
         {/* The date is the page's title; the button drops under it when the two don't fit side by side (a phone, or
             200 % text), so it never runs off a 320px screen. */}
         <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
           <div className="min-w-[min(14rem,100%)] basis-0 grow">
             <h1
-              className="text-[clamp(2.125rem,3.4vw,3rem)] font-semibold leading-[1.1] tracking-tight [overflow-wrap:anywhere]"
+              className="text-[clamp(1.75rem,2.6vw,2.25rem)] font-semibold leading-[1.1] tracking-tight [overflow-wrap:anywhere]"
               data-testid="dashboard-date"
             >
               {formatStudioTime(today, { weekday: "long", day: "numeric", month: "long" }, zone)}
@@ -197,9 +199,25 @@ export function DashboardPage() {
             )}
           </div>
           <Button wrapLabel className="min-h-11 shrink-0 px-6" onClick={() => navigate("/schedule")}>
-            Book appointment
+            Book an appointment
           </Button>
         </header>
+
+        <NumbersRow
+          range={ranges && zone.status === "ready"
+            ? { today: ranges.today, todayStart: ranges.todayStart, tomorrow: ranges.tomorrow, timeZone: zone.timeZone }
+            : null}
+          zoneFailed={zone.status === "error"}
+          exceptions={{
+            data: exceptions, isLoading: loadingExceptions, isError: exceptionsError, refetch: () => void refetchExceptions(),
+          }}
+          week={{
+            appointments: weekAppts,
+            isLoading: loadingWeekAppts,
+            isError: weekError,
+            refetch: zone.status === "error" ? retryZone : () => void refetchWeek(),
+          }}
+        />
 
         {/* Kept, in this order, above the day. `empty:hidden` so no gap is left when none of them has anything to say. */}
         <div className="space-y-4 empty:hidden">
@@ -211,7 +229,7 @@ export function DashboardPage() {
         </div>
 
         <section aria-labelledby="today-by-artist">
-          <h2 id="today-by-artist" className="mb-4 text-2xl font-semibold tracking-tight">Today by artist</h2>
+          <h2 id="today-by-artist" className="mb-3 text-2xl font-semibold tracking-tight">Today by artist</h2>
           {loadingAppts && <TimelineSkeleton />}
           {errorMessage && (
             <div className="flex flex-wrap items-center gap-2 py-4" role="alert">
@@ -226,13 +244,16 @@ export function DashboardPage() {
             </div>
           )}
           {showDay && todayAppts.length === 0 && (
-            <div className="flex flex-col items-start gap-3 py-4" data-testid="day-empty">
-              <p className="text-muted-foreground">No appointments today.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button className="min-h-11" onClick={() => navigate("/schedule")}>Book Appointment</Button>
-                <Button variant="ghost" className="min-h-11" onClick={() => navigate("/schedule")}>View this week →</Button>
-              </div>
-            </div>
+            // One empty-state pattern (2.5); the page's one primary button stays in the header.
+            <EmptyState
+              icon={CalendarX2}
+              testId="day-empty"
+              title="No appointments today"
+              description="Book one yourself, or share your booking page so clients can."
+              actions={
+                <Button variant="outline" className="min-h-10" onClick={() => navigate("/schedule")}>View this week</Button>
+              }
+            />
           )}
           {showDay && todayAppts.length > 0 && (
             <DayTimeline
@@ -246,7 +267,7 @@ export function DashboardPage() {
         </section>
 
         {/* What needs a decision on the left, the week on the right, side by side from 1100px. */}
-        <div className="grid gap-12 page-lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
+        <div className="grid gap-10 page-lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
           <OwnerExceptions />
           <ThisWeek
             appointments={weekError ? undefined : weekAppts}
@@ -254,9 +275,6 @@ export function DashboardPage() {
             timeZone={zone.status === "ready" ? zone.timeZone : null}
             isLoading={loadingWeekAppts}
             isError={zone.status === "error" || weekError}
-            depositsDue={depositsDue}
-            depositWindowDays={depositWindowDays}
-            depositsLoading={loadingExceptions}
           />
         </div>
       </main>

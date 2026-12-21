@@ -159,8 +159,7 @@ describe("DayTimeline: the list below 800px", () => {
 describe("ThisWeek", () => {
   function renderWeek(appointments: AppointmentResponse[]) {
     render(
-      <ThisWeek appointments={appointments} today={DAY} timeZone={TZ} isLoading={false} isError={false}
-        depositsDue={2} depositWindowDays={7} depositsLoading={false} />,
+      <ThisWeek appointments={appointments} today={DAY} timeZone={TZ} isLoading={false} isError={false} />,
     );
     return screen.getByTestId("this-week");
   }
@@ -169,7 +168,8 @@ describe("ThisWeek", () => {
     const week = renderWeek(Array.from({ length: 12 }, (_, i) => appt(String(i), "10:00", "11:00")));
     expect(within(week).getAllByTestId("week-dot")).toHaveLength(12);
     expect(within(week).queryByTestId("week-bar")).not.toBeInTheDocument();
-    expect(within(week).getByTestId("week-total")).toHaveTextContent("12 appointments. One dot each.");
+    expect(within(week).getByTestId("week-total")).toHaveTextContent(/^12 appointments\.$/);
+    expect(within(week).getByTestId("week-legend")).toHaveTextContent("One appointment");
   });
 
   it("switches the whole week to bars with the number when a day has 13", () => {
@@ -193,13 +193,6 @@ describe("ThisWeek", () => {
     expect(tomorrow).toHaveAttribute("data-today", "false");
   });
 
-  it("shows the unpaid deposits number under the week", () => {
-    const week = renderWeek([]);
-    expect(within(week).getByTestId("stat-deposits")).toHaveTextContent(/^Unpaid deposits, next 7 days2$/);
-  });
-});
-
-describe("useMinuteClock", () => {
   it("moves on the minute, once a minute, and stops when unmounted", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-16T13:20:30Z"));
