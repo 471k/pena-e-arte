@@ -70,6 +70,28 @@ public class ExceptionMiddlewareTests
         body.Should().Contain("\"code\":\"BILLING_DETAILS_REQUIRED\"");
     }
 
+    // OAUTH-ERROR-HIDDEN (21 Dec): mapped before its base type, so the body carries the code; status and message as before.
+    [Fact]
+    public async Task InvokeAsync_OAuthAccountNotFoundException_Returns422_WithCodeAndTheSameMessage()
+    {
+        const string message = "No account found with this email. Please register first.";
+        (int code, string body) = await InvokeWithException(new OAuthAccountNotFoundException(message));
+        code.Should().Be(StatusCodes.Status422UnprocessableEntity);
+        using JsonDocument doc = JsonDocument.Parse(body);
+        doc.RootElement.GetProperty("status").GetInt32().Should().Be(422);
+        doc.RootElement.GetProperty("message").GetString().Should().Be(message);
+        doc.RootElement.GetProperty("code").GetString().Should().Be("OAUTH_NO_ACCOUNT");
+    }
+
+    [Fact]
+    public async Task InvokeAsync_PlainBusinessRuleViolation_HasNoCode()
+    {
+        (int code, string body) = await InvokeWithException(new BusinessRuleViolationException("Unsupported OAuth provider: x"));
+        code.Should().Be(StatusCodes.Status422UnprocessableEntity);
+        using JsonDocument doc = JsonDocument.Parse(body);
+        doc.RootElement.TryGetProperty("code", out _).Should().BeFalse();
+    }
+
     [Fact]
     public async Task InvokeAsync_NotFoundException_Returns404()
     {

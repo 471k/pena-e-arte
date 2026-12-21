@@ -1,17 +1,55 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { GoogleSignInButton } from "@/shared/components/GoogleSignInButton";
 import { useAppleSignIn }     from "@/shared/hooks/useAppleSignIn";
+import { apiErrorBody }       from "@/shared/utils/apiError";
+
+/** The API's code for "a valid Google/Apple token, but no TattooOS account can sign in with that email". */
+const OAUTH_NO_ACCOUNT = "OAUTH_NO_ACCOUNT";
+
+interface OAuthFailure {
+  text: string;
+  /** The server said there is no account for this email: offer the sign-up links (when the page passes them). */
+  noAccount: boolean;
+}
+
+/**
+ * What to tell the person when `onToken` rejects (OAUTH-ERROR-HIDDEN, 21 Dec 2026). An API failure arrives as RTK
+ * Query's plain `{ status, data }` object, never an `Error`, so it's read with `apiErrorBody`. Before this, every
+ * server answer showed "Sign-in failed. Please try again.", including "No account found …".
+ */
+function oauthFailure(err: unknown): OAuthFailure {
+  const body = apiErrorBody(err);
+  if (body) {
+    if (body.status === "FETCH_ERROR" || body.status === "TIMEOUT_ERROR")
+      return { text: "Unable to reach the server. Please try again.", noAccount: false };
+    if (body.status === 429)
+      return { text: "Too many sign-in attempts. Please try again in a few minutes.", noAccount: false };
+    if (body.code === OAUTH_NO_ACCOUNT)
+      return { text: body.message ?? "No account found with this email. Please register first.", noAccount: true };
+    const serverText = typeof body.status === "number" && body.status < 500 ? body.message ?? body.detail : undefined;
+    return { text: serverText ?? "Something went wrong on our side. Please try again, or sign in with your email.", noAccount: false };
+  }
+  if (err instanceof Error) return { text: err.message, noAccount: false };
+  return { text: "Sign-in failed. Please try again.", noAccount: false };
+}
 
 interface OAuthButtonsProps {
   onToken: (result: { provider: "google" | "apple"; idToken: string }) => Promise<void>;
   disabled?: boolean;
+  /**
+   * Where "Sign up" and "Start your free trial" lead when the server says there's no account for the email
+   * (`OAUTH_NO_ACCOUNT`). The sign-in page passes its own links, so a studioId survives. Without it, the message
+   * shows alone (the sign-up page, which is already the way forward).
+   */
+  signUpLinks?: { client: string; studio: string };
 }
 
-export function OAuthButtons({ onToken, disabled = false }: OAuthButtonsProps) {
+export function OAuthButtons({ onToken, disabled = false, signUpLinks }: OAuthButtonsProps) {
   const [loadingProvider, setLoadingProvider] = useState<"google" | "apple" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<OAuthFailure | null>(null);
 
   const signInWithApple = useAppleSignIn();
   // Unlike GoogleSignInButton, which detects a render failure itself and shows a
@@ -27,8 +65,7 @@ export function OAuthButtons({ onToken, disabled = false }: OAuthButtonsProps) {
     try {
       await onToken({ provider: "google", idToken });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Sign-in failed. Please try again.";
-      setError(msg);
+      setError(oauthFailure(err));
     } finally {
       setLoadingProvider(null);
     }
@@ -41,11 +78,11 @@ export function OAuthButtons({ onToken, disabled = false }: OAuthButtonsProps) {
       const idToken = await signInWithApple();
       await onToken({ provider: "apple", idToken });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Sign-in failed. Please try again.";
-      // User-cancelled prompts produce an error we don't surface as an error to the user.
-      if (!msg.toLowerCase().includes("dismiss") && !msg.toLowerCase().includes("cancel")) {
-        setError(msg);
-      }
+      // User-cancelled prompts produce an error we don't surface as an error to the user. Only Apple's own `Error`s
+      // are checked; a server answer on Apple's path is shown like Google's.
+      const cancelled = err instanceof Error &&
+        (err.message.toLowerCase().includes("dismiss") || err.message.toLowerCase().includes("cancel"));
+      if (!cancelled) setError(oauthFailure(err));
     } finally {
       setLoadingProvider(null);
     }
@@ -100,9 +137,28 @@ export function OAuthButtons({ onToken, disabled = false }: OAuthButtonsProps) {
       )}
 
       {error && (
-        <p className="text-xs text-destructive-text text-center" role="alert">
-          {error}
-        </p>
+        <div className="space-y-1 text-center">
+          <p className="text-xs text-destructive-text" role="alert">
+            {error.text}
+          </p>
+          {error.noAccount && signUpLinks && (
+            <p className="text-xs text-foreground/65">
+              <Link
+                to={signUpLinks.client}
+                className="inline-flex min-h-6 items-center underline underline-offset-4 text-link hover:text-foreground"
+              >
+                Sign up
+              </Link>
+              <span aria-hidden="true"> · </span>
+              <Link
+                to={signUpLinks.studio}
+                className="inline-flex min-h-6 items-center underline underline-offset-4 text-link hover:text-foreground"
+              >
+                Start your free trial
+              </Link>
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

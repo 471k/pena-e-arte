@@ -86,6 +86,8 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             PaidPlansUnavailableException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAID_PLANS_UNAVAILABLE"),
             // RUN17 (D1): the page shows the business-details form on this code.
             BillingDetailsRequiredException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "BILLING_DETAILS_REQUIRED"),
+            // OAUTH-ERROR-HIDDEN (21 Dec): Google/Apple sign-in with no account for the email; the page offers sign-up.
+            OAuthAccountNotFoundException => (StatusCodes.Status422UnprocessableEntity, ex.Message, OAuthAccountNotFoundException.Code),
             BusinessRuleViolationException => (StatusCodes.Status422UnprocessableEntity, ex.Message, null),
             PaymentProviderNotConnectedException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "PAYMENT_PROVIDER_NOT_CONNECTED"),
             ServiceUnavailableException => (StatusCodes.Status503ServiceUnavailable, ex.Message, null),

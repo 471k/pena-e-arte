@@ -253,7 +253,11 @@ export function LoginPage() {
               </form>
 
               <div className="mt-4">
-                <OAuthButtons onToken={handleOAuthToken} disabled={isLoading} />
+                <OAuthButtons
+                  onToken={handleOAuthToken}
+                  disabled={isLoading}
+                  signUpLinks={{ client: clientRegisterUrl, studio: "/register" }}
+                />
               </div>
 
               <div className="mt-4 text-center text-sm text-foreground/65">
