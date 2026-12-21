@@ -100,7 +100,7 @@ function SubscriptionBanner({ sub }: { sub: SubscriptionResponse }) {
     <div className={cn("flex items-center gap-3 rounded-lg border px-4 py-3 text-sm", cfg.bg)}>
       {cfg.icon}
       <span className="flex-1">{cfg.text}</span>
-      <Button
+      <Button wrapLabel
         size="sm"
         variant="outline"
         className="h-7 shrink-0 border-current bg-transparent text-inherit hover:bg-current/10"
@@ -234,7 +234,7 @@ export function DashboardPage() {
           {errorMessage && (
             <div className="flex flex-wrap items-center gap-2 py-4" role="alert">
               <p className="text-sm text-destructive-text">{errorMessage}</p>
-              <Button
+              <Button wrapLabel
                 type="button" variant="outline" size="sm" className="min-h-11 gap-1.5"
                 onClick={zone.status === "error" ? retryZone : () => void refetchToday()}
               >
@@ -251,7 +251,7 @@ export function DashboardPage() {
               title="No appointments today"
               description="Book one yourself, or share your booking page so clients can."
               actions={
-                <Button variant="outline" className="min-h-10" onClick={() => navigate("/schedule")}>View this week</Button>
+                <Button wrapLabel variant="outline" className="min-h-10" onClick={() => navigate("/schedule")}>View this week</Button>
               }
             />
           )}

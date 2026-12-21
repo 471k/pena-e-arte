@@ -607,6 +607,34 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   `color-scheme: dark` page. The container gives Google's frame `color-scheme: light` in the ink scope only
   (`[[data-theme=public-ink]_&]:[&_iframe]:[color-scheme:light]`); other pages leave it alone.
 
+## The owner's home and the shared header (OWNER-DASHBOARD, 2026-12-21)
+
+- **Numbers come from their pages' sources.** `NumbersRow` reads Reports' revenue summary for the studio's day
+  (`getRevenueSummaryForPeriod`, `from` = the studio's midnight in UTC, `to` = one ms before tomorrow's; the server's
+  period is inclusive), Needs you's own `/dashboard/exceptions` response (deposits = `UnpaidDeposit`, requests =
+  `Unassigned` + `AwaitingConfirmation`) and This week's appointments. Each tile is loading / error with retry / ready on
+  its own; a response without the field it needs (`periodTotal`, `groups`) is an error, never 0. A tile's root element
+  changes with its state (a link once ready): tests wait for `data-state`, then query.
+- **Container queries for anything that must reflow at 200% text.** A media query's `rem` is always 16px; a container
+  query's follows the root's computed size. The tiles use `@container` + `@min-[22rem]` / `@min-[44rem]`.
+- **One empty-state pattern:** `features/dashboard/components/EmptyState.tsx` (icon in a muted circle, title, one line,
+  optional secondary actions; stacks below `sm`). The page's one primary button is the header's.
+- **Setup list:** `SetupChecklist` shows open steps in `ORDER` (Services, BookingPage, Hours, PayModel, Artists,
+  DepositRules) whatever the server's order, folds done ones into one `<details>`, and hides per studio in
+  `localStorage` (`tattooos.setupHidden.<studioId>`, try/catch; a refused write leaves it shown). The booking-page step
+  marks itself with `POST /studios/me/booking-page-shared` after a copy, a QR download (`saveQrCode`, shared with
+  `QrCodeSection`) or "Done". Unknown area keys are skipped.
+- **The header gives the account menu its actions** through `AccountMenuActionsContext` (`openHelp`, `onFeedback`),
+  provided by `HeaderActions` around the `userMenu` it is given, so the layouts pass `UserMenu` unchanged. `UserMenu` is a
+  Radix `DropdownMenu` (role=menu, arrows, Escape returns focus); items are `DropdownMenuItem asChild` + `Link`, so in
+  tests they are `menuitem`s, not links or buttons. Feedback is no longer a header icon: it is the Help panel's last item
+  and an account-menu item.
+- **The cookie bar** takes the After Hours palette inside the signed-in shell through the same selector lists as the
+  toaster (`body:has([data-theme="after-hours"]) [data-cookie-banner]`), and pads `body` by its measured height while it
+  shows (a `ResizeObserver`), so no page's end sits under it.
+- **Banners on tokens:** `bannerConfig` uses `text-info-text` / `text-warning-text` / `text-destructive-text` with `/30`
+  borders and `/10` grounds; `bannerConfig.test.tsx` checks 4.5:1 on the After Hours canvas in both schemes.
+
 ## Component Rules
 
 - One component per file. File name matches component name.

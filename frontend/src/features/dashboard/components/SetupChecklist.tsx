@@ -165,11 +165,11 @@ function BookingPageActions() {
       />
       {copyHint && <p className="text-sm text-muted-foreground" role="status">Press Ctrl C to copy.</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" className={ACTION} onClick={() => void copy()}>Copy link</Button>
-        <Button type="button" variant="outline" className={ACTION} disabled={fetchingQr} onClick={() => void downloadQr()}>
+        <Button wrapLabel type="button" variant="outline" className={ACTION} onClick={() => void copy()}>Copy link</Button>
+        <Button wrapLabel type="button" variant="outline" className={ACTION} disabled={fetchingQr} onClick={() => void downloadQr()}>
           QR code
         </Button>
-        <Button type="button" variant="link" className={ACTION} disabled={marking} onClick={() => void mark()}>Done</Button>
+        <Button wrapLabel type="button" variant="link" className={ACTION} disabled={marking} onClick={() => void mark()}>Done</Button>
       </div>
     </div>
   );
@@ -203,7 +203,7 @@ function Step({ area, index, children }: { area: SetupAreaResponse; index: numbe
       >
         {index}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="font-medium [overflow-wrap:anywhere]">{copy.title}</h3>
           <StateBadge state={area.state} />
@@ -236,7 +236,7 @@ export function SetupChecklist() {
           <p className="text-sm text-muted-foreground basis-0 grow min-w-[min(8rem,100%)]" role="alert">
             We couldn't check your studio setup just now.
           </p>
-          <Button variant="outline" className="min-h-10 shrink-0 gap-1.5" onClick={() => void refetch()}>
+          <Button wrapLabel variant="outline" className="min-h-10 shrink-0 gap-1.5" onClick={() => void refetch()}>
             <RotateCw aria-hidden="true" className="size-3.5" />
             Try again
           </Button>
@@ -291,11 +291,11 @@ export function SetupChecklist() {
     return (
       <div className="mt-3 flex flex-wrap gap-2">
         {area.area === "Hours" && review && (
-          <Button variant="outline" className={ACTION} disabled={confirming} onClick={() => void onConfirmHours()}>
+          <Button wrapLabel variant="outline" className={ACTION} disabled={confirming} onClick={() => void onConfirmHours()}>
             Keep these hours
           </Button>
         )}
-        <Button variant="outline" className={ACTION} onClick={() => navigate(copy.href)} data-tour={copy.tourId}>
+        <Button wrapLabel variant="outline" className={ACTION} onClick={() => navigate(copy.href)} data-tour={copy.tourId}>
           {review && copy.review ? copy.review.cta : copy.cta}
         </Button>
       </div>
@@ -327,7 +327,7 @@ export function SetupChecklist() {
                 {servicesOpen && " Clients can book once your services are in."}
               </p>
             </div>
-            <Button variant="ghost" className="min-h-10 shrink-0" onClick={() => hide(true)}>Hide for now</Button>
+            <Button wrapLabel variant="ghost" className="min-h-10 shrink-0" onClick={() => hide(true)}>Hide for now</Button>
           </div>
           <div
             role="progressbar"

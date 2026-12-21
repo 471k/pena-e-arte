@@ -36,8 +36,8 @@ export const ownerTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="owner-dashboard-nav"]',
     title: "Your dashboard",
-    // REDESIGN-INK P3: the prompt's words, in the page's real order (today by artist is above "Needs you").
-    body: "Starts with today by artist, then what needs you and this week. The needle shows the time now.",
+    // OWNER-DASHBOARD 2.13: in the page's real order (four numbers, then setup, then today by artist, then "Needs you").
+    body: "Starts with four numbers for today and this week, then anything left to set up, today by artist, what needs you and this week. The needle shows the time now.",
   },
   {
     targetSelector: '[data-tour="owner-add-artist-nav"]',
@@ -133,8 +133,9 @@ export const ownerTourSteps: TourStep[] = [
   },
   {
     targetSelector: '[data-tour="owner-conduct-reports-nav"]',
-    title: "Conduct reports",
-    body: "If a client ever reports a serious issue with your studio or an artist, it lands here.",
+    // OWNER-DASHBOARD D4: "Client conduct" in Manage studio (the step opens the group, as it does for Billing).
+    title: "Client conduct",
+    body: "If a client ever reports a serious issue with your studio or an artist, it lands here, under Manage studio.",
   },
   {
     targetSelector: '[data-tour="owner-quick-search-nav"]',

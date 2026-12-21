@@ -39,7 +39,7 @@ function Tile({ label, href, state, testId }: { label: string; href: string; sta
       <div className={TILE} data-testid={testId} data-state="error">
         <span className="text-sm text-muted-foreground">{label}</span>
         <p className="mt-2 text-sm text-destructive-text" role="alert">Couldn't load</p>
-        <Button
+        <Button wrapLabel
           type="button" variant="outline" size="sm" className="mt-auto min-h-10 self-start gap-1.5"
           onClick={state.retry}
         >
@@ -150,8 +150,10 @@ export function NumbersRow({ range, zoneFailed, exceptions, week }: NumbersRowPr
         };
 
   return (
-    <section aria-label="Today's numbers" data-testid="numbers-row">
-      <ul className="grid grid-cols-1 gap-3 min-[22rem]:grid-cols-2 min-[56rem]:grid-cols-4">
+    // A container query, not a viewport one: its rem follows the page's text size, so at 200% text the tiles stay one
+    // or two to a row until each has room for its words (a media query's rem is always 16px).
+    <section aria-label="Today's numbers" data-testid="numbers-row" className="@container">
+      <ul className="grid grid-cols-1 gap-3 @min-[22rem]:grid-cols-2 @min-[44rem]:grid-cols-4">
         <li className="grid"><Tile label="Revenue today" href="/reports" state={revenueState} testId="tile-revenue" /></li>
         <li className="grid"><Tile label="Deposits due" href="/schedule" state={depositsState} testId="tile-deposits" /></li>
         <li className="grid"><Tile label="Requests waiting" href="#needs-you" state={requestsState} testId="tile-requests" /></li>

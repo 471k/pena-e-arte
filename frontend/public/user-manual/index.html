@@ -578,7 +578,7 @@ ol.steps li { margin: 6px 0; }
 </ul>
 <p>A client can belong to more than one studio at a time and switch between them from <a href="#client-my-studios">My Studios</a>. Everyone else belongs to exactly one studio.</p>
 <h3 id="sidebar-navigation">Finding your way around: the sidebar</h3>
-<p>Once you're signed in, every screen is reached from the vertical menu on the left side of the page (on a phone or small tablet, tap the three-line button at the top left to slide it open). It works the same way for every role — Client, Artist, Owner and Admin — only the pages inside it differ. On a phone the top bar shows just your initial next to the account menu (tap it for change password, change email and log out). When the bar is too narrow for everything, for example with a large text size, Help, Messages and Send feedback move into one <span class="step-title">More</span> button (three dots), which shows your unread message count, the TattooOS name is hidden, your account menu shows just your initial, and an owner's Owner/Artist switch moves to the top of the menu (three lines), as on a phone; the bell and your account menu always stay in the bar. So the page never scrolls sideways. The top bar also names the studio you're working in, next to the TattooOS name; on a phone or small tablet, where there's no room for it, the top line of the menu names the studio and your role, and the same line is at the top of your account menu at any screen or text size. If you belong to more than one studio, that's how to check which one you're in. A button you can't use right now says why: hover over it, or move to it with the Tab key, and the reason appears just under it (screen readers read it too).</p>
+<p>Once you're signed in, every screen is reached from the vertical menu on the left side of the page (on a phone or small tablet, tap the three-line button at the top left to slide it open). It works the same way for every role — Client, Artist, Owner and Admin — only the pages inside it differ. Your account menu (your name or initial, top right) starts with your name and email and where you are (an owner also sees the plan, with <span class="step-title">Upgrade</span> on Free or a trial), then your profile (clients and artists), <span class="step-title">Studio settings</span> and <span class="step-title">Billing and plan</span> (owners), <span class="step-title">Help and guides</span>, <span class="step-title">Send feedback</span> (owners and artists), <span class="step-title">Change password</span>, <span class="step-title">Change email</span>, <span class="step-title">Signed-in devices</span>, and <span class="step-title">Log out</span> last; the arrow keys move through it and Escape closes it. On a phone the top bar shows just your initial next to the account menu. When the bar is too narrow for everything, for example with a large text size, Help and Messages move into one <span class="step-title">More</span> button (three dots), which shows your unread message count, the TattooOS name is hidden, your account menu shows just your initial, and an owner's Owner/Artist switch moves to the top of the menu (three lines), as on a phone; the bell and your account menu always stay in the bar. So the page never scrolls sideways. The top bar also names the studio you're working in, next to the TattooOS name; on a phone or small tablet, where there's no room for it, the top line of the menu names the studio and your role, and the same line is at the top of your account menu at any screen or text size. If you belong to more than one studio, that's how to check which one you're in. A button you can't use right now says why: hover over it, or move to it with the Tab key, and the reason appears just under it (screen readers read it too).</p>
 <ul>
 <li><strong>Sections.</strong> Pages are grouped under small headings — for example an Owner sees <em>Operations</em>, <em>Sales</em>, <em>Growth</em> and <em>Studio</em>; an Admin sees <em>Observe</em>, <em>Customers</em> and <em>Support</em>.</li>
 <li><strong>Expandable categories.</strong> Entries with an arrow, like <em>People</em> or <em>Payments</em>, are categories. Click one to expand the pages inside it; click it again to fold it away. The category holding the page you're on opens by itself, and the current page is highlighted.</li>
@@ -2470,7 +2470,7 @@ ol.steps li { margin: 6px 0; }
 <li>If the client attached files, the card says so: "The client attached N file(s). Only your studio owner and TattooOS staff can see them." They open through links that expire after a few minutes.</li>
 </ol>
 <div class="callout callout-tip"><strong>Note:</strong> the reporting client's name, email, and account are never shown here — only the studio owner and TattooOS platform staff can see who filed a report. Attachments are the same: like the reporter's name, they are shown only to the owner and TattooOS staff.</div>
-<div class="crosslinks">See also: <a href="#owner-conduct-reports">Owner: conduct reports</a></div>
+<div class="crosslinks">See also: <a href="#owner-conduct-reports">Owner: client conduct</a></div>
 </section>
 
 <section id="artist-messaging" data-role="artist">
@@ -2554,14 +2554,19 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-owner">Owner</span> Dashboard</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>The owner's home screen at <code>/dashboard</code>. Its title is today's date in your studio, with a line under it such as &ldquo;9 appointments today, 2 not confirmed yet&rdquo; (cancelled bookings and no-shows aren't counted) and the <span class="step-title">Book appointment</span> button. Then <span class="step-title">Today by artist</span>, the day laid out per artist with a needle at the time now, and below it what needs a decision from you, under <span class="step-title">Needs you</span>, beside <span class="step-title">This week</span>. Every number is the full count for your studio, worked out by the server, never just the rows that happen to be on screen. Light and dark follow your device.</p>
+<p>The owner's home screen at <code>/dashboard</code>. Its title is today's date in your studio, with a line under it such as &ldquo;9 appointments today, 2 not confirmed yet&rdquo; (cancelled bookings and no-shows aren't counted, and an empty day says &ldquo;Nothing booked today.&rdquo;) and the <span class="step-title">Book an appointment</span> button. Under it, four numbers: <span class="step-title">Revenue today</span>, <span class="step-title">Deposits due</span>, <span class="step-title">Requests waiting</span> and <span class="step-title">Booked this week</span>. Then <span class="step-title">Today by artist</span>, the day laid out per artist with a needle at the time now, and below it what needs a decision from you, under <span class="step-title">Needs you</span>, beside <span class="step-title">This week</span>. Every number is the full count for your studio, worked out by the server, never just the rows that happen to be on screen. Light and dark follow your device.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 520" role="img" aria-label="Owner dashboard wireframe">
+<svg viewBox="0 0 760 580" role="img" aria-label="Owner dashboard wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
 <text x="16" y="25" font-size="10" font-weight="700">TattooOS · Dashboard · Schedule · Messages · People · Payments · Catalog · Reports</text>
 <text x="40" y="78" font-size="22" font-weight="700">Wednesday 16 December</text>
 <text x="40" y="98" font-size="10" fill-opacity="0.7">9 appointments today, 2 not confirmed yet</text>
-<rect x="600" y="60" width="120" height="28" rx="3" fill="#7c3aed"/><text x="615" y="78" font-size="10" fill="#fff">Book appointment</text>
+<rect x="590" y="60" width="130" height="28" rx="3" fill="#7c3aed"/><text x="603" y="78" font-size="10" fill="#fff">Book an appointment</text>
+<g font-size="8"><rect x="40" y="110" width="160" height="46" rx="5" fill="none" stroke="currentColor" stroke-opacity="0.2"/><text x="50" y="124" fill-opacity="0.7">Revenue today</text><text x="50" y="140" font-size="13" font-weight="700">€205</text><text x="50" y="151" fill-opacity="0.7">3 payments</text>
+<rect x="210" y="110" width="160" height="46" rx="5" fill="none" stroke="currentColor" stroke-opacity="0.2"/><text x="220" y="124" fill-opacity="0.7">Deposits due</text><text x="220" y="140" font-size="13" font-weight="700">2</text><text x="220" y="151" fill-opacity="0.7">Next 7 days</text>
+<rect x="380" y="110" width="160" height="46" rx="5" fill="none" stroke="currentColor" stroke-opacity="0.2"/><text x="390" y="124" fill-opacity="0.7">Requests waiting</text><text x="390" y="140" font-size="13" font-weight="700">1</text>
+<rect x="550" y="110" width="170" height="46" rx="5" fill="none" stroke="currentColor" stroke-opacity="0.2"/><text x="560" y="124" fill-opacity="0.7">Booked this week</text><text x="560" y="140" font-size="13" font-weight="700">31</text><text x="560" y="151" fill-opacity="0.7">Wed 16 – Tue 22</text></g>
+<g transform="translate(0,60)">
 <text x="40" y="128" font-size="13" font-weight="700">Today by artist</text>
 <text x="130" y="152" font-size="8" fill-opacity="0.6">10:00</text><text x="250" y="152" font-size="8" fill-opacity="0.6">12:00</text><text x="370" y="152" font-size="8" fill-opacity="0.6">14:00</text><text x="490" y="152" font-size="8" fill-opacity="0.6">16:00</text><text x="610" y="152" font-size="8" fill-opacity="0.6">18:00</text><text x="700" y="152" font-size="8" fill-opacity="0.6">20:00</text>
 <text x="398" y="140" font-size="9" font-weight="700">14:20</text>
@@ -2581,19 +2586,28 @@ ol.steps li { margin: 6px 0; }
 <text x="40" y="404" font-size="8" font-weight="700">Deposits not paid (next 7 days) (2)</text><text x="200" y="404" font-size="8" fill-opacity="0.7">Thu 17 Dec, 11:00 · Dea P.</text>
 <rect x="420" y="392" width="50" height="20" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.5"/><text x="432" y="406" font-size="8">Open</text>
 <text x="530" y="350" font-size="13" font-weight="700">This week</text>
-<text x="530" y="366" font-size="8" fill-opacity="0.7">31 appointments. One dot each.</text>
+<text x="530" y="366" font-size="8" fill-opacity="0.7">31 appointments.</text>
+<circle cx="533" cy="379" r="3" fill="currentColor"/><text x="540" y="382" font-size="8" fill-opacity="0.7">One appointment</text>
 <g fill="currentColor"><circle cx="540" cy="440" r="4"/><circle cx="540" cy="430" r="4"/><circle cx="540" cy="420" r="4"/><circle cx="565" cy="440" r="4"/><circle cx="565" cy="430" r="4"/><circle cx="590" cy="440" r="4"/></g>
 <circle cx="540" cy="410" r="4" fill="none" stroke="#7c3aed" stroke-dasharray="2,1.5"/><circle cx="590" cy="430" r="4" fill="none" stroke="#7c3aed" stroke-dasharray="2,1.5"/>
 <line x1="530" y1="452" x2="720" y2="452" stroke="currentColor" stroke-opacity="0.3" stroke-width="2"/><line x1="530" y1="452" x2="552" y2="452" stroke="#7c3aed" stroke-width="3"/>
 <text x="533" y="466" font-size="8" font-weight="700">Wed</text><text x="558" y="466" font-size="8" fill-opacity="0.6">Thu</text><text x="583" y="466" font-size="8" fill-opacity="0.6">Fri</text>
-<text x="530" y="496" font-size="9">Unpaid deposits, next 7 days</text><text x="705" y="498" font-size="14" font-weight="700">2</text>
+</g>
 </svg>
 </figure>
-<figcaption>Owner dashboard: the date and the day's line, today by artist with the needle at now and the five status shapes, then &ldquo;Needs you&rdquo; beside &ldquo;This week&rdquo;</figcaption>
+<figcaption>Owner dashboard: the date and the day's line, four numbers, today by artist with the needle at now and the five status shapes, then &ldquo;Needs you&rdquo; beside &ldquo;This week&rdquo;</figcaption>
 <h3>Steps (in page order)</h3>
 <ol class="steps">
 <li>Subscription banner (only shown if trialing, past due or cancelled) with a matching call to action.</li>
-<li>Setup checklist, while anything in it is left to do (see <a href="#owner-setup-checklist">Setup checklist</a>).</li>
+<li>Four numbers, each a link to where it comes from:
+  <ul>
+  <li><span class="step-title">Revenue today</span>: what the studio kept from today's payments in its own currency, after refunds, and how many payments (&ldquo;No payments yet&rdquo; at 0). Opens Reports.</li>
+  <li><span class="step-title">Deposits due</span>: unpaid deposits for the next 7 days, the same number as &ldquo;Deposits not paid&rdquo;. Cash promises and deposits for later sessions aren't in it.</li>
+  <li><span class="step-title">Requests waiting</span>: requests with no artist plus bookings waiting for confirmation (&ldquo;New requests show here&rdquo; at 0). Jumps to &ldquo;Needs you&rdquo;.</li>
+  <li><span class="step-title">Booked this week</span>: the week's appointments, with the dates. Opens the Schedule.</li>
+  </ul>
+  Each loads on its own; one that can't be loaded says &ldquo;Couldn't load&rdquo; with <span class="step-title">Try again</span>, never a 0.</li>
+<li><span class="step-title">Finish setting up</span>, while anything in it is left to do (see <a href="#owner-setup-checklist">Setup checklist</a>).</li>
 <li><span class="step-title">Today by artist</span>: one row for each artist with a booking today, in the order of your artists list, then a <span class="step-title">No artist yet</span> row for requests nobody is assigned to. Each booking is a block from its start to its end that names the client, the service (or the start of the brief) and its status; click it to open the appointment. The hours run from 10:00 to 20:00 and stretch to an earlier start or a later end. The shape says the status, and the block says it in words too:
   <ul>
   <li><span class="step-title">Requested</span>: a dashed violet outline.</li>
@@ -2612,8 +2626,8 @@ ol.steps li { margin: 6px 0; }
   <li><span class="step-title">Cash to confirm</span>: every deposit a client said they'd pay in cash and that hasn't been marked received, whatever the date, oldest session first. For a session that has already happened, each one says how long ago the session was; any still unconfirmed a week or more after the session is highlighted, and the group says how many there are. <span class="step-title">Mark cash received</span> once you have the money.</li>
   </ul>
 </li>
-<li><span class="step-title">This week</span> (beside &ldquo;Needs you&rdquo; on a wide screen, under it on a narrow one): your studio's next seven days, one dot per appointment, a filled dot for confirmed or completed and a dashed ring for a request still waiting, the day's total above it and today underlined. Cancelled bookings and no-shows aren't counted. When any day has more than 12, the week shows bars with the number instead. Under it, <span class="step-title">Unpaid deposits, next 7 days</span> (the same number as &ldquo;Deposits not paid&rdquo;). It isn't everything you're owed: cash promises and deposits for sessions more than 7 days away aren't in it.</li>
-<li>On a day with no bookings, the day says &ldquo;No appointments today.&rdquo; with <span class="step-title">Book Appointment</span> and <span class="step-title">View this week</span>.</li>
+<li><span class="step-title">This week</span> (beside &ldquo;Needs you&rdquo; on a wide screen, under it on a narrow one): your studio's next seven days, one dot per appointment, a filled dot for confirmed or completed and a dashed ring for a request still waiting, the day's total above it and today underlined. Cancelled bookings and no-shows aren't counted. When any day has more than 12, the week shows bars with the number instead; a key above the days says what a dot or a bar means. With nothing booked it says &ldquo;No appointments this week yet.&rdquo; and still shows the seven days.</li>
+<li>On a day with no bookings, the day says &ldquo;No appointments today&rdquo; and &ldquo;Book one yourself, or share your booking page so clients can.&rdquo;, with <span class="step-title">View this week</span>. Booking stays the header's one button.</li>
 </ol>
 <h3>How "Needs you" is arranged</h3>
 <ul>
@@ -2631,32 +2645,44 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-owner">Owner</span> Setup checklist</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
-<p>A card at the top of the Dashboard with five steps: <span class="step-title">Add your first artist</span>, <span class="step-title">Add your services</span>, <span class="step-title">Set a deposit rule</span>, <span class="step-title">Set your hours</span> and <span class="step-title">Set how artists get paid</span>. A step counts as done only once you've done it yourself, so a new studio is never shown as set up just because we filled something in for it. <span class="step-title">Add your services</span> is done once at least one service is active; until then the card says clients booking online choose a session length themselves (a service you've turned off doesn't count). The card hides itself once all five are done.</p>
+<p><span class="step-title">Finish setting up</span>, at the top of the Dashboard, lists what's left in the order clients need it: <span class="step-title">Add your services</span>, <span class="step-title">Share your booking page</span>, <span class="step-title">Set your hours</span>, <span class="step-title">Set how artists get paid</span>, <span class="step-title">Add your first artist</span> and <span class="step-title">Set a deposit rule</span>. It says how many are done (&ldquo;2 of 6 done.&rdquo;, with a bar, and &ldquo;Clients can book once your services are in.&rdquo; while services aren't). A step counts as done only once you've done it yourself, so a new studio is never shown as set up just because we filled something in for it. Each open step is numbered and badged <span class="step-title">To do</span> (nothing set yet) or <span class="step-title">Review</span> (we set something for you to check). Finished steps fold into one line at the bottom, &ldquo;2 done: …&rdquo;, which opens to links back to them. The list hides itself once every step is done.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 480" role="img" aria-label="Setup checklist wireframe">
-<rect x="200" y="130" width="360" height="190" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
-<text x="216" y="156" font-size="11" font-weight="700">Studio setup</text><text x="490" y="156" font-size="9" fill-opacity="0.6">1/5 complete</text>
-<text x="216" y="182" font-size="9">✓ <tspan text-decoration="line-through" fill-opacity="0.5">Add your first artist</tspan></text>
-<text x="216" y="206" font-size="9">○ Set a deposit rule</text>
-<rect x="470" y="194" width="70" height="20" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="482" y="208" font-size="8">Set rule</text>
-<text x="216" y="232" font-size="9">◌ Set your hours</text>
-<text x="230" y="246" font-size="8" fill-opacity="0.6">We've set opening hours for you. Check they're right.</text>
-<rect x="390" y="236" width="70" height="20" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="398" y="250" font-size="8">They're right</text>
-<rect x="466" y="236" width="74" height="20" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="474" y="250" font-size="8">Check hours</text>
-<text x="216" y="280" font-size="9">◌ Set how artists get paid</text>
-<text x="230" y="294" font-size="8" fill-opacity="0.6">Starts on commission with no rate set.</text>
-<rect x="456" y="282" width="84" height="20" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="464" y="296" font-size="8">Set pay model</text>
+<svg viewBox="0 0 760 400" role="img" aria-label="Setup checklist wireframe">
+<rect x="150" y="20" width="460" height="360" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="170" y="50" font-size="14" font-weight="700">Finish setting up</text>
+<rect x="510" y="36" width="80" height="20" rx="4" fill="none"/><text x="520" y="50" font-size="8">Hide for now</text>
+<text x="170" y="68" font-size="8" fill-opacity="0.7">2 of 6 done. Clients can book once your services are in.</text>
+<rect x="170" y="76" width="420" height="5" rx="2.5" fill="currentColor" fill-opacity="0.1"/><rect x="170" y="76" width="140" height="5" rx="2.5" fill="#7c3aed"/>
+<circle cx="180" cy="104" r="9" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="177" y="107" font-size="8">1</text>
+<text x="196" y="107" font-size="9" font-weight="700">Add your services</text><rect x="290" y="97" width="34" height="13" rx="6.5" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="296" y="106" font-size="7">To do</text>
+<rect x="196" y="116" width="74" height="20" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="205" y="130" font-size="8">Add services</text>
+<circle cx="180" cy="160" r="9" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="177" y="163" font-size="8">2</text>
+<text x="196" y="163" font-size="9" font-weight="700">Share your booking page</text><rect x="320" y="153" width="34" height="13" rx="6.5" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="326" y="162" font-size="7">To do</text>
+<text x="196" y="177" font-size="8" fill-opacity="0.6">Put this link in your Instagram bio and messages so clients can book you.</text>
+<rect x="196" y="184" width="300" height="20" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="204" y="198" font-size="8" font-family="monospace">tattooos.co/s/your-studio</text>
+<rect x="196" y="210" width="60" height="20" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="204" y="224" font-size="8">Copy link</text>
+<rect x="262" y="210" width="56" height="20" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="270" y="224" font-size="8">QR code</text>
+<text x="328" y="224" font-size="8" text-decoration="underline">Done</text>
+<circle cx="180" cy="254" r="9" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="177" y="257" font-size="8">3</text>
+<text x="196" y="257" font-size="9" font-weight="700">Set your hours</text><rect x="276" y="247" width="38" height="13" rx="6.5" fill="none" stroke="#b45309"/><text x="282" y="256" font-size="7" fill="#b45309">Review</text>
+<text x="196" y="271" font-size="8" fill-opacity="0.6">We set these for you: Mon–Fri, 09:00–18:00. Weekends closed.</text>
+<rect x="196" y="278" width="86" height="20" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="204" y="292" font-size="8">Keep these hours</text>
+<rect x="288" y="278" width="76" height="20" rx="4" fill="currentColor" fill-opacity="0.08"/><text x="296" y="292" font-size="8">Change hours</text>
+<text x="196" y="326" font-size="8" fill-opacity="0.6">… 4 Set how artists get paid</text>
+<line x1="170" y1="342" x2="590" y2="342" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="170" y="362" font-size="8" fill-opacity="0.7">▸ 2 done: Add your first artist, Set a deposit rule</text>
 </svg>
 </figure>
-<figcaption>Setup checklist — three states: done (✓), not set up (○), set for you but not yet checked (◌)</figcaption>
+<figcaption>Setup checklist — open steps numbered with a To do or Review badge; the booking-page step with its address; finished steps folded into one line</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Click <span class="step-title">Add artist</span> to go straight to the new-artist form.</li>
-<li>Click <span class="step-title">Set rule</span> to create your first deposit rule.</li>
-<li>Your opening hours start as the Mon–Fri, 9:00–18:00 schedule set when you registered. Click <span class="step-title">Check hours</span> to review them in Studio Settings, which opens at <span class="step-title">Hours and closures</span> (saving them there counts as checking), or <span class="step-title">They're right</span> if they already are.</li>
-<li>How artists get paid starts as commission with no rate, so commission artists can't see their share yet. Click <span class="step-title">Set pay model</span> (it opens Studio Settings at <span class="step-title">Payments and artist pay</span>) and save your terms in Studio Settings (see <a href="#owner-artist-pay-model">How artists get paid</a>). There's no <span class="step-title">They're right</span> for this step: commission with no rate can't give anyone a share.</li>
+<li><span class="step-title">Add services</span> goes to Services. The step is done once at least one service is active; until then clients booking online choose a session length themselves (a service you've turned off doesn't count).</li>
+<li><span class="step-title">Share your booking page</span> shows your page's address. <span class="step-title">Copy link</span> copies it (&ldquo;Link copied&rdquo;) and <span class="step-title">QR code</span> downloads its QR code; either ticks the step off. If you've already shared it, click <span class="step-title">Done</span>. If the browser blocks copying, the address is selected for you: press Ctrl C (Cmd C on a Mac).</li>
+<li>Your opening hours start as the Mon–Fri, 9:00–18:00 schedule set when you registered, and the step shows them. <span class="step-title">Keep these hours</span> confirms them; <span class="step-title">Change hours</span> opens Studio Settings at <span class="step-title">Hours and closures</span> (saving them there counts too).</li>
+<li>How artists get paid starts as commission with no rate, so artists can't see their earnings until you set their rate. Click <span class="step-title">Set pay model</span> (it opens Studio Settings at <span class="step-title">Payments and artist pay</span>) and save your terms (see <a href="#owner-artist-pay-model">How artists get paid</a>).</li>
+<li><span class="step-title">Add artist</span> goes straight to the new-artist form, and <span class="step-title">Set a rule</span> creates your first deposit rule.</li>
 </ol>
-<p>If your studio has no opening hours at all, the step shows <span class="step-title">Set hours</span> and stays until you add some: clients can't book without them, so it can't be ticked off any other way.</p>
+<p>Not now? <span class="step-title">Hide for now</span> hides the list on this browser; the dashboard then shows <span class="step-title">Show setup (N left)</span> to bring it back. If your studio has no opening hours at all, the hours step stays until you add some: clients can't book without them.</p>
 <div class="crosslinks">See also: <a href="#owner-create-artist">Add artist</a>, <a href="#owner-create-deposit-rule">Create deposit rule</a></div>
 </section>
 
@@ -2779,7 +2805,7 @@ ol.steps li { margin: 6px 0; }
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> once enabled, you get "My Portfolio" and "My Earnings" shortcuts in your menu, and you're selectable when booking or scheduling appointments, just like any other artist. This counts as one artist seat against your plan's usage.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> once your artist profile exists, an "Owner / Artist" switch appears in the header on a computer or tablet, and at the top of the navigation menu (☰) on a phone, or whenever the top bar is too narrow for it (for example with a large text size). Tap "Artist" any time to jump straight to your own artist profile (Profile, Portfolio, Availability, Bookings, Designs, Social), or "Owner" to jump back to your dashboard. Switching from the phone menu closes it.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> your navigation menu switches with you. In Artist mode it shows only artist-relevant pages — Schedule (your own bookings), Clients, Messages and Waitlist (grouped under "People"), Designs, My Portfolio, My Earnings, and Conduct Reports, plus Intake Forms, Consent Forms and Deposit Rules inside a "Forms &amp; rules" category — with an "Owner Dashboard" link back. Studio-management pages (Billing, Studio Settings, Promo Codes, Booth Rent, Gift Cards, Packages, Campaigns, and the studio-wide Conduct Reports view) are hidden while you're in Artist mode and reappear once you switch back to Owner.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> your navigation menu switches with you. In Artist mode it shows only artist-relevant pages — Schedule (your own bookings), Clients, Messages and Waitlist (grouped under "People"), Designs, My Portfolio, My Earnings, and Conduct Reports, plus Intake Forms, Consent Forms and Deposit Rules inside a "Forms &amp; rules" category — with an "Owner Dashboard" link back. Studio-management pages (Billing, Studio Settings, Promo Codes, Booth Rent, Gift Cards, Packages, Campaigns, and the studio-wide Client conduct view) are hidden while you're in Artist mode and reappear once you switch back to Owner.</div>
 <div class="crosslinks">See also: <a href="#owner-artists">Artist list</a>, <a href="#owner-artist-detail">Artist detail</a></div>
 </section>
 
@@ -4413,14 +4439,14 @@ ol.steps li { margin: 6px 0; }
 </section>
 
 <section id="owner-conduct-reports" data-role="owner">
-<h2><span class="role-badge role-owner">Owner</span> Conduct reports</h2>
+<h2><span class="role-badge role-owner">Owner</span> Client conduct</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗ (can file one; never sees a list)</td></tr><tr><td>Artist</td><td>✗ (uses the redacted "Conduct Reports" page, headed "Reports About Me", instead)</td></tr><tr><td>Owner</td><td>✓ (own studio)</td></tr><tr><td>Admin</td><td>✓ (every studio, via the platform inbox)</td></tr></table>
-<p>At <code>/conduct-reports</code>: every trust &amp; safety report a client has filed about your studio or one of your artists, with an open-count badge in the nav. Standard-severity reports (Poor service quality, Other) can be resolved here directly. High-severity reports (Scam, Sexual misconduct, Unsafe hygiene practices, Harassment, Discrimination) are shown in full — including who filed them — but locked to platform-only resolution.</p>
+<p>At <code>/conduct-reports</code>, under <span class="step-title">Manage studio</span> &rarr; <span class="step-title">Client conduct</span> in the menu: every trust &amp; safety report a client has filed about your studio or one of your artists. While the group is closed, the number of open reports shows on it. Standard-severity reports (Poor service quality, Other) can be resolved here directly. High-severity reports (Scam, Sexual misconduct, Unsafe hygiene practices, Harassment, Discrimination) are shown in full — including who filed them — but locked to platform-only resolution.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 200" role="img" aria-label="Conduct reports wireframe">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
-<text x="16" y="21" font-size="10" font-weight="700">Conduct Reports</text>
+<text x="16" y="21" font-size="10" font-weight="700">Client conduct</text>
 <rect x="16" y="46" width="700" height="60" rx="6" fill="currentColor" fill-opacity="0.05"/>
 <rect x="28" y="58" width="80" height="14" rx="7" fill="#ef4444" fill-opacity="0.3"/><text x="34" y="68" font-size="7">High severity</text>
 <rect x="112" y="58" width="35" height="14" rx="7" fill="#3b82f6" fill-opacity="0.3"/><text x="118" y="68" font-size="7">Open</text>
@@ -4429,10 +4455,10 @@ ol.steps li { margin: 6px 0; }
 <rect x="16" y="118" width="700" height="30" rx="6" fill="currentColor" fill-opacity="0.03"/><text x="28" y="137" font-size="8" fill-opacity="0.6">Escalated to platform review — only TattooOS staff can close this report.</text>
 </svg>
 </figure>
-<figcaption>Conduct reports — a High-severity card shown expanded, with its locked resolution notice</figcaption>
+<figcaption>Client conduct — a High-severity card shown expanded, with its locked resolution notice</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Open <span class="step-title">Conduct Reports</span> from the nav.</li>
+<li>Open <span class="step-title">Manage studio</span> &rarr; <span class="step-title">Client conduct</span> in the menu.</li>
 <li>Click a card to expand it and read the full description and category.</li>
 <li>Images the client attached show under the description. Click one to open the full image in a new tab. They open only for you and TattooOS staff, through links that expire after a few minutes. The artist the report is about doesn't see them: their page only says how many files the client attached.</li>
 <li>For a Standard-severity report, click a status button (<span class="step-title">Open</span> / <span class="step-title">Reviewing</span> / <span class="step-title">Resolved</span> / <span class="step-title">Dismissed</span>) to update it.</li>
@@ -4828,7 +4854,7 @@ ol.steps li { margin: 6px 0; }
 <section id="admin-feedback" data-role="admin">
 <h2><span class="role-badge role-admin">Admin</span> Feedback inbox</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
-<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗ (can submit feedback via the feedback icon)</td></tr><tr><td>Owner</td><td>✗ (can submit feedback)</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗ (can submit feedback from the account menu or Help)</td></tr><tr><td>Owner</td><td>✗ (can submit feedback)</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
 <p>At <code>/platform/feedback</code>: support requests, bug reports, feature requests, and general feedback submitted by artists and owners across every studio, in two views (support work and product feedback), with an unread-count badge in the admin navigation. Reports may include up to 3 attached screenshots or photos the submitter added when reporting the issue.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Feedback inbox wireframe">
@@ -4882,7 +4908,7 @@ ol.steps li { margin: 6px 0; }
 <li>Attachments the reporter added show under the report. Click one to open the full image in a new tab.</li>
 <li>Click a status button (<span class="step-title">Open</span> / <span class="step-title">Reviewing</span> / <span class="step-title">Resolved</span> / <span class="step-title">Dismissed</span>) to update it.</li>
 </ol>
-<div class="crosslinks">See also: <a href="#owner-conduct-reports">Owner: conduct reports</a>, <a href="#admin-feedback">Feedback inbox</a></div>
+<div class="crosslinks">See also: <a href="#owner-conduct-reports">Owner: client conduct</a>, <a href="#admin-feedback">Feedback inbox</a></div>
 <div class="callout callout-tip"><strong>Receipts:</strong> each action on this page leaves a green receipt that stays until you dismiss it: what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives the server's reason, and anything you typed is kept.</div>
 </section>
 
