@@ -225,8 +225,14 @@ public class GetRevenueSummaryHandlerTests
         // Another currency: excluded and counted as today.
         _db.Payments.Add(new Payment
         {
-            StudioId = _studioId, AppointmentId = await SeedAppointment(luna), ClientId = Guid.NewGuid(),
-            Amount = 9000m, Currency = "ALL", Status = PaymentStatus.Paid, Method = ClientPaymentMethod.Card, PaidAt = DateTime.UtcNow,
+            StudioId = _studioId,
+            AppointmentId = await SeedAppointment(luna),
+            ClientId = Guid.NewGuid(),
+            Amount = 9000m,
+            Currency = "ALL",
+            Status = PaymentStatus.Paid,
+            Method = ClientPaymentMethod.Card,
+            PaidAt = DateTime.UtcNow,
         });
         // Outside the period: in the trend only.
         await SeedPayment(await SeedAppointment(luna), 500m, PaymentStatus.Paid, DateTime.UtcNow.AddMonths(-3));
