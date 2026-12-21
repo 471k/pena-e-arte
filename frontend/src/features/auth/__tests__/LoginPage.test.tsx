@@ -624,7 +624,7 @@ describe("LoginPage — OAuth", () => {
     expect(store.getState().auth.refreshToken).toBe("fake-refresh-token");
   });
 
-  it("shows an error when the OAuth login request fails", async () => {
+  it("shows the server's message when the OAuth login request fails", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/oauth/login", () =>
         HttpResponse.json({ message: "No account found. Please register first." }, { status: 400 }),
@@ -636,6 +636,33 @@ describe("LoginPage — OAuth", () => {
 
     await user.click(screen.getByRole("button", { name: /continue with google/i }));
 
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    // OAUTH-ERROR-HIDDEN (21 Dec): an alert alone isn't enough; it used to say "Sign-in failed. Please try again."
+    expect(await screen.findByRole("alert")).toHaveTextContent("No account found. Please register first.");
+  });
+
+  // OAUTH-ERROR-HIDDEN (21 Dec): the API's real answer for a Google account with no TattooOS account.
+  it("no account (OAUTH_NO_ACCOUNT): the message, then Sign up (keeping studioId) and Start your free trial", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/oauth/login", () =>
+        HttpResponse.json(
+          { status: 422, message: "No account found with this email. Please register first.", code: "OAUTH_NO_ACCOUNT" },
+          { status: 422 },
+        ),
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderPage("/login?studioId=studio-1");
+
+    await user.click(screen.getByRole("button", { name: /continue with google/i }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("No account found with this email. Please register first.");
+    const signUps = screen.getAllByRole("link", { name: "Sign up" });
+    expect(signUps).toHaveLength(2); // the alert's, then the footer's
+    expect(signUps[0]).toHaveAttribute("href", "/client-register?studioId=studio-1");
+    const trials = screen.getAllByRole("link", { name: "Start your free trial" });
+    expect(trials).toHaveLength(2);
+    expect(trials[0]).toHaveAttribute("href", "/register");
   });
 });

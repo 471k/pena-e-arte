@@ -54,6 +54,44 @@ public class OAuthLoginCommandTests
     }
 
     [Fact]
+    public async Task Handle_NoAccountFound_ThrowsOAuthAccountNotFoundException_WithTheSameMessage()
+    {
+        _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>())
+            .Returns(new OAuthUserInfo("nobody@example.com", "sub-1", null));
+        _identity.LoginWithVerifiedEmailAsync("nobody@example.com")
+            .Returns((false, (string?)null, (string?)null, "No account found with this email. Please register first."));
+
+        Func<Task> act = () => CreateSut().Handle(
+            new OAuthLoginCommand(new OAuthLoginRequest("google", "google-token")), default);
+
+        (await act.Should().ThrowExactlyAsync<OAuthAccountNotFoundException>())
+            .Which.Message.Should().Be("No account found with this email. Please register first.");
+    }
+
+    [Fact]
+    public async Task Handle_AppleNoAccountFound_ThrowsOAuthAccountNotFoundException()
+    {
+        _validator.ValidateAppleTokenAsync("apple-token", Arg.Any<CancellationToken>())
+            .Returns(new OAuthUserInfo("nobody@example.com", "sub-1", null));
+        _identity.LoginWithVerifiedEmailAsync("nobody@example.com")
+            .Returns((false, (string?)null, (string?)null, "No account found with this email. Please register first."));
+
+        Func<Task> act = () => CreateSut().Handle(
+            new OAuthLoginCommand(new OAuthLoginRequest("apple", "apple-token")), default);
+
+        await act.Should().ThrowExactlyAsync<OAuthAccountNotFoundException>();
+    }
+
+    [Fact]
+    public async Task Handle_UnknownProvider_IsNotTheNoAccountCase()
+    {
+        Func<Task> act = () => CreateSut().Handle(
+            new OAuthLoginCommand(new OAuthLoginRequest("facebook", "token")), default);
+
+        await act.Should().ThrowExactlyAsync<BusinessRuleViolationException>();
+    }
+
+    [Fact]
     public async Task Handle_NoAccountFound_ThrowsBusinessRuleViolationException()
     {
         _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>())

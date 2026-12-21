@@ -583,6 +583,10 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   that sizes the frame only if it is visible and in the layout; a stub that draws regardless hides this bug.
 - **Playwright's Chromium is not a real Chrome for Google sign-in** (no FedCM button mode). A release check of
   Google's button is done in Phi's own Chrome through the Claude in Chrome extension, read-only.
+- **A rejected RTK Query call isn't an `Error`** (OAUTH-ERROR-HIDDEN, 2026-12-21): read it with `apiErrorBody`
+  (`shared/utils/apiError.ts`); never `err instanceof Error ? … : generic` for an API call. `OAuthButtons` maps a
+  refused sign-in to words (server message; 429, 5xx and network words of its own) and, on the API's
+  `OAUTH_NO_ACCOUNT` code, shows the `signUpLinks` the page passes (`/login` passes its own, keeping `studioId`).
 - **White bars on the ink page:** Chrome paints an opaque light backdrop beside a light-scheme frame on a
   `color-scheme: dark` page. The container gives Google's frame `color-scheme: light` in the ink scope only
   (`[[data-theme=public-ink]_&]:[&_iframe]:[color-scheme:light]`); other pages leave it alone.

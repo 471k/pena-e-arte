@@ -25,8 +25,10 @@ public class OAuthLoginHandler(
         (bool success, string? accessToken, string? refreshToken, string? error) =
             await identity.LoginWithVerifiedEmailAsync(info.Email);
 
+        // OAUTH_NO_ACCOUNT (21 Dec): its own type, so the API adds a code the page can branch on. Same status and
+        // message as before; a locked-out account gets the same answer by design.
         if (!success)
-            throw new BusinessRuleViolationException(
+            throw new OAuthAccountNotFoundException(
                 error ?? "No account found. Please register first.");
 
         return new AuthResponse(accessToken!, refreshToken!);
