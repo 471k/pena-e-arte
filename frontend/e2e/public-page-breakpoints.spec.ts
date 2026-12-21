@@ -205,6 +205,59 @@ for (const p of QUICK_BOOK_PAGES) {
       }));
       expect(footerBottom, "the footer ends under the bar").toBeLessThanOrEqual(barTop + 0.5);
     });
+
+    // COOKIE-BAR-UNDER-BOOK-BAR (21 Dec): every other test here accepts the cookie notice first (mocks), which hid this.
+    // On a phone the bar (z-[90]) covered the notice's last line, its Privacy Policy link and Got it; a tap meant for
+    // Got it opened booking. Now the bar sits on top of the notice while it shows, and drops back once it's accepted.
+    test(`${p.name} page at 390px, ${textSize} text: the bar sits on top of the cookie notice, and Got it is reachable`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.addInitScript((size) => {
+        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = size; });
+      }, textSize);
+      await mocks(page);
+      await page.addInitScript(() => localStorage.removeItem("cookie-consent")); // runs after mocks' accept: notice shows
+      await page.goto(p.path);
+      const notice = page.getByRole("region", { name: "Cookie consent" });
+      const bar = page.getByLabel("Quick book bar");
+      await expect(notice).toBeVisible();
+      await expect(bar).toBeVisible();
+
+      const layout = await page.evaluate(() => {
+        // Per line box: at 200% text the link wraps ("Privacy / Policy"), and the middle of its overall box then falls
+        // between the two pieces, on the paragraph.
+        const topAt = (el: Element) => [...el.getClientRects()].every((r) => {
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!hit && (hit === el || el.contains(hit));
+        });
+        const region = document.querySelector('[aria-label="Cookie consent"]')!;
+        const gotIt = [...region.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Got it")!;
+        const privacy = region.querySelector('a[href="/privacy"]')!;
+        return {
+          gotItOnTop: topAt(gotIt), privacyOnTop: topAt(privacy),
+          noticeTop: region.getBoundingClientRect().top, noticeBottom: region.getBoundingClientRect().bottom,
+          barBottom: document.querySelector('[aria-label="Quick book bar"]')!.getBoundingClientRect().bottom,
+          viewport: window.innerHeight,
+        };
+      });
+      expect(layout.gotItOnTop, "nothing covers Got it").toBe(true);
+      expect(layout.privacyOnTop, "nothing covers the Privacy Policy link").toBe(true);
+      expect(layout.barBottom, "the bar ends where the notice starts").toBeCloseTo(layout.noticeTop, 0);
+      expect(layout.noticeBottom, "the notice keeps the bottom of the screen").toBeCloseTo(layout.viewport, 0);
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(200);
+      const end = await page.evaluate(() => ({
+        footerBottom: document.querySelector("footer")!.getBoundingClientRect().bottom,
+        barTop: document.querySelector('[aria-label="Quick book bar"]')!.getBoundingClientRect().top,
+      }));
+      expect(end.footerBottom, "scrolled to the end, the footer clears both bars").toBeLessThanOrEqual(end.barTop + 0.5);
+
+      // A real pointer click: Playwright refuses it if another element would receive it.
+      await notice.getByRole("button", { name: "Got it" }).click();
+      await expect(notice).toBeHidden();
+      await expect.poll(() => bar.evaluate((el) => Math.round(window.innerHeight - el.getBoundingClientRect().bottom)),
+        { message: "with the notice gone, the bar is back at the bottom" }).toBe(0);
+    });
   }
 }
 

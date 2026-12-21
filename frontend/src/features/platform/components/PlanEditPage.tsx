@@ -542,8 +542,9 @@ export function PlanEditPage() {
         </form>
       </main>
 
-      {/* Sticky mobile footer — desktop uses the header actions instead */}
-      <div className="page-md:hidden fixed bottom-0 inset-x-0 z-10 flex gap-2 border-t bg-background px-4 py-3">
+      {/* Sticky mobile footer — desktop uses the header actions instead. It sits on top of the cookie notice while that
+          shows (--cookie-bar-h, CookieConsentBanner), which otherwise covered Cancel and Save on a phone. */}
+      <div className="page-md:hidden fixed bottom-[var(--cookie-bar-h,0px)] inset-x-0 z-10 flex gap-2 border-t bg-background px-4 py-3">
         <Button type="button" variant="ghost" className="flex-1" onClick={() => navigate("/platform/plans")}>
           Cancel
         </Button>
