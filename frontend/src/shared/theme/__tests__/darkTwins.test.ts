@@ -58,4 +58,13 @@ describe("dark sets: the media rule and its Dark-chosen twin (3.2)", () => {
   it("Tailwind's dark: variant follows the same choice", () => {
     expect(indexCss).toMatch(/@custom-variant dark \{[\s\S]*?@media \(prefers-color-scheme: dark\)[\s\S]*?:root:not\(\[data-color-scheme="light"\]\) \*[\s\S]*?:root\[data-color-scheme="dark"\] \*/);
   });
+
+  it("the choice sets no color-scheme: Device is exactly today's behaviour, and only the ink pages set one (dark)", () => {
+    // A dark color-scheme on a page with Google's light sign-in frame paints white bars beside it (fixed for the ink
+    // pages in GoogleSignInButton on 20 Dec); so the choice changes the palette only, never color-scheme.
+    const withScheme = blocks.filter((b) => b.decls.has("color-scheme")).map((b) => b.path.join(" > "));
+    expect(withScheme.filter((p) => p.includes("data-color-scheme"))).toEqual([]);
+    expect(withScheme.some((p) => p.includes('html:has([data-theme="public-ink"])'))).toBe(true);
+  });
 });
+

@@ -641,9 +641,10 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 
 - **The choice** lives in `shared/theme/colorScheme.ts`: `read()` / `write()` / `apply()` and `useColorScheme()`
   (`{ choice, effective, setChoice }`). Stored per browser in `localStorage["tattooos.colorScheme"]` ("light" | "dark";
-  absent = Device); any storage failure reads as Device. `apply` sets `data-color-scheme` on `<html>` (removed for Device)
-  and `style.colorScheme` (`light`, `dark`, or `light dark`). `main.tsx` applies it before the first render (not an inline
-  script in `index.html`, which would need a CSP allowance).
+  absent = Device); any storage failure reads as Device. `apply` sets `data-color-scheme` on `<html>` (removed for Device).
+  The choice never sets `color-scheme`: Device is exactly today's behaviour (D6), and a dark `color-scheme` off the ink
+  pages brings back the white bars beside Google's light sign-in frame (`google-signin-tab-stop.spec.ts`). `main.tsx`
+  applies it before the first render (not an inline script in `index.html`, which would need a CSP allowance).
 - **The switch** is the Theme radio group in the account menu (`UserMenu`, `menuitemradio`), for every role. It keeps the
   menu open after a pick so the change is seen.
 - **The twin rule.** Every dark rule in `index.css` exists twice with identical declarations: inside

@@ -48,17 +48,15 @@ describe("colorScheme: read / write / apply (3.1)", () => {
     expect(write("dark")).toBe(false);
   });
 
-  it("apply sets the attribute and color-scheme for a choice, and clears the attribute for Device", () => {
+  it("apply sets the attribute for a choice and clears it for Device, with no inline style (it would beat the ink pages)", () => {
     const root = document.documentElement;
     apply("dark");
     expect(root.getAttribute("data-color-scheme")).toBe("dark");
-    expect(root.style.colorScheme).toBe("dark");
     apply("light");
     expect(root.getAttribute("data-color-scheme")).toBe("light");
-    expect(root.style.colorScheme).toBe("light");
     apply("device");
     expect(root.hasAttribute("data-color-scheme")).toBe(false);
-    expect(root.style.colorScheme).toBe("light dark");
+    expect(root.getAttribute("style") ?? "").toBe("");
   });
 });
 

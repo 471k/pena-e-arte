@@ -976,6 +976,10 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     }), [selector, behind] as const);
   }
 
+  /** <html>'s computed color-scheme. The choice never sets it (D6, Google's frame): "normal" off the ink pages, as
+   *  today; "dark" on them, from the ink rule. */
+  const htmlScheme = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+
   async function storeChoice(page: Page, choice: "light" | "dark" | null) {
     await page.evaluate(([k, c]) => (c ? localStorage.setItem(k, c) : localStorage.removeItem(k)), [KEY, choice] as const);
   }
@@ -987,6 +991,7 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     await page.reload();
     await ready();
     expect(await page.evaluate(() => document.documentElement.hasAttribute("data-color-scheme"))).toBe(false);
+    expect(await htmlScheme(page)).toBe("normal");
     const light = await paint(page, selector);
     await assertNoViolations(new AxeBuilder({ page }), page);
 
@@ -1002,6 +1007,7 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     await page.reload();
     await ready();
     expect(await page.evaluate(() => document.documentElement.dataset.colorScheme)).toBe("light");
+    expect(await htmlScheme(page)).toBe("normal");
     expect(await paint(page, selector)).toEqual(light);
     await assertNoViolations(new AxeBuilder({ page }), page);
 
@@ -1010,6 +1016,7 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     await storeChoice(page, "dark");
     await page.reload();
     await ready();
+    expect(await htmlScheme(page)).toBe("normal");
     expect(await paint(page, selector)).toEqual(dark);
     await assertNoViolations(new AxeBuilder({ page }), page);
     return { light, dark };
@@ -1075,6 +1082,7 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
       await storeChoice(page, choice);
       if (i > 0) await page.reload();
       await expect(h1).toBeVisible();
+      expect(await htmlScheme(page), `${device} device, choice ${choice ?? "Device"}`).toBe("dark");
       seen.push(await paint(page, "h1"));
     }
     // What the page paints (the ink ground behind the heading, and its ivory text) is the same every time. <body>
