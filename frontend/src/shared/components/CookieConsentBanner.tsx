@@ -12,7 +12,8 @@ function hasConsented(): boolean {
   }
 }
 
-/** The bar's measured height while it shows; the signed-in layouts' content areas pad by it. */
+/** The bar's measured height while it shows. The signed-in layouts' content areas pad by it, and the bars fixed to
+ *  the bottom (the public pages' QuickBookBar, the plan editor's mobile actions) sit on top of the notice by it. */
 export const COOKIE_BAR_HEIGHT_VAR = "--cookie-bar-h";
 
 export function CookieConsentBanner() {

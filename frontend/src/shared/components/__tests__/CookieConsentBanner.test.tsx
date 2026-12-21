@@ -72,6 +72,21 @@ describe("CookieConsentBanner", () => {
     }
   });
 
+  it("every other bar fixed to the bottom sits on top of the notice, never under or over it (COOKIE-BAR-UNDER-BOOK-BAR)", () => {
+    // The public studio and artist pages' QuickBookBar (z-[90]) covered the notice's Privacy Policy link and Got it on
+    // every phone; the plan editor's mobile actions (z-10) sat under it. A bar pinned at bottom-0 can't share the
+    // bottom with the notice, whichever is on top, so any new one must use the published height too.
+    const sources = import.meta.glob(["../../../**/*.tsx", "!../../../**/__tests__/**"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    expect(Object.keys(sources).length).toBeGreaterThan(100);
+    const pinnedAtZero = Object.entries(sources)
+      .filter(([path]) => !path.endsWith("/CookieConsentBanner.tsx"))
+      .filter(([, src]) => /["'`][^"'`]*\bfixed\b[^"'`]*\bbottom-0\b|["'`][^"'`]*\bbottom-0\b[^"'`]*\bfixed\b/.test(src))
+      .map(([path]) => path);
+    expect(pinnedAtZero).toEqual([]);
+    const onTop = Object.entries(sources).filter(([, src]) => /\bfixed\b[^"'`]*bottom-\[var\(--cookie-bar-h,0px\)\]|bottom-\[var\(--cookie-bar-h,0px\)\][^"'`]*\bfixed\b/.test(src)).map(([path]) => path.split("/").pop());
+    expect(onTop.sort()).toEqual(["PlanEditPage.tsx", "QuickBookBar.tsx"]);
+  });
+
   it("its button is the quiet outline style, and the words are unchanged", () => {
     render(<CookieConsentBanner />);
     const button = screen.getByRole("button", { name: "Got it" });
