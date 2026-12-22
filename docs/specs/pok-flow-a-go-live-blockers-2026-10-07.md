@@ -236,7 +236,9 @@ email arrives within ~6 minutes, unseal, confirm it resolves). Auto-unseal stays
 become frequent.
 
 ## C-9 — Saved-card tokenisation
-Unchanged; the gate never used the Saved card tab.
+**On in production since 31 Oct 2026** (`k8s/overlays/production/api-config-patch.yaml`), after a real card was saved and
+charged there; on in staging too. Since 22 Dec 2026 POK's add-card form loads only after a click, with counsel's line
+above the button (5.10), like the checkouts. The history below is kept as written. The gate never used the Saved card tab.
 
 **Switched off 2026-10-23** (branch `fix/saved-cards-switch-2026-10-23`): the tokenisation calls don't match
 POK's documented API (`PokCardTokenService` posts to `/merchants/{id}/credit-debit-cards` and reads

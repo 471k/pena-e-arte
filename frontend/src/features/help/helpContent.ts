@@ -569,7 +569,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Save a card so you can pay a deposit in one tap next time, without re-entering your card details.",
     steps: [
       "Go to Payment Methods to see your saved cards.",
-      "Fill in the card form and click \"Save card\" to add one — your card details are handled entirely by our payment processor; this app never sees or stores your card number.",
+      "Click \"Add a card\" to open POK's card form, fill it in and click \"Save card\". Your card details are handled entirely by our payment processor; this app never sees or stores your card number.",
       "Click \"Remove\" on a card to delete it.",
     ],
     tips: [

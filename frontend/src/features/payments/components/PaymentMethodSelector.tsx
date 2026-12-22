@@ -22,6 +22,7 @@ import {
 } from "@/features/payments/payment.types";
 import { PokCardForm } from "@/features/payments/components/PokCardForm";
 import { PayByCardButton } from "@/features/payments/components/PayByCardButton";
+import { POK_CARD_FORM_NOTICE } from "@/features/payments/pokCardFormNotice";
 import { describeCardPaymentError } from "@/features/payments/cardPaymentError";
 import { useGetSavedPaymentMethodsQuery } from "@/features/saved-payment-methods/savedPaymentMethodsApi";
 import type { SavedPaymentMethodResponse } from "@/features/saved-payment-methods/savedPaymentMethod.types";
@@ -456,6 +457,8 @@ function SavedCardTab({
           />
         ))}
       </div>
+      {/* Counsel 5.10: this click is what contacts POK (and its 3-D Secure providers), so the line stands here too. */}
+      <p className="text-sm text-muted-foreground">{POK_CARD_FORM_NOTICE}</p>
       <Button
         className="w-full"
         onClick={() => void handlePayClick()}
@@ -539,8 +542,8 @@ export function PaymentMethodSelector({
   cardPaymentOpensAt = null,
 }: PaymentMethodSelectorProps) {
   const { data: capabilities } = useGetPaymentCapabilitiesQuery();
-  // Saved cards are switched off platform-wide until C-9 (Payments:SavedCardsEnabled); while off,
-  // the saved-card list isn't even fetched and the card tab is just "Card".
+  // Saved cards have their own platform switch (Payments:SavedCardsEnabled, C-9; on in production since 31 Oct 2026).
+  // While it is off, the saved-card list isn't even fetched and the card tab is just "Card".
   const savedCardsAvailable = capabilities?.savedCardsAvailable === true;
   const { data: savedMethods, isError: isSavedMethodsError } =
     useGetSavedPaymentMethodsQuery(undefined, { skip: !savedCardsAvailable });

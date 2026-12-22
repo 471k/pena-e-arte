@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -59,13 +59,13 @@ const METHOD_2: SavedPaymentMethodResponse = {
   expiryMonth: "6", expiryYear: "2028", isDefault: false, createdAt: "2024-02-01T00:00:00Z",
 };
 
-// Saved cards switched on (Payments:SavedCardsEnabled) — the page as it will be once C-9 is fixed.
+// Saved cards switched on (Payments:SavedCardsEnabled), as in production since 31 Oct 2026.
 const CAPABILITIES_AVAILABLE: PaymentCapabilitiesResponse = {
   cardPaymentsAvailable: true, pokEnvironment: "staging", currency: "EUR", cardUnavailableReason: null,
   savedCardsAvailable: true,
 };
 
-// The default today (C-9): card payments on, saving cards off.
+// Card payments on, saving cards off: what a deployment without the C-9 switch shows.
 const CAPABILITIES_SAVED_CARDS_OFF: PaymentCapabilitiesResponse = { ...CAPABILITIES_AVAILABLE, savedCardsAvailable: false };
 
 // ── MSW server ─────────────────────────────────────────────────────────────────
@@ -109,6 +109,11 @@ function renderPage(tenantId: string | null = "t1") {
   );
 }
 
+/** Counsel 5.10: POK's form loads only after this click. */
+async function openForm(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Add a card" }));
+}
+
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("SavedPaymentMethodsPage", () => {
@@ -133,12 +138,45 @@ describe("SavedPaymentMethodsPage", () => {
   it("shows empty state when there are no saved cards", async () => {
     server.use(http.get("http://localhost/api/v1/saved-payment-methods", () => HttpResponse.json([])));
     renderPage();
-    expect(await screen.findByText(/no saved cards yet/i)).toBeInTheDocument();
+    expect(await screen.findByText("No saved cards yet. Add one below to speed up checkout next time.")).toBeInTheDocument();
   });
 
-  it("mounts the AddCardForm widget when card payments are available", async () => {
+  // Counsel 5.10: POK's form contacts POK and third parties as soon as it loads, so it loads only on the client's click,
+  // under the signed pack's line, verbatim.
+  it("doesn't mount the AddCardForm widget until Add a card is clicked, with POK's line above the button", async () => {
+    const user = userEvent.setup();
     renderPage();
-    expect(await screen.findByTestId("add-card-form")).toBeInTheDocument();
+    const button = await screen.findByRole("button", { name: "Add a card" });
+    const notice = screen.getByText(
+      "The card form is provided by POK. Opening it shares technical data with POK and its payment providers.",
+    );
+    expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Add a card" })).toBeInTheDocument();
+    expect(screen.queryByTestId("add-card-form")).not.toBeInTheDocument();
+
+    await user.click(button);
+
+    expect(screen.getByTestId("add-card-form")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add a card" })).not.toBeInTheDocument();
+    // The clicked button is gone: the focus is on what opened, not lost on <body>.
+    expect(screen.getByRole("group", { name: "Card form" })).toHaveFocus();
+  });
+
+  it("a second card needs no second click: the form stays open after a card is saved", async () => {
+    const user = userEvent.setup();
+    let saves = 0;
+    server.use(http.post("http://localhost/api/v1/saved-payment-methods", () => {
+      saves += 1;
+      return HttpResponse.json(METHOD_1, { status: 201 });
+    }));
+    renderPage();
+    await openForm(user);
+    await user.click(screen.getByRole("button", { name: /save card/i }));
+    await screen.findByText("Card saved.");
+
+    expect(screen.queryByRole("button", { name: "Add a card" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /save card/i }));
+    await waitFor(() => expect(saves).toBe(2));
   });
 
   it("shows 'saving cards isn't available yet' instead of the form when capabilities say cards are unavailable", async () => {
@@ -211,6 +249,7 @@ describe("SavedPaymentMethodsPage", () => {
     );
 
     renderPage();
+    await openForm(user);
     await user.click(await screen.findByRole("button", { name: /save card/i }));
 
     expect(await screen.findByText("Card saved.")).toBeInTheDocument();
@@ -229,6 +268,7 @@ describe("SavedPaymentMethodsPage", () => {
     );
 
     renderPage();
+    await openForm(user);
     await user.click(await screen.findByRole("button", { name: /save card/i }));
 
     expect(
@@ -246,6 +286,7 @@ describe("SavedPaymentMethodsPage", () => {
     );
 
     renderPage();
+    await openForm(user);
     await user.click(await screen.findByRole("button", { name: /save card/i }));
 
     expect(await screen.findByText("Failed to save card. Please try again.")).toBeInTheDocument();
@@ -254,6 +295,7 @@ describe("SavedPaymentMethodsPage", () => {
   it("shows the widget's own error message when AddCardForm reports an error", async () => {
     const user = userEvent.setup();
     renderPage();
+    await openForm(user);
     await user.click(await screen.findByRole("button", { name: /trigger error/i }));
 
     expect(await screen.findByText("Card rejected.")).toBeInTheDocument();
@@ -287,6 +329,7 @@ describe("SavedPaymentMethodsPage", () => {
     expect(await screen.findByText(/haven't joined a studio yet/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /browse studios/i })).toHaveAttribute("href", "/discover");
     expect(screen.queryByText(/temporarily unavailable/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add a card" })).not.toBeInTheDocument();
     expect(capabilitiesCalled).toBe(false);
   });
 
