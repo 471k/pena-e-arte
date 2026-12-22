@@ -15,6 +15,7 @@ import {
 } from "../messagingApi";
 import { filterFrom, type ConversationFilter } from "../conversationFilters";
 import { resultId, rowId } from "../listIds";
+import { photoWords } from "../messagePhotos";
 import type { MessageSearchResult } from "../messaging.types";
 import type { MessageTarget } from "../useGoToMessage";
 import { AddNoteButton, ClientPanel, ClientPanelButton } from "./ClientPanel";
@@ -58,7 +59,8 @@ export function MessagesInboxPage() {
   const outbox = useAppSelector((s) => s.outbox);
   // The newest of each: a later one takes the place of an earlier one.
   const notSent = useMemo(
-    () => new Map(outbox.filter((m) => m.status === "unanswered" || m.status === "refused").map((m) => [m.conversationId, m.body])),
+    () => new Map(outbox.filter((m) => m.status === "unanswered" || m.status === "refused")
+      .map((m) => [m.conversationId, m.body || photoWords(m.photos.length)])),
     [outbox],
   );
   const now = useMinuteClock();

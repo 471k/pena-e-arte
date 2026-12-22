@@ -1032,6 +1032,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int>("PhotoCount")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("datetime(6)");
 
@@ -1066,6 +1069,59 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasDatabaseName("ix_chat_messages_conversation_sender_read");
 
                     b.ToTable("chat_messages", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ChatMessagePhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ChatMessageId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("varchar(2048)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id")
+                        .HasName("pk_chat_message_photos");
+
+                    b.HasIndex("ConversationId")
+                        .HasDatabaseName("ix_chat_message_photos_conversation");
+
+                    b.HasIndex("StudioId")
+                        .HasDatabaseName("ix_chat_message_photos_studio_id");
+
+                    b.HasIndex("ChatMessageId", "Position")
+                        .HasDatabaseName("ix_chat_message_photos_message_position");
+
+                    b.ToTable("chat_message_photos", (string)null);
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.Client", b =>
@@ -1612,6 +1668,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
                     b.Property<DateTime?>("LastMessageAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<int>("LastMessagePhotoCount")
+                        .HasColumnType("int");
 
                     b.Property<string>("LastMessagePreview")
                         .HasMaxLength(140)
@@ -5600,6 +5659,16 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ChatMessagePhoto", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.ChatMessage", null)
+                        .WithMany()
+                        .HasForeignKey("ChatMessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_chat_message_photos_messages");
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.Client", b =>

@@ -13,4 +13,8 @@ public record ChatMessageResponse(
     // only; the client refetches the thread after either, so it never renders from them.
     MessageAppointmentLabelResponse? Appointment = null,
     // The sender's own id for it, so their browser recognises a message whose answer got lost.
-    Guid? ClientMessageId = null);
+    Guid? ClientMessageId = null,
+    // What was sent; more than there are in Photos when they are no longer kept. The photos themselves come with reads
+    // only, like the label above: a pushed event names no file.
+    int PhotoCount = 0,
+    List<ChatMessagePhotoResponse>? Photos = null);

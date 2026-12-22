@@ -85,6 +85,27 @@ public class MoveFilesToPrivateStorageTests
     }
 
     [Fact]
+    public async Task Move_RewritesAPhotoInAMessage_InItsOwnColumn()
+    {
+        string key = $"{Studio}/messages/{Guid.NewGuid()}/{Guid.NewGuid():N}.jpg";
+        ChatMessagePhoto photo = new()
+        {
+            StudioId = Studio,
+            ChatMessageId = Guid.NewGuid(),
+            ConversationId = Guid.NewGuid(),
+            ImageUrl = FakeStorage.PublicRef(key),
+        };
+        _db.ChatMessagePhotos.Add(photo);
+        await _db.SaveChangesAsync();
+        _buckets.Put(StorageBucket.Public, key, "photo");
+
+        StorageMoveResponse result = await Run(1, StorageMoveMode.Move);
+
+        result.Should().BeEquivalentTo(new { Files = 1, RowsUpdated = 1, PublicCopiesDeleted = 1, StoppedBecause = (string?)null });
+        photo.ImageUrl.Should().Be(FakeStorage.PrivateRef(key));
+    }
+
+    [Fact]
     public async Task DryRun_CountsWhatAMoveWouldDo_AndWritesNothing()
     {
         ConsentForm form = AddConsent(Consent);

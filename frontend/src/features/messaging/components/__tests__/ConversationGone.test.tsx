@@ -29,6 +29,7 @@ const notFound = () => new HttpResponse(null, { status: 404 });
 let conversations: ConversationResponse[] = [];
 let deleted = false;
 const server = setupServer(
+  http.get("http://localhost/api/v1/conversations/settings", () => HttpResponse.json({ photosEnabled: false })),
   http.get("http://localhost/api/v1/conversations", () => HttpResponse.json(conversations)),
   http.get("http://localhost/api/v1/conversations/:id/messages", () => (deleted ? notFound() : HttpResponse.json([]))),
   http.post("http://localhost/api/v1/conversations/:id/messages", notFound),

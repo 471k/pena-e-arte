@@ -29,6 +29,7 @@ let sent: unknown[] = [];
 let refusal: { status: number; message?: string } | null = null;
 const refused = () => (refusal ? HttpResponse.json({ message: refusal.message }, { status: refusal.status }) : null);
 const server = setupServer(
+  http.get("http://localhost/api/v1/conversations/settings", () => HttpResponse.json({ photosEnabled: false })),
   http.get("http://localhost/api/v1/conversations/conv-1/messages", () => HttpResponse.json([])),
   http.post("http://localhost/api/v1/conversations/conv-1/messages", async ({ request }) => { sent.push(await request.json()); return new HttpResponse(null, { status: 500 }); }),
   http.get("http://localhost/api/v1/saved-replies", () => refused() ?? HttpResponse.json(replies)),

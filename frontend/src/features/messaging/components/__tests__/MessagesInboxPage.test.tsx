@@ -16,6 +16,7 @@ import { MessagesInboxPage } from "../MessagesInboxPage";
 import { Role } from "@/shared/types/roles";
 
 const server = setupServer(
+  http.get("http://localhost/api/v1/conversations/settings", () => HttpResponse.json({ photosEnabled: false })),
   http.get("http://localhost/api/v1/conversations", () =>
     HttpResponse.json([]),
   ),

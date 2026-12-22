@@ -74,5 +74,7 @@ public sealed class MessagesMigrationTests : IAsyncLifetime
         conversation.LastMessagePreview.Should().Be("second");
         conversation.LastMessageAt.Should().Be(_sent);
         (await ctx.ConversationStates.AnyAsync()).Should().BeFalse("nothing is closed or marked by a migration");
+        messages.Should().OnlyContain(m => m.PhotoCount == 0, "a message from before photos has none, also one the old version writes now");
+        conversation.LastMessagePhotoCount.Should().Be(0);
     }
 }

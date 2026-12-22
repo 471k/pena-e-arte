@@ -14,7 +14,7 @@ import { apiErrorBody } from "@/shared/utils/apiError";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { Role } from "@/shared/types/roles";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
-import { messagesInOrder, messagingApi, useGetMessagesInfiniteQuery, useMarkConversationReadMutation } from "../messagingApi";
+import { messagesInOrder, messagingApi, useGetMessagesInfiniteQuery, useGetMessagingSettingsQuery, useMarkConversationReadMutation } from "../messagingApi";
 import type { ConversationResponse } from "../messaging.types";
 import { initials } from "../initials";
 import { dayHeading, dayKey } from "../messageDates";
@@ -73,6 +73,8 @@ export function ConversationThread({
   const { data: studio } = useGetMyStudioQuery(undefined, { skip: !hasAppointmentLabels });
   const studioTimezone = studio?.timezone;
 
+  const { data: settings } = useGetMessagingSettingsQuery();
+
   const outbox = useAppSelector((s) => s.outbox);
   const items  = useMemo(
     () => threadItems(messages ?? [], outbox.filter((m) => m.conversationId === conversationId), currentUserId),
@@ -128,6 +130,11 @@ export function ConversationThread({
     box?.setSelectionRange(from + text.length, from + text.length);
     return true;
   }
+
+  const renewPhoto = useCallback(async (photoId: string) => {
+    const { data: fresh } = await refetch();
+    return fresh?.pages.flat().flatMap((m) => m.photos ?? []).find((photo) => photo.id === photoId)?.url;
+  }, [refetch]);
 
   const announcement = useArrivalAnnouncement(messages, currentUserId, name);
   const newCount = atEnd || !messages || !leftAt
@@ -259,12 +266,14 @@ export function ConversationThread({
                   {newDay && <p className="my-3 text-center text-xs text-muted-foreground">{dayHeading(date, now)}</p>}
                   <MessageBubble
                     item={m}
+                    from={m.mine ? "you" : name}
                     className={newDay ? undefined : previous.mine === m.mine ? "mt-1" : "mt-3"}
                     studioTimezone={studioTimezone}
                     target={m.id !== undefined && m.id === target?.messageId}
                     outlined={m.id !== undefined && m.id === outlined}
                     onTryAgain={(message) => { keepPlace(); void dispatch(sendAgain(message)); goToEnd(); }}
                     onDelete={(message) => { keepPlace(); dispatch(removeOutgoing(message.id)); }}
+                    onRenewPhoto={renewPhoto}
                   />
                 </Fragment>
               );
@@ -293,9 +302,10 @@ export function ConversationThread({
         recipient={name}
         draft={draft}
         onDraftChange={setDraft}
-        onSend={(text) => {
+        photosEnabled={settings?.photosEnabled ?? false}
+        onSend={(text, photos) => {
           setDraft("");
-          void dispatch(sendInBackground({ conversationId, name, body: text }));
+          void dispatch(sendInBackground({ conversationId, name, body: text, photos }));
           goToEnd();
         }}
         tools={!isClient && (

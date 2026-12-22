@@ -547,7 +547,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Open your profile at Profile, then the \"Sharing\" tab.",
       "In the \"Delete my account\" section, click \"Export my data\".",
-      "A file downloads with your data grouped by studio — profile details and body map, appointment history with booking photos, consent and intake forms, tattoo records, and your conversations (your messages and the studio's, oldest first).",
+      "A file downloads with your data grouped by studio — profile details and body map, appointment history with booking photos, consent and intake forms, tattoo records, and your conversations (your messages and the studio's, oldest first, with links to any photos in them).",
     ],
     tips: [
       "This includes every studio you're a client at, not just the one you're currently viewing.",
@@ -682,7 +682,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Message your artist or the studio",
     route: "/messages",
-    keywords: ["messages", "chat", "message artist", "contact studio", "inbox", "text artist", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "not sent", "try again"],
+    keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "contact studio", "inbox", "text artist", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "not sent", "try again"],
     summary: "Send a real-time message to your assigned or booked artist, or to the studio owner, without leaving the app.",
     steps: [
       "Open Messages from the menu.",
@@ -696,6 +696,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Scroll up to load older messages. If someone writes while you're reading them, a button takes you to the newest one.",
       "With more than five conversations, a search field above the list finds names and the words in your messages. Accents don't matter.",
       "To keep a conversation for later, open \"More actions\" (the three dots) in it and choose \"Mark as unread\".",
+      "Where your studio has photos in messages switched on, the picture button beside the message box adds up to 6 JPEG, PNG or WebP photos. Details hidden in a photo, such as where it was taken, are removed before it's sent. Choose a photo in the conversation to see all of it. Photos in messages are deleted after 12 months; the message stays and says so.",
       "A message that couldn't be sent stays in the conversation as \"Not sent\", with \"Try again\" and \"Delete\"; trying again never sends it twice. It waits while you look at other pages, but is lost when you close the tab or sign out, so the browser asks before the tab closes.",
       "\"Read\" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.",
       "You can only start a thread with an artist you've had an appointment with or who's assigned to you — you can always reach the studio owner.",
@@ -1057,7 +1058,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Message a client or the studio owner",
     route: "/messages",
-    keywords: ["messages", "chat", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"],
+    keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"],
     summary: "Send a real-time message to a client you have an appointment with or who's assigned to you, or to the studio owner.",
     steps: [
       "Open Messages from the menu, or click \"Message [client name]\" from an appointment's detail page.",
@@ -1072,6 +1073,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The buttons under the search show part of the list: all open ones, unread ones, clients or closed ones.",
       "Beside a client's conversation you see their next appointment and its deposit, their latest design with you and whether the consent form is signed. Links open the client's profile, the appointment, the design and the form. On a narrower window or a phone, the \"About\" button beside the client's name opens it. The consent form shows only while the client is yours.",
       "\"More actions\" (the three dots) in a conversation has \"Mark as unread\" and \"Close conversation\". The client isn't told and still sees the conversation. It opens again when either of you writes.",
+      "Where your studio has photos in messages switched on, the picture button beside the message box adds up to 6 JPEG, PNG or WebP photos. Details hidden in a photo, such as where it was taken, are removed before it's sent. Choose a photo in the conversation to see all of it. Photos in messages are deleted after 12 months; the message stays and says so.",
       "A message that couldn't be sent stays in the conversation as \"Not sent\", with \"Try again\" and \"Delete\"; trying again never sends it twice. It waits while you look at other pages, but is lost when you close the tab or sign out, so the browser asks before the tab closes.",
       "\"Read\" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.",
       "Enter sends; Shift+Enter starts a new line. On a phone, Return starts a new line and the Send button sends. Text you haven't sent isn't kept if you open another conversation, so it can never be sent to the wrong person.",
@@ -2410,7 +2412,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Message any artist or client",
     route: "/messages",
-    keywords: ["messages", "chat", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"],
+    keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"],
     summary: "Send a real-time message to any artist or client at your studio.",
     steps: [
       "Open Messages from the menu, or click \"Message [client name]\" from an appointment's detail page.",
@@ -2425,6 +2427,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The buttons under the search show part of the list: all open ones, unread ones, clients, artists or closed ones.",
       "Beside a client's conversation you see their next appointment and its deposit, their latest design and whether the consent form is signed. Links open the client's profile, the appointment, the design and the form. On a narrower window or a phone, the \"About\" button beside the client's name opens it.",
       "\"More actions\" (the three dots) in a conversation has \"Mark as unread\" and \"Close conversation\". The client isn't told and still sees the conversation. It opens again when either of you writes.",
+      "Where your studio has photos in messages switched on, the picture button beside the message box adds up to 6 JPEG, PNG or WebP photos. Details hidden in a photo, such as where it was taken, are removed before it's sent. Choose a photo in the conversation to see all of it. Photos in messages are deleted after 12 months; the message stays and says so.",
       "A message that couldn't be sent stays in the conversation as \"Not sent\", with \"Try again\" and \"Delete\"; trying again never sends it twice. It waits while you look at other pages, but is lost when you close the tab or sign out, so the browser asks before the tab closes.",
       "\"Read\" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.",
       "Enter sends; Shift+Enter starts a new line. On a phone, Return starts a new line and the Send button sends. Text you haven't sent isn't kept if you open another conversation, so it can never be sent to the wrong person.",

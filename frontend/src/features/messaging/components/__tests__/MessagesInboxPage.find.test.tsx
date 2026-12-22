@@ -51,6 +51,7 @@ const change = (path: string, apply: (c: ConversationResponse) => void) =>
     return new HttpResponse(null, { status: 204 });
   });
 const server = setupServer(
+  http.get("http://localhost/api/v1/conversations/settings", () => HttpResponse.json({ photosEnabled: false })),
   http.get("http://localhost/api/v1/conversations", () => HttpResponse.json(conversations)),
   http.get("http://localhost/api/v1/conversations/:id/messages", () => HttpResponse.json([])),
   http.post("http://localhost/api/v1/conversations/search", async ({ request }) => {
@@ -290,7 +291,7 @@ describe("More actions", () => {
 
 describe("a message that wasn't sent", () => {
   const unsent = (conversationId: string, body: string, status: OutgoingMessage["status"]): OutgoingMessage =>
-    ({ id: body, conversationId, name: "x", body, at: "2026-12-22T09:00:00Z", status });
+    ({ id: body, conversationId, name: "x", body, photos: [], at: "2026-12-22T09:00:00Z", status });
 
   it("is what the row shows, also in a conversation without any message yet", async () => {
     conversations = [conv("c1", "Ana Hoxha"), conv("c8", "First Contact", { lastMessageAt: null, lastMessagePreview: null })];

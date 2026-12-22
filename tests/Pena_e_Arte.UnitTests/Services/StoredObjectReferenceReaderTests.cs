@@ -94,6 +94,16 @@ public class StoredObjectReferenceReaderTests
     }
 
     [Fact]
+    public async Task Source14_ChatMessagePhoto()
+    {
+        string key = Key("messages/c");
+        _db.ChatMessagePhotos.Add(new ChatMessagePhoto { StudioId = _studioId, ChatMessageId = Guid.NewGuid(), ConversationId = Guid.NewGuid(), ImageUrl = Url(key) });
+        await _db.SaveChangesAsync();
+
+        (await Read()).IsReferenced(key).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Source5_ConductReport_EveryAttachment()
     {
         string key = Key("conduct-reports/pending/s");

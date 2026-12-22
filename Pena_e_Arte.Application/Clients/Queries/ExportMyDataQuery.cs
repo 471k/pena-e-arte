@@ -124,7 +124,7 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
     }
 
     /// <summary>The caller's conversations as a client, by studio (MESSAGES-REST P1): live rows only, messages oldest first.
-    /// One query for the conversations, one for the messages and one for the artists' names, however many studios.</summary>
+    /// One query for the conversations, one for the messages, one for their photos and one for the artists' names, however many studios.</summary>
     private async Task<ILookup<Guid, ClientDataExportConversation>> ReadConversationsAsync(List<Guid> studioIds, CancellationToken ct)
     {
         Guid me = currentUser.UserId;
@@ -140,6 +140,12 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
             .OrderBy(m => m.CreatedAt)
             .ToListAsync(ct)).ToLookup(m => m.ConversationId);
 
+        ILookup<Guid, ChatMessagePhoto> photos = (await db.ChatMessagePhotos
+            .IgnoreQueryFilters()
+            .Where(p => conversationIds.Contains(p.ConversationId) && p.DeletedAt == null)
+            .OrderBy(p => p.Position)
+            .ToListAsync(ct)).ToLookup(p => p.ChatMessageId);
+
         Dictionary<(Guid StudioId, Guid UserId), string> names = await ReadOtherNamesAsync(conversations, me, ct);
 
         return conversations.ToLookup(c => c.StudioId, c =>
@@ -147,7 +153,8 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
             (Guid otherId, string otherRole) = c.OtherParticipant(me);
             string name = names.GetValueOrDefault((c.StudioId, otherId), CreateConversationHandler.DefaultDisplayName(otherRole));
             return new ClientDataExportConversation(otherRole, name,
-                messages[c.Id].Select(m => new ClientDataExportMessage(m.CreatedAt, m.SenderUserId == me ? "you" : name, m.Body)).ToList());
+                messages[c.Id].Select(m => new ClientDataExportMessage(
+                    m.CreatedAt, m.SenderUserId == me ? "you" : name, m.Body, r2.GetReadUrls(photos[m.Id].Select(p => p.ImageUrl)))).ToList());
         });
     }
 

@@ -14,7 +14,7 @@ public record SendChatMessageCommand(Guid ConversationId, SendChatMessageRequest
 
 public class SendChatMessageHandler(
     IAppDbContext db, ICurrentUser user, ICurrentTenant tenant,
-    IRealtimeNotifier realtime, IJobScheduler jobs)
+    IRealtimeNotifier realtime, IJobScheduler jobs, IR2Service r2, IMessagingSettings settings)
     : IRequestHandler<SendChatMessageCommand, ChatMessageResponse>
 {
     public async Task<ChatMessageResponse> Handle(SendChatMessageCommand command, CancellationToken ct)
@@ -41,10 +41,23 @@ public class SendChatMessageHandler(
                 throw new NotFoundException(nameof(Appointment), apptId);
         }
 
+        List<ChatMessagePhotoRequest> photos = command.Request.Photos ?? [];
+        if (photos.Count > 0) await EnsurePhotosMayBeSentAsync(conversation, photos, ct);
+
         ChatMessage message = ChatMessage.Create(
-            tenant.StudioId, conversation.Id, user.UserId, user.Role, command.Request.Body, appointmentId, clientMessageId);
+            tenant.StudioId, conversation.Id, user.UserId, user.Role, command.Request.Body ?? string.Empty, appointmentId, clientMessageId, photos.Count);
         db.ChatMessages.Add(message);
-        conversation.RecordLastMessage(user.UserId, message.Body, appointmentId);
+        db.ChatMessagePhotos.AddRange(photos.Select((photo, position) => new ChatMessagePhoto
+        {
+            StudioId = conversation.StudioId,
+            ChatMessageId = message.Id,
+            ConversationId = conversation.Id,
+            ImageUrl = photo.Url,
+            Width = photo.Width,
+            Height = photo.Height,
+            Position = position,
+        }));
+        conversation.RecordLastMessage(user.UserId, message.Body, appointmentId, photos.Count);
 
         for (int attempt = 1; ; attempt++)
         {
@@ -97,11 +110,21 @@ public class SendChatMessageHandler(
 
     private const int MaxSaveAttempts = 3;
 
+    private async Task EnsurePhotosMayBeSentAsync(Conversation conversation, List<ChatMessagePhotoRequest> photos, CancellationToken ct)
+    {
+        MessagePhotoRules.EnsureAvailable(settings);
+        List<string> urls = photos.Select(p => p.Url).ToList();
+        // One file, one message: deleting the first message's photo would otherwise leave the second pointing at nothing.
+        if (photos.Any(p => !MessagePhotoRules.IsFromThisConversation(r2, conversation, p))
+            || await db.ChatMessagePhotos.AnyAsync(p => p.ConversationId == conversation.Id && urls.Contains(p.ImageUrl), ct))
+            throw new BusinessRuleViolationException("One of the photos was not uploaded for this message. Add it again.");
+    }
+
     private Task<ChatMessage?> FindSentAsync(Guid conversationId, Guid clientMessageId, CancellationToken ct) =>
         db.ChatMessages.AsNoTracking().FirstOrDefaultAsync(m =>
             m.ConversationId == conversationId && m.SenderUserId == user.UserId && m.ClientMessageId == clientMessageId, ct);
 
     internal static ChatMessageResponse Map(ChatMessage m) =>
         new(m.Id, m.ConversationId, m.SenderUserId, m.SenderRole, m.Body, m.CreatedAt, m.ReadAt, m.AppointmentId,
-            ClientMessageId: m.ClientMessageId);
+            ClientMessageId: m.ClientMessageId, PhotoCount: m.PhotoCount);
 }

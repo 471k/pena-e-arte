@@ -24,8 +24,8 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// TattooRecords days after the client's last appointment (or the row's own date, if later), and booking photos for
 /// RetentionOptions.BookingPhotos days after their appointment, or CancelledBookingPhotos days after it was cancelled.
 /// MESSAGES-REST (22 Dec 2026): Pass 1 also puts away the conversations of clients whose account this job deleted before
-/// conversations were part of an erasure, and Pass 2 removes put-away conversations with their messages, and deleted
-/// team notes.
+/// conversations were part of an erasure, and photos in messages after RetentionOptions.MessagePhotos days; Pass 2 removes
+/// put-away conversations with their messages, photos (each file first), and deleted team notes.
 /// Same cross-tenant, IgnoreQueryFilters, two-pass shape as PaymentReconciliationJob — the soft-delete query filter
 /// would otherwise hide exactly the rows this job must find.
 /// </summary>
@@ -49,7 +49,7 @@ public class RetentionPurgeJob(
         (int formsHard, int formsDeferred) = await HardPurgeConsentFormsAsync(graceCutoff, ct);
         int profilesHard = await HardPurgeClientProfilesAsync(graceCutoff, ct);
         ClientFilePurge files = await HardPurgeClientFilesAsync(graceCutoff, ct);
-        (int conversationsHard, int messagesHard) = await HardPurgeConversationsAsync(graceCutoff, ct);
+        ConversationPurge talk = await HardPurgeConversationsAsync(graceCutoff, ct);
         int notesHard = await HardPurgeClientNotesAsync(graceCutoff, ct);
         int anonymized = await AnonymizeErasedClientsAsync(graceCutoff, ct);
 
@@ -63,24 +63,28 @@ public class RetentionPurgeJob(
             "intake forms: soft-deleted {IntakeSoftDeleted}, hard-purged {IntakeHardPurged} ({IntakeDeferred} deferred); " +
             "booking photos: soft-deleted {PhotosSoftDeleted}, hard-purged {PhotosHardPurged} ({PhotosDeferred} deferred); " +
             "tattoo records: soft-deleted {TattooSoftDeleted}, hard-purged {TattooHardPurged} ({TattooDeferred} deferred); " +
-            "conversations: soft-deleted {ConversationsSoftDeleted} of clients deleted earlier, hard-purged {ConversationsHardPurged} with {MessagesHardPurged} message(s); " +
+            "conversations: soft-deleted {ConversationsSoftDeleted} of clients deleted earlier, hard-purged {ConversationsHardPurged} with {MessagesHardPurged} message(s) ({ConversationsDeferred} deferred); " +
+            "message photos: soft-deleted {MessagePhotosSoftDeleted}, hard-purged {MessagePhotosHardPurged} ({MessagePhotosDeferred} deferred); " +
             "team notes: hard-purged {NotesHardPurged}; " +
             "files: deleted {FilesDeleted}, kept {FilesKeptShared} another row still names, {FilesFailed} failed",
             soft.ConsentForms, soft.Profiles, formsHard, formsDeferred, profilesHard, _opts.GracePeriodBeforeHardPurge, anonymized,
             soft.IntakeForms, files.Intake.Purged, files.Intake.Deferred,
             soft.BookingPhotos, files.Photos.Purged, files.Photos.Deferred,
             soft.TattooRecords, files.Tattoos.Purged, files.Tattoos.Deferred,
-            soft.Conversations, conversationsHard, messagesHard,
+            soft.Conversations, talk.Conversations.Purged, talk.Messages, talk.Conversations.Deferred,
+            soft.MessagePhotos, talk.Photos.Purged, talk.Photos.Deferred,
             notesHard,
-            files.Files.Deleted, files.Files.KeptShared, files.Files.Failed);
+            files.Files.Deleted + talk.Files.Deleted, files.Files.KeptShared + talk.Files.KeptShared, files.Files.Failed + talk.Files.Failed);
     }
 
     private readonly record struct PurgeCount(int Purged, int Deferred);
 
     private readonly record struct SoftPurgeCounts(
-        int ConsentForms, int Profiles, int IntakeForms, int TattooRecords, int BookingPhotos, int Conversations);
+        int ConsentForms, int Profiles, int IntakeForms, int TattooRecords, int BookingPhotos, int Conversations, int MessagePhotos);
 
     private sealed record ClientFilePurge(PurgeCount Intake, PurgeCount Photos, PurgeCount Tattoos, FileDeletionCounts Files);
+
+    private sealed record ConversationPurge(PurgeCount Conversations, int Messages, PurgeCount Photos, FileDeletionCounts Files);
 
     // ── Pass 1: soft-delete rows past their retention window ──────────────────────
 
@@ -177,14 +181,24 @@ public class RetentionPurgeJob(
         foreach (AppointmentAttachment photo in expiredPhotos)
             photo.DeletedAt = now;
 
+        // Photos in messages (MESSAGES-REST, P2): 12 months after they were sent, whatever became of the message.
+        DateTime messagePhotoCutoff = now.AddDays(-_opts.MessagePhotos);
+        List<ChatMessagePhoto> expiredMessagePhotos = await db.ChatMessagePhotos
+            .IgnoreQueryFilters()
+            .Where(p => p.DeletedAt == null && p.CreatedAt < messagePhotoCutoff)
+            .ToListAsync(ct);
+        foreach (ChatMessagePhoto photo in expiredMessagePhotos)
+            photo.DeletedAt = now;
+
         int conversationsPutAway = await SoftDeleteConversationsOfDeletedClientsAsync(now, ct);
 
         if (expiredForms.Count > 0 || profilesExpired > 0 || intakeExpired > 0 || tattoosExpired > 0 || expiredPhotos.Count > 0
-            || conversationsPutAway > 0)
+            || conversationsPutAway > 0 || expiredMessagePhotos.Count > 0)
             await db.SaveChangesAsync(ct);
 
         return new SoftPurgeCounts(
-            expiredForms.Count, profilesExpired, intakeExpired, tattoosExpired, expiredPhotos.Count, conversationsPutAway);
+            expiredForms.Count, profilesExpired, intakeExpired, tattoosExpired, expiredPhotos.Count, conversationsPutAway,
+            expiredMessagePhotos.Count);
     }
 
     /// <summary>
@@ -354,17 +368,37 @@ public class RetentionPurgeJob(
         return new PurgeCount(purged, deferred);
     }
 
-    // ── Pass 2e: hard-purge soft-deleted conversations, messages with them ─────────
-    // MESSAGES-REST. The messages go through the foreign key's cascade, whatever their own DeletedAt; they are counted
-    // first, for the log line.
+    // ── Pass 2e: hard-purge photos in messages and soft-deleted conversations ──────
+    // MESSAGES-REST. A photo's file goes before its row, as in Pass 2d. A conversation takes its messages and photo rows
+    // with it (the foreign keys' cascade, whatever their own DeletedAt), so all its files have to be gone first: with one
+    // that can't be deleted, the whole conversation waits for the next run. The messages are counted for the log line.
 
-    private async Task<(int Conversations, int Messages)> HardPurgeConversationsAsync(DateTime cutoff, CancellationToken ct)
+    private async Task<ConversationPurge> HardPurgeConversationsAsync(DateTime cutoff, CancellationToken ct)
     {
         List<Conversation> purgeable = await db.Conversations
             .IgnoreQueryFilters()
             .Where(c => c.DeletedAt != null && c.DeletedAt < cutoff)
             .ToListAsync(ct);
-        if (purgeable.Count == 0) return (0, 0);
+        List<Guid> conversationIds = purgeable.Select(c => c.Id).ToList();
+        List<ChatMessagePhoto> photos = await db.ChatMessagePhotos
+            .IgnoreQueryFilters()
+            .Where(p => (p.DeletedAt != null && p.DeletedAt < cutoff) || conversationIds.Contains(p.ConversationId))
+            .ToListAsync(ct);
+
+        FileDeletionCounts files = new();
+        PurgeCount photoCount = default;
+        HashSet<Guid> gone = [];
+        if (photos.Count > 0)
+        {
+            IReadOnlySet<string> namedElsewhere = await PersonalFileDeletion.KeysNamedElsewhereAsync(
+                db, r2, photos.Select(p => p.Id).ToHashSet(), ct);
+            photoCount = await PurgeRowsAsync(photos, p => [p.ImageUrl], p => { db.ChatMessagePhotos.Remove(p); gone.Add(p.Id); },
+                "message photo", namedElsewhere, files, ct);
+            if (photoCount.Purged > 0) await db.SaveChangesAsync(ct);
+        }
+        HashSet<Guid> waiting = photos.Where(p => !gone.Contains(p.Id)).Select(p => p.ConversationId).ToHashSet();
+        int deferred = purgeable.RemoveAll(c => waiting.Contains(c.Id));
+        if (purgeable.Count == 0) return new ConversationPurge(new PurgeCount(0, deferred), 0, photoCount, files);
 
         List<Guid> ids = purgeable.Select(c => c.Id).ToList();
         int messages = await db.ChatMessages
@@ -373,7 +407,7 @@ public class RetentionPurgeJob(
 
         db.Conversations.RemoveRange(purgeable);
         await db.SaveChangesAsync(ct);
-        return (purgeable.Count, messages);
+        return new ConversationPurge(new PurgeCount(purgeable.Count, deferred), messages, photoCount, files);
     }
 
     // ── Pass 2f: hard-purge team notes ─────────────────────────────────────────────

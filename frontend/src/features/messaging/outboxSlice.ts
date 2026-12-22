@@ -2,7 +2,8 @@ import { createSlice, type PayloadAction, type ThunkAction, type UnknownAction }
 import { toast } from "sonner";
 import { apiErrorBody } from "@/shared/utils/apiError";
 import { generateUuid } from "@/shared/utils/uuid";
-import { messagingApi } from "./messagingApi";
+import { fileOf, type ChosenPhoto } from "./messagePhotos";
+import { messagingApi, type PhotoToSend } from "./messagingApi";
 
 /**
  * Messages that haven't reached the server (MESSAGES-REST step 2, P8). In the store and not in the conversation, so they
@@ -15,6 +16,8 @@ export interface OutgoingMessage {
   /** Who it is for, to say so when it fails and the person is somewhere else in the app. */
   name:           string;
   body:           string;
+  /** Uploaded when it is sent, and again when it is tried again. Their files are in messagePhotos.ts. */
+  photos:         ChosenPhoto[];
   at:             string;
   /** "unanswered" can be tried again. "refused" can't: the server said no, and `reason` is what it said. */
   status:         "waiting" | "sending" | "unanswered" | "refused";
@@ -24,6 +27,8 @@ export interface OutgoingMessage {
 }
 
 const NO_REASON = "It can't be sent.";
+/** Six photos on a slow connection take a while; one that hangs must not hold up the messages after it. */
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 const outboxSlice = createSlice({
   name: "outbox",
@@ -66,10 +71,10 @@ export const { removed: removeOutgoing } = outboxSlice.actions;
 export default outboxSlice.reducer;
 
 type State = { outbox: OutgoingMessage[] } & Parameters<ReturnType<typeof messagingApi.endpoints.getMessages.select>>[0];
-type OutboxThunk = ThunkAction<Promise<void>, State, unknown, UnknownAction>;
+type OutboxThunk<T = void> = ThunkAction<Promise<T>, State, unknown, UnknownAction>;
 
 /** Sends a message without making the person wait: it is on the page at once. */
-export const sendInBackground = (message: Pick<OutgoingMessage, "conversationId" | "name" | "body">): OutboxThunk =>
+export const sendInBackground = (message: Pick<OutgoingMessage, "conversationId" | "name" | "body" | "photos">): OutboxThunk =>
   async (dispatch) => {
     dispatch(queued({ ...message, id: generateUuid(), at: new Date().toISOString(), status: "waiting" }));
     await dispatch(deliver(message.conversationId));
@@ -80,6 +85,20 @@ export const sendAgain = ({ id, conversationId }: OutgoingMessage): OutboxThunk 
   await dispatch(deliver(conversationId));
 };
 
+/** Throws when it can't be uploaded. */
+const upload = (conversationId: string, photo: ChosenPhoto): OutboxThunk<PhotoToSend> => async (dispatch) => {
+  const file = fileOf(photo);
+  if (!file) throw new Error("The photo is gone.");
+  const { uploadUrl, publicUrl } = await dispatch(messagingApi.endpoints.getPhotoUploadUrl.initiate(
+    { conversationId, contentType: file.type, sizeBytes: file.size }, { track: false },
+  )).unwrap();
+  const put = await fetch(uploadUrl, {
+    method: "PUT", body: file, headers: { "Content-Type": file.type }, signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+  });
+  if (!put.ok) throw new Error("The photo wasn't stored.");
+  return { url: publicUrl, width: photo.width, height: photo.height };
+};
+
 /** One at a time per conversation, so quick messages arrive in the order they were written. A failed one holds up none. */
 const deliver = (conversationId: string): OutboxThunk => async (dispatch, getState) => {
   const find = (status: OutgoingMessage["status"]) =>
@@ -88,18 +107,25 @@ const deliver = (conversationId: string): OutboxThunk => async (dispatch, getSta
 
   for (let next = find("waiting"); next; next = find("waiting")) {
     const { id, body, name } = next;
-    dispatch(started(id));
-    const result = await dispatch(
-      messagingApi.endpoints.sendMessage.initiate({ conversationId, body, clientMessageId: id }, { track: false }),
-    );
     // Signed out meanwhile: what is in the store now is somebody else's.
-    if (!getState().outbox.some((m) => m.id === id)) return;
-    if (!("error" in result)) {
+    const signedOut = (): boolean => !getState().outbox.some((m) => m.id === id);
+    dispatch(started(id));
+    let error: unknown;
+    try {
+      const photos = await Promise.all(next.photos.map((photo) => dispatch(upload(conversationId, photo))));
+      if (signedOut()) return;
+      await dispatch(
+        messagingApi.endpoints.sendMessage.initiate({ conversationId, body, clientMessageId: id, photos }, { track: false }),
+      ).unwrap();
+      if (signedOut()) return;
       dispatch(removeOutgoing(id));
       continue;
+    } catch (e) {
+      error = e;
     }
+    if (signedOut()) return;
 
-    const answer = apiErrorBody(result.error);
+    const answer = apiErrorBody(error);
     if (answer?.status === 404) {
       dispatch(removeOutgoing(id));
       toast.error(`Message to ${name} not sent. This conversation is no longer available.`);

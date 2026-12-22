@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Net.Http.Json;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text;
@@ -12,8 +14,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using NSubstitute;
 using Pena_e_Arte.API.Endpoints;
@@ -21,11 +25,13 @@ using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.API.Middleware;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
 
@@ -72,13 +78,17 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
     [InlineData("search", "client", HttpStatusCode.OK)]
     [InlineData("search", "artist", HttpStatusCode.OK)]
     [InlineData("search", "owner", HttpStatusCode.OK)]
+    [InlineData("search", "admin", HttpStatusCode.OK)]
     [InlineData("{id}/unread", null, HttpStatusCode.Unauthorized)]
     [InlineData("{id}/unread", "client", HttpStatusCode.NotFound)]
     [InlineData("{id}/unread", "artist", HttpStatusCode.NotFound)]
+    [InlineData("{id}/unread", "owner", HttpStatusCode.NotFound)]
+    [InlineData("{id}/unread", "admin", HttpStatusCode.NotFound)]
     [InlineData("{id}/close", null, HttpStatusCode.Unauthorized)]
     [InlineData("{id}/close", "client", HttpStatusCode.Forbidden)]
     [InlineData("{id}/close", "artist", HttpStatusCode.NotFound)]
     [InlineData("{id}/close", "owner", HttpStatusCode.NotFound)]
+    [InlineData("{id}/close", "admin", HttpStatusCode.NotFound)]
     [InlineData("{id}/reopen", null, HttpStatusCode.Unauthorized)]
     [InlineData("{id}/reopen", "client", HttpStatusCode.Forbidden)]
     [InlineData("{id}/reopen", "artist", HttpStatusCode.NotFound)]
@@ -104,9 +114,11 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
     [InlineData("GET", "conversations/{id}/client", "client", HttpStatusCode.Forbidden)]
     [InlineData("GET", "conversations/{id}/client", "artist", HttpStatusCode.NotFound)]
     [InlineData("GET", "conversations/{id}/client", "owner", HttpStatusCode.NotFound)]
+    [InlineData("GET", "conversations/{id}/client", "admin", HttpStatusCode.NotFound)]
     [InlineData("GET", "saved-replies", null, HttpStatusCode.Unauthorized)]
     [InlineData("GET", "saved-replies", "client", HttpStatusCode.Forbidden)]
     [InlineData("GET", "saved-replies", "artist", HttpStatusCode.OK)]
+    [InlineData("GET", "saved-replies", "admin", HttpStatusCode.OK)]
     [InlineData("POST", "saved-replies", null, HttpStatusCode.Unauthorized)]
     [InlineData("POST", "saved-replies", "client", HttpStatusCode.Forbidden)]
     [InlineData("POST", "saved-replies", "artist", HttpStatusCode.Created)]
@@ -163,6 +175,34 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
         response.StatusCode.Should().Be(expected);
     }
 
+    // MESSAGES-REST step 5: photos.
+    [Theory]
+    [InlineData("GET", "settings", null, HttpStatusCode.Unauthorized)]
+    [InlineData("GET", "settings", "client", HttpStatusCode.OK)]
+    [InlineData("GET", "settings", "artist", HttpStatusCode.OK)]
+    [InlineData("GET", "settings", "owner", HttpStatusCode.OK)]
+    [InlineData("GET", "settings", "admin", HttpStatusCode.OK)]
+    [InlineData("POST", "{id}/photos/upload-url", null, HttpStatusCode.Unauthorized)]
+    [InlineData("POST", "{id}/photos/upload-url", "client", HttpStatusCode.NotFound)]
+    [InlineData("POST", "{id}/photos/upload-url", "artist", HttpStatusCode.NotFound)]
+    [InlineData("POST", "{id}/photos/upload-url", "owner", HttpStatusCode.NotFound)]
+    [InlineData("POST", "{id}/photos/upload-url", "admin", HttpStatusCode.NotFound)]
+    public async Task Photos_AreForTheTwoWhoWriteToEachOther(string method, string path, string? role, HttpStatusCode expected)
+    {
+        using IHost host = await BuildHost();
+        using TestServer server = host.GetTestServer();
+        using HttpClient client = server.CreateClient();
+        HttpRequestMessage request = new(new HttpMethod(method), $"/api/v1/conversations/{path.Replace("{id}", Guid.NewGuid().ToString())}");
+        if (method is "POST")
+            request.Content = new StringContent("""{ "contentType": "image/jpeg", "sizeBytes": 1000 }""", Encoding.UTF8, "application/json");
+        if (role is not null) request.Headers.Add("Authorization", $"Bearer {BuildToken(Guid.NewGuid(), role)}");
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(expected);
+        if (expected == HttpStatusCode.OK) (await response.Content.ReadAsStringAsync()).Should().Be("""{"photosEnabled":true}""");
+    }
+
     [Fact]
     public async Task ATooShortSearch_Answers422_AndNothingElse()
     {
@@ -181,7 +221,67 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
         (await response.Content.ReadAsStringAsync()).Should().Contain("2 to 100 characters");
     }
 
-    private async Task<IHost> BuildHost()
+    /// <summary>What a person wrote or searched for is never logged: not by us, not by the framework, not at the lowest level
+    /// and not when the request is refused. The collector takes everything, so it must have seen the INSERT.</summary>
+    [Fact]
+    public async Task NoLogLine_HoldsAMessage_ASearch_AReply_OrANote()
+    {
+        const string marker = "zzmarker";
+        Guid owner = Guid.NewGuid();
+        Studio studio = new() { Name = "Demo", Slug = $"demo-{Guid.NewGuid():N}", Currency = "ALL" };
+        Client written = new() { StudioId = studio.Id, UserId = Guid.NewGuid(), FirstName = "Ana", LastName = "Demo", Email = $"{Guid.NewGuid():N}@example.test" };
+        Conversation conversation = Conversation.Create(studio.Id, owner, "owner", written.UserId.Value, "client");
+        await using (AppDbContext db = fixture.CreateDbContext(studio.Id))
+        {
+            db.AddRange(studio, written, conversation);
+            await db.SaveChangesAsync();
+        }
+        LineCollector log = new();
+        using IHost host = await BuildHost(log);
+        using TestServer server = host.GetTestServer();
+        using HttpClient client = server.CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", $"Bearer {BuildToken(studio.Id, "owner", owner)}");
+        async Task Post(string path, object body, HttpStatusCode expected) =>
+            (await client.PostAsync($"/api/v1/{path}", body is string raw
+                ? new StringContent(raw, Encoding.UTF8, "application/json")
+                : JsonContent.Create(body))).StatusCode.Should().Be(expected, path);
+        string tooLong = marker + new string('x', 2_000);
+
+        await Post($"conversations/{conversation.Id}/messages", new { body = $"{marker} one", clientMessageId = Guid.NewGuid() }, HttpStatusCode.Created);
+        await Post($"conversations/{conversation.Id}/messages", new { body = tooLong }, HttpStatusCode.UnprocessableEntity);
+        await Post("conversations/search", new { q = marker }, HttpStatusCode.OK);
+        await Post("conversations/search", new { q = tooLong }, HttpStatusCode.UnprocessableEntity);
+        await Post("conversations/search", $$"""{ "q": "{{marker}} """, HttpStatusCode.BadRequest);
+        await Post("saved-replies", new { title = $"{marker} title", body = $"{marker} reply" }, HttpStatusCode.Created);
+        await Post("saved-replies", new { title = tooLong, body = tooLong }, HttpStatusCode.UnprocessableEntity);
+        await Post($"clients/{written.Id}/notes", new { body = $"{marker} note" }, HttpStatusCode.Created);
+        await Post($"clients/{written.Id}/notes", new { body = tooLong }, HttpStatusCode.UnprocessableEntity);
+
+        log.Lines.Should().Contain(l => l.Contains("INSERT INTO `chat_messages`"));
+        log.Lines.Should().NotContain(l => l.Contains(marker));
+    }
+
+    /// <summary>Every line of every category, with its values and its exception: what a log store could keep.</summary>
+    private sealed class LineCollector : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<string> Lines { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Enqueue(string.Join(" | ", (state as IEnumerable<KeyValuePair<string, object?>> ?? []).Select(v => $"{v.Key}={v.Value}")
+                .Prepend(formatter(state, exception)).Append(exception?.ToString())));
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private async Task<IHost> BuildHost(ILoggerProvider? log = null)
     {
         IIdentityService identity = Substitute.For<IIdentityService>();
         IRealtimeNotifier realtime = Substitute.For<IRealtimeNotifier>();
@@ -200,6 +300,10 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
                 options.ValidateOnBuild = false;
                 options.ValidateScopes = false;
             })
+            .ConfigureLogging(logging =>
+            {
+                if (log is not null) logging.SetMinimumLevel(LogLevel.Trace).AddProvider(log);
+            })
             .ConfigureWebHost(webBuilder =>
             {
                 webBuilder.UseTestServer();
@@ -214,6 +318,10 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
                     services.AddSingleton(jobs);
                     services.AddSingleton(subscriptions);
                     services.AddSingleton(TimeProvider.System);
+                    services.AddSingleton(FakeStorage.Create());
+                    services.AddSingleton(Substitute.For<IPlanLimitService>());
+                    services.AddMessagingSettings(new ConfigurationBuilder()
+                        .AddInMemoryCollection([new("Messaging:PhotosEnabled", "true")]).Build());
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseTestMySql(fixture.ConnectionString));
@@ -257,12 +365,12 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
         return await builder.StartAsync();
     }
 
-    private static string BuildToken(Guid tenantId, string role) =>
+    private static string BuildToken(Guid tenantId, string role, Guid? userId = null) =>
         new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
             issuer: "iss", audience: "aud",
             claims:
             [
-                new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+                new Claim(ClaimTypes.NameIdentifier, (userId ?? Guid.NewGuid()).ToString()),
                 new Claim(ClaimTypes.Role, role),
                 new Claim("tenant_id", tenantId.ToString()),
             ],

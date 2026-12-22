@@ -2,13 +2,17 @@ import { useId } from "react";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/utils/cn";
 import { messageTime } from "../messageDates";
+import { photoWords } from "../messagePhotos";
 import type { OutgoingMessage } from "../outboxSlice";
 import type { ThreadItem } from "../threadItems";
 import { MessageAppointmentLabel } from "./MessageAppointmentLabel";
+import { MessagePhotos } from "./MessagePhotos";
 import { MessageText } from "./MessageText";
 
 interface MessageBubbleProps {
   item: ThreadItem;
+  /** Who wrote it, for the names of its photos. */
+  from: string;
   /** The space above it: less to a message of the same person. */
   className?: string;
   /** Undefined until it has loaded: the appointment label waits for it. */
@@ -18,9 +22,13 @@ interface MessageBubbleProps {
   outlined?: boolean;
   onTryAgain: (message: OutgoingMessage) => void;
   onDelete: (message: OutgoingMessage) => void;
+  /** Reads the conversation again for a photo's new address. */
+  onRenewPhoto: (photoId: string) => Promise<string | undefined>;
 }
 
-export function MessageBubble({ item: m, className, studioTimezone, target, outlined, onTryAgain, onDelete }: MessageBubbleProps) {
+export function MessageBubble({
+  item: m, from, className, studioTimezone, target, outlined, onTryAgain, onDelete, onRenewPhoto,
+}: MessageBubbleProps) {
   const textId = useId();
   const unsent = m.outgoing?.status === "unanswered" || m.outgoing?.status === "refused" ? m.outgoing : undefined;
   return (
@@ -38,8 +46,9 @@ export function MessageBubble({ item: m, className, studioTimezone, target, outl
           outlined && "outline-2 outline-offset-2 outline-ring",
         )}
       >
+        {m.photoCount > 0 && <MessagePhotos photos={m.photos} count={m.photoCount} from={from} onRenew={onRenewPhoto} />}
         <p id={textId} className="whitespace-pre-wrap">
-          <MessageText text={m.body} />{" "}
+          {m.body ? <MessageText text={m.body} /> : <span className="sr-only">{photoWords(m.photoCount)}</span>}{" "}
           {/* Floated: it ends the last line when there is room for it there, and starts a new one when not. */}
           <span className={cn("float-right mt-0.5 ml-2 text-xs", (!m.mine || unsent) && "text-muted-foreground")}>
             {m.outgoing && !unsent ? "Sending…" : messageTime(m.at)}

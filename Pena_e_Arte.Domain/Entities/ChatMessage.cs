@@ -19,9 +19,13 @@ public class ChatMessage : TenantEntity
     /// this message instead of writing a second one. Null for messages from before this existed.</summary>
     public Guid? ClientMessageId { get; private set; }
 
+    /// <summary>How many photos were sent with it. Stays when they are deleted, so the thread can say that they were
+    /// there.</summary>
+    public int PhotoCount { get; private set; }
+
     public static ChatMessage Create(
         Guid studioId, Guid conversationId, Guid senderUserId, string senderRole, string body,
-        Guid? appointmentId = null, Guid? clientMessageId = null) =>
+        Guid? appointmentId = null, Guid? clientMessageId = null, int photoCount = 0) =>
         new()
         {
             StudioId = studioId,
@@ -31,6 +35,7 @@ public class ChatMessage : TenantEntity
             Body = body.Trim(),
             AppointmentId = appointmentId,
             ClientMessageId = clientMessageId,
+            PhotoCount = photoCount,
         };
 
     /// <summary>Idempotent — calling this on an already-read message is a no-op.</summary>

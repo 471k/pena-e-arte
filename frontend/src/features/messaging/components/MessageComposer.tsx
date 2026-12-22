@@ -1,10 +1,14 @@
-import { useId, useLayoutEffect, type ReactNode, type RefObject } from "react";
-import { Send } from "lucide-react";
+import { useId, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import { ImagePlus, Send } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
+import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { useCoarsePointer } from "@/shared/hooks/useCoarsePointer";
 import { cn } from "@/shared/utils/cn";
 import { MAX_MESSAGE_LENGTH } from "../messageLimits";
+import { photoWords, type ChosenPhoto } from "../messagePhotos";
+import { useChosenPhotos } from "../useChosenPhotos";
+import { ChosenPhotos } from "./ChosenPhotos";
 
 const COUNT_FROM = 1800;
 
@@ -14,18 +18,24 @@ interface MessageComposerProps {
   draft: string;
   onDraftChange: (draft: string) => void;
   /** Gets the text without the spaces around it. The box is emptied by the caller and never disabled. */
-  onSend: (text: string) => void;
+  onSend: (text: string, photos: ChosenPhoto[]) => void;
+  /** Off where the studio's messages don't take photos: there is no button then. */
+  photosEnabled: boolean;
   /** Under the box, at the start of the line. */
   tools?: ReactNode;
 }
 
-export function MessageComposer({ boxRef, recipient, draft, onDraftChange, onSend, tools }: MessageComposerProps) {
+export function MessageComposer({ boxRef, recipient, draft, onDraftChange, onSend, photosEnabled, tools }: MessageComposerProps) {
   // On a touch screen Return adds a line, as in every phone's own messages app, and only the button sends (M7).
   const touch = useCoarsePointer();
   const hintId = useId();
   const countId = useId();
   const text = draft.trim();
-  const canSend = text.length > 0 && text.length <= MAX_MESSAGE_LENGTH;
+  const { photos, preparing, error, add, remove, handOver } = useChosenPhotos();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const photoButtonRef = useRef<HTMLButtonElement>(null);
+  // Not while a photo is being made ready: it would stay behind.
+  const canSend = (text.length > 0 || photos.length > 0) && text.length <= MAX_MESSAGE_LENGTH && !preparing;
   const showCount = draft.length >= COUNT_FROM;
 
   // Touch: one line that grows with the text, to five (the class's max-height), so the thread keeps the room.
@@ -38,14 +48,48 @@ export function MessageComposer({ boxRef, recipient, draft, onDraftChange, onSen
 
   function send() {
     if (!canSend) return;
-    onSend(text);
+    onSend(text, handOver());
     // Clicking the button took the cursor away, and the button is disabled once the box is empty.
     boxRef.current?.focus();
   }
 
   return (
     <div className="space-y-1 border-t p-3">
+      {photos.length > 0 && (
+        <ChosenPhotos photos={photos} onRemove={(photo) => { remove(photo); photoButtonRef.current?.focus(); }} />
+      )}
+      {error && <p role="alert" className="text-xs text-destructive-text">{error}</p>}
+      <LiveAnnouncement message={preparing ? "Preparing your photos…" : photos.length > 0 ? `${photoWords(photos.length)} added` : ""} />
       <div className="flex items-end gap-2">
+        {photosEnabled && (
+          <>
+            {/* No `capture`: a phone then offers its camera and its photos, not the camera alone. */}
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const picked = Array.from(e.target.files ?? []);
+                e.target.value = ""; // so the same photo can be picked again after "Remove"
+                void add(picked);
+              }}
+            />
+            <Button
+              ref={photoButtonRef}
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 shrink-0"
+              aria-label="Add photos"
+              aria-busy={preparing}
+              onClick={() => fileRef.current?.click()}
+            >
+              <ImagePlus aria-hidden="true" className={cn("h-5 w-5", preparing && "animate-pulse")} />
+            </Button>
+          </>
+        )}
         <Textarea
           ref={boxRef}
           value={draft}

@@ -1,5 +1,5 @@
 import { showsAppointmentLabel } from "./appointmentLabel";
-import type { ChatMessageResponse, MessageAppointmentLabel } from "./messaging.types";
+import type { ChatMessageResponse, MessageAppointmentLabel, MessagePhoto } from "./messaging.types";
 import type { OutgoingMessage } from "./outboxSlice";
 
 /** One bubble of a conversation: a message the server has, or one of this person's that hasn't reached it. */
@@ -8,6 +8,9 @@ export interface ThreadItem {
   /** The server's id; undefined until it has one. */
   id?:       string;
   body:      string;
+  photoCount: number;
+  /** Undefined until the server has said where they are. */
+  photos?:   MessagePhoto[];
   at:        string;
   mine:      boolean;
   read:      boolean;
@@ -17,7 +20,10 @@ export interface ThreadItem {
 }
 
 const fromOutbox = (m: OutgoingMessage): ThreadItem =>
-  ({ key: `outgoing-${m.id}`, body: m.body, at: m.at, mine: true, read: false, label: null, outgoing: m });
+  ({
+    key: `outgoing-${m.id}`, body: m.body, at: m.at, mine: true, read: false, label: null, outgoing: m,
+    photoCount: m.photos.length, photos: m.photos.map((photo) => ({ id: photo.url, ...photo })),
+  });
 
 /**
  * What the server has, in order, with this person's unsent messages between it. One that failed stays where it was
@@ -36,7 +42,7 @@ export function threadItems(messages: ChatMessageResponse[], outgoing: OutgoingM
     ...messages.flatMap((m, i): ThreadItem[] => [
       {
         key: m.id, id: m.id, body: m.body, at: m.createdAt, mine: m.senderUserId === myId,
-        read: m.id === lastMineId && Boolean(m.readAt),
+        read: m.id === lastMineId && Boolean(m.readAt), photoCount: m.photoCount ?? 0, photos: m.photos ?? undefined,
         label: showsAppointmentLabel(m, messages[i - 1]) ? (m.appointment ?? null) : null,
       },
       ...after(m.id),

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using NSubstitute;
+using Pena_e_Arte.Application.Messaging;
 using Pena_e_Arte.Application.Messaging.Commands;
 using Pena_e_Arte.Application.Messaging.Queries;
 using Pena_e_Arte.Contracts.Requests;
@@ -7,6 +8,7 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Messaging;
@@ -87,7 +89,7 @@ public class ConversationStatesTests
         _clock.Now = _clock.Now.AddMinutes(1);
         ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
         tenant.StudioId.Returns(_studio);
-        await new SendChatMessageHandler(_db, User(sender, whoWrites), tenant, _realtime, Substitute.For<IJobScheduler>())
+        await new SendChatMessageHandler(_db, User(sender, whoWrites), tenant, _realtime, Substitute.For<IJobScheduler>(), FakeStorage.Create(), Substitute.For<IMessagingSettings>())
             .Handle(new SendChatMessageCommand(conversation.Id, new SendChatMessageRequest("One more thing")), default);
 
         (await ListAsync(_artist)).Single().IsClosed.Should().BeFalse();
