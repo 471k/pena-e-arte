@@ -72,6 +72,8 @@ import {
   useResendArtistInviteMutation,
 } from "../artistsApi";
 import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
+import { ACCEPTED_IMAGE_TYPES } from "@/shared/hooks/useCategorizedImageUpload";
+import { prepareImage, UNREADABLE_IMAGE_MESSAGE, type PrepareImageOptions } from "@/shared/uploads/prepareImage";
 import { FILE_TOO_LARGE_MESSAGE, isTooLarge } from "@/shared/uploads/uploadLimits";
 import { useGetDesignsQuery, useMarkDesignAsCatalogItemMutation } from "@/features/designs/designsApi";
 import type { DesignResponse } from "@/features/designs/design.types";
@@ -102,6 +104,18 @@ const CATEGORY_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "healed", label: "Healed Tattoo" },
   { value: "design", label: "Design"        },
 ];
+
+/** Large enough to look sharp in the lightbox on a big screen. Most uploads are photos, so a JPEG unless parts are
+ *  see-through (a flash design on nothing must not get a black background). */
+const PORTFOLIO_PHOTO: PrepareImageOptions = { maxEdge: 2400, quality: 0.85, keepTransparency: "if-any" };
+
+/** Without the picked file's own name, which can give something away too. The ending follows the prepared picture, which
+ *  can be another type than the picked one. */
+const newPhotoKey = (artistId: string, photo: File): string =>
+  `portfolio/${artistId}/${Date.now()}.${ACCEPTED_IMAGE_TYPES[photo.type]}`;
+
+/** usePresignedUpload's words when the server refused without saying why. */
+const NO_REASON_GIVEN = "Failed to get upload URL.";
 
 const editSchema = z.object({
   firstName:  z.string().min(1, "First name is required"),
@@ -243,7 +257,11 @@ export function ArtistDetailPage() {
   const [deleteArtist,    { isLoading: isDeleting }] = useDeleteArtistMutation();
   const [resendInvite,    { isLoading: isResending }] = useResendArtistInviteMutation();
 
-  const { upload, isUploading } = usePresignedUpload();
+  const { upload, uploadError, clearError } = usePresignedUpload();
+  // From the moment a photo is picked until it is in the portfolio: made smaller, uploaded, saved.
+  const [isAddingPhoto, setIsAddingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const addPhotoError = photoError ?? (uploadError === NO_REASON_GIVEN ? "Image upload failed." : uploadError);
 
   const [isEditing,  setIsEditing]  = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -371,38 +389,51 @@ export function ArtistDetailPage() {
   }
 
   function openImagePicker(category: string) {
-    if (!id || !artist) return;
+    if (!id || !artist || isAddingPhoto) return;
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/*";
-    input.onchange = async () => {
+    input.accept = Object.keys(ACCEPTED_IMAGE_TYPES).join(",");
+    input.onchange = () => {
       const file = input.files?.[0];
       input.remove();
       if (!file) return;
-      if (isTooLarge(file)) {
-        toast.error(FILE_TOO_LARGE_MESSAGE);
-        return;
-      }
-      const objectKey = `portfolio/${id}/${Date.now()}-${file.name.replace(/\s+/g, "_")}`;
-      const publicUrl = await upload(file, objectKey);
-      if (!publicUrl) {
-        toast.error("Image upload failed.");
-        return;
-      }
-      const images = [
-        ...artist.portfolioImages.map((p) => ({ imageUrl: p.imageUrl, style: p.style, category: p.category })),
-        { imageUrl: publicUrl, style: null, category },
-      ];
-      const result = await updatePortfolio({ id, images });
-      if ("error" in result) {
-        toast.error("Failed to save portfolio image.");
-      } else {
-        const label = CATEGORY_OPTIONS.find((c) => c.value === category)?.label ?? category;
-        toast.success(`${label} added to portfolio. Pick a style so it shows up under Discover filters.`);
-      }
+      setIsAddingPhoto(true);
+      void addPortfolioPhoto(file, category).finally(() => setIsAddingPhoto(false));
     };
     document.body.appendChild(input);
     input.click();
+  }
+
+  async function addPortfolioPhoto(file: File, category: string) {
+    if (!id || !artist) return;
+    setPhotoError(null);
+    clearError();
+    if (isTooLarge(file)) {
+      setPhotoError(FILE_TOO_LARGE_MESSAGE);
+      return;
+    }
+    let photo: File;
+    try {
+      // The portfolio folder is public: the file as it came from the phone, with whatever is hidden in it, never goes
+      // there. A picture that can't be made ready is refused.
+      photo = await prepareImage(file, PORTFOLIO_PHOTO);
+    } catch {
+      setPhotoError(UNREADABLE_IMAGE_MESSAGE);
+      return;
+    }
+    const publicUrl = await upload(photo, newPhotoKey(id, photo));
+    if (!publicUrl) return; // the hook's uploadError says why
+    const images = [
+      ...artist.portfolioImages.map((p) => ({ imageUrl: p.imageUrl, style: p.style, category: p.category })),
+      { imageUrl: publicUrl, style: null, category },
+    ];
+    const result = await updatePortfolio({ id, images });
+    if ("error" in result) {
+      toast.error("Failed to save portfolio image.");
+    } else {
+      const label = CATEGORY_OPTIONS.find((c) => c.value === category)?.label ?? category;
+      toast.success(`${label} added to portfolio. Pick a style so it shows up under Discover filters.`);
+    }
   }
 
   async function removePortfolioImage(imageId: string) {
@@ -723,7 +754,7 @@ export function ArtistDetailPage() {
             {/* Portfolio tab */}
             <TabsContent value="portfolio" className="mt-4">
               {canManagePortfolio && (
-                <div className="flex justify-end mb-3">
+                <div className="mb-3 flex flex-col items-end gap-2">
                   {supportView ? (
                     // D05 4b: a menu trigger can't be blocked by a reason (Radix opens on pointer-down, and the
                     // Button only stops the click), so in a support session this is a plain button that says why.
@@ -738,14 +769,14 @@ export function ArtistDetailPage() {
                         variant="outline"
                         size="sm"
                         className="gap-1.5"
-                        disabled={isUploading || isSavingPf}
+                        disabled={isAddingPhoto || isSavingPf}
                       >
-                        {isUploading || isSavingPf ? (
+                        {isAddingPhoto || isSavingPf ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
                           <ImagePlus className="h-3.5 w-3.5" />
                         )}
-                        Add image
+                        <span aria-live="polite">{isAddingPhoto ? "Adding…" : "Add image"}</span>
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
@@ -767,6 +798,7 @@ export function ArtistDetailPage() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                   )}
+                  {addPhotoError && <p role="alert" className="text-sm text-destructive-text">{addPhotoError}</p>}
                 </div>
               )}
 

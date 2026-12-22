@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within, waitFor } from "@testing-library/react";
+import { act, render, screen, cleanup, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -24,13 +24,21 @@ import { Role } from "@/shared/types/roles";
 // ── Mocks ──────────────────────────────────────────────────────────────────────
 
 const mockUpload = vi.fn<(file: File, objectKey: string) => Promise<string | null>>();
+let mockUploadError: string | null = null;
+
+// jsdom can't open a picture; prepareImage.test.ts covers the helper and artist-portfolio-photo.spec.ts the real thing.
+const mockPrepare = vi.fn<(file: File, options: unknown) => Promise<File>>();
+vi.mock("@/shared/uploads/prepareImage", () => ({
+  UNREADABLE_IMAGE_MESSAGE: "We couldn’t read this picture. Try a JPEG, PNG or WebP.",
+  prepareImage: (file: File, options: unknown) => mockPrepare(file, options),
+}));
 
 vi.mock("@/shared/hooks/usePresignedUpload", () => ({
   usePresignedUpload: () => ({
     upload: mockUpload,
     isUploading: false,
-    uploadError: null,
-    clearError: () => {},
+    uploadError: mockUploadError,
+    clearError: () => { mockUploadError = null; },
   }),
 }));
 
@@ -167,7 +175,10 @@ const server = setupServer(
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { server.resetHandlers(); lastPortfolioUpdateBody = null; cleanup(); });
+afterEach(() => {
+  server.resetHandlers(); lastPortfolioUpdateBody = null; cleanup();
+  mockUploadError = null; mockUpload.mockReset(); mockPrepare.mockReset();
+});
 afterAll(() => server.close());
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -537,34 +548,98 @@ describe("Artists feature", () => {
       ]);
     });
 
+    /** Opens the menu, picks a category, and answers the file window it opens with this file. */
+    async function addPhoto(file: File, category = "Design"): Promise<HTMLInputElement> {
+      const user = userEvent.setup();
+      await screen.findByText("EM");
+      await user.click(screen.getByRole("tab", { name: /portfolio/i }));
+      await user.click(screen.getByRole("button", { name: "Add image" }));
+      await user.click(screen.getByRole("menuitem", { name: category }));
+      const input = await waitFor(() => {
+        const found = document.querySelector<HTMLInputElement>('input[type="file"]');
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      Object.defineProperty(input, "files", { value: [file] });
+      act(() => { input.dispatchEvent(new Event("change")); });
+      return input;
+    }
+    const phonePhoto = () => new File(["original"], "IMG 2041.png", { type: "image/png" });
+
     it("'Add image' opens a dropdown with three category options; selecting one uploads and tags that category", async () => {
       seedArtistWithImages();
+      const small = new File(["small"], "picture.jpg", { type: "image/jpeg" });
+      mockPrepare.mockResolvedValue(small);
       mockUpload.mockResolvedValue("https://r2.example.com/new-upload.jpg");
-      const user = userEvent.setup();
       renderDetail(ELENA.id);
 
       await screen.findByText("EM");
+      const user = userEvent.setup();
       await user.click(screen.getByRole("tab", { name: /portfolio/i }));
+      await user.click(screen.getByRole("button", { name: "Add image" }));
+      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Fresh Tattoo", "Healed Tattoo", "Design"]);
+      await user.keyboard("{Escape}");
 
-      await user.click(screen.getByRole("button", { name: /add image/i }));
-      expect(screen.getByRole("menuitem", { name: "Fresh Tattoo" })).toBeInTheDocument();
-      expect(screen.getByRole("menuitem", { name: "Healed Tattoo" })).toBeInTheDocument();
-      expect(screen.getByRole("menuitem", { name: "Design" })).toBeInTheDocument();
-
-      await user.click(screen.getByRole("menuitem", { name: "Design" }));
-
-      // Selecting a category triggers a native file input click; simulate the file being chosen.
-      await waitFor(() => expect(mockUpload).not.toHaveBeenCalled());
-      const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement | null;
-      expect(fileInput).not.toBeNull();
-      const file = new File(["x"], "new.jpg", { type: "image/jpeg" });
-      Object.defineProperty(fileInput, "files", { value: [file] });
-      fileInput!.dispatchEvent(new Event("change"));
+      const original = phonePhoto();
+      const input = await addPhoto(original);
+      expect(input.accept).toBe("image/jpeg,image/png,image/webp");
 
       await waitFor(() => expect(lastPortfolioUpdateBody).not.toBeNull());
       expect(lastPortfolioUpdateBody!.images).toContainEqual({
         imageUrl: "https://r2.example.com/new-upload.jpg", style: null, category: "design",
       });
+      // The small copy goes up, never the picked file, and the picked file's own name stays here.
+      expect(mockPrepare).toHaveBeenCalledWith(original, { maxEdge: 2400, quality: 0.85, keepTransparency: "if-any" });
+      expect(mockUpload).toHaveBeenCalledTimes(1);
+      expect(mockUpload.mock.calls[0][0]).toBe(small);
+      expect(mockUpload.mock.calls[0][1]).toMatch(new RegExp(`^portfolio/${ELENA.id}/\\d+\\.jpg$`));
+    });
+
+    it("refuses a picture that can't be read, and never uploads the picked file instead", async () => {
+      seedArtistWithImages();
+      mockPrepare.mockRejectedValue(new Error("anything"));
+      renderDetail(ELENA.id);
+      await addPhoto(phonePhoto());
+      expect(await screen.findByRole("alert")).toHaveTextContent("We couldn’t read this picture. Try a JPEG, PNG or WebP.");
+      expect(mockUpload).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Add image" })).toBeEnabled();
+    });
+
+    it("refuses a file over 25 MB before opening it", async () => {
+      seedArtistWithImages();
+      const huge = phonePhoto();
+      Object.defineProperty(huge, "size", { value: 25 * 1024 * 1024 + 1 });
+      renderDetail(ELENA.id);
+      await addPhoto(huge);
+      expect(await screen.findByRole("alert")).toHaveTextContent("This file is too large. Files can be up to 25 MB.");
+      expect(mockPrepare).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["the server's reason", "Your studio has reached its storage limit.", "Your studio has reached its storage limit."],
+      ["a general line when it gave none", "Failed to get upload URL.", "Image upload failed."],
+    ])("when the upload is refused, shows %s and saves nothing", async (_name, hookSays, shown) => {
+      seedArtistWithImages();
+      mockPrepare.mockImplementation((file) => Promise.resolve(file));
+      mockUpload.mockImplementation(() => { mockUploadError = hookSays; return Promise.resolve(null); });
+      renderDetail(ELENA.id);
+      await addPhoto(phonePhoto());
+      expect(await screen.findByRole("alert")).toHaveTextContent(shown);
+      expect(lastPortfolioUpdateBody).toBeNull();
+    });
+
+    it("is busy from the pick on, while the photo is still being made smaller", async () => {
+      seedArtistWithImages();
+      let ready: (file: File) => void = () => {};
+      mockPrepare.mockImplementation(() => new Promise((resolve) => { ready = resolve; }));
+      mockUpload.mockResolvedValue("https://r2.example.com/new-upload.jpg");
+      renderDetail(ELENA.id);
+      await addPhoto(phonePhoto());
+      expect(await screen.findByRole("button", { name: "Adding…" })).toBeDisabled();
+      expect(screen.getByText("Adding…")).toHaveAttribute("aria-live", "polite");
+      ready(new File(["small"], "picture.jpg", { type: "image/jpeg" }));
+      expect(await screen.findByRole("button", { name: "Add image" })).toBeEnabled();
+      expect(lastPortfolioUpdateBody).not.toBeNull();
     });
 
     it("a non-manager viewer sees a read-only category badge instead of the select", async () => {

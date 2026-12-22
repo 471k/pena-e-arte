@@ -119,7 +119,7 @@ describe("PublicPageCard", () => {
     await user.upload(screen.getByTestId("public-page-logo-input"), png());
 
     expect(await screen.findByRole("img", { name: "Your logo" })).toHaveAttribute("src", expect.stringMatching(/^blob:/));
-    expect(prepare).toHaveBeenCalledWith(expect.any(File), { maxEdge: 512, quality: 0.85, keepTransparency: true });
+    expect(prepare).toHaveBeenCalledWith(expect.any(File), { maxEdge: 512, quality: 0.85, keepTransparency: "always" });
     expect(presigned).toEqual([]);
 
     await user.click(button("Save"));
@@ -139,7 +139,7 @@ describe("PublicPageCard", () => {
     await screen.findByRole("button", { name: "Upload cover photo" });
     await user.upload(screen.getByTestId("public-page-cover-input"), png("shop.png"));
     await screen.findByRole("img", { name: "Your cover photo" });
-    expect(prepare).toHaveBeenCalledWith(expect.any(File), { maxEdge: 2000, quality: 0.85, keepTransparency: false });
+    expect(prepare).toHaveBeenCalledWith(expect.any(File), { maxEdge: 2000, quality: 0.85, keepTransparency: "never" });
     await user.click(button("Save"));
     await waitFor(() => expect(saves).toHaveLength(1));
     expect(presigned.map((p) => p.objectKey)).toEqual(["portfolio/studio/cover"]);
