@@ -2,8 +2,11 @@ using System.Data.Common;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Pena_e_Arte.Application.Appointments.ClientImages;
 using Pena_e_Arte.Application.Appointments.Queries;
+using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -74,6 +77,36 @@ public class ClientAppointmentReadinessIntegrationTests(DatabaseFixture fixture)
 
         (await Detail(s, id)).Readiness.Should().OnlyContain(r => r.Satisfied);
         (await Mine(s)).Single(a => a.Id == id).Readiness.Should().Be(new AppointmentReadinessSummaryResponse(4, 4));
+    }
+
+    [Fact]
+    public async Task AnAreaPhoto_IsNotAReferenceImage_AndTakesNoneOfTheSixPlaces()
+    {
+        Seeded s = await Seed(appointments: 1);
+        Guid id = s.AppointmentIds[0];
+        await using (AppDbContext ctx = fixture.CreateDbContext(s.StudioId))
+        {
+            ctx.AppointmentAttachments.Add(new AppointmentAttachment { StudioId = s.StudioId, AppointmentId = id, ImageUrl = "https://r2.test/area.jpg", Category = AppointmentAttachmentCategory.AreaPhoto });
+            await ctx.SaveChangesAsync();
+        }
+
+        (await Detail(s, id)).Readiness.Single(r => r.Key == "ReferenceImage").Satisfied.Should().BeFalse();
+
+        IR2Service r2 = FakeStorage.Create();
+        List<string> six = Enumerable.Range(1, MyAppointmentImageRules.MaxReferenceImages)
+            .Select(i => $"{FakeStorage.PrivateUrl}/{MyAppointmentImageRules.KeyPrefix(s.StudioId, id)}{i}.jpg").ToList();
+        six.Should().HaveCount(6);
+        await using (AppDbContext ctx = fixture.CreateDbContext(s.StudioId))
+        {
+            UseClient(s);
+            IReadOnlyList<AppointmentAttachmentResponse> references = await new AddMyAppointmentImagesHandler(
+                    ctx, _user, r2, Substitute.For<IRealtimeNotifier>(), TimeProvider.System,
+                    NullLogger<AddMyAppointmentImagesHandler>.Instance)
+                .Handle(new AddMyAppointmentImagesCommand(id, new AddMyAppointmentImagesRequest(six)), default);
+            references.Should().HaveCount(6);
+        }
+
+        (await Detail(s, id)).Readiness.Single(r => r.Key == "ReferenceImage").Satisfied.Should().BeTrue();
     }
 
     [Fact]

@@ -304,6 +304,13 @@ public class AppointmentConfiguration : IEntityTypeConfiguration<Appointment>
 }
 ```
 
+### A default on an enum or yes/no column needs its sentinel
+
+`HasDefaultValue(X)` on an enum or bool must be followed by `HasSentinel(X)` when `X` isn't the type's zero. EF leaves
+a property out of the INSERT when it holds the sentinel, normally the zero, and the database then writes its default:
+every booking photo marked "area" (`AreaPhoto`, the zero) was stored as `Reference` until 22 Dec 2026. The in-memory
+context has no database defaults and never shows it. `DatabaseDefaultSentinelTests` reads the whole model.
+
 ---
 
 ## Naming Conventions (MySQL)

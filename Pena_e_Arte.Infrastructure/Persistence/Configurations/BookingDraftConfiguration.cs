@@ -45,7 +45,9 @@ public class BookingDraftAttachmentConfiguration : TenantEntityConfiguration<Boo
         builder.Property(a => a.Category)
                .HasConversion<string>()
                .HasMaxLength(16)
-               .HasDefaultValue(Domain.Enums.AppointmentAttachmentCategory.Reference);
+               .HasDefaultValue(Domain.Enums.AppointmentAttachmentCategory.Reference)
+               // As in AppointmentAttachmentConfiguration: AreaPhoto is the enum's zero, not "not set".
+               .HasSentinel(Domain.Enums.AppointmentAttachmentCategory.Reference);
 
         builder.HasIndex(a => a.DraftId)
                .HasDatabaseName("ix_booking_draft_attachments_draft_id");

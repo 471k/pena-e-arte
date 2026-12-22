@@ -66,6 +66,27 @@ public class BookingDraftIntegrationTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task ADraftsAreaAndReferencePhotos_KeepTheirCategories()
+    {
+        Guid studio = Guid.NewGuid();
+        Caller me = new(Guid.NewGuid());
+        await using (AppDbContext save = fixture.CreateDbContext(studio))
+            await new SaveMyBookingDraftHandler(save, me, Tenant(studio), FakeStorage.Create(), TimeProvider.System)
+                .Handle(new SaveMyBookingDraftCommand(new SaveBookingDraftRequest("{}",
+                    [new($"{Address}/area.jpg", "AreaPhoto"), new($"{Address}/ref.jpg", "Reference")])), default);
+
+        // Read back on another context: the one that saved still holds what it was given, not what was stored.
+        await using AppDbContext read = fixture.CreateDbContext(studio);
+        BookingDraftResponse? draft = await new GetMyBookingDraftHandler(read, me, FakeStorage.Create(), TimeProvider.System)
+            .Handle(new GetMyBookingDraftQuery(), default);
+
+        draft!.Images.Select(i => (i.Url, i.Category)).Should().BeEquivalentTo(new[]
+        {
+            ($"{Address}/area.jpg", "AreaPhoto"), ($"{Address}/ref.jpg", "Reference"),
+        });
+    }
+
+    [Fact]
     public async Task TheSweepsReader_UnderJobConditions_StillProtectsADraftsPhoto()
     {
         Guid studio = Guid.NewGuid();
