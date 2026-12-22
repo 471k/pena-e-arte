@@ -48,22 +48,14 @@ import {
   HOME_STUDIOS_DISPLAY,
   HOME_STUDIOS_TAGLINE,
 } from "../homeCopy";
+import { BIG_HEADING, CONTAINER, DISPLAY, ROW_LINK, SECTION_GAP } from "../publicLayout";
 
 // REDESIGN-INK P1 (18 Dec 2026): the page is the After Hours ink (data-theme="public-ink", dark in both colour
 // schemes, decisions D1 and D2), with ivory "paper" sections and the violet For studios band. The layout follows the
 // design canvas's Main and HomePhone screens; the measurements below come from there.
 
-/** Each band's content width: 1440px at most, with the screen's side padding (20px below 900, up to 80px). */
-const CONTAINER: string = "mx-auto w-full max-w-[90rem] px-5 min-[900px]:px-[clamp(1.25rem,5.5vw,5rem)]";
-const SECTION_GAP: string = "pt-[clamp(4rem,8vw,7.5rem)]";
 const ROW_HEADING: string = "text-[clamp(1.875rem,3.4vw,3rem)] font-semibold leading-[1.04] tracking-[-0.04em]";
-const BIG_HEADING: string = "text-[clamp(2.125rem,4.2vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.04em]";
-const ROW_LINK: string =
-  "inline-flex min-h-11 items-center text-[17px] font-medium text-link underline underline-offset-4 hover:text-foreground " +
-  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm";
 const EYEBROW: string = "text-[13px] font-medium uppercase tracking-[0.15em]";
-// D4: the hero h1 and the band's display line in the brand display face, scoped to this page by --font-brand-display.
-const DISPLAY: string = "font-brand-display font-bold tracking-[-0.02em]";
 /** Text in the hero sits above the cartridge (index.css .ink-cartridge is z-index 1). */
 const ABOVE_ART: string = "relative z-[2]";
 

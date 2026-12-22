@@ -74,7 +74,7 @@ export function PlanCard({ plan, period, now }: PlanCardProps) {
 
       <Link
         to="/register"
-        className={cn(buttonVariants({ variant: recommended ? "default" : "outline", wrapLabel: true }), "mt-6")}
+        className={cn(buttonVariants({ variant: recommended ? "default" : "outline", wrapLabel: true }), "mt-6 min-h-11")}
       >
         {choosePlan(plan.name)}
         {badge !== null && (

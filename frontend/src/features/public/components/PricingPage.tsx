@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { PublicContentLayout } from "./PublicContentLayout";
+import { STUDIO_H1 } from "../publicLayout";
+import { StudioContentLayout } from "./StudioContentLayout";
 import { MarketingCtaRow } from "./MarketingCtaRow";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useGetPublicPlansQuery, type PublicPlanResponse } from "../publicApi";
@@ -79,13 +80,12 @@ export function PricingPage() {
   const timeLeft = offer ? formatTimeLeft(offer.endsAtUtc, new Date(now)) : null;
 
   return (
-    <PublicContentLayout
+    <StudioContentLayout
       title={ROUTE_META["/pricing"].title}
       description={ROUTE_META["/pricing"].description}
       canonicalPath="/pricing"
-      wide
     >
-      <h1 className="text-3xl font-semibold tracking-tight">{PRICING_HEADLINE}</h1>
+      <h1 className={STUDIO_H1}>{PRICING_HEADLINE}</h1>
       <p className="mt-3 max-w-2xl text-muted-foreground">{PRICING_SUBLINE}</p>
 
       {isLoading && (
@@ -191,6 +191,6 @@ export function PricingPage() {
       )}
 
       <MarketingCtaRow showPricing={false} />
-    </PublicContentLayout>
+    </StudioContentLayout>
   );
 }

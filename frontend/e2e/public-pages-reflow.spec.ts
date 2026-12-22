@@ -119,7 +119,7 @@ test("public header at 390px: every link is at least 44px tall and the header ke
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await page.setViewportSize({ width: 390, height: 800 });
   await mockApiFallback(page);
-  await page.goto("/pricing");
+  await page.goto("/contact"); // /pricing has the header for studios: studio-pages.spec.ts measures that one
   const nav = page.getByRole("navigation", { name: "Site navigation" });
   await expect(nav).toBeVisible();
   const heights = await nav.getByRole("link").evaluateAll((links) =>

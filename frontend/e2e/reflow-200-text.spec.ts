@@ -80,7 +80,7 @@ for (const width of [320, 360] as const) {
 // screen at 200% text on main a4df2348 (193px at 360), a header gap no spec covers yet (mobile-header.spec.ts covers
 // the four signed-in headers only). Recorded as a follow-up in the LP1 report; this pins that the page body reflows.
 for (const width of [320, 360] as const) {
-  for (const path of ["/", "/features", "/faq"]) {
+  for (const path of ["/", "/features", "/pricing", "/faq", "/use/booking"]) {
     test(`public ${path} content at ${width}px and 200% text: nothing runs past the screen`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.addInitScript(() => {
@@ -167,7 +167,7 @@ for (const c of [{ path: "/discover", width: 386 }, { path: "/s/tinta-alma", wid
 // screen: no element box and no line of text (a long word overflows its box without moving the box).
 // Scoped to <header> on purpose: page bodies still have known overflows at this size (LP3 report follow-ups:
 // "/" band button (then "See how it works for studios", now "See how it works"), the studio page's name, artist names and review button).
-for (const path of ["/", "/discover", "/pricing", "/s/tinta-alma"]) {
+for (const path of ["/", "/discover", "/pricing", "/features", "/s/tinta-alma"]) {
   test(`public header on ${path} at 320px and 200% text: nothing runs past the screen`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
     await page.setViewportSize({ width: 320, height: 800 });

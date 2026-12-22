@@ -673,12 +673,14 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Pricing page</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>The public price list at <code>/pricing</code>, reached from <strong>For studios</strong> in the site header, the home page's For studios panel, and every Features and use-case page. It opens with &ldquo;Start free. Pay when your studio grows.&rdquo; Every plan name, price and limit on it comes from the live plan catalogue, so it always matches what a studio can buy from Billing inside the app.</p>
+<p>The public price list at <code>/pricing</code>, reached from <strong>For studios</strong> in the site header, the home page's For studios panel, and every Features and use-case page. It opens with &ldquo;Start free. Pay when your studio grows.&rdquo; Every plan name, price and limit on it comes from the live plan catalogue, so it always matches what a studio can buy from Billing inside the app. Like the <a href="#guest-home">home page</a>, it is always dark. Its header is the one for studios, shared with Features, the FAQ and the pages about booking, deposits and consent forms: <strong>Features</strong>, <strong>Pricing</strong>, <strong>FAQ</strong>, <strong>Sign in</strong> and, where there is room, <strong>Start your free trial</strong>. Looking for a studio to book instead? <strong>Find a studio</strong> in the footer opens <a href="#guest-discover">Discover</a>.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 520" role="img" aria-label="Pricing page wireframe">
 <rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
 <text x="16" y="21" font-size="11" font-weight="700">TattooOS</text>
-<text x="560" y="21" font-size="10" fill-opacity="0.6">Discover · Sign in · Sign up · For studios</text>
+<text x="600" y="21" font-size="10" fill-opacity="0.6" text-anchor="end">Features · <tspan text-decoration="underline">Pricing</tspan> · FAQ · Sign in</text>
+<rect x="610" y="7" width="134" height="20" rx="3" fill="currentColor" fill-opacity="0.3"/>
+<text x="677" y="21" font-size="9" text-anchor="middle">Start your free trial</text>
 <rect x="40" y="54" width="360" height="20" rx="3" fill="currentColor" fill-opacity="0.12"/>
 <rect x="40" y="88" width="210" height="30" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
 <rect x="43" y="91" width="80" height="24" rx="3" fill="currentColor" fill-opacity="0.3"/>
