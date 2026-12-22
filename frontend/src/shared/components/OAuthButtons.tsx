@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { GoogleSignInButton } from "@/shared/components/GoogleSignInButton";
+import { loadAppleIdentity, loadGoogleIdentity } from "@/shared/auth/identityScripts";
 import { useAppleSignIn }     from "@/shared/hooks/useAppleSignIn";
 import { apiErrorBody }       from "@/shared/utils/apiError";
 
@@ -58,6 +59,12 @@ export function OAuthButtons({ onToken, disabled = false, signUpLinks }: OAuthBu
   // unconfigured Apple OAuth app (no credentials provisioned yet) means an absent
   // button, not a visibly broken one.
   const isAppleConfigured = Boolean(import.meta.env.VITE_APPLE_CLIENT_ID);
+
+  // Fetched here and not in index.html: only people who can sign in with them contact Google or Apple.
+  useEffect(() => {
+    loadGoogleIdentity();
+    if (isAppleConfigured) loadAppleIdentity();
+  }, [isAppleConfigured]);
 
   async function handleGoogleCredential(idToken: string) {
     setError(null);

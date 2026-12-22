@@ -3,7 +3,7 @@
  * and resolves with the Apple ID token string.
  * Rejects if the SDK is not loaded or the user cancels.
  *
- * No npm packages — relies on window.AppleID injected by the Apple CDN script.
+ * No npm packages — relies on window.AppleID, set by Apple's script (identityScripts.ts, loaded by OAuthButtons).
  * Apple Sign In requires HTTPS even in development (use a proxy or ngrok).
  */
 export function useAppleSignIn(): () => Promise<string> {

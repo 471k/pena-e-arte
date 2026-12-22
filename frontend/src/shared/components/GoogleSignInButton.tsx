@@ -70,7 +70,8 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
       return iframe !== null && iframe.clientWidth > 0 && iframe.clientHeight > 0;
     };
 
-    // Google's script is loaded `async` (index.html), so it can arrive AFTER this component mounts. Measured on
+    // Google's script is asked for when the sign-in buttons mount (identityScripts.ts), so it arrives AFTER this
+    // component mounts. It used to be in index.html, `async`, and could be late there too. Measured on
     // production 25 Nov: in 4 of 5 loads the component mounted 17-25 ms before window.google existed, and the old
     // "SDK missing at mount means failed" check turned Google sign-in off for good. So we wait for the SDK
     // (SDK_WAIT_MS), then give Google RENDER_CHECK_DELAY_MS to size its button. The container stays inert and

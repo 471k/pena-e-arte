@@ -43,8 +43,8 @@ export async function mockAuthLogin(page: Page, token: string) {
 }
 
 /**
- * index.html loads Google's and Apple's sign-in scripts from the internet, and `waitForLoadState("networkidle")` waits
- * for them: a slow answer from either failed a test that has nothing to do with them. This answers every outside
+ * The sign-in pages load Google's script from the internet (every page did until 22 Dec 2026), and
+ * `waitForLoadState("networkidle")` waits for it: a slow answer failed a test that has nothing to do with it. This answers every outside
  * address with an empty script. Call it before the other mocks: Playwright asks the newest route first.
  */
 export async function answerOutsideRequests(page: Page) {
