@@ -83,7 +83,11 @@ public class GiftCardAndPackageSalesGuardTests
         _db.Packages.Add(package);
         _db.Clients.Add(new Client
         {
-            StudioId = _studioId, UserId = _currentUser.UserId, FirstName = "C", LastName = "L", Email = "c@example.com",
+            StudioId = _studioId,
+            UserId = _currentUser.UserId,
+            FirstName = "C",
+            LastName = "L",
+            Email = "c@example.com",
         });
         await _db.SaveChangesAsync();
         PurchasePackageHandler sut = new(_db, _tenant, _currentUser, _provider, _referenceAmounts);
