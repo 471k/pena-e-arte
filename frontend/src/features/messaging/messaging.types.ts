@@ -1,3 +1,6 @@
+import type { AppointmentStatus } from "@/features/appointments/appointment.types";
+import type { DesignStatus, DesignWaitingOn } from "@/features/designs/design.types";
+
 export interface ConversationResponse {
   id:                 string;
   otherUserId:        string;
@@ -50,6 +53,39 @@ export interface ChatMessageResponse {
   appointment?:   MessageAppointmentLabel | null;
   /** The sender's own id for it (outboxSlice). */
   clientMessageId?: string | null;
+}
+
+/** The client on the other side of a conversation, for the staff member writing with them. No contact details, no health data. */
+export interface ConversationClient {
+  clientId:  string;
+  firstName: string;
+  lastName:  string;
+  /** The nearest one that is requested or confirmed and hasn't ended. */
+  nextAppointment: {
+    id:              string;
+    /** UTC: render it in the studio's timezone. */
+    startsAt:        string;
+    durationMinutes: number;
+    serviceName:     string | null;
+    artistName:      string | null;
+    status:          AppointmentStatus;
+    depositAmount:   number;
+    currency:        string;
+    /** In the server's words, the same as on the artist's preparation card. */
+    depositState:    string;
+    /** Null for an artist whose client this isn't: consent forms are health data. */
+    consentState:    string | null;
+    consentFormId:   string | null;
+  } | null;
+  latestDesign: { id: string; title: string; status: DesignStatus; waitingOn: DesignWaitingOn } | null;
+}
+
+/** Text the studio's team keeps for messages it writes often. */
+export interface SavedReply {
+  id:      string;
+  title:   string;
+  body:    string;
+  canEdit: boolean;
 }
 
 export interface ConversationContactResponse {

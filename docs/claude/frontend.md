@@ -763,6 +763,10 @@ success) live in the shared primitives, so use them rather than re-creating them
   visit to another page, are never written to the device (`localStorage`, `sessionStorage`), and go at sign-out. While
   one waits, `beforeunload` asks before the tab closes. The browser makes the message's id once and sends it again with
   "Try again", so the server stores it once.
+- **`useMediaQuery(query)`** (`shared/hooks`) is for the few cases where a width decides which component is on the page,
+  not only how it looks: Messages shows the client panel beside the conversation from 80rem and as a `Sheet` below.
+  Showing both and hiding one with CSS would ask the server twice and give screen readers two "About" regions. Anything
+  CSS can do stays in CSS. In tests jsdom answers for a 1,024px window: stub `matchMedia` to choose.
 - **A pinned header that wraps tall unpins on a SHORT viewport, by height** (`sticky short-viewport:relative`; the
   `short-viewport` variant is `@media (max-height: 30rem)` in `index.css`). At 400% zoom on 1280x1024 the viewport is
   320x256: Discover's header (234px), the wrapped Schedule header (137px) and the public page header with the

@@ -23,6 +23,7 @@ public static class MessagingEndpoints
         group.MapPost("{id:guid}/unread", MarkUnread);
         group.MapPost("{id:guid}/close", Close).RequireAuthorization("ArtistAndAbove");
         group.MapPost("{id:guid}/reopen", Reopen).RequireAuthorization("ArtistAndAbove");
+        group.MapGet("{id:guid}/client", GetClient).RequireAuthorization("ArtistAndAbove");
     }
 
     private static async Task<IResult> GetConversations(ISender mediator, CancellationToken ct) =>
@@ -30,6 +31,9 @@ public static class MessagingEndpoints
 
     private static async Task<IResult> GetContacts(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetConversationContactsQuery(), ct));
+
+    private static async Task<IResult> GetClient(Guid id, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetConversationClientQuery(id), ct));
 
     private static async Task<IResult> GetUnreadCount(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetUnreadMessageCountQuery(), ct));

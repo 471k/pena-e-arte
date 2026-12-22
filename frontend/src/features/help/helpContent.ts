@@ -1033,7 +1033,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Message a client or the studio owner",
     route: "/messages",
-    keywords: ["messages", "chat", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again"],
+    keywords: ["messages", "chat", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"],
     summary: "Send a real-time message to a client you have an appointment with or who's assigned to you, or to the studio owner.",
     steps: [
       "Open Messages from the menu, or click \"Message [client name]\" from an appointment's detail page.",
@@ -1046,6 +1046,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Scroll up to load older messages. If someone writes while you're reading them, a button takes you to the newest one.",
       "The search field above the list finds names and the words in messages, in closed conversations too. Accents don't matter. Choose a message and the conversation opens there.",
       "The buttons under the search show part of the list: all open ones, unread ones, clients or closed ones.",
+      "Beside a client's conversation you see their next appointment and its deposit, their latest design with you and whether the consent form is signed. Links open the client's profile, the appointment, the design and the form. On a narrower window or a phone, the \"About\" button beside the client's name opens it. The consent form shows only while the client is yours.",
       "\"More actions\" (the three dots) in a conversation has \"Mark as unread\" and \"Close conversation\". The client isn't told and still sees the conversation. It opens again when either of you writes.",
       "A message that couldn't be sent stays in the conversation as \"Not sent\", with \"Try again\" and \"Delete\"; trying again never sends it twice. It waits while you look at other pages, but is lost when you close the tab or sign out, so the browser asks before the tab closes.",
       "\"Read\" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.",
@@ -1054,7 +1055,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "If the recipient is offline, they get a one-time email so a burst of messages doesn't flood their inbox.",
       "When a client writes from their appointment's page, their message carries a small label with that appointment's day, time and service (in your studio's local time) — so you know which booking they mean. Click it to open the appointment's detail page. It appears once at the start of a run of messages about the same appointment, and in the conversation list when the latest message is about one. After a reschedule it shows the new date.",
     ],
-    relatedArticleIds: ["artist-schedule"],
+    relatedArticleIds: ["artist-saved-replies", "artist-schedule"],
+  },
+  {
+    id: "artist-saved-replies",
+    roles: [Artist],
+    title: "Saved replies",
+    route: "/messages",
+    keywords: ["saved replies", "quick reply", "template", "canned", "canned response", "snippet", "standard text", "save as reply"],
+    summary: "Keep texts you send often, such as aftercare or prices, and put one in a message with a few clicks.",
+    steps: [
+      "Open a conversation in Messages and choose \"Saved replies\" under the message box.",
+      "Search by title if the list is long, then choose a reply. Its text goes into the box where the cursor is. Nothing is sent yet: change it if you like, then send it.",
+      "To add one, choose \"New reply\", give it a title and write the text. Only your team sees the title.",
+      "To keep what you just wrote, choose \"Save as reply\": the new reply starts with the text in the box.",
+    ],
+    tips: [
+      "Saved replies belong to the studio: the owner and every artist can use all of them. Clients never see the list.",
+      "The pencil changes a reply and the bin deletes it, after asking you. You see them on the replies you wrote; the owner can change and delete all of them.",
+      "A studio can keep 50. A title has at most 80 characters and a text at most 2,000. A reply that would make your message longer than 2,000 characters isn't added, and the page says so.",
+    ],
+    relatedArticleIds: ["artist-messaging"],
   },
 
   // ── Owner ───────────────────────────────────────────────────────────────
@@ -2342,7 +2363,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Message any artist or client",
     route: "/messages",
-    keywords: ["messages", "chat", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again"],
+    keywords: ["messages", "chat", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"],
     summary: "Send a real-time message to any artist or client at your studio.",
     steps: [
       "Open Messages from the menu, or click \"Message [client name]\" from an appointment's detail page.",
@@ -2355,6 +2376,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Scroll up to load older messages. If someone writes while you're reading them, a button takes you to the newest one.",
       "The search field above the list finds names and the words in messages, in closed conversations too. Accents don't matter. Choose a message and the conversation opens there.",
       "The buttons under the search show part of the list: all open ones, unread ones, clients, artists or closed ones.",
+      "Beside a client's conversation you see their next appointment and its deposit, their latest design and whether the consent form is signed. Links open the client's profile, the appointment, the design and the form. On a narrower window or a phone, the \"About\" button beside the client's name opens it.",
       "\"More actions\" (the three dots) in a conversation has \"Mark as unread\" and \"Close conversation\". The client isn't told and still sees the conversation. It opens again when either of you writes.",
       "A message that couldn't be sent stays in the conversation as \"Not sent\", with \"Try again\" and \"Delete\"; trying again never sends it twice. It waits while you look at other pages, but is lost when you close the tab or sign out, so the browser asks before the tab closes.",
       "\"Read\" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.",
@@ -2362,6 +2384,27 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "If your messages can't be loaded, the page says so with a \"Try again\" button. It never shows an empty inbox when the real problem is the connection.",
       "When a client writes from their appointment's page, their message carries a small label with that appointment's day, time and service (in your studio's local time). Click it to open the appointment's detail page. It also shows in the conversation list when the latest message is about an appointment, and follows any reschedule.",
     ],
+    relatedArticleIds: ["owner-saved-replies"],
+  },
+  {
+    id: "owner-saved-replies",
+    roles: [Owner],
+    title: "Saved replies",
+    route: "/messages",
+    keywords: ["saved replies", "quick reply", "template", "canned", "canned response", "snippet", "standard text", "save as reply"],
+    summary: "Keep texts you send often, such as aftercare or prices, and put one in a message with a few clicks.",
+    steps: [
+      "Open a conversation in Messages and choose \"Saved replies\" under the message box.",
+      "Search by title if the list is long, then choose a reply. Its text goes into the box where the cursor is. Nothing is sent yet: change it if you like, then send it.",
+      "To add one, choose \"New reply\", give it a title and write the text. Only your team sees the title.",
+      "To keep what you just wrote, choose \"Save as reply\": the new reply starts with the text in the box.",
+    ],
+    tips: [
+      "Saved replies belong to the studio: the owner and every artist can use all of them. Clients never see the list.",
+      "The pencil changes a reply and the bin deletes it, after asking you. As the owner you can do that with every reply.",
+      "A studio can keep 50. A title has at most 80 characters and a text at most 2,000. A reply that would make your message longer than 2,000 characters isn't added, and the page says so.",
+    ],
+    relatedArticleIds: ["owner-messaging"],
   },
   // ── Admin ──────────────────────────────────────────────────────────────
   {

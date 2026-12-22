@@ -1,4 +1,5 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { ArrowDown, ArrowLeft, EllipsisVertical, RotateCw } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
@@ -11,11 +12,13 @@ import { useMinuteClock } from "@/shared/hooks/useMinuteClock";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { apiErrorBody } from "@/shared/utils/apiError";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { Role } from "@/shared/types/roles";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { messagesInOrder, messagingApi, useGetMessagesInfiniteQuery, useMarkConversationReadMutation } from "../messagingApi";
 import type { ConversationResponse } from "../messaging.types";
 import { initials } from "../initials";
 import { dayHeading, dayKey } from "../messageDates";
+import { MAX_MESSAGE_LENGTH } from "../messageLimits";
 import { removeOutgoing, sendAgain, sendInBackground } from "../outboxSlice";
 import { roleLabel } from "../roleLabel";
 import { threadItems } from "../threadItems";
@@ -25,6 +28,7 @@ import { useThreadScroll } from "../useThreadScroll";
 import { ConversationGone } from "./ConversationGone";
 import { MessageBubble } from "./MessageBubble";
 import { MessageComposer } from "./MessageComposer";
+import { SavedReplies } from "./SavedReplies";
 
 interface ConversationThreadProps {
   conversation: ConversationResponse;
@@ -37,11 +41,16 @@ interface ConversationThreadProps {
   onMarkUnread: () => void;
   /** Closes the conversation, or opens a closed one again. Not for clients. */
   onSetClosed?: (closed: boolean) => void;
+  /** Opens what is known about the other person, on a window with no room for it beside the conversation. */
+  about?: ReactNode;
 }
 
-export function ConversationThread({ conversation, onBack, picks = 0, target, onMarkUnread, onSetClosed }: ConversationThreadProps) {
+export function ConversationThread({
+  conversation, onBack, picks = 0, target, onMarkUnread, onSetClosed, about,
+}: ConversationThreadProps) {
   const { id: conversationId, otherDisplayName: name } = conversation;
   const currentUserId = useAppSelector((s) => s.auth.user?.id);
+  const isClient = useAppSelector((s) => s.auth.role) === Role.Client;
   const {
     data, isLoading, isError, error, isFetching, refetch,
     hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError,
@@ -107,6 +116,17 @@ export function ConversationThread({ conversation, onBack, picks = 0, target, on
     else if (picks > 0 && !touch) textRef.current?.focus({ preventScroll: true });
   }, [picks, touch]);
 
+  /** At the cursor, in place of what is selected. It is known once the box has the new text, so that comes first. */
+  function insertReply(text: string): boolean {
+    const box = textRef.current;
+    const from = box?.selectionStart ?? draft.length;
+    const next = draft.slice(0, from) + text + draft.slice(box?.selectionEnd ?? from);
+    if (next.length > MAX_MESSAGE_LENGTH) return false;
+    flushSync(() => setDraft(next));
+    box?.setSelectionRange(from + text.length, from + text.length);
+    return true;
+  }
+
   const announcement = useArrivalAnnouncement(messages, currentUserId, name);
   const newCount = atEnd || !messages || !leftAt
     ? 0
@@ -138,9 +158,11 @@ export function ConversationThread({ conversation, onBack, picks = 0, target, on
         <span className="shrink-0 text-xs text-muted-foreground">
           {roleLabel(conversation.otherRole)}{conversation.isClosed && " · Closed"}
         </span>
+        <span className="ml-auto" />
+        {about}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" aria-label="More actions" className="-mr-3 ml-auto h-11 w-11 shrink-0">
+            <Button type="button" variant="ghost" size="icon" aria-label="More actions" className="-mr-3 h-11 w-11 shrink-0">
               <EllipsisVertical aria-hidden="true" className="h-5 w-5" />
             </Button>
           </DropdownMenuTrigger>
@@ -274,6 +296,7 @@ export function ConversationThread({ conversation, onBack, picks = 0, target, on
           void dispatch(sendInBackground({ conversationId, name, body: text }));
           goToEnd();
         }}
+        tools={!isClient && <SavedReplies boxRef={textRef} draft={draft} onInsert={insertReply} />}
       />
     </div>
   );

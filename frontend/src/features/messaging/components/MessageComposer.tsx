@@ -1,11 +1,11 @@
-import { useId, useLayoutEffect, type RefObject } from "react";
+import { useId, useLayoutEffect, type ReactNode, type RefObject } from "react";
 import { Send } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { useCoarsePointer } from "@/shared/hooks/useCoarsePointer";
 import { cn } from "@/shared/utils/cn";
+import { MAX_MESSAGE_LENGTH } from "../messageLimits";
 
-const MAX_BODY_LENGTH = 2000;
 const COUNT_FROM = 1800;
 
 interface MessageComposerProps {
@@ -15,15 +15,17 @@ interface MessageComposerProps {
   onDraftChange: (draft: string) => void;
   /** Gets the text without the spaces around it. The box is emptied by the caller and never disabled. */
   onSend: (text: string) => void;
+  /** Under the box, at the start of the line. */
+  tools?: ReactNode;
 }
 
-export function MessageComposer({ boxRef, recipient, draft, onDraftChange, onSend }: MessageComposerProps) {
+export function MessageComposer({ boxRef, recipient, draft, onDraftChange, onSend, tools }: MessageComposerProps) {
   // On a touch screen Return adds a line, as in every phone's own messages app, and only the button sends (M7).
   const touch = useCoarsePointer();
   const hintId = useId();
   const countId = useId();
   const text = draft.trim();
-  const canSend = text.length > 0 && text.length <= MAX_BODY_LENGTH;
+  const canSend = text.length > 0 && text.length <= MAX_MESSAGE_LENGTH;
   const showCount = draft.length >= COUNT_FROM;
 
   // Touch: one line that grows with the text, to five (the class's max-height), so the thread keeps the room.
@@ -53,7 +55,7 @@ export function MessageComposer({ boxRef, recipient, draft, onDraftChange, onSen
           aria-describedby={[!touch && hintId, showCount && countId].filter(Boolean).join(" ") || undefined}
           placeholder="Type a message…"
           rows={touch ? 1 : 2}
-          maxLength={MAX_BODY_LENGTH}
+          maxLength={MAX_MESSAGE_LENGTH}
           className={cn("resize-none text-sm", touch && "min-h-11 max-h-[calc(5lh+1rem+2px)]")}
           onKeyDown={(e) => {
             // Enter while an accent or a suggestion is being composed picks it; it doesn't send.
@@ -66,12 +68,13 @@ export function MessageComposer({ boxRef, recipient, draft, onDraftChange, onSen
           <Send aria-hidden="true" className="h-4 w-4" />
         </Button>
       </div>
-      {(!touch || showCount) && (
-        <div className="flex justify-between gap-3 text-xs text-muted-foreground">
+      {(tools || !touch || showCount) && (
+        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          {tools}
           {!touch && <p id={hintId}>Enter sends · Shift+Enter adds a new line</p>}
           {showCount && (
             <p id={countId} className="ml-auto tabular-nums">
-              {draft.length.toLocaleString("en-GB")} of {MAX_BODY_LENGTH.toLocaleString("en-GB")}
+              {draft.length.toLocaleString("en-GB")} of {MAX_MESSAGE_LENGTH.toLocaleString("en-GB")}
             </p>
           )}
         </div>

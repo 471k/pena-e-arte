@@ -4,6 +4,7 @@ import { MessageCircle, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { useAppSelector } from "@/app/hooks";
 import { Button } from "@/shared/components/ui/button";
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { useMinuteClock } from "@/shared/hooks/useMinuteClock";
 import { Role } from "@/shared/types/roles";
 import { cn } from "@/shared/utils/cn";
@@ -16,6 +17,7 @@ import { filterFrom, type ConversationFilter } from "../conversationFilters";
 import { resultId, rowId } from "../listIds";
 import type { MessageSearchResult } from "../messaging.types";
 import type { MessageTarget } from "../useGoToMessage";
+import { ClientPanel, ClientPanelButton } from "./ClientPanel";
 import { ConversationGone } from "./ConversationGone";
 import { ConversationList } from "./ConversationList";
 import { ConversationThread } from "./ConversationThread";
@@ -26,6 +28,9 @@ const WHO_TO_WRITE_TO: Partial<Record<Role, string>> = {
   [Role.Artist]: "Message a client or the studio owner. Replies arrive here.",
   [Role.Owner]:  "Message a client or an artist in your studio. Replies arrive here.",
 };
+
+/** Room for the list, the conversation and the client beside it: 1,280px. */
+const THREE_COLUMNS = "(min-width: 80rem)";
 
 const PARAM = "conversation";
 const FILTER_PARAM = "filter";
@@ -62,6 +67,10 @@ export function MessagesInboxPage() {
   const { data: studio } = useGetMyStudioQuery(undefined, { skip: !hasAppointmentLabels });
 
   const selected = conversations?.find((c) => c.id === selectedId) ?? null;
+  const threeColumns = useMediaQuery(THREE_COLUMNS);
+  const client = role !== Role.Client && selected?.otherRole === "client"
+    ? { conversationId: selected.id, name: selected.otherDisplayName }
+    : null;
   // Picking a name creates the conversation on the server before anything is written, and the server lists it for both
   // people. It shows once it has a message (M4), also one that couldn't be sent; the open one always does.
   const listed = conversations?.filter((c) => c.lastMessageAt || c.id === selectedId || notSent.has(c.id));
@@ -226,6 +235,7 @@ export function MessagesInboxPage() {
                 target={target && target.conversationId === selected.id ? target : undefined}
                 onMarkUnread={() => void leaveUnread(selected.id)}
                 onSetClosed={role === Role.Client ? undefined : (closed) => void setClosed(selected.id, closed)}
+                about={client && !threeColumns && <ClientPanelButton {...client} />}
               />
             ) : !isGone && (listed?.length ?? 0) > 0 && (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4">
@@ -235,6 +245,7 @@ export function MessagesInboxPage() {
             )}
           </section>
         )}
+        {client && threeColumns && <ClientPanel key={client.conversationId} {...client} />}
       </main>
 
       <NewConversationDialog open={newMessageOpen} onOpenChange={setNewMessageOpen} onConversationSelected={openPicked} />
