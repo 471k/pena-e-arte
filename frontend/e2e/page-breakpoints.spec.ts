@@ -161,7 +161,7 @@ test("Messages: one pane at a time below 800, list and thread side by side from 
     if (width === 799) await as(page, OWNER_TOKEN, width); else await page.setViewportSize({ width, height: 900 });
     await page.goto("/messages");
     await expect(page.getByText("Anastasia Hoxhaj 0")).toBeVisible();
-    const placeholder = page.getByText("Select a conversation to view messages.");
+    const placeholder = page.getByText("Choose a conversation, or start a new one.");
     if (split) await expect(placeholder).toBeVisible(); else await expect(placeholder).toBeHidden();
   }
 });

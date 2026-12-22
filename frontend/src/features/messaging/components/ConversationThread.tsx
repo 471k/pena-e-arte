@@ -1,186 +1,259 @@
-import { useEffect, useId, useState } from "react";
-import { toast } from "sonner";
-import { Loader2, Send, CheckCheck, RotateCw } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowLeft, RotateCw } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
-import { Textarea } from "@/shared/components/ui/textarea";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
+import { InitialsGlyph } from "@/shared/components/InitialsGlyph";
+import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
+import { useCoarsePointer } from "@/shared/hooks/useCoarsePointer";
+import { useMinuteClock } from "@/shared/hooks/useMinuteClock";
+import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { cn } from "@/shared/utils/cn";
 import { useAppSelector } from "@/app/hooks";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
-import {
-  useGetMessagesQuery,
-  useSendMessageMutation,
-  useMarkConversationReadMutation,
-} from "../messagingApi";
-import type { ConversationResponse } from "../messaging.types";
+import { messagesInOrder, useGetMessagesInfiniteQuery, useMarkConversationReadMutation } from "../messagingApi";
+import type { ChatMessageResponse, ConversationResponse } from "../messaging.types";
 import { showsAppointmentLabel } from "../appointmentLabel";
+import { initials } from "../initials";
+import { dayHeading, dayKey, messageTime } from "../messageDates";
+import { roleLabel } from "../roleLabel";
+import { useArrivalAnnouncement } from "../useArrivalAnnouncement";
+import { useOutbox } from "../useOutbox";
+import { useThreadScroll } from "../useThreadScroll";
 import { MessageAppointmentLabel } from "./MessageAppointmentLabel";
-
-const MAX_BODY_LENGTH = 2000;
-
-function fmt(date: string): string {
-  return new Date(date).toLocaleString("en-GB", {
-    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-  });
-}
-
-function initials(name: string): string {
-  return name.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
-}
+import { MessageComposer } from "./MessageComposer";
+import { MessageText } from "./MessageText";
 
 interface ConversationThreadProps {
   conversation: ConversationResponse;
+  /** Back to the list, on a window too narrow for both. */
+  onBack: () => void;
+  /** Goes up each time this person is picked in "New message"; 0 when the conversation was opened from the list. */
+  picks?: number;
 }
 
-export function ConversationThread({ conversation }: ConversationThreadProps) {
-  const [draft, setDraft] = useState("");
+const NONE: ChatMessageResponse[] = [];
+
+export function ConversationThread({ conversation, onBack, picks = 0 }: ConversationThreadProps) {
+  const { id: conversationId, otherDisplayName: name } = conversation;
   const currentUserId = useAppSelector((s) => s.auth.user?.id);
-  const { data: messages, isLoading, isError, isFetching, refetch } = useGetMessagesQuery({ conversationId: conversation.id });
-  const composerHintId = useId();
-  const [sendMessage, { isLoading: isSending }] = useSendMessageMutation();
+  const {
+    data, isLoading, isError, isFetching, refetch,
+    hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError,
+  } = useGetMessagesInfiniteQuery({ conversationId });
+  const messages = useMemo(() => (data ? messagesInOrder(data.pages) : undefined), [data]);
   const [markRead] = useMarkConversationReadMutation();
+  const [draft, setDraft] = useState("");
+  const now = useMinuteClock();
+  const visible = usePageVisible();
   // Appointment labels render in the studio's timezone, so they wait for it (never browser-local).
   const hasAppointmentLabels = messages?.some((m) => m.appointment) ?? false;
   const { data: studio } = useGetMyStudioQuery(undefined, { skip: !hasAppointmentLabels });
   const studioTimezone = studio?.timezone;
 
+  const giveBack = useCallback((text: string) => setDraft((typed) => (typed ? `${text}\n${typed}` : text)), []);
+  const { outgoing, send } = useOutbox({ conversationId, name, giveBack });
+
+  const loadOlder = useCallback(() => void fetchNextPage(), [fetchNextPage]);
+  const { boxRef, contentRef, startRef, endRef, atEnd, leftAt, goToEnd } = useThreadScroll({
+    ready: messages !== undefined,
+    lastId: messages?.at(-1)?.id,
+    canLoadOlder: hasNextPage && !isFetching && !isFetchNextPageError,
+    loadOlder,
+  });
+
+  // "Read" means the message was on screen: the tab in front and the conversation at its end (M9). Once per message:
+  // the cached copy stays unread until the next load, and the answer would otherwise ask again.
+  const newestReceived = messages?.findLast((m) => m.senderUserId !== currentUserId);
+  const unreadId = newestReceived && !newestReceived.readAt ? newestReceived.id : undefined;
+  const markedId = useRef<string | undefined>(undefined);
   useEffect(() => {
-    markRead(conversation.id);
-  }, [conversation.id, markRead]);
+    if (!unreadId || !atEnd || !visible || markedId.current === unreadId) return;
+    markedId.current = unreadId;
+    markRead(conversationId).unwrap().catch(() => { markedId.current = undefined; });
+  }, [unreadId, atEnd, visible, conversationId, markRead]);
 
-  const trimmed = draft.trim();
-  const canSend = trimmed.length > 0 && trimmed.length <= MAX_BODY_LENGTH;
+  // A narrow window shows the list or the conversation: opening one takes the row that was pressed off the page. With
+  // room for both, somebody just picked to write to gets the cursor in the box, unless that raises a keyboard. It is
+  // done here and not as the dialog closes, because the address changes in a transition and this appears after that.
+  const touch = useCoarsePointer();
+  const backRef = useRef<HTMLButtonElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (backRef.current?.offsetParent) backRef.current.focus({ preventScroll: true });
+    else if (picks > 0 && !touch) textRef.current?.focus({ preventScroll: true });
+  }, [picks, touch]);
 
-  async function handleSend() {
-    if (!canSend) return;
-    try {
-      await sendMessage({ conversationId: conversation.id, body: trimmed }).unwrap();
-      setDraft("");
-    } catch {
-      toast.error("Failed to send message.");
-    }
-  }
+  const announcement = useArrivalAnnouncement(messages, currentUserId, name);
+  const newCount = atEnd || !messages || !leftAt
+    ? 0
+    : messages.slice(messages.findIndex((m) => m.id === leftAt) + 1).filter((m) => m.senderUserId !== currentUserId).length;
+  const lastMineId = messages?.findLast((m) => m.senderUserId === currentUserId)?.id;
 
-  const lastMine = messages?.length
-    ? [...messages].reverse().find((m) => m.senderUserId === currentUserId)
-    : undefined;
+  // One list for the page: what the server has, then what is still on its way.
+  const shown = [
+    ...(messages ?? NONE).map((m, i) => ({
+      key: m.id, id: m.id, body: m.body, at: m.createdAt, mine: m.senderUserId === currentUserId, sending: false,
+      read: m.id === lastMineId && Boolean(m.readAt),
+      // Shown once where the appointment reference changes, above the bubble: context for the message, not part of it.
+      label: showsAppointmentLabel(m, messages?.[i - 1]) ? m.appointment : null,
+    })),
+    ...outgoing.map((m) => ({
+      key: `outgoing-${m.key}`, id: undefined, body: m.body, at: m.at, mine: true, sending: true, read: false, label: null,
+    })),
+  ];
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 px-4 py-3 border-b">
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* 56px tall on a phone too, back arrow included: the first message starts 112px from the top. */}
+      <div className="flex min-h-14 items-center gap-2 border-b px-4 py-1">
+        <Button
+          ref={backRef}
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Back to all messages"
+          className="-ml-3 h-11 w-11 shrink-0 page-md:hidden"
+          onClick={onBack}
+        >
+          <ArrowLeft aria-hidden="true" className="h-5 w-5" />
+        </Button>
         <Avatar className="h-8 w-8">
-          <AvatarFallback>{initials(conversation.otherDisplayName)}</AvatarFallback>
+          <AvatarFallback><InitialsGlyph initials={initials(name)} /></AvatarFallback>
         </Avatar>
-        <div>
-          <p className="text-sm font-medium">{conversation.otherDisplayName}</p>
-          <p className="text-xs text-muted-foreground capitalize">{conversation.otherRole}</p>
-        </div>
+        <h2 className="min-w-0 truncate text-sm font-medium">{name}</h2>
+        <span className="shrink-0 text-xs text-muted-foreground">{roleLabel(conversation.otherRole)}</span>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
-        {isLoading && (
-          <div className="space-y-2">
-            <Skeleton className="h-10 w-3/4" />
-            <Skeleton className="h-10 w-2/3 ml-auto" />
-          </div>
-        )}
+      {isError && messages && !isFetchNextPageError && (
+        <p role="alert" className="border-b px-4 py-2 text-center text-xs text-destructive-text">
+          Couldn&apos;t refresh this conversation — newer messages may be missing.{" "}
+          <button type="button" className="underline underline-offset-2" disabled={isFetching} onClick={() => void refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
 
-        {/* A failed history load is never "No messages yet" (S07). */}
-        {!isLoading && isError && !messages && (
-          <div className="space-y-2 py-8 text-center" role="alert">
-            <p className="text-sm text-destructive-text">Couldn&apos;t load this conversation.</p>
-            <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={isFetching} onClick={() => void refetch()}>
-              <RotateCw aria-hidden="true" className="h-3.5 w-3.5" />
-              Try again
-            </Button>
-          </div>
-        )}
-
-        {!isLoading && isError && messages && (
-          <p role="alert" className="text-center text-xs text-destructive-text">
-            Couldn&apos;t refresh this conversation — newer messages may be missing.{" "}
-            <button type="button" className="underline underline-offset-2" disabled={isFetching} onClick={() => void refetch()}>
-              Try again
-            </button>
-          </p>
-        )}
-
-        {!isLoading && !isError && !messages?.length && (
-          <p className="text-center text-xs text-muted-foreground py-8">
-            No messages yet — say hello.
-          </p>
-        )}
-
-        {!isLoading && messages?.map((m, i) => {
-          const isMine = m.senderUserId === currentUserId;
-          // Shown once where the appointment reference changes, above the bubble — context for
-          // the message, not part of it (see showsAppointmentLabel).
-          const label = showsAppointmentLabel(m, messages[i - 1]) ? m.appointment : null;
-          return (
-            <div key={m.id} className="space-y-1">
-              {label && studioTimezone && (
-                <div className={cn("flex max-w-[75%] pt-1", isMine ? "ml-auto justify-end" : "justify-start")}>
-                  <MessageAppointmentLabel label={label} studioTimezone={studioTimezone} asLink />
-                </div>
-              )}
-              <div
-                className={cn(
-                  "rounded-md px-3 py-2 text-sm max-w-[75%]",
-                  isMine ? "bg-primary text-primary-foreground ml-auto" : "bg-muted",
-                )}
-              >
-                <p className="whitespace-pre-wrap">{m.body}</p>
-                <p className={cn(
-                  "text-[10px] mt-1 flex items-center gap-1",
-                  isMine ? "text-primary-foreground/70 justify-end" : "text-muted-foreground",
-                )}>
-                  {fmt(m.createdAt)}
-                  {isMine && lastMine?.id === m.id && m.readAt && (
-                    <CheckCheck className="h-3 w-3" aria-label="Read" />
-                  )}
-                </p>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* The only thing that scrolls, at every size. Not role="log": older messages are added at the top and would be
+            read out. New ones are announced below instead. */}
+        <div
+          ref={boxRef}
+          tabIndex={0}
+          role="region"
+          aria-label={`Messages with ${name}`}
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 [overflow-anchor:none]
+                     short-viewport:max-h-[70vh] focus-visible:outline-hidden focus-visible:ring-2
+                     focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <div ref={contentRef} className="relative">
+            {isLoading && (
+              <div className="space-y-2">
+                <Skeleton className="h-10 w-3/4" />
+                <Skeleton className="ml-auto h-10 w-2/3" />
               </div>
-            </div>
-          );
-        })}
-      </div>
+            )}
 
-      <div className="p-3 border-t space-y-1">
-        <div className="flex items-end gap-2">
-          <Textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            // Named for the recipient, so the field itself says who will receive the text (S07).
-            aria-label={`Message to ${conversation.otherDisplayName}`}
-            aria-describedby={composerHintId}
-            placeholder="Type a message…"
-            rows={2}
-            maxLength={MAX_BODY_LENGTH}
-            disabled={isSending}
-            className="resize-none text-sm"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void handleSend();
-              }
-            }}
-          />
+            {/* A failed history load is never "No messages yet" (S07). */}
+            {!isLoading && isError && !messages && (
+              <div className="space-y-2 py-8 text-center" role="alert">
+                <p className="text-sm text-destructive-text">Couldn&apos;t load this conversation.</p>
+                <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={isFetching} onClick={() => void refetch()}>
+                  <RotateCw aria-hidden="true" className="h-3.5 w-3.5" />
+                  Try again
+                </Button>
+              </div>
+            )}
+
+            {messages && !isError && shown.length === 0 && (
+              <p className="py-8 text-center text-xs text-muted-foreground">
+                No messages yet — say hello.
+              </p>
+            )}
+
+            {messages && messages.length > 0 && (
+              <div className="pb-1 text-center text-xs text-muted-foreground">
+                <div ref={startRef} aria-hidden="true" className="h-px" />
+                <LiveAnnouncement>{isFetchingNextPage ? "Loading older messages…" : null}</LiveAnnouncement>
+                {!isFetchingNextPage && isFetchNextPageError && (
+                  <p role="alert" className="text-destructive-text">
+                    Couldn&apos;t load older messages.{" "}
+                    <button type="button" className="underline underline-offset-2" onClick={loadOlder}>Try again</button>
+                  </p>
+                )}
+                {!isFetchingNextPage && !isFetchNextPageError && hasNextPage && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    // The button goes while they load; the box keeps the keyboard's place in the conversation.
+                    onClick={() => { boxRef.current?.focus({ preventScroll: true }); loadOlder(); }}
+                  >
+                    Load older messages
+                  </Button>
+                )}
+                {!hasNextPage && <p>This is the start of your conversation.</p>}
+              </div>
+            )}
+
+            {shown.map((m, i) => {
+              const previous = i > 0 ? shown[i - 1] : undefined;
+              const date = new Date(m.at);
+              const newDay = !previous || dayKey(new Date(previous.at)) !== dayKey(date);
+              return (
+                <Fragment key={m.key}>
+                  {newDay && <p className="my-3 text-center text-xs text-muted-foreground">{dayHeading(date, now)}</p>}
+                  <div data-message-id={m.id} className={newDay ? undefined : previous.mine === m.mine ? "mt-1" : "mt-3"}>
+                    {m.label && studioTimezone && (
+                      <div className={cn("flex max-w-[75%] py-1", m.mine ? "ml-auto justify-end" : "justify-start")}>
+                        <MessageAppointmentLabel label={m.label} studioTimezone={studioTimezone} asLink />
+                      </div>
+                    )}
+                    <div
+                      className={cn(
+                        "flow-root w-fit max-w-[75%] rounded-md px-3 py-2 text-sm wrap-anywhere",
+                        m.mine ? "ml-auto bg-primary text-primary-foreground" : "bg-muted",
+                      )}
+                    >
+                      <p className="whitespace-pre-wrap">
+                        <MessageText text={m.body} />{" "}
+                        {/* Floated: it ends the last line when there is room for it there, and starts a new one when not. */}
+                        <span className={cn("float-right mt-0.5 ml-2 text-xs", !m.mine && "text-muted-foreground")}>
+                          {m.sending ? "Sending…" : messageTime(m.at)}
+                        </span>
+                      </p>
+                    </div>
+                    {m.read && <p className="mt-1 text-right text-xs text-muted-foreground">Read</p>}
+                  </div>
+                </Fragment>
+              );
+            })}
+            {/* "At the end" allows for the last 24px, so a hair's breadth of scroll doesn't count as leaving it. */}
+            {messages && <span ref={endRef} aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 h-6 w-px" />}
+          </div>
+        </div>
+
+        {newCount > 0 && (
           <Button
             type="button"
-            size="icon"
-            className="h-9 w-9 shrink-0"
-            disabled={!canSend || isSending}
-            onClick={handleSend}
-            aria-label="Send message"
+            className="absolute bottom-2 left-1/2 h-11 -translate-x-1/2 gap-1.5 shadow-md"
+            onClick={() => { goToEnd(); boxRef.current?.focus({ preventScroll: true }); }}
           >
-            {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            <ArrowDown aria-hidden="true" className="h-4 w-4" />
+            {newCount === 1 ? "1 new message" : `${newCount} new messages`}
           </Button>
-        </div>
-        <p id={composerHintId} className="text-xs text-muted-foreground">
-          Enter sends · Shift+Enter adds a new line
-        </p>
+        )}
       </div>
+
+      <LiveAnnouncement message={announcement} />
+
+      <MessageComposer
+        boxRef={textRef}
+        recipient={name}
+        draft={draft}
+        onDraftChange={setDraft}
+        onSend={(text) => { setDraft(""); void send(text); goToEnd(); }}
+      />
     </div>
   );
 }
