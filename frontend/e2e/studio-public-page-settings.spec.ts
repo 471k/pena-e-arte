@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "@playwright/test";
-import { OWNER_TOKEN, mockApiFallback, mockStudioSettings, loginAs } from "./helpers";
+import { OWNER_TOKEN, mockApiFallback, mockStudioSettings, openStudioSettings, loginAs } from "./helpers";
 import { drawPicture, readPicture, withPhoneDetails } from "./pictures";
 
 // STUDIO-PAGE step 3 (22 Dec 2026): Studio Settings, "Public page". The card's words and states are unit-tested in
@@ -35,7 +35,7 @@ async function openSettings(page: Page) {
     await route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
   });
   await loginAs(page, OWNER_TOKEN, "owner@tinta-alma.com", /^(?!.*\/login).+/);
-  await page.goto("/studios/me?section=public-page");
+  await openStudioSettings(page, "public-page");
   await expect(page.getByRole("button", { name: "Upload cover photo" })).toBeVisible();
   return { sent, saved };
 }

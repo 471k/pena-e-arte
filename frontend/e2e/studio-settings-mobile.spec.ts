@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { OWNER_TOKEN, mockApiFallback, mockStudioSettings, loginAs } from "./helpers";
+import { OWNER_TOKEN, SETTINGS_OPEN_MS, mockApiFallback, mockStudioSettings, openStudioSettings, loginAs } from "./helpers";
 
 // Studio settings (/studios/me) used to scroll sideways on a 390px phone: each Studio hours row put the
 // day, the open switch and both time inputs on one line (~420px), wider than the card. The A07a setup
@@ -53,9 +53,8 @@ async function measureOverflow(page: Page) {
 for (const width of [390, 320]) {
   test(`owner: studio settings fit a ${width}px viewport with no sideways page scroll, groups closed and open`, async ({ page }) => {
     await signIn(page, width);
-    await page.goto("/studios/me");
+    await openStudioSettings(page);
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { level: 2, name: "Business details" })).toBeVisible();
 
     const closed = await measureOverflow(page);
     expect(closed.overflow, "the page scrolls sideways with the groups closed").toBeLessThanOrEqual(0);
@@ -76,14 +75,14 @@ for (const width of [390, 320]) {
 
 test("owner at 390px: the setup checklist's links land with their card's group open", async ({ page }) => {
   await signIn(page, 390);
-  await page.goto("/studios/me?section=hours");
+  await openStudioSettings(page, "hours");
   await expect(page.getByRole("switch", { name: /saturday open/i })).toBeVisible();
   await expect(page.getByRole("switch", { name: /saturday open/i })).toBeInViewport();
 
-  await page.goto("/studios/me?section=money");
+  await openStudioSettings(page, "money");
   await expect(page.getByTestId("studio-pay-model-card")).toBeVisible();
 
-  await page.goto("/studios/me?section=public-page");
+  await openStudioSettings(page, "public-page");
   await expect(page.getByRole("textbox", { name: "Description" })).toBeInViewport();
 });
 
@@ -126,7 +125,8 @@ test("owner at 390px: each card-level tour step on Studio Settings spotlights it
     }
     const before = await counter.textContent();
     await tour.getByRole("button", { name: /^(next|done)/i }).click();
-    if (seen < cardSteps.length) await expect(counter).not.toHaveText(before ?? "");
+    // The step after this one may be the first on Studio Settings, so the page may have to open first.
+    if (seen < cardSteps.length) await expect(counter).not.toHaveText(before ?? "", { timeout: SETTINGS_OPEN_MS });
   }
   expect(seen, "not every Studio Settings card step showed").toBe(cardSteps.length);
 });
