@@ -5,6 +5,14 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    # .NET 10 is the long-term-support line and we stay on it (decision of 17 Dec 2026); .NET 11 ends support on the
+    # same day, so moving gains nothing. Without these, each 11.x release opens a new PR. 12 is not ignored: it is the
+    # next long-term-support line.
+    ignore:
+      - dependency-name: "Microsoft.Extensions.Caching.StackExchangeRedis"
+        versions: ["11.*"]
+      - dependency-name: "Microsoft.Extensions.Configuration.Abstractions"
+        versions: ["11.*"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -16,6 +24,10 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    ignore:
+      # Follows the server's .NET 10 line, as above.
+      - dependency-name: "@microsoft/signalr"
+        versions: ["11.x"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
