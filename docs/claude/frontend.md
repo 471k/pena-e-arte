@@ -520,10 +520,17 @@ or test name. Check width and spacing too, not height alone.
 ## Public ink scope and paper (REDESIGN-INK, 2026-12-18)
 
 - **Two public palettes.** `data-theme="public"` (brand accents on the public palette) is every public page's scope,
-  except Home, Discover and (since 20 Dec 2026) studio sign-up, which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
+  except Home, Discover, studio sign-up (20 Dec 2026) and the six pages for studios (22 Dec 2026), which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
   ground, **dark in both colour schemes** (no `prefers-color-scheme` block). `PublicContentLayout` and
   `PublicThemeScope` take `theme?: "public" | "public-ink"` (default `"public"`); only `HomePage` and the router's
   `/discover` and `/register` pass the ink value. Never add a page to the ink scope without the decision being made first.
+- **Pages for studios** (`/features`, `/pricing`, `/faq`, `/use/*`) use `StudioContentLayout`, not `PublicContentLayout`: always ink, with
+  `StudioPageHeader` (Features, Pricing, FAQ, Sign in, the trial; 44px links, one row from 320px, the logo on the h1's line through
+  `CONTAINER`; the trial button from 700px) and `SiteFooter variant="studio"` ("Find a studio" first). **The trial button is filled and
+  first; "See pricing" is outlined.** Their h1 is `STUDIO_H1`. Shared class strings live in `features/public/publicLayout.ts`, the only file
+  allowed to name `font-brand-display`. Pages for clients and the legal pages keep `PublicContentLayout`.
+- **Pictures of the app** on `/features` are files in `public/images/features/` (its README says what each shows). A change to one of those
+  screens needs a new shot; the page's words are in `featuresCopy.ts`, each checked against the code before it goes in.
 - **Reach.** Like the other scopes, the ink block also selects `body:has([data-theme="public-ink"]) > :not(#root)`
   (Radix portals) and `[data-sonner-toaster]`, plus `[data-cookie-banner]` (the banner is rendered by `main.tsx`
   beside the router, outside every page's wrapper). `html:has([data-theme="public-ink"])` paints the canvas only.
@@ -664,7 +671,7 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   "dark"). Never add a `prefers-color-scheme` media query in a component; use `useColorScheme().effective`.
 - **The logo** (`TattooOSLogo` surface "auto") picks its file from `effective` when a choice is set, and keeps
   `<source media>` on Device so the first paint matches the device.
-- **`public-ink`** (Home, Discover, `/register`) is dark under every choice and has no twin.
+- **`public-ink`** (Home, Discover, `/register`, the pages for studios) is dark under every choice and has no twin.
 
 ## Component Rules
 

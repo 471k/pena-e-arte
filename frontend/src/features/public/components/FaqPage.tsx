@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { PublicContentLayout } from "./PublicContentLayout";
+import { STUDIO_H1 } from "../publicLayout";
+import { StudioContentLayout } from "./StudioContentLayout";
 import { MarketingCtaRow } from "./MarketingCtaRow";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/shared/components/ui/accordion";
 import { ROUTE_META } from "@/shared/seo/siteRoutes";
@@ -83,23 +84,23 @@ const FAQ_ENTRIES: ReadonlyArray<FaqEntry> = [
 
 export function FaqPage() {
   return (
-    <PublicContentLayout
+    <StudioContentLayout
       title={ROUTE_META["/faq"].title}
       description={ROUTE_META["/faq"].description}
       canonicalPath="/faq"
     >
-      <h1 className="text-2xl page-sm:text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">Frequently asked questions</h1>
+      <h1 className={`${STUDIO_H1} [overflow-wrap:anywhere]`}>Frequently asked questions</h1>
 
-      <Accordion type="single" collapsible className="mt-8">
+      <Accordion type="single" collapsible className="mt-10 max-w-[48rem]">
         {FAQ_ENTRIES.map((entry) => (
           <AccordionItem key={entry.id} value={entry.id}>
-            <AccordionTrigger>{entry.question}</AccordionTrigger>
+            <AccordionTrigger className="text-lg">{entry.question}</AccordionTrigger>
             <AccordionContent className="text-muted-foreground">{entry.answer}</AccordionContent>
           </AccordionItem>
         ))}
       </Accordion>
 
       <MarketingCtaRow />
-    </PublicContentLayout>
+    </StudioContentLayout>
   );
 }

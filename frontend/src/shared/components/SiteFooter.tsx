@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { CONTAINER } from "@/features/public/publicLayout";
 
 // Site-wide legal footer. Distinct from AuthShellFooter.tsx (which is a generic
 // auth-card wrapper — "Already have an account? Sign in"). This one carries
@@ -14,8 +15,39 @@ const POLICY_LINKS: ReadonlyArray<{ to: string; label: string }> = [
   { to: "/contact", label: "Contact" },
 ];
 
-export function SiteFooter() {
+// The pages for studios (STUDIO-PAGES, 22 Dec 2026). Their header has no "Discover", so someone looking for a studio finds
+// the way here, first.
+const STUDIO_LINKS: typeof POLICY_LINKS = [{ to: "/discover", label: "Find a studio" }, ...POLICY_LINKS];
+
+interface SiteFooterProps {
+  /** "studio": left-aligned on the page's own line, 16px text and 44px links. */
+  variant?: "default" | "studio";
+}
+
+export function SiteFooter({ variant = "default" }: SiteFooterProps = {}) {
   const currentYear: number = new Date().getFullYear();
+
+  if (variant === "studio") {
+    return (
+      <footer className="border-t border-rule bg-background text-muted-foreground" aria-label="Site footer">
+        <div className={`${CONTAINER} flex flex-wrap items-center justify-between gap-x-8 gap-y-2 py-6`}>
+          <nav aria-label="Site links" className="flex min-w-0 flex-wrap items-center gap-x-6">
+            {STUDIO_LINKS.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className="inline-flex min-h-11 items-center rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline
+                           focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+          <p>© {currentYear} TattooOS</p>
+        </div>
+      </footer>
+    );
+  }
 
   return (
     <footer

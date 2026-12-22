@@ -572,7 +572,7 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     test(`public marketing page ${path} (brand accent scope) has no violations`, async ({ page }) => {
       await mockApiFallback(page);
       await page.goto(path);
-      // REDESIGN-INK (18 Dec 2026): / is in the ink scope (data-theme="public-ink"), the others in "public".
+      // / (18 Dec 2026) and the pages for studios (22 Dec 2026) are in the ink scope, /contact in "public".
       await expect(page.locator('[data-theme^="public"] main h1')).toBeVisible();
       await page.waitForLoadState("networkidle");
       await assertNoViolations(new AxeBuilder({ page }), page);
@@ -614,9 +614,8 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
       await page.getByRole("button", { name }).first().click();
       const dialog = page.getByRole("dialog", { name });
       await expect(dialog).toBeVisible();
-      // The dialog's portal node carries the public accents (the second selector of the [data-theme="public"] block).
-      expect(await dialog.evaluate((el) => getComputedStyle(el).getPropertyValue("--color-ring").trim().toLowerCase()))
-        .toBe((await colourScheme(page)) === "light" ? "#6430a8" : "#cbb6f3");
+      // The dialog's portal node carries the page's ink colours, the same in both schemes (STUDIO-PAGES, 22 Dec 2026).
+      expect(await dialog.evaluate((el) => getComputedStyle(el).getPropertyValue("--color-ring").trim().toLowerCase())).toBe("#cbb6f3");
       await assertNoViolations(new AxeBuilder({ page }), page);
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
@@ -709,7 +708,8 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     // three more pages here ran this test past its 30 s (seen 7 Dec, light scheme).
     // REDESIGN-INK D1 (18 Dec 2026): Home left this list for the ink scope; "Ink pages" below checks that its body
     // still keeps the unscoped palette (one more page here ran this loop past its 30 s budget).
-    const accentScoped = ["/login", "/features", "/pricing", "/faq", "/contact", "/s/tinta-alma"];
+    // STUDIO-PAGES S1 (22 Dec 2026): so did /features, /pricing and /faq.
+    const accentScoped = ["/login", "/contact", "/s/tinta-alma"];
     const studioPages = ["/s/tinta-alma", "/embed/tinta-alma"];
     for (const path of [...accentScoped, ...studioPages]) {
       // LP3: /embed/tinta-alma gets a fresh page (a new page in the same context keeps the colour scheme). The loop's
@@ -745,8 +745,8 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
 
 // LP3 (2026-12-05): the signed-in avatar button in the public headers now uses tokens (bg-primary/20,
 // border-primary/40, text-link) instead of raw violets. No scan saw it before: it only shows when signed in. This
-// scans the header on /features (inside data-theme="public": brand violet; "/" sends a signed-in user to their
-// home) and on /discover (outside it: neutral), in both colour-scheme projects.
+// scans the header on /features (the studio header; "/" sends a signed-in user to their home) and on /discover, both in
+// the ink scope since 22 and 18 Dec 2026, in both colour-scheme projects.
 test.describe("Signed-in public header (avatar tokens)", () => {
   for (const path of ["/features", "/discover"]) {
     test(`header on ${path}, signed in, has no violations`, async ({ page }) => {
@@ -915,12 +915,12 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
   }
 });
 
-// REDESIGN-INK P1 (18 Dec 2026), and studio sign-up since 20 Dec 2026: Home and Discover are the ink palette in BOTH colour schemes (D2), so in each project
+// REDESIGN-INK P1 (18 Dec 2026), studio sign-up since 20 Dec 2026 and the six pages for studios since 22 Dec 2026: they are the ink palette in BOTH colour schemes (D2), so in each project
 // (light and dark) the page ground is #120F15, the header logo is the on-dark file, the cookie banner (rendered beside
 // the router, outside the page's wrapper) takes the ink colours, and the whole page passes axe, banner included.
-test.describe("Ink pages (Home, Discover, studio sign-up): dark in both schemes", () => {
+test.describe("Ink pages (Home, Discover, studio sign-up, the pages for studios): dark in both schemes", () => {
   const INK_GROUND = "rgb(18, 15, 21)";
-  for (const path of ["/", "/discover", "/register"]) {
+  for (const path of ["/", "/discover", "/register", "/features", "/pricing", "/faq", "/use/booking", "/use/deposits", "/use/consent-forms"]) {
     test(`${path}: ink ground, on-dark logo, ink cookie banner, no violations`, async ({ page }) => {
       await mockApiFallback(page);
       await mockHomeRows(page, 3);

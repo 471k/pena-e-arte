@@ -151,7 +151,8 @@ describe("PricingPage: states kept from before", () => {
   it("offers a way to start the free trial", () => {
     loaded([]);
     renderPage();
-    expect(screen.getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
+    // In the page itself: the header for studios has one too (22 Dec 2026).
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
   });
 });
 

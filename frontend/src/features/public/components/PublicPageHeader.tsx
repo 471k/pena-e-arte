@@ -13,12 +13,14 @@ import { TattooOSLogo, type TattooOSLogoSurface } from "@/shared/components/Tatt
  * (27 Nov 2026, Chrome, signed out, which is each header's widest nav) as the narrowest window with no
  * sideways scroll: Discover ("Map · Sign in · Sign up · Register studio") needs 386px, the portfolio
  * pages' header ("Discover · Sign in · …") 410px; the guest auth header ("Discover" only) fits at 320px
- * and keeps the package's own sub-360px rule. Static class strings so Tailwind generates them.
+ * and keeps the package's own sub-360px rule. The header of the pages for studios ("Features · Pricing · FAQ · Sign in",
+ * 44px links) needs 448px (22 Dec 2026). Static class strings so Tailwind generates them.
  */
 const BRAND_SWAP = {
   360: { full: "inline-flex max-[359px]:hidden", micro: "hidden max-[359px]:inline-flex" },
   390: { full: "inline-flex max-[389px]:hidden", micro: "hidden max-[389px]:inline-flex" },
   416: { full: "inline-flex max-[415px]:hidden", micro: "hidden max-[415px]:inline-flex" },
+  448: { full: "inline-flex max-[447px]:hidden", micro: "hidden max-[447px]:inline-flex" },
 } as const;
 
 interface BrandMarkProps {

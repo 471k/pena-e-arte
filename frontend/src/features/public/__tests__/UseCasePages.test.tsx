@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -39,8 +39,10 @@ describe("use-case marketing pages", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
     expect(document.title).toBe(title);
-    expect(screen.getByRole("link", { name: /see pricing/i })).toHaveAttribute("href", "/pricing");
-    expect(screen.getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
+    // In the page itself: the header for studios has a trial link too (22 Dec 2026).
+    const main = within(screen.getByRole("main"));
+    expect(main.getByRole("link", { name: /see pricing/i })).toHaveAttribute("href", "/pricing");
+    expect(main.getByRole("link", { name: "Start your free trial" })).toHaveAttribute("href", "/register");
   });
 
   it("deposits page states there is no commission and does not name a card processor", () => {

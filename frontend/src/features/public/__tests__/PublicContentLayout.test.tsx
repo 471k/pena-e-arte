@@ -75,18 +75,21 @@ describe("PublicContentLayout", () => {
 describe("MarketingCtaRow", () => {
   afterEach(cleanup);
 
-  it("renders the pricing and registration links with their hrefs, styled by the button tokens", () => {
+  // STUDIO-PAGES S5 (22 Dec 2026): the trial is the filled button and comes first; it was the outlined, second one.
+  it("puts the trial first and fills it; pricing is second and outlined, both at least 52px high", () => {
     renderPublic(<MarketingCtaRow />);
-    const pricing = screen.getByRole("link", { name: "See pricing" });
-    const register = screen.getByRole("link", { name: "Start your free trial" });
-    expect(pricing).toHaveAttribute("href", "/pricing");
+    const [register, pricing] = screen.getAllByRole("link");
+    expect(register).toHaveTextContent("Start your free trial");
     expect(register).toHaveAttribute("href", "/register");
-    expect(pricing.className).toContain("bg-primary");
-    expect(register.className).toContain("border-input");
-    expect(register.className).not.toContain("bg-primary");
+    expect(pricing).toHaveTextContent("See pricing");
+    expect(pricing).toHaveAttribute("href", "/pricing");
+    expect(register.className).toContain("bg-primary");
+    expect(pricing.className).toContain("border-input");
+    expect(pricing.className).not.toContain("bg-primary");
+    for (const link of [register, pricing]) expect(link.className).toContain("min-h-[52px]");
   });
 
-  it("makes registration the filled link when the pricing link is hidden", () => {
+  it("leaves only the filled trial on the pricing page itself", () => {
     renderPublic(<MarketingCtaRow showPricing={false} />);
     expect(screen.queryByRole("link", { name: "See pricing" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start your free trial" }).className).toContain("bg-primary");

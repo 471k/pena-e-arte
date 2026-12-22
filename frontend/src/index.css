@@ -10,9 +10,10 @@
        request resolves to the 600 face; add 700 here deliberately if the scale ever names it.
      - Bodoni Moda 700, for the TattooOS wordmark, through --font-wordmark below, whose
        one consumer is shared/components/Wordmark.tsx. Never add it to --font-sans.
-       Since D3 (2026-12-10) the same face also sets the home page's two display lines through
-       --font-brand-display, whose one consumer is features/public/components/HomePage.tsx (the
-       brand master's "Before the ink" composition). Both scopes are pinned by typography.test.tsx.
+       Since D3 (2026-12-10) the same face also sets the home page's two display lines, and since
+       STUDIO-PAGES (2026-12-22) the display lines of the six pages for studios, through
+       --font-brand-display, whose one consumer is features/public/publicLayout.ts (the brand
+       master's "Before the ink" composition). Both scopes are pinned by typography.test.tsx.
    No italic faces ship; the few `italic` uses render as the browser's synthesised oblique.
    No third-party font origin, so a future Content-Security-Policy needs no font-src entry. */
 @font-face {

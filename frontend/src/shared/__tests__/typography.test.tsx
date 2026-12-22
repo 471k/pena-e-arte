@@ -93,12 +93,12 @@ describe("typography (slice 5)", () => {
     expect(consumers).toEqual(["/src/shared/components/Wordmark.tsx"]);
   });
 
-  it("scopes the brand display face (D3) to the public home page: same Bodoni, exactly one consumer", () => {
+  it("scopes the brand display face (D3) to Home and the pages for studios: same Bodoni, exactly one consumer", () => {
     expect(themeDecls().get("--font-brand-display")).toMatch(/^"Bodoni Moda",/);
     const consumers = Object.entries(appSources)
       .filter(([p, src]) => !p.endsWith("/index.css") && /font-brand-display/.test(src))
       .map(([p]) => p);
-    expect(consumers).toEqual(["/src/features/public/components/HomePage.tsx"]);
+    expect(consumers).toEqual(["/src/features/public/publicLayout.ts"]);
   });
 
   it("renders the wordmark in the wordmark face at weight 700, and callers cannot override the family", () => {
