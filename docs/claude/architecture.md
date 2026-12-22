@@ -538,7 +538,7 @@ Frontend:    VerifiedSocialBadge (shared/components/) — same badge variant as
              time — it previously had no rendering call site anywhere).
 ```
 | 11 | Referral Code System | `ReferralCode`, `ReferralRedemption` | None since W9 (9 Dec 2026): the Stripe coupon went with Stripe billing and POK has no coupon. No reward is applied; what it should be is open (Q22) | Admin-level |
-| 12 | Client Portable Profiles | `ClientProfile` cross-tenant read (opt-in); RUN14: display name and tattoo history only, never the body map | `IgnoreQueryFilters` — admin-scoped only | Cross-tenant (admin) |
+| 12 | Client Portable Profiles | `ClientProfile` cross-tenant read (opt-in); RUN14: display name and tattoo history only, never the body map | `IgnoreQueryFilters()` — entry 1 of the Approved Usages table | Cross-tenant: staff of any studio, for a client who opted in |
 | 13 | Design Share Token | `DesignShareToken` | Cloudflare R2, public time-limited endpoint | Per-tenant |
 | 14 | Studio QR Code Generator | No new entity (reads `Studio.Slug`) | QRCoder NuGet (pre-approved, see Decisions Log) | Per-tenant |
 | 15 | Industry Analytics Reports | No entity (aggregate reads, admin-scoped) | Hangfire monthly job, Cloudflare R2 (report storage) | Admin-level |
@@ -1347,7 +1347,7 @@ Never add a new one without updating this table and the Decisions Log.
 
 | # | Location | Purpose | Who calls it |
 |---|---|---|---|
-| 1 | `IPortableProfileService` impl | Cross-tenant client profile read (opt-in only) | Client themselves or AdminOnly |
+| 1 | `IPortableProfileService` impl | Cross-tenant client profile read (opt-in only): display name and tattoo history | `GetPortableProfileQuery` (`ArtistAndAbove`): staff of any studio, and the platform admin |
 | 2 | Public portfolio handlers (`GetPublicStudioQuery`, `GetPublicArtistQuery`) | SEO public endpoints, no tenant scope. `GetPublicStudioQuery` bypasses the filter on `Artist`, `StudioHours` and, since 22 Dec 2026, `StudioClosure`, each with an explicit `StudioId` and `DeletedAt == null`; from a closure it reads the two dates only | Anonymous |
 | 3 | `IndustryReportJob` | Monthly aggregate report generation, no PII | Hangfire job (admin-scoped) |
 | 4 | `GetPlatformStatsHandler`, `MrrInputLoader` (used by `GetPlatformStatsHandler`, `GetMrrHistoryHandler`) | Platform KPI aggregate (total studios, conversion; MRR read shared via `MrrInputLoader`) | AdminOnly |
@@ -1716,22 +1716,35 @@ Flow:
 ### Client Portable Profiles (Cross-Tenant)
 
 ```
-This is the ONLY second approved use of IgnoreQueryFilters() in the codebase.
+Corrected 22 Dec 2026 (PORTABLE-DOC-DRIFT): this section said that staff can't read the
+shared profile. They can, and that is the feature: the client's own switch says "Allow any
+artist on TattooOS to view your tattoo history".
 
-IPortableProfileService (Domain/Interfaces/)
-  Task<ClientProfile?> FindByUserIdAsync(Guid userId, CancellationToken ct)
-  Task<IReadOnlyList<TattooRecord>> GetHistoryAsync(Guid userId, CancellationToken ct)
+Entry 1 of the IgnoreQueryFilters() Approved Usages table.
 
-Implementation in Infrastructure MUST:
-  1. Call _db.ClientProfiles.IgnoreQueryFilters()
-  2. Filter by ClientProfile.UserId (not TenantId)
-  3. Require opt-in: ClientProfile.AllowCrossTenantRead == true
-  4. Return only non-sensitive fields (no payment history, no consent form data,
-     no body map: RUN14)
+GET   /api/v1/clients/{userId}/portable-profile   ArtistAndAbove   (the Cross-Studio tab of a client's page)
+PATCH /api/v1/clients/me/portable-profile         ClientAndAbove   (the client's own switch, off by default)
 
-This service is ONLY injectable in handlers where the command comes from
-the client themselves (ClientAndAbove) or AdminOnly queries.
-Never inject it in owner/artist handlers.
+IPortableProfileService (Domain/Interfaces/), called only by GetPortableProfileHandler
+  Task<PortableClientProfile?> FindByUserIdAsync(Guid userId, CancellationToken ct)
+  Task<IReadOnlyList<PortableTattooRecord>> GetHistoryAsync(Guid userId, CancellationToken ct)
+
+What staff get, and nothing else:
+  - display name: first name and the first letter of the last name
+  - tattoo history: where on the body, photos (short-lived links), description, date,
+    the artist's first name
+Never the body map (RUN14), health notes, contact details, consent forms or payments.
+
+Rules the implementation in Infrastructure keeps:
+  1. IgnoreQueryFilters() on ClientProfiles and TattooRecords, so it filters DeletedAt itself
+  2. The client is found by their user id (Client.UserId), never by studio
+  3. Opt-in, per studio profile: AllowCrossTenantRead == true, checked in the query, both for
+     the profile and for EACH tattoo record. A client who shares at studio A and not at
+     studio B shares A's tattoos only. Without any opt-in the answer is null, not a 403.
+  4. A new field here is a new promise to the client: change the switch's words first
+
+The caller's studio is not checked: any studio's staff can read an opted-in profile if they
+have the client's user id, as the switch says.
 ```
 
 ### Design Share Token
@@ -2038,7 +2051,7 @@ does not re-litigate them.
 | Public portfolio SEO | Slug-based URLs `/s/{slug}` and `/artist/{slug}` | Human-readable, indexable, studio-owned vanity URLs |
 | Portfolio slug | `Studio.Slug` and `Artist.Slug` (unique, lowercase, URL-safe) | Generated on creation, editable by owner once — no collisions enforced by DB unique index |
 | Referral codes | `ReferralCode` entity; no reward since W9 (9 Dec 2026) | Owners refer other studios. The reward was a Stripe coupon and went with Stripe billing; POK has no coupon, and the new reward is open (Q22) |
-| Client portable profiles | Cross-tenant read via `IgnoreQueryFilters()` in dedicated `IPortableProfileService` | Only called with explicit `clientId` after the client opts in; never exposed through normal tenant-scoped queries |
+| Client portable profiles | Cross-tenant read via `IgnoreQueryFilters()` in dedicated `IPortableProfileService` | Only called with the client's own user id, and only answers after the client opts in; never exposed through normal tenant-scoped queries |
 | Design share tokens | Short-lived JWT-like opaque token (Guid), stored in `DesignShareToken` table | Revocable, no auth required to view, expiry enforced at query time |
 | QR code library | `QRCoder` (NuGet) | Pure .NET, no native deps, zero weight — only pre-approved external lib addition for self-promotion module |
 | Industry reports | Issuer-only Hangfire monthly job writing anonymized JSON to R2 | No PII, no per-studio identifiers in output — aggregate only |
