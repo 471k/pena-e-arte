@@ -38,11 +38,12 @@ const SDK_WAIT_MS = 8000;
  * opacity-0 + inert, sized in 0.65 s with the frame unable to take focus. While
  * it was `invisible` (25 Nov to 21 Dec), such browsers showed the failure line.
  *
- * On a dark page (the ink scope sets `color-scheme: dark`), Chrome paints an opaque
- * light backdrop beside Google's light-scheme frame: white bars at its sides.
- * `color-scheme: light` on the frame, in the ink scope only, removes them. We only
- * style our own container and select the frame with CSS; Google's injected markup is
- * never changed.
+ * On a dark page (the ink pages, and since COLOR-SCHEME-NATIVE every page whose dark
+ * set applies: Device on a dark device, or Dark chosen), Chrome paints an opaque light
+ * backdrop beside Google's light-scheme frame: white bars at its sides.
+ * `color-scheme: light` on the frame, on every page, removes them (on a light page it
+ * changes nothing). We only style our own container and select the frame with CSS;
+ * Google's injected markup is never changed.
  */
 export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSignInButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -138,7 +139,7 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
         className={[
           "flex w-full justify-center",
           // White bars on dark pages, see the comment above the component.
-          "[[data-theme=public-ink]_&]:[&_iframe]:[color-scheme:light]",
+          "[&_iframe]:[color-scheme:light]",
           disabled ? "pointer-events-none opacity-50" : "",
           status === "loading" ? "opacity-0" : "",
           status === "failed" ? "hidden" : "",

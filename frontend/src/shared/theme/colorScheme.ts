@@ -4,8 +4,9 @@ import { useCallback, useSyncExternalStore } from "react";
  * Light / dark choice (OWNER-DASHBOARD D6, 3.1). Remembered per browser under `tattooos.colorScheme`: "light" or "dark";
  * no value means Device (follow `prefers-color-scheme`). `apply` puts the choice on <html> as `data-color-scheme`, which
  * index.css reads: a dark set applies under the dark media query unless the attribute says light, or whenever it says
- * dark. The choice sets no `color-scheme` (D6: Device is exactly today's behaviour, and today the app sets it only on
- * the ink pages; a dark `color-scheme` on other pages brings back the white bars beside Google's light frame).
+ * dark. The same attribute sets `color-scheme: dark` on <html> whenever the dark set applies (COLOR-SCHEME-NATIVE,
+ * index.css), so scroll bars and the browser's own controls follow the choice too; frames that must stay light
+ * (Google's sign-in button, the email preview) set `color-scheme: light` on themselves.
  * Values never change, only which set applies.
  */
 

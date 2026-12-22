@@ -58,6 +58,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Under \"Theme\", choose Device, Light or Dark. The page changes at once, and the menu stays open so you can see it; the tick shows your choice.",
       "Device, the starting choice, follows your phone or computer's own light or dark setting, and changes with it, for example at sunset if your device switches by itself.",
       "Light or Dark keeps that look whatever your device is set to.",
+      "Your browser's own parts follow the same choice: in the dark look, scroll bars, date and time pickers, drop-down lists and tick boxes are dark too.",
     ],
     tips: [
       "Your choice is remembered on this device and in this browser only. On another phone, computer or browser, choose again there.",
