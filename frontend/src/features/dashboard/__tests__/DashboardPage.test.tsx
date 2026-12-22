@@ -808,15 +808,25 @@ describe("DashboardPage — the numbers row", () => {
   });
 
   it("Booked this week counts the week's booked appointments and names the week", async () => {
-    server.use(http.get("http://localhost/api/v1/appointments", () => HttpResponse.json([
-      APPOINTMENT,
-      { ...APPOINTMENT, id: "appt-2", status: "Completed" },
-      { ...APPOINTMENT, id: "appt-3", status: "Cancelled" },
-    ])));
-    renderPage();
-    const tile = await tileIn("tile-week", "ready");
-    expect(within(tile).getByTestId("tile-week-value")).toHaveTextContent("2");
-    expect(tile).toHaveTextContent(/Mon \d+ – Sun \d+/);
+    // "This week" is the studio's next seven days from today (weekDays, as the This week strip), not Monday to Sunday.
+    // A fixed Wednesday: the old pattern /Mon \d+ – Sun \d+/ passed only when the suite ran on a Monday (21 Dec).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-16T10:00:00Z")); // Wed 16 Dec 11:00 in Tirana
+    try {
+      const at = new Date().toISOString();
+      const booked = { ...APPOINTMENT, date: at, endDate: at, createdAt: at };
+      server.use(http.get("http://localhost/api/v1/appointments", () => HttpResponse.json([
+        booked,
+        { ...booked, id: "appt-2", status: "Completed" },
+        { ...booked, id: "appt-3", status: "Cancelled" },
+      ])));
+      renderPage();
+      const tile = await tileIn("tile-week", "ready");
+      expect(within(tile).getByTestId("tile-week-value")).toHaveTextContent("2");
+      expect(tile).toHaveTextContent("Wed 16 – Tue 22");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("while loading, the tiles show skeletons, never a 0", () => {
