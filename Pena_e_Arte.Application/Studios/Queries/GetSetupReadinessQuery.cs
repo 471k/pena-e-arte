@@ -26,11 +26,11 @@ public class GetSetupReadinessHandler(IAppDbContext db, ICurrentTenant tenant)
 {
     private sealed record Facts(
         bool AnyArtist, bool AnyActiveService, bool AnyDepositRule, bool AnyHours, DateTime? HoursReviewedAt, DateTime? PayModelReviewedAt,
-        DateTime? BookingPageSharedAt);
+        DateTime? BookingPageSharedAt, bool HasCover, bool HasDescription, bool HasLogo, int PortfolioPhotos);
 
     public async Task<SetupReadinessResponse> Handle(GetSetupReadinessQuery query, CancellationToken ct)
     {
-        // One statement: each fact is an EXISTS subquery on the studio row, tenant filters applied.
+        // One statement: each fact is an EXISTS (or COUNT) subquery on the studio row, tenant filters applied.
         Facts facts = await db.Studios
             .Where(s => s.Id == tenant.StudioId)
             .Select(s => new Facts(
@@ -40,7 +40,12 @@ public class GetSetupReadinessHandler(IAppDbContext db, ICurrentTenant tenant)
                 db.StudioHours.Any(),
                 s.HoursReviewedAt,
                 s.PayModelReviewedAt,
-                s.BookingPageSharedAt))
+                s.BookingPageSharedAt,
+                s.CoverImageUrl != null,
+                s.Description != null && s.Description != "",
+                s.LogoUrl != null,
+                // Only photos the public page can show: their artist has a page (a slug) and isn't deleted.
+                db.PortfolioImages.Count(p => db.Artists.Any(a => a.Id == p.ArtistId && a.Slug != null))))
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException(nameof(Domain.Entities.Studio), tenant.StudioId);
 
@@ -51,8 +56,16 @@ public class GetSetupReadinessHandler(IAppDbContext db, ICurrentTenant tenant)
             // instead of a service. Nothing seeds services, so "one is active" is the owner's own act; an
             // inactive-only list counts as not set up, because the booking form offers none of it.
             new SetupAreaResponse("Services", SetupReadiness.OwnerCreated(facts.AnyActiveService).ToString(), null),
-            // OWNER-DASHBOARD (21 Dec 2026): right after Services, as clients book through that page. An open tab on
-            // an older frontend skips an area key it doesn't know (SetupChecklist's filter).
+            // STUDIO-PAGE (22 Dec 2026): what makes the page worth sharing, so before the step that shares it.
+            new SetupAreaResponse(
+                "PortfolioPhotos",
+                SetupReadiness.OwnerCreated(facts.PortfolioPhotos >= SetupReadiness.PortfolioPhotosWanted).ToString(),
+                null),
+            new SetupAreaResponse("CoverPhoto", SetupReadiness.OwnerCreated(facts.HasCover).ToString(), null),
+            new SetupAreaResponse("Description", SetupReadiness.OwnerCreated(facts.HasDescription).ToString(), null),
+            new SetupAreaResponse("Logo", SetupReadiness.OwnerCreated(facts.HasLogo).ToString(), null),
+            // OWNER-DASHBOARD (21 Dec 2026): clients book through that page. An open tab on an older frontend skips an
+            // area key it doesn't know (SetupChecklist's filter).
             new SetupAreaResponse(
                 "BookingPage",
                 SetupReadiness.BookingPage(facts.BookingPageSharedAt).ToString(),

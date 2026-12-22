@@ -63,8 +63,56 @@ public class OwnerDashboardIntegrationTests(DatabaseFixture fixture)
         SetupReadinessResponse r = await new GetSetupReadinessHandler(db, Tenant(bare)).Handle(new GetSetupReadinessQuery(), default);
 
         r.Areas.Select(a => (a.Area, a.State)).Should().Equal(
-            ("Artists", "NotConfigured"), ("Services", "NotConfigured"), ("BookingPage", "NotConfigured"), ("DepositRules", "NotConfigured"),
+            ("Artists", "NotConfigured"), ("Services", "NotConfigured"), ("PortfolioPhotos", "NotConfigured"), ("CoverPhoto", "NotConfigured"),
+            ("Description", "NotConfigured"), ("Logo", "NotConfigured"), ("BookingPage", "NotConfigured"), ("DepositRules", "NotConfigured"),
             ("Hours", "DefaultUnreviewed"), ("PayModel", "DefaultUnreviewed"));
+    }
+
+    // STUDIO-PAGE (22 Dec 2026), against the real tenant and soft-delete filters: a photo counts when it is this
+    // studio's, isn't deleted, and its artist isn't deleted and has a public page.
+    [Fact]
+    public async Task SetupReadiness_PortfolioPhotos_CountsOnlyPhotosThePublicPageCanShow()
+    {
+        Guid bare = await BareStudio(withHours: true);
+        Guid other = await BareStudio(withHours: true);
+        await AddArtistWithPhotos(other, 9);
+        await AddArtistWithPhotos(bare, 9, artistDeleted: true);
+        await AddArtistWithPhotos(bare, 9, withPage: false);
+        await AddArtistWithPhotos(bare, 9, photosDeleted: true);
+        await AddArtistWithPhotos(bare, 5);
+
+        async Task<string> PhotosState()
+        {
+            await using AppDbContext db = fixture.CreateDbContext(bare);
+            SetupReadinessResponse r = await new GetSetupReadinessHandler(db, Tenant(bare)).Handle(new GetSetupReadinessQuery(), default);
+            return r.Areas.Single(a => a.Area == "PortfolioPhotos").State;
+        }
+
+        (await PhotosState()).Should().Be("NotConfigured", "only 5 of them are on the page");
+        await AddArtistWithPhotos(bare, 1);
+        (await PhotosState()).Should().Be("Reviewed", "6, from two artists");
+    }
+
+    private async Task AddArtistWithPhotos(Guid studioId, int photos, bool artistDeleted = false, bool withPage = true, bool photosDeleted = false)
+    {
+        await using AppDbContext ctx = fixture.CreateDbContext(studioId);
+        Artist artist = new()
+        {
+            StudioId = studioId, UserId = Guid.NewGuid(), FirstName = "P", LastName = "Q", Email = $"{Guid.NewGuid():N}@a.test",
+            DeletedAt = artistDeleted ? DateTime.UtcNow : null,
+        };
+        if (withPage) artist.SetSlug("p-" + artist.Id.ToString("N")[..12]);
+        ctx.Artists.Add(artist);
+        await ctx.SaveChangesAsync();
+        for (int i = 0; i < photos; i++)
+        {
+            ctx.PortfolioImages.Add(new PortfolioImage
+            {
+                StudioId = studioId, ArtistId = artist.Id, ImageUrl = $"{artist.Id:N}-{i}.jpg",
+                DeletedAt = photosDeleted ? DateTime.UtcNow : null,
+            });
+        }
+        await ctx.SaveChangesAsync();
     }
 
     // C04 (22 Nov 2026), against real MySQL and the real tenant filter: only this studio's ACTIVE services count.

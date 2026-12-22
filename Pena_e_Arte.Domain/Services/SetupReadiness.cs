@@ -32,6 +32,12 @@ public static class SetupReadiness
         anyExist ? SetupAreaState.Reviewed : SetupAreaState.NotConfigured;
 
     /// <summary>
+    /// STUDIO-PAGE (22 Dec 2026): how many photos the artists with a public page need between them before "Add photos of
+    /// your work" is done.
+    /// </summary>
+    public const int PortfolioPhotosWanted = 6;
+
+    /// <summary>
     /// Opening hours. No rows is not configured whatever else is true. Rows with no confirmation are
     /// registration's default. Once confirmed they stay reviewed, including after later edits, because
     /// every edit goes through the hours form and confirms them again.

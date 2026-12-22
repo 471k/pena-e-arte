@@ -4054,6 +4054,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasDefaultValue(true);
 
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
                     b.Property<double>("Longitude")
                         .HasColumnType("double");
 

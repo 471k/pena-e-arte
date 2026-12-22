@@ -70,6 +70,10 @@ public class SetupReadinessTests
         {
             ["Artists"] = "NotConfigured",
             ["Services"] = "NotConfigured",
+            ["PortfolioPhotos"] = "NotConfigured",
+            ["CoverPhoto"] = "NotConfigured",
+            ["Description"] = "NotConfigured",
+            ["Logo"] = "NotConfigured",
             ["BookingPage"] = "NotConfigured",
             ["DepositRules"] = "NotConfigured",
             ["Hours"] = "DefaultUnreviewed",
@@ -154,7 +158,54 @@ public class SetupReadinessTests
     [Fact]
     public async Task AreasComeBackInAFixedOrder()
     {
-        (await Read()).Areas.Select(a => a.Area).Should().Equal("Artists", "Services", "BookingPage", "DepositRules", "Hours", "PayModel");
+        (await Read()).Areas.Select(a => a.Area).Should().Equal(
+            "Artists", "Services", "PortfolioPhotos", "CoverPhoto", "Description", "Logo", "BookingPage", "DepositRules", "Hours", "PayModel");
+    }
+
+    // STUDIO-PAGE (22 Dec 2026): the four steps that make the public page worth sharing.
+    [Theory]
+    [InlineData("CoverPhoto")]
+    [InlineData("Description")]
+    [InlineData("Logo")]
+    public async Task APublicPageSetting_TicksOffItsOwnAreaOnly_AndGoesBackWhenCleared(string area)
+    {
+        Studio studio = _db.Studios.Single(s => s.Id == _studioId);
+        void Set(string? value)
+        {
+            if (area == "CoverPhoto") studio.CoverImageUrl = value;
+            else if (area == "Description") studio.Description = value;
+            else studio.LogoUrl = value;
+            _db.SaveChanges();
+        }
+        Dictionary<string, string> before = await States();
+
+        Set("something");
+        Dictionary<string, string> after = await States();
+        after[area].Should().Be("Reviewed");
+        after.Where(kv => kv.Key != area).Should().Equal(before.Where(kv => kv.Key != area));
+
+        Set(null);
+        (await States()).Should().Equal(before);
+    }
+
+    [Fact]
+    public async Task PortfolioPhotos_AreDoneAtSix_CountingOnlyArtistsWithAPublicPage()
+    {
+        Artist shown = new() { StudioId = _studioId, FirstName = "A", LastName = "B", Email = "a@b.test" };
+        shown.SetSlug("a-b");
+        Artist withoutPage = new() { StudioId = _studioId, FirstName = "C", LastName = "D", Email = "c@d.test" };
+        _db.Artists.AddRange(shown, withoutPage);
+        void AddPhotos(Artist artist, int count) => _db.PortfolioImages.AddRange(Enumerable.Range(0, count)
+            .Select(i => new PortfolioImage { StudioId = _studioId, ArtistId = artist.Id, ImageUrl = $"{artist.FirstName}{i}" }));
+
+        AddPhotos(shown, 5);
+        AddPhotos(withoutPage, 5);
+        _db.SaveChanges();
+        (await States())["PortfolioPhotos"].Should().Be("NotConfigured", "5 photos can be seen; the other 5 have no page to be on");
+
+        AddPhotos(shown, 1);
+        _db.SaveChanges();
+        (await States())["PortfolioPhotos"].Should().Be("Reviewed");
     }
 
     // OWNER-DASHBOARD (21 Dec 2026): "Share your booking page" is done once the owner copied the link, downloaded

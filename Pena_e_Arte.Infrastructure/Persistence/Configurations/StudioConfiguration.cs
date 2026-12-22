@@ -18,6 +18,7 @@ public class StudioConfiguration : IEntityTypeConfiguration<Studio>
         builder.Property(s => s.OwnerEmail).HasMaxLength(256).IsRequired();
         builder.Property(s => s.Description).HasMaxLength(1000);
         builder.Property(s => s.CoverImageUrl).HasMaxLength(500);
+        builder.Property(s => s.LogoUrl).HasMaxLength(500);
         builder.Property(s => s.StorageUsageBytes).HasDefaultValue(0L);
         builder.Property(s => s.Nipt).HasMaxLength(10);
         builder.Property(s => s.AddressLine1).HasMaxLength(300);
