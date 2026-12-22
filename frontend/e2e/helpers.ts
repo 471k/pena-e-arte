@@ -214,3 +214,33 @@ export async function mockOnlyFarAway(page: Page) {
     });
   });
 }
+
+/** Studio Settings is the slowest page to open here: the dev server sends it as some 360 files, which takes 3 to 5
+ *  seconds with a few tests running at once. So opening it gets its own limit, and what a test checks keeps the usual one. */
+export const SETTINGS_OPEN_MS = 20_000;
+
+/** Opens Studio Settings, at one card's group if asked, and waits until its groups are there. */
+export async function openStudioSettings(page: Page, section?: string) {
+  const { expect } = await import("@playwright/test");
+  await page.goto(section ? `/studios/me?section=${section}` : "/studios/me");
+  await expect(page.getByRole("main").getByRole("heading", { level: 2, name: "Business details" })).toBeVisible({ timeout: SETTINGS_OPEN_MS });
+}
+
+/** Studio Settings (/studios/me) for an owner: every card's answer that mockApiFallback's `[]` would break. */
+export async function mockStudioSettings(page: Page) {
+  const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  await page.route("**/api/v1/studios/me", (route) => route.fulfill(json({
+    id: STUDIO_ID, name: "Tinta & Alma", slug: "tinta-alma", city: "Tirana", latitude: 41.3275, longitude: 19.8187,
+    showPlatformBranding: true, allowBrandingRemoval: false, isActive: true, slugLockedAt: null,
+    timezone: "Europe/Tirane", countryCode: "AL", currency: "ALL",
+    trialExpiresAt: new Date(Date.now() + 14 * 86_400_000).toISOString(), createdAt: new Date().toISOString(),
+  })));
+  // Every day open, so every row carries its time inputs.
+  await page.route(`**/api/v1/studios/${STUDIO_ID}/hours`, (route) => route.fulfill(json(
+    Array.from({ length: 7 }, (_, dayOfWeek) => ({ dayOfWeek, startTime: "10:00:00", endTime: "19:00:00", isOpen: true })))));
+  await page.route("**/api/v1/studios/me/pay-model", (route) => route.fulfill(json({
+    arrangement: "Commission", commissionRate: null, flatFeePerSession: null, reviewedAt: null, currency: "ALL",
+  })));
+  await page.route("**/api/v1/notifications/preferences", (route) => route.fulfill(json({ preferences: [] })));
+  await page.route("**/api/v1/studios/me/audit-log*", (route) => route.fulfill(json({ items: [], totalCount: 0, page: 1, pageSize: 10 })));
+}

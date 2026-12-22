@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { prepareImage, UNREADABLE_IMAGE_MESSAGE, type PrepareImageOptions } from "@/shared/uploads/prepareImage";
+
+// jsdom has neither createImageBitmap nor a canvas, so this file stands in for both and checks what is asked of them.
+// studio-public-page-settings.spec.ts runs the real thing in a browser, with a photo that carries a GPS position.
+
+const LOGO: PrepareImageOptions = { maxEdge: 512, quality: 0.85, keepTransparency: true };
+const COVER: PrepareImageOptions = { maxEdge: 2000, quality: 0.85, keepTransparency: false };
+
+const close = vi.fn();
+const createBitmap = vi.fn();
+const drawImage = vi.fn();
+const fillRect = vi.fn();
+let size = { width: 0, height: 0 };
+/** What this browser can write; anything else comes back as a PNG, as the canvas standard says. */
+let writable = ["image/jpeg", "image/png", "image/webp"];
+let writes: { type: string; quality: number; width: number; height: number }[] = [];
+let nothingWritten = false;
+
+beforeEach(() => {
+  writable = ["image/jpeg", "image/png", "image/webp"];
+  writes = [];
+  nothingWritten = false;
+  createBitmap.mockImplementation(() => Promise.resolve({ ...size, close }));
+  vi.stubGlobal("createImageBitmap", createBitmap);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext")
+    .mockReturnValue({ drawImage, fillRect } as unknown as RenderingContext);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
+    function (this: HTMLCanvasElement, callback: BlobCallback, type = "image/png", quality?: number) {
+      writes.push({ type, quality: quality ?? 1, width: this.width, height: this.height });
+      callback(nothingWritten ? null : new Blob(["small"], { type: writable.includes(type) ? type : "image/png" }));
+    },
+  );
+});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+
+function picture(type: string, width: number, height: number): File {
+  size = { width, height };
+  return new File(["original with its hidden details"], "IMG_2041.jpg", { type });
+}
+
+describe("prepareImage", () => {
+  it.each([
+    ["wide", 6000, 4000, COVER, 2000, 1333],
+    ["tall", 3000, 4000, COVER, 1500, 2000],
+    ["square, as a logo", 1024, 1024, LOGO, 512, 512],
+    ["one very long side", 9000, 2, LOGO, 512, 1],
+  ])("shrinks a %s picture to the longest side allowed", async (_name, width, height, options, toWidth, toHeight) => {
+    const small = await prepareImage(picture("image/jpeg", width, height), options);
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, toWidth, toHeight);
+    expect(writes).toEqual([{ type: "image/jpeg", quality: 0.85, width: toWidth, height: toHeight }]);
+    expect(small.type).toBe("image/jpeg");
+  });
+
+  it("never enlarges a small picture, but still draws it again, so nothing hidden in the file goes along", async () => {
+    const original = picture("image/jpeg", 300, 200);
+    const small = await prepareImage(original, COVER);
+    expect(writes).toEqual([{ type: "image/jpeg", quality: 0.85, width: 300, height: 200 }]);
+    expect(small).not.toBe(original);
+    expect(await small.text()).toBe("small");
+  });
+
+  it("asks for the turn the phone recorded to be applied", async () => {
+    const original = picture("image/jpeg", 300, 200);
+    await prepareImage(original, COVER);
+    expect(createBitmap).toHaveBeenCalledWith(original, { imageOrientation: "from-image" });
+  });
+
+  it.each(["image/png", "image/webp"])("keeps a logo's type (%s), so its see-through parts stay", async (type) => {
+    const small = await prepareImage(picture(type, 900, 900), LOGO);
+    expect(small.type).toBe(type);
+    expect(fillRect).not.toHaveBeenCalled();
+  });
+
+  it("saves a PNG photo as a JPEG, on white", async () => {
+    const small = await prepareImage(picture("image/png", 900, 600), COVER);
+    expect(small.type).toBe("image/jpeg");
+    expect(small.name).toBe("picture.jpg");
+    expect(fillRect).toHaveBeenCalledWith(0, 0, 900, 600);
+  });
+
+  it("keeps a WebP photo as WebP", async () => {
+    expect((await prepareImage(picture("image/webp", 900, 600), COVER)).type).toBe("image/webp");
+  });
+
+  it("where the browser can't write WebP: a photo becomes a JPEG, never a huge PNG; a logo a PNG", async () => {
+    writable = ["image/jpeg", "image/png"];
+    expect((await prepareImage(picture("image/webp", 900, 600), COVER)).type).toBe("image/jpeg");
+    const logo = await prepareImage(picture("image/webp", 900, 600), LOGO);
+    expect(logo.type).toBe("image/png");
+    expect(logo.name).toBe("picture.png");
+  });
+
+  it("leaves the picked file's own name behind", async () => {
+    expect((await prepareImage(picture("image/jpeg", 10, 10), COVER)).name).toBe("picture.jpg");
+  });
+
+  it("refuses a file the browser can't open", async () => {
+    createBitmap.mockRejectedValue(new DOMException("The source image could not be decoded.", "InvalidStateError"));
+    await expect(prepareImage(picture("image/png", 10, 10), LOGO)).rejects.toThrow(UNREADABLE_IMAGE_MESSAGE);
+  });
+
+  it("refuses a type we don't take without opening it", async () => {
+    await expect(prepareImage(picture("image/heic", 10, 10), LOGO)).rejects.toThrow(UNREADABLE_IMAGE_MESSAGE);
+    expect(createBitmap).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty picture, and one that can't be written", async () => {
+    await expect(prepareImage(picture("image/png", 0, 0), LOGO)).rejects.toThrow(UNREADABLE_IMAGE_MESSAGE);
+    nothingWritten = true;
+    await expect(prepareImage(picture("image/png", 10, 10), LOGO)).rejects.toThrow(UNREADABLE_IMAGE_MESSAGE);
+    expect(close).toHaveBeenCalledTimes(2); // the opened picture is let go either way
+  });
+});

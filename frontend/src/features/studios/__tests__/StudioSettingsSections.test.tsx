@@ -23,6 +23,7 @@ import { HELP_ARTICLES } from "@/features/help/helpContent";
 
 vi.mock("@/features/studios/components/CurrencySettingsCard", async () => ({ CurrencySettingsCard: (await import("./settingsCardStub")).makeCardStub("Currency", "owner-studio-currency-card") }));
 vi.mock("@/features/studios/components/PokSettingsCard", async () => ({ PokSettingsCard: (await import("./settingsCardStub")).makeCardStub("Pok", "owner-pok-card") }));
+vi.mock("@/features/studios/components/PublicPageCard", async () => ({ PublicPageCard: (await import("./settingsCardStub")).makeCardStub("PublicPage") }));
 vi.mock("@/features/studios/components/StudioPayModelCard", async () => ({ StudioPayModelCard: (await import("./settingsCardStub")).makeCardStub("PayModel", "owner-studio-pay-model-card") }));
 vi.mock("@/features/studios/components/StudioHoursCard", async () => ({ StudioHoursCard: (await import("./settingsCardStub")).makeCardStub("Hours", "owner-studio-hours-card") }));
 vi.mock("@/features/studios/components/StudioClosuresCard", async () => ({ StudioClosuresCard: (await import("./settingsCardStub")).makeCardStub("Closures") }));
@@ -39,6 +40,7 @@ vi.mock("@/features/notifications/components/NotificationPreferencesCard", async
 
 const EXPECTED: Record<string, string[]> = {
   profile:       ["Details", "Social"],
+  "public-page": ["PublicPage"],
   hours:         ["Hours", "Closures"],
   money:         ["Currency", "Pok", "PayModel"],
   booking:       ["Embed", "Branding", "Qr", "Discover"],
@@ -70,6 +72,9 @@ const server = setupServer(
         { area: "DepositRules", state: "Reviewed", reviewedAt: null },
         { area: "Hours", state: "DefaultUnreviewed", reviewedAt: null },
         { area: "PayModel", state: "DefaultUnreviewed", reviewedAt: null },
+        { area: "CoverPhoto", state: "NotConfigured", reviewedAt: null },
+        { area: "Description", state: "NotConfigured", reviewedAt: null },
+        { area: "Logo", state: "NotConfigured", reviewedAt: null },
       ],
     } satisfies SetupReadinessResponse)),
 );
@@ -196,6 +201,9 @@ describe("Studio Settings groups (E05c, O04)", () => {
   it.each([
     ["Change hours", "card-Hours"],
     ["Set pay model", "card-PayModel"],
+    ["Add photo", "card-PublicPage"],
+    ["Write it", "card-PublicPage"],
+    ["Add logo", "card-PublicPage"],
   ])("the setup checklist's %s lands with its card's group open", async (cta, card) => {
     const user = userEvent.setup();
     renderAt("/dashboard");

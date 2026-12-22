@@ -190,7 +190,9 @@ export interface UpsertStudioHoursRequest {
 
 /** E05a (O02): where one setup area stands. Hours and PayModel can be "DefaultUnreviewed" (registration seeds them).
  *  "Services" (22 Nov 2026): at least one active service, so a client books a service rather than a length. */
-export type SetupAreaKey = "Artists" | "BookingPage" | "DepositRules" | "Hours" | "PayModel" | "Services";
+export type SetupAreaKey =
+  | "Artists" | "BookingPage" | "CoverPhoto" | "DepositRules" | "Description" | "Hours" | "Logo" | "PayModel"
+  | "PortfolioPhotos" | "Services";
 export type SetupAreaState = "NotConfigured" | "DefaultUnreviewed" | "Reviewed";
 
 export interface SetupAreaResponse {
@@ -258,7 +260,7 @@ export const studiosApi = createApi({
   baseQuery,
   tagTypes: [
     "Studio", "Referral", "StudioClosure", "StudioAuditLog", "StudioHours", "StudioApiKey",
-    "WebhookEndpoint", "WebhookDeliveries", "StudioPayModel", "BookingSettings",
+    "WebhookEndpoint", "WebhookDeliveries", "StudioPayModel", "BookingSettings", "StudioPublicPage",
   ],
   endpoints: (builder) => ({
     getStudioMap: builder.query<StudioMapItem[], void>({
@@ -272,6 +274,14 @@ export const studiosApi = createApi({
     updateMyBookingSettings: builder.mutation<BookingSettingsResponse, { slotStepMinutes: number | null }>({
       query: (body) => ({ url: "studios/me/booking-settings", method: "PUT", body }),
       invalidatesTags: ["BookingSettings"],
+    }),
+    getStudioPublicPage: builder.query<StudioPublicPage, void>({
+      query: () => "studios/me/public-page",
+      providesTags: ["StudioPublicPage"],
+    }),
+    updateStudioPublicPage: builder.mutation<StudioPublicPage, Omit<StudioPublicPage, "slug">>({
+      query: (body) => ({ url: "studios/me/public-page", method: "PUT", body }),
+      invalidatesTags: ["StudioPublicPage"],
     }),
     getMyStudio: builder.query<StudioResponse, void>({
       query: () => "studios/me",
@@ -442,6 +452,14 @@ export const studiosApi = createApi({
   }),
 });
 
+/** GET and PUT /studios/me/public-page (owner only). A PUT saves all three together: an empty value clears that one. */
+export interface StudioPublicPage {
+  slug:          string;
+  description:   string | null;
+  coverImageUrl: string | null;
+  logoUrl:       string | null;
+}
+
 export interface BookingSettingsResponse {
   slotStepMinutes:    number | null;
   allowedStepMinutes: number[];
@@ -450,6 +468,8 @@ export interface BookingSettingsResponse {
 export const {
   useGetMyBookingSettingsQuery,
   useUpdateMyBookingSettingsMutation,
+  useGetStudioPublicPageQuery,
+  useUpdateStudioPublicPageMutation,
   useGetSetupReadinessQuery,
   useConfirmStudioHoursMutation,
   useMarkBookingPageSharedMutation,

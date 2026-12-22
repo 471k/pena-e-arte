@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { usePresignUploadMutation } from "@/shared/api/filesApi";
 import { FILE_TOO_LARGE_MESSAGE, isTooLarge } from "@/shared/uploads/uploadLimits";
+import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 
 export interface UsePresignedUploadResult {
   upload: (file: File, objectKey: string) => Promise<string | null>;
@@ -25,7 +26,8 @@ export function usePresignedUpload(): UsePresignedUploadResult {
     try {
       const result = await presign({ objectKey, contentType: file.type, sizeBytes: file.size });
       if ("error" in result) {
-        setUploadError("Failed to get upload URL.");
+        // The server says why it refused, for example that the studio is at its storage limit.
+        setUploadError(extractErrorMessage(result.error, "Failed to get upload URL."));
         return null;
       }
       const putResp = await fetch(result.data.uploadUrl, {
