@@ -52,8 +52,8 @@ export function HelpInsightsPage() {
   const { data, isLoading, isError, refetch } = useGetHelpSearchInsightsQuery({ days: 30 });
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <HelpCircle className="h-5 w-5" aria-hidden="true" />
         <span className="font-semibold tracking-tight">Help Search Insights</span>
         {data && (

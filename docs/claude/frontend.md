@@ -638,8 +638,9 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 - **The cookie bar** takes the After Hours palette inside the signed-in shell through the same selector lists as the
   toaster (`body:has([data-theme="after-hours"]) [data-cookie-banner]`). While it shows it publishes its measured height
   (a `ResizeObserver`) as `--cookie-bar-h` on `<html>`, and each signed-in layout's content area (`MAIN_CONTENT_ID`) has
-  `pb-[var(--cookie-bar-h,0px)]`, so no page's end sits under it. Not on `<body>`: that sits outside the `min-h-screen`
-  shell and gave every short page a scrollbar (`artist-profile-page.spec.ts`).
+  `pb-[var(--cookie-bar-h,0px)]`, so no page's end sits under it. Not on `<body>`: that sits outside the signed-in
+  shell and gave every short page a scrollbar (`artist-profile-page.spec.ts`). The shell's `--page-min-h` subtracts the
+  same height, so a short page stays exactly one window tall while the bar shows.
 - **Banners on tokens:** `bannerConfig` uses `text-info-text` / `text-warning-text` / `text-destructive-text` with `/30`
   borders and `/10` grounds; `bannerConfig.test.tsx` checks 4.5:1 on the After Hours canvas in both schemes.
 
@@ -732,6 +733,19 @@ success) live in the shared primitives, so use them rather than re-creating them
   support. On a browser without `:has()` the selector is invalid, the whole rule is dropped, and the measured padding
   from `PinnedChromeScrollPadding` still applies: only the floor is lost. Recheck this line if the supported-browser
   floor ever drops below those versions.
+- **The signed-in shell owns the window's height (MESSAGES-PAGE, 2026-12-22).** Inside the four layouts
+  (`data-app-shell`) a page root is `min-h-page` and its pinned header is
+  `sticky short-viewport:relative top-[var(--shell-top,0px)] z-10`. **Never `min-h-screen` or `top-0` inside the shell,
+  and no page subtracts pixels itself**: both values come from one block in `index.css`, and outside the shell they fall
+  back to `100vh` and `0`, so a page shown in both places (`/book`, "Page not found") is right in both. A page that
+  scrolls inside itself puts `data-fill-viewport` on its root instead, and the shell gives it exactly the window that is
+  left, whatever notices stand above it. `src/app/__tests__/signedInPageHeight.test.ts` reads the page list from the
+  router, so a new page is covered without being added anywhere; `e2e/signed-in-shell.spec.ts` measures the result.
+- **A link that scrolls to a section on arrival can't rely on the measured scroll padding.** It is measured a frame after
+  the page appears; the scroll runs before that and lands under the page's header. `SettingsGroup`'s `SCROLL_MARGIN`
+  adds what `--pinned-top` doesn't cover yet.
+- **Text boxes are at least 16px on touch screens** (`(pointer: coarse)` in `index.css`), because iPhones zoom the page
+  into anything smaller. Keep writing `text-sm`; the rule raises it on touch only.
 - **A pinned header that wraps tall unpins on a SHORT viewport, by height** (`sticky short-viewport:relative`; the
   `short-viewport` variant is `@media (max-height: 30rem)` in `index.css`). At 400% zoom on 1280x1024 the viewport is
   320x256: Discover's header (234px), the wrapped Schedule header (137px) and the public page header with the

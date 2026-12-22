@@ -20,7 +20,7 @@ export function NotFoundPage({ homePath, homeLabel, showDiscover = false }: NotF
   }, []);
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
+    <div className="min-h-page bg-background flex items-center justify-center px-4">
       <main className="max-w-md w-full space-y-4 text-center">
         <SearchX className="h-10 w-10 mx-auto text-muted-foreground" aria-hidden="true" />
         <h1 className="text-xl font-semibold tracking-tight">Page not found</h1>

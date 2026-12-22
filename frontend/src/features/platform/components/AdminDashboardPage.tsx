@@ -204,7 +204,7 @@ export function AdminDashboardPage() {
       : "this calendar month";
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-page bg-background">
       <main className="max-w-3xl mx-auto px-4 py-8 space-y-8">
         <h1 className="text-xl font-semibold tracking-tight">Platform Overview</h1>
 

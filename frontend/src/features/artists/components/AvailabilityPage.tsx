@@ -51,8 +51,8 @@ export function AvailabilityPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b bg-background sticky top-0 z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <Link
           to={backTo}
           className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium hover:bg-muted focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"

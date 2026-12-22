@@ -98,8 +98,8 @@ export function IntakeFormBuilderPage() {
 
   if (isLoading || !loaded) {
     return (
-      <div className="min-h-screen bg-background" aria-label="Loading intake form builder">
-        <header className="flex items-center px-6 py-3 border-b bg-background sticky top-0 z-10">
+      <div className="min-h-page bg-background" aria-label="Loading intake form builder">
+        <header className="flex items-center px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
           <Skeleton className="h-8 w-32" />
         </header>
         <main className="max-w-lg mx-auto px-4 py-8 space-y-4">
@@ -113,7 +113,7 @@ export function IntakeFormBuilderPage() {
 
   if (isError) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
+      <div className="min-h-page bg-background flex flex-col items-center justify-center gap-4">
         <p className="text-sm text-destructive-text">Failed to load your intake form.</p>
         <Button variant="ghost" size="sm" onClick={goBack}>
           <ArrowLeft className="h-4 w-4 mr-1" />
@@ -124,8 +124,8 @@ export function IntakeFormBuilderPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky top-0 z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <Button variant="ghost" size="sm" onClick={goBack} className="gap-1.5">
           <ArrowLeft className="h-4 w-4" />
         </Button>

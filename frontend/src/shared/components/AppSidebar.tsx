@@ -43,8 +43,9 @@ export function AppSidebar({ sections, revealTourId = null, search }: AppSidebar
   return (
     <aside
       aria-label="Sidebar"
+      data-app-sidebar
       className={cn(
-        "hidden lg:flex shrink-0 flex-col border-r bg-background self-start sticky top-14 h-[calc(100vh-3.5rem)] transition-[width] duration-150",
+        "hidden lg:flex shrink-0 flex-col border-r bg-background self-start sticky top-14 h-[calc(100dvh-3.5rem)] transition-[width] duration-150",
         railed ? "w-14" : "w-64",
       )}
     >

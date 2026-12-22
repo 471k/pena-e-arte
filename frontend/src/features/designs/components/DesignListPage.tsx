@@ -68,9 +68,9 @@ export function DesignListPage() {
   const hasDesigns = (designs?.length ?? 0) > 0;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-page bg-background">
       {/* ── Header — shares max-w-4xl container with <main> so left edges align ── */}
-      <header className="border-b bg-background sticky top-0 z-10">
+      <header className="border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Palette className="h-5 w-5" />

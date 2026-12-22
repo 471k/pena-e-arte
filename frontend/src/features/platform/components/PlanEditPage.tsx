@@ -321,7 +321,7 @@ export function PlanEditPage() {
 
   if (isEditMode && isLoading) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-page bg-background">
         <div className="max-w-3xl mx-auto px-4 py-8 space-y-4">
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-40 w-full" />
@@ -333,7 +333,7 @@ export function PlanEditPage() {
 
   if (notFound) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-page bg-background">
         <div className="max-w-3xl mx-auto px-4 py-16 text-center">
           <p className="text-sm text-destructive-text">Plan not found.</p>
           <Link to="/platform/plans" className="text-sm text-link hover:underline mt-2 inline-block">
@@ -345,8 +345,8 @@ export function PlanEditPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-20 page-md:pb-0">
-      <header className="flex items-center justify-between gap-4 px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
+    <div className="min-h-page bg-background pb-20 page-md:pb-0">
+      <header className="flex items-center justify-between gap-4 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <div className="min-w-0">
           <Link
             to="/platform/plans"

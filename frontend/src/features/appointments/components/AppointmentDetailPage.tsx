@@ -201,8 +201,8 @@ export function AppointmentDetailPage() {
 
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center gap-3 px-6 py-3 border-b bg-background sticky top-0 z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center gap-3 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <Button variant="ghost" size="icon" onClick={goBack} aria-label="Back">
           <ArrowLeft className="h-4 w-4" />
         </Button>

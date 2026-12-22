@@ -144,6 +144,11 @@
    quick-book bar is NOT under this rule: it stays pinned everywhere, because it is the booking path. */
 @custom-variant short-viewport (@media (max-height: 30rem));
 
+/* A page root: fills what the signed-in shell leaves (--page-min-h), or the whole window where there is no shell. */
+@utility min-h-page {
+  min-height: var(--page-min-h, 100vh);
+}
+
 /* OWNER-DASHBOARD 3.2: `dark:` follows the Theme choice in the account menu, as the dark token sets below do.
    On Device (no data-color-scheme on <html>) it is the device's prefers-color-scheme, as before; "light" turns it
    off, "dark" turns it on. :where() adds no specificity, like Tailwind's own media-query variant. */
@@ -656,6 +661,35 @@ html:has([data-theme="public-ink"]) {
   }
 }
 
+/* THE SIGNED-IN SHELL'S HEIGHT (MESSAGES-PAGE, 22 Dec 2026). The shell owns the window: a page root says `min-h-page`
+   and a pinned page header says `top-[var(--shell-top,0px)]`, and no page subtracts pixels itself. Before, a page was
+   `min-h-screen` under a 56px header, so every page was 56px too tall and its own header slid under the shell's.
+   signedInPageHeight.test.ts holds the rule; docs/claude/frontend.md explains it. */
+[data-app-shell] {
+  --shell-top: 3.5rem; /* the layouts' h-14 header */
+  --page-min-h: calc(100dvh - 3.5rem - var(--cookie-bar-h, 0px));
+}
+#root:has(> [data-app-shell]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+/* A page that fills the window and scrolls inside itself (Messages). A flex chain rather than a sum, so the notices
+   that can sit above the shell or its header are allowed for whatever their height. */
+@media not (max-height: 30rem) {
+  #root:has(> [data-app-shell] [data-fill-viewport]) { height: 100dvh; min-height: 0; }
+  [data-app-shell]:has([data-fill-viewport]) { min-height: 0; }
+  [data-app-shell]:has([data-fill-viewport]) [data-app-sidebar] { height: auto; align-self: stretch; }
+  [data-app-shell]:has([data-fill-viewport]) #main-content { display: flex; flex-direction: column; min-height: 0; }
+  [data-fill-viewport] { flex: 1 1 0%; min-height: 0; }
+}
+/* iPhones zoom the page into a text box smaller than 16px. Only touch screens, only boxes set smaller than that. */
+@media (pointer: coarse) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), textarea, select):is(.text-sm, .text-xs) {
+    font-size: max(1rem, 16px);
+  }
+}
+
 /* In `@layer base`, not unlayered like the variables above: Radix Dialog portals its
    DialogContent element itself as a direct child of <body>, so an unlayered `color` here
    would beat any `text-*` utility on that dialog (unlayered styles outrank every layer). */
@@ -750,12 +784,6 @@ html:has([data-theme="public-ink"]) {
   --error-text: var(--color-destructive-text);
   --error-border: var(--color-destructive-text);
   --border-radius: var(--radius);
-}
-
-:root {
-  /* Height of the AdminLayout sticky global nav.
-     Must be kept in sync if the nav's py or content height changes. */
-  --admin-nav-height: 64px;
 }
 
 /* ── Leaflet dark mode ───────────────────────────────────────────────────── */

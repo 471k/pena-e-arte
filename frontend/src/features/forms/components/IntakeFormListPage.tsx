@@ -106,8 +106,8 @@ export function IntakeFormListPage() {
   const errorMessage = useSuspensionAwareError(isError, "Failed to load intake forms.");
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky top-0 z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <div className="flex items-center gap-2">
           <ClipboardList className="h-5 w-5" />
           <span className="font-semibold tracking-tight">Intake Forms</span>

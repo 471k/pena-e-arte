@@ -543,8 +543,8 @@ function PlanUsagePanel({ usage }: { usage: PlanUsageResponse }) {
 
 function BillingPageSkeleton() {
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5 text-muted-foreground" />
           <Skeleton className="h-5 w-16" />
@@ -628,7 +628,7 @@ export function BillingPage() {
 
   if (subError || !sub) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-page bg-background flex items-center justify-center">
         <p className="text-sm text-destructive-text">Failed to load subscription. Please try again.</p>
       </div>
     );
@@ -658,8 +658,8 @@ export function BillingPage() {
   const canSubscribe  = !isPokBilled && (sub.status !== "Active" || isFreePlan);
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5" />
           <span className="font-semibold tracking-tight">Billing</span>

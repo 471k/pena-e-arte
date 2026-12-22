@@ -251,8 +251,8 @@ export function InvoicesToIssuePage() {
   const toIssue = data ? data.counts.due + data.counts.overdue : 0;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <FileText className="h-5 w-5" aria-hidden="true" />
         <h1 className="font-semibold tracking-tight text-base">Invoices to issue</h1>
         {data && toIssue > 0 && (

@@ -261,10 +261,10 @@ export function IndustryReportsPage() {
   const { data: reports, isLoading, isError } = useGetIndustryReportsQuery();
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-page bg-background">
 
       {/* ── Sticky header ───────────────────────────────────────── */}
-      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
+      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <BarChart3 className="h-5 w-5" aria-hidden="true" />
         <span className="font-semibold tracking-tight">Industry Reports</span>
         {reports && (

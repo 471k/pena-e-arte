@@ -211,7 +211,7 @@ export function AdminStudioDetailPage() {
 
   if (studioLoading) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-page bg-background">
         <div className="max-w-3xl mx-auto px-4 py-8 space-y-4">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-40 w-full" />
@@ -225,7 +225,7 @@ export function AdminStudioDetailPage() {
     // D02: a missing studio and a failed request are different things with different ways forward.
     const failure = describeLoadError(isError ? studioError : { status: 404, data: null }, "studio");
     return (
-      <div className="min-h-screen bg-background">
+      <div className="min-h-page bg-background">
         <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-2">
           <p className="text-sm text-destructive-text" role="alert">{failure.message}</p>
           {failure.retryable && (
@@ -242,8 +242,8 @@ export function AdminStudioDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <Link
           to={backTo}
           className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -514,7 +514,7 @@ export function AdminStudioDetailPage() {
           </div>
 
           {/* Right column */}
-          <div className="page-lg:sticky page-lg:top-[72px]">
+          <div className="page-lg:sticky page-lg:top-[calc(var(--shell-top,0px)+4rem)]">
             {/* ── Actions Card ──────────────────────────────────────────────── */}
             <Card>
               <CardHeader className="pb-2">

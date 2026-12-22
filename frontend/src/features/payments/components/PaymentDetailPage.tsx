@@ -212,7 +212,7 @@ export function PaymentDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center gap-2 text-muted-foreground">
+      <div className="min-h-page bg-background flex items-center justify-center gap-2 text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" />
         <span className="text-sm">Loading payment…</span>
       </div>
@@ -224,7 +224,7 @@ export function PaymentDetailPage() {
     // appointment" — that's an expected state here, not a fetch failure, so
     // the recovery action is "create one" rather than "retry".
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
+      <div className="min-h-page bg-background flex flex-col items-center justify-center gap-4">
         <p className="text-sm text-muted-foreground">No payment found for this appointment.</p>
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={() => navigate("/payments")}>
@@ -264,8 +264,8 @@ export function PaymentDetailPage() {
     && payment.appointmentStatus === "Cancelled" && payment.depositStatus !== "Forfeited";
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky top-0 z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <Button
           variant="ghost"
           size="sm"

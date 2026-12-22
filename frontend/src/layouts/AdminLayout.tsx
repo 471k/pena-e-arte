@@ -96,7 +96,7 @@ export function AdminLayout() {
   const quickSearch = useQuickSearch();
   const navSearch = { onOpen: quickSearch.show, shortcut: quickSearchShortcut(), tourId: "admin-quick-search-nav" };
   return (
-    <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
+    <div data-theme="after-hours" data-app-shell className="flex flex-1 flex-col bg-background">
       <SkipToContent />
       {/* The header's padding and gaps are px, not rem: at 200% text on a 320px phone the rem spacing doubled and
           pushed the account menu 68px off-screen (28px at 360px). Text and controls still scale; WCAG 1.4.4
