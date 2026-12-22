@@ -95,24 +95,24 @@ describe("MessagesInboxPage — which appointment the last message is about", ()
     useRows(ROWS);
     renderInbox(role);
 
-    const labelled = await screen.findByRole("button", { name: "Conversation with Marco Ink" });
+    const labelled = await screen.findByRole("button", { name: /^Marco Ink/ });
 
     // The timezone loads after the conversations, hence findBy.
     expect(await within(labelled).findByText("Thu 3 Dec, 14:30 · Fine line")).toBeInTheDocument();
-    expect(labelled).toHaveAccessibleDescription("Appointment: Thu 3 Dec, 14:30 · Fine line");
+    // Part of the row's own name, so it is read with it.
+    expect(labelled).toHaveAccessibleName(/About my booking Appointment: Thu 3 Dec, 14:30 · Fine line/);
     expect(labelled.textContent).not.toContain("appt-a");
   });
 
   it("renders a row whose last message has no appointment exactly as before", async () => {
     useRows(ROWS);
     renderInbox(Role.Client);
-    const labelled = await screen.findByRole("button", { name: "Conversation with Marco Ink" });
+    const labelled = await screen.findByRole("button", { name: /^Marco Ink/ });
     await within(labelled).findByText("Thu 3 Dec, 14:30 · Fine line");
 
-    const plain = screen.getByRole("button", { name: "Conversation with Ana Lines" });
+    const plain = screen.getByRole("button", { name: /^Ana Lines/ });
 
     expect(within(plain).queryByText(/appointment:/i)).not.toBeInTheDocument();
-    expect(plain).not.toHaveAttribute("aria-describedby");
     // Same structure as today: the name line and the preview line, nothing else.
     expect(plain.querySelector(".flex-1")?.children).toHaveLength(2);
   });
@@ -120,7 +120,7 @@ describe("MessagesInboxPage — which appointment the last message is about", ()
   it("puts no link inside a row — the row is already a button", async () => {
     useRows(ROWS);
     renderInbox(Role.Client);
-    const labelled = await screen.findByRole("button", { name: "Conversation with Marco Ink" });
+    const labelled = await screen.findByRole("button", { name: /^Marco Ink/ });
     await within(labelled).findByText("Thu 3 Dec, 14:30 · Fine line");
 
     expect(within(labelled).queryByRole("link")).not.toBeInTheDocument();
@@ -154,10 +154,10 @@ describe("MessagesInboxPage — drafts and load failures (S07)", () => {
     useThreadEndpoints(posted);
     renderInbox(Role.Client);
 
-    await user.click(await screen.findByRole("button", { name: "Conversation with Marco Ink" }));
+    await user.click(await screen.findByRole("button", { name: /^Marco Ink/ }));
     await user.type(await screen.findByRole("textbox", { name: "Message to Marco Ink" }), "Only for Marco");
 
-    await user.click(screen.getByRole("button", { name: "Conversation with Ana Lines" }));
+    await user.click(screen.getByRole("button", { name: /^Ana Lines/ }));
     const anasComposer = await screen.findByRole("textbox", { name: "Message to Ana Lines" });
 
     expect(anasComposer).toHaveValue("");
@@ -183,7 +183,7 @@ describe("MessagesInboxPage — drafts and load failures (S07)", () => {
 
     await user.click(within(alert).getByRole("button", { name: /try again/i }));
 
-    expect(await screen.findByRole("button", { name: "Conversation with Marco Ink" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Marco Ink/ })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByText(/no conversations yet/i)).not.toBeInTheDocument();
   });
@@ -191,13 +191,13 @@ describe("MessagesInboxPage — drafts and load failures (S07)", () => {
   it("keeps the last list after a failed refresh and says it may be out of date", async () => {
     server.use(http.get("http://localhost/api/v1/conversations", () => HttpResponse.json(TWO)));
     const store = renderInbox(Role.Owner);
-    await screen.findByRole("button", { name: "Conversation with Marco Ink" });
+    await screen.findByRole("button", { name: /^Marco Ink/ });
 
     server.use(http.get("http://localhost/api/v1/conversations", () => new HttpResponse(null, { status: 500 })));
     store.dispatch(messagingApi.util.invalidateTags(["Conversation"]));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't refresh your conversations/i);
-    expect(screen.getByRole("button", { name: "Conversation with Ana Lines" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Ana Lines/ })).toBeInTheDocument();
     expect(screen.queryByText(/no conversations yet/i)).not.toBeInTheDocument();
   });
 

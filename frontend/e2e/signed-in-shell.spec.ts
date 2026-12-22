@@ -119,6 +119,8 @@ const measure = (page: Page) => page.evaluate(() => {
   const root = document.documentElement;
   const extra = root.scrollHeight - root.clientHeight;
   const head = document.querySelector<HTMLElement>("#main-content header")!;
+  // Messages is never longer than the window (its list and conversation scroll: messages-page.spec.ts).
+  if (head.closest("[data-fill-viewport]")) return { extra, headerTop: Math.round(head.getBoundingClientRect().top), scrolled: true };
   const spacer = document.createElement("div");
   spacer.style.cssText = "height:3000px;flex-shrink:0";
   head.parentElement!.append(spacer);

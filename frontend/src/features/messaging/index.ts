@@ -9,7 +9,7 @@ export {
   useGetContactsQuery,
   useGetUnreadCountQuery,
   useCreateConversationMutation,
-  useGetMessagesQuery,
+  useGetMessagesInfiniteQuery,
   useSendMessageMutation,
   useMarkConversationReadMutation,
 } from "./messagingApi";

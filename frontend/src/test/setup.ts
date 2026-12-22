@@ -69,6 +69,16 @@ class MockResizeObserver {
 }
 window.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
 
+// Nor has it IntersectionObserver. This one never reports anything; a test that needs an answer
+// installs src/test/intersection.ts's stand-in, which says what is on screen.
+class MockIntersectionObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() { return []; }
+}
+window.IntersectionObserver = MockIntersectionObserver as unknown as typeof IntersectionObserver;
+
 // JSDOM has no layout engine and doesn't implement matchMedia at all. Default
 // min-width queries to matching — JSDOM's own default viewport (1024×768) is
 // desktop-sized, and no test currently depends on a mobile default. Tests that

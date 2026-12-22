@@ -746,6 +746,12 @@ success) live in the shared primitives, so use them rather than re-creating them
   adds what `--pinned-top` doesn't cover yet.
 - **Text boxes are at least 16px on touch screens** (`(pointer: coarse)` in `index.css`), because iPhones zoom the page
   into anything smaller. Keep writing `text-sm`; the rule raises it on touch only.
+- **`useCoarsePointer()`** (`shared/hooks`) is the same test in code: true when the main pointer is a finger. For
+  behaviour that depends on an on-screen keyboard (Return adds a line in Messages; a dialog doesn't start in its search
+  field), never for layout, which follows the width.
+- **"Read" in Messages means the message was on screen** (`ConversationThread`): the tab in front (`usePageVisible`) and
+  the end of the conversation visible, by an `IntersectionObserver` against the window. Never mark something read because
+  a component mounted. In tests, `src/test/intersection.ts` says what is on screen; without it nothing ever is.
 - **A pinned header that wraps tall unpins on a SHORT viewport, by height** (`sticky short-viewport:relative`; the
   `short-viewport` variant is `@media (max-height: 30rem)` in `index.css`). At 400% zoom on 1280x1024 the viewport is
   320x256: Discover's header (234px), the wrapped Schedule header (137px) and the public page header with the

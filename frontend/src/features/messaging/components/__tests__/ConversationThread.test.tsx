@@ -83,7 +83,7 @@ function renderThread(role: Role = Role.Client) {
   return render(
     <Provider store={makeStore(role)}>
       <MemoryRouter>
-        <ConversationThread conversation={CONVERSATION} />
+        <ConversationThread conversation={CONVERSATION} onBack={() => {}} />
       </MemoryRouter>
     </Provider>,
   );

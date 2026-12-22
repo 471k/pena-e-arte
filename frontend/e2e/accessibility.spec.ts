@@ -224,6 +224,39 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 
+  // The page and its dialog, for an owner with a full list: e2e/messages-page.spec.ts. This is a client's, on a phone.
+  test("Messages, as a client on a phone, has no violations in the list or in a conversation", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockApiFallback(page);
+    const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    await page.route("**/api/v1/conversations", (route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([{
+        id: "conv-1", otherUserId: "u-1", otherRole: "artist", otherDisplayName: "Rafaela Costa", otherAvatarUrl: null,
+        lastMessageAt: at(5), lastMessagePreview: "See you on Thursday", lastMessageFromMe: false, unreadCount: 2, createdAt: at(9000),
+      }]),
+    }));
+    await page.route("**/api/v1/conversations/conv-1/messages**", (route) => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify([
+        { id: "m1", conversationId: "conv-1", senderUserId: "user-id-client", senderRole: "client", body: "Is https://example.com/fern close?", createdAt: at(9), readAt: at(6) },
+        { id: "m2", conversationId: "conv-1", senderUserId: "u-1", senderRole: "artist", body: "See you on Thursday", createdAt: at(5), readAt: null },
+      ]),
+    }));
+    await page.route("**/api/v1/conversations/conv-1/read", (route) => route.fulfill({ status: 204 }));
+
+    await loginAs(page, CLIENT_TOKEN, "ana@example.com", /\/my-appointments/i);
+    await page.goto("/messages");
+    const row = page.getByRole("button", { name: /^Rafaela Costa/ });
+    await expect(row).toBeVisible();
+    await assertNoViolations(new AxeBuilder({ page }), page);
+
+    await row.click();
+    await expect(page.getByRole("link", { name: /example\.com\/fern/ })).toBeVisible();
+    await expect(page.getByText("Read", { exact: true })).toBeVisible();
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  });
+
   test("deposit payment page (not-found state) has no violations", async ({ page }) => {
     await mockApiFallback(page);
     await mockAuthLogin(page, CLIENT_TOKEN);
