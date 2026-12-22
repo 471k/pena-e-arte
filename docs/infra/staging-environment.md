@@ -94,11 +94,12 @@ identical bug (see the Sept 3 CD prompt).
 
 **Old page files (OLD-BUILD-FILES, 21 Dec 2026).** Both frontend build jobs also carry the previous two builds'
 `assets/` files into the new image, so a tab opened before a deploy still finds the page code it asks for. Each job
-reads the image built for the commit's first parent (`tattooos-frontend:<parent>` for production,
-`:staging-<parent>` for staging, exact tags only) as the Dockerfile's `previous` build context; the merge itself is
-`frontend/scripts/merge-previous-assets.ts`, and `/usr/share/nginx/asset-history.json` (not served) lists each
-build's files. No parent image (it was never built, or GHCR can't be read): a warning, and the build goes on with its
-own files only. The job summary says which.
+runs `frontend/scripts/find-previous-image.sh` (OLD-BUILD-FILES-CHAIN, 22 Dec 2026): it takes the image of the commit
+that the site's own `/version.json` names (`tattooos-frontend:<sha>` for production, `:staging-<sha>` for staging, exact
+tags only), else the newest first-parent ancestor with an image (up to 20 back), else none, and uses it as the
+Dockerfile's `previous` build context. The merge itself is `frontend/scripts/merge-previous-assets.ts`, and
+`/usr/share/nginx/asset-history.json` (not served) lists each build's files. With none, there is a warning and the build
+goes on with its own files only: it never stops a build. The job summary names the source.
 
 ## Deploy trigger
 

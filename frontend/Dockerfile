@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # OLD-BUILD-FILES (21 Dec 2026): the previous build's image, whose page files this one carries forward (see the merge
-# step below). cd.yml points this stage at the parent commit's image with a named build context
+# step below). cd.yml points this stage at the image that is live now (scripts/find-previous-image.sh) with a named build context
 # (`build-contexts: previous=docker-image://…`), which replaces it. Everywhere else (docker compose, a local build,
 # ci.yml's docker-build) it stays this empty stage, and the image holds only its own build's files.
 FROM scratch AS previous

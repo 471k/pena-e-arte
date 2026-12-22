@@ -97,6 +97,42 @@ describe("merge-previous-assets", () => {
     expect(summary(rd)).toBe("Carried 2 old files from c0000000 (builds: b0000000, c0000000).");
   });
 
+  // OLD-BUILD-FILES-CHAIN (22 Dec 2026): a CD re-run finds its own first build live. Other build arguments or a new base
+  // image can give the second build other names; open tabs have the first build's.
+  it("the same commit built again: both sets of names are kept, as one build, and three builds stay three", () => {
+    const live = image("live", { "index-a.js": "A", "index-b.js": "B", "index-c1.js": "C1", "same.js": "S" }, [
+      { commit: "a000000000", builtAt: "x", files: ["index-a.js"] },
+      { commit: "b000000000", builtAt: "x", files: ["index-b.js"] },
+      { commit: "c000000000", builtAt: "x", files: ["index-c1.js", "same.js"] },
+    ]);
+    const d = dist("c2", { "index-c2.js": "C2", "same.js": "S" });
+
+    const result = merge(d, live, "c000000000");
+
+    expect(assets(d)).toEqual(["index-a.js", "index-b.js", "index-c1.js", "index-c2.js", "same.js"]);
+    expect(result.history.map((e) => e.commit)).toEqual(["a000000000", "b000000000", "c000000000"]);
+    expect(result.history[2]).toEqual({
+      commit: "c000000000", builtAt: "2026-12-21T10:00:00.000Z", files: ["index-c1.js", "index-c2.js", "same.js"],
+    });
+    expect(summary(result)).toBe("Carried 3 old files from c0000000 (builds: a0000000, b0000000).");
+
+    // The next build still carries both sets.
+    const next = dist("d", { "index-d.js": "D" });
+    merge(next, asImage("imgC2", d, result.history), "d000000000");
+    expect(assets(next)).toEqual(["index-b.js", "index-c1.js", "index-c2.js", "index-d.js", "same.js"]);
+  });
+
+  it("the first build ever, built again: its own two sets, still one build", () => {
+    const live = image("live", { "index-a1.js": "A1" }, [{ commit: "a000000000", builtAt: "x", files: ["index-a1.js", "gone.js"] }]);
+    const d = dist("a2", { "index-a2.js": "A2" });
+
+    const result = merge(d, live, "a000000000");
+
+    // A listed file the image doesn't hold isn't listed again.
+    expect(result.history).toEqual([{ commit: "a000000000", builtAt: "2026-12-21T10:00:00.000Z", files: ["index-a1.js", "index-a2.js"] }]);
+    expect(summary(result)).toBe("Carried 1 old files from a0000000 (builds: this one, built again).");
+  });
+
   it("a corrupt history is treated as empty, with a message: the previous image's files count as one build", () => {
     const previous = image("prev", { "index-a1.js": "A" }, "{ not json");
     const d = dist("b", { "index-b1.js": "B" });

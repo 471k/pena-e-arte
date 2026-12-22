@@ -3,11 +3,15 @@
  * build's `dist/assets/`, so a tab opened before a deploy still finds the page code it asks for after it. Pages load on
  * demand (PAGES-ON-DEMAND), and a deploy used to replace every hashed file: such a tab got a 404 and reloaded.
  *
- * - The previous image (cd.yml: the parent commit's image, as the Dockerfile's `previous` build context) is mounted at
- *   `<previousRoot>` = its `/usr/share/nginx`: `html/assets/` and `asset-history.json`. Without one (docker compose, a
- *   local build, ci.yml), `<previousRoot>` is empty and the result is this build's files with a one-entry history.
+ * - The previous image (cd.yml: the image that is live now, `find-previous-image.sh`, as the Dockerfile's `previous`
+ *   build context) is mounted at `<previousRoot>` = its `/usr/share/nginx`: `html/assets/` and `asset-history.json`.
+ *   Without one (docker compose, a local build, ci.yml), `<previousRoot>` is empty and the result is this build's files
+ *   with a one-entry history.
  * - The history lists, per build, its commit and its own `assets/` names, newest last. Only the last three builds'
  *   files are kept (this one and two before).
+ * - The same commit built again (a CD re-run, with the first build already live) is one build, not two: its two file
+ *   lists are joined. A changed build argument or base image can give the second build other names, and open tabs have
+ *   the first build's.
  * - A file already in `dist/assets/` is never overwritten: names carry a content hash, so the same name is the same
  *   bytes, and this build's copy wins.
  * - Nothing here fails the build: a missing or unreadable history, or a listed file that isn't in the previous image,
@@ -93,9 +97,10 @@ export function mergePreviousAssets({ distDir, previousRoot, commit, builtAt, lo
     previous = [{ commit: "unknown", builtAt: "", files: previousFiles }];
   }
 
-  const history: HistoryEntry[] = [...previous, { commit, builtAt, files: own }].slice(-KEEP_BUILDS);
+  const sameBuild = new Set(previous.filter((entry) => entry.commit === commit).flatMap((entry) => entry.files));
+  const older = previous.filter((entry) => entry.commit !== commit).slice(1 - KEEP_BUILDS);
   const have = new Set(own);
-  const wanted = [...new Set(history.slice(0, -1).flatMap((entry) => entry.files))].sort();
+  const wanted = [...new Set([...older.flatMap((entry) => entry.files), ...sameBuild])].sort();
   const available = new Set(previousFiles);
   const carried: string[] = [];
   for (const name of wanted) {
@@ -113,13 +118,15 @@ export function mergePreviousAssets({ distDir, previousRoot, commit, builtAt, lo
     carried.push(name);
   }
 
+  const files = [...new Set([...own, ...carried.filter((name) => sameBuild.has(name))])].sort();
+  const history: HistoryEntry[] = [...older, { commit, builtAt, files }];
   return { history, carried, parent: previous.length > 0 ? previous[previous.length - 1].commit : null };
 }
 
 /** The line the build log shows: what was carried, from where. */
 export function summary(result: MergeResult): string {
   if (result.parent === null) return "No previous build files: building without old files.";
-  const builds = result.history.slice(0, -1).map((entry) => entry.commit.slice(0, 8)).join(", ");
+  const builds = result.history.slice(0, -1).map((entry) => entry.commit.slice(0, 8)).join(", ") || "this one, built again";
   return `Carried ${result.carried.length} old files from ${result.parent.slice(0, 8)} (builds: ${builds}).`;
 }
 

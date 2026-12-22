@@ -35,8 +35,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-          # Two commits: the parent's sha names the previous frontend image (OLD-BUILD-FILES).
-          fetch-depth: 2
+          # The commit and 20 before it: the fallback walks them for the previous frontend image (OLD-BUILD-FILES-CHAIN).
+          fetch-depth: 21
 
       - uses: docker/setup-buildx-action@v4
 
@@ -59,27 +59,21 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
 
-      # OLD-BUILD-FILES (21 Dec 2026): the parent commit's image, whose assets/ files this build carries forward so
-      # a tab opened before the deploy still finds its page code (frontend/Dockerfile, merge-previous-assets.ts).
-      # Exact tag only. Fail open: without it the build goes on with this build's files only, and says so.
+      # OLD-BUILD-FILES-CHAIN (22 Dec 2026): the image that is live now, whose assets/ files this build carries forward so
+      # a tab opened before the deploy still finds its page code (frontend/Dockerfile, merge-previous-assets.ts). The
+      # script reads the live commit from the site's own /version.json, falls back to the newest ancestor with an image,
+      # then to none. Exact tags only. It never stops the build: without an answer the build has its own files only.
       - name: Find the previous frontend image
         id: previous
+        continue-on-error: true
+        timeout-minutes: 5
         env:
           BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+          VERSION_URL: https://app.tattooos.co/version.json
+          TAG_PREFIX: ""
         run: |
-          parent="$(git rev-parse "${BUILD_SHA}^1" 2>/dev/null || true)"
-          if [ -z "$parent" ]; then
-            reason="the parent commit can't be read"
-          elif docker buildx imagetools inspect "ghcr.io/471k/tattooos-frontend:${parent}" > /dev/null 2>&1; then
-            echo "context=previous=docker-image://ghcr.io/471k/tattooos-frontend:${parent}" >> "$GITHUB_OUTPUT"
-            echo "parent=${parent}" >> "$GITHUB_OUTPUT"
-            echo "Previous image: ${parent:0:8}"
-            exit 0
-          else
-            reason="no image tagged ${parent:0:8}"
-          fi
-          echo "::warning::No previous image (${reason}): building without old files"
-          echo "No previous image (${reason}): building without old files" >> "$GITHUB_STEP_SUMMARY"
+          bash frontend/scripts/find-previous-image.sh ||
+            echo "Previous image: none (the finder didn't run). Building without old files." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build and push frontend image
         uses: docker/build-push-action@v7
@@ -118,14 +112,14 @@ jobs:
         continue-on-error: true
         env:
           IMAGE: ghcr.io/471k/tattooos-frontend:${{ github.event.workflow_run.head_sha }}
-          PARENT: ${{ steps.previous.outputs.parent }}
+          SOURCE: ${{ steps.previous.outputs.source }}
         run: |
           docker run --rm --entrypoint sh "$IMAGE" -c 'ls /usr/share/nginx/html/assets | wc -l; cat /usr/share/nginx/asset-history.json' > carried.txt
           total="$(head -1 carried.txt)"
           tail -n +2 carried.txt > history.json
           own="$(jq '.[-1].files | length' history.json)"
           builds="$(jq -r '[.[:-1][] | .commit[0:8]] | join(", ")' history.json)"
-          line="Carried $((total - own)) old files from ${PARENT:0:8} (builds: ${builds})"
+          line="Previous image: ${SOURCE}. Carried $((total - own)) old files (builds: ${builds:-none before this one})"
           echo "$line"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
 
@@ -147,8 +141,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.SHA }}
-          # Two commits: the parent's sha names the previous frontend image (OLD-BUILD-FILES).
-          fetch-depth: 2
+          # The commit and 20 before it: the fallback walks them for the previous frontend image (OLD-BUILD-FILES-CHAIN).
+          fetch-depth: 21
 
       - uses: docker/setup-buildx-action@v4
 
@@ -159,27 +153,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # OLD-BUILD-FILES (21 Dec 2026): the parent commit's image, whose assets/ files this build carries forward so
-      # a tab opened before the deploy still finds its page code (frontend/Dockerfile, merge-previous-assets.ts).
-      # Exact tag only. Fail open: without it the build goes on with this build's files only, and says so.
+      # OLD-BUILD-FILES-CHAIN (22 Dec 2026): the image that is live now, whose assets/ files this build carries forward so
+      # a tab opened before the deploy still finds its page code (frontend/Dockerfile, merge-previous-assets.ts). The
+      # script reads the live commit from the site's own /version.json, falls back to the newest ancestor with an image,
+      # then to none. Exact tags only. It never stops the build: without an answer the build has its own files only.
       - name: Find the previous frontend image
         id: previous
+        continue-on-error: true
+        timeout-minutes: 5
         env:
           BUILD_SHA: ${{ env.SHA }}
+          VERSION_URL: https://staging.tattooos.co/version.json
+          TAG_PREFIX: "staging-"
         run: |
-          parent="$(git rev-parse "${BUILD_SHA}^1" 2>/dev/null || true)"
-          if [ -z "$parent" ]; then
-            reason="the parent commit can't be read"
-          elif docker buildx imagetools inspect "ghcr.io/471k/tattooos-frontend:staging-${parent}" > /dev/null 2>&1; then
-            echo "context=previous=docker-image://ghcr.io/471k/tattooos-frontend:staging-${parent}" >> "$GITHUB_OUTPUT"
-            echo "parent=${parent}" >> "$GITHUB_OUTPUT"
-            echo "Previous image: staging-${parent:0:8}"
-            exit 0
-          else
-            reason="no image tagged staging-${parent:0:8}"
-          fi
-          echo "::warning::No previous image (${reason}): building without old files"
-          echo "No previous image (${reason}): building without old files" >> "$GITHUB_STEP_SUMMARY"
+          bash frontend/scripts/find-previous-image.sh ||
+            echo "Previous image: none (the finder didn't run). Building without old files." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build and push staging frontend image
         uses: docker/build-push-action@v7
@@ -215,14 +203,14 @@ jobs:
         continue-on-error: true
         env:
           IMAGE: ghcr.io/471k/tattooos-frontend:staging-${{ env.SHA }}
-          PARENT: ${{ steps.previous.outputs.parent }}
+          SOURCE: ${{ steps.previous.outputs.source }}
         run: |
           docker run --rm --entrypoint sh "$IMAGE" -c 'ls /usr/share/nginx/html/assets | wc -l; cat /usr/share/nginx/asset-history.json' > carried.txt
           total="$(head -1 carried.txt)"
           tail -n +2 carried.txt > history.json
           own="$(jq '.[-1].files | length' history.json)"
           builds="$(jq -r '[.[:-1][] | .commit[0:8]] | join(", ")' history.json)"
-          line="Carried $((total - own)) old files from ${PARENT:0:8} (builds: ${builds})"
+          line="Previous image: ${SOURCE}. Carried $((total - own)) old files (builds: ${builds:-none before this one})"
           echo "$line"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
 
