@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { NavGroup, NavItem, NavSection } from "@/shared/types/navItem";
 import {
   flattenNavItems, groupBadgeTotal, groupContainsActive, isNavGroup, isNavItemActive,
-  pruneNavSections, withNavBadges,
+  pruneNavSections, withNavBadges, withoutNavHrefs,
 } from "@/shared/utils/navSections";
 import { navTourIdForStep } from "@/shared/utils/shouldOpenNavDrawerForTourStep";
 
@@ -52,6 +52,17 @@ describe("navSections helpers", () => {
     ]);
     expect(pruned).toHaveLength(1);
     expect(pruned[0].entries).toHaveLength(1);
+  });
+
+  it("withoutNavHrefs drops links by href, top-level and inside groups, and the group or section they empty", () => {
+    expect(flattenNavItems(withoutNavHrefs(SECTIONS, ["/clients", "/reports"])).map((i) => i.label)).toEqual(["Home", "Artists"]);
+    // Both children gone: the group goes with them. The only entry gone: so does the section.
+    const out = withoutNavHrefs(SECTIONS, ["/artists", "/clients", "/home"]);
+    expect(out.map((s) => s.id)).toEqual(["b"]);
+    expect(flattenNavItems(out).map((i) => i.label)).toEqual(["Reports"]);
+    // Nothing to drop: the same links; the input isn't mutated.
+    expect(flattenNavItems(withoutNavHrefs(SECTIONS, [])).map((i) => i.label)).toEqual(["Home", "Artists", "Clients", "Reports"]);
+    expect(flattenNavItems(SECTIONS)).toHaveLength(4);
   });
 
   it("withNavBadges applies badges to links inside groups and to top-level links, by label", () => {

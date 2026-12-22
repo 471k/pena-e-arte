@@ -70,7 +70,10 @@ public sealed class PokPaymentProvider(
         // Go-live kill switch (C-13): off unless Payments:CardDepositsEnabled is true.
         CardPaymentsEnabled: cardDeposits.Value.CardDepositsEnabled,
         // Saved cards (C-9): off unless Payments:SavedCardsEnabled is true, and never without card deposits.
-        SavedCardsEnabled: cardDeposits.Value.CardDepositsEnabled && cardDeposits.Value.SavedCardsEnabled);
+        SavedCardsEnabled: cardDeposits.Value.CardDepositsEnabled && cardDeposits.Value.SavedCardsEnabled,
+        // Gift cards and packages (C-3): off until their payment step exists, and never without card deposits.
+        GiftCardAndPackageSalesEnabled:
+            cardDeposits.Value.CardDepositsEnabled && cardDeposits.Value.GiftCardAndPackageSalesEnabled);
 
     public async Task<(string ProviderReferenceId, string ClientToken)> CreatePaymentHoldAsync(
         PaymentHoldRequest request, CancellationToken ct)

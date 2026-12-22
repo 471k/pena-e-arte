@@ -238,6 +238,25 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 
+  // C-3 (a): gift cards and packages aren't sold online; both purchase pages stay reachable and explain themselves.
+  test("the gift-card page, as a guest, says they aren't on sale and has no violations", async ({ page }) => {
+    await mockApiFallback(page);
+    await page.goto("/s/tinta-alma/gift-cards/buy");
+    await expect(page.getByRole("heading", { level: 1, name: "Gift cards" })).toBeVisible();
+    await expect(page.getByText("Gift cards can’t be bought online yet.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to the studio" })).toHaveAttribute("href", "/s/tinta-alma");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  });
+
+  test("the packages page, as a client, says they aren't on sale and has no violations", async ({ page }) => {
+    await mockApiFallback(page);
+    await loginAs(page, CLIENT_TOKEN, "ana@example.com", /\/my-appointments/i);
+    await page.goto("/packages/buy");
+    await expect(page.getByText("Packages can’t be bought online yet.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to my studios" })).toHaveAttribute("href", "/my-studios");
+    await assertNoViolations(new AxeBuilder({ page }), page);
+  });
+
   test("in-flow deposit payment method selector has no violations", async ({ page }) => {
     await mockApiFallback(page);
     await mockStudioZone(page);

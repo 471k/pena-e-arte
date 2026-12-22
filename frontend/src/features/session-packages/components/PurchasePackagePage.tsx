@@ -1,5 +1,6 @@
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { AlertCircle, Package as PackageIcon, Loader2 } from "lucide-react";
+import { Package as PackageIcon, Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
@@ -8,16 +9,19 @@ import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { Money } from "@/shared/components/Money";
 import { useStudioCurrency } from "@/shared/hooks/useStudioCurrency";
 import { useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
+import { useGiftCardAndPackageSales } from "@/features/payments/useGiftCardAndPackageSales";
 import { useGetPackagesQuery, usePurchasePackageMutation } from "../packagesApi";
 
-/** Client package purchase — parallels PurchaseGiftCardPage; same capabilities gate, no second
- * capability-detection mechanism. */
+/** Client package purchase. Packages aren't sold online until their payment step exists (C-3:
+ * Payments:GiftCardAndPackageSalesEnabled, off everywhere), so today the page says so and asks for no package list.
+ * A package a client already owns is used from the booking form ("Use a package"), which this doesn't touch. */
 export function PurchasePackagePage() {
-  useDocumentMeta({ title: "Buy a Package — TattooOS", canonical: "/packages/buy" });
+  const { onSale, isLoading: isLoadingSales } = useGiftCardAndPackageSales();
+  useDocumentMeta({ title: onSale ? "Buy a Package — TattooOS" : "Packages — TattooOS", canonical: "/packages/buy" });
 
-  const { data: packages, isLoading } = useGetPackagesQuery();
+  const { data: packages, isLoading: isLoadingPackages } = useGetPackagesQuery(undefined, { skip: !onSale });
   const { data: capabilities } = useGetPaymentCapabilitiesQuery();
-  const cardPaymentsAvailable = capabilities?.cardPaymentsAvailable !== false;
+  const isLoading = isLoadingSales || isLoadingPackages;
   const currency = capabilities?.currency;
   // With the currency, the studio's country decides whether lek is shown next to euro (AL + EUR).
   const { countryCode } = useStudioCurrency();
@@ -36,16 +40,19 @@ export function PurchasePackagePage() {
     <div className="min-h-screen bg-background">
       <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-0 z-10">
         <PackageIcon className="h-5 w-5" />
-        <span className="font-semibold tracking-tight">Buy a Package</span>
+        <span className="font-semibold tracking-tight">{onSale ? "Buy a Package" : "Packages"}</span>
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-6 space-y-4">
-        {!cardPaymentsAvailable && (
-          <div className="flex flex-col items-center gap-3 py-8 text-center">
-            <AlertCircle className="h-8 w-8 text-destructive" />
-            <p className="text-sm text-destructive-text">
-              Package purchases are temporarily unavailable. Please contact the studio directly.
+        {!isLoading && !onSale && (
+          <div className="flex flex-col items-center gap-4 py-16 text-center">
+            <PackageIcon className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">
+              Packages can’t be bought online yet. Ask your studio about paying for several sessions.
             </p>
+            <Button asChild variant="outline" className="h-11">
+              <Link to="/my-studios">Back to my studios</Link>
+            </Button>
           </div>
         )}
 
@@ -55,13 +62,13 @@ export function PurchasePackagePage() {
           </div>
         )}
 
-        {!isLoading && cardPaymentsAvailable && activePackages.length === 0 && (
+        {!isLoading && onSale && activePackages.length === 0 && (
           <p className="text-sm text-muted-foreground text-center py-16">
             No packages are available for purchase right now.
           </p>
         )}
 
-        {!isLoading && cardPaymentsAvailable && activePackages.map((pkg) => (
+        {!isLoading && onSale && activePackages.map((pkg) => (
           <Card key={pkg.id}>
             <CardHeader>
               <CardTitle className="text-base">{pkg.name}</CardTitle>

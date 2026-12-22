@@ -26,6 +26,8 @@ public class PurchasePackageHandler(
 {
     public async Task<PurchasePackageResponse> Handle(PurchasePackageCommand command, CancellationToken ct)
     {
+        GiftCardAndPackageSalesGuard.EnsureOnSale(paymentProvider);
+
         Client client = await db.FindClientForUserAsync(currentUser, ct)
             ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
 

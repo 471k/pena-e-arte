@@ -142,6 +142,11 @@ export interface PaymentCapabilitiesResponse {
    * (`Payments:SavedCardsEnabled`, backlog C-9) is on. Gates the "Saved card" tab, the
    * Payment Methods page's add-card form, its nav entry and its tour step. */
   savedCardsAvailable: boolean;
+  /** True only when `cardPaymentsAvailable` is true and the platform sells gift cards and packages
+   * online (`Payments:GiftCardAndPackageSalesEnabled`, backlog C-3: off until their payment step
+   * exists). Optional, so a page loaded during a deploy also works with an API that doesn't send it
+   * yet: read it through `useGiftCardAndPackageSales`, never as "missing means on". */
+  giftCardAndPackageSalesAvailable?: boolean;
 }
 
 export interface ConnectPokAccountRequest {

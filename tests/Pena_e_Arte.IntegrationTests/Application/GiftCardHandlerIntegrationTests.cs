@@ -28,7 +28,8 @@ public class GiftCardHandlerIntegrationTests(DatabaseFixture fixture)
 
         IPaymentProvider provider = Substitute.For<IPaymentProvider>();
         provider.Capabilities.Returns(new PaymentProviderCapabilities(
-            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL", "EUR"]));
+            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL", "EUR"],
+            GiftCardAndPackageSalesEnabled: true));
         provider.CreatePaymentHoldAsync(Arg.Any<PaymentHoldRequest>(), Arg.Any<CancellationToken>())
             .Returns(("pi_gift_test", "secret_gift_test"));
 
@@ -111,7 +112,8 @@ public class GiftCardHandlerIntegrationTests(DatabaseFixture fixture)
         string slug = await SeedPublishedStudio(tenantId);
         IPaymentProvider provider = Substitute.For<IPaymentProvider>();
         provider.Capabilities.Returns(new PaymentProviderCapabilities(
-            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL", "EUR"]));
+            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL", "EUR"],
+            GiftCardAndPackageSalesEnabled: true));
         provider.CreatePaymentHoldAsync(Arg.Any<PaymentHoldRequest>(), Arg.Any<CancellationToken>())
             .Returns(("pi_gift_ref", "secret_gift_ref"));
         IExchangeRateProvider rates = Substitute.For<IExchangeRateProvider>();

@@ -39,6 +39,18 @@ export function pruneNavSections(sections: NavSection[]): NavSection[] {
     .filter((s) => s.entries.length > 0);
 }
 
+/** Drops the links to these pages, top-level and inside groups alike: how a layout leaves out a page that is
+ * switched off. Quick search reads the same sections, so it leaves the page out too. */
+export function withoutNavHrefs(sections: NavSection[], hrefs: readonly string[]): NavSection[] {
+  const keep = (item: NavItem): boolean => !hrefs.includes(item.href);
+  return pruneNavSections(sections.map((s) => ({
+    ...s,
+    entries: s.entries.flatMap((e): NavEntry[] =>
+      isNavGroup(e) ? [{ ...e, children: e.children.filter(keep) }] : keep(e) ? [e] : [],
+    ),
+  })));
+}
+
 /** Applies live badge counts (keyed by item label) to every matching link, including those inside groups. */
 export function withNavBadges(sections: NavSection[], badges: Record<string, number>): NavSection[] {
   const apply = (item: NavItem): NavItem =>

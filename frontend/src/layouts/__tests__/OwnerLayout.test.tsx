@@ -19,6 +19,7 @@ import { onboardingApi } from "@/features/help/onboardingApi";
 import { artistsApi } from "@/features/artists/artistsApi";
 import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
 import { messagingApi } from "@/features/messaging/messagingApi";
+import { paymentsApi } from "@/features/payments/paymentsApi";
 import { OwnerLayout } from "@/layouts/OwnerLayout";
 import { MAIN_CONTENT_ID } from "@/shared/components/SkipToContent";
 
@@ -111,7 +112,20 @@ const server = setupServer(
   http.get("http://localhost/api/v1/conversations/unread-count", () =>
     HttpResponse.json(0),
   ),
+  // Gift cards and packages aren't sold online (Payments:GiftCardAndPackageSalesEnabled, C-3), as everywhere today.
+  http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json(capabilities(false))),
 );
+
+function capabilities(giftCardAndPackageSalesAvailable: boolean) {
+  return {
+    cardPaymentsAvailable: true, pokEnvironment: "staging", currency: "EUR", cardUnavailableReason: null,
+    savedCardsAvailable: true, giftCardAndPackageSalesAvailable,
+  };
+}
+
+function salesOn() {
+  server.use(http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json(capabilities(true))));
+}
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
@@ -140,10 +154,12 @@ function makeStore(overrides: StoreOverrides = {}) {
       [artistsApi.reducerPath]:        artistsApi.reducer,
       [conductReportsApi.reducerPath]: conductReportsApi.reducer,
       [messagingApi.reducerPath]:      messagingApi.reducer,
+      [paymentsApi.reducerPath]:       paymentsApi.reducer,
     },
     middleware: (gd) => gd().concat(
       billingApi.middleware, studiosApi.middleware, notificationsApi.middleware, onboardingApi.middleware,
       authApi.middleware, artistsApi.middleware, conductReportsApi.middleware, messagingApi.middleware,
+      paymentsApi.middleware,
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -242,6 +258,57 @@ describe("OwnerLayout", () => {
     await expandGroup(user, /^manage studio/i);
     expect(screen.getByRole("link", { name: /^billing$/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /studio settings/i })).toBeInTheDocument();
+  });
+
+  // C-3 (a): with nothing else on sale the Catalog group would hold one link, so Services stands on its own.
+  it("shows a plain Services link, no Catalog group, Packages or Gift Cards, while they aren't sold online", async () => {
+    const store = renderLayout();
+    await waitFor(() =>
+      expect(paymentsApi.endpoints.getPaymentCapabilities.select()(store.getState()).status).toBe("fulfilled"));
+    expect(screen.queryByRole("button", { name: /^catalog$/i })).not.toBeInTheDocument();
+    const services = screen.getByRole("link", { name: "Services" });
+    expect(services).toHaveAttribute("href", "/services");
+    // The tour's "Build your service catalog" step points here.
+    expect(services).toHaveAttribute("data-tour", "owner-services-nav");
+    expect(document.querySelector('a[href="/packages"], a[href="/gift-cards"]')).toBeNull();
+  });
+
+  it("shows the Catalog group with all three once they are sold online, with the same tour target", async () => {
+    const user = userEvent.setup();
+    salesOn();
+    renderLayout();
+    await user.click(await screen.findByRole("button", { name: /^catalog$/i }));
+    expect(screen.getByRole("link", { name: "Services" })).toHaveAttribute("data-tour", "owner-services-nav");
+    expect(screen.getByRole("link", { name: "Packages" })).toHaveAttribute("href", "/packages");
+    expect(screen.getByRole("link", { name: "Gift Cards" })).toHaveAttribute("href", "/gift-cards");
+  });
+
+  it("quick search finds neither page while they aren't sold online, and both once they are", async () => {
+    const user = userEvent.setup();
+    const pagesFor = async (text: string): Promise<string[]> => {
+      await user.keyboard("{Control>}k{/Control}");
+      const box = await screen.findByRole("combobox");
+      await user.type(box, text);
+      // The Help group still finds the Packages and Gift cards articles, which say why: only the pages matter here.
+      const pages = screen.queryByRole("group", { name: "Pages" });
+      const labels = pages ? within(pages).getAllByRole("option").map((o) => o.textContent ?? "") : [];
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("combobox")).not.toBeInTheDocument());
+      return labels;
+    };
+    renderLayout();
+    await screen.findByTestId("outlet");
+    // A positive control: the search does list pages.
+    expect((await pagesFor("services")).join("|")).toMatch(/Services/);
+    expect((await pagesFor("packages")).join("|")).not.toMatch(/Packages/);
+    expect((await pagesFor("gift")).join("|")).not.toMatch(/Gift Cards/);
+    cleanup();
+
+    salesOn();
+    renderLayout();
+    await screen.findByRole("button", { name: /^catalog$/i });
+    expect((await pagesFor("packages")).join("|")).toMatch(/Packages/);
+    expect((await pagesFor("gift")).join("|")).toMatch(/Gift Cards/);
   });
 
   // OWNER-DASHBOARD D4 (2.10): Conduct Reports is "Client conduct" inside Manage studio, its count on the closed group.

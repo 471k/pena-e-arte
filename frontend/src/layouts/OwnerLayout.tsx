@@ -25,7 +25,7 @@ import { withNavBadges } from "@/shared/utils/navSections";
 import { QuickSearch } from "@/features/search/components/QuickSearch";
 import { useQuickSearch } from "@/features/search/useQuickSearch";
 import { quickSearchShortcut } from "@/features/search/quickSearchItems";
-import type { NavSection } from "@/shared/types/navItem";
+import type { NavEntry, NavItem, NavSection } from "@/shared/types/navItem";
 import { buildArtistSections } from "@/layouts/artistNavSections";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { signOut } from "@/features/auth/signOut";
@@ -41,6 +41,7 @@ import type { OwnerTourFacts } from "@/features/help/tours/ownerTour";
 import { useGetMyJoinInvitesQuery } from "@/features/auth/authApi";
 import { useGetMyStudioConductReportsQuery, useGetMyConductReportsAsArtistQuery } from "@/features/conduct-reports/conductReportsApi";
 import { useChatHub } from "@/features/messaging/useChatHub";
+import { useGiftCardAndPackageSales } from "@/features/payments/useGiftCardAndPackageSales";
 import { RoleHeaderBrand } from "@/shared/components/RoleHeaderBrand";
 import { StudioContextLabel } from "@/shared/components/StudioContextLabel";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
@@ -49,7 +50,20 @@ const ONBOARDING_REDIRECT_KEY = "solo-owner-onboarding-redirect-done";
 
 const ICON = "h-4 w-4";
 
-const OWNER_SECTIONS: NavSection[] = [
+const SERVICES_ITEM: NavItem = { label: "Services", href: "/services", icon: <ListChecks className={ICON} />, tourId: "owner-services-nav" };
+
+/** The menu's Catalog entry. While gift cards and packages aren't sold online (Payments:GiftCardAndPackageSalesEnabled,
+ * C-3) Services would be the group's only link, so it stands on its own. */
+const CATALOG_GROUP: NavEntry = {
+  id: "catalog", label: "Catalog", icon: <PackageIcon className={ICON} />,
+  children: [
+    SERVICES_ITEM,
+    { label: "Packages",   href: "/packages",   icon: <PackageIcon className={ICON} /> },
+    { label: "Gift Cards", href: "/gift-cards", icon: <Gift className={ICON} /> },
+  ],
+};
+
+const buildOwnerSections = (catalog: NavEntry): NavSection[] => [
   {
     id: "overview",
     entries: [
@@ -91,14 +105,7 @@ const OWNER_SECTIONS: NavSection[] = [
           { label: "Booth Rent",    href: "/booth-rent",    icon: <Banknote className={ICON} /> },
         ],
       },
-      {
-        id: "catalog", label: "Catalog", icon: <PackageIcon className={ICON} />,
-        children: [
-          { label: "Services",   href: "/services",   icon: <ListChecks className={ICON} />, tourId: "owner-services-nav" },
-          { label: "Packages",   href: "/packages",   icon: <PackageIcon className={ICON} /> },
-          { label: "Gift Cards", href: "/gift-cards", icon: <Gift className={ICON} /> },
-        ],
-      },
+      catalog,
     ],
   },
   {
@@ -132,6 +139,9 @@ const OWNER_SECTIONS: NavSection[] = [
     ],
   },
 ];
+
+const OWNER_SECTIONS: NavSection[] = buildOwnerSections(SERVICES_ITEM);
+const OWNER_SECTIONS_WITH_CATALOG: NavSection[] = buildOwnerSections(CATALOG_GROUP);
 
 export function OwnerLayout() {
   const dispatch = useAppDispatch();
@@ -200,7 +210,11 @@ export function OwnerLayout() {
   const openConductReportCount = openConductReports?.length ?? 0;
   // OWNER-DASHBOARD D4: no "My artist profile" group any more. An owner with an artist profile reaches My Portfolio and
   // My Earnings through the Owner/Artist switch (Artist mode lists both, buildArtistSections).
-  const ownerSections: NavSection[] = withNavBadges(OWNER_SECTIONS, { "Client conduct": openConductReportCount });
+  const { onSale: giftCardsAndPackagesOnSale } = useGiftCardAndPackageSales({ skip: !tenantId });
+  const ownerSections: NavSection[] = withNavBadges(
+    giftCardsAndPackagesOnSale ? OWNER_SECTIONS_WITH_CATALOG : OWNER_SECTIONS,
+    { "Client conduct": openConductReportCount },
+  );
 
   // Only queried once the owner actually has a linked artist profile — every other owner
   // never needs this, and firing it unconditionally would be a wasted request on every load.

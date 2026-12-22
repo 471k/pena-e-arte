@@ -13,6 +13,7 @@ import {
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { currencyLabel } from "@/shared/utils/formatCurrency";
 import { useStudioCurrency } from "@/shared/hooks/useStudioCurrency";
+import { useGiftCardAndPackageSales } from "@/features/payments/useGiftCardAndPackageSales";
 import { useGetPackagesQuery, useCreatePackageMutation, useUpdatePackageMutation } from "../packagesApi";
 import type { PackageResponse } from "../packages.types";
 import { Money } from "@/shared/components/Money";
@@ -87,13 +88,17 @@ function NewPackageDialog() {
   );
 }
 
-/** Owner-only package management — same list+create+edit shape as the deposit rules page. */
+/** Owner-only package management — same list+create+edit shape as the deposit rules page. While packages aren't sold
+ * online (C-3) it isn't in the menu; opened by address it says so, keeps the list and its status toggle, and offers no
+ * "New package". */
 export function PackageListPage() {
   useDocumentMeta({ title: "Packages — TattooOS", canonical: "/packages" });
 
   const { data: packages, isLoading, isError } = useGetPackagesQuery();
   const [updatePackage] = useUpdatePackageMutation();
   const { currency } = useStudioCurrency();
+  const { onSale, isLoading: isLoadingSales } = useGiftCardAndPackageSales();
+  const notOnSale = !isLoadingSales && !onSale;
 
   async function toggleActive(id: string, current: PackageResponse) {
     const result = await updatePackage({
@@ -110,10 +115,16 @@ export function PackageListPage() {
           <PackageIcon className="h-5 w-5" />
           <span className="font-semibold tracking-tight">Packages</span>
         </div>
-        <NewPackageDialog />
+        {onSale && <NewPackageDialog />}
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-6 space-y-2">
+        {notOnSale && (
+          <p role="note" className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+            Clients can’t buy packages online yet, so nothing here is on sale.
+          </p>
+        )}
+
         {isLoading && (
           <div className="space-y-3" aria-label="Loading packages">
             {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-16 w-full rounded-lg" />)}
@@ -128,9 +139,11 @@ export function PackageListPage() {
           <div className="flex flex-col items-center gap-2 py-20 text-center">
             <PackageIcon className="h-10 w-10 text-muted-foreground/50" />
             <p className="text-sm font-medium text-foreground">No packages yet</p>
-            <p className="text-xs text-muted-foreground">
-              Create a prepaid multi-session bundle for clients to purchase.
-            </p>
+            {onSale && (
+              <p className="text-xs text-muted-foreground">
+                Create a prepaid multi-session bundle for clients to purchase.
+              </p>
+            )}
           </div>
         )}
 

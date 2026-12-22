@@ -30,6 +30,9 @@ public class PurchaseGiftCardHandler(
 {
     public async Task<PurchaseGiftCardResponse> Handle(PurchaseGiftCardCommand command, CancellationToken ct)
     {
+        // First, before the studio is read: while sales are off the refusal is the same for every slug.
+        GiftCardAndPackageSalesGuard.EnsureOnSale(paymentProvider);
+
         PurchaseGiftCardRequest req = command.Request;
 
         Studio studio = await db.GetPublishedStudioBySlugAsync(req.StudioSlug, ct)

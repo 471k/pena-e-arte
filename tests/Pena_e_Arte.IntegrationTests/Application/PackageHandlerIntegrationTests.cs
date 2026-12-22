@@ -40,7 +40,8 @@ public class PackageHandlerIntegrationTests(DatabaseFixture fixture)
 
         IPaymentProvider provider = Substitute.For<IPaymentProvider>();
         provider.Capabilities.Returns(new PaymentProviderCapabilities(
-            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL", "EUR"]));
+            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL", "EUR"],
+            GiftCardAndPackageSalesEnabled: true));
         provider.CreatePaymentHoldAsync(Arg.Any<PaymentHoldRequest>(), Arg.Any<CancellationToken>())
             .Returns(("pi_pkg_test", "secret_pkg_test"));
 
@@ -111,7 +112,8 @@ public class PackageHandlerIntegrationTests(DatabaseFixture fixture)
         (_, Guid packageId) = await SeedClientAndPackage(tenantId, userId, sessionCount: 3);
         IPaymentProvider provider = Substitute.For<IPaymentProvider>();
         provider.Capabilities.Returns(new PaymentProviderCapabilities(
-            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL", "EUR"]));
+            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL", "EUR"],
+            GiftCardAndPackageSalesEnabled: true));
         provider.CreatePaymentHoldAsync(Arg.Any<PaymentHoldRequest>(), Arg.Any<CancellationToken>())
             .Returns(("pi_pkg_ref", "secret_pkg_ref"));
         ICurrentUser clientUser = Substitute.For<ICurrentUser>();

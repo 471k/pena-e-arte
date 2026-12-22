@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import {
   CalendarDays, Palette, FileText, ScrollText, User, Building2, MessageCircle,
@@ -13,6 +14,7 @@ import { NavDrawer } from "@/shared/components/NavDrawer";
 import { AppSidebar } from "@/shared/components/AppSidebar";
 import { SidebarToggle } from "@/shared/components/SidebarToggle";
 import { useNavShell } from "@/shared/hooks/useNavShell";
+import { withoutNavHrefs } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { signOut } from "@/features/auth/signOut";
@@ -20,6 +22,7 @@ import { useSignalR } from "@/shared/hooks/useSignalR";
 import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
 import { useChatHub } from "@/features/messaging/useChatHub";
 import { useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
+import { useGiftCardAndPackageSales } from "@/features/payments/useGiftCardAndPackageSales";
 import { RoleHeaderBrand } from "@/shared/components/RoleHeaderBrand";
 import { StudioContextLabel } from "@/shared/components/StudioContextLabel";
 import { MAIN_CONTENT_ID, SkipToContent } from "@/shared/components/SkipToContent";
@@ -49,6 +52,7 @@ const NAV_SECTIONS: NavSection[] = [
     entries: [
       { label: "My Waitlist", href: "/waitlist/mine", icon: <ListOrdered className={ICON} />, tourId: "client-waitlist-nav" },
       { label: "My Designs",  href: "/designs",       icon: <Palette className={ICON} />,     tourId: "client-designs-nav" },
+      // Shown only while packages are sold online (C-3): see PACKAGES_HREF below.
       { label: "Packages",    href: "/packages/buy",  icon: <PackageIcon className={ICON} /> },
       {
         id: "forms", label: "Forms", icon: <Layers className={ICON} />,
@@ -68,7 +72,7 @@ const NAV_SECTIONS: NavSection[] = [
         children: [
           // `end` so "My Profile" doesn't also light up on /clients/me/payment-methods.
           { label: "My Profile",      href: "/clients/me",                 icon: <User className={ICON} />, end: true },
-          // Shown only while saved cards are on — see NAV_SECTIONS_WITHOUT_SAVED_CARDS below.
+          // Shown only while saved cards are on: see PAYMENT_METHODS_HREF below.
           { label: "Payment Methods", href: "/clients/me/payment-methods", icon: <CreditCard className={ICON} />, tourId: "client-payment-methods-nav" },
         ],
       },
@@ -76,18 +80,10 @@ const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
+/** Left out of the menu while the platform has it switched off, and while that is still loading: saved cards
+ * (Payments:SavedCardsEnabled, backlog C-9) and buying packages (Payments:GiftCardAndPackageSalesEnabled, C-3). */
 const PAYMENT_METHODS_HREF = "/clients/me/payment-methods";
-
-/** NAV_SECTIONS without "Payment Methods" — the menu while saved cards are switched off
- * (Payments:SavedCardsEnabled, backlog C-9) and while that is still loading. */
-const NAV_SECTIONS_WITHOUT_SAVED_CARDS: NavSection[] = NAV_SECTIONS.map((section) => ({
-  ...section,
-  entries: section.entries.map((entry) =>
-    "children" in entry
-      ? { ...entry, children: entry.children.filter((child) => child.href !== PAYMENT_METHODS_HREF) }
-      : entry,
-  ),
-}));
+const PACKAGES_HREF = "/packages/buy";
 
 export function ClientLayout() {
   const dispatch  = useAppDispatch();
@@ -95,7 +91,14 @@ export function ClientLayout() {
   const tenantId  = useAppSelector((s) => s.auth.tenantId);
   const { data: capabilities } = useGetPaymentCapabilitiesQuery(undefined, { skip: !tenantId });
   const savedCardsAvailable = capabilities?.savedCardsAvailable === true;
-  const sections = savedCardsAvailable ? NAV_SECTIONS : NAV_SECTIONS_WITHOUT_SAVED_CARDS;
+  const { onSale: packagesOnSale } = useGiftCardAndPackageSales({ skip: !tenantId });
+  const sections = useMemo(
+    () => withoutNavHrefs(NAV_SECTIONS, [
+      ...(savedCardsAvailable ? [] : [PAYMENT_METHODS_HREF]),
+      ...(packagesOnSale ? [] : [PACKAGES_HREF]),
+    ]),
+    [savedCardsAvailable, packagesOnSale],
+  );
   const { reconnecting } = useSignalR(tenantId);
   useChatHub();
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();

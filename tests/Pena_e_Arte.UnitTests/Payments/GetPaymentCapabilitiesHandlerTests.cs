@@ -202,6 +202,41 @@ public class GetPaymentCapabilitiesHandlerTests
         result.SavedCardsAvailable.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_StudioConnected_ReportsTheProvidersGiftCardAndPackageSwitch(bool salesEnabled)
+    {
+        _provider.Capabilities.Returns(new PaymentProviderCapabilities(
+            SupportsAuthCapture: true, SupportsHoldExpiry: true,
+            SupportedCurrencies: ["ALL"], Environment: "staging", GiftCardAndPackageSalesEnabled: salesEnabled));
+        await SeedConnectedStudioAsync(currency: "ALL");
+
+        PaymentCapabilitiesResponse result = await CreateSut().Handle(new GetPaymentCapabilitiesQuery(), default);
+
+        result.CardPaymentsAvailable.Should().BeTrue();
+        result.GiftCardAndPackageSalesAvailable.Should().Be(salesEnabled);
+    }
+
+    [Theory]
+    [InlineData("JPY", "merchant-1", true, CardUnavailableReasons.ProviderUnsupportedCurrency)]
+    [InlineData("ALL", null, true, CardUnavailableReasons.ProviderNotConnected)]
+    [InlineData("ALL", "merchant-1", false, CardUnavailableReasons.ProviderDisabled)]
+    public async Task Handle_CardsUnavailable_NoGiftCardOrPackageSalesEvenIfTheProviderReportsThemOn(
+        string currency, string? merchantId, bool cardPaymentsEnabled, string expectedReason)
+    {
+        _provider.Capabilities.Returns(new PaymentProviderCapabilities(
+            SupportsAuthCapture: true, SupportsHoldExpiry: true, SupportedCurrencies: ["ALL"], Environment: "staging",
+            CardPaymentsEnabled: cardPaymentsEnabled, GiftCardAndPackageSalesEnabled: true));
+        _db.Studios.Add(new Studio { Id = _studioId, Name = "T", Slug = "t", CountryCode = "AL", Currency = currency, PokMerchantId = merchantId });
+        await _db.SaveChangesAsync();
+
+        PaymentCapabilitiesResponse result = await CreateSut().Handle(new GetPaymentCapabilitiesQuery(), default);
+
+        result.CardUnavailableReason.Should().Be(expectedReason);
+        result.GiftCardAndPackageSalesAvailable.Should().BeFalse();
+    }
+
     private async Task SeedConnectedStudioAsync(string currency)
     {
         _db.Studios.Add(new Studio { Id = _studioId, Name = "T", Slug = "t", CountryCode = "AL", Currency = currency, PokMerchantId = "merchant-1" });

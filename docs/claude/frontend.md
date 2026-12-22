@@ -293,7 +293,7 @@ events" in `architecture.md`). It invalidates tags, and the API read returns wha
 Client-facing deposit payments (Flow A) use `PaymentMethodSelector`
 (`features/payments/components/PaymentMethodSelector.tsx`) — tabs for **Card** (labelled "New
 card" when the client has saved cards), **Saved card** (only then) and **Cash**, plus the
-gift-card redemption field. No PayPal, no wallet providers. Do not duplicate payment UI in other
+gift-card redemption field while gift cards are sold online (`useGiftCardAndPackageSales`; off today). No PayPal, no wallet providers. Do not duplicate payment UI in other
 components.
 
 **Card tab:** POK's `GuestCheckoutForm` from `@nebula-ltd/pok-payments-js/react`, mounted with

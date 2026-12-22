@@ -25,7 +25,11 @@ public sealed record PaymentProviderCapabilities(
     /// <summary>Saved cards (<c>Payments:SavedCardsEnabled</c>, backlog C-9): adding a card and paying
     /// a deposit with one. Defaults to false, unlike CardPaymentsEnabled, so a provider or test double
     /// that doesn't set it never offers saved cards.</summary>
-    bool SavedCardsEnabled = false);
+    bool SavedCardsEnabled = false,
+    /// <summary>Buying gift cards and packages online (<c>Payments:GiftCardAndPackageSalesEnabled</c>,
+    /// go-live backlog C-3). Defaults to false, like SavedCardsEnabled, so a provider or test double that
+    /// doesn't set it never sells either.</summary>
+    bool GiftCardAndPackageSalesEnabled = false);
 
 /// <summary>
 /// Everything a provider needs to open a hold. A request object, not a growing positional
