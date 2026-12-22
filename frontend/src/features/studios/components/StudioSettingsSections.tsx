@@ -9,6 +9,7 @@ import { DiscoverListingCard } from "./DiscoverListingCard";
 import { DeveloperSettingsCard } from "./DeveloperSettingsCard";
 import { WebhookSettingsCard } from "./WebhookSettingsCard";
 import { PokSettingsCard } from "./PokSettingsCard";
+import { PublicPageCard } from "./PublicPageCard";
 import { QrCodeSection } from "./QrCodeSection";
 import { ReferralCodeCard } from "./ReferralCodeCard";
 import { StudioClosuresCard } from "./StudioClosuresCard";
@@ -46,6 +47,7 @@ export function StudioSettingsSections({ profile, groups }: StudioSettingsSectio
         <StudioSocialLinksCard />
       </>
     ),
+    "public-page": <PublicPageCard />,
     hours: (
       <>
         <StudioHoursCard />

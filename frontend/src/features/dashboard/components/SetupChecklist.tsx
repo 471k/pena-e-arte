@@ -44,6 +44,22 @@ const COPY: Record<SetupAreaKey, AreaCopy> = {
     title: "Add your services", href: "/services", cta: "Add services",
     todoNote: "Until a service is active, clients booking online choose a session length themselves.",
   },
+  PortfolioPhotos: {
+    title: "Add at least 6 photos of your work", href: "/artists", cta: "Add photos",
+    todoNote: "Clients choose an artist by their work; your artists’ photos show on your page.",
+  },
+  CoverPhoto: {
+    title: "Add a cover photo", href: settingsSectionHref("public-page"), cta: "Add photo",
+    todoNote: "The first thing clients see on your page.",
+  },
+  Description: {
+    title: "Write a short description", href: settingsSectionHref("public-page"), cta: "Write it",
+    todoNote: "Your style, walk-ins and languages, in a few lines.",
+  },
+  Logo: {
+    title: "Add your logo", href: settingsSectionHref("public-page"), cta: "Add logo",
+    todoNote: "Shown next to your studio’s name.",
+  },
   BookingPage: {
     title: "Share your booking page", href: "/studios/me", cta: "Copy link",
     todoNote: "Put this link in your Instagram bio and messages so clients can book you.",
@@ -63,8 +79,11 @@ const COPY: Record<SetupAreaKey, AreaCopy> = {
   DepositRules: { title: "Set a deposit rule", href: "/deposit-rules/new", cta: "Set a rule", tourId: "owner-deposit-rules-nav" },
 };
 
-/** Open steps are shown in this order (Phi's form, D2): what a new studio needs before clients can book comes first. */
-const ORDER: SetupAreaKey[] = ["Services", "BookingPage", "Hours", "PayModel", "Artists", "DepositRules"];
+/** Open steps are shown in this order (Phi's form, D2): what a new studio needs before clients can book comes first. What
+ *  the page shows (photos, cover, description, logo) comes before sharing it (Phi's form of 21 Dec, Q7). */
+const ORDER: SetupAreaKey[] = [
+  "Services", "PortfolioPhotos", "CoverPhoto", "Description", "Logo", "BookingPage", "Hours", "PayModel", "Artists", "DepositRules",
+];
 
 const ACTION = "min-h-10";
 
@@ -224,7 +243,7 @@ export function SetupChecklist() {
     useGetSetupReadinessQuery(undefined, { refetchOnMountOrArgChange: true });
   const [confirmHours, { isLoading: confirming }] = useConfirmStudioHoursMutation();
 
-  // Nothing until the answer arrives: a loading checklist would flash "0 of 6" at a set-up studio.
+  // Nothing until the answer arrives: a loading checklist would flash "0 of 10" at a set-up studio.
   if (isLoading) return null;
 
   // A response without an areas list (a broken proxy, a test's catch-all mock) is treated like a failed read:

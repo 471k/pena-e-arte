@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { STUDIO_ID, OWNER_TOKEN, mockApiFallback, loginAs } from "./helpers";
+import { OWNER_TOKEN, mockApiFallback, mockStudioSettings, loginAs } from "./helpers";
 
 // Studio settings (/studios/me) used to scroll sideways on a 390px phone: each Studio hours row put the
 // day, the open switch and both time inputs on one line (~420px), wider than the card. The A07a setup
@@ -14,35 +14,25 @@ import { STUDIO_ID, OWNER_TOKEN, mockApiFallback, loginAs } from "./helpers";
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
-const STUDIO = {
-  id: STUDIO_ID, name: "Tinta & Alma", slug: "tinta-alma", city: "Tirana", latitude: 41.3275, longitude: 19.8187,
-  showPlatformBranding: true, allowBrandingRemoval: false, isActive: true, slugLockedAt: null,
-  timezone: "Europe/Tirane", countryCode: "AL", currency: "ALL",
-  trialExpiresAt: new Date(Date.now() + 14 * 86_400_000).toISOString(), createdAt: new Date().toISOString(),
-};
-
-// Every day open, so every row carries its time inputs.
-const HOURS = Array.from({ length: 7 }, (_, dayOfWeek) => ({ dayOfWeek, startTime: "10:00:00", endTime: "19:00:00", isOpen: true }));
-
 const GROUP_TITLES = [
-  "Business details", "Hours and closures", "Payments and artist pay", "Online booking",
+  "Business details", "Public page", "Hours and closures", "Payments and artist pay", "Online booking",
   "Notifications", "Integrations", "Referral programme", "Recent activity",
 ];
+
+/** A picture without a request: a 600x200 drawing. */
+const PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"/>')}`;
 
 async function signIn(page: Page, width: number, opts: { tour?: boolean } = {}) {
   await page.setViewportSize({ width, height: 900 });
   // The cookie banner is fixed to the bottom of a phone screen and covers the last group headings.
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await mockApiFallback(page);
-  await page.route("**/api/v1/studios/me", (route) => route.fulfill(json(STUDIO)));
-  await page.route(`**/api/v1/studios/${STUDIO_ID}/hours`, (route) => route.fulfill(json(HOURS)));
-  await page.route("**/api/v1/studios/me/pay-model", (route) => route.fulfill(json({
-    arrangement: "Commission", commissionRate: null, flatFeePerSession: null, reviewedAt: null, currency: "ALL",
+  await mockStudioSettings(page);
+  await page.route("**/api/v1/studios/me/public-page", (route) => route.fulfill(json({
+    slug: "tinta-alma", description: "Fine line and blackwork. Walk-ins welcome.", coverImageUrl: PICTURE, logoUrl: PICTURE,
   })));
-  await page.route("**/api/v1/notifications/preferences", (route) => route.fulfill(json({ preferences: [] })));
   // The tour visits /artists, whose plan-usage line can't read the catch-all's `[]`.
   await page.route("**/api/v1/billing/usage", (route) => route.fulfill(json(null)));
-  await page.route("**/api/v1/studios/me/audit-log*", (route) => route.fulfill(json({ items: [], totalCount: 0, page: 1, pageSize: 10 })));
   if (opts.tour) {
     await page.route("**/api/v1/onboarding/tour-status*", (route) => route.fulfill(json({ hasCompletedTour: false })));
   }
@@ -76,6 +66,7 @@ for (const width of [390, 320]) {
     }
     await expect(page.getByRole("switch", { name: /saturday open/i })).toBeVisible();
     await expect(page.getByTestId("studio-pay-model-card")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Your cover photo" })).toBeVisible();
 
     const open = await measureOverflow(page);
     expect(open.overflow, "the page scrolls sideways with every group open").toBeLessThanOrEqual(0);
@@ -91,6 +82,9 @@ test("owner at 390px: the setup checklist's links land with their card's group o
 
   await page.goto("/studios/me?section=money");
   await expect(page.getByTestId("studio-pay-model-card")).toBeVisible();
+
+  await page.goto("/studios/me?section=public-page");
+  await expect(page.getByRole("textbox", { name: "Description" })).toBeInViewport();
 });
 
 test("owner at 390px: each card-level tour step on Studio Settings spotlights its card, not a hidden box", async ({ page }) => {

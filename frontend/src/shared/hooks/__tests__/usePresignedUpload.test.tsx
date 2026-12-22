@@ -72,3 +72,18 @@ describe("usePresignedUpload — the per-file size limit", () => {
     expect(result.current.isUploading).toBe(false);
   });
 });
+
+describe("usePresignedUpload — a refused upload", () => {
+  it.each([
+    ["the server's own reason", { status: 402, message: "Your studio has reached its storage limit." }, "Your studio has reached its storage limit."],
+    ["a general line when the server gives none", {}, "Failed to get upload URL."],
+  ])("shows %s", async (_name, body, shown) => {
+    server.use(http.post(PRESIGN, () => HttpResponse.json(body, { status: 402 })));
+    const { result } = renderHook(() => usePresignedUpload(), { wrapper });
+
+    await act(async () => { await result.current.upload(fileOfSize(10), "portfolio/studio/logo"); });
+
+    expect(result.current.uploadError).toBe(shown);
+    expect(puts).toBe(0);
+  });
+});

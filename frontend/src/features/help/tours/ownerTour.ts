@@ -91,7 +91,7 @@ export const ownerTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="owner-studio-profile-nav"]',
     title: "Your studio profile",
-    body: "Studio Settings is grouped by job: Business details, Hours and closures, Payments and artist pay, Online booking, Notifications, Integrations, Referral programme and Recent activity. Click a group's name to open it.",
+    body: "Studio Settings is grouped by job: Business details, Public page, Hours and closures, Payments and artist pay, Online booking, Notifications, Integrations, Referral programme and Recent activity. Click a group's name to open it.",
   },
   {
     targetSelector: '[data-tour="owner-studio-hours-card"]',

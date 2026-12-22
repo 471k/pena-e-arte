@@ -44,6 +44,12 @@ const ALL_OPEN: Areas = {
   DepositRules: "NotConfigured", Hours: "DefaultUnreviewed", PayModel: "DefaultUnreviewed",
 };
 
+/** What the server sends since STUDIO-PAGE (22 Dec 2026): the four steps that make the public page ready. */
+const ALL_TEN_OPEN: Areas = {
+  ...ALL_OPEN,
+  PortfolioPhotos: "NotConfigured", CoverPhoto: "NotConfigured", Description: "NotConfigured", Logo: "NotConfigured",
+};
+
 const SEEDED_HOURS: StudioHoursEntry[] = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
   dayOfWeek: d, startTime: "09:00", endTime: "18:00", isOpen: d >= 1 && d <= 5,
 }) as StudioHoursEntry);
@@ -122,6 +128,7 @@ function renderChecklist() {
       <MemoryRouter initialEntries={["/dashboard"]}>
         <Routes>
           <Route path="/dashboard" element={<SetupChecklist />} />
+          <Route path="/artists" element={<div data-testid="artists-page" />} />
           <Route path="/artists/new" element={<div data-testid="new-artist-page" />} />
           <Route path="/deposit-rules/new" element={<div data-testid="new-deposit-rule-page" />} />
           <Route path="/studios/me" element={<div data-testid="studio-settings-page" />} />
@@ -144,6 +151,38 @@ describe("SetupChecklist", () => {
     renderChecklist();
     expect(await screen.findByRole("heading", { level: 2, name: "Finish setting up" })).toBeInTheDocument();
     expect(openStepKeys()).toEqual(["Services", "BookingPage", "Hours", "PayModel", "Artists", "DepositRules"]);
+  });
+
+  it("puts the four public-page steps between the services and sharing the page, and counts ten", async () => {
+    readinessResponse = readiness({ ...ALL_TEN_OPEN, Artists: "Reviewed" });
+    renderChecklist();
+    expect(await screen.findByTestId("setup-progress-text")).toHaveTextContent(/^1 of 10 done\./);
+    expect(openStepKeys()).toEqual([
+      "Services", "PortfolioPhotos", "CoverPhoto", "Description", "Logo", "BookingPage", "Hours", "PayModel", "DepositRules",
+    ]);
+  });
+
+  // An API from before the four steps (the frontend can roll out first) sends six areas: six are shown and counted.
+  it("still counts six when the server sends no public-page steps", async () => {
+    renderChecklist();
+    expect(await screen.findByTestId("setup-progress-text")).toHaveTextContent(/^0 of 6 done\./);
+    expect(screen.queryByTestId("setup-area-Logo")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["PortfolioPhotos", "Add at least 6 photos of your work", "Clients choose an artist by their work; your artists’ photos show on your page.", "Add photos", "artists-page"],
+    ["CoverPhoto", "Add a cover photo", "The first thing clients see on your page.", "Add photo", "studio-settings-page"],
+    ["Description", "Write a short description", "Your style, walk-ins and languages, in a few lines.", "Write it", "studio-settings-page"],
+    ["Logo", "Add your logo", "Shown next to your studio’s name.", "Add logo", "studio-settings-page"],
+  ])("the %s step says why and goes where it is done", async (area, title, note, cta, landsOn) => {
+    const user = userEvent.setup();
+    readinessResponse = readiness(ALL_TEN_OPEN);
+    renderChecklist();
+    const step = await screen.findByTestId(`setup-area-${area}`);
+    expect(within(step).getByRole("heading", { name: title })).toBeInTheDocument();
+    expect(step).toHaveTextContent(note);
+    await user.click(within(step).getByRole("button", { name: cta }));
+    expect(screen.getByTestId(landsOn)).toBeInTheDocument();
   });
 
   it("says how many are done, and that clients can book once services are in", async () => {
