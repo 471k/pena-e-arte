@@ -500,6 +500,17 @@ describe("PaymentMethodSelector", () => {
       expect(screen.getByRole("button", { name: /new card/i })).toBeInTheDocument();
     });
 
+    // Counsel 5.10: this click is what contacts POK, so the same line stands above it. No extra click.
+    it("shows POK's line above Pay with this card, and contacts nothing before that click", async () => {
+      renderSelector();
+      const button = await screen.findByRole("button", { name: /pay with this card/i });
+      const notice = screen.getByText(
+        "The card form is provided by POK. Opening it shares technical data with POK and its payment providers.",
+      );
+      expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(pokHookState.payByCardToken).not.toHaveBeenCalled();
+    });
+
     it("a setup without POK's device data never reaches the SDK: the person is told to try again", async () => {
       // SDK 2.1.2 rejects a saved-card payload without deviceDataCollection, so the app stops before calling it.
       const user = userEvent.setup();

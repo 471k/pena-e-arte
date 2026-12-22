@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AddCardForm } from "@nebula-ltd/pok-payments-js/react";
@@ -9,6 +9,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
+import { PayByCardButton } from "@/features/payments/components/PayByCardButton";
 import { useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
 import {
   useGetSavedPaymentMethodsQuery,
@@ -79,11 +80,16 @@ export function SavedPaymentMethodsPage() {
   const { data: capabilities, isLoading: isLoadingCapabilities } = useGetPaymentCapabilitiesQuery(undefined, { skip: !hasStudio });
   const [addMethod, { isLoading: isAdding }] = useAddSavedPaymentMethodMutation();
   const [formKey, setFormKey] = useState(0);
+  // Counsel 5.10: POK's form sends data to third parties as soon as it loads, so it loads only after the click. It then
+  // stays open: a saved card's fresh form doesn't ask for a second one. Leaving the page closes it.
+  const [formOpened, setFormOpened] = useState(false);
+  // The button that was clicked is gone once the form opens; the focus goes to what replaced it, once.
+  const focusOnMount = useCallback((el: HTMLDivElement | null) => el?.focus(), []);
 
   const pokEnvironment = capabilities?.pokEnvironment;
   const cardsAvailable = capabilities?.cardPaymentsAvailable === true && !!pokEnvironment;
-  // Saving cards is switched off platform-wide until C-9 (Payments:SavedCardsEnabled). The list and
-  // its Remove buttons stay, so a client can always delete a card saved earlier.
+  // Saving cards has its own platform switch (Payments:SavedCardsEnabled, C-9; on in production since 31 Oct 2026).
+  // While it is off, the list and its Remove buttons stay, so a client can always delete a card saved earlier.
   const savingOff = !isLoadingCapabilities && capabilities?.savedCardsAvailable !== true;
 
   if (!hasStudio) {
@@ -92,7 +98,7 @@ export function SavedPaymentMethodsPage() {
         <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky top-0 z-10">
           <div className="flex items-center gap-2">
             <CreditCard className="h-5 w-5" />
-            <span className="font-semibold tracking-tight">Payment Methods</span>
+            <h1 className="font-semibold tracking-tight">Payment Methods</h1>
           </div>
         </header>
         <main className="max-w-2xl mx-auto px-4 py-6">
@@ -148,7 +154,7 @@ export function SavedPaymentMethodsPage() {
       <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky top-0 z-10">
         <div className="flex items-center gap-2">
           <CreditCard className="h-5 w-5" />
-          <span className="font-semibold tracking-tight">Payment Methods</span>
+          <h1 className="font-semibold tracking-tight">Payment Methods</h1>
         </div>
       </header>
 
@@ -177,7 +183,7 @@ export function SavedPaymentMethodsPage() {
 
           {!isLoading && !isError && methods?.length === 0 && !savingOff && (
             <p className="text-sm text-muted-foreground text-center py-4">
-              No saved cards yet — add one below to speed up checkout next time.
+              No saved cards yet. Add one below to speed up checkout next time.
             </p>
           )}
 
@@ -207,8 +213,12 @@ export function SavedPaymentMethodsPage() {
               </p>
             )}
 
-            {!isLoadingCapabilities && cardsAvailable && (
-              <div className="space-y-2">
+            {!isLoadingCapabilities && cardsAvailable && !formOpened && (
+              <PayByCardButton label="Add a card" onOpen={() => setFormOpened(true)} />
+            )}
+
+            {!isLoadingCapabilities && cardsAvailable && formOpened && (
+              <div ref={focusOnMount} tabIndex={-1} role="group" aria-label="Card form" className="space-y-2 outline-hidden">
                 {isAdding ? (
                   <div className="flex items-center justify-center py-8 text-muted-foreground gap-2">
                     <Loader2 className="h-4 w-4 animate-spin" />

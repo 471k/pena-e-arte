@@ -306,8 +306,13 @@ on Capture deposit, Complete or No-show, and partly on a late cancellation. The 
 page `/pay/:paymentId` is `DepositCheckoutPage`. Verified against POK staging 2026-10-14
 (`docs/payments/runbook-studio-currency-migration-2026-09-27.md`, "§3.1 result").
 
-**Saved-card tab:** `AddCardForm`/tokenization — known broken, see
-`docs/specs/pok-flow-a-go-live-blockers-2026-10-07.md` (C-9). Do not extend it until that is fixed.
+**Saved cards** (`Payments:SavedCardsEnabled`, C-9; on in production since 31 Oct 2026): the "Saved card" tab
+pays with a stored card through `usePOK`, mounted only with the real order id; `/clients/me/payment-methods` saves one
+with POK's `AddCardForm`.
+
+**No POK form mounts without a click** (counsel 5.10): `PayByCardButton` shows `POK_CARD_FORM_NOTICE`, never reworded,
+above "Pay by card" or "Add a card", and the same line stands above "Pay with this card".
+`e2e/pok-card-form-on-click.spec.ts` proves that no request reaches POK's form hosts before the click.
 
 **Cash tab:** informational panel; on confirm calls `declareCashDeposit` → `Payment { Status = CashPending }`.
 If a card hold exists and is still unpaid, the API releases it at POK first.

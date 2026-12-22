@@ -6,8 +6,8 @@ namespace Pena_e_Arte.Application.Payments;
 /// <summary>
 /// Saved cards are offered only when the platform has them switched on (<c>Payments:SavedCardsEnabled</c>,
 /// surfaced as Capabilities.SavedCardsEnabled, which PokPaymentProvider reports only while card deposits
-/// are on too). Off everywhere until the tokenisation calls match POK's documented API (go-live backlog
-/// C-9). AddSavedPaymentMethodCommand and PayDepositWithSavedCardCommand call this first, before anything
+/// are on too): go-live backlog C-9, on in production since 31 October 2026.
+/// AddSavedPaymentMethodCommand and PayDepositWithSavedCardCommand call this first, before anything
 /// reaches POK; listing and removing saved cards don't, so a client can always delete what is stored.
 /// GetPaymentCapabilitiesQuery reports the same switch as SavedCardsAvailable to hide the UI.
 /// </summary>
