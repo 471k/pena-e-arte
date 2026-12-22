@@ -18,8 +18,8 @@ namespace Pena_e_Arte.Application.Clients.Commands;
 /// belong to (see docs/claude/architecture.md's Decisions Log, "Client identity model",
 /// 2026-09-18) — so erasure must act on every Client row for this UserId, not just the one
 /// the caller happened to resolve from their active tenant. Immediately: soft-deletes the
-/// consent forms, profile, (RUN13) intake forms, booking photos and tattoo records, and (MESSAGES-REST) the
-/// conversations they took part in as the client, both sides of each, for EVERY
+/// consent forms, profile, (RUN13) intake forms, booking photos and tattoo records, and (MESSAGES-REST) the team's
+/// notes about them and the conversations they took part in as the client, both sides of each, for EVERY
 /// studio Client row sharing this UserId, all stamped with the same instant so a cancel restores
 /// exactly these rows; marks each row for anonymization (ErasureRequestedAt); deletes the saved
 /// booking drafts and their photo files; and disables the shared login once. The two-stage
@@ -100,6 +100,14 @@ internal static class ClientDataErasure
             .ToListAsync(ct);
         foreach (TattooRecord record in tattooRecords)
             record.DeletedAt = now;
+
+        // MESSAGES-REST (P4): what the team wrote about them. By client row, so a client without a login is covered too.
+        List<ClientNote> notes = await db.ClientNotes
+            .IgnoreQueryFilters()
+            .Where(n => clientIds.Contains(n.ClientId) && n.DeletedAt == null)
+            .ToListAsync(ct);
+        foreach (ClientNote note in notes)
+            note.DeletedAt = now;
 
         // MESSAGES-REST (Phi, 22 Dec 2026, P1): the whole conversation goes, both sides, at the same instant as the rest,
         // and leaves the other person's list on their next load. A cancel brings it back; the purge removes it for good.

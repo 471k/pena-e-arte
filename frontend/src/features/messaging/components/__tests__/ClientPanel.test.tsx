@@ -9,6 +9,7 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import { AppointmentStatus } from "@/features/appointments/appointment.types";
+import { clientsApi } from "@/features/clients/clientsApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { Role } from "@/shared/types/roles";
 import { messagingApi } from "../../messagingApi";
@@ -44,6 +45,7 @@ const server = setupServer(
     await answerMay;
     return answer ? HttpResponse.json(answer) : new HttpResponse(null, { status: 500 });
   }),
+  http.get("http://localhost/api/v1/clients/client-1/notes", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json({ id: "t1", name: "Demo Studio", timezone: "Europe/Tirane" })),
 );
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -58,8 +60,11 @@ const windowIs = (wide: boolean) => vi.stubGlobal("matchMedia", (query: string) 
 
 function renderInbox(role: Role = Role.Owner, at = "/messages?conversation=c1") {
   const store = configureStore({
-    reducer: { auth: authReducer, outbox: outboxReducer, [messagingApi.reducerPath]: messagingApi.reducer, [studiosApi.reducerPath]: studiosApi.reducer },
-    middleware: (gd) => gd().concat(messagingApi.middleware, studiosApi.middleware),
+    reducer: {
+      auth: authReducer, outbox: outboxReducer, [messagingApi.reducerPath]: messagingApi.reducer,
+      [clientsApi.reducerPath]: clientsApi.reducer, [studiosApi.reducerPath]: studiosApi.reducer,
+    },
+    middleware: (gd) => gd().concat(messagingApi.middleware, clientsApi.middleware, studiosApi.middleware),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     preloadedState: { auth: { user: { id: "me", email: "a@test.com" }, token: "fake", tenantId: "t1", role } as any },
   });
@@ -94,7 +99,7 @@ describe("beside the conversation", () => {
     renderInbox(Role.Artist);
     const about = within(await panel());
     expect(await about.findByText("No appointment coming up.")).toBeInTheDocument();
-    expect(about.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Ana Hoxha", "Next appointment"]);
+    expect(about.getAllByRole("heading").map((h) => h.textContent)).toEqual(["Ana Hoxha", "Next appointment", "Team notes"]);
   });
 
   it("an artist whose client this isn't sees no consent form part at all", async () => {
@@ -132,6 +137,23 @@ describe("beside the conversation", () => {
     expect(asked).toEqual(["c1", "c1"]);
   });
 
+  it("\"Add a note\" under the message box puts the cursor in the panel's note field, each time, and only while it is asked", async () => {
+    const user = userEvent.setup();
+    const router = renderInbox();
+    await conversationIsOpen();
+    await user.click(screen.getByRole("button", { name: "Add a note" }));  // before the panel has loaded, perhaps
+    const field = await screen.findByRole("textbox", { name: "New team note" });
+    await waitFor(() => expect(field).toHaveFocus());
+    await user.click(await conversationIsOpen());
+    await user.click(screen.getByRole("button", { name: "Add a note" }));
+    expect(field).toHaveFocus();
+
+    await router.navigate("/messages");
+    await waitFor(() => expect(field).not.toBeInTheDocument());
+    await router.navigate("/messages?conversation=c1");
+    expect(await screen.findByRole("textbox", { name: "New team note" })).not.toHaveFocus();
+  });
+
   it.each([
     ["a client", Role.Client, "/messages?conversation=c2", "Marco Ink"],
     ["somebody writing with a colleague", Role.Owner, "/messages?conversation=c2", "Marco Ink"],
@@ -140,6 +162,7 @@ describe("beside the conversation", () => {
     await conversationIsOpen(name);
     expect(screen.queryByRole("complementary", { name: /^About/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^About/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add a note" })).not.toBeInTheDocument();
     expect(asked).toEqual([]);
   });
 });
@@ -158,6 +181,19 @@ describe("on a window without the room", () => {
     await user.click(button);
     const sheet = within(await screen.findByRole("dialog", { name: "About Ana Hoxha" }));
     expect(await sheet.findByRole("link", { name: "Open profile" })).toHaveAttribute("href", "/clients/client-1");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it("\"Add a note\" opens the same with the cursor in the note field, and gets the focus back", async () => {
+    const user = userEvent.setup();
+    renderInbox();
+    await conversationIsOpen();
+    const button = screen.getByRole("button", { name: "Add a note" });
+    await user.click(button);
+    const sheet = within(await screen.findByRole("dialog", { name: "About Ana Hoxha" }));
+    await waitFor(() => expect(sheet.getByRole("textbox", { name: "New team note" })).toHaveFocus());
 
     await user.keyboard("{Escape}");
     await waitFor(() => expect(button).toHaveFocus());

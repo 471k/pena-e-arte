@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { RotateCw, UserRound } from "lucide-react";
+import { NotebookPen, RotateCw, UserRound } from "lucide-react";
 import { useAppSelector } from "@/app/hooks";
 import { Button } from "@/shared/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/shared/components/ui/sheet";
@@ -9,6 +9,7 @@ import { Role } from "@/shared/types/roles";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
 import { AppointmentStatusBadge } from "@/features/appointments/components/AppointmentStatusBadge";
+import { ClientNotes } from "@/features/clients/components/ClientNotes";
 import { DesignStatusBadge } from "@/features/designs/components/DesignStatusBadge";
 import { waitingLabel } from "@/features/designs/designWaiting";
 import { useStudioZone } from "@/features/studios/useStudioZone";
@@ -20,36 +21,54 @@ interface ClientPanelProps {
   name: string;
 }
 
-/** Beside the conversation, on a window with room for it. */
-export function ClientPanel({ conversationId, name }: ClientPanelProps) {
+/** Beside the conversation, on a window with room for it. `noteAsks` goes up with each press of "Add a note". */
+export function ClientPanel({ conversationId, name, noteAsks }: ClientPanelProps & { noteAsks: number }) {
   return (
-    <aside aria-label={`About ${name}`} className="w-66 shrink-0 space-y-4 overflow-y-auto border-l p-4">
+    <aside aria-label={`About ${name}`} className="relative w-66 shrink-0 space-y-4 overflow-y-auto border-l p-4">
       <h2 className="text-sm font-medium wrap-anywhere">{name}</h2>
-      <ClientDetails conversationId={conversationId} />
+      <ClientDetails conversationId={conversationId} noteAsks={noteAsks} />
     </aside>
   );
 }
 
 /** The same behind a button in the conversation's header, on any narrower window. */
-export function ClientPanelButton({ conversationId, name }: ClientPanelProps) {
+export function ClientPanelButton(props: ClientPanelProps) {
+  return (
+    <ClientSheet {...props}>
+      <Button type="button" variant="ghost" className="h-11 min-w-11 shrink-0 gap-1.5 px-2 text-sm">
+        <UserRound aria-hidden="true" className="h-4 w-4" />
+        {/* A phone has no room for the words beside the client's name. */}
+        <span className="max-w-32 truncate max-page-sm:sr-only">About {props.name.split(" ")[0]}</span>
+      </Button>
+    </ClientSheet>
+  );
+}
+
+/** Under the message box: a note for the team instead of a message. In the panel beside the conversation when it is there
+ *  (`onAsk`), in the sheet otherwise. Each button has a sheet of its own, so the keyboard comes back to the one pressed. */
+export function AddNoteButton({ onAsk, ...props }: ClientPanelProps & { onAsk?: () => void }) {
+  const button = (
+    <Button type="button" variant="ghost" size="sm" className="gap-1.5 px-2 text-xs text-muted-foreground pointer-coarse:h-11" onClick={onAsk}>
+      <NotebookPen aria-hidden="true" className="h-3.5 w-3.5" />
+      Add a note
+    </Button>
+  );
+  return onAsk ? button : <ClientSheet {...props} noteAsks={1}>{button}</ClientSheet>;
+}
+
+function ClientSheet({ conversationId, name, noteAsks, children }: ClientPanelProps & { noteAsks?: number; children: ReactNode }) {
   return (
     <Sheet>
-      <SheetTrigger asChild>
-        <Button type="button" variant="ghost" className="h-11 min-w-11 shrink-0 gap-1.5 px-2 text-sm">
-          <UserRound aria-hidden="true" className="h-4 w-4" />
-          {/* A phone has no room for the words beside the client's name. */}
-          <span className="max-w-32 truncate max-page-sm:sr-only">About {name.split(" ")[0]}</span>
-        </Button>
-      </SheetTrigger>
+      <SheetTrigger asChild>{children}</SheetTrigger>
       <SheetContent aria-describedby={undefined} className="w-[min(20rem,calc(100vw-3rem))] space-y-4 overflow-y-auto">
         <SheetTitle className="pr-6 text-base wrap-anywhere">About {name}</SheetTitle>
-        <ClientDetails conversationId={conversationId} />
+        <ClientDetails conversationId={conversationId} noteAsks={noteAsks} />
       </SheetContent>
     </Sheet>
   );
 }
 
-function ClientDetails({ conversationId }: { conversationId: string }) {
+function ClientDetails({ conversationId, noteAsks }: { conversationId: string; noteAsks?: number }) {
   // Asked again each time it opens: the deposit or a form may have come in since.
   const { data, isFetching, isError, refetch } = useGetConversationClientQuery(conversationId, { refetchOnMountOrArgChange: true });
   const { zone } = useStudioZone();
@@ -120,6 +139,10 @@ function ClientDetails({ conversationId }: { conversationId: string }) {
           {next.consentFormId && <PanelLink to={`/forms/consent/${next.consentFormId}`}>Open form</PanelLink>}
         </Section>
       )}
+
+      <Section title="Team notes">
+        <ClientNotes clientId={data.clientId} asks={noteAsks} />
+      </Section>
     </div>
   );
 }

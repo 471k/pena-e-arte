@@ -172,6 +172,7 @@ public static class AuditMetadataBuilder
         {
             ["affectedClientCount"] = c.AffectedClientCount,
         },
+        ClientNotes.Commands.DeleteClientNoteCommand c => new Dictionary<string, object?> { ["noteId"] = c.NoteId },
         UpdateMyClientCommand c => new Dictionary<string, object?>
         {
             // Row count only — the new name/phone are PII and never go in the audit log.

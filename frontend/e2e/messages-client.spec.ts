@@ -2,8 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { STUDIO_ID, OWNER_TOKEN, mockApiFallback, loginAs, answerOutsideRequests } from "./helpers";
 
-// MESSAGES-REST step 3 (22 Dec 2026): the client beside the conversation, and saved replies. The rules are in
-// src/features/messaging's tests; here it is layout, focus and the cursor in a real text box.
+// MESSAGES-REST steps 3 and 4 (22 Dec 2026): the client beside the conversation, saved replies and team notes. The rules
+// are in src/features/messaging's and clients' tests; here it is layout, focus and the cursor in a real text box.
 
 const json = (b: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(b) });
 const NAME = "Ana Hoxha-Përmeti";
@@ -36,6 +36,24 @@ async function openConversation(page: Page, width: number, height: number) {
     body: `Message ${i + 1} about the session on Thursday`, createdAt: `2026-12-22T07:${10 + i}:00Z`, readAt: "2026-12-22T08:00:00Z",
   })))));
   await page.route("**/api/v1/conversations/conv-0/client", (r) => r.fulfill(json(CLIENT)));
+  let notes = [
+    { id: "n1", authorName: "Bora Demo", body: "Prefers mornings.\nComes with her sister.", createdAt: "2026-12-10T09:30:00Z", editedAt: "2026-12-11T09:30:00Z", canEdit: false, canDelete: true },
+  ];
+  await page.route("**/api/v1/clients/client-1", (r) => r.fulfill(json({
+    id: "client-1", studioId: STUDIO_ID, firstName: "Ana", lastName: "Hoxha-Përmeti", email: "ana@example.com", phone: null, createdAt: "2026-01-10T09:00:00Z",
+    userId: "u-0", artistId: null, artistName: null, erasureRequestedAt: null, archivedAt: null,
+  })));
+  await page.route("**/api/v1/clients/client-1/profile", (r) => r.fulfill(json(null)));
+  await page.route("**/api/v1/clients/*/portable-profile", (r) => r.fulfill(json(null)));
+  await page.route("**/api/v1/clients/client-1/notes**", (r) => {
+    if (r.request().method() !== "POST") return r.fulfill(json(notes));
+    const note = {
+      id: "n2", authorName: "Olta Demo", body: (r.request().postDataJSON() as { body: string }).body, createdAt: "2026-12-22T09:00:00Z",
+      editedAt: null as unknown as string, canEdit: true, canDelete: true,
+    };
+    notes = [note, ...notes];
+    return r.fulfill(json(note, 201));
+  });
   await page.route("**/api/v1/saved-replies**", (r) => {
     const method = r.request().method();
     if (method === "POST") {
@@ -138,5 +156,43 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 640]] as const) {
     expect((await overflow(page)).sideways).toBe(0);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Saved replies" })).toBeFocused();
+  });
+}
+
+for (const [width, height] of [[1440, 900], [390, 844], [320, 640]] as const) {
+  test(`${width}px: "Add a note" writes for the team, not to the client, and the note is on the client's page too`, async ({ page }) => {
+    await openConversation(page, width, height);
+    const sent: string[] = [];
+    page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/messages")) sent.push(r.url()); });
+
+    await page.getByRole("button", { name: "Add a note" }).click();
+    const panel = width >= 1280 ? aside(page) : page.getByRole("dialog", { name: `About ${NAME}` });
+    const field = panel.getByRole("textbox", { name: "New team note" });
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await expect(panel.getByRole("button", { name: "Save note" })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.type("Likes to hear the price first.");
+    expect(await violations(page)).toEqual([]);
+    await shot(page, "note");
+    await panel.getByRole("button", { name: "Save note" }).click();
+    await expect(panel.getByRole("article").first()).toContainText("Likes to hear the price first.");
+    await expect(field).toHaveValue("");
+    expect(sent).toEqual([]);
+    expect((await overflow(page)).sideways).toBe(0);
+    await panel.getByRole("article").first().getByRole("button", { name: "Delete" }).click();
+    await expect(panel.getByRole("group", { name: "Delete this note?" }).getByRole("button", { name: "Cancel" })).toBeFocused();
+    expect(await violations(page)).toEqual([]);
+    await shot(page, "note-delete");
+    await page.keyboard.press("Enter");
+
+    await panel.getByRole("link", { name: "Open profile" }).click();
+    await expect(page.getByRole("heading", { name: "Team notes" })).toBeVisible();
+    await expect(page.getByText("Likes to hear the price first.")).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    // Of this page only the notes are looked at: its header and tabs are wider than a 320px window, notes or not.
+    const onPage = (await page.getByRole("textbox", { name: "New team note" }).boundingBox())!;
+    expect(onPage.x + onPage.width).toBeLessThanOrEqual(width);
+    await page.getByRole("heading", { name: "Team notes" }).scrollIntoViewIfNeeded();
+    await shot(page, "note-on-page");
   });
 }

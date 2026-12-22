@@ -231,6 +231,10 @@ first `Payment`, `GiftCard`, `PackagePurchase`, or `BoothRentCharge` row exists 
 - `saved_replies` (migration `AddSavedReplies`): `Title` varchar(80), `Body` varchar(2000), `CreatedByUserId` (who may
   change it besides the owner; no foreign key, the reply stays when the person leaves). Soft-deleted, and the 50 per
   studio count live rows only.
+- `client_notes` (migration `AddClientNotes`): `ClientId` (foreign key, restrict), `AuthorUserId` and `AuthorRole` (no
+  foreign key: the note stays when the person leaves), `Body` varchar(2000), `EditedAt`. Index (`StudioId`, `ClientId`,
+  `CreatedAt`) serves the list. Soft-deleted with the client's data, purged by `RetentionPurgeJob`. A new query on this
+  table fails `ClientNotesIntegrationTests.OnlyTheseFiles_ReadTeamNotes` until it is listed there: check who can call it.
 
 ---
 

@@ -18,8 +18,10 @@ public record ExportMyDataQuery : IRequest<ClientDataExportResponse>;
 public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2, IIdentityService identity)
     : IRequestHandler<ExportMyDataQuery, ClientDataExportResponse>
 {
-    internal const string LinksNote =
-        "The links to your files in this export open for 15 minutes after the download. To get new links, export your data again.";
+    internal const string FileNote =
+        "The links to your files in this export open for 15 minutes after the download. To get new links, export your data again. " +
+        // MESSAGES-REST (P4): the client is told that they exist and whom to ask; the notes themselves are never read here.
+        "Notes your studio's team wrote about you are not in this file. Ask the studio if you want them.";
 
     public async Task<ClientDataExportResponse> Handle(ExportMyDataQuery query, CancellationToken ct)
     {
@@ -118,7 +120,7 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 conversationsByStudio[client.StudioId].ToList()));
         }
 
-        return new ClientDataExportResponse(LinksNote, sections);
+        return new ClientDataExportResponse(FileNote, sections);
     }
 
     /// <summary>The caller's conversations as a client, by studio (MESSAGES-REST P1): live rows only, messages oldest first.

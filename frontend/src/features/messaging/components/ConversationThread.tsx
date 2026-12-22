@@ -43,10 +43,12 @@ interface ConversationThreadProps {
   onSetClosed?: (closed: boolean) => void;
   /** Opens what is known about the other person, on a window with no room for it beside the conversation. */
   about?: ReactNode;
+  /** "Add a note", for staff writing with a client. */
+  addNote?: ReactNode;
 }
 
 export function ConversationThread({
-  conversation, onBack, picks = 0, target, onMarkUnread, onSetClosed, about,
+  conversation, onBack, picks = 0, target, onMarkUnread, onSetClosed, about, addNote,
 }: ConversationThreadProps) {
   const { id: conversationId, otherDisplayName: name } = conversation;
   const currentUserId = useAppSelector((s) => s.auth.user?.id);
@@ -296,7 +298,12 @@ export function ConversationThread({
           void dispatch(sendInBackground({ conversationId, name, body: text }));
           goToEnd();
         }}
-        tools={!isClient && <SavedReplies boxRef={textRef} draft={draft} onInsert={insertReply} />}
+        tools={!isClient && (
+          <div className="flex flex-wrap">
+            <SavedReplies boxRef={textRef} draft={draft} onInsert={insertReply} />
+            {addNote}
+          </div>
+        )}
       />
     </div>
   );

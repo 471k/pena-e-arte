@@ -18,6 +18,7 @@ import { remindersApi } from "@/features/reminders/remindersApi";
 import { studiosApi } from "@/features/studios/studiosApi";
 import type { ArtistResponse } from "@/features/artists/artistsApi";
 import type {
+  ClientNote,
   ClientResponse,
   ClientProfileResponse,
   TattooRecordResponse,
@@ -157,6 +158,11 @@ const PORTABLE_PROFILE: PortableClientProfile = {
   ],
 };
 
+const NOTE: ClientNote = {
+  id: "note-001", authorName: "Olta Demo", body: "Prefers mornings.", createdAt: "2026-01-06T09:00:00.000Z", editedAt: null,
+  canEdit: false, canDelete: true,
+};
+
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
 const server = setupServer(
@@ -175,6 +181,7 @@ const server = setupServer(
     return HttpResponse.json({ ...PROFILE, bodyMapLocations: body.locations });
   }),
   http.get("http://localhost/api/v1/clients/:id/tattoos", () => HttpResponse.json([TATTOO])),
+  http.get("http://localhost/api/v1/clients/:id/notes", () => HttpResponse.json([NOTE])),
   http.get("http://localhost/api/v1/artists", () => HttpResponse.json([ARTIST])),
   http.patch("http://localhost/api/v1/clients/:id/artist", async ({ request }) => {
     const body = (await request.json()) as { artistId: string | null };
@@ -288,6 +295,29 @@ describe("ClientDetailPage", () => {
     expect(screen.getByTestId("list-page")).toBeInTheDocument();
   });
 
+  // ── Team notes (MESSAGES-REST P4) ────────────────────────────────────────────
+
+  it("the Profile tab has the team's notes; the client themselves would not", async () => {
+    renderPage(Role.Artist);
+    expect(await screen.findByRole("heading", { name: "Team notes" })).toBeInTheDocument();
+    expect(await screen.findByText("Prefers mornings.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "New team note" })).toBeInTheDocument();
+    cleanup();
+    renderPage(Role.Client);
+    await screen.findByText("Ana Ferreira");
+    expect(screen.queryByRole("heading", { name: "Team notes" })).not.toBeInTheDocument();
+  });
+
+  it("while the client's data is being deleted, the notes take no new one", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/clients/:id", () => HttpResponse.json({ ...CLIENT, erasureRequestedAt: "2026-12-20T09:00:00.000Z" })),
+      http.get("http://localhost/api/v1/clients/:id/notes", () => HttpResponse.json([])),
+    );
+    renderPage();
+    expect(await screen.findByText("No notes yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "New team note" })).not.toBeInTheDocument();
+  });
+
   // ── Permissions ──────────────────────────────────────────────────────────────
 
   it("Artist role sees the 'Edit Profile' button", async () => {
@@ -390,7 +420,7 @@ describe("ClientDetailPage", () => {
     expect(group).toHaveAccessibleDescription(/the client's own left and right/);
     await user.click(screen.getByRole("checkbox", { name: "Neck, front" }));
     expect(screen.getByRole("checkbox", { name: "Neck, front" })).toBeChecked();
-    await user.click(screen.getByRole("button", { name: /save/i }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByTestId("edit-body-map")).toBeInTheDocument();
   });
 
@@ -436,7 +466,7 @@ describe("ClientDetailPage", () => {
     await screen.findByText("Ana Ferreira");
     await screen.findByText("Body Map");
     await user.click(screen.getByTestId("edit-body-map"));
-    await user.click(screen.getByRole("button", { name: /save/i }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     // Still in edit mode — a failed save must not silently exit edit mode.
     expect(await screen.findByRole("group", { name: "Body map areas" })).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Chest, front" })).toBeInTheDocument();
