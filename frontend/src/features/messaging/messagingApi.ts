@@ -3,8 +3,10 @@ import { baseQuery } from "@/shared/api/baseQuery";
 import type {
   ConversationResponse,
   ChatMessageResponse,
+  ConversationClient,
   ConversationContactResponse,
   MessageSearchResult,
+  SavedReply,
 } from "./messaging.types";
 
 /** How many messages one request brings: the newest first, then the ones before them as the reader scrolls up. */
@@ -26,6 +28,8 @@ export function messagesInOrder(pages: ChatMessageResponse[][]): ChatMessageResp
   });
 }
 
+type SavedReplyText = Pick<SavedReply, "title" | "body">;
+
 /** The list shows a mark before the server has answered; the caller takes it back when the answer is no. */
 const withMarks = (id: string, marks: Pick<ConversationResponse, "isMarkedUnread" | "isClosed">) =>
   (list: ConversationResponse[]): void => {
@@ -36,7 +40,7 @@ const withMarks = (id: string, marks: Pick<ConversationResponse, "isMarkedUnread
 export const messagingApi = createApi({
   reducerPath: "messagingApi",
   baseQuery,
-  tagTypes: ["Conversation", "Messages", "UnreadCount"],
+  tagTypes: ["Conversation", "Messages", "UnreadCount", "SavedReply"],
   endpoints: (builder) => ({
     getConversations: builder.query<ConversationResponse[], void>({
       query: () => "conversations",
@@ -107,6 +111,25 @@ export const messagingApi = createApi({
         }
       },
     }),
+    getConversationClient: builder.query<ConversationClient, string>({
+      query: (conversationId) => `conversations/${conversationId}/client`,
+    }),
+    getSavedReplies: builder.query<SavedReply[], void>({
+      query: () => "saved-replies",
+      providesTags: ["SavedReply"],
+    }),
+    createSavedReply: builder.mutation<SavedReply, SavedReplyText>({
+      query: (body) => ({ url: "saved-replies", method: "POST", body }),
+      invalidatesTags: ["SavedReply"],
+    }),
+    updateSavedReply: builder.mutation<SavedReply, SavedReplyText & { id: string }>({
+      query: ({ id, ...body }) => ({ url: `saved-replies/${id}`, method: "PUT", body }),
+      invalidatesTags: ["SavedReply"],
+    }),
+    deleteSavedReply: builder.mutation<void, string>({
+      query: (id) => ({ url: `saved-replies/${id}`, method: "DELETE" }),
+      invalidatesTags: ["SavedReply"],
+    }),
     markConversationRead: builder.mutation<void, string>({
       query: (conversationId) => ({ url: `conversations/${conversationId}/read`, method: "POST" }),
       invalidatesTags: ["Conversation", "UnreadCount"],
@@ -150,4 +173,9 @@ export const {
   useCloseConversationMutation,
   useReopenConversationMutation,
   useSearchMessagesQuery,
+  useGetConversationClientQuery,
+  useGetSavedRepliesQuery,
+  useCreateSavedReplyMutation,
+  useUpdateSavedReplyMutation,
+  useDeleteSavedReplyMutation,
 } = messagingApi;

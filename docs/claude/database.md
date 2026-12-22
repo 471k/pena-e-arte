@@ -228,6 +228,9 @@ first `Payment`, `GiftCard`, `PackagePurchase`, or `BoothRentCharge` row exists 
   older page are untouched. It is what makes "Try again" store a message once.
 - **Accents and case in search are the collation's** (`utf8mb4_0900_ai_ci`): `LIKE` on `chat_messages.Body` finds
   "Përmeti" for "permeti". Don't lower-case or strip in C#.
+- `saved_replies` (migration `AddSavedReplies`): `Title` varchar(80), `Body` varchar(2000), `CreatedByUserId` (who may
+  change it besides the owner; no foreign key, the reply stays when the person leaves). Soft-deleted, and the 50 per
+  studio count live rows only.
 
 ---
 

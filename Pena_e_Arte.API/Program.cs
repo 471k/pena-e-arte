@@ -402,6 +402,7 @@ try
     app.MapReportEndpoints();
     app.MapConductReportEndpoints();
     app.MapMessagingEndpoints();
+    app.MapSavedReplyEndpoints();
     app.MapWaitlistEndpoints();
     app.MapBookingDraftEndpoints();
     app.MapBoothRentEndpoints();

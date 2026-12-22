@@ -69,6 +69,17 @@ internal static class AppointmentReadinessReader
         IReadOnlyList<ReadinessItem> items, ReadinessFacts facts) =>
         items.Select(i => ToStaffResponse(i, facts)).ToList();
 
+    /// <summary>The deposit in the staff's words, whether or not the service requires it before the session.</summary>
+    public static string DepositState(ReadinessFacts facts)
+    {
+        if (facts.DepositAmount <= 0m) return "Nothing due";
+        if (AppointmentReadiness.IsDepositSecured(facts.DepositStatus, facts.DepositAmount, facts.PaymentStatus)) return "Secured";
+        return facts.PaymentStatus == PaymentStatus.CashPending ? "Cash not received yet" : "Not paid yet";
+    }
+
+    public static string ConsentState(ReadinessFacts facts) =>
+        facts.ConsentSigned ? "Signed" : facts.RequiresConsentForm ? "Not signed yet" : "Not needed";
+
     private static AppointmentPreparationItemResponse ToStaffResponse(ReadinessItem item, ReadinessFacts facts)
     {
         // Once the session is over (or cancelled) there is nothing left to follow up.
@@ -79,8 +90,8 @@ internal static class AppointmentReadinessReader
         {
             ReadinessRequirement.DepositPaid => (
                 "Deposit",
-                facts.DepositAmount <= 0m ? "Nothing due" : "Secured",
-                cashPromised ? "Cash not received yet" : "Not paid yet",
+                DepositState(facts),
+                DepositState(facts),
                 cashPromised
                     ? "The client chose to pay in cash at the studio."
                     : "The client can pay it from their appointment page."),
@@ -91,8 +102,8 @@ internal static class AppointmentReadinessReader
                 "The client can fill it in from their appointment page."),
             ReadinessRequirement.ConsentForm => (
                 "Consent form",
-                "Signed",
-                "Not signed yet",
+                ConsentState(facts),
+                ConsentState(facts),
                 "The client can sign it from their appointment page."),
             ReadinessRequirement.ReferenceImage => (
                 "Reference image",

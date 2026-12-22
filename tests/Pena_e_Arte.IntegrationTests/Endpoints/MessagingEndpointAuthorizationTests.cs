@@ -98,6 +98,39 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
         response.StatusCode.Should().Be(expected);
     }
 
+    // MESSAGES-REST step 3: the client panel and the saved replies are for the studio's team.
+    [Theory]
+    [InlineData("GET", "conversations/{id}/client", null, HttpStatusCode.Unauthorized)]
+    [InlineData("GET", "conversations/{id}/client", "client", HttpStatusCode.Forbidden)]
+    [InlineData("GET", "conversations/{id}/client", "artist", HttpStatusCode.NotFound)]
+    [InlineData("GET", "conversations/{id}/client", "owner", HttpStatusCode.NotFound)]
+    [InlineData("GET", "saved-replies", null, HttpStatusCode.Unauthorized)]
+    [InlineData("GET", "saved-replies", "client", HttpStatusCode.Forbidden)]
+    [InlineData("GET", "saved-replies", "artist", HttpStatusCode.OK)]
+    [InlineData("POST", "saved-replies", null, HttpStatusCode.Unauthorized)]
+    [InlineData("POST", "saved-replies", "client", HttpStatusCode.Forbidden)]
+    [InlineData("POST", "saved-replies", "artist", HttpStatusCode.Created)]
+    [InlineData("POST", "saved-replies", "owner", HttpStatusCode.Created)]
+    [InlineData("PUT", "saved-replies/{id}", "client", HttpStatusCode.Forbidden)]
+    [InlineData("PUT", "saved-replies/{id}", "artist", HttpStatusCode.NotFound)]
+    [InlineData("DELETE", "saved-replies/{id}", null, HttpStatusCode.Unauthorized)]
+    [InlineData("DELETE", "saved-replies/{id}", "client", HttpStatusCode.Forbidden)]
+    [InlineData("DELETE", "saved-replies/{id}", "artist", HttpStatusCode.NotFound)]
+    public async Task ThePanelAndTheSavedReplies_AreForTheTeam(string method, string path, string? role, HttpStatusCode expected)
+    {
+        using IHost host = await BuildHost();
+        using TestServer server = host.GetTestServer();
+        using HttpClient client = server.CreateClient();
+        HttpRequestMessage request = new(new HttpMethod(method), $"/api/v1/{path.Replace("{id}", Guid.NewGuid().ToString())}");
+        if (method is "POST" or "PUT")
+            request.Content = new StringContent("""{ "title": "Prices", "body": "From 5,000 lek." }""", Encoding.UTF8, "application/json");
+        if (role is not null) request.Headers.Add("Authorization", $"Bearer {BuildToken(Guid.NewGuid(), role)}");
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(expected);
+    }
+
     [Fact]
     public async Task ATooShortSearch_Answers422_AndNothingElse()
     {
@@ -180,7 +213,11 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
                     app.UseAuthentication();
                     app.UseMiddleware<TenantMiddleware>();
                     app.UseAuthorization();
-                    app.UseEndpoints(endpoints => endpoints.MapMessagingEndpoints());
+                    app.UseEndpoints(endpoints =>
+                    {
+                        endpoints.MapMessagingEndpoints();
+                        endpoints.MapSavedReplyEndpoints();
+                    });
                 });
             });
 
