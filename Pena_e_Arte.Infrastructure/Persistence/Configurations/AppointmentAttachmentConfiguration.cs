@@ -17,7 +17,10 @@ public class AppointmentAttachmentConfiguration : TenantEntityConfiguration<Appo
         builder.Property(a => a.Category)
                .HasConversion<string>()
                .HasMaxLength(16)
-               .HasDefaultValue(Domain.Enums.AppointmentAttachmentCategory.Reference);
+               .HasDefaultValue(Domain.Enums.AppointmentAttachmentCategory.Reference)
+               // AreaPhoto is the enum's zero. Without this EF takes it for "not set", leaves it out of the INSERT,
+               // and the database stores its default: every area photo was saved as a reference photo.
+               .HasSentinel(Domain.Enums.AppointmentAttachmentCategory.Reference);
 
         builder.HasIndex(a => a.AppointmentId)
                .HasDatabaseName("ix_appointment_attachments_appointment_id");

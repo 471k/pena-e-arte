@@ -6,6 +6,7 @@ using NSubstitute.ExceptionExtensions;
 using Pena_e_Arte.Application.Appointments;
 using Pena_e_Arte.Application.Appointments.Commands;
 using Pena_e_Arte.Application.Appointments.Queries;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Public.Commands;
 using Pena_e_Arte.Application.Public.Queries;
 using Pena_e_Arte.Contracts.Requests;
@@ -112,11 +113,13 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
         _emailRenderer.RenderGuestBookingWelcome(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
             .Returns("<html></html>");
 
+        string uploads = $"{FakeStorage.PrivateUrl}/{StorageFolders.GuestPendingPrefix}{studio.Id}";
         CreateGuestAppointmentRequest request = new(
             "Jamie", "Guest", email, "+351912345678", MarketingOptIn: true,
             Booking: new CreateAppointmentRequest(
                 artistId, Guid.Empty, slot, 60, "Anything else?", "A small rose",
-                DesiredPlacementLocations: ["forearm_left"]));
+                DesiredPlacementLocations: ["forearm_left"],
+                Images: [new($"{uploads}/area/a.jpg", "AreaPhoto"), new($"{uploads}/reference/r.jpg", "Reference")]));
 
         CurrentTenantService tenant = new();
         await using AppDbContext db = fixture.CreateDbContext(tenant);
@@ -140,9 +143,16 @@ public class GuestCheckoutBookingIntegrationTests(DatabaseFixture fixture)
 
         Appointment? appointment = verify.Appointments.IgnoreQueryFilters()
             .Include(a => a.Intake)
+            .Include(a => a.Attachments)
             .FirstOrDefault(a => a.ClientId == client.Id);
         appointment.Should().NotBeNull();
         appointment!.ArtistId.Should().Be(artistId);
+        // Each photo under the heading the guest put it under (an area photo used to be stored as a reference one).
+        appointment.Attachments.Select(a => (a.ImageUrl, a.Category)).Should().BeEquivalentTo(new[]
+        {
+            ($"{uploads}/area/a.jpg", AppointmentAttachmentCategory.AreaPhoto),
+            ($"{uploads}/reference/r.jpg", AppointmentAttachmentCategory.Reference),
+        });
         appointment.Intake.Should().NotBeNull();
         appointment.Intake!.TattooDescription.Should().Be("A small rose");
         appointment.Intake.DesiredPlacement.Locations.Should().Equal("forearm_left");

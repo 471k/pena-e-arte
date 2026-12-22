@@ -58,6 +58,28 @@ public class AppointmentHandlerIntegrationTests
         exists.Should().BeTrue();
     }
 
+    // Only a real database shows this: the category column has a default, and EF left AreaPhoto (the enum's zero) out
+    // of the INSERT, so MySQL stored "Reference" (found 19 Dec 2026).
+    [Fact]
+    public async Task CreateAppointment_AreaAndReferencePhotos_KeepTheirCategories()
+    {
+        Guid tenantId = Guid.NewGuid();
+        (Guid artistId, Guid clientId) = await SeedArtistAndClient(tenantId);
+
+        AppointmentResponse result = await RunCreateHandler(tenantId, new CreateAppointmentRequest(
+            artistId, clientId, DateTime.UtcNow.Date.AddDays(3).AddHours(9), 90, null,
+            Images: [new("https://r2.test/area.jpg", "AreaPhoto"), new("https://r2.test/ref.jpg", "Reference")]));
+
+        await using AppDbContext verify = _fixture.CreateDbContext(tenantId);
+        List<AppointmentAttachment> stored = await verify.AppointmentAttachments
+            .AsNoTracking().Where(a => a.AppointmentId == result.Id).ToListAsync();
+        stored.Select(a => (a.ImageUrl, a.Category)).Should().BeEquivalentTo(new[]
+        {
+            ("https://r2.test/area.jpg", AppointmentAttachmentCategory.AreaPhoto),
+            ("https://r2.test/ref.jpg", AppointmentAttachmentCategory.Reference),
+        });
+    }
+
     [Fact]
     public async Task CreateAppointment_TimeOverlapWithRealSql_ThrowsSlotAlreadyBookedException()
     {
