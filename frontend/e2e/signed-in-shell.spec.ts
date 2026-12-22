@@ -100,15 +100,17 @@ async function signIn(page: Page, role: Role, { width = 1440, height = 1400, coo
   await loginAs(page, role.token, role.email, /^(?!.*\/login).+/);
 }
 
-/** Opens a page of the app without loading the document again. */
+/** Opens a page of the app without loading the document again. `header`: words of its header, or "" for one that has none. */
 async function open(page: Page, path: string, header: string) {
   await page.evaluate((to) => {
     history.pushState({}, "", to);
     dispatchEvent(new PopStateEvent("popstate", { state: {} }));
   }, path);
   const head = page.locator("#main-content header").first();
+  // The page before stays until this one's code has arrived, and the dev server compiles it on the first visit.
+  if (header) await expect(head, path).toContainText(header, { timeout: 20_000 });
+  else await expect(head, path).toHaveText("", { timeout: 20_000 });
   await expect(head, path).toBeVisible();
-  if (header) await expect(head, path).toContainText(header);
   await expect(page.locator("#main-content"), path).not.toContainText("Something went wrong");
 }
 
@@ -272,7 +274,7 @@ test.describe("text boxes on a touch screen", () => {
       await check("/clients/new");
       await open(page, "/notifications", "Notification Log");
       await check("/notifications");
-      await open(page, "/messages?conversation=conv-1", "");
+      await open(page, "/messages?conversation=conv-1", "Messages");
       await expect(page.getByRole("textbox", { name: /message to ana hoxha/i })).toBeVisible();
       await check("/messages");
       await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
