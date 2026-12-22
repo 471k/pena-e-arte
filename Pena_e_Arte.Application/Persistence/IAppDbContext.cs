@@ -44,6 +44,7 @@ public interface IAppDbContext
     DbSet<ManualReminder> ManualReminders { get; }
     DbSet<Conversation> Conversations { get; }
     DbSet<ChatMessage> ChatMessages { get; }
+    DbSet<ConversationState> ConversationStates { get; }
     DbSet<Waitlist> WaitlistEntries { get; }
     DbSet<BoothRentSchedule> BoothRentSchedules { get; }
     DbSet<BoothRentCharge> BoothRentCharges { get; }

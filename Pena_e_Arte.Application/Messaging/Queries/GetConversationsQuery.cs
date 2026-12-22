@@ -44,6 +44,9 @@ public class GetConversationsHandler(IAppDbContext db, ICurrentUser user, IIdent
         Dictionary<Guid, MessageAppointmentLabelResponse> labels = await MessageAppointmentLabels.ResolveAsync(
             db, conversations.Select(c => c.LastMessageAppointmentId), ct);
 
+        Dictionary<Guid, ConversationState> states =
+            await ConversationStates.ForAsync(db, user.UserId, conversationIds, ct);
+
         List<ConversationResponse> results = [];
         foreach (Conversation c in conversations)
         {
@@ -51,6 +54,7 @@ public class GetConversationsHandler(IAppDbContext db, ICurrentUser user, IIdent
             (string displayName, string? avatarUrl) = displayByUserId.TryGetValue(otherId, out var d)
                 ? d
                 : (CreateConversationHandler.DefaultDisplayName(otherRole), null);
+            ConversationState? state = states.GetValueOrDefault(c.Id);
 
             results.Add(new ConversationResponse(
                 c.Id, otherId, otherRole, displayName, avatarUrl,
@@ -58,7 +62,9 @@ public class GetConversationsHandler(IAppDbContext db, ICurrentUser user, IIdent
                 c.LastMessageSenderUserId == user.UserId,
                 unreadByConversation.GetValueOrDefault(c.Id, 0), c.CreatedAt,
                 c.LastMessageAppointmentId,
-                MessageAppointmentLabels.For(labels, c.LastMessageAppointmentId)));
+                MessageAppointmentLabels.For(labels, c.LastMessageAppointmentId),
+                IsMarkedUnread: state?.MarkedUnreadAt is not null,
+                IsClosed: state?.IsClosed(c.LastMessageAt) ?? false));
         }
         return results;
     }

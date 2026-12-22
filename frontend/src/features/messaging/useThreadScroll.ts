@@ -28,6 +28,7 @@ export function useThreadScroll({ ready, lastId, canLoadOlder, loadOlder }: {
   const firstSeen  = useRef<{ id: string; top: number } | null>(null);
   const newestId   = useRef<string | undefined>(undefined);
   const [atEnd, setAtEnd] = useState(false);
+  const [jumps, setJumps] = useState(0);
   /** The newest message when the reader left the end: later ones are the new ones. */
   const [leftAt, setLeftAt] = useState<string | undefined>(undefined);
 
@@ -73,7 +74,7 @@ export function useThreadScroll({ ready, lastId, canLoadOlder, loadOlder }: {
     });
     observer.observe(end);
     return () => observer.disconnect();
-  }, [ready]);
+  }, [ready, jumps]);
 
   useEffect(() => {
     const start = startRef.current;
@@ -92,5 +93,17 @@ export function useThreadScroll({ ready, lastId, canLoadOlder, loadOlder }: {
     settle();
   }, [settle]);
 
-  return { boxRef, contentRef, startRef, endRef, atEnd, leftAt, goToEnd };
+  /** To one message, in the middle, where the keyboard goes too. A new observer says whether the end can be seen from there. */
+  const goTo = useCallback((messageId: string) => {
+    const message = Array.from(boxRef.current?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [])
+      .find((el) => el.dataset.messageId === messageId);
+    if (!message) return;
+    following.current = false;
+    message.scrollIntoView({ block: "center" });
+    message.focus({ preventScroll: true });
+    setAtEnd(false);
+    setJumps((n) => n + 1);
+  }, []);
+
+  return { boxRef, contentRef, startRef, endRef, atEnd, following, leftAt, goToEnd, goTo };
 }

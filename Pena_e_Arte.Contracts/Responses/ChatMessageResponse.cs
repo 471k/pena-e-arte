@@ -11,4 +11,6 @@ public record ChatMessageResponse(
     Guid? AppointmentId = null,
     // Resolved on reads (GET messages). The send response and the realtime push carry the id
     // only; the client refetches the thread after either, so it never renders from them.
-    MessageAppointmentLabelResponse? Appointment = null);
+    MessageAppointmentLabelResponse? Appointment = null,
+    // The sender's own id for it, so their browser recognises a message whose answer got lost.
+    Guid? ClientMessageId = null);

@@ -13,6 +13,19 @@ export interface ConversationResponse {
    * from the appointment on every read, so a reschedule shows straight away). */
   lastMessageAppointmentId?: string | null;
   lastMessageAppointment?:   MessageAppointmentLabel | null;
+  /** This person's own marks: the other one never sees them. Closed ends with the next message from either side. */
+  isMarkedUnread?: boolean;
+  isClosed?:       boolean;
+}
+
+/** A message that a search found, newest first. */
+export interface MessageSearchResult {
+  conversationId: string;
+  messageId:      string;
+  createdAt:      string;
+  fromMe:         boolean;
+  /** Up to 160 characters around the match. */
+  snippet:        string;
 }
 
 /** "Which appointment is this message about" — resolved server-side on every read. `startsAt` is
@@ -35,6 +48,8 @@ export interface ChatMessageResponse {
   appointmentId?: string | null;
   /** Its label — present on GET messages; the send response and realtime push carry the id only. */
   appointment?:   MessageAppointmentLabel | null;
+  /** The sender's own id for it (outboxSlice). */
+  clientMessageId?: string | null;
 }
 
 export interface ConversationContactResponse {

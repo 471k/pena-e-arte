@@ -4,10 +4,14 @@ import type {
   ConversationResponse,
   ChatMessageResponse,
   ConversationContactResponse,
+  MessageSearchResult,
 } from "./messaging.types";
 
 /** How many messages one request brings: the newest first, then the ones before them as the reader scrolls up. */
 export const MESSAGE_PAGE_SIZE = 30;
+
+/** With an id of our own, sending twice is safe, so a request that hangs is given up and can be tried again. */
+const SEND_TIMEOUT_MS = 20_000;
 
 /**
  * The loaded pages as one conversation, oldest message first. Page 0 is the newest 30, page 1 the 30 before them, and
@@ -21,6 +25,13 @@ export function messagesInOrder(pages: ChatMessageResponse[][]): ChatMessageResp
     return true;
   });
 }
+
+/** The list shows a mark before the server has answered; the caller takes it back when the answer is no. */
+const withMarks = (id: string, marks: Pick<ConversationResponse, "isMarkedUnread" | "isClosed">) =>
+  (list: ConversationResponse[]): void => {
+    const conversation = list.find((c) => c.id === id);
+    if (conversation) Object.assign(conversation, marks);
+  };
 
 export const messagingApi = createApi({
   reducerPath: "messagingApi",
@@ -65,14 +76,20 @@ export const messagingApi = createApi({
         `conversations/${queryArg.conversationId}/messages?take=${MESSAGE_PAGE_SIZE}${pageParam ? `&before=${pageParam}` : ""}`,
       providesTags: (_result, _err, arg) => [{ type: "Messages", id: arg.conversationId }],
     }),
+    // A POST that changes nothing: a server's log keeps addresses, and what somebody looks for is theirs.
+    searchMessages: builder.query<MessageSearchResult[], { q: string }>({
+      query: (body) => ({ url: "conversations/search", method: "POST", body }),
+      providesTags: ["Conversation"],
+    }),
     sendMessage: builder.mutation<
       ChatMessageResponse,
-      { conversationId: string; body: string; appointmentId?: string }
+      { conversationId: string; body: string; appointmentId?: string; clientMessageId?: string }
     >({
-      query: ({ conversationId, body, appointmentId }) => ({
+      query: ({ conversationId, body, appointmentId, clientMessageId }) => ({
         url: `conversations/${conversationId}/messages`,
         method: "POST",
-        body: appointmentId ? { body, appointmentId } : { body },
+        body: { body, ...(appointmentId && { appointmentId }), ...(clientMessageId && { clientMessageId }) },
+        ...(clientMessageId && { timeout: SEND_TIMEOUT_MS }),
       }),
       invalidatesTags: (_result, _err, arg) => [
         { type: "Messages", id: arg.conversationId }, "Conversation", "UnreadCount",
@@ -94,6 +111,30 @@ export const messagingApi = createApi({
       query: (conversationId) => ({ url: `conversations/${conversationId}/read`, method: "POST" }),
       invalidatesTags: ["Conversation", "UnreadCount"],
     }),
+    markConversationUnread: builder.mutation<void, string>({
+      query: (conversationId) => ({ url: `conversations/${conversationId}/unread`, method: "POST" }),
+      invalidatesTags: ["Conversation", "UnreadCount"],
+      async onQueryStarted(id, { dispatch, queryFulfilled }): Promise<void> {
+        const patch = dispatch(messagingApi.util.updateQueryData("getConversations", undefined, withMarks(id, { isMarkedUnread: true })));
+        await queryFulfilled.catch(() => { patch.undo(); });
+      },
+    }),
+    closeConversation: builder.mutation<void, string>({
+      query: (conversationId) => ({ url: `conversations/${conversationId}/close`, method: "POST" }),
+      invalidatesTags: ["Conversation"],
+      async onQueryStarted(id, { dispatch, queryFulfilled }): Promise<void> {
+        const patch = dispatch(messagingApi.util.updateQueryData("getConversations", undefined, withMarks(id, { isClosed: true })));
+        await queryFulfilled.catch(() => { patch.undo(); });
+      },
+    }),
+    reopenConversation: builder.mutation<void, string>({
+      query: (conversationId) => ({ url: `conversations/${conversationId}/reopen`, method: "POST" }),
+      invalidatesTags: ["Conversation"],
+      async onQueryStarted(id, { dispatch, queryFulfilled }): Promise<void> {
+        const patch = dispatch(messagingApi.util.updateQueryData("getConversations", undefined, withMarks(id, { isClosed: false })));
+        await queryFulfilled.catch(() => { patch.undo(); });
+      },
+    }),
   }),
 });
 
@@ -105,4 +146,8 @@ export const {
   useGetMessagesInfiniteQuery,
   useSendMessageMutation,
   useMarkConversationReadMutation,
+  useMarkConversationUnreadMutation,
+  useCloseConversationMutation,
+  useReopenConversationMutation,
+  useSearchMessagesQuery,
 } = messagingApi;

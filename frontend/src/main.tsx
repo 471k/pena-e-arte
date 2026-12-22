@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { createPath, RouterProvider } from "react-router-dom";
 import { Toaster } from "./shared/components/ui/sonner";
+import { UnsentMessagesGuard } from "./features/messaging/components/UnsentMessagesGuard";
 import { ErrorBoundary } from "./shared/components/ErrorBoundary";
 import { CookieConsentBanner } from "./shared/components/CookieConsentBanner";
 import { StagingBanner } from "./shared/components/StagingBanner";
@@ -42,6 +43,7 @@ createRoot(document.getElementById("root")!).render(
         <CookieConsentBanner />
         <TrafficBeacon />
         <PinnedChromeScrollPadding />
+        <UnsentMessagesGuard />
       </Provider>
     </ErrorBoundary>
   </StrictMode>

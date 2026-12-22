@@ -1020,6 +1020,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
 
+                    b.Property<Guid?>("ClientMessageId")
+                        .HasColumnType("char(36)");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("char(36)");
 
@@ -1054,6 +1057,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
                     b.HasIndex("ConversationId", "CreatedAt")
                         .HasDatabaseName("ix_chat_messages_conversation_created");
+
+                    b.HasIndex("ConversationId", "SenderUserId", "ClientMessageId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_chat_messages_conversation_sender_client_message");
 
                     b.HasIndex("ConversationId", "SenderUserId", "ReadAt")
                         .HasDatabaseName("ix_chat_messages_conversation_sender_read");
@@ -1601,6 +1608,49 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasDatabaseName("ix_conversations_studio_participant_b_last_message");
 
                     b.ToTable("conversations", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ConversationState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("MarkedUnreadAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conversation_states");
+
+                    b.HasIndex("StudioId")
+                        .HasDatabaseName("ix_conversation_states_studio_id");
+
+                    b.HasIndex("ConversationId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_conversation_states_conversation_user");
+
+                    b.ToTable("conversation_states", (string)null);
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.DepositRule", b =>
@@ -5503,6 +5553,15 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Navigation("Appointment");
 
                     b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ConversationState", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.Design", b =>

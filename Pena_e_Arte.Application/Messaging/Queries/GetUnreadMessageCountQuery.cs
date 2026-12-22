@@ -16,7 +16,16 @@ public class GetUnreadMessageCountHandler(IAppDbContext db, ICurrentUser user)
             .Where(c => c.ParticipantAUserId == user.UserId || c.ParticipantBUserId == user.UserId)
             .Select(c => c.Id).ToListAsync(ct);
 
-        return await db.ChatMessages.CountAsync(m =>
-            myConversationIds.Contains(m.ConversationId) && m.SenderUserId != user.UserId && m.ReadAt == null, ct);
+        // Unread messages, plus one for each conversation the caller marked unread themselves and that has none.
+        Dictionary<Guid, int> unreadByConversation = await db.ChatMessages
+            .Where(m => myConversationIds.Contains(m.ConversationId) && m.SenderUserId != user.UserId && m.ReadAt == null)
+            .GroupBy(m => m.ConversationId)
+            .Select(g => new { ConversationId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ConversationId, x => x.Count, ct);
+        List<Guid> marked = await db.ConversationStates
+            .Where(s => s.UserId == user.UserId && s.MarkedUnreadAt != null && myConversationIds.Contains(s.ConversationId))
+            .Select(s => s.ConversationId).ToListAsync(ct);
+
+        return unreadByConversation.Values.Sum() + marked.Count(id => !unreadByConversation.ContainsKey(id));
     }
 }

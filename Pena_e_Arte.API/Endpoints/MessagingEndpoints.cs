@@ -16,9 +16,13 @@ public static class MessagingEndpoints
         group.MapGet("contacts", GetContacts);
         group.MapGet("unread-count", GetUnreadCount);
         group.MapPost("", CreateConversation);
+        group.MapPost("search", SearchMessages);
         group.MapGet("{id:guid}/messages", GetMessages);
         group.MapPost("{id:guid}/messages", SendMessage);
         group.MapPost("{id:guid}/read", MarkRead);
+        group.MapPost("{id:guid}/unread", MarkUnread);
+        group.MapPost("{id:guid}/close", Close).RequireAuthorization("ArtistAndAbove");
+        group.MapPost("{id:guid}/reopen", Reopen).RequireAuthorization("ArtistAndAbove");
     }
 
     private static async Task<IResult> GetConversations(ISender mediator, CancellationToken ct) =>
@@ -47,9 +51,33 @@ public static class MessagingEndpoints
         Results.Created($"/api/v1/conversations/{id}/messages",
             await mediator.Send(new SendChatMessageCommand(id, request), ct));
 
+    // A POST that changes nothing: web servers write addresses to their logs, and what someone looks for in their
+    // messages must not end up there.
+    private static async Task<IResult> SearchMessages(
+        SearchMessagesRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new SearchMessagesQuery(request), ct));
+
     private static async Task<IResult> MarkRead(Guid id, ISender mediator, CancellationToken ct)
     {
         await mediator.Send(new MarkConversationReadCommand(id), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> MarkUnread(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new MarkConversationUnreadCommand(id), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> Close(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new CloseConversationCommand(id), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> Reopen(Guid id, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new ReopenConversationCommand(id), ct);
         return Results.NoContent();
     }
 }

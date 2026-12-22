@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import authReducer from "@/features/auth/authSlice";
 import { messagingApi } from "../../messagingApi";
+import outboxReducer from "../../outboxSlice";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { ConversationThread } from "../ConversationThread";
 import type { ConversationResponse, ChatMessageResponse } from "../../messaging.types";
@@ -68,7 +69,7 @@ function makeStore(role: Role = Role.Client) {
   return configureStore({
     reducer: {
       auth: authReducer,
-      [messagingApi.reducerPath]: messagingApi.reducer,
+      outbox: outboxReducer, [messagingApi.reducerPath]: messagingApi.reducer,
       [studiosApi.reducerPath]: studiosApi.reducer,
     },
     middleware: (gd) => gd().concat(messagingApi.middleware, studiosApi.middleware),
@@ -83,7 +84,7 @@ function renderThread(role: Role = Role.Client) {
   return render(
     <Provider store={makeStore(role)}>
       <MemoryRouter>
-        <ConversationThread conversation={CONVERSATION} onBack={() => {}} />
+        <ConversationThread conversation={CONVERSATION} onBack={() => {}} onMarkUnread={() => {}} />
       </MemoryRouter>
     </Provider>,
   );
@@ -249,7 +250,7 @@ describe("ConversationThread — load failures and the composer (S07)", () => {
     expect(composer).toHaveAccessibleDescription("Enter sends · Shift+Enter adds a new line");
   });
 
-  it("keeps the typed text when sending fails", async () => {
+  it("keeps a message that wasn't sent on the page", async () => {
     const user = userEvent.setup();
     server.use(http.post("http://localhost/api/v1/conversations/:id/messages", () => new HttpResponse(null, { status: 500 })));
     renderThread();
@@ -260,6 +261,7 @@ describe("ConversationThread — load failures and the composer (S07)", () => {
     await user.click(screen.getByRole("button", { name: /send message/i }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(composer).toHaveValue("Please keep me");
+    expect(screen.getByText("Please keep me")).toBeInTheDocument();
+    expect(screen.getByText("Not sent")).toBeInTheDocument();
   });
 });

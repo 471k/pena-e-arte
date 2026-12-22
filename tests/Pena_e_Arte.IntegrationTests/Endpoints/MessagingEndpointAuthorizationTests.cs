@@ -66,6 +66,56 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    // MESSAGES-REST step 2. A random id: 404 means that the request passed the policy and found no such conversation.
+    [Theory]
+    [InlineData("search", null, HttpStatusCode.Unauthorized)]
+    [InlineData("search", "client", HttpStatusCode.OK)]
+    [InlineData("search", "artist", HttpStatusCode.OK)]
+    [InlineData("search", "owner", HttpStatusCode.OK)]
+    [InlineData("{id}/unread", null, HttpStatusCode.Unauthorized)]
+    [InlineData("{id}/unread", "client", HttpStatusCode.NotFound)]
+    [InlineData("{id}/unread", "artist", HttpStatusCode.NotFound)]
+    [InlineData("{id}/close", null, HttpStatusCode.Unauthorized)]
+    [InlineData("{id}/close", "client", HttpStatusCode.Forbidden)]
+    [InlineData("{id}/close", "artist", HttpStatusCode.NotFound)]
+    [InlineData("{id}/close", "owner", HttpStatusCode.NotFound)]
+    [InlineData("{id}/reopen", null, HttpStatusCode.Unauthorized)]
+    [InlineData("{id}/reopen", "client", HttpStatusCode.Forbidden)]
+    [InlineData("{id}/reopen", "artist", HttpStatusCode.NotFound)]
+    public async Task FindingAndSorting_IsForTheRolesItIsMeantFor(string path, string? role, HttpStatusCode expected)
+    {
+        using IHost host = await BuildHost();
+        using TestServer server = host.GetTestServer();
+        using HttpClient client = server.CreateClient();
+        HttpRequestMessage request = new(HttpMethod.Post, $"/api/v1/conversations/{path.Replace("{id}", Guid.NewGuid().ToString())}")
+        {
+            Content = new StringContent("""{ "q": "rose" }""", Encoding.UTF8, "application/json"),
+        };
+        if (role is not null) request.Headers.Add("Authorization", $"Bearer {BuildToken(Guid.NewGuid(), role)}");
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task ATooShortSearch_Answers422_AndNothingElse()
+    {
+        using IHost host = await BuildHost();
+        using TestServer server = host.GetTestServer();
+        using HttpClient client = server.CreateClient();
+        HttpRequestMessage request = new(HttpMethod.Post, "/api/v1/conversations/search")
+        {
+            Content = new StringContent("""{ "q": "a" }""", Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("Authorization", $"Bearer {BuildToken(Guid.NewGuid(), "client")}");
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("2 to 100 characters");
+    }
+
     private async Task<IHost> BuildHost()
     {
         IIdentityService identity = Substitute.For<IIdentityService>();
@@ -98,6 +148,7 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
                     services.AddSingleton(realtime);
                     services.AddSingleton(jobs);
                     services.AddSingleton(subscriptions);
+                    services.AddSingleton(TimeProvider.System);
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseTestMySql(fixture.ConnectionString));

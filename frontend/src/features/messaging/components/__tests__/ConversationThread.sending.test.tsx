@@ -12,6 +12,7 @@ import authReducer from "@/features/auth/authSlice";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { Role } from "@/shared/types/roles";
 import { messagingApi } from "../../messagingApi";
+import outboxReducer from "../../outboxSlice";
 import type { ChatMessageResponse, ConversationResponse } from "../../messaging.types";
 import { ConversationThread } from "../ConversationThread";
 
@@ -23,46 +24,58 @@ const CONVERSATION: ConversationResponse = {
 };
 
 let stored: ChatMessageResponse[] = [];
-/** Requests to send, held until the test answers them: "sent" or "failed". */
-let held: { body: string; answer: (how: "sent" | "failed") => void }[] = [];
+/** How the server answers a request to send. "lost": the message is stored, but its answer never arrives. */
+type Answer = "sent" | "failed" | "no connection" | "lost" | "refused" | "gone";
+/** Requests to send, held until the test answers them. */
+let held: { body: string; clientMessageId: string; answer: (how: Answer) => void }[] = [];
+let gone = false;
 const server = setupServer(
-  http.get("http://localhost/api/v1/conversations/conv-1/messages", () => HttpResponse.json(stored)),
+  http.get("http://localhost/api/v1/conversations/conv-1/messages", () =>
+    (gone ? new HttpResponse(null, { status: 404 }) : HttpResponse.json(stored))),
   http.post("http://localhost/api/v1/conversations/conv-1/messages", async ({ request }) => {
-    const { body } = (await request.json()) as { body: string };
-    const how = await new Promise<"sent" | "failed">((answer) => { held.push({ body, answer }); });
+    const { body, clientMessageId } = (await request.json()) as { body: string; clientMessageId: string };
+    const how = await new Promise<Answer>((answer) => { held.push({ body, clientMessageId, answer }); });
     if (how === "failed") return new HttpResponse(null, { status: 500 });
-    const message: ChatMessageResponse = {
-      id: `s${stored.length + 1}`, conversationId: "conv-1", senderUserId: "me", senderRole: "artist", body,
-      createdAt: new Date().toISOString(), readAt: null,
-    };
-    stored = [...stored, message];
-    return HttpResponse.json(message, { status: 201 });
+    if (how === "no connection") return HttpResponse.error();
+    if (how === "refused") return HttpResponse.json({ message: "The studio is suspended." }, { status: 403 });
+    if (how === "gone") { gone = true; return new HttpResponse(null, { status: 404 }); }
+    // The server keeps one message for an id, however often it is sent.
+    let message = stored.find((m) => m.clientMessageId === clientMessageId);
+    if (!message) {
+      message = {
+        id: `s${stored.length + 1}`, conversationId: "conv-1", senderUserId: "me", senderRole: "artist", body,
+        createdAt: new Date().toISOString(), readAt: null, clientMessageId,
+      };
+      stored = [...stored, message];
+    }
+    return how === "lost" ? HttpResponse.error() : HttpResponse.json(message, { status: 201 });
   }),
 );
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-beforeEach(() => { stored = []; held = []; });
+beforeEach(() => { stored = []; held = []; gone = false; });
 afterEach(() => { server.resetHandlers(); cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 afterAll(() => server.close());
 
-async function renderThread() {
-  const store = configureStore({
-    reducer: { auth: authReducer, [messagingApi.reducerPath]: messagingApi.reducer, [studiosApi.reducerPath]: studiosApi.reducer },
-    middleware: (gd) => gd().concat(messagingApi.middleware, studiosApi.middleware),
-    preloadedState: {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "me", email: "a@test.com" }, token: "fake", tenantId: "t1", role: Role.Artist } as any,
-    },
-  });
+const makeStore = () => configureStore({
+  reducer: { auth: authReducer, outbox: outboxReducer, [messagingApi.reducerPath]: messagingApi.reducer, [studiosApi.reducerPath]: studiosApi.reducer },
+  middleware: (gd) => gd().concat(messagingApi.middleware, studiosApi.middleware),
+  preloadedState: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    auth: { user: { id: "me", email: "a@test.com" }, token: "fake", tenantId: "t1", role: Role.Artist } as any,
+  },
+});
+
+async function renderThread(store = makeStore()) {
   const view = render(
     <Provider store={store}>
-      <MemoryRouter><ConversationThread conversation={CONVERSATION} onBack={() => {}} /></MemoryRouter>
+      <MemoryRouter><ConversationThread conversation={CONVERSATION} onBack={() => {}} onMarkUnread={() => {}} /></MemoryRouter>
     </Provider>,
   );
-  await screen.findByText(/no messages yet/i);
-  return view;
+  await waitFor(() => expect(screen.getByRole("region").textContent).toMatch(/no messages yet|start of your conversation|Not sent/i));
+  return { ...view, store };
 }
 const composer = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message to Ana Hoxha" });
-const answer = async (n: number, how: "sent" | "failed") => {
+const answer = async (n: number, how: Answer) => {
   await waitFor(() => expect(held.length).toBeGreaterThanOrEqual(n));
   held[n - 1].answer(how);
 };
@@ -118,38 +131,90 @@ describe("ConversationThread: sending", () => {
     expect(bubbles()).toHaveLength(2);
   });
 
-  it("gives a failed message back in front of what was typed since", async () => {
+  it("sends its own id along, a new one for each message", async () => {
     const user = userEvent.setup();
     await renderThread();
-    await user.type(composer(), "Are you free on Friday?{Enter}");
-    await user.type(composer(), "Or Saturday");
-    await answer(1, "failed");
-
-    await waitFor(() => expect(composer()).toHaveValue("Are you free on Friday?\nOr Saturday"));
-    expect(bubbles()).toEqual([]);
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Your message to Ana Hoxha wasn't sent. It's back in the box.");
+    await user.type(composer(), "Same{Enter}Same{Enter}");
+    await answer(1, "sent");
+    await answer(2, "sent");
+    await waitFor(() => expect(stored).toHaveLength(2));
+    expect(held[0].clientMessageId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(held[1].clientMessageId).not.toBe(held[0].clientMessageId);
   });
+});
 
-  it("never sends the second of two when the first one failed: both come back, in order", async () => {
+describe("ConversationThread: a message that wasn't sent", () => {
+  it.each(["failed", "no connection"] as const)("stays in place (%s), can be tried again with the same id, and is stored once", async (how) => {
     const user = userEvent.setup();
     await renderThread();
     await user.type(composer(), "First{Enter}Second{Enter}");
-    await answer(1, "failed");
+    await answer(1, how);
+    await answer(2, "sent");
 
-    await waitFor(() => expect(composer()).toHaveValue("First\nSecond"));
-    expect(held).toHaveLength(1);
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Your last 2 messages to Ana Hoxha weren't sent. They're back in the box.");
+    // The later one still goes; the failed one stays where it was written, and the box is left alone.
+    await waitFor(() => expect(bubbles()).toEqual([expect.stringMatching(/^First \d\d:\d\d$/), expect.stringMatching(/^Second \d\d:\d\d$/)]));
+    expect(screen.getByText("Not sent")).toBeInTheDocument();
+    expect(composer()).toHaveValue("");
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Message to Ana Hoxha not sent.", { id: "not-sent-conv-1", position: "top-center" });
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("region")).toHaveFocus();
+    expect(bubbles().at(-1)).toBe("First Sending…");
+    await answer(3, "sent");
+    await waitFor(() => expect(bubbles().join("|")).toMatch(/^Second [\d:]+\|First [\d:]+$/));
+    expect(held[2].clientMessageId).toBe(held[0].clientMessageId);
+    expect(stored.map((m) => m.body)).toEqual(["Second", "First"]);
+    expect(screen.queryByText("Not sent")).not.toBeInTheDocument();
   });
 
-  it("doesn't speak of the box when the conversation was closed meanwhile", async () => {
+  it("is not shown as unsent when it had arrived and only the answer was lost", async () => {
     const user = userEvent.setup();
-    const { unmount } = await renderThread();
+    const { store } = await renderThread();
+    await user.type(composer(), "Did you get this?{Enter}");
+    await answer(1, "lost");
+
+    await waitFor(() => expect(store.getState().outbox).toEqual([]));
+    expect(bubbles()).toEqual([expect.stringMatching(/^Did you get this\? [\d:]+$/)]);
+    expect(screen.queryByText("Not sent")).not.toBeInTheDocument();
+  });
+
+  it("with a reason from the server can only be deleted", async () => {
+    const user = userEvent.setup();
+    const { store } = await renderThread();
     await user.type(composer(), "Hello{Enter}");
-    await waitFor(() => expect(held).toHaveLength(1));
+    await answer(1, "refused");
+
+    expect(await screen.findByText("Not sent: The studio is suspended.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(bubbles()).toEqual([]);
+    expect(store.getState().outbox).toEqual([]);
+    expect(screen.getByRole("region")).toHaveFocus();
+  });
+
+  it("goes with the conversation when that no longer exists", async () => {
+    const user = userEvent.setup();
+    const { store } = await renderThread();
+    await user.type(composer(), "Hello{Enter}");
+    await answer(1, "gone");
+
+    expect(await screen.findByText("This conversation is no longer available.")).toBeInTheDocument();
+    expect(store.getState().outbox).toEqual([]);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Message to Ana Hoxha not sent. This conversation is no longer available.");
+  });
+
+  it("goes on being sent, and is still there, after the conversation was left", async () => {
+    const user = userEvent.setup();
+    const { store, unmount } = await renderThread();
+    await user.type(composer(), "First{Enter}Second{Enter}");
     unmount();
     await answer(1, "failed");
+    await answer(2, "sent");
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith("Your message to Ana Hoxha wasn't sent."));
+    await waitFor(() => expect(store.getState().outbox).toEqual([expect.objectContaining({ body: "First", status: "unanswered" })]));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Message to Ana Hoxha not sent.", { id: "not-sent-conv-1", position: "top-center" });
+    await renderThread(store);
+    expect(screen.getByText("Not sent")).toBeInTheDocument();
   });
 });
 

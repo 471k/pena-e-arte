@@ -15,9 +15,13 @@ public class ChatMessage : TenantEntity
     /// existed and for any message not about one appointment.</summary>
     public Guid? AppointmentId { get; private set; }
 
+    /// <summary>The sender's own id for this message, made before it was sent. Sending the same id again answers with
+    /// this message instead of writing a second one. Null for messages from before this existed.</summary>
+    public Guid? ClientMessageId { get; private set; }
+
     public static ChatMessage Create(
         Guid studioId, Guid conversationId, Guid senderUserId, string senderRole, string body,
-        Guid? appointmentId = null) =>
+        Guid? appointmentId = null, Guid? clientMessageId = null) =>
         new()
         {
             StudioId = studioId,
@@ -26,6 +30,7 @@ public class ChatMessage : TenantEntity
             SenderRole = senderRole,
             Body = body.Trim(),
             AppointmentId = appointmentId,
+            ClientMessageId = clientMessageId,
         };
 
     /// <summary>Idempotent — calling this on an already-read message is a no-op.</summary>
