@@ -11,6 +11,10 @@ public static class AuditActions
     public const string StudioTrialExtended = "Studio.TrialExtended";
     public const string StudioCurrencyChanged = "Studio.CurrencyChanged";
     public const string StudioDiscoverListingChanged = "Studio.DiscoverListingChanged";
+
+    /// <summary>STUDIO-PAGE: the owner changed the public page's logo, cover photo or description. No metadata: neither the
+    /// text nor a file's address belongs in the audit log.</summary>
+    public const string StudioPublicPageChanged = "Studio.PublicPageChanged";
     public const string SubscriptionCancelledByAdmin = "Subscription.CancelledByAdmin";
     public const string SubscriptionCancelledByOwner = "Subscription.CancelledByOwner";
     public const string SubscriptionActivatedManually = "Subscription.ActivatedManually";

@@ -2,6 +2,9 @@ namespace Pena_e_Arte.Contracts.Responses.Public;
 
 public record PublicStudioHoursResponse(DayOfWeek DayOfWeek, TimeSpan StartTime, TimeSpan EndTime, bool IsOpen);
 
+/// <summary>Days the whole studio is closed, first and last included, as dates on the studio's own calendar.</summary>
+public record PublicStudioClosureResponse(DateOnly StartDate, DateOnly EndDate);
+
 /// <param name="ShowPlatformBranding">Whether the website embed (/embed/:slug) shows "Powered by TattooOS":
 /// the studio's own <c>Studio.ShowPlatformBranding</c>, the same value its emails, consent forms and receipts
 /// follow. This endpoint is anonymous, so it carries only this resolved yes/no, which the rendered widget shows
@@ -34,4 +37,7 @@ public record PublicStudioResponse(
     string CountryCode = "",
     // False when the owner took the studio off Discover: the page then asks search engines not to index it.
     // It says nothing about the plan; the page itself carries the same "noindex" for anyone to read.
-    bool ListedOnDiscover = true);
+    bool ListedOnDiscover = true,
+    string? LogoUrl = null,
+    // Dates only. StudioClosure.Reason is the owner's free text and never goes on a public endpoint.
+    IReadOnlyList<PublicStudioClosureResponse>? UpcomingClosures = null);

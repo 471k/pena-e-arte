@@ -201,6 +201,7 @@ public sealed class StripeColumnsOutOfModelMigrationTests : IAsyncLifetime
         ("subscription_invoice_payments", "BillingInterval", "varchar(32) CHARACTER SET utf8mb4 NULL"), // 20261217150026_AddFiscalInvoiceRecords
         ("subscription_invoice_payments", "PlanId", "char(36) COLLATE ascii_general_ci NULL"),           // 20261217150026_AddFiscalInvoiceRecords
         ("studios", "BookingPageSharedAt", "datetime(6) NULL"), // 20261221085904_AddStudioBookingPageSharedAt
+        ("studios", "LogoUrl", "varchar(500) CHARACTER SET utf8mb4 NULL"), // 20261222041749_AddStudioLogoUrl
     ];
 
     private async Task AddColumnsAddedLaterAsync()

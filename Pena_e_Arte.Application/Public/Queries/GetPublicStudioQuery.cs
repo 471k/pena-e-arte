@@ -11,11 +11,11 @@ using Pena_e_Arte.Domain.Enums;
 
 namespace Pena_e_Arte.Application.Public.Queries;
 
-// IHoldsOneConnection: six read-only queries, no external call (no payment, email, SMS, storage or HTTP call), so
+// IHoldsOneConnection: seven read-only queries, no external call (no payment, email, SMS, storage or HTTP call), so
 // they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
 public record GetPublicStudioQuery(string Slug) : IRequest<PublicStudioResponse?>, IHoldsOneConnection;
 
-public class GetPublicStudioHandler(IAppDbContext db)
+public class GetPublicStudioHandler(IAppDbContext db, TimeProvider time)
     : IRequestHandler<GetPublicStudioQuery, PublicStudioResponse?>
 {
     public async Task<PublicStudioResponse?> Handle(
@@ -55,28 +55,19 @@ public class GetPublicStudioHandler(IAppDbContext db)
             .Select(g => new { Sum = g.Sum(r => r.Rating), Count = g.Count() })
             .FirstOrDefaultAsync(ct);
 
-        // Gallery: up to 3 images per artist, max 9 total, round-robin so no single artist dominates.
-        // Prefer Fresh/Healed tattoo photos over Design images — a design/flash sketch only fills a
-        // slot when an artist has fewer than 3 non-Design images. Newest first within each group.
-        List<List<string>> imagesByArtist = artists
-            .Select(a =>
-            {
-                List<PortfolioImage> ordered = a.Portfolio.OrderByDescending(p => p.CreatedAt).ToList();
-                List<PortfolioImage> nonDesign = ordered.Where(p => p.Category != PortfolioImageCategory.Design).ToList();
-                List<PortfolioImage> designs = ordered.Where(p => p.Category == PortfolioImageCategory.Design).ToList();
-                return nonDesign.Concat(designs).Take(3).Select(p => p.ImageUrl).ToList();
-            })
-            .Where(imgs => imgs.Count > 0)
-            .ToList();
+        // Each artist's photos for this page, newest first. Fresh/Healed tattoo photos before Design images: a
+        // design/flash sketch only fills up to 3 when an artist has fewer than 3 photos.
+        Dictionary<Guid, List<string>> imagesByArtist = artists.ToDictionary(a => a.Id, a => PageImages(a.Portfolio));
 
+        // Gallery: max 9 total, round-robin so no single artist dominates; one artist alone can fill all 9.
         List<string> galleryImages = [];
-        int maxSlots = 9;
-        for (int i = 0; i < 3 && galleryImages.Count < maxSlots; i++)
+        for (int i = 0; i < MaxGalleryImages && galleryImages.Count < MaxGalleryImages; i++)
         {
-            foreach (List<string> imgs in imagesByArtist)
+            foreach (Artist artist in artists)
             {
-                if (i < imgs.Count && galleryImages.Count < maxSlots)
-                    galleryImages.Add(imgs[i]);
+                List<string> images = imagesByArtist[artist.Id];
+                if (i < images.Count && galleryImages.Count < MaxGalleryImages)
+                    galleryImages.Add(images[i]);
             }
         }
 
@@ -99,6 +90,21 @@ public class GetPublicStudioHandler(IAppDbContext db)
             .Select(h => new PublicStudioHoursResponse(h.DayOfWeek, h.StartTime, h.EndTime, h.IsOpen))
             .ToListAsync(ct);
 
+        // Approved: public portfolio query — same class as the other reads in this handler. Dates are whole days on the
+        // studio's own calendar, both ends included; from yesterday, because "today" there can still be yesterday in
+        // UTC. The page decides what "today" is. The reason never leaves the server: it isn't even read.
+        DateTime todayUtc = time.GetUtcNow().UtcDateTime.Date;
+        DateTime closuresFrom = todayUtc.AddDays(-1);
+        DateTime closuresUntil = todayUtc.AddDays(60);
+        var closures = await db.StudioClosures
+            .IgnoreQueryFilters()
+            .Where(c => c.StudioId == studio.Id && c.DeletedAt == null
+                && c.EndDate >= closuresFrom && c.StartDate <= closuresUntil)
+            .OrderBy(c => c.StartDate)
+            .Take(5)
+            .Select(c => new { c.StartDate, c.EndDate })
+            .ToListAsync(ct);
+
         IReadOnlyList<PublicArtistSummary> artistSummaries = artists
             .Select(a =>
             {
@@ -111,7 +117,8 @@ public class GetPublicStudioHandler(IAppDbContext db)
                     a.ProfileImageUrl,
                     a.Specializations,
                     RatingDisplay.Average(sum, count),
-                    count);
+                    count,
+                    imagesByArtist[a.Id].Take(MaxPreviewImages).ToList());
             })
             .ToList();
 
@@ -137,6 +144,27 @@ public class GetPublicStudioHandler(IAppDbContext db)
             AddressLine1: studio.AddressLine1, AddressLine2: studio.AddressLine2, PostalCode: studio.PostalCode,
             Currency: studio.Currency,
             CountryCode: studio.CountryCode,
-            ListedOnDiscover: studio.ListedOnDiscover);
+            ListedOnDiscover: studio.ListedOnDiscover,
+            LogoUrl: studio.LogoUrl,
+            UpcomingClosures: closures
+                .Select(c => new PublicStudioClosureResponse(DateOnly.FromDateTime(c.StartDate), DateOnly.FromDateTime(c.EndDate)))
+                .ToList());
+    }
+
+    private const int MaxGalleryImages = 9;
+    private const int MaxPreviewImages = 4;
+    private const int FillWithDesignsUpTo = 3;
+
+    private static List<string> PageImages(IEnumerable<PortfolioImage> portfolio)
+    {
+        List<PortfolioImage> newestFirst = portfolio.OrderByDescending(p => p.CreatedAt).ToList();
+        List<string> images = newestFirst.Where(p => p.Category != PortfolioImageCategory.Design)
+            .Take(MaxGalleryImages).Select(p => p.ImageUrl).ToList();
+        if (images.Count < FillWithDesignsUpTo)
+        {
+            images.AddRange(newestFirst.Where(p => p.Category == PortfolioImageCategory.Design)
+                .Take(FillWithDesignsUpTo - images.Count).Select(p => p.ImageUrl));
+        }
+        return images;
     }
 }

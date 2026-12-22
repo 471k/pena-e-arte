@@ -72,6 +72,7 @@ internal sealed class StoredFileRows(IAppDbContext db)
         values.AddRange((await db.Artists.IgnoreQueryFilters().Where(a => a.AvatarUrl != null)
             .Select(a => a.AvatarUrl).ToListAsync(ct))!);
         values.AddRange((await db.Studios.Where(s => s.CoverImageUrl != null).Select(s => s.CoverImageUrl).ToListAsync(ct))!);
+        values.AddRange((await db.Studios.Where(s => s.LogoUrl != null).Select(s => s.LogoUrl).ToListAsync(ct))!);
         return values;
     }
 

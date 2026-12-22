@@ -104,7 +104,7 @@ public class StudioDiscoverListingEndpointTests(DatabaseFixture fixture)
         // The pages themselves still answer by direct link, and say they are not listed.
         await using (AppDbContext ctx = fixture.CreateDbContext(Guid.Empty))
         {
-            PublicStudioResponse? studioPage = await new GetPublicStudioHandler(ctx).Handle(new GetPublicStudioQuery(s.StudioSlug), default);
+            PublicStudioResponse? studioPage = await new GetPublicStudioHandler(ctx, TimeProvider.System).Handle(new GetPublicStudioQuery(s.StudioSlug), default);
             PublicArtistResponse? artistPage = await new GetPublicArtistHandler(ctx).Handle(new GetPublicArtistQuery(s.ArtistSlug, null), default);
             studioPage.Should().NotBeNull();
             studioPage!.ListedOnDiscover.Should().BeFalse();

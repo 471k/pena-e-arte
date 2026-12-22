@@ -11,7 +11,7 @@ using Pena_e_Arte.UnitTests.Helpers;
 namespace Pena_e_Arte.UnitTests.Services;
 
 /// <summary>
-/// One test per reference source of the Phase 0 table (11 columns). If a source is dropped from
+/// One test per reference source (the Phase 0 table's 11 columns, and every column added since). If a source is dropped from
 /// StoredObjectReferenceReader, its test fails: the sweep would otherwise treat that column's objects as
 /// orphans and delete live files. FakeDbContext applies no query filters, so the tenant and soft-delete
 /// behaviour under the real filters is proved in StoredObjectReferenceReaderIntegrationTests instead.
@@ -158,6 +158,17 @@ public class StoredObjectReferenceReaderTests
     {
         string key = Key("cover");
         _db.Studios.Add(new Studio { Id = _studioId, Name = "S", Slug = $"s-{Guid.NewGuid():N}", OwnerEmail = "o@s.test", CoverImageUrl = Url(key) });
+        await _db.SaveChangesAsync();
+
+        (await Read()).IsReferenced(key).Should().BeTrue();
+    }
+
+    // STUDIO-PAGE (22 Dec 2026). Without this source a logo would be moved away as an orphan after 7 days.
+    [Fact]
+    public async Task Source13_StudioLogo()
+    {
+        string key = Key("portfolio");
+        _db.Studios.Add(new Studio { Id = _studioId, Name = "S", Slug = $"s-{Guid.NewGuid():N}", OwnerEmail = "o@s.test", LogoUrl = Url(key) });
         await _db.SaveChangesAsync();
 
         (await Read()).IsReferenced(key).Should().BeTrue();

@@ -29,6 +29,9 @@ public static class StudioEndpoints
         group.MapPut("/me/currency", UpdateMyStudioCurrency).RequireAuthorization("OwnerOnly").RequireRateLimiting("billing");
         // Owner: listed on Discover, the Studio Map and the sitemap, or reachable by direct link only
         group.MapPut("/me/discover-listing", UpdateMyStudioDiscoverListing).RequireAuthorization("OwnerOnly");
+        // Owner: the public page's logo, cover photo and description
+        group.MapGet("/me/public-page", GetMyStudioPublicPage).RequireAuthorization("OwnerOnly");
+        group.MapPut("/me/public-page", UpdateMyStudioPublicPage).RequireAuthorization("OwnerOnly");
         group.MapGet("/me/audit-log", GetMyStudioAuditLog).RequireAuthorization("OwnerOnly");
         // Owner: booking settings — how far apart the slot list's start times are (C03 follow-up)
         group.MapGet("/me/booking-settings", GetMyBookingSettings).RequireAuthorization("OwnerOnly");
@@ -126,6 +129,23 @@ public static class StudioEndpoints
     {
         StudioResponse result = await mediator.Send(
             new UpdateStudioDiscoverListingCommand(tenant.StudioId, request.ListedOnDiscover), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> GetMyStudioPublicPage(ISender mediator, CancellationToken ct)
+    {
+        StudioPublicPageResponse result = await mediator.Send(new GetStudioPublicPageQuery(), ct);
+        return Results.Ok(result);
+    }
+
+    private static async Task<IResult> UpdateMyStudioPublicPage(
+        UpdateStudioPublicPageRequest request,
+        ICurrentTenant tenant,
+        ISender mediator,
+        CancellationToken ct)
+    {
+        StudioPublicPageResponse result = await mediator.Send(
+            new UpdateStudioPublicPageCommand(tenant.StudioId, request.Description, request.CoverImageUrl, request.LogoUrl), ct);
         return Results.Ok(result);
     }
 

@@ -15,6 +15,8 @@ export interface PublicArtistSummary {
   specializations: string[];
   averageRating:   number | null;
   reviewCount:     number;
+  /** Up to 4 of the artist's newest photos. Missing while an older API still answers during a deploy. */
+  previewImages?:  string[] | null;
 }
 
 export interface PublicSocialLinkResponse {
@@ -62,6 +64,10 @@ export interface PublicStudioResponse {
   currency:       string;
   /** The studio's ISO country code — the guest booking phone field defaults to its dial prefix. */
   countryCode:    string;
+  /** Missing (not null) while an older API still answers during a deploy; the same goes for `upcomingClosures`. */
+  logoUrl?:       string | null;
+  /** Whole days on the studio's own calendar, first and last included ("2026-12-24"). Never the reason. */
+  upcomingClosures?: { startDate: string; endDate: string }[] | null;
 }
 
 export interface CountryDefaultCurrencyResponse {

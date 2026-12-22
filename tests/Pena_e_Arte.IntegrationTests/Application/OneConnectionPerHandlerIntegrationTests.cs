@@ -88,7 +88,7 @@ public class OneConnectionPerHandlerIntegrationTests(DatabaseFixture fixture)
         PublicStudioResponse? unmarked;
         await using (AppDbContext db = CreateCountingContext(unmarkedOpens))
         {
-            unmarked = await new GetPublicStudioHandler(db).Handle(new GetPublicStudioQuery(studio.Slug), default);
+            unmarked = await new GetPublicStudioHandler(db, TimeProvider.System).Handle(new GetPublicStudioQuery(studio.Slug), default);
         }
 
         OpenCounter markedOpens = new();
@@ -97,7 +97,7 @@ public class OneConnectionPerHandlerIntegrationTests(DatabaseFixture fixture)
         {
             OneConnectionBehavior<GetPublicStudioQuery, PublicStudioResponse?> behavior = new(new AppDbConnectionScope(db));
             GetPublicStudioQuery query = new(studio.Slug);
-            marked = await behavior.Handle(query, ct => new GetPublicStudioHandler(db).Handle(query, ct), default);
+            marked = await behavior.Handle(query, ct => new GetPublicStudioHandler(db, TimeProvider.System).Handle(query, ct), default);
 
             db.Database.GetDbConnection().State.Should().Be(ConnectionState.Closed, "the behaviour must not leave the connection open");
         }

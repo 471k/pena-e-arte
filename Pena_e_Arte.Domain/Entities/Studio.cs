@@ -11,6 +11,11 @@ public class Studio
     public string OwnerEmail { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string? CoverImageUrl { get; set; }
+
+    /// <summary>The studio's logo, shown on its public page (STUDIO-PAGE, 22 Dec 2026). A public portfolio file, set by
+    /// the owner under Studio Settings, "Public page". Null = the page shows the studio's initials. Named in
+    /// StoredObjectReferenceReader, so the orphaned-file sweep keeps it.</summary>
+    public string? LogoUrl { get; set; }
     public string? PhoneNumber { get; set; }
     public string? InstagramHandle { get; set; }
     public string? Nipt { get; set; }

@@ -12,7 +12,10 @@ public class GetPublicStudioHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private GetPublicStudioHandler CreateSut() => new(_db);
+    // Late on a UTC evening: in studios east of Greenwich it is already the next day.
+    private static readonly DateTimeOffset Now = new(2026, 12, 22, 23, 30, 0, TimeSpan.Zero);
+
+    private GetPublicStudioHandler CreateSut() => new(_db, new FixedTimeProvider(Now));
 
     private static Studio MakeStudio(string slug = "test-studio", bool active = true) => new()
     {
@@ -395,6 +398,152 @@ public class GetPublicStudioHandlerTests
         result!.GalleryImages.Should().HaveCount(3);
         result.GalleryImages.Should().Contain(["fresh-1", "fresh-2", "design-1"]);
         result.GalleryImages.Should().NotContain("design-2");
+    }
+
+    // STUDIO-PAGE (22 Dec 2026): a one-artist studio could never show more than 3 photos.
+    [Fact]
+    public async Task Handle_GalleryImages_OneArtistFillsAllNine_NewestFirst()
+    {
+        Artist artist = await SeedStudioWithArtists("artist-a");
+        await AddPhotos(artist, "a", 12);
+
+        PublicStudioResponse? result = await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default);
+
+        result!.GalleryImages.Should().Equal(Enumerable.Range(1, 9).Select(i => $"a{i}"));
+    }
+
+    [Fact]
+    public async Task Handle_GalleryImages_TwoArtists_TakeTurns()
+    {
+        Artist first = await SeedStudioWithArtists("artist-a", "artist-b");
+        Artist second = _db.Artists.Single(a => a.Slug == "artist-b");
+        await AddPhotos(first, "a", 12);
+        await AddPhotos(second, "b", 12);
+
+        PublicStudioResponse? result = await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default);
+
+        string leader = result!.Artists[0].Slug == "artist-a" ? "a" : "b";
+        string other = leader == "a" ? "b" : "a";
+        result.GalleryImages.Should().Equal(
+            $"{leader}1", $"{other}1", $"{leader}2", $"{other}2", $"{leader}3", $"{other}3", $"{leader}4", $"{other}4", $"{leader}5");
+    }
+
+    [Fact]
+    public async Task Handle_PreviewImages_AreTheArtistsFourNewestPhotos_WithNoSketchAmongThem()
+    {
+        Artist artist = await SeedStudioWithArtists("artist-a");
+        await AddPhotos(artist, "a", 6);
+        await AddCategorizedPortfolioImage(artist, "sketch", PortfolioImageCategory.Design, DateTime.UtcNow.AddHours(1));
+
+        PublicStudioResponse? result = await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default);
+
+        result!.Artists.Single().PreviewImages.Should().Equal("a1", "a2", "a3", "a4");
+        result.GalleryImages.Should().HaveCount(6).And.NotContain("sketch");
+    }
+
+    [Fact]
+    public async Task Handle_PreviewImages_FewPhotos_SketchesFollowThem_AndAnArtistWithNoneHasAnEmptyList()
+    {
+        Artist artist = await SeedStudioWithArtists("artist-a", "artist-b");
+        await AddPhotos(artist, "a", 1);
+        for (int i = 1; i <= 4; i++)
+            await AddCategorizedPortfolioImage(artist, $"sketch{i}", PortfolioImageCategory.Design, DateTime.UtcNow.AddHours(-i));
+
+        PublicStudioResponse? result = await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default);
+
+        result!.Artists.Single(a => a.Slug == "artist-a").PreviewImages.Should().Equal("a1", "sketch1", "sketch2");
+        result.Artists.Single(a => a.Slug == "artist-b").PreviewImages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_Logo_PassesThrough_AndIsNullWithoutOne()
+    {
+        Studio studio = MakeStudio();
+        _db.Studios.Add(studio);
+        await _db.SaveChangesAsync();
+        (await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default))!.LogoUrl.Should().BeNull();
+
+        studio.LogoUrl = "https://cdn.test/logo.png";
+        await _db.SaveChangesAsync();
+
+        (await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default))!.LogoUrl.Should().Be("https://cdn.test/logo.png");
+    }
+
+    // Days are the studio's own; the window starts yesterday because its today can still be yesterday in UTC.
+    [Fact]
+    public async Task Handle_UpcomingClosures_FromYesterdayToSixtyDays_InOrder_WithoutDeletedOnesOrOtherStudios()
+    {
+        Studio studio = MakeStudio();
+        _db.Studios.Add(studio);
+        DateTime today = Now.UtcDateTime.Date;
+        StudioClosure Closure(Guid studioId, int from, int to, bool deleted = false) => new()
+        {
+            StudioId = studioId,
+            StartDate = today.AddDays(from),
+            EndDate = today.AddDays(to),
+            Reason = "Private reason",
+            DeletedAt = deleted ? DateTime.UtcNow : null,
+        };
+        _db.StudioClosures.AddRange(
+            Closure(studio.Id, 58, 90),
+            Closure(studio.Id, -5, -1),
+            Closure(studio.Id, 3, 4),
+            Closure(studio.Id, -4, -2),
+            Closure(studio.Id, 63, 64),
+            Closure(studio.Id, 10, 12, deleted: true),
+            Closure(Guid.NewGuid(), 5, 6));
+        await _db.SaveChangesAsync();
+
+        PublicStudioResponse? result = await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default);
+
+        DateOnly day = DateOnly.FromDateTime(today);
+        result!.UpcomingClosures.Should().Equal(
+            new PublicStudioClosureResponse(day.AddDays(-5), day.AddDays(-1)),
+            new PublicStudioClosureResponse(day.AddDays(3), day.AddDays(4)),
+            new PublicStudioClosureResponse(day.AddDays(58), day.AddDays(90)));
+    }
+
+    [Fact]
+    public async Task Handle_UpcomingClosures_AtMostFive_AndEmptyWithoutAny()
+    {
+        Studio studio = MakeStudio();
+        _db.Studios.Add(studio);
+        await _db.SaveChangesAsync();
+        (await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default))!.UpcomingClosures.Should().BeEmpty();
+
+        DateTime today = Now.UtcDateTime.Date;
+        for (int i = 1; i <= 7; i++)
+            _db.StudioClosures.Add(new StudioClosure { StudioId = studio.Id, StartDate = today.AddDays(i * 2), EndDate = today.AddDays(i * 2), Reason = "x" });
+        await _db.SaveChangesAsync();
+
+        PublicStudioResponse? result = await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default);
+
+        result!.UpcomingClosures.Should().HaveCount(5);
+        result.UpcomingClosures![0].StartDate.Should().Be(DateOnly.FromDateTime(today.AddDays(2)));
+    }
+
+    // The owner writes the reason for their own team ("Ana's surgery"). A field added here later would publish it.
+    [Fact]
+    public void ThePublicClosure_IsTwoDatesAndNothingElse() =>
+        typeof(PublicStudioClosureResponse).GetProperties().Select(p => (p.Name, p.PropertyType))
+            .Should().BeEquivalentTo([("StartDate", typeof(DateOnly)), ("EndDate", typeof(DateOnly))]);
+
+    /// <summary>The studio with these artists; returns the first.</summary>
+    private async Task<Artist> SeedStudioWithArtists(params string[] slugs)
+    {
+        Studio studio = MakeStudio();
+        _db.Studios.Add(studio);
+        List<Artist> artists = slugs.Select(slug => MakeArtist(studio.Id, slug)).ToList();
+        _db.Artists.AddRange(artists);
+        await _db.SaveChangesAsync();
+        return artists[0];
+    }
+
+    /// <summary>{prefix}1 is the newest.</summary>
+    private async Task AddPhotos(Artist artist, string prefix, int count)
+    {
+        for (int i = 1; i <= count; i++)
+            await AddCategorizedPortfolioImage(artist, $"{prefix}{i}", null, DateTime.UtcNow.AddMinutes(-i));
     }
 
     [Fact]

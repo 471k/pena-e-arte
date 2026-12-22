@@ -22,8 +22,8 @@ public sealed record StoredObjectReferences(
 /// The one place that answers "is this stored object referenced by anything?" for the orphaned-object
 /// sweep (docs/claude/overnight-prompt-orphaned-object-cleanup-2026-11-15.md, Phase 1).
 ///
-/// Its sources are the 11 columns of the Phase 0 table, plus BookingDraftAttachment.ImageUrl (source 12, 24 Nov), (claude-shared
-/// code-report-orphaned-object-phase0-2026-11-15.md §1), found as a superset over every string column of
+/// Its 13 sources are the 11 columns of the Phase 0 table (claude-shared code-report-orphaned-object-phase0-2026-11-15.md
+/// §1), plus BookingDraftAttachment.ImageUrl (source 12, 24 Nov) and Studio.LogoUrl (source 13, 22 Dec), found as a superset over every string column of
 /// the model minus the ones that cannot hold a reference. A new column that stores an object's address
 /// MUST be added here, or the sweep will treat its objects as orphans; StoredObjectReferenceReaderTests
 /// has one test per source.
@@ -72,7 +72,7 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
         values.AddRange(await db.BookingDraftAttachments.IgnoreQueryFilters()
             .Select(a => a.ImageUrl).ToListAsync(ct));
 
-        // Sources 5, 6 and 11 take NO IgnoreQueryFilters() because ConductReport, FeedbackReport and Studio have
+        // Sources 5, 6, 11 and 13 take NO IgnoreQueryFilters() because ConductReport, FeedbackReport and Studio have
         // no query filter at all (AppDbContext: "No HasQueryFilter" on the first two; Studio has no entity
         // block). That absence is load-bearing: if a tenant filter is ever added to one of them, this read
         // returns nothing under a job (StudioId == Guid.Empty) and every object it references looks orphaned.
@@ -108,9 +108,15 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
             if (a.AvatarUrl is not null) values.Add(a.AvatarUrl);
         }
 
-        // 11. Studio.CoverImageUrl — never written today; Studio has no tenant filter.
+        // 11. Studio.CoverImageUrl — written by the owner since 22 Dec 2026 (UpdateStudioPublicPageCommand); Studio has
+        //    no tenant filter.
         values.AddRange((await db.Studios
             .Where(s => s.CoverImageUrl != null).Select(s => s.CoverImageUrl).ToListAsync(ct))!);
+
+        // 13. Studio.LogoUrl (22 Dec 2026) — written by the same command. A replaced logo or cover is named by no row
+        //    any more, and this sweep is what removes it.
+        values.AddRange((await db.Studios
+            .Where(s => s.LogoUrl != null).Select(s => s.LogoUrl).ToListAsync(ct))!);
 
         HashSet<string> keys = new(StringComparer.Ordinal);
         int read = 0;

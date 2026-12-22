@@ -8,4 +8,5 @@ public record PublicArtistSummary(
     string? ProfileImageUrl,   // circular avatar; null → show monogram
     List<string> Specializations,   // canonical TattooStyle values, e.g. ["blackwork", "geometric"]
     decimal? AverageRating,     // null = no reviews yet
-    int ReviewCount);
+    int ReviewCount,
+    IReadOnlyList<string>? PreviewImages = null);   // up to 4 of the artist's newest photos, for their card

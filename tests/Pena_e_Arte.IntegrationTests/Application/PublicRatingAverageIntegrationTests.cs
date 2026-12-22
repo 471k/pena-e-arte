@@ -43,7 +43,7 @@ public class PublicRatingAverageIntegrationTests(DatabaseFixture fixture)
         await SeedReviews(studio, artist, ratings, (r, appointmentId) => Review.ForStudio(studio.Id, appointmentId, Guid.NewGuid(), "A", r, "ok"));
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        PublicStudioResponse? page = await new GetPublicStudioHandler(db).Handle(new GetPublicStudioQuery(studio.Slug), default);
+        PublicStudioResponse? page = await new GetPublicStudioHandler(db, TimeProvider.System).Handle(new GetPublicStudioQuery(studio.Slug), default);
         ReviewListResponse list = await new GetStudioReviewsHandler(db).Handle(new GetStudioReviewsQuery(studio.Slug), default);
 
         page!.AverageRating.Should().Be(expected);
@@ -64,7 +64,7 @@ public class PublicRatingAverageIntegrationTests(DatabaseFixture fixture)
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         PublicArtistResponse? artistPage = await new GetPublicArtistHandler(db).Handle(new GetPublicArtistQuery(artist.Slug!, null), default);
-        PublicStudioResponse? studioPage = await new GetPublicStudioHandler(db).Handle(new GetPublicStudioQuery(studio.Slug), default);
+        PublicStudioResponse? studioPage = await new GetPublicStudioHandler(db, TimeProvider.System).Handle(new GetPublicStudioQuery(studio.Slug), default);
         ReviewListResponse list = await new GetArtistReviewsHandler(db).Handle(new GetArtistReviewsQuery(artist.Slug!), default);
 
         artistPage!.AverageRating.Should().Be(expected);
@@ -94,7 +94,7 @@ public class PublicRatingAverageIntegrationTests(DatabaseFixture fixture)
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         ReviewListResponse list = await new GetStudioReviewsHandler(db).Handle(new GetStudioReviewsQuery(studio.Slug), default);
-        PublicStudioResponse? page = await new GetPublicStudioHandler(db).Handle(new GetPublicStudioQuery(studio.Slug), default);
+        PublicStudioResponse? page = await new GetPublicStudioHandler(db, TimeProvider.System).Handle(new GetPublicStudioQuery(studio.Slug), default);
 
         list.Reviews.Should().HaveCount(50);
         list.ReviewCount.Should().Be(51);
