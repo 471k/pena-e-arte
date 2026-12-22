@@ -66,7 +66,7 @@ export function EraseClientDataSection({
             <div className="space-y-2 flex-1">
               <p className="text-xs text-muted-foreground">
                 Data erasure requested on {formatDate(erasureRequestedAt)}. This client&apos;s
-                profile, forms, tattoo records and booking photos are being permanently deleted.
+                profile, forms, tattoo records, booking photos and messages are being permanently deleted.
               </p>
               <Button
                 variant="outline"
@@ -85,7 +85,7 @@ export function EraseClientDataSection({
             <AlertDialogHeader>
               <AlertDialogTitle>Cancel the erasure request for {clientName}?</AlertDialogTitle>
               <AlertDialogDescription>
-                Their profile, consent and intake forms, tattoo records and booking photos are
+                Their profile, consent and intake forms, tattoo records, booking photos and messages are
                 restored, and their login (if any) is
                 re-enabled. Use this if the erasure was requested by mistake, or the client
                 changed their mind during the grace period.
@@ -129,7 +129,7 @@ export function EraseClientDataSection({
         </div>
         <p className="text-xs text-muted-foreground">
           Permanently delete this client&apos;s profile, body map, consent and intake forms, tattoo
-          records and booking photos — e.g. to
+          records, booking photos and messages — e.g. to
           honor a deletion request received by phone or email. If they have a login, it&apos;s
           disabled immediately. Data is permanently deleted after a 30-day grace period. This
           cannot be undone.
@@ -150,7 +150,7 @@ export function EraseClientDataSection({
           <DialogHeader>
             <DialogTitle>Erase {clientName}&apos;s data?</DialogTitle>
             <DialogDescription>
-              Their profile, body map, consent and intake forms, tattoo records and booking photos are
+              Their profile, body map, consent and intake forms, tattoo records, booking photos and messages are
               permanently deleted after a 30-day grace period, and their login (if any) is disabled immediately. This cannot be
               undone.
             </DialogDescription>

@@ -17,7 +17,8 @@ public record ClientDataExportStudioSection(
     List<ClientDataExportAppointment> Appointments,
     List<ClientDataExportConsentForm> ConsentForms,
     List<ClientDataExportIntakeForm> IntakeForms,
-    List<ClientDataExportTattooRecord> TattooRecords);
+    List<ClientDataExportTattooRecord> TattooRecords,
+    List<ClientDataExportConversation> Conversations);
 
 /// <param name="BodyMapLocations">The body-map areas marked on the client's profile at this studio (RUN14); empty when
 /// none are marked.</param>
@@ -75,6 +76,20 @@ public record ClientDataExportIntakeForm(
     string? ConsentText,
     DateTime? ConsentedAt,
     string? AttachmentUrl);
+
+/// <summary>The client's messages with one person of the studio (MESSAGES-REST P1), both sides, because the client can
+/// already read both in the app.</summary>
+/// <param name="WithRole">"artist" or "owner".</param>
+public record ClientDataExportConversation(
+    string WithRole,
+    string WithName,
+    List<ClientDataExportMessage> Messages);
+
+/// <param name="From">"you", or the other person's name.</param>
+public record ClientDataExportMessage(
+    DateTime SentAt,
+    string From,
+    string Text);
 
 public record ClientDataExportTattooRecord(
     Guid Id,

@@ -31,6 +31,13 @@ public class CreateConversationHandler(
 
         if (existing is not null) return await MapAsync(db, identity, existing, user.UserId, ct);
 
+        // A client who asked for their account to be deleted is still a Client row for 30 days, but their conversations are
+        // put away (MESSAGES-REST P1) and still hold the unique index, so a new one couldn't be stored. They can't sign in
+        // to read it either.
+        if (string.Equals(recipient.Role, "client", StringComparison.OrdinalIgnoreCase)
+            && await db.Clients.AnyAsync(c => c.UserId == recipientId && c.ErasureRequestedAt != null, ct))
+            throw new BusinessRuleViolationException("This client asked to delete their account, so you can't write to them.");
+
         Conversation conversation = Conversation.Create(
             tenant.StudioId, user.UserId, user.Role, recipientId, recipient.Role);
         db.Conversations.Add(conversation);

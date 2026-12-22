@@ -77,6 +77,22 @@ public class CancelDataErasureHandler(IAppDbContext db, IIdentityService identit
             .ToListAsync(ct);
         foreach (TattooRecord record in tattooRecords) record.DeletedAt = null;
 
+        // MESSAGES-REST (P1): the conversations and messages this request put away, matched the same way.
+        if (client.UserId is Guid sender)
+        {
+            List<Conversation> conversations = await ClientDataErasure
+                .ConversationsAsClient(db, sender, allClients.Select(c => c.StudioId).ToList())
+                .Where(c => c.DeletedAt == requestedAt)
+                .ToListAsync(ct);
+            List<Guid> conversationIds = conversations.Select(c => c.Id).ToList();
+            List<ChatMessage> messages = await db.ChatMessages
+                .IgnoreQueryFilters()
+                .Where(m => conversationIds.Contains(m.ConversationId) && m.DeletedAt == requestedAt)
+                .ToListAsync(ct);
+            foreach (Conversation conversation in conversations) conversation.DeletedAt = null;
+            foreach (ChatMessage message in messages) message.DeletedAt = null;
+        }
+
         foreach (Client c in allClients) c.ErasureRequestedAt = null;
 
         await db.SaveChangesAsync(ct);

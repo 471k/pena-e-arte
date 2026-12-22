@@ -1,7 +1,9 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Clients.Commands;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Files;
+using Pena_e_Arte.Application.Messaging.Commands;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -13,7 +15,7 @@ namespace Pena_e_Arte.Application.Clients.Queries;
 /// <summary>Client-initiated self-service "export my data" (§Phase C).</summary>
 public record ExportMyDataQuery : IRequest<ClientDataExportResponse>;
 
-public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2)
+public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2Service r2, IIdentityService identity)
     : IRequestHandler<ExportMyDataQuery, ClientDataExportResponse>
 {
     internal const string LinksNote =
@@ -56,6 +58,8 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
         List<AppointmentAttachment> photos = await db.AppointmentAttachments
             .IgnoreQueryFilters().Where(x => appointmentIds.Contains(x.AppointmentId) && x.DeletedAt == null).ToListAsync(ct);
         ILookup<Guid, AppointmentAttachment> photosByAppointment = photos.ToLookup(x => x.AppointmentId);
+
+        ILookup<Guid, ClientDataExportConversation> conversationsByStudio = await ReadConversationsAsync(studioIds, ct);
 
         List<ClientDataExportStudioSection> sections = [];
         foreach (Client client in clients)
@@ -110,9 +114,64 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 clientAppointments,
                 clientForms,
                 clientIntakeForms,
-                clientTattoos));
+                clientTattoos,
+                conversationsByStudio[client.StudioId].ToList()));
         }
 
         return new ClientDataExportResponse(LinksNote, sections);
+    }
+
+    /// <summary>The caller's conversations as a client, by studio (MESSAGES-REST P1): live rows only, messages oldest first.
+    /// One query for the conversations, one for the messages and one for the artists' names, however many studios.</summary>
+    private async Task<ILookup<Guid, ClientDataExportConversation>> ReadConversationsAsync(List<Guid> studioIds, CancellationToken ct)
+    {
+        Guid me = currentUser.UserId;
+        // Same usage #29 as the reads above: the caller's own rows, in every studio they are a client at.
+        List<Conversation> conversations = await ClientDataErasure.ConversationsAsClient(db, me, studioIds)
+            .Where(c => c.DeletedAt == null && c.LastMessageAt != null)
+            .OrderByDescending(c => c.LastMessageAt)
+            .ToListAsync(ct);
+        List<Guid> conversationIds = conversations.Select(c => c.Id).ToList();
+        ILookup<Guid, ChatMessage> messages = (await db.ChatMessages
+            .IgnoreQueryFilters()
+            .Where(m => conversationIds.Contains(m.ConversationId) && m.DeletedAt == null)
+            .OrderBy(m => m.CreatedAt)
+            .ToListAsync(ct)).ToLookup(m => m.ConversationId);
+
+        Dictionary<(Guid StudioId, Guid UserId), string> names = await ReadOtherNamesAsync(conversations, me, ct);
+
+        return conversations.ToLookup(c => c.StudioId, c =>
+        {
+            (Guid otherId, string otherRole) = c.OtherParticipant(me);
+            string name = names.GetValueOrDefault((c.StudioId, otherId), CreateConversationHandler.DefaultDisplayName(otherRole));
+            return new ClientDataExportConversation(otherRole, name,
+                messages[c.Id].Select(m => new ClientDataExportMessage(m.CreatedAt, m.SenderUserId == me ? "you" : name, m.Body)).ToList());
+        });
+    }
+
+    private async Task<Dictionary<(Guid StudioId, Guid UserId), string>> ReadOtherNamesAsync(
+        List<Conversation> conversations, Guid me, CancellationToken ct)
+    {
+        Dictionary<(Guid, Guid), string> names = [];
+        List<(Guid StudioId, Guid UserId, string Role)> others = conversations
+            .Select(c => (c.StudioId, c.OtherParticipant(me).UserId, c.OtherParticipant(me).Role)).ToList();
+
+        List<Guid> artistUserIds = others.Where(o => o.Role == "artist").Select(o => o.UserId).Distinct().ToList();
+        List<Guid> artistStudioIds = others.Where(o => o.Role == "artist").Select(o => o.StudioId).Distinct().ToList();
+        List<Artist> artists = await db.Artists
+            .IgnoreQueryFilters()
+            .Where(a => a.UserId != null && artistUserIds.Contains(a.UserId.Value) && artistStudioIds.Contains(a.StudioId))
+            .ToListAsync(ct);
+        foreach (Artist artist in artists)
+            names[(artist.StudioId, artist.UserId!.Value)] = $"{artist.FirstName} {artist.LastName}".Trim();
+
+        // One owner per studio; the identity service has no bulk lookup (GetConversationsHandler does the same).
+        foreach ((Guid studioId, Guid userId, _) in others.Where(o => o.Role == "owner").Distinct())
+        {
+            string? email = await identity.GetUserEmailAsync(userId, ct);
+            string? name = email is null ? null : await identity.GetUserDisplayNameAsync(email, ct);
+            if (!string.IsNullOrWhiteSpace(name)) names[(studioId, userId)] = name;
+        }
+        return names;
     }
 }
