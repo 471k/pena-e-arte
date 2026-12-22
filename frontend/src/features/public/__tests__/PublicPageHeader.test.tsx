@@ -72,12 +72,14 @@ describe("PublicPageHeader", () => {
       expect(screen.getByRole("link", { name })).toHaveClass("min-h-11", "inline-flex", "items-center");
     });
 
-    it("styles 'For studios' through tokens, not raw violets", () => {
+    // STUDIO-PAGE (22 Dec 2026): a plain outline, as Discover's header has had since DISCOVER-FIXES. The violet on a public
+    // page belongs to its own main button.
+    it("styles 'For studios' as a plain outline through tokens", () => {
       renderHeader(null);
       const link = screen.getByRole("link", { name: "For studios" });
-      expect(link.className).toMatch(/border-primary/);
+      expect(link).toHaveClass("border-border", "text-foreground");
       expect(link.className).toMatch(/focus-visible:ring-ring/);
-      expect(link.className).not.toMatch(/violet-/);
+      expect(link.className).not.toMatch(/violet-|primary/);
     });
 
     it("does not render the initials avatar button", () => {

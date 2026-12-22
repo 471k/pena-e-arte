@@ -62,6 +62,7 @@ import { PaymentMethodSelector }                  from "@/features/payments/comp
 import { NotifyMeDialog }                         from "@/features/waitlist/components/NotifyMeDialog";
 import { WaitlistClaimNotice }                    from "@/features/waitlist/components/WaitlistClaimNotice";
 import { DraftRestoreNotice, type DraftNoticeState } from "./DraftRestoreNotice";
+import { readBookingLinkChoice, useApplyBookingLink } from "../bookingLink";
 import { draftPayload, readDraft, type BookingDraftImage, type BookingDraftResponse } from "../bookingDraft";
 import { useDeleteMyBookingDraftMutation, useGetMyBookingDraftQuery, useSaveMyBookingDraftMutation } from "../appointmentsApi";
 import { readWaitlistClaimHandoff, claimHandoffDefaults, claimHandoffScheduledAt } from "@/features/waitlist/waitlistClaim";
@@ -624,6 +625,18 @@ export function BookAppointmentForm() {
     setDraftChoice("discarded");
     void deleteDraft();
   }
+
+  // S11: the artist and service the booking link chose. Only once the session is on the linked studio: before that the
+  // lists can still be the last studio's.
+  useApplyBookingLink({
+    link:              readBookingLinkChoice(searchParams),
+    enabled:           studioReady && !waitlistClaim && !flashDesign?.flashDesignId && draftChoice !== "resumed",
+    publicArtists:     targetStudio?.artists,
+    offeredArtistIds:  uniqueArtists.map((a) => a.id),
+    offeredServiceIds: activeServices.map((s) => s.id),
+    chooseArtist:  (id) => { if (!getValues("artistId") && !getValues("bookAnyArtist")) setValue("artistId", id); },
+    chooseService: (id) => { if (!getValues("serviceId") && !customLength) setValue("serviceId", id); },
+  });
 
   // When the draft was saved is a record, so it is shown in the reader's own zone (the rule in formatInStudioTimezone.ts).
   const draftNotice: DraftNoticeState | null = !draftsEnabled || booked

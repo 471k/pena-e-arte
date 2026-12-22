@@ -264,6 +264,12 @@ function makeStore(role: Role = Role.Client) {
   });
 }
 
+/** An unsigned access token for `studioId`: decodeToken reads the claims, it doesn't check the signature. */
+function tokenFor(studioId: string): string {
+  const claims = { sub: "u-001", email: "test@test.com", role: "client", tenant_id: studioId, exp: 4_102_444_800 };
+  return ["{}", JSON.stringify(claims), "x"].map((part) => btoa(part).replace(/=+$/, "")).join(".");
+}
+
 function renderBookPage(role: Role = Role.Client) {
   render(
     <Provider store={makeStore(role)}>
@@ -1908,6 +1914,122 @@ describe("BookAppointmentForm — C04: a service, not a duration", () => {
     const picker = await screen.findByRole("combobox", { name: /service/i });
     expect(picker).toHaveTextContent("Something else (choose a session length)");
     expect(screen.getByRole("combobox", { name: /session length/i })).toBeInTheDocument();
+  });
+});
+
+// ── S11: the studio page's links choose the artist and the service ────────────
+describe("BookAppointmentForm — S11: a booking link's artist and service", () => {
+  const SERVICE = {
+    id: "svc-1", studioId: "s-001", name: "Large colour session", description: null, durationMinutes: 120,
+    price: null, depositAmount: null, isActive: true, createdAt: "2024-01-01T00:00:00Z", updatedAt: "2024-01-01T00:00:00Z",
+  };
+  const LINK = "/book?studio=test-studio&artist=luna-artista&service=svc-1";
+
+  /** The linked studio as the public API names it: the one answer with both the artist's slug and id. */
+  function withLinkedStudio(studioId = "s-001") {
+    server.use(
+      http.get("http://localhost/api/v1/services", () => HttpResponse.json([SERVICE])),
+      http.get("http://localhost/api/v1/public/exchange-rates/eur-all", () =>
+        HttpResponse.json({ rate: 93.4, rateDate: "2026-12-21", source: "BoA", isStale: false })),
+      http.get("http://localhost/api/v1/public/studios/test-studio", () => HttpResponse.json({
+        studioId, name: "Test Studio", slug: "test-studio", timezone: "Europe/Tirane", currency: "EUR", countryCode: "AL",
+        artists: [{ artistId: "a-001", name: "Luna Artista", slug: "luna-artista" }],
+      })),
+    );
+  }
+  function renderAt(url: string, state?: unknown, role: Role = Role.Client) {
+    render(
+      <Provider store={makeStore(role)}>
+        <MemoryRouter initialEntries={[{ pathname: "/book", search: url.slice(url.indexOf("?")), state }]}>
+          <BookAppointmentForm />
+        </MemoryRouter>
+      </Provider>,
+    );
+  }
+  const artist  = () => screen.getByRole("combobox", { name: "Select artist" });
+  const service = () => screen.getByRole("combobox", { name: /service/i });
+  /** The form is on screen only after the studio is resolved and the draft is checked. */
+  const formReady = () => screen.findByRole("combobox", { name: /service/i }, { timeout: 5000 });
+
+  it("opens with both chosen; it saves no draft and doesn't ask before leaving, because nobody typed anything", async () => {
+    withLinkedStudio();
+    let saves = 0;
+    server.use(http.put("http://localhost/api/v1/booking-drafts/mine", () => { saves += 1; return new HttpResponse(null, { status: 500 }); }));
+    renderAt(LINK);
+    await formReady();
+    await waitFor(() => expect(artist()).toHaveTextContent("Luna Artista"));
+    await waitFor(() => expect(service()).toHaveTextContent("Large colour session"));
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 1800)); // the autosave waits 1.5 s
+    expect(saves).toBe(0);
+  });
+
+  it("waits until the session is on the linked studio, then chooses from that studio's own lists", async () => {
+    withLinkedStudio("s-002");
+    let release: () => void = () => {};
+    const switched = new Promise<void>((resolve) => { release = resolve; });
+    let onLinkedStudio = false;
+    let listsAskedTooEarly = false;
+    server.use(
+      http.post("http://localhost/api/v1/auth/switch-studio", async () => {
+        await switched;
+        onLinkedStudio = true;
+        return HttpResponse.json({ accessToken: tokenFor("s-002"), refreshToken: "r", isNewMembership: false });
+      }),
+      http.get("http://localhost/api/v1/artists", () => {
+        if (!onLinkedStudio) listsAskedTooEarly = true;
+        return HttpResponse.json([ARTIST]);
+      }),
+    );
+    renderAt(LINK);
+    expect(await screen.findByText(/switching to this studio/i)).toBeInTheDocument();
+    release();
+    await formReady();
+    await waitFor(() => expect(artist()).toHaveTextContent("Luna Artista"));
+    expect(service()).toHaveTextContent("Large colour session");
+    expect(listsAskedTooEarly).toBe(false);
+  });
+
+  it("ignores an artist and a service it doesn't know", async () => {
+    withLinkedStudio();
+    renderAt("/book?studio=test-studio&artist=nobody&service=svc-9");
+    await formReady();
+    await waitFor(() => expect(service()).toHaveTextContent("Choose a service"));
+    expect(artist()).not.toHaveTextContent("Luna Artista");
+    expect(screen.queryByText(/couldn.t be found/i)).not.toBeInTheDocument();
+  });
+
+  it("a resumed draft wins: what the person had entered before replaces what the link chose", async () => {
+    withLinkedStudio();
+    server.use(http.get("http://localhost/api/v1/booking-drafts/mine", () => HttpResponse.json({
+      payload: JSON.stringify({
+        form: { artistId: null, bookAnyArtist: true, scheduledAt: "", durationMinutes: 60, serviceId: null, promoCode: "", notes: "Draft note" },
+        intake: { tattooDescription: "A rose", style: "", referralSource: "", referralSourceOther: "" }, desiredPlacement: [], referralCode: "",
+      }),
+      images: [], savedAt: "2026-11-20T10:00:00Z", expiresAt: "2026-11-27T10:00:00Z",
+    })));
+    renderAt(LINK);
+    await formReady();
+    await waitFor(() => expect(service()).toHaveTextContent("Large colour session"));
+    await userEvent.setup().click(await screen.findByRole("button", { name: /resume it/i }));
+    expect(await screen.findByDisplayValue("Draft note")).toBeInTheDocument();
+    expect(service()).not.toHaveTextContent("Large colour session");
+    expect(screen.getByRole("switch", { name: /let the studio choose my artist/i })).toBeChecked();
+  });
+
+  it.each([
+    ["a waitlist claim", { waitlistClaim: { token: "tok", artistId: null, slotStart: null, durationMinutes: 60 } }],
+    ["a flash design", { flashDesignId: "f-1", flashDesignTitle: "Swallow" }],
+  ])("%s keeps its own form", async (_name, state) => {
+    withLinkedStudio();
+    renderAt(LINK, state);
+    await formReady();
+    expect(service()).toHaveTextContent("Something else");
+    await screen.findByText(/Test Studio · Europe\/Tirane/); // the public studio, and so the link's artist, has loaded
+    expect(service()).toHaveTextContent("Something else");
+    expect(screen.queryByRole("combobox", { name: "Select artist" })?.textContent ?? "").not.toContain("Luna");
   });
 });
 

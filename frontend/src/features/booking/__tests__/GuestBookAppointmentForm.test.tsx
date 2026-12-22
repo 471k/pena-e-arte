@@ -15,7 +15,7 @@ const ARTIST = {
 // The studio is in Tokyo, which is never the test runner's zone: a value read in the browser zone would
 // submit a different instant, so these tests catch it (S01).
 const STUDIO_TZ = "Asia/Tokyo";
-let mockStudio: { currency: string; countryCode?: string; timezone?: string } = { currency: "EUR", timezone: STUDIO_TZ };
+let mockStudio: { currency: string; countryCode?: string; timezone?: string; artists?: { artistId: string; slug: string }[] } = { currency: "EUR", timezone: STUDIO_TZ };
 
 const mockCreateGuestAppointment = vi.fn();
 const mockPresignGuestUpload = vi.fn();
@@ -609,6 +609,60 @@ describe("GuestBookAppointmentForm — C04: a guest chooses a service, not a dur
     } finally {
       mockServices = [];
     }
+  });
+});
+
+// ── S11: the studio page's links choose the artist and the service ────────────
+
+describe("GuestBookAppointmentForm — S11: a booking link's artist and service", () => {
+  const SERVICE: PublicService = { id: "svc-1", name: "Small linework", description: null, durationMinutes: 90, price: null, depositAmount: null };
+  const LINK = { artistSlug: "luna", serviceId: "svc-1" };
+
+  beforeEach(() => {
+    mockStudio = { currency: "EUR", timezone: STUDIO_TZ, artists: [{ artistId: ARTIST.artistId, slug: "luna" }] };
+    mockServices = [SERVICE];
+  });
+  afterEach(() => { mockServices = []; });
+
+  /** Whether the browser would ask before the visitor leaves (UnsavedChangesGuard). */
+  function asksBeforeLeaving(): boolean {
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    return leaving.defaultPrevented;
+  }
+
+  it("opens with both chosen and the service's length, without counting as something typed", async () => {
+    render(<GuestBookAppointmentForm slug="test-studio" link={LINK} />);
+    expect(await screen.findByRole("combobox", { name: /^artist/i })).toHaveTextContent("Luna Artista");
+    expect(screen.getByRole("combobox", { name: /service/i })).toHaveTextContent("Small linework");
+    expect(screen.getAllByText("1 hour 30 min, set by “Small linework”")).toHaveLength(2);
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it("a later change by the person stays", async () => {
+    const user = userEvent.setup();
+    render(<GuestBookAppointmentForm slug="test-studio" link={LINK} />);
+    await user.click(await screen.findByRole("combobox", { name: /service/i }));
+    await user.click(await screen.findByRole("option", { name: /something else/i }));
+    await user.click(screen.getByRole("switch", { name: /let the studio choose my artist/i }));
+    expect(screen.getByRole("combobox", { name: /service/i })).toHaveTextContent("Something else");
+    expect(screen.queryByRole("combobox", { name: /^artist/i })).not.toBeInTheDocument();
+    expect(asksBeforeLeaving()).toBe(true);
+  });
+
+  it("ignores an artist and a service it doesn't know", async () => {
+    render(<GuestBookAppointmentForm slug="test-studio" link={{ artistSlug: "nobody", serviceId: "svc-9" }} />);
+    expect(await screen.findByRole("combobox", { name: /^artist/i })).toHaveTextContent("Choose an artist");
+    expect(screen.getByRole("combobox", { name: /service/i })).toHaveTextContent("Choose a service");
+    // The form keeps empty live regions mounted; nothing may be written into them.
+    for (const region of screen.getAllByRole("alert")) expect(region).toBeEmptyDOMElement();
+  });
+
+  it("never replaces what a waitlist claim offers", async () => {
+    render(<GuestBookAppointmentForm slug="test-studio" link={LINK}
+      waitlistClaim={{ token: "claim-tok", artistId: null, slotStart: null, durationMinutes: 60 }} />);
+    expect(await screen.findByRole("switch", { name: /let the studio choose my artist/i })).toBeChecked();
+    expect(screen.getByRole("combobox", { name: /service/i })).toHaveTextContent("Something else");
   });
 });
 

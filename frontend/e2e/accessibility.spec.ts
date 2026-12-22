@@ -815,6 +815,24 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
     });
   }
 
+  // STUDIO-PAGE (22 Dec 2026): the whole page, every WCAG rule, wide and on a phone with its hours opened. The contrast
+  // test above runs one rule, and axe can't judge text over a photo: studio-page.spec.ts measures that part.
+  for (const width of [1440, 390]) {
+    test(`/s/tinta-alma at ${width}px has no violations, hours open and all`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+      await page.setViewportSize({ width, height: 900 });
+      await mockApiFallback(page);
+      await mockPublicStudio(page);
+      await page.route("**/api/v1/public/studios/tinta-alma/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
+      await page.goto("/s/tinta-alma");
+      await expect(page.getByRole("heading", { name: "Services" })).toBeVisible();
+      if (width === 390) await page.locator("details summary").click();
+      await expect(page.getByText("Closed 24–26 Dec").locator("visible=true")).toHaveCount(1);
+      await waitForToastsToSettle(page);
+      await assertNoViolations(new AxeBuilder({ page }), page);
+    });
+  }
+
   // Discover once had no h1 when a location was known (every visitor after the first second, and every signed-in
   // one); since DISCOVER-FIXES (19 Dec 2026) it has one visible heading in every state. axe's "page-has-heading-one" is a best-practice rule outside the WCAG tags the other scans use, so it
   // is asked for by name here, with the count asserted directly as well.

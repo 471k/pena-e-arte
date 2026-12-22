@@ -259,7 +259,7 @@ describe("ArtistPortfolioPage", () => {
     expect(screen.queryByText(/\/hr/i)).not.toBeInTheDocument();
   });
 
-  it("renders 'Book an Appointment' as CTA text", () => {
+  it("renders 'Book an appointment' as CTA text", () => {
     renderPage();
     expect(screen.getByRole("link", { name: /book an appointment/i })).toBeInTheDocument();
   });

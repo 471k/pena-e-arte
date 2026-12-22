@@ -13,6 +13,7 @@ import { useResendVerificationEmailMutation } from "@/features/auth/authApi";
 import { Role } from "@/shared/types/roles";
 import { getRoleRedirectPath } from "@/app/router";
 import { readWaitlistClaimHandoff } from "@/features/waitlist/waitlistClaim";
+import { readBookingLinkChoice } from "../bookingLink";
 import { BookAppointmentForm } from "./BookAppointmentForm";
 
 // Unauthenticated visitor with a target studio (?studio=<slug>) — true guest checkout
@@ -22,6 +23,7 @@ function GuestBookPage({ slug }: { slug: string }) {
   useDocumentMeta({ title: "Book — TattooOS", canonical: "/book" });
   // C09: a guest arriving from a waitlist claim page carries the offer in router state.
   const waitlistClaim = readWaitlistClaimHandoff(useLocation().state);
+  const [searchParams] = useSearchParams();
 
   // A guest has no role layout, so no theme scope: the public one gives the form the brand accents the studio
   // page it came from has, and the same violet a signed-in client sees on this form inside the app.
@@ -40,7 +42,7 @@ function GuestBookPage({ slug }: { slug: string }) {
               </p>
             </CardHeader>
             <CardContent>
-              <GuestBookAppointmentForm slug={slug} waitlistClaim={waitlistClaim} />
+              <GuestBookAppointmentForm slug={slug} waitlistClaim={waitlistClaim} link={readBookingLinkChoice(searchParams)} />
             </CardContent>
           </Card>
         </div>

@@ -75,7 +75,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["booking", "request", "artist", "schedule a tattoo", "new appointment", "reference images", "area photo", "upload photo", "let studio choose", "any artist", "studio picks artist", "tattoo description", "style", "tattoo style", "referral source", "how did you hear", "desired placement", "body map", "guest", "no account", "sign up", "promo code", "discount code", "service", "service catalog", "notes", "booking notes", "health details"],
     summary: "Request a tattoo appointment by choosing a service (its length comes with it), an artist and a time — no account required to start.",
     steps: [
-      "You don't need an account first — open a studio's page and click \"Book\", or go straight to a booking link.",
+      "You don't need an account first. Open a studio's page and click \"Book an appointment\". \"Book\" next to a service, or \"Book with …\" on an artist, opens the form with it already chosen.",
       "The booking form is one page in numbered sections: \"Session\" (who, what and when), \"Idea & references\" (what you'd like done, where, and photos), \"Contact\" (only when you book without an account) and \"Review your request\" at the end. Everything stays on the page as you go, so nothing you enter is lost moving between sections.",
       "If you're not signed in, fill in your name, email, and phone in \"Contact\" (the country code next to the phone field starts on the studio's own country — change it if your number is from elsewhere; with the list focused, typing a country's first letters jumps to it); an account is created for you automatically and you'll get an email to set a password afterward.",
       "If a banner asks you to verify your email, click \"Resend verification email\" (you must verify before your booking is finalized).",
@@ -107,7 +107,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A promo code that's expired, already used up, or not recognized doesn't block your booking — you'll just see a note that it wasn't applied.",
       "Arrived here by clicking \"Book this design\" on an artist's Flash section? A small banner confirms which design you're booking — the rest of the form works the same way.",
     ],
-    relatedArticleIds: ["client-cancel-booking", "client-messaging", "guest-booking-account-setup", "client-waitlist", "client-packages", "client-appointment-page", "client-find-a-studio"],
+    relatedArticleIds: ["client-cancel-booking", "client-messaging", "guest-booking-account-setup", "client-waitlist", "client-packages", "client-appointment-page", "client-find-a-studio", "client-studio-page"],
   },
   {
     id: "guest-booking-account-setup",
@@ -297,13 +297,37 @@ export const HELP_ARTICLES: HelpArticle[] = [
     relatedArticleIds: ["owner-packages", "client-book-appointment"],
   },
   {
+    id: "client-studio-page",
+    roles: [Client],
+    title: "What's on a studio's page",
+    keywords: ["studio page", "studio profile", "services", "price", "from price", "price on request", "deposit", "opening hours", "open now", "closed", "holiday", "closure", "directions", "address", "map", "call", "share", "copy link", "how booking works", "artists", "portfolio"],
+    summary: "A studio's public page: its work, services and prices, artists, opening hours, how to get there, and how booking works.",
+    steps: [
+      "Open a studio from Discover, or from a link someone sent you. The top shows its name, its rating and its address. Click the rating to go to the reviews.",
+      "\"About\" and \"Portfolio\" show what the studio says about itself and its photos. Click a photo to see it large.",
+      "\"Services\" lists what you can book, how long each takes and what it costs. \"From\" means that the price depends on size and detail: the studio confirms the final price. \"Price on request\" means that the studio tells you.",
+      "If a service has a deposit, the amount is on its line. \"Deposit depends on the artist\" means that it's a share of the artist's rate: the booking form shows it once you choose an artist.",
+      "\"Artists\" shows who works there, their styles and some of their work. \"Book with …\" opens the booking form with that artist chosen; \"View profile\" opens the artist's own page.",
+      "Beside the page (on a phone, under the studio's name) you see whether the studio is open now, its hours for the week, and any days it will be closed in the next 30 days. The times are the studio's own local time.",
+      "\"Get directions\" (\"Directions\" on a phone) opens Google Maps. On a phone, \"Call\" calls the studio.",
+      "\"Share\" opens your phone's share menu. In a browser without one, it copies the page's address and says \"Link copied\".",
+      "To book, click \"Book an appointment\", or \"Book\" next to a service to open the form with that service chosen.",
+    ],
+    tips: [
+      "How booking works: you send a request and nothing is charged when you send it. The studio confirms by email. If there's a deposit, you pay it separately, after sending your request.",
+      "A part that a studio hasn't filled in, such as Services or Portfolio, isn't shown.",
+      "At studios in Albania that price in euros, prices also show the amount in lek (≈).",
+    ],
+    relatedArticleIds: ["client-book-appointment", "client-leave-review"],
+  },
+  {
     id: "client-leave-review",
     roles: [Client],
     title: "Leave a review",
     keywords: ["review", "rate", "rating", "star rating", "feedback", "leave a review"],
     summary: "Rate and review a studio or artist after a completed appointment with them — from a studio's or artist's public profile page.",
     steps: [
-      "Go to the studio's page (/s/{slug}) or the artist's page (/artist/{slug}) and scroll to \"Reviews\".",
+      "Go to the studio's page (/s/{slug}) or the artist's page (/artist/{slug}) and scroll to \"Reviews\". If you're signed out, the section says \"Had a session here? Sign in to leave a review\": click it, sign in, and you come back to the page.",
       "If you have a completed appointment there that you haven't reviewed yet, the \"Write a review\" form appears.",
       "If you have more than one eligible visit, pick which one you're reviewing from the dropdown. Each visit is listed by its date on the studio's calendar, so it matches the studio's records even if you're in another time zone.",
       "Pick a star rating and write your review (minimum 10 characters), then click \"Post Review\".",
@@ -313,7 +337,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "You can leave both a studio review and an artist review from the same completed appointment — they're independent.",
       "If you don't see the review form, you don't yet have a completed appointment there — the studio/artist needs to mark your appointment \"Completed\" first.",
     ],
-    relatedArticleIds: ["client-book-appointment"],
+    relatedArticleIds: ["client-book-appointment", "client-studio-page"],
   },
   {
     id: "client-my-studios",
@@ -372,7 +396,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A studio that has taken itself off Discover isn't found by the search, and its artists aren't suggested either. Its own page still works for anyone who has the link.",
       "A link you saved from before the search box changed (with the style typed in the old \"What\" box) still opens the same search.",
     ],
-    relatedArticleIds: ["client-book-appointment", "client-my-studios"],
+    relatedArticleIds: ["client-studio-page", "client-book-appointment", "client-my-studios"],
   },
   {
     id: "client-designs",
@@ -1874,7 +1898,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Open preview\" to see what the widget looks like before embedding it.",
     ],
     tips: [
-      "The widget shows a small \"Powered by TattooOS\" badge (the TattooOS logo, linking to TattooOS) at the bottom while Platform branding is on. Turning it off (on plans that allow it) removes the badge from the widget too. Its \"Book an Appointment\" button opens your studio page on tattooos.co, which always credits TattooOS.",
+      "The widget shows a small \"Powered by TattooOS\" badge (the TattooOS logo, linking to TattooOS) at the bottom while Platform branding is on. Turning it off (on plans that allow it) removes the badge from the widget too. Its \"Book an appointment\" button opens your studio page on tattooos.co, which always credits TattooOS.",
     ],
     relatedArticleIds: ["owner-branding"],
   },

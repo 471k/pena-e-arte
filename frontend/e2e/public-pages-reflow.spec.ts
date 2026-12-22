@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { ARTIST_ID, mockApiFallback, mockHomeRows, PUBLIC_STUDIO_FIXTURE } from "./helpers";
+import { ARTIST_ID, mockApiFallback, mockHomeRows, mockStudioPageExtras, PUBLIC_STUDIO_FIXTURE } from "./helpers";
 
 // FU2 + FU11 (6 Dec 2026): the public pages' BODIES at 320px and 200% text. LP3 pinned the headers; the bodies still
 // ran past the screen: the studio page's h1, an artist name and "Sign in to leave a review" on /s/<slug>, and every
@@ -46,6 +46,7 @@ async function setUp(page: Page) {
   });
   await mockApiFallback(page);
   await mockHomeRows(page, 3);
+  await mockStudioPageExtras(page);
   await page.route("**/api/v1/public/studios/tinta-alma", (route) => route.fulfill(json(STUDIO)));
   await page.route("**/api/v1/public/studios/tinta-alma/reviews", (route) => route.fulfill(json(REVIEWS)));
   await page.route("**/api/v1/public/artists/maxi-bertolini", (route) => route.fulfill(json(ARTIST)));

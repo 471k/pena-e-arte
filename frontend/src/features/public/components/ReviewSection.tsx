@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { MessageSquare, CheckCircle, BadgeCheck, Star } from "lucide-react";
+import { MessageSquare, CheckCircle, BadgeCheck } from "lucide-react";
 import { Button }   from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { StarRating, InteractiveStarRating } from "@/shared/components/ui/StarRating";
@@ -271,20 +271,18 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
       : target === "artist"
       ? `/artist/${slug}`
       : `/discover`;
+    // One quiet line: most visitors are choosing a studio, not reviewing one. A photo's review needs no session.
     return (
-      <div
-        className="rounded-lg border bg-muted/20 px-5 py-6
-                   flex flex-col items-center gap-3 text-center"
-      >
-        <p className="text-sm text-muted-foreground">
-          Sign in to share your experience with this {target === "tattoo" ? "tattoo" : target}.
-        </p>
-        <Button size="sm" wrapLabel asChild>
-          <Link to={`/login?redirect=${encodeURIComponent(returnUrl)}`}>
-            Sign in to leave a review
-          </Link>
-        </Button>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        {needsAppointment && "Had a session here? "}
+        <Link
+          to={`/login?redirect=${encodeURIComponent(returnUrl)}`}
+          className="rounded-sm font-medium text-link underline underline-offset-4 focus-visible:outline-hidden
+                     focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {needsAppointment ? "Sign in to leave a review" : "Sign in to review this tattoo"}
+        </Link>
+      </p>
     );
   }
 
@@ -371,32 +369,38 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
   );
 }
 
+// Studio and artist reviews are tied to a completed appointment, so an empty list says who writes them. Photo reviews
+// need no appointment and must not claim one.
+const AFTER_APPOINTMENT = "No reviews yet. Reviews come from clients after a completed appointment.";
+
 // The average and count above a list are the server's (the same rule and number as the page's own
 // rating, over every review). Never recompute them from `reviews`: that is only the newest 50, and a
 // client-side mean rounds differently, which is how one studio once showed 4.2 and 4.3 on one page.
 function StudioReviewList({ slug, canRespond }: { slug: string; canRespond?: boolean }) {
   const { data, isLoading } = useGetStudioReviewsQuery(slug);
-  return <ReviewList data={data} isLoading={isLoading} canRespond={canRespond} />;
+  return <ReviewList data={data} isLoading={isLoading} canRespond={canRespond} emptyText={AFTER_APPOINTMENT} />;
 }
 
 function ArtistReviewList({ slug, canRespond }: { slug: string; canRespond?: boolean }) {
   const { data, isLoading } = useGetArtistReviewsQuery(slug);
-  return <ReviewList data={data} isLoading={isLoading} canRespond={canRespond} />;
+  return <ReviewList data={data} isLoading={isLoading} canRespond={canRespond} emptyText={AFTER_APPOINTMENT} />;
 }
 
 function PortfolioImageReviewList({ imageId, canRespond }: { imageId: string; canRespond?: boolean }) {
   const { data, isLoading } = useGetPortfolioImageReviewsQuery(imageId);
-  return <ReviewList data={data} isLoading={isLoading} canRespond={canRespond} />;
+  return <ReviewList data={data} isLoading={isLoading} canRespond={canRespond} emptyText="No reviews yet." />;
 }
 
 function ReviewList({
   data,
   isLoading,
   canRespond,
+  emptyText,
 }: {
   data:        ReviewListResponse | undefined;
   isLoading:   boolean;
   canRespond?: boolean;
+  emptyText:   string;
 }) {
   const [showAll, setShowAll] = useState(false);
   const reviews: ReviewResponse[] | undefined = data?.reviews;
@@ -427,14 +431,8 @@ function ReviewList({
       {isLoading ? (
         <ReviewsSkeleton />
       ) : !reviews || reviews.length === 0 ? (
-        <div className="py-4 flex flex-col items-center gap-2 text-center">
-          <div className="flex gap-0.5 opacity-30">
-            {[1,2,3,4,5].map((i) => (
-              <Star key={i} className="h-4 w-4 text-amber-400" aria-hidden="true" />
-            ))}
-          </div>
-          <p className="text-sm text-muted-foreground">No reviews yet.</p>
-        </div>
+        // No stars here: a row of faint ones reads as a rating of zero.
+        <p className="text-sm text-muted-foreground">{emptyText}</p>
       ) : (
         <div>
           {visible.map((r) => (
@@ -470,8 +468,8 @@ export function ReviewSection({ slug, target, token, imageId, canRespond }: Prop
   return (
     <section className="space-y-4" aria-labelledby="reviews-heading">
       <div className="flex items-center gap-2">
-        <MessageSquare className="h-4 w-4 text-muted-foreground/70" aria-hidden="true" />
-        <h2 id="reviews-heading" className="text-base font-semibold">Reviews</h2>
+        <MessageSquare className="h-5 w-5 text-muted-foreground/70" aria-hidden="true" />
+        <h2 id="reviews-heading" className="text-lg font-semibold">Reviews</h2>
       </div>
 
       {target === "studio"
@@ -480,7 +478,7 @@ export function ReviewSection({ slug, target, token, imageId, canRespond }: Prop
         ? <ArtistReviewList   slug={slug} canRespond={canRespond} />
         : <PortfolioImageReviewList imageId={imageId ?? ""} canRespond={canRespond} />}
 
-      <div className="pt-2 border-t border-border/40">
+      <div className="pt-4 border-t border-border/40">
         <ReviewForm slug={slug} token={token} target={target} imageId={imageId} />
       </div>
     </section>

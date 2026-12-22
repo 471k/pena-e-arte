@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockApiFallback } from "./helpers";
+import { mockApiFallback, mockStudioPageExtras } from "./helpers";
 
 // Slice 6e moved the public product pages (artist portfolio, studio portfolio, Discover, the feed) onto the
 // package's page breakpoints, so a client sees the same layout on an artist's work signed in or out (6c had
@@ -46,6 +46,7 @@ test.use({ geolocation: { latitude: 41.33, longitude: 19.82 }, permissions: ["ge
 async function mocks(page: Page) {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await mockApiFallback(page);
+  await mockStudioPageExtras(page); // services on the studio page, and its clock pinned: it shows "Open now"
   // The fixtures' images are served locally (a 1x1 PNG): an unresolvable host made each load wait on DNS.
   await page.route("https://cdn.example.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
   await page.route("**/api/v1/public/artists/maria-silva", (r) => r.fulfill(json(ARTIST)));
@@ -167,7 +168,7 @@ test("public headers pin by viewport height, and the quick-book bar always stays
 // footer must sit above the bar, not under it, at both text sizes.
 const QUICK_BOOK_PAGES = [
   { name: "artist", path: "/artist/maria-silva", label: "Book with Maria" },
-  { name: "studio", path: "/s/tinta-alma", label: "Book an Appointment" },
+  { name: "studio", path: "/s/tinta-alma", label: "Book an appointment" },
 ] as const;
 
 for (const p of QUICK_BOOK_PAGES) {

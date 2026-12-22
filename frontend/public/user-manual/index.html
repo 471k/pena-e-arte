@@ -866,42 +866,63 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Studio profile page</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓ (own studio, reply to reviews)</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>A studio's public page at <code>/s/&lt;slug&gt;</code> — a hero cover photo, description, star rating, the studio's artist roster, a portfolio gallery, and reviews, with a sticky "Book an Appointment" button and contact details — phone, social media links, and a "Get Directions" link to Google Maps — in the sidebar. On phones and tablets, where the sidebar comes after the portfolio, the same "Book an Appointment" button stays pinned to the bottom of the screen, as on an artist's page, and scrolling to the very end never hides the page's last line under it. A social link shows a green "Verified" badge when the studio has proven it owns that account. The address to share is <code>tattooos.co/s/&lt;slug&gt;</code>: the page also opens under the app's own address, but <code>tattooos.co</code> is the one used in the QR code, in search results and in link previews.</p>
+<p>A studio's public page at <code>/s/&lt;slug&gt;</code>: its name, rating and address at the top, then its description, photos, services with prices, how booking works, its artists and its reviews. A side panel holds the "Book an appointment" button, the opening hours, and the address, directions, phone number and social links; it stays in view while you scroll. On phones and tablets, "Call", "Directions" and "Share" sit under the studio's name with the hours folded below them, and the same "Book an appointment" button stays pinned to the bottom of the screen, as on an artist's page; scrolling to the very end never hides the page's last line under it. A part that the studio hasn't filled in isn't shown. The address to share is <code>tattooos.co/s/&lt;slug&gt;</code>: the page also opens under the app's own address, but <code>tattooos.co</code> is the one used by the Share button, in the QR code, in search results and in link previews.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 480" role="img" aria-label="Studio profile page wireframe">
-<rect width="760" height="34" fill="currentColor" fill-opacity="0.06"/>
-<text x="16" y="21" font-size="11" font-weight="700">TattooOS</text>
-<rect x="0" y="34" width="760" height="90" fill="currentColor" fill-opacity="0.08"/>
-<text x="20" y="105" font-size="18" font-weight="700">Ink &amp; Soul Studio</text>
-<text x="20" y="150" font-size="10" fill-opacity="0.6">📍 Lisbon · ★★★★☆ 4.3 (28 reviews)</text>
-<text x="20" y="168" font-size="10" fill-opacity="0.5">Description paragraph…</text>
-<text x="20" y="195" font-size="12" font-weight="700">Artists (3)</text>
-<rect x="20" y="205" width="220" height="50" rx="6" fill="currentColor" fill-opacity="0.05"/>
-<rect x="250" y="205" width="220" height="50" rx="6" fill="currentColor" fill-opacity="0.05"/>
-<text x="20" y="285" font-size="12" font-weight="700">Portfolio (12)</text>
-<rect x="20" y="295" width="100" height="90" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<rect x="128" y="295" width="100" height="130" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<rect x="236" y="295" width="100" height="70" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<text x="20" y="440" font-size="12" font-weight="700">Reviews</text>
-<rect x="520" y="140" width="220" height="200" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
-<rect x="536" y="156" width="188" height="30" rx="4" fill="#7c3aed"/><text x="590" y="176" font-size="10" fill="#fff">Book an Appointment</text>
-<text x="536" y="210" font-size="9" fill-opacity="0.6">📞 phone · @handle ✓ · 🧭 Get Directions</text>
-<text x="600" y="120" font-size="10" fill-opacity="0.7">Sticky sidebar</text>
-<line x1="595" y1="125" x2="620" y2="140" stroke="currentColor" stroke-opacity="0.4" stroke-dasharray="3,3"/>
+<svg viewBox="0 0 760 560" role="img" aria-label="Studio profile page wireframe">
+<rect width="760" height="30" fill="currentColor" fill-opacity="0.06"/>
+<text x="16" y="20" font-size="11" font-weight="700">TattooOS</text>
+<text x="20" y="48" font-size="9" fill-opacity="0.6">‹ All studios</text>
+<rect x="0" y="58" width="760" height="66" fill="currentColor" fill-opacity="0.08"/>
+<rect x="20" y="68" width="46" height="46" rx="6" fill="currentColor" fill-opacity="0.12"/><text x="43" y="96" font-size="13" font-weight="700" text-anchor="middle">IS</text>
+<text x="78" y="84" font-size="16" font-weight="700">Ink &amp; Soul Studio</text>
+<text x="78" y="99" font-size="9" fill-opacity="0.7">★★★★☆ 4.3 · 28 reviews</text>
+<text x="78" y="113" font-size="9" fill-opacity="0.7">Rua das Flores 10, Lisbon</text>
+<rect x="676" y="80" width="64" height="24" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.35"/><text x="708" y="96" font-size="10" text-anchor="middle">Share</text>
+<text x="20" y="150" font-size="12" font-weight="700">About</text>
+<text x="20" y="166" font-size="9" fill-opacity="0.5">Description paragraph…</text>
+<text x="20" y="190" font-size="12" font-weight="700">Portfolio</text>
+<rect x="20" y="198" width="150" height="52" rx="4" fill="currentColor" fill-opacity="0.05"/><rect x="178" y="198" width="150" height="52" rx="4" fill="currentColor" fill-opacity="0.05"/><rect x="336" y="198" width="150" height="52" rx="4" fill="currentColor" fill-opacity="0.05"/>
+<text x="20" y="276" font-size="12" font-weight="700">Services</text>
+<text x="20" y="295" font-size="10">Small tattoo</text><text x="20" y="308" font-size="8" fill-opacity="0.6">1 hour · Deposit €20</text><text x="430" y="300" font-size="10" text-anchor="end">From €80</text>
+<rect x="442" y="287" width="44" height="20" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.35"/><text x="464" y="300" font-size="9" text-anchor="middle">Book</text>
+<line x1="20" y1="316" x2="486" y2="316" stroke="currentColor" stroke-opacity="0.2"/>
+<text x="20" y="340" font-size="12" font-weight="700">How booking works</text>
+<text x="20" y="357" font-size="9" fill-opacity="0.6">1 Choose…</text><text x="178" y="357" font-size="9" fill-opacity="0.6">2 Send your request…</text><text x="336" y="357" font-size="9" fill-opacity="0.6">3 The studio confirms…</text>
+<text x="20" y="384" font-size="12" font-weight="700">Artists</text>
+<rect x="20" y="392" width="228" height="92" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="32" y="410" font-size="10" font-weight="700">Elena Martins</text><text x="32" y="422" font-size="8" fill-opacity="0.6">Realism, Fineline +2</text>
+<rect x="32" y="430" width="22" height="22" rx="2" fill="currentColor" fill-opacity="0.08"/><rect x="58" y="430" width="22" height="22" rx="2" fill="currentColor" fill-opacity="0.08"/><rect x="84" y="430" width="22" height="22" rx="2" fill="currentColor" fill-opacity="0.08"/><rect x="110" y="430" width="22" height="22" rx="2" fill="currentColor" fill-opacity="0.08"/>
+<rect x="32" y="458" width="96" height="18" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.35"/><text x="80" y="470" font-size="8" text-anchor="middle">Book with Elena</text><text x="188" y="470" font-size="8" text-anchor="middle">View profile</text>
+<rect x="258" y="392" width="228" height="92" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="20" y="512" font-size="12" font-weight="700">Reviews</text>
+<text x="20" y="528" font-size="9" fill-opacity="0.6">Had a session here? Sign in to leave a review</text>
+<text x="380" y="552" font-size="8" fill-opacity="0.6" text-anchor="middle">Powered by TattooOS · Privacy Policy · Studio Terms · Client Terms · Refund Policy · Contact</text>
+<rect x="520" y="140" width="220" height="284" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<rect x="536" y="156" width="188" height="30" rx="4" fill="#7c3aed"/><text x="630" y="175" font-size="10" fill="#fff" text-anchor="middle">Book an appointment</text>
+<text x="536" y="208" font-size="10" font-weight="700">Hours</text><text x="536" y="222" font-size="9">Open now · closes 18:00</text>
+<text x="536" y="238" font-size="8" fill-opacity="0.6">Monday</text><text x="724" y="238" font-size="8" fill-opacity="0.6" text-anchor="end">09:00–18:00</text>
+<text x="536" y="251" font-size="8" font-weight="700">Tuesday</text><text x="724" y="251" font-size="8" font-weight="700" text-anchor="end">09:00–18:00</text>
+<text x="536" y="264" font-size="8" fill-opacity="0.6">… all seven days</text><text x="724" y="264" font-size="8" fill-opacity="0.6" text-anchor="end">Closed</text>
+<text x="536" y="280" font-size="9">Closed 24–26 Dec</text>
+<text x="536" y="306" font-size="10" font-weight="700">Contact and location</text>
+<text x="536" y="322" font-size="8" fill-opacity="0.6">Rua das Flores 10, Lisbon</text><text x="536" y="340" font-size="8" fill-opacity="0.6">Get directions</text><text x="536" y="358" font-size="8" fill-opacity="0.6">Phone number</text><text x="536" y="376" font-size="8" fill-opacity="0.6">Instagram @handle ✓ Verified</text>
 </svg>
 </figure>
-<figcaption>Studio profile — gallery lightbox opens on click, sidebar CTA stays visible while scrolling</figcaption>
-<h3>Steps (in page order)</h3>
+<figcaption>Studio profile — the side panel stays in view while you scroll; clicking a photo opens it full-size</figcaption>
+<h3>What's on the page (in order)</h3>
 <ol class="steps">
-<li>Hero cover photo and studio name at the top.</li>
-<li>City, star rating and review count, and description.</li>
-<li><span class="step-title">Artists</span> grid — click any artist card to open their own profile page.</li>
-<li><span class="step-title">Portfolio</span> masonry gallery — click a photo to open it full-size in a lightbox.</li>
-<li><span class="step-title">Reviews</span> section at the bottom, with a form to leave your own review (sign-in required, and you need a completed appointment at this studio).</li>
-<li>In the sidebar: <span class="step-title">Book an Appointment</span> button (takes signed-out visitors straight to a guest checkout booking form for this studio — no sign-in required), phone number, verified social media links (Instagram, TikTok, Facebook, X, YouTube — whichever the studio has set up), and a <span class="step-title">Get Directions</span> link that opens the studio's pinned location in Google Maps.</li>
+<li><span class="step-title">The top</span>: the studio's name, rating and address, with its logo. A cover photo shows behind them; a studio without a cover or a logo shows its initials. Click the rating to go to the reviews. <span class="step-title">All studios</span> above it opens Discover's list of studios; if you came from another page of TattooOS, it says <span class="step-title">Back</span> and takes you there.</li>
+<li><span class="step-title">About</span> and <span class="step-title">Portfolio</span>: the studio's description and its photos. Click a photo to open it full-size.</li>
+<li><span class="step-title">Services</span>: what you can book, how long each takes and its price. <em>From</em> means that the price depends on size and detail, and the studio confirms the final price; <em>Price on request</em> means that the studio tells you. A deposit is on the service's line; <em>Deposit depends on the artist</em> means that it's a share of the artist's rate. Click a service to open the booking form with it chosen. With more than eight, <span class="step-title">Show all services</span> shows the rest.</li>
+<li><span class="step-title">How booking works</span>: you send a request, and nothing is charged when you send it. The studio confirms by email. If there's a deposit, you pay it separately, after sending your request.</li>
+<li><span class="step-title">Artists</span>: each artist's styles, rating and, when the studio has more than one artist, up to four photos. <span class="step-title">Book with [first name]</span> opens the booking form with that artist chosen; <span class="step-title">View profile</span> opens the artist's own page.</li>
+<li><span class="step-title">Reviews</span>, with a form to leave your own (sign-in required, and you need a completed appointment at this studio). Signed out, a line says "Had a session here? Sign in to leave a review".</li>
+<li><span class="step-title">Side panel</span>: <span class="step-title">Book an appointment</span> (signed-out visitors go straight to a guest checkout form for this studio, no sign-in required), then <span class="step-title">Hours</span>: whether the studio is open now, all seven days with today in bold, and the days it will be closed in the next 30 days. Below that, the address, <span class="step-title">Get directions</span>, the phone number and the social links the studio has set up (Instagram, TikTok, Facebook, X, YouTube). A green "Verified" badge means that the studio has proven it owns that account.</li>
+<li><span class="step-title">Share</span> opens your phone's share menu; in a browser without one, it copies the page's address and says "Link copied".</li>
 </ol>
+<div class="callout callout-tip"><strong>Hours are the studio's local time.</strong> If you're in another time zone, the page says so under the week. "Open now" follows the studio's clock, not yours.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> the studio owner can reply publicly to any review directly from this same page when signed in.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> "Get Directions" opens Google Maps in a new tab — on a phone, this hands off straight to the Google Maps app if it's installed.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> "Get directions" opens Google Maps in a new tab — on a phone, this hands off straight to the Google Maps app if it's installed.</div>
 <div class="callout callout-tip"><strong>Reviews aren't one-and-done:</strong> you can leave a new review every time you have a completed appointment at a studio — it's not capped to one review per client, ever. Pick which visit you're reviewing if you have more than one eligible one. Each visit is listed by its date on the studio's calendar, so it matches the studio's records even if you're in another time zone.</div>
 <div class="crosslinks">See also: <a href="#guest-artist-portfolio">Artist profile page</a>, <a href="#client-book">Book an appointment</a></div>
 </section>
@@ -922,7 +943,7 @@ ol.steps li { margin: 6px 0; }
 <text x="20" y="216" font-size="9" fill-opacity="0.5">Bio text…</text>
 <rect x="20" y="228" width="60" height="18" rx="9" fill="currentColor" fill-opacity="0.08"/><text x="28" y="241" font-size="8">Realism</text>
 <text x="20" y="266" font-size="10" fill-opacity="0.6">From 90/hr</text>
-<rect x="20" y="276" width="140" height="28" rx="4" fill="#7c3aed"/><text x="35" y="295" font-size="10" fill="#fff">Book an Appointment</text>
+<rect x="20" y="276" width="140" height="28" rx="4" fill="#7c3aed"/><text x="35" y="295" font-size="10" fill="#fff">Book an appointment</text>
 <text x="200" y="70" font-size="12" font-weight="700">Portfolio (18)</text>
 <rect x="200" y="80" width="55" height="10" rx="5" fill="#7c3aed"/><text x="207" y="88" font-size="7" fill="#fff">All</text>
 <rect x="260" y="80" width="65" height="10" rx="5" fill="currentColor" fill-opacity="0.06"/>
@@ -943,7 +964,7 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li><span class="step-title">Profile strength nudge</span> — shown only when viewing your own profile as an artist, listing missing fields (bio, photo, specialties, portfolio, rate).</li>
 <li>Avatar, name, studio link, star rating, bio, specialty chips, hourly rate.</li>
-<li><span class="step-title">Book an Appointment</span> button (also pinned to the bottom of the screen on phones and tablets, as <span class="step-title">Book with [first name]</span>).</li>
+<li><span class="step-title">Book an appointment</span> button (it opens the booking form with this artist chosen; also pinned to the bottom of the screen on phones and tablets, as <span class="step-title">Book with [first name]</span>).</li>
 <li><span class="step-title">Portfolio</span> grid with two filter rows: <em>Show</em> (Fresh / Healed / Flash &amp; designs, shown only when the artist has at least 2 categories tagged) and <em>Style</em> — click any photo for a lightbox with per-photo reviews.</li>
 <li><span class="step-title">Flash</span> section (only shown when the artist has catalog items) — a grid of pre-made designs with price and a <span class="step-title">Book this design</span> button per item.</li>
 <li><span class="step-title">Social links</span> next to the artist's name — Instagram, TikTok, Facebook, X, YouTube, whichever they've verified — plus an <span class="step-title">Instagram</span> photo section (only shown if the artist connected an account and has visible posts). The Instagram section follows the artist's account: posts deleted or archived on Instagram disappear here within a day.</li>
@@ -1163,7 +1184,7 @@ ol.steps li { margin: 6px 0; }
 <text x="236" y="130" font-size="13" font-weight="700">Ink &amp; Soul Studio</text>
 <text x="236" y="146" font-size="9" fill-opacity="0.6">📍 Lisbon</text>
 <text x="236" y="164" font-size="8" fill-opacity="0.5">Description text…</text>
-<rect x="236" y="180" width="288" height="26" rx="4" fill="#7c3aed"/><text x="300" y="197" font-size="10" fill="#fff">Book an Appointment</text>
+<rect x="236" y="180" width="288" height="26" rx="4" fill="#7c3aed"/><text x="300" y="197" font-size="10" fill="#fff">Book an appointment</text>
 <text x="236" y="226" font-size="9" font-weight="700">Our artists</text>
 <rect x="236" y="234" width="288" height="34" rx="4" fill="currentColor" fill-opacity="0.05"/>
 <rect x="236" y="272" width="288" height="34" rx="4" fill="currentColor" fill-opacity="0.05"/>
@@ -1174,7 +1195,7 @@ ol.steps li { margin: 6px 0; }
 <h3>Steps</h3>
 <ol class="steps">
 <li>Cover photo, studio name, city, and description at the top.</li>
-<li>Click <span class="step-title">Book an Appointment</span> — this opens the full studio page in a new tab (since the booking form itself needs the full site).</li>
+<li>Click <span class="step-title">Book an appointment</span> — this opens the full studio page in a new tab (since the booking form itself needs the full site).</li>
 <li>Browse the artist list below.</li>
 <li>A small "Powered by TattooOS" badge (the TattooOS logo, linking to TattooOS) is shown at the bottom, unless the studio has turned off <a href="#owner-branding">Platform branding</a> on a plan that allows it.</li>
 </ol>
@@ -1242,7 +1263,7 @@ ol.steps li { margin: 6px 0; }
 <li>Click <span class="step-title">Reschedule</span> to move the same booking to a new date, time, or duration (only enabled with enough notice — otherwise contact the studio directly). The dialog first checks whether the booking can still be moved and, if not, says why before you pick a time. Choose a new time under <span class="step-title">Open times</span> or type one; if it's booked by someone else before you confirm, the dialog says so, keeps your choices and shows the nearest open times. Your booking's current time never counts against the new one, so moving it by an hour works even when the times overlap. A time outside the studio's or your artist's hours, or on a day they're off, can't be chosen. The date and time you pick are the studio's local time (the field names its time zone); if you're elsewhere, a line shows what that is in your own time. A time the clocks skip can't be picked, and one that happens twice uses the first.</li>
 <li>Click <span class="step-title">View appointment details</span> on a booking to open its own page (see <a href="#client-appointment-page">Your appointment page</a>). Reschedule and Cancel appointment work the same there, under <span class="step-title">Need to change or cancel?</span>.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> arriving from a specific studio's public page (via its Book button) automatically switches your active studio to that one first (or, if you're not signed in, takes you straight to that studio's guest checkout form).</div>
+<div class="callout callout-tip"><strong>Tip:</strong> on a studio's page, <span class="step-title">Book</span> next to a service or <span class="step-title">Book with …</span> on an artist opens this form with it already chosen; you can still change it. Arriving from a specific studio's public page automatically switches your active studio to that one first (or, if you're not signed in, takes you straight to that studio's guest checkout form).</div>
 <div class="callout callout-tip"><strong>Lek prices:</strong> at studios in Albania that price in euros, prices and deposits also show the amount in lek (≈), at the Bank of Albania's latest official rate. The lek amount is fixed when you pay.</div>
 <div class="callout callout-tip"><strong>Paying the deposit:</strong> if the studio takes a deposit, you can pay it right after you submit. On the Card tab, the <span class="step-title">Amount to pay</span> is shown above the payment box, which opens when you click <span class="step-title">Pay by card</span>. You can also pay later with <span class="step-title">Pay deposit</span> on the booking under My Bookings.</div>
 <div class="callout callout-tip"><strong>Guest checkout — what happens after you submit:</strong> your request goes to the studio straight away, and you'll receive two emails: "Booking request received" with the date and length of your request (plus a text message if you gave a phone number), and "Set your password to manage your booking" with a link to set your password and a link to confirm your email. The booking stays a request until the studio confirms it. Set your password, then sign in to see the booking under My Bookings and manage it. Lost the email or never got it? Use "Forgot password" on the login page with the same email address any time — no separate resend needed.</div>
@@ -3949,7 +3970,7 @@ ol.steps li { margin: 6px 0; }
 <li>the "Powered by TattooOS" footer on the booking page clients use when signed in;</li>
 <li>the "Powered by TattooOS" footer on the booking widget you embed on your own website (see <a href="#owner-embed">Embed code</a>).</li>
 </ul>
-<p>It does not reach your studio and artist pages on tattooos.co (<code>/s/&lt;slug&gt;</code> and <code>/artist/&lt;slug&gt;</code>). Those always show "Powered by TattooOS", because they are part of TattooOS's own site rather than yours. The widget's <span class="step-title">Book an Appointment</span> button opens your studio page there, so a client who books will see the line on that page.</p>
+<p>It does not reach your studio and artist pages on tattooos.co (<code>/s/&lt;slug&gt;</code> and <code>/artist/&lt;slug&gt;</code>). Those always show "Powered by TattooOS", because they are part of TattooOS's own site rather than yours. The widget's <span class="step-title">Book an appointment</span> button opens your studio page there, so a client who books will see the line on that page.</p>
 <p>Your studio's name stays at the top of every receipt either way. The change applies to emails and consent forms created after you switch it; receipts are created fresh on every download, so they always follow the current setting.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Branding settings wireframe">
