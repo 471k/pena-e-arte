@@ -15,7 +15,7 @@ namespace Pena_e_Arte.Application.Public.Queries;
 // they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
 public record GetPublicStudioQuery(string Slug) : IRequest<PublicStudioResponse?>, IHoldsOneConnection;
 
-public class GetPublicStudioHandler(IAppDbContext db)
+public class GetPublicStudioHandler(IAppDbContext db, TimeProvider time)
     : IRequestHandler<GetPublicStudioQuery, PublicStudioResponse?>
 {
     public async Task<PublicStudioResponse?> Handle(
@@ -93,8 +93,9 @@ public class GetPublicStudioHandler(IAppDbContext db)
         // Approved: public portfolio query — same class as the other reads in this handler. Dates are whole days on the
         // studio's own calendar, both ends included; from yesterday, because "today" there can still be yesterday in
         // UTC. The page decides what "today" is. The reason never leaves the server: it isn't even read.
-        DateTime closuresFrom = DateTime.UtcNow.Date.AddDays(-1);
-        DateTime closuresUntil = DateTime.UtcNow.Date.AddDays(60);
+        DateTime todayUtc = time.GetUtcNow().UtcDateTime.Date;
+        DateTime closuresFrom = todayUtc.AddDays(-1);
+        DateTime closuresUntil = todayUtc.AddDays(60);
         var closures = await db.StudioClosures
             .IgnoreQueryFilters()
             .Where(c => c.StudioId == studio.Id && c.DeletedAt == null

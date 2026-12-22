@@ -12,7 +12,10 @@ public class GetPublicStudioHandlerTests
 {
     private readonly FakeDbContext _db = FakeDbContext.Create();
 
-    private GetPublicStudioHandler CreateSut() => new(_db);
+    // Late on a UTC evening: in studios east of Greenwich it is already the next day.
+    private static readonly DateTimeOffset Now = new(2026, 12, 22, 23, 30, 0, TimeSpan.Zero);
+
+    private GetPublicStudioHandler CreateSut() => new(_db, new FixedTimeProvider(Now));
 
     private static Studio MakeStudio(string slug = "test-studio", bool active = true) => new()
     {
@@ -472,7 +475,7 @@ public class GetPublicStudioHandlerTests
     {
         Studio studio = MakeStudio();
         _db.Studios.Add(studio);
-        DateTime today = DateTime.UtcNow.Date;
+        DateTime today = Now.UtcDateTime.Date;
         StudioClosure Closure(Guid studioId, int from, int to, bool deleted = false) => new()
         {
             StudioId = studioId,
@@ -508,7 +511,7 @@ public class GetPublicStudioHandlerTests
         await _db.SaveChangesAsync();
         (await CreateSut().Handle(new GetPublicStudioQuery("test-studio"), default))!.UpcomingClosures.Should().BeEmpty();
 
-        DateTime today = DateTime.UtcNow.Date;
+        DateTime today = Now.UtcDateTime.Date;
         for (int i = 1; i <= 7; i++)
             _db.StudioClosures.Add(new StudioClosure { StudioId = studio.Id, StartDate = today.AddDays(i * 2), EndDate = today.AddDays(i * 2), Reason = "x" });
         await _db.SaveChangesAsync();

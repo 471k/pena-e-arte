@@ -228,7 +228,7 @@ public class StudioDiscoverListingTests
     {
         await SeedStudioAsync("unlisted", listed: false);
 
-        PublicStudioResponse? page = await new GetPublicStudioHandler(_db).Handle(new GetPublicStudioQuery("unlisted"), default);
+        PublicStudioResponse? page = await new GetPublicStudioHandler(_db, TimeProvider.System).Handle(new GetPublicStudioQuery("unlisted"), default);
 
         page.Should().NotBeNull();
         page!.ListedOnDiscover.Should().BeFalse();
@@ -254,7 +254,7 @@ public class StudioDiscoverListingTests
         Studio listed = await SeedStudioAsync("listed", listed: true);
         await SeedArtistAsync(listed, "ana");
 
-        (await new GetPublicStudioHandler(_db).Handle(new GetPublicStudioQuery("listed"), default))!
+        (await new GetPublicStudioHandler(_db, TimeProvider.System).Handle(new GetPublicStudioQuery("listed"), default))!
             .ListedOnDiscover.Should().BeTrue();
         (await new GetPublicArtistHandler(_db).Handle(new GetPublicArtistQuery("ana", null), default))!
             .ListedOnDiscover.Should().BeTrue();
@@ -265,7 +265,7 @@ public class StudioDiscoverListingTests
     {
         Studio unlisted = await SeedStudioAsync("unlisted", listed: false);
         await SeedArtistAsync(unlisted, "hidden");
-        PublicStudioResponse studioPage = (await new GetPublicStudioHandler(_db).Handle(new GetPublicStudioQuery("unlisted"), default))!;
+        PublicStudioResponse studioPage = (await new GetPublicStudioHandler(_db, TimeProvider.System).Handle(new GetPublicStudioQuery("unlisted"), default))!;
         PublicArtistResponse artistPage = (await new GetPublicArtistHandler(_db).Handle(new GetPublicArtistQuery("hidden", null), default))!;
 
         string studioHtml = SeoShellHtmlWriter.BuildStudioShell(studioPage, "https://tattooos.co");
@@ -283,7 +283,7 @@ public class StudioDiscoverListingTests
     {
         Studio listed = await SeedStudioAsync("listed", listed: true);
         await SeedArtistAsync(listed, "ana");
-        PublicStudioResponse studioPage = (await new GetPublicStudioHandler(_db).Handle(new GetPublicStudioQuery("listed"), default))!;
+        PublicStudioResponse studioPage = (await new GetPublicStudioHandler(_db, TimeProvider.System).Handle(new GetPublicStudioQuery("listed"), default))!;
         PublicArtistResponse artistPage = (await new GetPublicArtistHandler(_db).Handle(new GetPublicArtistQuery("ana", null), default))!;
 
         SeoShellHtmlWriter.BuildStudioShell(studioPage, "https://tattooos.co")

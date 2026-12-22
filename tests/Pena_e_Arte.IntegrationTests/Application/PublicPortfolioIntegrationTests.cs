@@ -18,7 +18,7 @@ public class PublicPortfolioIntegrationTests(DatabaseFixture fixture)
         Studio studio = await SeedStudio(isActive: true);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        GetPublicStudioHandler handler = new(db);
+        GetPublicStudioHandler handler = new(db, TimeProvider.System);
         PublicStudioResponse? result = await handler.Handle(new GetPublicStudioQuery(studio.Slug), default);
 
         result.Should().NotBeNull();
@@ -33,7 +33,7 @@ public class PublicPortfolioIntegrationTests(DatabaseFixture fixture)
         Studio studio = await SeedStudio(isActive: false);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        GetPublicStudioHandler handler = new(db);
+        GetPublicStudioHandler handler = new(db, TimeProvider.System);
         PublicStudioResponse? result = await handler.Handle(new GetPublicStudioQuery(studio.Slug), default);
 
         result.Should().BeNull();
@@ -43,7 +43,7 @@ public class PublicPortfolioIntegrationTests(DatabaseFixture fixture)
     public async Task GetPublicStudio_UnknownSlug_ReturnsNull()
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        GetPublicStudioHandler handler = new(db);
+        GetPublicStudioHandler handler = new(db, TimeProvider.System);
         PublicStudioResponse? result = await handler.Handle(new GetPublicStudioQuery("does-not-exist-xyz"), default);
 
         result.Should().BeNull();
@@ -56,7 +56,7 @@ public class PublicPortfolioIntegrationTests(DatabaseFixture fixture)
         await SeedArtist(studio.Id, "ink-master");
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        GetPublicStudioHandler handler = new(db);
+        GetPublicStudioHandler handler = new(db, TimeProvider.System);
         PublicStudioResponse? result = await handler.Handle(new GetPublicStudioQuery(studio.Slug), default);
 
         result!.Artists.Should().HaveCount(1);
@@ -75,7 +75,7 @@ public class PublicPortfolioIntegrationTests(DatabaseFixture fixture)
         await deleteSeed.SaveChangesAsync();
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        GetPublicStudioHandler handler = new(db);
+        GetPublicStudioHandler handler = new(db, TimeProvider.System);
         PublicStudioResponse? result = await handler.Handle(new GetPublicStudioQuery(studio.Slug), default);
 
         result!.Artists.Should().BeEmpty();

@@ -98,7 +98,11 @@ public class OwnerDashboardIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext ctx = fixture.CreateDbContext(studioId);
         Artist artist = new()
         {
-            StudioId = studioId, UserId = Guid.NewGuid(), FirstName = "P", LastName = "Q", Email = $"{Guid.NewGuid():N}@a.test",
+            StudioId = studioId,
+            UserId = Guid.NewGuid(),
+            FirstName = "P",
+            LastName = "Q",
+            Email = $"{Guid.NewGuid():N}@a.test",
             DeletedAt = artistDeleted ? DateTime.UtcNow : null,
         };
         if (withPage) artist.SetSlug("p-" + artist.Id.ToString("N")[..12]);
@@ -108,7 +112,9 @@ public class OwnerDashboardIntegrationTests(DatabaseFixture fixture)
         {
             ctx.PortfolioImages.Add(new PortfolioImage
             {
-                StudioId = studioId, ArtistId = artist.Id, ImageUrl = $"{artist.Id:N}-{i}.jpg",
+                StudioId = studioId,
+                ArtistId = artist.Id,
+                ImageUrl = $"{artist.Id:N}-{i}.jpg",
                 DeletedAt = photosDeleted ? DateTime.UtcNow : null,
             });
         }

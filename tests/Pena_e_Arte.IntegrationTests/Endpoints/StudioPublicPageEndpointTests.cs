@@ -138,7 +138,7 @@ public class StudioPublicPageEndpointTests(DatabaseFixture fixture)
 
         // No tenant, as an anonymous visitor's request has none.
         await using AppDbContext anonymous = fixture.CreateDbContext(Guid.Empty);
-        PublicStudioResponse? answer = await new GetPublicStudioHandler(anonymous)
+        PublicStudioResponse? answer = await new GetPublicStudioHandler(anonymous, TimeProvider.System)
             .Handle(new GetPublicStudioQuery(studioId.ToString("N")[..12]), default);
         string json = JsonSerializer.Serialize(answer, JsonSerializerOptions.Web);
 
