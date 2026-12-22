@@ -43,6 +43,15 @@ export async function mockAuthLogin(page: Page, token: string) {
 }
 
 /**
+ * index.html loads Google's and Apple's sign-in scripts from the internet, and `waitForLoadState("networkidle")` waits
+ * for them: a slow answer from either failed a test that has nothing to do with them. This answers every outside
+ * address with an empty script. Call it before the other mocks: Playwright asks the newest route first.
+ */
+export async function answerOutsideRequests(page: Page) {
+  await page.route(/^https:\/\//, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+}
+
+/**
  * Registers a catch-all fallback for every /api/v1/* call before any page-specific
  * mocks. Playwright runs the most-recently-registered matching route first, so
  * routes registered after this one (the specific per-page mocks) take priority —

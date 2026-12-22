@@ -5,14 +5,14 @@ import { gzipSync } from "node:zlib";
 import { build, preview, type PreviewServer, type Rolldown } from "vite";
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page, type Response } from "@playwright/test";
-import { loginAs, mockApiFallback, OWNER_TOKEN } from "./helpers";
+import { answerOutsideRequests, loginAs, mockApiFallback, OWNER_TOKEN } from "./helpers";
 
 // PAGES-ON-DEMAND (20 Dec 2026): each page's code is fetched when the page is opened. This spec builds the app and
 // serves that build: the dev server has no chunks to count, and Vite reports a missing chunk (`vite:preloadError`)
 // only in a build. The other specs keep using the dev server.
 
-/** The JS that `/` may fetch, Discover's prefetch included, gzipped. Measured on 20 Dec 2026, plus 10%. */
-const HOME_JS_LIMIT_BYTES = 483_000;
+/** The JS that `/` may fetch, Discover's prefetch included, gzipped. Measured on 22 Dec 2026 (354,807), plus 10%. */
+const HOME_JS_LIMIT_BYTES = 391_000;
 
 const PORT = 4183;
 const ORIGIN = `http://localhost:${PORT}`;
@@ -41,8 +41,7 @@ test.afterAll(async () => {
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
-  // The sign-in scripts in index.html: not this app's, and not needed here.
-  await page.route(/^https:\/\//, (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  await answerOutsideRequests(page);
   await mockApiFallback(page);
 });
 

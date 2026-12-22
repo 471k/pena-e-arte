@@ -4,7 +4,7 @@ import {
   mockHomeRows, mockOnlyFarAway, HOME_PHOTOS,
   STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID, PAYMENT_ID,
   CLIENT_TOKEN, OWNER_TOKEN,
-  mockAuthLogin, mockApiFallback, mockStudioZone, mockPublicStudio, PUBLIC_STUDIO_FIXTURE, loginAs,
+  answerOutsideRequests, mockAuthLogin, mockApiFallback, mockStudioZone, mockPublicStudio, PUBLIC_STUDIO_FIXTURE, loginAs,
 } from "./helpers";
 
 // WCAG 2.1 AA automated coverage (CLAUDE.md non-negotiable rule 6 — matches current
@@ -792,6 +792,7 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
   for (const path of SCOPED_PAGES) {
     test(`${path} is inside the public accent scope and has no contrast violations`, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+      await answerOutsideRequests(page);
       await mockApiFallback(page);
       await mockHomeRows(page, 3);
       await mockPublicStudio(page);
@@ -867,6 +868,7 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
   for (const [path, title] of ONE_H1_PAGES) {
     test(`${path} has exactly one h1, its page title`, async ({ page }) => {
       await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+      await answerOutsideRequests(page);
       await mockApiFallback(page);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
