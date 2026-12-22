@@ -270,7 +270,7 @@ export function OwnerLayout() {
     if (headerFolded && step.inNavDrawerBelowSm) setNavOpen(true);
   }, [onBeforeTourStep, headerFolded, setNavOpen]);
   return (
-    <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
+    <div data-theme="after-hours" data-app-shell className="flex flex-1 flex-col bg-background">
       <SkipToContent />
       <SuspensionBanner studio={studio} />
       <ReadOnlyBanner />

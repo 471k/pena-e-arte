@@ -152,9 +152,9 @@ function ClientList({ initialSearch }: { initialSearch: string }) {
         : "No clients in this studio yet.";
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-page bg-background">
       {/* S05: wraps instead of overflowing. At 390 the actions ran 30px past the screen (100px at 320). */}
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-6 py-3 border-b bg-background sticky top-0 z-10">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <div className="flex items-center gap-2">
           <Users className="h-5 w-5" />
           <span className="font-semibold tracking-tight">Clients</span>

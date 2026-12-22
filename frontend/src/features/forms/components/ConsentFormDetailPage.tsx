@@ -60,7 +60,7 @@ function MissingDocumentNotice({ isClient }: { isClient: boolean }) {
 
 function PageHeader({ onBack }: { onBack: () => void }) {
   return (
-    <header className="flex items-center gap-3 px-6 py-3 border-b bg-background sticky top-0 z-10">
+    <header className="flex items-center gap-3 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
       <Button
         variant="ghost"
         size="sm"
@@ -313,7 +313,7 @@ export function ConsentFormDetailPage() {
   const goBack = () => navigate("/forms/consent");
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-page bg-background">
       <PageHeader onBack={goBack} />
 
       <main className="max-w-2xl mx-auto px-4 py-6">

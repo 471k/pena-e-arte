@@ -37,8 +37,8 @@ export function PurchasePackagePage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-0 z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <PackageIcon className="h-5 w-5" />
         <span className="font-semibold tracking-tight">{onSale ? "Buy a Package" : "Packages"}</span>
       </header>

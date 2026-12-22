@@ -181,7 +181,7 @@ export function DashboardPage() {
   const showDay = !loadingAppts && !apptError && todayAppts !== undefined && ranges !== null && zone.status === "ready";
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-page bg-background">
       {/* OWNER-DASHBOARD 2.1: one 40px gap between sections, 12px from a section's heading to its content. */}
       <main className="mx-auto max-w-7xl space-y-10 px-4 py-6 sm:px-6 page-lg:px-10 page-lg:py-8" data-testid="dashboard-main">
         {/* The date is the page's title; the button drops under it when the two don't fit side by side (a phone, or

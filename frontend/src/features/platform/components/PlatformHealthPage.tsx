@@ -154,8 +154,8 @@ export function PlatformHealthPage() {
   });
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex flex-wrap items-center gap-2 px-4 page-md:px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex flex-wrap items-center gap-2 px-4 page-md:px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <HeartPulse className="h-5 w-5" aria-hidden="true" />
         <h1 className="font-semibold tracking-tight text-base">Health</h1>
         {data && (

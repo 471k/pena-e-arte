@@ -120,8 +120,8 @@ export function LaunchOfferStepUpsPage() {
   const pageCount = data ? Math.max(1, Math.ceil(data.totalCount / STEP_UP_PAGE_SIZE)) : 1;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-[var(--admin-nav-height)] z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <TrendingUp className="h-5 w-5" aria-hidden="true" />
         <h1 className="font-semibold tracking-tight text-base">Offer step-ups</h1>
         {data && (

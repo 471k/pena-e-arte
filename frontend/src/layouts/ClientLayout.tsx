@@ -110,7 +110,7 @@ export function ClientLayout() {
 
   const { ref: headerRef, folded: headerFolded } = useHeaderFold<HTMLElement>(HEADER_FOLD_BELOW_REM.client);
   return (
-    <div data-theme="after-hours" className="min-h-screen flex flex-col bg-background">
+    <div data-theme="after-hours" data-app-shell className="flex flex-1 flex-col bg-background">
       <SkipToContent />
       <SuspensionBanner role="client" />
       <ReadOnlyBanner />

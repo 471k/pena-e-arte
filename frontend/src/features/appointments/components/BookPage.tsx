@@ -29,7 +29,7 @@ function GuestBookPage({ slug }: { slug: string }) {
   // page it came from has, and the same violet a signed-in client sees on this form inside the app.
   return (
     <PublicThemeScope>
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-page bg-background flex flex-col">
       <PublicPageHeader />
       <div className="flex-1 flex items-start justify-center px-4 py-12">
         <div className="w-full max-w-md space-y-6">
@@ -59,7 +59,7 @@ function NoStudioBookPage() {
 
   return (
     <PublicThemeScope>
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-page bg-background flex flex-col">
       <PublicPageHeader />
       <div className="flex-1 flex items-center justify-center px-4 py-12">
         <div className="flex flex-col items-center justify-center gap-3 text-center">

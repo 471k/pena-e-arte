@@ -3,6 +3,11 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/shared/utils/cn";
 import { settingsGroupElementId, type SettingsGroupId } from "../settingsGroups";
 
+// Where a link to a section lands: 16px under the page's pinned header. The scroll padding clears the top bar and that
+// header, but it is measured a frame after the page appears, and a link from another page scrolls before that. So this
+// adds whatever the padding (`--pinned-top`) doesn't cover yet of the bar, the 3rem header and the 1rem gap.
+const SCROLL_MARGIN = "scroll-mt-[max(1rem,calc(var(--shell-top,0px)+4rem-var(--pinned-top,0px)))]";
+
 interface SettingsGroupProps {
   id:       SettingsGroupId;
   title:    string;
@@ -28,7 +33,7 @@ export function SettingsGroup({ id, title, summary, open, onToggle, collapsible 
 
   if (!collapsible) {
     return (
-      <section id={settingsGroupElementId(id)} aria-labelledby={titleId} data-testid={settingsGroupElementId(id)} className="scroll-mt-16 space-y-4">
+      <section id={settingsGroupElementId(id)} aria-labelledby={titleId} data-testid={settingsGroupElementId(id)} className={cn(SCROLL_MARGIN, "space-y-4")}>
         <div className="px-1">
           <h2 id={titleId} className="text-sm font-semibold text-foreground">{title}</h2>
           <p className="text-xs text-muted-foreground break-words">{summary}</p>
@@ -43,8 +48,7 @@ export function SettingsGroup({ id, title, summary, open, onToggle, collapsible 
       id={settingsGroupElementId(id)}
       aria-labelledby={titleId}
       data-testid={settingsGroupElementId(id)}
-      // Clears the page's sticky header when a link scrolls here.
-      className="scroll-mt-16"
+      className={SCROLL_MARGIN}
     >
       <h2 className="m-0">
         <button

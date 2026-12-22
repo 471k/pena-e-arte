@@ -232,8 +232,8 @@ export function ClientDetailPage() {
 
   if (clientLoading || clientUninitialized || profileLoading || profileUninitialized) {
     return (
-      <div className="min-h-screen bg-background" aria-label="Loading client">
-        <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky top-0 z-10">
+      <div className="min-h-page bg-background" aria-label="Loading client">
+        <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
           <Skeleton className="h-8 w-24" />
         </header>
         <main className="max-w-2xl mx-auto px-4 py-8 space-y-6">
@@ -257,7 +257,7 @@ export function ClientDetailPage() {
 
   if (clientError || !client) {
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
+      <div className="min-h-page bg-background flex flex-col items-center justify-center gap-4">
         <p className="text-sm text-destructive-text">Client not found.</p>
         <Button variant="ghost" size="sm" onClick={() => navigate("/clients")}>
           <ArrowLeft className="h-4 w-4 mr-1" />
@@ -268,8 +268,8 @@ export function ClientDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky top-0 z-10">
+    <div className="min-h-page bg-background">
+      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <Button
           variant="ghost"
           size="sm"

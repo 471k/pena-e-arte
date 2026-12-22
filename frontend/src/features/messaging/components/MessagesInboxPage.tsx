@@ -55,8 +55,8 @@ export function MessagesInboxPage() {
   const selected = conversations?.find((c) => c.id === selectedId) ?? null;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky top-0 z-10">
+    <div className="min-h-page bg-background flex flex-col">
+      <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
         <MessagesSquare className="h-5 w-5" />
         <span className="font-semibold tracking-tight">Messages</span>
         <Button

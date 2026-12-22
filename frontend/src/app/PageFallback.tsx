@@ -11,7 +11,7 @@ const SHOW_AFTER_MS = 300;
 export function PageFallback(): ReactElement {
   const slow: boolean = useElapsed(SHOW_AFTER_MS);
   return (
-    <div role="status" data-testid="page-fallback" className="flex min-h-screen items-center justify-center bg-background p-8 text-sm text-muted-foreground">
+    <div role="status" data-testid="page-fallback" className="flex min-h-page items-center justify-center bg-background p-8 text-sm text-muted-foreground">
       {slow && (
         <span className="flex items-center gap-2">
           <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
