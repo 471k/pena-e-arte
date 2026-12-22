@@ -10,6 +10,7 @@ import { cn } from "@/shared/utils/cn";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { useGetConversationsQuery } from "../messagingApi";
+import { ConversationGone } from "./ConversationGone";
 import { ConversationRow } from "./ConversationRow";
 import { ConversationThread } from "./ConversationThread";
 import { NewConversationDialog } from "./NewConversationDialog";
@@ -47,7 +48,11 @@ export function MessagesInboxPage() {
   // Picking a name creates the conversation on the server before anything is written, and the server lists it for both
   // people. It shows once it has a message (M4); the open one always does.
   const rows = conversations?.filter((c) => c.lastMessageAt || c.id === selectedId) ?? [];
-  const isEmpty = !isLoading && !isError && rows.length === 0;
+  // In the address but not in the list: the client deleted their account, or the link is old. Not said before the list
+  // has loaded or when that failed, because then nobody knows. A new conversation is put into the list as it is created.
+  const isGone = selectedId !== null && !selected && conversations !== undefined && !isError;
+  const inConversation = selected !== null || isGone;
+  const isEmpty = !isLoading && !isError && rows.length === 0 && !isGone;
 
   function openConversation(id: string) {
     setPicked(null);
@@ -72,7 +77,7 @@ export function MessagesInboxPage() {
 
   // Leaving a conversation puts the keyboard back on its row; a conversation nobody wrote in has none.
   const newMessageRef = useRef<HTMLButtonElement>(null);
-  const openId = selected?.id ?? null;
+  const openId = inConversation ? selectedId : null;
   const lastOpenId = useRef<string | null>(null);
   useEffect(() => {
     const left = lastOpenId.current;
@@ -95,7 +100,7 @@ export function MessagesInboxPage() {
       <header
         className={cn(
           "flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10",
-          selected && "max-page-md:sr-only",
+          inConversation && "max-page-md:sr-only",
         )}
       >
         <MessageCircle aria-hidden="true" className="h-5 w-5" />
@@ -105,7 +110,7 @@ export function MessagesInboxPage() {
           type="button"
           variant="outline"
           size="sm"
-          className={cn("ml-auto gap-1.5", selected && "max-page-md:hidden")}
+          className={cn("ml-auto gap-1.5", inConversation && "max-page-md:hidden")}
           onClick={() => setNewMessageOpen(true)}
         >
           <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
@@ -120,7 +125,7 @@ export function MessagesInboxPage() {
             // `relative`: a row's hidden "2 unread" is absolute, and would make the page taller if it weren't clipped here.
             "relative w-full shrink-0 overflow-y-auto overscroll-contain",
             !isEmpty && "page-md:w-80 page-md:border-r",
-            selected && "hidden page-md:block",
+            inConversation && "hidden page-md:block",
           )}
         >
           {isLoading && (
@@ -172,7 +177,8 @@ export function MessagesInboxPage() {
         </aside>
 
         {!isEmpty && (
-          <section className={cn("min-h-0 min-w-0 flex-1 flex-col", selected ? "flex" : "hidden page-md:flex")}>
+          <section className={cn("min-h-0 min-w-0 flex-1 flex-col", inConversation ? "flex" : "hidden page-md:flex")}>
+            {isGone && <ConversationGone onBack={backToList} />}
             {selected ? (
               // Keyed by conversation so switching remounts the thread: a draft typed for one person
               // is discarded, never carried into the next person's compose box and sent there (S07).
@@ -182,7 +188,7 @@ export function MessagesInboxPage() {
                 onBack={backToList}
                 picks={picked?.id === selected.id ? picked.times : 0}
               />
-            ) : rows.length > 0 && (
+            ) : !isGone && rows.length > 0 && (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4">
                 <p className="text-sm text-muted-foreground">Choose a conversation, or start a new one.</p>
                 {newMessageButton}

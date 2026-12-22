@@ -18,7 +18,8 @@ namespace Pena_e_Arte.Application.Clients.Commands;
 /// belong to (see docs/claude/architecture.md's Decisions Log, "Client identity model",
 /// 2026-09-18) — so erasure must act on every Client row for this UserId, not just the one
 /// the caller happened to resolve from their active tenant. Immediately: soft-deletes the
-/// consent forms, profile, and (RUN13) intake forms, booking photos and tattoo records for EVERY
+/// consent forms, profile, (RUN13) intake forms, booking photos and tattoo records, and (MESSAGES-REST) the
+/// conversations they took part in as the client, both sides of each, for EVERY
 /// studio Client row sharing this UserId, all stamped with the same instant so a cancel restores
 /// exactly these rows; marks each row for anonymization (ErasureRequestedAt); deletes the saved
 /// booking drafts and their photo files; and disables the shared login once. The two-stage
@@ -28,6 +29,18 @@ namespace Pena_e_Arte.Application.Clients.Commands;
 /// </summary>
 internal static class ClientDataErasure
 {
+    /// <summary>The conversations this login takes part in AS THE CLIENT at these studios (MESSAGES-REST P1). The role is
+    /// read on their own side: the same login can be an artist or an owner elsewhere, and those conversations belong to
+    /// that work, not to the client account being erased. Deleted ones included; the caller filters.</summary>
+    // IgnoreQueryFilters approved: usage #57, erasure fan-out across studios for one login. See architecture.md.
+    internal static IQueryable<Conversation> ConversationsAsClient(IAppDbContext db, Guid userId, List<Guid> studioIds) =>
+        db.Conversations.IgnoreQueryFilters()
+            .Where(c => studioIds.Contains(c.StudioId)
+                && ((c.ParticipantAUserId == userId && c.ParticipantARole == ClientRole)
+                    || (c.ParticipantBUserId == userId && c.ParticipantBRole == ClientRole)));
+
+    private const string ClientRole = "client";
+
     /// <summary>Returns the number of Client rows (across studios) this erasure touched.</summary>
     public static async Task<int> ExecuteAsync(
         IAppDbContext db, IIdentityService identity, IR2Service r2, ILogger logger, Client client, CancellationToken ct)
@@ -87,6 +100,24 @@ internal static class ClientDataErasure
             .ToListAsync(ct);
         foreach (TattooRecord record in tattooRecords)
             record.DeletedAt = now;
+
+        // MESSAGES-REST (Phi, 22 Dec 2026, P1): the whole conversation goes, both sides, at the same instant as the rest,
+        // and leaves the other person's list on their next load. A cancel brings it back; the purge removes it for good.
+        if (client.UserId is Guid sender)
+        {
+            List<Conversation> conversations = await ConversationsAsClient(db, sender, allClients.Select(c => c.StudioId).ToList())
+                .Where(c => c.DeletedAt == null)
+                .ToListAsync(ct);
+            List<Guid> conversationIds = conversations.Select(c => c.Id).ToList();
+            List<ChatMessage> messages = await db.ChatMessages
+                .IgnoreQueryFilters()
+                .Where(m => conversationIds.Contains(m.ConversationId) && m.DeletedAt == null)
+                .ToListAsync(ct);
+            foreach (Conversation conversation in conversations)
+                conversation.DeletedAt = now;
+            foreach (ChatMessage message in messages)
+                message.DeletedAt = now;
+        }
 
         foreach (Client c in allClients)
             c.ErasureRequestedAt = now;

@@ -23,6 +23,8 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// answer 5.12, 16 Dec 2026): Pass 1 keeps intake forms and tattoo records for RetentionOptions.IntakeForms /
 /// TattooRecords days after the client's last appointment (or the row's own date, if later), and booking photos for
 /// RetentionOptions.BookingPhotos days after their appointment, or CancelledBookingPhotos days after it was cancelled.
+/// MESSAGES-REST (22 Dec 2026): Pass 1 also puts away the conversations of clients whose account this job deleted before
+/// conversations were part of an erasure, and Pass 2 removes put-away conversations with their messages.
 /// Same cross-tenant, IgnoreQueryFilters, two-pass shape as PaymentReconciliationJob — the soft-delete query filter
 /// would otherwise hide exactly the rows this job must find.
 /// </summary>
@@ -46,6 +48,7 @@ public class RetentionPurgeJob(
         (int formsHard, int formsDeferred) = await HardPurgeConsentFormsAsync(graceCutoff, ct);
         int profilesHard = await HardPurgeClientProfilesAsync(graceCutoff, ct);
         ClientFilePurge files = await HardPurgeClientFilesAsync(graceCutoff, ct);
+        (int conversationsHard, int messagesHard) = await HardPurgeConversationsAsync(graceCutoff, ct);
         int anonymized = await AnonymizeErasedClientsAsync(graceCutoff, ct);
 
         // One line per run, zeros included (architecture.md "Jobs: one line per run"). Each pass used to
@@ -58,18 +61,20 @@ public class RetentionPurgeJob(
             "intake forms: soft-deleted {IntakeSoftDeleted}, hard-purged {IntakeHardPurged} ({IntakeDeferred} deferred); " +
             "booking photos: soft-deleted {PhotosSoftDeleted}, hard-purged {PhotosHardPurged} ({PhotosDeferred} deferred); " +
             "tattoo records: soft-deleted {TattooSoftDeleted}, hard-purged {TattooHardPurged} ({TattooDeferred} deferred); " +
+            "conversations: soft-deleted {ConversationsSoftDeleted} of clients deleted earlier, hard-purged {ConversationsHardPurged} with {MessagesHardPurged} message(s); " +
             "files: deleted {FilesDeleted}, kept {FilesKeptShared} another row still names, {FilesFailed} failed",
             soft.ConsentForms, soft.Profiles, formsHard, formsDeferred, profilesHard, _opts.GracePeriodBeforeHardPurge, anonymized,
             soft.IntakeForms, files.Intake.Purged, files.Intake.Deferred,
             soft.BookingPhotos, files.Photos.Purged, files.Photos.Deferred,
             soft.TattooRecords, files.Tattoos.Purged, files.Tattoos.Deferred,
+            soft.Conversations, conversationsHard, messagesHard,
             files.Files.Deleted, files.Files.KeptShared, files.Files.Failed);
     }
 
     private readonly record struct PurgeCount(int Purged, int Deferred);
 
     private readonly record struct SoftPurgeCounts(
-        int ConsentForms, int Profiles, int IntakeForms, int TattooRecords, int BookingPhotos);
+        int ConsentForms, int Profiles, int IntakeForms, int TattooRecords, int BookingPhotos, int Conversations);
 
     private sealed record ClientFilePurge(PurgeCount Intake, PurgeCount Photos, PurgeCount Tattoos, FileDeletionCounts Files);
 
@@ -168,10 +173,45 @@ public class RetentionPurgeJob(
         foreach (AppointmentAttachment photo in expiredPhotos)
             photo.DeletedAt = now;
 
-        if (expiredForms.Count > 0 || profilesExpired > 0 || intakeExpired > 0 || tattoosExpired > 0 || expiredPhotos.Count > 0)
+        int conversationsPutAway = await SoftDeleteConversationsOfDeletedClientsAsync(now, ct);
+
+        if (expiredForms.Count > 0 || profilesExpired > 0 || intakeExpired > 0 || tattoosExpired > 0 || expiredPhotos.Count > 0
+            || conversationsPutAway > 0)
             await db.SaveChangesAsync(ct);
 
-        return new SoftPurgeCounts(expiredForms.Count, profilesExpired, intakeExpired, tattoosExpired, expiredPhotos.Count);
+        return new SoftPurgeCounts(
+            expiredForms.Count, profilesExpired, intakeExpired, tattoosExpired, expiredPhotos.Count, conversationsPutAway);
+    }
+
+    /// <summary>
+    /// Clients whose account was deleted before 22 Dec 2026 left their conversations behind: the erasure didn't know them,
+    /// and this job then emptied <c>Client.UserId</c>, so nothing links the two any more. That gap is how they are found: a
+    /// conversation whose client side has no Client row with that login in that studio, soft-deleted rows included. This job
+    /// is the only code that empties the column, and a client can't write without a row. Marks them; the caller saves.
+    /// </summary>
+    // IgnoreQueryFilters: usage #68, the cross-tenant sweep of this job. See architecture.md.
+    private async Task<int> SoftDeleteConversationsOfDeletedClientsAsync(DateTime now, CancellationToken ct)
+    {
+        List<Conversation> leftBehind = await db.Conversations
+            .IgnoreQueryFilters()
+            .Where(c => c.DeletedAt == null
+                && ((c.ParticipantARole == "client"
+                        && !db.Clients.Any(x => x.StudioId == c.StudioId && x.UserId == c.ParticipantAUserId))
+                    || (c.ParticipantBRole == "client"
+                        && !db.Clients.Any(x => x.StudioId == c.StudioId && x.UserId == c.ParticipantBUserId))))
+            .ToListAsync(ct);
+        if (leftBehind.Count == 0) return 0;
+
+        List<Guid> ids = leftBehind.Select(c => c.Id).ToList();
+        List<ChatMessage> messages = await db.ChatMessages
+            .IgnoreQueryFilters()
+            .Where(m => ids.Contains(m.ConversationId) && m.DeletedAt == null)
+            .ToListAsync(ct);
+        foreach (Conversation conversation in leftBehind)
+            conversation.DeletedAt = now;
+        foreach (ChatMessage message in messages)
+            message.DeletedAt = now;
+        return leftBehind.Count;
     }
 
     /// <summary>True when the client has a (not deleted) appointment on or after <paramref name="cutoff"/>: its intake
@@ -308,6 +348,28 @@ public class RetentionPurgeJob(
             purged++;
         }
         return new PurgeCount(purged, deferred);
+    }
+
+    // ── Pass 2e: hard-purge soft-deleted conversations, messages with them ─────────
+    // MESSAGES-REST. The messages go through the foreign key's cascade, whatever their own DeletedAt; they are counted
+    // first, for the log line.
+
+    private async Task<(int Conversations, int Messages)> HardPurgeConversationsAsync(DateTime cutoff, CancellationToken ct)
+    {
+        List<Conversation> purgeable = await db.Conversations
+            .IgnoreQueryFilters()
+            .Where(c => c.DeletedAt != null && c.DeletedAt < cutoff)
+            .ToListAsync(ct);
+        if (purgeable.Count == 0) return (0, 0);
+
+        List<Guid> ids = purgeable.Select(c => c.Id).ToList();
+        int messages = await db.ChatMessages
+            .IgnoreQueryFilters()
+            .CountAsync(m => ids.Contains(m.ConversationId), ct);
+
+        db.Conversations.RemoveRange(purgeable);
+        await db.SaveChangesAsync(ct);
+        return (purgeable.Count, messages);
     }
 
     // ── Pass 2c: anonymize the PII of erased Clients past the grace window ─────────

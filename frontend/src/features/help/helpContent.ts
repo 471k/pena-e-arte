@@ -523,7 +523,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Delete my account",
     route: "/clients/me",
     keywords: ["delete account", "erase data", "right to erasure", "gdpr", "remove my data"],
-    summary: "Permanently delete your account and personal data (profile, body map, consent and intake forms, tattoo records and booking photos) yourself — your right to erasure.",
+    summary: "Permanently delete your account and personal data (profile, body map, consent and intake forms, tattoo records, booking photos and messages) yourself — your right to erasure.",
     steps: [
       "Open your profile at Profile, then the \"Sharing\" tab.",
       "In the \"Delete my account\" section, click \"Delete my account\".",
@@ -533,6 +533,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "You're signed out immediately, land on Discover, and can't log back in. Your data is then permanently deleted after a 30-day grace period, after which it's unrecoverable. It cannot be undone.",
       "You only ever delete your own account — it can never affect anyone else's data.",
       "If you're a client at more than one studio, this deletes your account and data everywhere you're a client — not just here.",
+      "Your conversations with your studios go as a whole, their messages to you included. They leave the studio's list at once.",
     ],
     relatedArticleIds: ["client-profile", "client-export-data"],
   },
@@ -542,11 +543,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Export my data",
     route: "/clients/me",
     keywords: ["export data", "download my data", "data portability", "gdpr", "my records"],
-    summary: "Download a copy of your data — profile and body map, appointments with your booking photos, consent and intake forms, and tattoo records, across every studio you're a client at — before or instead of deleting your account.",
+    summary: "Download a copy of your data — profile and body map, appointments with your booking photos, consent and intake forms, tattoo records, and your messages, across every studio you're a client at — before or instead of deleting your account.",
     steps: [
       "Open your profile at Profile, then the \"Sharing\" tab.",
       "In the \"Delete my account\" section, click \"Export my data\".",
-      "A file downloads with your data grouped by studio — profile details and body map, appointment history with booking photos, consent and intake forms, and tattoo records.",
+      "A file downloads with your data grouped by studio — profile details and body map, appointment history with booking photos, consent and intake forms, tattoo records, and your conversations (your messages and the studio's, oldest first).",
     ],
     tips: [
       "This includes every studio you're a client at, not just the one you're currently viewing.",
@@ -1421,14 +1422,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Erase client data\", read the warning, type the client's full name to confirm, then click \"Erase client data\" in the dialog.",
     ],
     warnings: [
-      "Their profile, body map, consent and intake forms, tattoo records and booking photos are permanently deleted after a 30-day grace period, and this cannot be undone.",
+      "Their profile, body map, consent and intake forms, tattoo records, booking photos and messages are permanently deleted after a 30-day grace period, and this cannot be undone. Their conversations leave everyone's list at once, both sides.",
       "If the client has their own login, it's disabled immediately.",
       "This only erases the targeted client's data — it never affects any other client.",
       "If the client belongs to more than one studio, this erases their data and login everywhere they're a client — not just at your studio.",
     ],
     tips: [
       "A client can also request this themselves from their own profile — see the client-facing \"Delete my account\" article. Use this owner-initiated version only when the client can't or didn't do it themselves.",
-      "Changed your mind, or the request was a mistake? While the 30-day grace period is still running, the pending banner in the \"Erase client data\" section shows a \"Cancel erasure request\" button — this restores their profile, consent and intake forms, tattoo records, booking photos and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so it has to go through an owner.",
+      "Changed your mind, or the request was a mistake? While the 30-day grace period is still running, the pending banner in the \"Erase client data\" section shows a \"Cancel erasure request\" button — this restores their profile, consent and intake forms, tattoo records, booking photos, messages and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so it has to go through an owner.",
     ],
     relatedArticleIds: ["owner-clients-list", "owner-clients-reassign-artist", "owner-clients-archive"],
   },

@@ -8,10 +8,11 @@ import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { useCoarsePointer } from "@/shared/hooks/useCoarsePointer";
 import { useMinuteClock } from "@/shared/hooks/useMinuteClock";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
+import { apiErrorBody } from "@/shared/utils/apiError";
 import { cn } from "@/shared/utils/cn";
-import { useAppSelector } from "@/app/hooks";
+import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
-import { messagesInOrder, useGetMessagesInfiniteQuery, useMarkConversationReadMutation } from "../messagingApi";
+import { messagesInOrder, messagingApi, useGetMessagesInfiniteQuery, useMarkConversationReadMutation } from "../messagingApi";
 import type { ChatMessageResponse, ConversationResponse } from "../messaging.types";
 import { showsAppointmentLabel } from "../appointmentLabel";
 import { initials } from "../initials";
@@ -20,6 +21,7 @@ import { roleLabel } from "../roleLabel";
 import { useArrivalAnnouncement } from "../useArrivalAnnouncement";
 import { useOutbox } from "../useOutbox";
 import { useThreadScroll } from "../useThreadScroll";
+import { ConversationGone } from "./ConversationGone";
 import { MessageAppointmentLabel } from "./MessageAppointmentLabel";
 import { MessageComposer } from "./MessageComposer";
 import { MessageText } from "./MessageText";
@@ -38,10 +40,16 @@ export function ConversationThread({ conversation, onBack, picks = 0 }: Conversa
   const { id: conversationId, otherDisplayName: name } = conversation;
   const currentUserId = useAppSelector((s) => s.auth.user?.id);
   const {
-    data, isLoading, isError, isFetching, refetch,
+    data, isLoading, isError, error, isFetching, refetch,
     hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError,
   } = useGetMessagesInfiniteQuery({ conversationId });
   const messages = useMemo(() => (data ? messagesInOrder(data.pages) : undefined), [data]);
+  // The client deleted their account: the conversation went with it, and the list must hear it too.
+  const dispatch = useAppDispatch();
+  const gone = isError && apiErrorBody(error)?.status === 404;
+  useEffect(() => {
+    if (gone) dispatch(messagingApi.util.invalidateTags(["Conversation", "UnreadCount"]));
+  }, [gone, dispatch]);
   const [markRead] = useMarkConversationReadMutation();
   const [draft, setDraft] = useState("");
   const now = useMinuteClock();
@@ -102,6 +110,8 @@ export function ConversationThread({ conversation, onBack, picks = 0 }: Conversa
       key: `outgoing-${m.key}`, id: undefined, body: m.body, at: m.at, mine: true, sending: true, read: false, label: null,
     })),
   ];
+
+  if (gone) return <ConversationGone onBack={onBack} />;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

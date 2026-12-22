@@ -18,7 +18,7 @@ public class ExportMyDataHandlerTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IR2Service _r2 = FakeStorage.Create();
 
-    private ExportMyDataHandler CreateSut() => new(_db, _currentUser, _r2);
+    private ExportMyDataHandler CreateSut() => new(_db, _currentUser, _r2, Substitute.For<IIdentityService>());
 
     [Fact]
     public async Task Handle_CallerBelongsToTwoStudios_ReturnsOneSectionPerStudio()
