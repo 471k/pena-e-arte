@@ -249,10 +249,10 @@ export function PublicPageHeader({ brandSurface = "auto" }: PublicPageHeaderProp
                   Tokens, not raw violets: brand violet inside data-theme="public", neutral outside it. */}
               <Link
                 to="/features"
-                // -my-1, not the plain links' -my-1.5: with its 2px border this link was the row's tallest (36px), so the
-                // header keeps its 57px.
+                // A plain outline, as on Discover since DISCOVER-FIXES 5.2: the page's one filled button is its own.
+                // -my-1, not the plain links' -my-1.5: this link is the row's tallest, and the header keeps its 57px.
                 className="inline-flex min-h-11 -my-1 items-center text-xs font-medium px-3 py-2 rounded-md
-                           border-2 border-primary text-link bg-accent/40 hover:bg-accent
+                           border border-border text-foreground hover:bg-accent hover:text-accent-foreground
                            transition-colors
                            focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >

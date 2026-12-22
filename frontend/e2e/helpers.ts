@@ -100,18 +100,27 @@ export const PUBLIC_STUDIO_FIXTURE = {
   latitude: 41.3275,
   longitude: 19.8187,
   description: "Five artists, one studio.",
-  coverImageUrl: null,
-  phoneNumber: null,
+  // STUDIO-PAGE (22 Dec 2026): a cover, a logo, card photos, a week of hours and a closure, so the scans see every part
+  // of the page. The pictures are the site's own files: nothing leaves the host.
+  coverImageUrl: "/images/home/engraved-plate-480.webp",
+  logoUrl: "/icons/icon-192.png",
+  phoneNumber: "+355 69 123 4567",
   averageRating: 4.8,
   reviewCount: 12,
-  galleryImages: [],
+  galleryImages: ["/images/home/engraved-plate-480.webp"],
   artists: [{
     artistId: ARTIST_ID, name: "Rafaela Costa", slug: "rafaela-costa", bio: "Fine line and botanicals.",
     profileImageUrl: null, specializations: ["Fine line"], averageRating: 4.9, reviewCount: 8,
+    previewImages: ["/images/home/engraved-plate-480.webp"],
+  }, {
+    artistId: "a2a2a2a2-0000-4000-8000-000000000002", name: "Luan Hoxha", slug: "luan-hoxha", bio: null,
+    profileImageUrl: null, specializations: ["blackwork", "geometric", "realism", "japanese"], averageRating: null, reviewCount: 0,
+    previewImages: ["/images/home/engraved-plate-480.webp", "/images/home/engraved-plate-480.webp"],
   }],
   showBookingCta: true,
   socialLinks: [],
-  hours: [],
+  hours: [1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, startTime: "10:00:00", endTime: dayOfWeek === 6 ? "15:00:00" : "19:00:00", isOpen: true })),
+  upcomingClosures: [{ startDate: "2026-12-24", endDate: "2026-12-26" }],
   timezone: "Europe/Tirane",
   showPlatformBranding: true,
   addressLine1: null,
@@ -121,8 +130,30 @@ export const PUBLIC_STUDIO_FIXTURE = {
   countryCode: "AL",
 } as const;
 
-/** Serves PUBLIC_STUDIO_FIXTURE. Call after mockApiFallback, so this route wins. */
+export const PUBLIC_SERVICES_FIXTURE = [
+  { id: "svc-small", name: "Small tattoo", description: "Up to 5 cm, one colour.", durationMinutes: 60, price: 80, depositAmount: 20 },
+  { id: "svc-sleeve", name: "Full sleeve session", description: null, durationMinutes: 360, price: 450, depositAmount: null },
+  { id: "svc-consult", name: "Consultation", description: null, durationMinutes: 30, price: 0, depositAmount: 0 },
+];
+
+/** Tuesday 22 December 2026, 13:00 in Tirana: the fixture studio is open, and its closure is two days away. The studio
+ *  page shows a status, weekdays and closure dates, so every test that opens it pins the clock here. */
+export const STUDIO_PAGE_NOW = new Date("2026-12-22T12:00:00Z");
+
+/** The studio page's services, deposit rule and lek rate, with the clock pinned. Call after mockApiFallback. */
+export async function mockStudioPageExtras(page: Page) {
+  const json = (value: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+  await page.clock.setFixedTime(STUDIO_PAGE_NOW);
+  await page.route("**/api/v1/public/studios/tinta-alma/booking/services", (route) => route.fulfill(json(PUBLIC_SERVICES_FIXTURE)));
+  await page.route("**/api/v1/public/studios/tinta-alma/booking/deposit-rule", (route) =>
+    route.fulfill(json({ amountFixed: null, amountPercent: 20 })));
+  await page.route("**/api/v1/public/exchange-rates/eur-all", (route) =>
+    route.fulfill(json({ rate: 93.4, rateDate: "2026-12-21", source: "Bank of Albania", isStale: false })));
+}
+
+/** Serves PUBLIC_STUDIO_FIXTURE and what its page loads beside it. Call after mockApiFallback, so these routes win. */
 export async function mockPublicStudio(page: Page) {
+  await mockStudioPageExtras(page);
   await page.route("**/api/v1/public/studios/tinta-alma", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PUBLIC_STUDIO_FIXTURE) }));
 }

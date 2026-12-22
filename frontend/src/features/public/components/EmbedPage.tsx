@@ -108,7 +108,7 @@ export function EmbedPage() {
         {studio.showBookingCta && (
           <Button className="w-full gap-2" onClick={handleBook}>
             <CalendarDays className="h-4 w-4" />
-            Book an Appointment
+            Book an appointment
           </Button>
         )}
 

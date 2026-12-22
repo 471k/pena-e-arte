@@ -103,7 +103,7 @@ describe("EmbedPage", () => {
   it("renders studio name, book button, and artist list", () => {
     renderPage();
     expect(screen.getByText("Tinta & Alma")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Book an Appointment/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Book an appointment" })).toBeInTheDocument();
     expect(screen.getByText("Rafaela Costa")).toBeInTheDocument();
     expect(screen.getByText("João Dias")).toBeInTheDocument();
   });
@@ -139,6 +139,6 @@ describe("EmbedPage", () => {
     expect(screen.queryByRole("link", { name: /powered by tattooos/i })).not.toBeInTheDocument();
     expect(container.querySelector('img[src*="powered-by"]')).toBeNull();
     expect(screen.queryByText(/powered by tattooos/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Book an Appointment/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Book an appointment" })).toBeInTheDocument();
   });
 });

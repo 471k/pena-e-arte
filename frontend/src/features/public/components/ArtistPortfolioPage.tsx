@@ -657,7 +657,7 @@ export function ArtistPortfolioPage() {
                 asChild
               >
                 <Link to={ctaUrl}>
-                  Book an Appointment
+                  Book an appointment
                 </Link>
               </Button>
             )}

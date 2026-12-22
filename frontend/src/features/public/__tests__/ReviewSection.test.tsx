@@ -83,11 +83,11 @@ beforeEach(() => {
 });
 
 describe("ReviewSection — heading", () => {
-  it("renders Reviews heading with text-base font-semibold", () => {
+  it("renders the Reviews heading at the size of every other section's", () => {
     renderSection();
     const heading = screen.getByRole("heading", { name: /reviews/i });
     expect(heading).toBeInTheDocument();
-    expect(heading.classList.contains("text-base")).toBe(true);
+    expect(heading.classList.contains("text-lg")).toBe(true);
     expect(heading.classList.contains("font-semibold")).toBe(true);
   });
 });
@@ -148,19 +148,35 @@ describe("ReviewSection — success auto-dismiss", () => {
 describe("ReviewSection — unauthenticated gate", () => {
   it("shows sign-in gate instead of form when unauthenticated", () => {
     renderSection(null);
-    expect(
-      screen.getByText(/sign in to share your experience/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /sign in to leave a review/i }),
-    ).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Sign in to leave a review" });
+    expect(link).toHaveAttribute("href", "/login?redirect=%2Fartist%2Fmaria-silva");
+    expect(link.parentElement).toHaveTextContent("Had a session here? Sign in to leave a review");
     expect(screen.queryByRole("textbox", { name: /write a review/i })).not.toBeInTheDocument();
   });
 
   it("shows the form when authenticated", () => {
     renderSection("test-token");
     expect(screen.getByRole("textbox", { name: /write a review/i })).toBeInTheDocument();
-    expect(screen.queryByText(/sign in to share your experience/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/had a session here/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("ReviewSection — the words of each kind", () => {
+  const AFTER_APPOINTMENT = "No reviews yet. Reviews come from clients after a completed appointment.";
+
+  it.each(["studio", "artist"] as const)("an empty %s list says who writes reviews, and shows no stars", (target) => {
+    renderSection(null, target);
+    expect(screen.getByText(AFTER_APPOINTMENT)).toBeInTheDocument();
+    expect(document.querySelector("svg.lucide-star")).toBeNull();
+    expect(screen.getByText(/had a session here\?/i)).toBeInTheDocument();
+  });
+
+  // Anyone signed in may review a photo, so its words must not claim a session or an appointment.
+  it("a photo's review asks for no session", () => {
+    renderSection(null, "tattoo", "img-001");
+    expect(screen.getByText("No reviews yet.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in to review this tattoo" })).toHaveAttribute("href", "/login?redirect=%2Fdiscover");
+    expect(screen.queryByText(/session|appointment/i)).not.toBeInTheDocument();
   });
 });
 
@@ -183,7 +199,7 @@ describe("ReviewSection — tattoo target", () => {
 
   it("shows sign-in gate for tattoo target when unauthenticated", () => {
     renderSection(null, "tattoo", "img-001");
-    expect(screen.getByText(/sign in to share your experience with this tattoo/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in to review this tattoo" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /write a review/i })).not.toBeInTheDocument();
   });
 
@@ -318,7 +334,7 @@ describe("ReviewSection — appointment eligibility gate", () => {
   it("shows a gated message and no form when there are no eligible appointments", () => {
     mockReviewableAppointmentsResult.data = [];
     renderSection();
-    expect(screen.getByText(/completed appointment/i)).toBeInTheDocument();
+    expect(screen.getByText("You can leave a review after a completed appointment with this artist.")).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /write a review/i })).not.toBeInTheDocument();
   });
 

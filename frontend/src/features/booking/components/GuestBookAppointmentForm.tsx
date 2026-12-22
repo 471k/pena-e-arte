@@ -40,6 +40,7 @@ import {
   useCreateGuestAppointmentMutation,
   usePresignGuestUploadMutation,
 } from "../../public/publicApi";
+import { useApplyBookingLink, type BookingLinkChoice } from "@/features/appointments/bookingLink";
 import { FieldLabel } from "@/features/appointments/components/FieldLabel";
 import { ServiceChoiceSelect } from "@/features/appointments/components/ServiceChoiceSelect";
 import { describeSessionLength } from "@/features/appointments/sessionLength";
@@ -148,12 +149,16 @@ interface GuestBookAppointmentFormProps {
   slug: string;
   /** C09: set when the visit came from a waitlist claim page (BookPage reads it from router state). */
   waitlistClaim?: WaitlistClaimHandoff | null;
+  /** The artist and service the booking link chose (S11). */
+  link?: BookingLinkChoice;
 }
+
+const NO_LINK: BookingLinkChoice = { artistSlug: null, serviceId: null };
 
 /** Unauthenticated booking form for a visitor with no account yet (Decision #1 — true guest
  *  checkout). Identity fields (name/email/phone/marketing opt-in) are guest-only; the booking-
  *  content fields below are shared with the authenticated BookAppointmentForm (Decision #8). */
-export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBookAppointmentFormProps) {
+export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO_LINK }: GuestBookAppointmentFormProps) {
   const { data: artists, isLoading: loadingArtists } = useGetPublicBookingArtistsQuery(slug);
   const { data: depositRule } = useGetPublicDepositRuleQuery(slug);
   const { data: services } = useGetPublicServicesQuery(slug);
@@ -216,6 +221,16 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null }: GuestBo
   useEffect(() => {
     if (claimScheduledAt && !getValues("scheduledAt")) setValue("scheduledAt", claimScheduledAt);
   }, [claimScheduledAt, getValues, setValue]);
+
+  useApplyBookingLink({
+    link,
+    enabled:           !waitlistClaim,
+    publicArtists:     publicStudio?.artists,
+    offeredArtistIds:  (artists ?? []).map((a) => a.artistId),
+    offeredServiceIds: (services ?? []).map((s) => s.id),
+    chooseArtist:  (id) => { if (!getValues("artistId") && !getValues("bookAnyArtist")) setValue("artistId", id); },
+    chooseService: (id) => { if (!getValues("serviceId") && !customLength) setValue("serviceId", id); },
+  });
 
   const selectedArtist = useMemo(
     () => (artists ?? []).find((a) => a.artistId === watchedArtistId) ?? null,
