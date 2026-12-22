@@ -1,17 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { MessageCircle, Pencil, RotateCw } from "lucide-react";
+import { MessageCircle, Pencil } from "lucide-react";
+import { toast } from "sonner";
 import { useAppSelector } from "@/app/hooks";
 import { Button } from "@/shared/components/ui/button";
-import { Skeleton } from "@/shared/components/ui/skeleton";
 import { useMinuteClock } from "@/shared/hooks/useMinuteClock";
 import { Role } from "@/shared/types/roles";
 import { cn } from "@/shared/utils/cn";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
-import { useGetConversationsQuery } from "../messagingApi";
+import {
+  useCloseConversationMutation, useGetConversationsQuery, useMarkConversationUnreadMutation, useReopenConversationMutation,
+} from "../messagingApi";
+import { filterFrom, type ConversationFilter } from "../conversationFilters";
+import { resultId, rowId } from "../listIds";
+import type { MessageSearchResult } from "../messaging.types";
+import type { MessageTarget } from "../useGoToMessage";
 import { ConversationGone } from "./ConversationGone";
-import { ConversationRow } from "./ConversationRow";
+import { ConversationList } from "./ConversationList";
 import { ConversationThread } from "./ConversationThread";
 import { NewConversationDialog } from "./NewConversationDialog";
 
@@ -22,7 +28,7 @@ const WHO_TO_WRITE_TO: Partial<Record<Role, string>> = {
 };
 
 const PARAM = "conversation";
-const rowId = (conversationId: string): string => `conversation-${conversationId}`;
+const FILTER_PARAM = "filter";
 
 /** Left by a press on a row: the arrow back can then be the browser's own Back, and leave no second list behind it. */
 interface FromList { fromList?: boolean }
@@ -39,6 +45,17 @@ export function MessagesInboxPage() {
   const { data: conversations, isLoading, isError, isFetching, refetch } = useGetConversationsQuery();
   const [newMessageOpen, setNewMessageOpen] = useState(false);
   const [picked, setPicked] = useState<{ id: string; times: number } | null>(null);
+  const [target, setTarget] = useState<(MessageTarget & { conversationId: string }) | null>(null);
+  const filter = filterFrom(searchParams.get(FILTER_PARAM), role);
+  const [markUnread] = useMarkConversationUnreadMutation();
+  const [closeConversation] = useCloseConversationMutation();
+  const [reopenConversation] = useReopenConversationMutation();
+  const outbox = useAppSelector((s) => s.outbox);
+  // The newest of each: a later one takes the place of an earlier one.
+  const notSent = useMemo(
+    () => new Map(outbox.filter((m) => m.status === "unanswered" || m.status === "refused").map((m) => [m.conversationId, m.body])),
+    [outbox],
+  );
   const now = useMinuteClock();
   // A row's appointment label renders in the studio's timezone, so it waits for it.
   const hasAppointmentLabels = conversations?.some((c) => c.lastMessageAppointment) ?? false;
@@ -46,44 +63,93 @@ export function MessagesInboxPage() {
 
   const selected = conversations?.find((c) => c.id === selectedId) ?? null;
   // Picking a name creates the conversation on the server before anything is written, and the server lists it for both
-  // people. It shows once it has a message (M4); the open one always does.
-  const rows = conversations?.filter((c) => c.lastMessageAt || c.id === selectedId) ?? [];
+  // people. It shows once it has a message (M4), also one that couldn't be sent; the open one always does.
+  const listed = conversations?.filter((c) => c.lastMessageAt || c.id === selectedId || notSent.has(c.id));
   // In the address but not in the list: the client deleted their account, or the link is old. Not said before the list
   // has loaded or when that failed, because then nobody knows. A new conversation is put into the list as it is created.
   const isGone = selectedId !== null && !selected && conversations !== undefined && !isError;
   const inConversation = selected !== null || isGone;
-  const isEmpty = !isLoading && !isError && rows.length === 0 && !isGone;
+  const isEmpty = !isLoading && !isError && listed?.length === 0 && !isGone;
 
   function openConversation(id: string) {
     setPicked(null);
+    setTarget(null);
     showConversation(id);
   }
 
   function openPicked(id: string) {
     setPicked((last) => ({ id, times: (last?.times ?? 0) + 1 }));
+    setTarget(null);
     showConversation(id);
   }
+
+  function openMessage({ conversationId, messageId }: MessageSearchResult) {
+    setPicked(null);
+    setTarget((last) => ({ conversationId, messageId, times: (last?.times ?? 0) + 1 }));
+    showConversation(conversationId);
+  }
+
+  const address = (conversationId: string | null, shown: ConversationFilter = filter) => ({
+    ...(shown !== "all" && { [FILTER_PARAM]: shown }),
+    ...(conversationId && { [PARAM]: conversationId }),
+  });
 
   function showConversation(id: string) {
     // From the list: a new entry, so a phone's Back returns to it. From one conversation to another: the same entry.
     const state: FromList = selected ? (location.state as FromList | null) ?? {} : { fromList: true };
-    setSearchParams({ [PARAM]: id }, { replace: selected !== null, state });
+    setSearchParams(address(id), { replace: selected !== null, state });
+  }
+
+  function showFilter(next: ConversationFilter) {
+    // The list this conversation was opened from had another filter: going back to it would undo this choice.
+    setSearchParams(address(selectedId, next), { replace: true, state: {} });
   }
 
   function backToList() {
     if ((location.state as FromList | null)?.fromList) void navigate(-1);
-    else setSearchParams({}, { replace: true });
+    else setSearchParams(address(null), { replace: true });
   }
 
-  // Leaving a conversation puts the keyboard back on its row; a conversation nobody wrote in has none.
+  // Leaving the conversation is part of both: open, it would be read again at once.
+  async function leaveUnread(id: string) {
+    backToList();
+    try {
+      await markUnread(id).unwrap();
+    } catch {
+      toast.error("Couldn't mark the conversation as unread. Try again.");
+    }
+  }
+
+  async function setClosed(id: string, closed: boolean) {
+    if (closed) {
+      rowGoes.current = true;
+      backToList();
+    }
+    try {
+      await (closed ? closeConversation(id) : reopenConversation(id)).unwrap();
+      if (closed) toast.success("Conversation closed", { action: { label: "Undo", onClick: () => void setClosed(id, false) } });
+      else toast.success("Conversation reopened");
+    } catch {
+      toast.error(closed ? "Couldn't close the conversation. Try again." : "Couldn't reopen the conversation. Try again.");
+    }
+  }
+
+  // Leaving a conversation puts the keyboard back on what opened it: its row, or the message found by a search. A closed
+  // one's row goes away, so the list itself takes it; a conversation nobody wrote in has no row.
   const newMessageRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLElement>(null);
+  const rowGoes = useRef(false);
   const openId = inConversation ? selectedId : null;
   const lastOpenId = useRef<string | null>(null);
   useEffect(() => {
     const left = lastOpenId.current;
     lastOpenId.current = openId;
-    if (left && !openId) (document.getElementById(rowId(left)) ?? newMessageRef.current)?.focus();
-  }, [openId]);
+    if (!left || openId) return;
+    const back = rowGoes.current ? listRef.current
+      : (target && document.getElementById(resultId(target.messageId))) ?? document.getElementById(rowId(left)) ?? newMessageRef.current;
+    rowGoes.current = false;
+    back?.focus();
+  }, [openId, target]);
 
   const newMessageButton = (
     <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setNewMessageOpen(true)}>
@@ -119,62 +185,32 @@ export function MessagesInboxPage() {
       </header>
 
       <main className="flex min-h-0 flex-1">
-        <aside
-          aria-label="Conversations"
+        <ConversationList
+          listRef={listRef}
           className={cn(
-            // `relative`: a row's hidden "2 unread" is absolute, and would make the page taller if it weren't clipped here.
-            "relative w-full shrink-0 overflow-y-auto overscroll-contain",
+            "w-full shrink-0",
             !isEmpty && "page-md:w-80 page-md:border-r",
-            inConversation && "hidden page-md:block",
+            inConversation ? "hidden page-md:flex" : "flex",
           )}
-        >
-          {isLoading && (
-            <div className="space-y-3 p-3">
-              {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}
-            </div>
-          )}
-
-          {/* A failed load is never shown as an empty inbox (S07). With no list to fall back on, the
-              error replaces it; after a failed refresh the last list stays, marked as possibly stale. */}
-          {!isLoading && isError && !conversations && (
-            <div className="space-y-3 px-4 py-12 text-center" role="alert">
-              <p className="text-sm text-destructive-text">Couldn&apos;t load your conversations.</p>
-              <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={isFetching} onClick={() => void refetch()}>
-                <RotateCw aria-hidden="true" className="h-3.5 w-3.5" />
-                Try again
-              </Button>
-            </div>
-          )}
-
-          {!isLoading && isError && conversations && (
-            <p role="alert" className="border-b px-4 py-2 text-xs text-destructive-text">
-              Couldn&apos;t refresh your conversations — this list may be out of date.{" "}
-              <button type="button" className="underline underline-offset-2" disabled={isFetching} onClick={() => void refetch()}>
-                Try again
-              </button>
-            </p>
-          )}
-
-          {isEmpty && (
+          conversations={listed}
+          loading={{ isLoading, isError, isFetching, retry: () => void refetch() }}
+          role={role}
+          selectedId={selectedId}
+          now={now}
+          studioTimezone={studio?.timezone}
+          notSent={notSent}
+          filter={filter}
+          onFilter={showFilter}
+          onOpen={openConversation}
+          onOpenMessage={openMessage}
+          empty={isEmpty && (
             <div className="space-y-3 px-4 py-12 text-center">
               <p className="text-sm font-medium">No conversations yet</p>
               {role && WHO_TO_WRITE_TO[role] && <p className="text-sm text-muted-foreground">{WHO_TO_WRITE_TO[role]}</p>}
               {newMessageButton}
             </div>
           )}
-
-          {rows.map((c) => (
-            <ConversationRow
-              key={c.id}
-              id={rowId(c.id)}
-              conversation={c}
-              selected={c.id === selectedId}
-              now={now}
-              studioTimezone={studio?.timezone}
-              onOpen={() => openConversation(c.id)}
-            />
-          ))}
-        </aside>
+        />
 
         {!isEmpty && (
           <section className={cn("min-h-0 min-w-0 flex-1 flex-col", inConversation ? "flex" : "hidden page-md:flex")}>
@@ -187,8 +223,11 @@ export function MessagesInboxPage() {
                 conversation={selected}
                 onBack={backToList}
                 picks={picked?.id === selected.id ? picked.times : 0}
+                target={target && target.conversationId === selected.id ? target : undefined}
+                onMarkUnread={() => void leaveUnread(selected.id)}
+                onSetClosed={role === Role.Client ? undefined : (closed) => void setClosed(selected.id, closed)}
               />
-            ) : !isGone && rows.length > 0 && (
+            ) : !isGone && (listed?.length ?? 0) > 0 && (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4">
                 <p className="text-sm text-muted-foreground">Choose a conversation, or start a new one.</p>
                 {newMessageButton}

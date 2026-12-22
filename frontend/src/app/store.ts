@@ -34,6 +34,7 @@ import { reportsApi } from "@/features/reports/reportsApi";
 import { socialApi } from "@/features/social/socialApi";
 import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
 import { messagingApi } from "@/features/messaging/messagingApi";
+import outboxReducer from "@/features/messaging/outboxSlice";
 import { waitlistApi } from "@/features/waitlist/waitlistApi";
 import { boothRentApi } from "@/features/booth-rent/boothRentApi";
 import { giftCardsApi } from "@/features/gift-cards/giftCardsApi";
@@ -49,6 +50,7 @@ const appReducer = combineReducers({
   ui:            uiReducer,
   notifications: notificationsReducer,
   appVersion:    appVersionReducer,
+  outbox:        outboxReducer,
   [authApi.reducerPath]:           authApi.reducer,
   [studiosApi.reducerPath]:        studiosApi.reducer,
   [appointmentsApi.reducerPath]:   appointmentsApi.reducer,
@@ -135,6 +137,8 @@ function rootReducer(state: AppState | undefined, action: UnknownAction): AppSta
       ui:            nextState.ui,
       notifications: nextState.notifications,
       publicApi:     nextState.publicApi,
+      // The same person at another studio still has the message they couldn't send; somebody else never sees it.
+      outbox:        nextState.auth.user?.id === state?.auth.user?.id ? nextState.outbox : freshState.outbox,
     }, nextState);
   }
 

@@ -126,6 +126,18 @@ describe("useChatHub", () => {
     expect(invalidations).toHaveLength(0);
   });
 
+  it("ConversationChanged, from this person's other tab, refreshes the list and the count", async () => {
+    const store = makeStore();
+    const dispatchSpy = vi.spyOn(store, "dispatch");
+    renderChatHub(store);
+    await act(async () => { /* flush */ });
+    dispatchSpy.mockClear();
+
+    act(() => { eventHandlers["ConversationChanged"]({ id: "conv-1" }); });
+
+    expect(dispatchSpy).toHaveBeenCalledExactlyOnceWith(messagingApi.util.invalidateTags(["Conversation", "UnreadCount"]));
+  });
+
   it("ConversationRead invalidates that conversation's Messages tag, not just Conversation", async () => {
     const store = makeStore();
     const dispatchSpy = vi.spyOn(store, "dispatch");

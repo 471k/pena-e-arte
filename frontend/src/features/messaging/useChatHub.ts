@@ -46,6 +46,11 @@ export function useChatHub() {
       ]));
     });
 
+    // Marked as unread, closed or reopened by this same person, in another tab or on another device.
+    connection.on("ConversationChanged", () => {
+      dispatch(messagingApi.util.invalidateTags(["Conversation", "UnreadCount"]));
+    });
+
     // ChatHub's group membership is per-connection, auto-joined in OnConnectedAsync — unlike
     // SupportHub there is no JoinTicket to re-invoke after a reconnect, so (unlike
     // useSupportHub) no onreconnected handler is needed: a fresh connection re-runs

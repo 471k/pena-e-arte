@@ -759,6 +759,10 @@ success) live in the shared primitives, so use them rather than re-creating them
 - **"Read" in Messages means the message was on screen** (`ConversationThread`): the tab in front (`usePageVisible`) and
   the end of the conversation visible, by an `IntersectionObserver` against the window. Never mark something read because
   a component mounted. In tests, `src/test/intersection.ts` says what is on screen; without it nothing ever is.
+- **Unsent messages live in the store, not in the page** (`outboxSlice`, MESSAGES-REST, 2026-12-22): they outlive a
+  visit to another page, are never written to the device (`localStorage`, `sessionStorage`), and go at sign-out. While
+  one waits, `beforeunload` asks before the tab closes. The browser makes the message's id once and sends it again with
+  "Try again", so the server stores it once.
 - **A pinned header that wraps tall unpins on a SHORT viewport, by height** (`sticky short-viewport:relative`; the
   `short-viewport` variant is `@media (max-height: 30rem)` in `index.css`). At 400% zoom on 1280x1024 the viewport is
   320x256: Discover's header (234px), the wrapped Schedule header (137px) and the public page header with the

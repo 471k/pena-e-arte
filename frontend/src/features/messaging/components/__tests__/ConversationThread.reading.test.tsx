@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { act, render, screen, cleanup, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,12 +7,14 @@ import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
+import { toast } from "sonner";
 
 import authReducer from "@/features/auth/authSlice";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { Role } from "@/shared/types/roles";
 import { fakeIntersectionObserver } from "@/test/intersection";
 import { messagingApi } from "../../messagingApi";
+import outboxReducer from "../../outboxSlice";
 import type { ChatMessageResponse, ConversationResponse } from "../../messaging.types";
 import { ConversationThread } from "../ConversationThread";
 
@@ -75,27 +78,28 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderThread() {
+function renderThread(props: Partial<ComponentProps<typeof ConversationThread>> = {}) {
   const store = configureStore({
-    reducer: { auth: authReducer, [messagingApi.reducerPath]: messagingApi.reducer, [studiosApi.reducerPath]: studiosApi.reducer },
+    reducer: { auth: authReducer, outbox: outboxReducer, [messagingApi.reducerPath]: messagingApi.reducer, [studiosApi.reducerPath]: studiosApi.reducer },
     middleware: (gd) => gd().concat(messagingApi.middleware, studiosApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "me", email: "a@test.com" }, token: "fake", tenantId: "t1", role: Role.Artist } as any,
     },
   });
-  render(
+  const page = (p: Partial<ComponentProps<typeof ConversationThread>>) => (
     <Provider store={store}>
-      <MemoryRouter><ConversationThread conversation={CONVERSATION} onBack={() => {}} /></MemoryRouter>
-    </Provider>,
+      <MemoryRouter><ConversationThread conversation={CONVERSATION} onBack={() => {}} onMarkUnread={() => {}} {...p} /></MemoryRouter>
+    </Provider>
   );
+  const { rerender } = render(page(props));
   /** The other person writes: what useChatHub does when the server says so. */
   const arrives = async (m: ChatMessageResponse) => {
     stored = [...stored, m];
     act(() => { store.dispatch(messagingApi.util.invalidateTags([{ type: "Messages", id: "conv-1" }, "Conversation"])); });
     await screen.findByText(m.body);
   };
-  return { store, arrives };
+  return { store, arrives, rerender: (p: Partial<ComponentProps<typeof ConversationThread>>) => { rerender(page(p)); } };
 }
 const box = () => screen.getByRole("region", { name: "Messages with Ana Hoxha" });
 const scrollUpTo = (top: number) => { box().scrollTop = top; seen.show(isEnd, false); };
@@ -228,6 +232,86 @@ describe("ConversationThread: read means it was on screen", () => {
 
     seen.show(isEnd, true);
     await waitFor(() => expect(reads).toBe(1));
+  });
+});
+
+describe("ConversationThread: a message found by a search", () => {
+  const wait = () => act(async () => { await new Promise((r) => setTimeout(r, 60)); });
+  let shown: string[] = [];
+  beforeEach(() => {
+    shown = [];
+    vi.spyOn(toast, "info").mockReturnValue(1);
+    vi.spyOn(window.HTMLElement.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      shown.push(this.getAttribute("data-message-id") ?? "?");
+    });
+    // Looking at an older message, the end of a long conversation isn't on screen.
+    seen = fakeIntersectionObserver(() => false);
+    vi.stubGlobal("IntersectionObserver", seen.FakeIntersectionObserver);
+  });
+  const bubble = (n: number) => screen.getByText(`Message ${n}`).closest("[data-message-id]")!;
+
+  it("is shown in the middle, outlined for a moment, and takes the keyboard's place", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: NOW, shouldAdvanceTime: true });
+    stored = many(20);
+    const { rerender } = renderThread({ target: { messageId: "m4", times: 1 } });
+    await screen.findByText("Message 20");
+
+    expect(shown).toEqual(["m4"]);
+    expect(bubble(4)).toHaveFocus();
+    expect(bubble(4).querySelector(".outline-2")).not.toBeNull();
+    act(() => { vi.advanceTimersByTime(2_600); });
+    expect(document.querySelector(".outline-2")).toBeNull();
+
+    // The same one again, and then another.
+    rerender({ target: { messageId: "m4", times: 2 } });
+    rerender({ target: { messageId: "m9", times: 3 } });
+    expect(shown).toEqual(["m4", "m4", "m9"]);
+  });
+
+  it("loads older pages until it is there", async () => {
+    stored = many(100);
+    renderThread({ target: { messageId: "m5", times: 1 } });
+    await waitFor(() => expect(shown).toEqual(["m5"]));
+    expect(screen.getByText("Message 100")).toBeInTheDocument();
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
+  it("stops after 20 pages, says so, and stays at the newest message", async () => {
+    stored = many(700);
+    let asked = 0;
+    server.events.on("request:start", ({ request }) => { if (request.url.includes("/messages")) asked += 1; });
+    renderThread({ target: { messageId: "m5", times: 1 } });
+    await waitFor(() => expect(toast.info).toHaveBeenCalledExactlyOnceWith("That message is further back. Scroll up to find it."), { timeout: 8_000 });
+    await wait();
+    expect(asked).toBe(20);
+    expect(shown).toEqual([]);
+    expect(screen.getByText("Message 700")).toBeInTheDocument();
+    server.events.removeAllListeners();
+  }, 15_000);
+
+  it("doesn't count the newest message as read while an older one is on screen", async () => {
+    stored = many(20, { readAt: null });
+    seen = fakeIntersectionObserver((el) => isEnd(el) && shown.length === 0);
+    vi.stubGlobal("IntersectionObserver", seen.FakeIntersectionObserver);
+    renderThread({ target: { messageId: "m4", times: 1 } });
+    await waitFor(() => expect(shown).toEqual(["m4"]));
+    await wait();
+    expect(reads).toBe(0);
+    seen.show(isEnd, true);
+    await waitFor(() => expect(reads).toBe(1));
+  });
+});
+
+describe("ConversationThread: marked as unread", () => {
+  it("opening it takes the mark away, also when every message is read; a mark set meanwhile stays", async () => {
+    stored = [msg("m1", "them", "Hello", { readAt: local(22, 11) })];
+    const { rerender } = renderThread({ conversation: { ...CONVERSATION, isMarkedUnread: true } });
+    await waitFor(() => expect(reads).toBe(1));
+
+    rerender({ conversation: { ...CONVERSATION, isMarkedUnread: false } });
+    rerender({ conversation: { ...CONVERSATION, isMarkedUnread: true } });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(reads).toBe(1);
   });
 });
 

@@ -217,6 +217,20 @@ first `Payment`, `GiftCard`, `PackagePurchase`, or `BoothRentCharge` row exists 
 
 ---
 
+## Messages (MESSAGES-REST, 2026-12-22)
+
+- `conversation_states` (migration `AddConversationStatesAndClientMessageId`): what one person did with one
+  conversation in their own list. `MarkedUnreadAt`, `ClosedAt` (both nullable, no default), unique
+  (`ConversationId`, `UserId`), cascade from `conversations`. No row = nothing marked. "Closed" means `ClosedAt` is set
+  and no message came after it, so nothing clears it when a message arrives.
+- `chat_messages.ClientMessageId` char(36), nullable: the id the sender's browser made. Unique
+  (`ConversationId`, `SenderUserId`, `ClientMessageId`); MySQL lets NULLs repeat, so older rows and messages sent by an
+  older page are untouched. It is what makes "Try again" store a message once.
+- **Accents and case in search are the collation's** (`utf8mb4_0900_ai_ci`): `LIKE` on `chat_messages.Body` finds
+  "Përmeti" for "permeti". Don't lower-case or strip in C#.
+
+---
+
 ## Client Notification Preferences: Whose Id Is `UserId` (OPT2/OPT3, 2026-12-10)
 
 - **UserId holds a Client id for clients without an account; the pair (UserId, StudioId) is unique either way.**

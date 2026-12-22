@@ -22,6 +22,12 @@ public class SendChatMessageHandler(
         Conversation conversation = await ConversationAccessGuard.LoadParticipantConversationAsync(
             db, command.ConversationId, user.UserId, ct);
 
+        // "Try again" after a lost answer: the first one did everything, so this only answers. No second event, email or
+        // preview.
+        Guid? clientMessageId = command.Request.ClientMessageId;
+        if (clientMessageId is { } retried && await FindSentAsync(conversation.Id, retried, ct) is { } alreadySent)
+            return Map(alreadySent);
+
         Guid? appointmentId = command.Request.AppointmentId;
         if (appointmentId is { } apptId)
         {
@@ -36,11 +42,27 @@ public class SendChatMessageHandler(
         }
 
         ChatMessage message = ChatMessage.Create(
-            tenant.StudioId, conversation.Id, user.UserId, user.Role, command.Request.Body, appointmentId);
+            tenant.StudioId, conversation.Id, user.UserId, user.Role, command.Request.Body, appointmentId, clientMessageId);
         db.ChatMessages.Add(message);
         conversation.RecordLastMessage(user.UserId, message.Body, appointmentId);
 
-        await db.SaveChangesAsync(ct);
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                break;
+            }
+            catch (Exception ex) when (clientMessageId is not null && SaveFailure.Is(ex))
+            {
+                // Both tries at the same moment: the unique index let the other one through, and nothing of this one is
+                // saved. After a deadlock between them the other may not be stored yet; saving again then either goes in
+                // or waits for it.
+                ChatMessage? winner = await FindSentAsync(conversation.Id, clientMessageId.Value, ct);
+                if (winner is not null) return Map(winner);
+                if (attempt == MaxSaveAttempts) throw;
+            }
+        }
 
         ChatMessageResponse response = Map(message);
 
@@ -73,6 +95,13 @@ public class SendChatMessageHandler(
         return response;
     }
 
+    private const int MaxSaveAttempts = 3;
+
+    private Task<ChatMessage?> FindSentAsync(Guid conversationId, Guid clientMessageId, CancellationToken ct) =>
+        db.ChatMessages.AsNoTracking().FirstOrDefaultAsync(m =>
+            m.ConversationId == conversationId && m.SenderUserId == user.UserId && m.ClientMessageId == clientMessageId, ct);
+
     internal static ChatMessageResponse Map(ChatMessage m) =>
-        new(m.Id, m.ConversationId, m.SenderUserId, m.SenderRole, m.Body, m.CreatedAt, m.ReadAt, m.AppointmentId);
+        new(m.Id, m.ConversationId, m.SenderUserId, m.SenderRole, m.Body, m.CreatedAt, m.ReadAt, m.AppointmentId,
+            ClientMessageId: m.ClientMessageId);
 }

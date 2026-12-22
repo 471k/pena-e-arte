@@ -20,5 +20,9 @@ public class SendChatMessageValidator : AbstractValidator<SendChatMessageCommand
         RuleFor(x => x.Request.AppointmentId)
             .NotEqual(Guid.Empty).WithMessage("Appointment id is invalid.")
             .When(x => x.Request.AppointmentId.HasValue);
+
+        RuleFor(x => x.Request.ClientMessageId)
+            .NotEqual(Guid.Empty).WithMessage("Message id is invalid.")
+            .When(x => x.Request.ClientMessageId.HasValue);
     }
 }

@@ -21,5 +21,10 @@ public class ChatMessageConfiguration : TenantEntityConfiguration<ChatMessage>
                .HasDatabaseName("ix_chat_messages_conversation_created");
         builder.HasIndex(m => new { m.ConversationId, m.SenderUserId, m.ReadAt })
                .HasDatabaseName("ix_chat_messages_conversation_sender_read");
+
+        // "Try again" after a lost answer: the same id from the same sender is the same message (NULLs never collide).
+        builder.HasIndex(m => new { m.ConversationId, m.SenderUserId, m.ClientMessageId })
+               .IsUnique()
+               .HasDatabaseName("ix_chat_messages_conversation_sender_client_message");
     }
 }

@@ -14,4 +14,7 @@ public record ConversationResponse(
     // The appointment the last message is about (id denormalized on the conversation; the label
     // is resolved from the appointment on every read). Both null when it has none.
     Guid? LastMessageAppointmentId = null,
-    MessageAppointmentLabelResponse? LastMessageAppointment = null);
+    MessageAppointmentLabelResponse? LastMessageAppointment = null,
+    // The caller's own marks; the other participant never sees them.
+    bool IsMarkedUnread = false,
+    bool IsClosed = false);

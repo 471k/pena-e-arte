@@ -11,6 +11,7 @@ import authReducer from "@/features/auth/authSlice";
 import { studiosApi } from "@/features/studios/studiosApi";
 import { Role } from "@/shared/types/roles";
 import { messagingApi } from "../../messagingApi";
+import outboxReducer from "../../outboxSlice";
 import type { ConversationResponse } from "../../messaging.types";
 import { MessagesInboxPage } from "../MessagesInboxPage";
 
@@ -39,7 +40,7 @@ afterAll(() => server.close());
 
 function renderInbox(at: string) {
   const store = configureStore({
-    reducer: { auth: authReducer, [messagingApi.reducerPath]: messagingApi.reducer, [studiosApi.reducerPath]: studiosApi.reducer },
+    reducer: { auth: authReducer, outbox: outboxReducer, [messagingApi.reducerPath]: messagingApi.reducer, [studiosApi.reducerPath]: studiosApi.reducer },
     middleware: (gd) => gd().concat(messagingApi.middleware, studiosApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

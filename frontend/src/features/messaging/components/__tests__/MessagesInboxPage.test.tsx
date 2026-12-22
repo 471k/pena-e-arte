@@ -9,6 +9,7 @@ import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
 import { messagingApi } from "../../messagingApi";
+import outboxReducer from "../../outboxSlice";
 import { studiosApi } from "@/features/studios/studiosApi";
 import type { ConversationResponse } from "../../messaging.types";
 import { MessagesInboxPage } from "../MessagesInboxPage";
@@ -31,7 +32,7 @@ function makeStore(role: Role) {
   return configureStore({
     reducer: {
       auth: authReducer,
-      [messagingApi.reducerPath]: messagingApi.reducer,
+      outbox: outboxReducer, [messagingApi.reducerPath]: messagingApi.reducer,
       [studiosApi.reducerPath]: studiosApi.reducer,
     },
     middleware: (gd) => gd().concat(messagingApi.middleware, studiosApi.middleware),

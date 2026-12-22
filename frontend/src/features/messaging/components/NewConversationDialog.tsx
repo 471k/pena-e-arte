@@ -10,14 +10,12 @@ import { InitialsGlyph } from "@/shared/components/InitialsGlyph";
 import { LiveAnnouncement } from "@/shared/components/LiveAnnouncement";
 import { useCoarsePointer } from "@/shared/hooks/useCoarsePointer";
 import { useResultCountAnnouncement } from "@/shared/hooks/useResultCountAnnouncement";
+import { fold } from "@/shared/utils/textMatch";
 import { useGetContactsQuery, useCreateConversationMutation } from "../messagingApi";
 import { initials } from "../initials";
 import { roleLabel } from "../roleLabel";
 
 const MAX_SHOWN = 50;
-
-/** Case and accents don't count: "koci" finds "Koçi". */
-const fold = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 interface NewConversationDialogProps {
   open: boolean;

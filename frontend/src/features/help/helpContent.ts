@@ -681,7 +681,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Client],
     title: "Message your artist or the studio",
     route: "/messages",
-    keywords: ["messages", "chat", "message artist", "contact studio", "inbox", "text artist", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line"],
+    keywords: ["messages", "chat", "message artist", "contact studio", "inbox", "text artist", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "not sent", "try again"],
     summary: "Send a real-time message to your assigned or booked artist, or to the studio owner, without leaving the app.",
     steps: [
       "Open Messages from the menu.",
@@ -693,6 +693,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Text you haven't sent isn't kept if you open another conversation, so it can never be sent to the wrong person. Send it first.",
       "If your messages can't be loaded, the page says so with a \"Try again\" button. It never shows an empty inbox when the real problem is the connection.",
       "Scroll up to load older messages. If someone writes while you're reading them, a button takes you to the newest one.",
+      "With more than five conversations, a search field above the list finds names and the words in your messages. Accents don't matter.",
+      "To keep a conversation for later, open \"More actions\" (the three dots) in it and choose \"Mark as unread\".",
+      "A message that couldn't be sent stays in the conversation as \"Not sent\", with \"Try again\" and \"Delete\"; trying again never sends it twice. It waits while you look at other pages, but is lost when you close the tab or sign out, so the browser asks before the tab closes.",
       "\"Read\" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.",
       "You can only start a thread with an artist you've had an appointment with or who's assigned to you — you can always reach the studio owner.",
       "If the recipient is offline, they get a one-time email so a burst of messages doesn't flood their inbox.",
@@ -1030,7 +1033,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Message a client or the studio owner",
     route: "/messages",
-    keywords: ["messages", "chat", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line"],
+    keywords: ["messages", "chat", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again"],
     summary: "Send a real-time message to a client you have an appointment with or who's assigned to you, or to the studio owner.",
     steps: [
       "Open Messages from the menu, or click \"Message [client name]\" from an appointment's detail page.",
@@ -1041,6 +1044,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "You can only message clients you have an appointment with or who are assigned to you — you can always reach the studio owner.",
       "Scroll up to load older messages. If someone writes while you're reading them, a button takes you to the newest one.",
+      "The search field above the list finds names and the words in messages, in closed conversations too. Accents don't matter. Choose a message and the conversation opens there.",
+      "The buttons under the search show part of the list: all open ones, unread ones, clients or closed ones.",
+      "\"More actions\" (the three dots) in a conversation has \"Mark as unread\" and \"Close conversation\". The client isn't told and still sees the conversation. It opens again when either of you writes.",
+      "A message that couldn't be sent stays in the conversation as \"Not sent\", with \"Try again\" and \"Delete\"; trying again never sends it twice. It waits while you look at other pages, but is lost when you close the tab or sign out, so the browser asks before the tab closes.",
       "\"Read\" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.",
       "Enter sends; Shift+Enter starts a new line. On a phone, Return starts a new line and the Send button sends. Text you haven't sent isn't kept if you open another conversation, so it can never be sent to the wrong person.",
       "If your messages can't be loaded, the page says so with a \"Try again\" button. It never shows an empty inbox when the real problem is the connection.",
@@ -2335,7 +2342,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Message any artist or client",
     route: "/messages",
-    keywords: ["messages", "chat", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line"],
+    keywords: ["messages", "chat", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again"],
     summary: "Send a real-time message to any artist or client at your studio.",
     steps: [
       "Open Messages from the menu, or click \"Message [client name]\" from an appointment's detail page.",
@@ -2346,6 +2353,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "As the owner, you're the only role with no messaging restrictions — you can start a thread with anyone at your studio.",
       "Scroll up to load older messages. If someone writes while you're reading them, a button takes you to the newest one.",
+      "The search field above the list finds names and the words in messages, in closed conversations too. Accents don't matter. Choose a message and the conversation opens there.",
+      "The buttons under the search show part of the list: all open ones, unread ones, clients, artists or closed ones.",
+      "\"More actions\" (the three dots) in a conversation has \"Mark as unread\" and \"Close conversation\". The client isn't told and still sees the conversation. It opens again when either of you writes.",
+      "A message that couldn't be sent stays in the conversation as \"Not sent\", with \"Try again\" and \"Delete\"; trying again never sends it twice. It waits while you look at other pages, but is lost when you close the tab or sign out, so the browser asks before the tab closes.",
       "\"Read\" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.",
       "Enter sends; Shift+Enter starts a new line. On a phone, Return starts a new line and the Send button sends. Text you haven't sent isn't kept if you open another conversation, so it can never be sent to the wrong person.",
       "If your messages can't be loaded, the page says so with a \"Try again\" button. It never shows an empty inbox when the real problem is the connection.",

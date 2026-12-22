@@ -56,12 +56,16 @@ public class CreateConversationHandler(
         // An existing conversation returned by get-or-create may already have one (no query if not).
         Dictionary<Guid, MessageAppointmentLabelResponse> labels =
             await MessageAppointmentLabels.ResolveAsync(db, [c.LastMessageAppointmentId], ct);
+        ConversationState? state =
+            (await ConversationStates.ForAsync(db, callerUserId, [c.Id], ct)).GetValueOrDefault(c.Id);
 
         return new ConversationResponse(
             c.Id, otherId, otherRole, displayName, avatarUrl,
             c.LastMessageAt, c.LastMessagePreview,
             c.LastMessageSenderUserId == callerUserId, unread, c.CreatedAt,
-            c.LastMessageAppointmentId, MessageAppointmentLabels.For(labels, c.LastMessageAppointmentId));
+            c.LastMessageAppointmentId, MessageAppointmentLabels.For(labels, c.LastMessageAppointmentId),
+            IsMarkedUnread: state?.MarkedUnreadAt is not null,
+            IsClosed: state?.IsClosed(c.LastMessageAt) ?? false);
     }
 
     /// <summary>Fallback shown when the other participant's row can't be resolved (e.g. deleted
