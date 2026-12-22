@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
@@ -44,10 +44,10 @@ const server = setupServer(
   ),
 );
 
-function capabilities(savedCardsAvailable: boolean) {
+function capabilities(savedCardsAvailable: boolean, giftCardAndPackageSalesAvailable?: boolean) {
   return {
     cardPaymentsAvailable: true, pokEnvironment: "staging", currency: "ALL",
-    cardUnavailableReason: null, savedCardsAvailable,
+    cardUnavailableReason: null, savedCardsAvailable, giftCardAndPackageSalesAvailable,
   };
 }
 
@@ -190,6 +190,37 @@ describe("ClientLayout", () => {
     renderLayout();
     await user.click(screen.getByRole("button", { name: /my account/i }));
     expect(await screen.findByRole("link", { name: /payment methods/i })).toBeInTheDocument();
+  });
+
+  // C-3 (a): packages aren't sold online, so the menu doesn't offer them. Cards themselves are on in both cases.
+  it("has no Packages entry while packages aren't sold online, also when the API doesn't send the switch yet", async () => {
+    const user = userEvent.setup();
+    for (const salesAvailable of [false, undefined]) {
+      server.use(http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json(capabilities(true, salesAvailable))));
+      renderLayout();
+      // Payment Methods showing means the answer has arrived and was applied.
+      await user.click(screen.getByRole("button", { name: /my account/i }));
+      await screen.findByRole("link", { name: /payment methods/i });
+      expect(screen.queryByRole("link", { name: "Packages" })).not.toBeInTheDocument();
+      expect(document.querySelector('a[href="/packages/buy"]')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("has no Packages entry while the answer is still loading", async () => {
+    server.use(http.get("http://localhost/api/v1/payments/capabilities", async () => {
+      await delay("infinite");
+      return HttpResponse.json(capabilities(true, true));
+    }));
+    renderLayout();
+    await screen.findByRole("link", { name: /my designs/i });
+    expect(document.querySelector('a[href="/packages/buy"]')).toBeNull();
+  });
+
+  it("shows Packages once they are sold online, without needing saved cards", async () => {
+    server.use(http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json(capabilities(false, true))));
+    renderLayout();
+    expect(await screen.findByRole("link", { name: "Packages" })).toHaveAttribute("href", "/packages/buy");
   });
 
   it("renders the UserChip with the logged-in user's identifier", () => {

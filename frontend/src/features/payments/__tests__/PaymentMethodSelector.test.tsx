@@ -189,6 +189,20 @@ describe("PaymentMethodSelector", () => {
 
   // RUN16 (counsel 5.10): POK's form sends data to third parties as soon as it loads, so it loads only on the payer's
   // click, under the signed pack's line, verbatim.
+  // C-3 (a): no gift card can be bought, so no code exists to type in. The payment tabs are unaffected.
+  it("has no gift card code box while gift cards aren't sold online", async () => {
+    renderSelector();
+    await openCardForm();
+    expect(screen.queryByLabelText(/gift card code/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the gift card code box once they are sold online", async () => {
+    server.use(http.get("http://localhost/api/v1/payments/capabilities", () =>
+      HttpResponse.json({ ...CAPABILITIES_AVAILABLE, giftCardAndPackageSalesAvailable: true })));
+    renderSelector();
+    expect(await screen.findByLabelText(/gift card code/i)).toBeInTheDocument();
+  });
+
   it("doesn't load POK's card form until the payer clicks Pay by card, with POK's line above the button", async () => {
     renderSelector();
     const button = await screen.findByRole("button", { name: "Pay by card" });

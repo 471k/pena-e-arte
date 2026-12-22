@@ -575,7 +575,10 @@ export function PaymentMethodSelector({
 
   return (
     <div className="space-y-4">
-      {amount > 0 && <RedeemGiftCardField appointmentId={appointmentId} amount={amount} />}
+      {/* No code can exist while gift cards aren't sold online (C-3), so there is nothing to type in. */}
+      {amount > 0 && capabilities?.giftCardAndPackageSalesAvailable === true && (
+        <RedeemGiftCardField appointmentId={appointmentId} amount={amount} />
+      )}
 
       {cardCurrencyUnsupported ? (
         <p className="text-sm text-muted-foreground">

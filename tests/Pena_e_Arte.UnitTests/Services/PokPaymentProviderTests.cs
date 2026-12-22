@@ -49,7 +49,7 @@ public class PokPaymentProviderTests
 
     private PokPaymentProvider CreateSut(FakeHttpMessageHandler handler, PokOptions? options = null, bool cardDepositsEnabled = true,
         string appBaseUrl = "https://app.example.test", bool savedCardsEnabled = false, ILogger<PokPaymentProvider>? logger = null,
-        ILogger<PokAuthClient>? authLogger = null)
+        ILogger<PokAuthClient>? authLogger = null, bool giftCardAndPackageSalesEnabled = false)
     {
         IAppSettings appSettings = Substitute.For<IAppSettings>();
         appSettings.BaseUrl.Returns(appBaseUrl);
@@ -66,7 +66,12 @@ public class PokPaymentProviderTests
 
         return new PokPaymentProvider(
             authClient,
-            Options.Create(new CardDepositOptions { CardDepositsEnabled = cardDepositsEnabled, SavedCardsEnabled = savedCardsEnabled }),
+            Options.Create(new CardDepositOptions
+            {
+                CardDepositsEnabled = cardDepositsEnabled,
+                SavedCardsEnabled = savedCardsEnabled,
+                GiftCardAndPackageSalesEnabled = giftCardAndPackageSalesEnabled,
+            }),
             appSettings,
             logger ?? NullLogger<PokPaymentProvider>.Instance);
     }
@@ -305,6 +310,20 @@ public class PokPaymentProviderTests
 
         CreateSut(handler, cardDepositsEnabled: cardDeposits, savedCardsEnabled: savedCards)
             .Capabilities.SavedCardsEnabled.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void Capabilities_GiftCardAndPackageSalesOnlyWhenBothSwitchesAreOn(bool cardDeposits, bool sales, bool expected)
+    {
+        // C-3: selling gift cards and packages needs its own switch AND card deposits; never one without the other.
+        FakeHttpMessageHandler handler = new(_ => throw new InvalidOperationException("Should not call POK."));
+
+        CreateSut(handler, cardDepositsEnabled: cardDeposits, giftCardAndPackageSalesEnabled: sales)
+            .Capabilities.GiftCardAndPackageSalesEnabled.Should().Be(expected);
     }
 
     [Fact]

@@ -11,13 +11,17 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// "unavailable" message.
 ///
 /// SavedCardsAvailable is true only when CardPaymentsAvailable is true and the platform's saved-card
-/// switch (<c>Payments:SavedCardsEnabled</c>, backlog C-9) is on.</summary>
+/// switch (<c>Payments:SavedCardsEnabled</c>, backlog C-9) is on.
+///
+/// GiftCardAndPackageSalesAvailable is true only when CardPaymentsAvailable is true and the platform sells
+/// gift cards and packages online (<c>Payments:GiftCardAndPackageSalesEnabled</c>, backlog C-3).</summary>
 public record PaymentCapabilitiesResponse(
     bool CardPaymentsAvailable,
     string? PokEnvironment = null,
     string? Currency = null,
     string? CardUnavailableReason = null,
-    bool SavedCardsAvailable = false);
+    bool SavedCardsAvailable = false,
+    bool GiftCardAndPackageSalesAvailable = false);
 
 /// <summary>String constants for <see cref="PaymentCapabilitiesResponse.CardUnavailableReason"/> —
 /// a closed set the frontend switches on, not a free-text message (copy stays a frontend

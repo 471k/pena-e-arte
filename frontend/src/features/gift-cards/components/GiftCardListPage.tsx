@@ -6,6 +6,7 @@ import { Skeleton } from "@/shared/components/ui/skeleton";
 import { DataTable } from "@/shared/components/DataTable";
 import { cn } from "@/shared/utils/cn";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
+import { useGiftCardAndPackageSales } from "@/features/payments/useGiftCardAndPackageSales";
 import { useGetGiftCardsQuery, useVoidGiftCardMutation } from "../giftCardsApi";
 import { GiftCardStatus, type GiftCardResponse } from "../giftCards.types";
 import { Money } from "@/shared/components/Money";
@@ -45,11 +46,14 @@ function VoidButton({ card }: { card: GiftCardResponse }) {
   );
 }
 
-/** Owner-only gift-card list, balance + status per card, void action. */
+/** Owner-only gift-card list, balance + status per card, void action. While gift cards aren't sold online (C-3) it
+ * isn't in the menu; opened by address it says so and keeps the list and Void. */
 export function GiftCardListPage() {
   useDocumentMeta({ title: "Gift Cards — TattooOS", canonical: "/gift-cards" });
 
   const { data: cards, isLoading, isError } = useGetGiftCardsQuery();
+  const { onSale, isLoading: isLoadingSales } = useGiftCardAndPackageSales();
+  const notOnSale = !isLoadingSales && !onSale;
 
   return (
     <div className="min-h-screen bg-background">
@@ -66,6 +70,12 @@ export function GiftCardListPage() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-4">
+        {notOnSale && (
+          <p role="note" className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+            Clients can’t buy gift cards online yet.
+          </p>
+        )}
+
         {isLoading && (
           <div className="space-y-3" aria-label="Loading gift cards">
             {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14 w-full rounded-lg" />)}
@@ -81,10 +91,12 @@ export function GiftCardListPage() {
         {!isLoading && !isError && cards?.length === 0 && (
           <div className="flex flex-col items-center gap-2 py-20 text-center">
             <Gift className="h-10 w-10 text-muted-foreground/50" />
-            <p className="text-sm font-medium text-foreground">No gift cards issued yet</p>
-            <p className="text-xs text-muted-foreground">
-              Cards purchased by clients appear here once payment is confirmed.
-            </p>
+            <p className="text-sm font-medium text-foreground">No gift cards</p>
+            {onSale && (
+              <p className="text-xs text-muted-foreground">
+                Cards purchased by clients appear here once payment is confirmed.
+              </p>
+            )}
           </div>
         )}
 

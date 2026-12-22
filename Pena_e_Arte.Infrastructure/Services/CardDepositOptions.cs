@@ -16,4 +16,10 @@ public sealed class CardDepositOptions
     /// Off unless configured: the tokenisation calls don't match POK's documented API yet (go-live
     /// backlog C-9). Only meaningful while card deposits are on.</summary>
     public bool SavedCardsEnabled { get; init; }
+
+    /// <summary><c>Payments:GiftCardAndPackageSalesEnabled</c> — buying gift cards and packages online.
+    /// Off everywhere until C-3 option (b) builds the payment step: the purchase only creates a pending
+    /// order, and no page shows a card form for it, so nobody can pay. <b>Turning this on without that step
+    /// brings the fault back.</b> Only meaningful while card deposits are on.</summary>
+    public bool GiftCardAndPackageSalesEnabled { get; init; }
 }

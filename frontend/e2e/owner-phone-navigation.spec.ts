@@ -121,6 +121,27 @@ test("owner at 390px: the tour's Owner/Artist step spotlights the switch in the 
   await expectTourReachesTheDrawerSwitch(page);
 });
 
+// GIFT-PACKAGE-HIDE (22 Dec): while gift cards and packages aren't sold online, "Services" is a plain menu link instead
+// of the first one in the Catalog group. The tour's next step must still find it in the drawer.
+test("owner at 390px: the tour goes on to the plain Services link in the drawer", async ({ page }) => {
+  await signInAsDualRoleOwner(page, { tour: true });
+  await page.goto("/dashboard");
+  await expectTourReachesTheDrawerSwitch(page);
+
+  const tour = page.locator("[data-onboarding-tour]");
+  await tour.getByRole("button", { name: /^next/i }).click();
+  await expect(tour.getByRole("heading", { name: "Build your service catalog" })).toBeVisible();
+  const services = page.getByRole("dialog").getByRole("link", { name: "Services", exact: true });
+  await expect(services).toHaveAttribute("data-tour", "owner-services-nav");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Catalog" })).toHaveCount(0);
+  await expect.poll(async () => {
+    const [spot, link] = await Promise.all([page.getByTestId("tour-spotlight").boundingBox(), services.boundingBox()]);
+    if (!spot || !link) return "no box";
+    return spot.x <= link.x && spot.y <= link.y && spot.x + spot.width >= link.x + link.width
+      && spot.y + spot.height >= link.y + link.height ? "surrounds Services" : `spot ${JSON.stringify(spot)} link ${JSON.stringify(link)}`;
+  }).toBe("surrounds Services");
+});
+
 // The CI flake reproduced on purpose (22 Nov): before the tour waited for GET /artists/me, a 5 s answer made it skip
 // the switch step and the next ones too (it stopped at "Build your service catalog"). The old skip needed about
 // 3.6 s locally, so 5 s is past it there. On a slower runner the old code needed longer, so this test can pass
