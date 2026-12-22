@@ -1330,7 +1330,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Upload work to an artist's portfolio as a fresh tattoo, healed tattoo, or design, and tag each image with a tattoo style — both show up in the public Discover page's filters.",
     steps: [
       "Open an artist's profile and click the \"Portfolio\" tab.",
-      "Click \"Add image\" and choose Fresh Tattoo, Healed Tattoo, or Design — this uploads the photo and tags its category in one step. Files up to 25 MB; a larger one is refused with a message.",
+      "Click \"Add image\" and choose Fresh Tattoo, Healed Tattoo, or Design — this uploads the photo and tags its category in one step. Files up to 25 MB; a larger one is refused with a message. Photos are made smaller and details hidden in the file, such as where it was taken, are removed before upload. JPEG, PNG or WebP.",
       "For each image, use the category dropdown to relabel it later if needed, and the style dropdown to pick a tattoo style (e.g. Traditional, Realism, Blackwork).",
       "Click either dropdown again at any time to change or clear an image's category or style.",
     ],

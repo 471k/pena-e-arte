@@ -7,8 +7,13 @@ export interface PrepareImageOptions {
   maxEdge: number;
   /** 0 to 1, for JPEG and WebP. PNG has no quality setting. */
   quality: number;
-  /** A PNG stays a PNG, so see-through parts survive (a logo). Without it a PNG becomes a JPEG on white. */
-  keepTransparency: boolean;
+  /**
+   * What happens to see-through parts, which only a PNG or WebP can have:
+   * - "always": the picture keeps its type (a logo, whose sharp edges a JPEG would blur too);
+   * - "if-any": a picture that has them becomes a PNG, any other a JPEG (a portfolio, where most are photos);
+   * - "never": they turn white; a PNG becomes a JPEG (a cover photo).
+   */
+  keepTransparency: "always" | "if-any" | "never";
 }
 
 /**
@@ -43,16 +48,38 @@ export async function prepareImage(file: File, { maxEdge, quality, keepTranspare
     context.imageSmoothingQuality = "high";
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
-    const wanted = file.type === "image/png" && !keepTransparency ? "image/jpeg" : file.type;
+    const wanted = wantedType(file.type, keepTransparency, canvas);
     let blob = wanted === "image/jpeg" ? await asJpeg(canvas, context, quality) : await toBlob(canvas, wanted, quality);
     // A browser that can't write WebP (Safari) answers with a PNG. That keeps a logo's see-through parts, but a photo
     // as a PNG can be larger than the file it came from.
-    if (blob.type !== wanted && !keepTransparency) blob = await asJpeg(canvas, context, quality);
+    if (blob.type !== wanted && keepTransparency === "never") blob = await asJpeg(canvas, context, quality);
 
     return new File([blob], `picture.${ACCEPTED_IMAGE_TYPES[blob.type]}`, { type: blob.type });
   } finally {
     bitmap.close();
   }
+}
+
+function wantedType(type: string, keepTransparency: PrepareImageOptions["keepTransparency"], canvas: HTMLCanvasElement): string {
+  if (type === "image/jpeg" || keepTransparency === "always") return type;
+  if (keepTransparency === "never") return type === "image/png" ? "image/jpeg" : type;
+  return hasSeeThroughParts(canvas) ? "image/png" : "image/jpeg";
+}
+
+/** Looked for on a small copy: reading every pixel of a large picture would freeze a phone for a moment. */
+function hasSeeThroughParts(canvas: HTMLCanvasElement): boolean {
+  const scale = Math.min(1, 200 / Math.max(canvas.width, canvas.height));
+  const copy = document.createElement("canvas");
+  copy.width = Math.max(1, Math.round(canvas.width * scale));
+  copy.height = Math.max(1, Math.round(canvas.height * scale));
+  const context = copy.getContext("2d");
+  if (!context) throw new Error(UNREADABLE_IMAGE_MESSAGE);
+  context.drawImage(canvas, 0, 0, copy.width, copy.height);
+  const { data } = context.getImageData(0, 0, copy.width, copy.height);
+  for (let alpha = 3; alpha < data.length; alpha += 4) {
+    if (data[alpha] < 250) return true; // a little under 255, so rounding in the small copy isn't taken for a hole
+  }
+  return false;
 }
 
 /** JPEG has no see-through parts and browsers paint them black, so white goes behind the picture first. */

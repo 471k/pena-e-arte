@@ -4,8 +4,9 @@ import { prepareImage, UNREADABLE_IMAGE_MESSAGE, type PrepareImageOptions } from
 // jsdom has neither createImageBitmap nor a canvas, so this file stands in for both and checks what is asked of them.
 // studio-public-page-settings.spec.ts runs the real thing in a browser, with a photo that carries a GPS position.
 
-const LOGO: PrepareImageOptions = { maxEdge: 512, quality: 0.85, keepTransparency: true };
-const COVER: PrepareImageOptions = { maxEdge: 2000, quality: 0.85, keepTransparency: false };
+const LOGO: PrepareImageOptions = { maxEdge: 512, quality: 0.85, keepTransparency: "always" };
+const COVER: PrepareImageOptions = { maxEdge: 2000, quality: 0.85, keepTransparency: "never" };
+const PORTFOLIO: PrepareImageOptions = { maxEdge: 2400, quality: 0.85, keepTransparency: "if-any" };
 
 const close = vi.fn();
 const createBitmap = vi.fn();
@@ -16,15 +17,23 @@ let size = { width: 0, height: 0 };
 let writable = ["image/jpeg", "image/png", "image/webp"];
 let writes: { type: string; quality: number; width: number; height: number }[] = [];
 let nothingWritten = false;
+/** The alpha of one pixel in the small copy that is searched for see-through parts; the others are solid. */
+let alpha = 255;
+const getImageData = vi.fn((_x: number, _y: number, w: number, h: number) => {
+  const data = new Uint8ClampedArray(w * h * 4).fill(255);
+  data[data.length - 1] = alpha;
+  return { data };
+});
 
 beforeEach(() => {
   writable = ["image/jpeg", "image/png", "image/webp"];
   writes = [];
   nothingWritten = false;
+  alpha = 255;
   createBitmap.mockImplementation(() => Promise.resolve({ ...size, close }));
   vi.stubGlobal("createImageBitmap", createBitmap);
   vi.spyOn(HTMLCanvasElement.prototype, "getContext")
-    .mockReturnValue({ drawImage, fillRect } as unknown as RenderingContext);
+    .mockReturnValue({ drawImage, fillRect, getImageData } as unknown as RenderingContext);
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
     function (this: HTMLCanvasElement, callback: BlobCallback, type = "image/png", quality?: number) {
       writes.push({ type, quality: quality ?? 1, width: this.width, height: this.height });
@@ -44,6 +53,8 @@ describe("prepareImage", () => {
     ["wide", 6000, 4000, COVER, 2000, 1333],
     ["tall", 3000, 4000, COVER, 1500, 2000],
     ["square, as a logo", 1024, 1024, LOGO, 512, 512],
+    ["wide, for a portfolio", 6000, 4000, PORTFOLIO, 2400, 1600],
+    ["tall, for a portfolio", 3000, 4000, PORTFOLIO, 1800, 2400],
     ["one very long side", 9000, 2, LOGO, 512, 1],
   ])("shrinks a %s picture to the longest side allowed", async (_name, width, height, options, toWidth, toHeight) => {
     const small = await prepareImage(picture("image/jpeg", width, height), options);
@@ -89,6 +100,24 @@ describe("prepareImage", () => {
     const logo = await prepareImage(picture("image/webp", 900, 600), LOGO);
     expect(logo.type).toBe("image/png");
     expect(logo.name).toBe("picture.png");
+  });
+
+  it.each(["image/png", "image/webp"])("for a portfolio, a %s without see-through parts becomes a JPEG", async (type) => {
+    expect((await prepareImage(picture(type, 4000, 3000), PORTFOLIO)).type).toBe("image/jpeg");
+    expect(getImageData).toHaveBeenCalledWith(0, 0, 200, 150); // searched on a small copy, not on the full picture
+  });
+
+  it.each(["image/png", "image/webp"])("for a portfolio, a %s with a see-through part becomes a PNG, not on black or white", async (type) => {
+    alpha = 0;
+    const small = await prepareImage(picture(type, 4000, 3000), PORTFOLIO);
+    expect(small.type).toBe("image/png");
+    expect(small.name).toBe("picture.png");
+    expect(fillRect).not.toHaveBeenCalled();
+  });
+
+  it("doesn't search a JPEG: it can't have see-through parts", async () => {
+    await prepareImage(picture("image/jpeg", 4000, 3000), PORTFOLIO);
+    expect(getImageData).not.toHaveBeenCalled();
   });
 
   it("leaves the picked file's own name behind", async () => {

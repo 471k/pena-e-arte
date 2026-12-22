@@ -23,8 +23,8 @@ const DESCRIPTION_TOO_LONG = "The description can be at most 1,000 characters.";
 const UPLOAD_AGAIN = "Upload the picture again.";
 const SAVE_FAILED = "That didn’t save. Try again.";
 
-const LOGO: PrepareImageOptions = { maxEdge: 512, quality: 0.85, keepTransparency: true };
-const COVER: PrepareImageOptions = { maxEdge: 2000, quality: 0.85, keepTransparency: false };
+const LOGO: PrepareImageOptions = { maxEdge: 512, quality: 0.85, keepTransparency: "always" };
+const COVER: PrepareImageOptions = { maxEdge: 2000, quality: 0.85, keepTransparency: "never" };
 
 interface Picture {
   /** The stored picture's address, or null for none. Set as soon as a picked file is uploaded. */
