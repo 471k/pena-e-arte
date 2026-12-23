@@ -235,6 +235,11 @@ first `Payment`, `GiftCard`, `PackagePurchase`, or `BoothRentCharge` row exists 
   foreign key: the note stays when the person leaves), `Body` varchar(2000), `EditedAt`. Index (`StudioId`, `ClientId`,
   `CreatedAt`) serves the list. Soft-deleted with the client's data, purged by `RetentionPurgeJob`. A new query on this
   table fails `ClientNotesIntegrationTests.OnlyTheseFiles_ReadTeamNotes` until it is listed there: check who can call it.
+- `chat_message_photos` (migration `AddChatMessagePhotos`): `ChatMessageId` (cascade), `ConversationId`, `ImageUrl`
+  varchar(2048) (private: sign it on every read), `Width`, `Height`, `Position`. `chat_messages.PhotoCount` and
+  `conversations.LastMessagePhotoCount` (int, default 0) say how many were sent and don't go down when photos are
+  deleted. **Never delete a row before its file:** `RetentionPurgeJob` deletes the file first, also before it removes a
+  whole conversation.
 
 ---
 

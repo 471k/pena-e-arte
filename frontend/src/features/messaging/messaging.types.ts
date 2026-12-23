@@ -19,6 +19,7 @@ export interface ConversationResponse {
   /** This person's own marks: the other one never sees them. Closed ends with the next message from either side. */
   isMarkedUnread?: boolean;
   isClosed?:       boolean;
+  lastMessagePhotoCount?: number;
 }
 
 /** A message that a search found, newest first. */
@@ -39,6 +40,14 @@ export interface MessageAppointmentLabel {
   serviceName:   string | null;
 }
 
+export interface MessagePhoto {
+  id:     string;
+  /** Works for a while: reading the messages again gives a new one. */
+  url:    string;
+  width:  number;
+  height: number;
+}
+
 export interface ChatMessageResponse {
   id:             string;
   conversationId: string;
@@ -53,6 +62,10 @@ export interface ChatMessageResponse {
   appointment?:   MessageAppointmentLabel | null;
   /** The sender's own id for it (outboxSlice). */
   clientMessageId?: string | null;
+  /** How many were sent with it. More than there are in `photos` when they are no longer kept. */
+  photoCount?: number;
+  /** Present on GET messages, like the label. */
+  photos?:     MessagePhoto[] | null;
 }
 
 /** The client on the other side of a conversation, for the staff member writing with them. No contact details, no health data. */

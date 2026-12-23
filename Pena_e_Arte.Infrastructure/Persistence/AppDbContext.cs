@@ -54,6 +54,7 @@ public class AppDbContext(
     public DbSet<ManualReminder> ManualReminders => Set<ManualReminder>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<ChatMessagePhoto> ChatMessagePhotos => Set<ChatMessagePhoto>();
     public DbSet<ConversationState> ConversationStates => Set<ConversationState>();
     public DbSet<SavedReply> SavedReplies => Set<SavedReply>();
     public DbSet<ClientNote> ClientNotes => Set<ClientNote>();
@@ -322,6 +323,7 @@ public class AppDbContext(
         builder.Entity<StudioNotificationPreference>().HasQueryFilter(p => p.StudioId == tenant.StudioId && p.DeletedAt == null);
         builder.Entity<Conversation>().HasQueryFilter(c => c.StudioId == tenant.StudioId && c.DeletedAt == null);
         builder.Entity<ChatMessage>().HasQueryFilter(m => m.StudioId == tenant.StudioId && m.DeletedAt == null);
+        builder.Entity<ChatMessagePhoto>().HasQueryFilter(p => p.StudioId == tenant.StudioId && p.DeletedAt == null);
         builder.Entity<ConversationState>().HasQueryFilter(s => s.StudioId == tenant.StudioId && s.DeletedAt == null);
         builder.Entity<SavedReply>().HasQueryFilter(r => r.StudioId == tenant.StudioId && r.DeletedAt == null);
         builder.Entity<ClientNote>().HasQueryFilter(n => n.StudioId == tenant.StudioId && n.DeletedAt == null);

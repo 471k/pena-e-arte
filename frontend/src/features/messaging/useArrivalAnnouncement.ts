@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { photoWords } from "./messagePhotos";
 import type { ChatMessageResponse } from "./messaging.types";
 
 const MAX_SPOKEN = 120;
@@ -17,7 +18,8 @@ export function useArrivalAnnouncement(messages: ChatMessageResponse[] | undefin
     const opening = heard.lastId === undefined;
     const since   = messages.slice(messages.findIndex((m) => m.id === heard.lastId) + 1);
     const arrived = opening ? undefined : since.filter((m) => m.senderUserId !== myId).at(-1);
-    const words   = arrived && arrived.body.length > MAX_SPOKEN ? `${arrived.body.slice(0, MAX_SPOKEN)}…` : arrived?.body;
+    const text    = arrived && (arrived.body || photoWords(arrived.photoCount ?? 0));
+    const words   = text && text.length > MAX_SPOKEN ? `${text.slice(0, MAX_SPOKEN)}…` : text;
     setHeard({ lastId, text: words ? `${name}: ${words}` : "", turn: !heard.turn });
   }
   // The same words twice ("ok", "ok") would leave the region's text unchanged, and it would stay silent.

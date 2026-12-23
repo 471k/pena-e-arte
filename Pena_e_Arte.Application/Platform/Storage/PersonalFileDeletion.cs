@@ -31,7 +31,7 @@ public static class PersonalFileDeletion
 {
     /// <summary>
     /// Every object key named by a row whose id is NOT in <paramref name="rowsBeingRemoved"/>, over every column
-    /// that can name a file (the 13 sources of StoredObjectReferenceReader: StoredFileRows' eight columns plus the
+    /// that can name a file (the 14 sources of StoredObjectReferenceReader: StoredFileRows' nine columns plus the
     /// public-page values). Soft-deleted rows count: they can be restored. Row ids are GUIDs, unique across tables,
     /// so the id alone says which row a value belongs to.
     /// </summary>

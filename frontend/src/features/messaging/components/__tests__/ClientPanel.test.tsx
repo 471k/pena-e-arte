@@ -38,6 +38,7 @@ let answer: ConversationClient | null = FULL;
 let asked: string[] = [];
 let answerMay: Promise<void> | undefined;
 const server = setupServer(
+  http.get("http://localhost/api/v1/conversations/settings", () => HttpResponse.json({ photosEnabled: false })),
   http.get("http://localhost/api/v1/conversations", () => HttpResponse.json([conv("c1", "Ana Hoxha", "client"), conv("c2", "Marco Ink", "artist")])),
   http.get("http://localhost/api/v1/conversations/:id/messages", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/conversations/:id/client", async ({ params }) => {

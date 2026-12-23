@@ -34,6 +34,10 @@ public class RetentionOptions
     /// 30 days, counsel 5.12 (RUN16).</summary>
     public int CancelledBookingPhotos { get; init; } = 30;
 
+    /// <summary>Days a photo in a message is kept after it was sent. 12 months, Phi's P2 (22 Dec 2026). The message stays and
+    /// says that the photo is no longer kept.</summary>
+    public int MessagePhotos { get; init; } = 365;
+
     /// <summary>Days a file's backup copy is kept after the file is first seen missing from its live bucket (deleted,
     /// erased or purged), then deleted from the backup bucket by R2ExportService. 30 days, counsel 5.11 (3) (RUN16).
     /// The nightly backup sees a removal at its next run, so the copy can outlive the file by up to a day more.</summary>

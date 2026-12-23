@@ -1,11 +1,13 @@
 using FluentAssertions;
 using NSubstitute;
+using Pena_e_Arte.Application.Messaging;
 using Pena_e_Arte.Application.Messaging.Commands;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Messaging;
@@ -28,7 +30,7 @@ public class SendChatMessageHandlerTests
         _user.Role.Returns("client");
     }
 
-    private SendChatMessageHandler CreateSut() => new(_db, _user, _tenant, _realtime, _jobs);
+    private SendChatMessageHandler CreateSut() => new(_db, _user, _tenant, _realtime, _jobs, FakeStorage.Create(), Substitute.For<IMessagingSettings>());
 
     private Conversation SeedConversation()
     {

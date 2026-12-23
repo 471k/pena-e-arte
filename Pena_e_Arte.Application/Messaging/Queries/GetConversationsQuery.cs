@@ -64,7 +64,8 @@ public class GetConversationsHandler(IAppDbContext db, ICurrentUser user, IIdent
                 c.LastMessageAppointmentId,
                 MessageAppointmentLabels.For(labels, c.LastMessageAppointmentId),
                 IsMarkedUnread: state?.MarkedUnreadAt is not null,
-                IsClosed: state?.IsClosed(c.LastMessageAt) ?? false));
+                IsClosed: state?.IsClosed(c.LastMessageAt) ?? false,
+                LastMessagePhotoCount: c.LastMessagePhotoCount));
         }
         return results;
     }

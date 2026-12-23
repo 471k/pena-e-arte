@@ -15,6 +15,7 @@ internal enum StoredFileColumn
     BookingDraftAttachment,
     DesignRevision,
     FeedbackReport,
+    ChatMessagePhoto,
 }
 
 /// <summary>One stored value: the column and row it is in, and the value as stored.</summary>
@@ -47,6 +48,9 @@ internal sealed class StoredFileRows(IAppDbContext db)
         values.AddRange((await db.BookingDraftAttachments.IgnoreQueryFilters()
                 .Select(a => new { a.Id, a.ImageUrl }).ToListAsync(ct))
             .Select(a => new StoredFileValue(StoredFileColumn.BookingDraftAttachment, a.Id, a.ImageUrl)));
+        values.AddRange((await db.ChatMessagePhotos.IgnoreQueryFilters()
+                .Select(p => new { p.Id, p.ImageUrl }).ToListAsync(ct))
+            .Select(p => new StoredFileValue(StoredFileColumn.ChatMessagePhoto, p.Id, p.ImageUrl)));
         values.AddRange((await db.DesignRevisions.IgnoreQueryFilters()
                 .Select(d => new { d.Id, d.FileUrl }).ToListAsync(ct))
             .Select(d => new StoredFileValue(StoredFileColumn.DesignRevision, d.Id, d.FileUrl)));
@@ -101,6 +105,10 @@ internal sealed class StoredFileRows(IAppDbContext db)
                 BookingDraftAttachment? draftPhoto = await db.BookingDraftAttachments.IgnoreQueryFilters()
                     .FirstOrDefaultAsync(a => a.Id == stored.RowId, ct);
                 if (draftPhoto?.ImageUrl == stored.Value) draftPhoto.ImageUrl = reference;
+                break;
+            case StoredFileColumn.ChatMessagePhoto:
+                ChatMessagePhoto? messagePhoto = await db.ChatMessagePhotos.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == stored.RowId, ct);
+                if (messagePhoto?.ImageUrl == stored.Value) messagePhoto.ImageUrl = reference;
                 break;
             case StoredFileColumn.DesignRevision:
                 DesignRevision? revision = await db.DesignRevisions.IgnoreQueryFilters().FirstOrDefaultAsync(d => d.Id == stored.RowId, ct);

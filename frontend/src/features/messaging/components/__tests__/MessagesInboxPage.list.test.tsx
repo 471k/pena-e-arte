@@ -25,6 +25,7 @@ const conv = (id: string, name: string, extra: Partial<ConversationResponse> = {
 
 let conversations: ConversationResponse[] = [];
 const server = setupServer(
+  http.get("http://localhost/api/v1/conversations/settings", () => HttpResponse.json({ photosEnabled: false })),
   http.get("http://localhost/api/v1/conversations", () => HttpResponse.json(conversations)),
   http.get("http://localhost/api/v1/conversations/contacts", () => HttpResponse.json([
     { userId: "u-new", role: "artist", displayName: "Marco Ink", avatarUrl: null, existingConversationId: null },
@@ -68,6 +69,18 @@ describe("MessagesInboxPage: the rows", () => {
     expect(screen.getByRole("button", { name: "Besa Koçi Client Hello 21 Dec 2025" })).toBeInTheDocument();
     // The badge is a picture of the count; the words beside it say the real one.
     expect(screen.getByText("9+")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("says how many photos there are when the last message has no text", async () => {
+    conversations = [
+      conv("c1", "Ana Demo", { lastMessagePreview: "", lastMessagePhotoCount: 1 }),
+      conv("c2", "Marco Ink", { lastMessagePreview: "", lastMessagePhotoCount: 3, lastMessageFromMe: true }),
+      conv("c3", "Besa Demo", { lastMessagePreview: "The healed one", lastMessagePhotoCount: 2 }),
+    ];
+    renderInbox();
+    expect(await screen.findByRole("button", { name: "Ana Demo Client Photo 09:05" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Marco Ink Client You: 3 photos 09:05" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Besa Demo Client The healed one 09:05" })).toBeInTheDocument();
   });
 
   it("leaves out conversations nobody has written in, unless one is open", async () => {

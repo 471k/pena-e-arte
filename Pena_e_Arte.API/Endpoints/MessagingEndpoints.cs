@@ -15,10 +15,12 @@ public static class MessagingEndpoints
         group.MapGet("", GetConversations);
         group.MapGet("contacts", GetContacts);
         group.MapGet("unread-count", GetUnreadCount);
+        group.MapGet("settings", GetSettings);
         group.MapPost("", CreateConversation);
         group.MapPost("search", SearchMessages);
         group.MapGet("{id:guid}/messages", GetMessages);
         group.MapPost("{id:guid}/messages", SendMessage);
+        group.MapPost("{id:guid}/photos/upload-url", GetPhotoUploadUrl);
         group.MapPost("{id:guid}/read", MarkRead);
         group.MapPost("{id:guid}/unread", MarkUnread);
         group.MapPost("{id:guid}/close", Close).RequireAuthorization("ArtistAndAbove");
@@ -34,6 +36,14 @@ public static class MessagingEndpoints
 
     private static async Task<IResult> GetClient(Guid id, ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetConversationClientQuery(id), ct));
+
+    private static async Task<IResult> GetSettings(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetConversationSettingsQuery(), ct));
+
+    // Stores nothing, so 200: it answers with an address to upload to.
+    private static async Task<IResult> GetPhotoUploadUrl(
+        Guid id, PresignMessagePhotoRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetMessagePhotoUploadUrlQuery(id, request), ct));
 
     private static async Task<IResult> GetUnreadCount(ISender mediator, CancellationToken ct) =>
         Results.Ok(await mediator.Send(new GetUnreadMessageCountQuery(), ct));

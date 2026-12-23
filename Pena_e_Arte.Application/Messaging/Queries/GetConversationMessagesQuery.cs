@@ -11,7 +11,7 @@ namespace Pena_e_Arte.Application.Messaging.Queries;
 public record GetConversationMessagesQuery(Guid ConversationId, Guid? Before, int Take)
     : IRequest<List<ChatMessageResponse>>;
 
-public class GetConversationMessagesHandler(IAppDbContext db, ICurrentUser user)
+public class GetConversationMessagesHandler(IAppDbContext db, ICurrentUser user, IR2Service r2)
     : IRequestHandler<GetConversationMessagesQuery, List<ChatMessageResponse>>
 {
     public async Task<List<ChatMessageResponse>> Handle(GetConversationMessagesQuery query, CancellationToken ct)
@@ -38,8 +38,23 @@ public class GetConversationMessagesHandler(IAppDbContext db, ICurrentUser user)
         // One query for every appointment the page references (none when it references none).
         Dictionary<Guid, MessageAppointmentLabelResponse> labels =
             await MessageAppointmentLabels.ResolveAsync(db, page.Select(m => m.AppointmentId), ct);
+        ILookup<Guid, ChatMessagePhoto> photos = await ReadPhotosAsync(page, ct);
         return page
-            .Select(m => SendChatMessageHandler.Map(m) with { Appointment = MessageAppointmentLabels.For(labels, m.AppointmentId) })
+            .Select(m => SendChatMessageHandler.Map(m) with
+            {
+                Appointment = MessageAppointmentLabels.For(labels, m.AppointmentId),
+                Photos = m.PhotoCount == 0 ? null : photos[m.Id]
+                    .Select(p => new ChatMessagePhotoResponse(p.Id, r2.GetReadUrl(p.ImageUrl), p.Width, p.Height)).ToList(),
+            })
             .ToList();
+    }
+
+    /// <summary>One query for the page's photos, and none for a page without.</summary>
+    private async Task<ILookup<Guid, ChatMessagePhoto>> ReadPhotosAsync(List<ChatMessage> page, CancellationToken ct)
+    {
+        List<Guid> withPhotos = page.Where(m => m.PhotoCount > 0).Select(m => m.Id).ToList();
+        List<ChatMessagePhoto> photos = withPhotos.Count == 0 ? [] : await db.ChatMessagePhotos.AsNoTracking()
+            .Where(p => withPhotos.Contains(p.ChatMessageId)).OrderBy(p => p.Position).ToListAsync(ct);
+        return photos.ToLookup(p => p.ChatMessageId);
     }
 }

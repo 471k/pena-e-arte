@@ -43,6 +43,7 @@ const MESSAGES: ChatMessageResponse[] = [
 ];
 
 const server = setupServer(
+  http.get("http://localhost/api/v1/conversations/settings", () => HttpResponse.json({ photosEnabled: false })),
   http.get("http://localhost/api/v1/conversations/:id/messages", () =>
     HttpResponse.json(MESSAGES),
   ),

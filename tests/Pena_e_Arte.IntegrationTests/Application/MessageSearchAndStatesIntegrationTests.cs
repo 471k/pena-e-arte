@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
+using Pena_e_Arte.Application.Messaging;
 using Pena_e_Arte.Application.Messaging.Commands;
 using Pena_e_Arte.Application.Messaging.Queries;
 using Pena_e_Arte.Contracts.Requests;
@@ -9,6 +10,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
 
@@ -83,7 +85,8 @@ public class MessageSearchAndStatesIntegrationTests(DatabaseFixture fixture)
             await using AppDbContext db = fixture.CreateDbContext(_studio);
             ICurrentTenant tenant = Substitute.For<ICurrentTenant>();
             tenant.StudioId.Returns(_studio);
-            return await new SendChatMessageHandler(db, User(_client, "client"), tenant, _realtime, _jobs).Handle(
+            return await new SendChatMessageHandler(
+                db, User(_client, "client"), tenant, _realtime, _jobs, FakeStorage.Create(), Substitute.For<IMessagingSettings>()).Handle(
                 new SendChatMessageCommand(conversation, new SendChatMessageRequest("Hello", ClientMessageId: clientMessageId)), default);
         })));
 

@@ -23,6 +23,7 @@ public class StorageReferenceTests
     [InlineData(Studio + "/feedback/pending/1.png", StorageBucket.Private)]
     [InlineData(Studio + "/conduct-reports/pending/1.png", StorageBucket.Private)]
     [InlineData("appointments/guest-pending/" + Studio + "/area/1.jpg", StorageBucket.Private)]
+    [InlineData(Studio + "/messages/c/1.jpg", StorageBucket.Private)]
     [InlineData("consent/" + Studio + "/1.pdf", StorageBucket.Private)]
     [InlineData("reports/industry/2026-12.json", StorageBucket.Private)]
     // The folder comes from the browser: anything that is not exactly {studio}/portfolio/ is private.

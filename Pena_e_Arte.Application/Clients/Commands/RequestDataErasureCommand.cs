@@ -125,6 +125,13 @@ internal static class ClientDataErasure
                 conversation.DeletedAt = now;
             foreach (ChatMessage message in messages)
                 message.DeletedAt = now;
+            // Their files stay until the purge, like the booking photos': a cancel must find them.
+            List<ChatMessagePhoto> photos = await db.ChatMessagePhotos
+                .IgnoreQueryFilters()
+                .Where(p => conversationIds.Contains(p.ConversationId) && p.DeletedAt == null)
+                .ToListAsync(ct);
+            foreach (ChatMessagePhoto photo in photos)
+                photo.DeletedAt = now;
         }
 
         foreach (Client c in allClients)

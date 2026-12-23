@@ -4,6 +4,7 @@ using Pena_e_Arte.Application.Messaging.Queries;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Messaging;
@@ -21,7 +22,7 @@ public class GetConversationMessagesHandlerTests
         _user.UserId.Returns(_userA);
     }
 
-    private GetConversationMessagesHandler CreateSut() => new(_db, _user);
+    private GetConversationMessagesHandler CreateSut() => new(_db, _user, FakeStorage.Create());
 
     private Conversation SeedConversation()
     {

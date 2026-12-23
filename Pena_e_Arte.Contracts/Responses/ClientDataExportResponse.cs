@@ -89,7 +89,8 @@ public record ClientDataExportConversation(
 public record ClientDataExportMessage(
     DateTime SentAt,
     string From,
-    string Text);
+    string Text,
+    List<string> PhotoUrls);
 
 public record ClientDataExportTattooRecord(
     Guid Id,

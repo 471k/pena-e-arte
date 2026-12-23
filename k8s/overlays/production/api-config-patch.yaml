@@ -49,6 +49,9 @@ data:
   # payments." under the plans on /pricing. On because cancelling in the app works on POK, verified 8 Dec 2026.
   # To hide the line: set "false" or remove this line (no value = off).
   Pricing__ShowCancelExportLine: "true"
+  # Photos in messages (MESSAGES-REST, 22 Dec 2026): OFF until the Privacy Policy names photos in messages. Only Phi turns it
+  # on, after that. "false", or no value, hides the photo button and refuses new photos.
+  Messaging__PhotosEnabled: "false"
   # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.
   # Sized with staging's value and the Hangfire cap in code (DatabasePoolCaps) so every pod on the shared DO cluster,
   # deploy surge pods included, stays 13 under max_connections 151 (docs/claude/architecture.md, "Every connection

@@ -10,7 +10,7 @@ import { UnsentMessagesGuard } from "../UnsentMessagesGuard";
 // The app's own store: who sees a message that wasn't sent is decided in app/store.ts.
 
 const MESSAGE: OutgoingMessage = {
-  id: "o1", conversationId: "c1", name: "Ana", body: "Private words", at: "2026-12-22T09:00:00Z", status: "unanswered",
+  id: "o1", conversationId: "c1", name: "Ana", body: "Private words", photos: [], at: "2026-12-22T09:00:00Z", status: "unanswered",
 };
 const queue = () => store.dispatch({ type: "outbox/queued", payload: MESSAGE });
 /** What a sign-in or a change of studio does. */

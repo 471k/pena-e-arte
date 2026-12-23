@@ -252,6 +252,7 @@ public static class InfrastructureServiceExtensions
         services.AddSingleton<Application.Billing.PokSubscriptions.ILaunchOfferStepUpSwitch, LaunchOfferStepUpSwitch>();
         // D29 step 1: switches for the public pricing page, all off unless the Pricing section sets them.
         services.AddPricingPage(configuration);
+        services.AddMessagingSettings(configuration);
 
         services.AddScoped<IPortableProfileService, PortableProfileService>();
         services.AddScoped<IQrCodeService, QrCodeService>();

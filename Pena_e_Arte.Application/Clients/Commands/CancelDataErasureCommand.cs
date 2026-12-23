@@ -97,6 +97,12 @@ public class CancelDataErasureHandler(IAppDbContext db, IIdentityService identit
                 .ToListAsync(ct);
             foreach (Conversation conversation in conversations) conversation.DeletedAt = null;
             foreach (ChatMessage message in messages) message.DeletedAt = null;
+            // By the same instant, so a photo past its twelve months stays deleted.
+            List<ChatMessagePhoto> photos = await db.ChatMessagePhotos
+                .IgnoreQueryFilters()
+                .Where(p => conversationIds.Contains(p.ConversationId) && p.DeletedAt == requestedAt)
+                .ToListAsync(ct);
+            foreach (ChatMessagePhoto photo in photos) photo.DeletedAt = null;
         }
 
         foreach (Client c in allClients) c.ErasureRequestedAt = null;

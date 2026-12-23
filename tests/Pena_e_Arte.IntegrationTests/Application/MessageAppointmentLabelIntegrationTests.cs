@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using NSubstitute;
 using Pena_e_Arte.Application.Appointments.Commands;
+using Pena_e_Arte.Application.Messaging;
 using Pena_e_Arte.Application.Messaging.Commands;
 using Pena_e_Arte.Application.Messaging.Queries;
 using Pena_e_Arte.Contracts.Requests;
@@ -15,6 +16,7 @@ using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Application;
 
@@ -120,7 +122,7 @@ public class MessageAppointmentLabelIntegrationTests(DatabaseFixture fixture)
         CurrentTenantService tenant = new();
         tenant.SetTenant(s.StudioId);
         ICurrentUser client = UserFor(s.ClientUserId, "client");
-        await new SendChatMessageHandler(db, client, tenant, _realtime, _jobs).Handle(
+        await new SendChatMessageHandler(db, client, tenant, _realtime, _jobs, FakeStorage.Create(), Substitute.For<IMessagingSettings>()).Handle(
             new SendChatMessageCommand(conversationId, new SendChatMessageRequest(body, appointmentId)), default);
     }
 
@@ -134,7 +136,7 @@ public class MessageAppointmentLabelIntegrationTests(DatabaseFixture fixture)
     private async Task<List<ChatMessageResponse>> Thread(Seeded s, Guid conversationId, Guid viewerUserId, string viewerRole = "client")
     {
         await using AppDbContext db = fixture.CreateDbContext(s.StudioId);
-        return await new GetConversationMessagesHandler(db, UserFor(viewerUserId, viewerRole))
+        return await new GetConversationMessagesHandler(db, UserFor(viewerUserId, viewerRole), FakeStorage.Create())
             .Handle(new GetConversationMessagesQuery(conversationId, null, 30), default);
     }
 

@@ -37,6 +37,7 @@ const many = (count: number, extra: Partial<ChatMessageResponse> = {}) =>
 let stored: ChatMessageResponse[] = [];
 let reads = 0;
 const server = setupServer(
+  http.get("http://localhost/api/v1/conversations/settings", () => HttpResponse.json({ photosEnabled: false })),
   http.get("http://localhost/api/v1/conversations/conv-1/messages", ({ request }) => {
     const before = new URL(request.url).searchParams.get("before");
     const until = before ? stored.findIndex((m) => m.id === before) : stored.length;

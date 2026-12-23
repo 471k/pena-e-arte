@@ -28,6 +28,12 @@ export function messagesInOrder(pages: ChatMessageResponse[][]): ChatMessageResp
   });
 }
 
+export interface PhotoToSend {
+  url:    string;
+  width:  number;
+  height: number;
+}
+
 type SavedReplyText = Pick<SavedReply, "title" | "body">;
 
 /** The list shows a mark before the server has answered; the caller takes it back when the answer is no. */
@@ -52,6 +58,15 @@ export const messagingApi = createApi({
     getUnreadCount: builder.query<number, void>({
       query: () => "conversations/unread-count",
       providesTags: ["UnreadCount"],
+    }),
+    getMessagingSettings: builder.query<{ photosEnabled: boolean }, void>({
+      query: () => "conversations/settings",
+    }),
+    getPhotoUploadUrl: builder.mutation<
+      { uploadUrl: string; publicUrl: string },
+      { conversationId: string; contentType: string; sizeBytes: number }
+    >({
+      query: ({ conversationId, ...body }) => ({ url: `conversations/${conversationId}/photos/upload-url`, method: "POST", body }),
     }),
     createConversation: builder.mutation<ConversationResponse, { recipientUserId: string }>({
       query: (body) => ({ url: "conversations", method: "POST", body }),
@@ -87,12 +102,14 @@ export const messagingApi = createApi({
     }),
     sendMessage: builder.mutation<
       ChatMessageResponse,
-      { conversationId: string; body: string; appointmentId?: string; clientMessageId?: string }
+      { conversationId: string; body: string; appointmentId?: string; clientMessageId?: string; photos?: PhotoToSend[] }
     >({
-      query: ({ conversationId, body, appointmentId, clientMessageId }) => ({
+      query: ({ conversationId, body, appointmentId, clientMessageId, photos }) => ({
         url: `conversations/${conversationId}/messages`,
         method: "POST",
-        body: { body, ...(appointmentId && { appointmentId }), ...(clientMessageId && { clientMessageId }) },
+        body: {
+          body, ...(appointmentId && { appointmentId }), ...(clientMessageId && { clientMessageId }), ...(photos?.length && { photos }),
+        },
         ...(clientMessageId && { timeout: SEND_TIMEOUT_MS }),
       }),
       invalidatesTags: (_result, _err, arg) => [
@@ -165,6 +182,7 @@ export const {
   useGetConversationsQuery,
   useGetContactsQuery,
   useGetUnreadCountQuery,
+  useGetMessagingSettingsQuery,
   useCreateConversationMutation,
   useGetMessagesInfiniteQuery,
   useSendMessageMutation,

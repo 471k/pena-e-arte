@@ -6,6 +6,7 @@ import type { ConversationResponse } from "../messaging.types";
 import { isUnread } from "../conversationFilters";
 import { initials } from "../initials";
 import { rowDate } from "../messageDates";
+import { photoWords } from "../messagePhotos";
 import { roleLabel } from "../roleLabel";
 import { MessageAppointmentLabel } from "./MessageAppointmentLabel";
 
@@ -52,7 +53,8 @@ export function ConversationRow({ id, conversation: c, selected, now, studioTime
         </span>{" "}
         {notSent === undefined ? (
           <span className={cn("block truncate text-xs", unread ? "font-medium text-foreground" : "text-muted-foreground")}>
-            {c.lastMessageFromMe && "You: "}{c.lastMessagePreview ?? "No messages yet"}
+            {c.lastMessageFromMe && "You: "}
+            {c.lastMessagePreview || (c.lastMessagePhotoCount ? photoWords(c.lastMessagePhotoCount) : "No messages yet")}
           </span>
         ) : (
           <span className="block truncate text-xs text-destructive-text">Not sent: {notSent}</span>

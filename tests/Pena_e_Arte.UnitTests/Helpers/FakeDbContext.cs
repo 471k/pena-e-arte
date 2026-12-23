@@ -80,6 +80,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<ConductReport> ConductReports => Set<ConductReport>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<ChatMessagePhoto> ChatMessagePhotos => Set<ChatMessagePhoto>();
     public DbSet<ConversationState> ConversationStates => Set<ConversationState>();
     public DbSet<SavedReply> SavedReplies => Set<SavedReply>();
     public DbSet<ClientNote> ClientNotes => Set<ClientNote>();

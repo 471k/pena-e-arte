@@ -30,6 +30,7 @@ type Answer = "sent" | "failed" | "no connection" | "lost" | "refused" | "gone";
 let held: { body: string; clientMessageId: string; answer: (how: Answer) => void }[] = [];
 let gone = false;
 const server = setupServer(
+  http.get("http://localhost/api/v1/conversations/settings", () => HttpResponse.json({ photosEnabled: false })),
   http.get("http://localhost/api/v1/conversations/conv-1/messages", () =>
     (gone ? new HttpResponse(null, { status: 404 }) : HttpResponse.json(stored))),
   http.post("http://localhost/api/v1/conversations/conv-1/messages", async ({ request }) => {

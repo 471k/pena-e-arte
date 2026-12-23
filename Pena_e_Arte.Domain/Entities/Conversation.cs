@@ -19,6 +19,9 @@ public class Conversation : TenantEntity
     /// would go stale.</summary>
     public Guid? LastMessageAppointmentId { get; private set; }
 
+    /// <summary>The last message's photos, for the inbox row of a message without text.</summary>
+    public int LastMessagePhotoCount { get; private set; }
+
     public ICollection<ChatMessage> Messages { get; private set; } = [];
 
     public static Conversation Create(
@@ -49,13 +52,14 @@ public class Conversation : TenantEntity
 
     /// <summary>Denormalized preview fields for the inbox list — avoids a join/subquery per
     /// row just to show the last line and timestamp. Truncated to 140 chars; the full body
-    /// lives only on the ChatMessage row. The appointment id is overwritten on every message,
-    /// so a later message with no appointment clears it.</summary>
-    public void RecordLastMessage(Guid senderUserId, string body, Guid? appointmentId)
+    /// lives only on the ChatMessage row. The appointment id and the photo count are overwritten on
+    /// every message, so a later message without them clears them.</summary>
+    public void RecordLastMessage(Guid senderUserId, string body, Guid? appointmentId, int photoCount = 0)
     {
         LastMessageAt = DateTime.UtcNow;
         LastMessageSenderUserId = senderUserId;
         LastMessagePreview = body.Length <= 140 ? body : body[..140];
         LastMessageAppointmentId = appointmentId;
+        LastMessagePhotoCount = photoCount;
     }
 }

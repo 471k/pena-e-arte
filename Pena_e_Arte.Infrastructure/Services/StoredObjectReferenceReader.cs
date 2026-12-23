@@ -22,8 +22,9 @@ public sealed record StoredObjectReferences(
 /// The one place that answers "is this stored object referenced by anything?" for the orphaned-object
 /// sweep (docs/claude/overnight-prompt-orphaned-object-cleanup-2026-11-15.md, Phase 1).
 ///
-/// Its 13 sources are the 11 columns of the Phase 0 table (claude-shared code-report-orphaned-object-phase0-2026-11-15.md
-/// §1), plus BookingDraftAttachment.ImageUrl (source 12, 24 Nov) and Studio.LogoUrl (source 13, 22 Dec), found as a superset over every string column of
+/// Its 14 sources are the 11 columns of the Phase 0 table (claude-shared code-report-orphaned-object-phase0-2026-11-15.md
+/// §1), plus BookingDraftAttachment.ImageUrl (source 12, 24 Nov), Studio.LogoUrl (source 13, 22 Dec) and
+/// ChatMessagePhoto.ImageUrl (source 14, 22 Dec), found as a superset over every string column of
 /// the model minus the ones that cannot hold a reference. A new column that stores an object's address
 /// MUST be added here, or the sweep will treat its objects as orphans; StoredObjectReferenceReaderTests
 /// has one test per source.
@@ -71,6 +72,11 @@ public class StoredObjectReferenceReader(IAppDbContext db, IR2Service r2)
         // Expired drafts count until BookingDraftExpiryJob removes them: a source only ever protects more.
         values.AddRange(await db.BookingDraftAttachments.IgnoreQueryFilters()
             .Select(a => a.ImageUrl).ToListAsync(ct));
+
+        // 14. ChatMessagePhoto.ImageUrl (22 Dec 2026): photos in messages. One that was uploaded and never sent is named by
+        // no row, and this sweep is what removes it.
+        values.AddRange(await db.ChatMessagePhotos.IgnoreQueryFilters()
+            .Select(p => p.ImageUrl).ToListAsync(ct));
 
         // Sources 5, 6, 11 and 13 take NO IgnoreQueryFilters() because ConductReport, FeedbackReport and Studio have
         // no query filter at all (AppDbContext: "No HasQueryFilter" on the first two; Studio has no entity

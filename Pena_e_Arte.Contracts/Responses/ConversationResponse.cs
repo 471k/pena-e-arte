@@ -17,4 +17,5 @@ public record ConversationResponse(
     MessageAppointmentLabelResponse? LastMessageAppointment = null,
     // The caller's own marks; the other participant never sees them.
     bool IsMarkedUnread = false,
-    bool IsClosed = false);
+    bool IsClosed = false,
+    int LastMessagePhotoCount = 0);
