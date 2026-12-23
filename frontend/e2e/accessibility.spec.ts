@@ -210,7 +210,7 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
         contentType: "application/json",
         body: JSON.stringify({
           areas: [
-            { area: "Artists", state: "Reviewed", reviewedAt: null },
+            { area: "Artists", state: "NotConfigured", reviewedAt: null },
             { area: "DepositRules", state: "NotConfigured", reviewedAt: null },
             { area: "Hours", state: "DefaultUnreviewed", reviewedAt: null },
           ],
@@ -220,7 +220,7 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
 
     await loginAs(page, OWNER_TOKEN, "owner@tinta-alma.com", /\/dashboard/i);
     await expect(page.getByText("Cash to confirm")).toBeVisible();
-    await expect(page.getByText("We've set opening hours for you. Check they're right.")).toBeVisible();
+    await expect(page.getByText("We've set opening hours for you. Clients see them once you keep or change them.")).toBeVisible();
     await assertNoViolations(new AxeBuilder({ page }), page);
   });
 

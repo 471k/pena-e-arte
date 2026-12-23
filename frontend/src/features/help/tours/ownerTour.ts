@@ -42,7 +42,7 @@ export const ownerTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="owner-add-artist-nav"]',
     title: "Add your artists",
-    body: "Manage your studio's artists here, or add a new one.",
+    body: "Manage your studio's artists here, or add a new one. New artists start with your studio's opening hours, so clients can book them straight away.",
   },
   {
     targetSelector: '[data-tour="owner-messages-nav"]',
@@ -96,7 +96,7 @@ export const ownerTourSteps: TourStep[] = [
   {
     targetSelector: '[data-tour="owner-studio-hours-card"]',
     title: "Set your hours",
-    body: "Set your weekly opening hours — clients can only book within these hours, regardless of any individual artist's own working hours. A default Mon–Fri, 9am–6pm schedule is applied automatically; adjust it here anytime.",
+    body: "Set your weekly opening hours — clients can only book within these hours, regardless of any individual artist's own working hours. A default Mon–Fri, 9am–6pm schedule is applied automatically; adjust it here anytime. Clients see them on your page once you keep or save them.",
     // Studio Settings is grouped (E05c): the link opens the group that holds this card.
     route: settingsSectionHref("hours"),
   },

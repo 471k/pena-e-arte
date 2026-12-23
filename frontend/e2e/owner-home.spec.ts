@@ -18,14 +18,16 @@ function ownerToken(): string {
   })}.fakesig`;
 }
 
+// The longest title and badge the list has: an artist without working hours.
 const SETUP = {
   areas: [
-    { area: "Artists", state: "Reviewed", reviewedAt: "2026-12-01T10:00:00Z" },
+    { area: "Artists", state: "NotConfigured", reviewedAt: null, detail: "NoWorkingHours" },
     { area: "Services", state: "NotConfigured", reviewedAt: null },
     { area: "BookingPage", state: "NotConfigured", reviewedAt: null },
     { area: "DepositRules", state: "Reviewed", reviewedAt: "2026-12-01T10:00:00Z" },
     { area: "Hours", state: "DefaultUnreviewed", reviewedAt: null },
     { area: "PayModel", state: "DefaultUnreviewed", reviewedAt: null },
+    { area: "Contact", state: "NotConfigured", reviewedAt: null },
   ],
 };
 const HOURS = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dayOfWeek: d, startTime: "09:00:00", endTime: "18:00:00", isOpen: d >= 1 && d <= 5 }));
@@ -70,7 +72,8 @@ test("owner home: four numbers, setup and empty states, nothing sideways at 1440
   await expect(page.getByTestId("tile-revenue")).toContainText("3 payments");
   await expect(page.getByTestId("tile-requests")).toContainText("New requests show here");
   await expect(page.getByRole("button", { name: "Book an appointment", exact: true })).toBeVisible();
-  await expect(page.getByTestId("setup-hours-note")).toContainText("Mon–Fri, 09:00–18:00");
+  await expect(page.getByTestId("setup-hours-note")).toContainText("Mon–Fri 09:00–18:00");
+  await expect(page.getByTestId("setup-checklist").getByRole("heading", { level: 3 }).first()).toHaveText("Set your artist's working hours");
 
   for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });

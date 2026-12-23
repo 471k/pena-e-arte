@@ -652,11 +652,14 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   query's follows the root's computed size. The tiles use `@container` + `@min-[22rem]` / `@min-[44rem]`.
 - **One empty-state pattern:** `features/dashboard/components/EmptyState.tsx` (icon in a muted circle, title, one line,
   optional secondary actions; stacks below `sm`). The page's one primary button is the header's.
-- **Setup list:** `SetupChecklist` shows open steps in `ORDER` (Services, BookingPage, Hours, PayModel, Artists,
-  DepositRules) whatever the server's order, folds done ones into one `<details>`, and hides per studio in
+- **Setup list:** `SetupChecklist` shows open steps in `ORDER` (what clients need first: Artists, Hours, Contact, then
+  Services, PortfolioPhotos, CoverPhoto, Description, Logo, BookingPage, PayModel, DepositRules; 23 Dec 2026) whatever
+  the server's order, folds done ones into one `<details>`, and hides per studio in
   `localStorage` (`tattooos.setupHidden.<studioId>`, try/catch; a refused write leaves it shown). The booking-page step
   marks itself with `POST /studios/me/booking-page-shared` after a copy, a QR download (`saveQrCode`, shared with
-  `QrCodeSection`) or "Done". Unknown area keys are skipped.
+  `QrCodeSection`) or "Done". Unknown area keys are skipped. A step that clients are waiting for has a badge that says so
+  (`todoBadge`, `review.badge`) instead of "To do" or "Review"; Artists with `detail: "NoWorkingHours"` asks for the
+  artist's working hours instead of an artist.
 - **The header gives the account menu its actions** through `AccountMenuActionsContext` (`openHelp`, `onFeedback`),
   provided by `HeaderActions` around the `userMenu` it is given, so the layouts pass `UserMenu` unchanged. `UserMenu` is a
   Radix `DropdownMenu` (role=menu, arrows, Escape returns focus); items are `DropdownMenuItem asChild` + `Link`, so in
