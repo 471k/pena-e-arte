@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -94,17 +95,20 @@ public class GetAdminStudioListHandler(IAppDbContext db)
             .Select(x => new Row(
                 x.Studio.Id, x.Studio.Name, x.Studio.Slug, x.Studio.City, x.Studio.CreatedAt, x.Studio.TrialExpiresAt,
                 x.Studio.IsActive,
-                x.Studio.Subscription != null ? x.Studio.Subscription.Status : null,
+                x.Studio.Subscription,
                 x.Studio.Subscription != null && x.Studio.Subscription.Plan != null ? x.Studio.Subscription.Plan.Name : null,
-                x.Studio.Subscription != null ? x.Studio.Subscription.TrialExpiresAt : null,
-                x.Studio.Subscription != null ? x.Studio.Subscription.CurrentPeriodEnd : null,
-                x.Studio.Subscription != null && x.Studio.Subscription.CancelAtPeriodEnd))
+                // CASH-PLANS: the POK plan row the subscription points at, for who bills it. In this query: the page stays one read.
+                db.PokSubscriptionPlans.FirstOrDefault(p =>
+                    x.Studio.Subscription != null && p.Id == x.Studio.Subscription.PokSubscriptionPlanId)))
             .ToListAsync(ct);
 
         List<AdminStudioListItemResponse> items = rows.Select(r => new AdminStudioListItemResponse(
             r.Id, r.Name, r.Slug, r.City, r.CreatedAt, r.TrialExpiresAt, r.IsActive,
-            r.Status?.ToString() ?? "NoSubscription",
-            r.PlanName, r.SubscriptionTrialExpiresAt, r.CurrentPeriodEnd, r.CancelAtPeriodEnd)).ToList();
+            r.Subscription?.Status.ToString() ?? "NoSubscription",
+            r.PlanName, r.Subscription?.TrialExpiresAt, r.Subscription?.CurrentPeriodEnd,
+            r.Subscription?.CancelAtPeriodEnd ?? false,
+            r.Subscription is null ? null : PokSubscriptionStates.BilledBy(r.Subscription, r.PokPlan),
+            r.Subscription?.PlanId)).ToList();
 
         return new AdminStudioListResponse(items, totalCount, unfilteredCount, page, query.PageSize);
     }
@@ -214,6 +218,5 @@ public class GetAdminStudioListHandler(IAppDbContext db)
 
     private sealed record Row(
         Guid Id, string Name, string Slug, string City, DateTime CreatedAt, DateTime TrialExpiresAt, bool IsActive,
-        SubscriptionStatus? Status, string? PlanName, DateTime? SubscriptionTrialExpiresAt, DateTime? CurrentPeriodEnd,
-        bool CancelAtPeriodEnd);
+        Subscription? Subscription, string? PlanName, PokSubscriptionPlan? PokPlan);
 }

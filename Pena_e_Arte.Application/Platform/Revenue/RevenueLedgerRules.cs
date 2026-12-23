@@ -56,9 +56,13 @@ public static class RevenueLedgerRules
     /// row of the same subscription that is already in the ledger. Since PB8 the writer applies it too (RevenueLedgerIdempotency),
     /// so such a row is no longer written; the collapse below stays for the rows written before that.
     /// <para>The gap counts in both directions. The row saved second can carry the EARLIER time: its writer noted
-    /// the time first and saved last. (The collapse below sorts by time before it compares, which comes to the same.)</para></summary>
+    /// the time first and saved last. (The collapse below sorts by time before it compares, which comes to the same.)</para>
+    /// <para>CASH-PLANS: a row that records a payment by hand is never a repeat. Two months recorded one after the other,
+    /// at the same price, look like one, and dropping the second would lose its tax invoice. What stops the same payment
+    /// from being recorded twice is the activation itself (its lock and the period end it expects).</para></summary>
     public static bool IsSameMovement(LedgerMovement stored, LedgerMovement row) =>
-        stored with { OccurredAt = row.OccurredAt } == row
+        row.PaymentMethod is null
+        && stored with { OccurredAt = row.OccurredAt, PaymentMethod = null } == row
         && (row.OccurredAt - stored.OccurredAt).Duration() <= SimultaneousDuplicateWindow;
 
     private static List<SubscriptionRevenueEvent> CollapseNearSimultaneousDuplicates(
@@ -150,8 +154,9 @@ public sealed record MrrMovementTotals(
 
 /// <summary>What makes two ledger rows of one subscription the same movement, plus when it happened.</summary>
 public sealed record LedgerMovement(
-    RevenueEventType Type, decimal MrrBefore, decimal MrrAfter, string Currency, string? PreviousCurrency, DateTime OccurredAt)
+    RevenueEventType Type, decimal MrrBefore, decimal MrrAfter, string Currency, string? PreviousCurrency, DateTime OccurredAt,
+    ManualPaymentMethod? PaymentMethod = null)
 {
     public static LedgerMovement Of(SubscriptionRevenueEvent e) =>
-        new(e.Type, e.MrrBefore, e.MrrAfter, e.Currency, e.PreviousCurrency, e.OccurredAt);
+        new(e.Type, e.MrrBefore, e.MrrAfter, e.Currency, e.PreviousCurrency, e.OccurredAt, e.PaymentMethod);
 }

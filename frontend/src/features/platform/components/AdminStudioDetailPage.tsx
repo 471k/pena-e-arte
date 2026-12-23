@@ -45,7 +45,7 @@ import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
 import { RecentRefundsList } from "./RefundInvestigation";
-import { CASH_ACTIVATABLE, TRIAL_EXTENDABLE, knowSubscriptionStatus } from "./subscriptionKnowledge";
+import { TRIAL_EXTENDABLE, knowSubscriptionStatus, paymentAction, planOf } from "./subscriptionKnowledge";
 import { describeLoadError } from "./describeLoadError";
 
 const STATUS_CLASSES: Record<string, string> = {
@@ -108,7 +108,7 @@ export function AdminStudioDetailPage() {
 
   // D02: the subscription is known, still loading, or failed. Only "known" is a status; the other two are
   // never "No subscription", and every action that depends on the status waits for it.
-  const subKnowledge = knowSubscriptionStatus(subsQuery, sub);
+  const subKnowledge = knowSubscriptionStatus(subsQuery, sub && planOf(sub));
   const isSuspended = studio ? !studio.isActive : false;
   const subStatus   = subKnowledge.kind === "known" ? subKnowledge.status : "Unknown";
   const badgeStatus = isSuspended ? "Suspended" : subStatus;
@@ -144,7 +144,7 @@ export function AdminStudioDetailPage() {
 
   const subKnown       = subKnowledge.kind === "known";
   const canExtendTrial = subKnown && TRIAL_EXTENDABLE.has(subStatus);
-  const canActivate    = subKnown && CASH_ACTIVATABLE.has(subStatus);
+  const payment        = subKnowledge.kind === "known" ? paymentAction(subKnowledge.plan) : null;
   const canCancel      = subKnown && CANCELLABLE.has(subStatus);
   const anyExpanded    = extending || activating || confirming || confirmPlatform !== null || impersonating;
 
@@ -324,7 +324,7 @@ export function AdminStudioDetailPage() {
                   <div className="border-t pt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
                     {showsRenews && (
                       <div>
-                        <span className="text-muted-foreground">Renews</span>
+                        <span className="text-muted-foreground">{sub!.billedBy === "Cash" ? "Paid until" : "Renews"}</span>
                         <p>{fmt(sub!.currentPeriodEnd)}</p>
                       </div>
                     )}
@@ -545,11 +545,12 @@ export function AdminStudioDetailPage() {
                   )}
 
                   {/* 2. Activate */}
-                  {!anyExpanded && canActivate && (
+                  {!anyExpanded && payment && (
                     <Button size="sm" className="h-9 text-xs gap-1"
+                      variant={subStatus === "Active" || subStatus === "Trialing" ? "outline" : "default"}
                       onClick={() => setActivating(true)}>
                       <Banknote className="h-3.5 w-3.5" />
-                      Activate
+                      {payment}
                     </Button>
                   )}
 
@@ -640,7 +641,6 @@ export function AdminStudioDetailPage() {
                     studioName={studio.name}
                     plans={plans}
                     idSuffix="detail"
-                    status={subStatus}
                     knowledge={subKnowledge}
                     checking={subsQuery.isFetching}
                     onRecheck={() => void subsQuery.refetch()}

@@ -287,6 +287,36 @@ public class RevenueLedgerRulesTests
     }
 
     [Fact]
+    public void IsSameMovement_ARecordedPayment_IsNeverARepeat()
+    {
+        // Two months of a cash plan recorded one after the other: the same amounts, seconds apart, and two tax invoices.
+        DateTime stored = Utc(2026, 3, 20);
+        LedgerMovement first = new(RevenueEventType.Expansion, 49m, 49m, "eur", null, stored, ManualPaymentMethod.Cash);
+        LedgerMovement second = first with { OccurredAt = stored.AddSeconds(20) };
+
+        RevenueLedgerRules.IsSameMovement(first, second).Should().BeFalse();
+        RevenueLedgerRules.IsSameMovement(first, second with { PaymentMethod = null })
+            .Should().BeTrue("a row without a payment that follows it is still a repeat");
+    }
+
+    [Fact]
+    public void TheNextMonthOfACashPlan_AtTheSamePrice_MovesNoFigure()
+    {
+        // CASH-PLANS: the payment has its row (its tax invoice is made from it), and no figure may change because of it.
+        SubscriptionRevenueEvent started = Event(SubA, RevenueEventType.New, Utc(2026, 2, 1), 0m, 49m);
+        SubscriptionRevenueEvent other = Event(SubB, RevenueEventType.New, Utc(2026, 3, 5), 0m, 59m);
+        SubscriptionRevenueEvent nextMonth = Event(SubA, RevenueEventType.Expansion, Utc(2026, 3, 1), 49m, 49m);
+        nextMonth.PaymentMethod = ManualPaymentMethod.Cash;
+        DateTime end = Utc(2026, 3, 31);
+
+        RevenueLedgerRules.MovementsFor([other, nextMonth]).Should().Be(RevenueLedgerRules.MovementsFor([other]));
+        RevenueLedgerRules.MovementsInEuro([other, nextMonth], 100m).Should().Be(RevenueLedgerRules.MovementsInEuro([other], 100m));
+        RevenueLedgerRules.MrrAt([started, other, nextMonth], end).Should().Be(RevenueLedgerRules.MrrAt([started, other], end));
+        RevenueLedgerRules.BillingSubscriptionsAt([started, other, nextMonth], end)
+            .Should().BeEquivalentTo(RevenueLedgerRules.BillingSubscriptionsAt([started, other], end));
+    }
+
+    [Fact]
     public void IsSameMovement_AnotherTypeOrAmount_IsNot()
     {
         DateTime stored = Utc(2026, 3, 20);

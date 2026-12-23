@@ -36,7 +36,7 @@ import { AUDIT_ACTIONS, makeReceipt, suspendedSummary, useReportReceipt } from "
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
-import { CASH_ACTIVATABLE, TRIAL_EXTENDABLE, knowSubscriptionStatus, type SubscriptionKnowledge } from "./subscriptionKnowledge";
+import { TRIAL_EXTENDABLE, knowSubscriptionStatus, paymentAction, planOf, type SubscriptionKnowledge } from "./subscriptionKnowledge";
 import { readSearchHandoff } from "@/features/search/quickSearchHandoff";
 
 // ── Status display config ──────────────────────────────────────────────────────
@@ -150,7 +150,7 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
 
 
   const canExtendTrial = subKnown && TRIAL_EXTENDABLE.has(subStatus);
-  const canActivate    = subKnown && CASH_ACTIVATABLE.has(subStatus);
+  const payment        = knowledge.kind === "known" ? paymentAction(knowledge.plan) : null;
   const canCancel      = subKnown && CANCELLABLE.has(subStatus);
   const anyExpanded    = extending || activating || confirming || confirmPlatform !== null;
 
@@ -186,7 +186,7 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
       return `Cancels: ${fmt(periodEnd)}`;
     }
     if (subStatus === "Active" && periodEnd && !isSuspended) {
-      return `Renews: ${fmt(periodEnd)}`;
+      return `${studio.billedBy === "Cash" ? "Paid until" : "Renews"}: ${fmt(periodEnd)}`;
     }
     if (subStatus === "GracePeriod" && periodEnd) {
       return `Grace ends: ${fmt(periodEnd)}`;
@@ -273,17 +273,17 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
               </Button>
             )}
 
-            {/* 2. Activate (primary for at-risk, outline for already-dead) */}
-            {!anyExpanded && canActivate && (
+            {/* 2. Activate or record a payment (primary for at-risk, outline for the rest) */}
+            {!anyExpanded && payment && (
               <Button
                 size="sm"
-                variant={badgeStatus === "Cancelled" ? "outline" : "default"}
+                variant={badgeStatus === "Cancelled" || subStatus === "Active" || subStatus === "Trialing" ? "outline" : "default"}
                 className="h-7 text-xs gap-1"
                 onClick={() => setActivating(true)}
-                aria-label={`Activate subscription for ${studio.name}`}
+                aria-label={payment === "Record payment" ? `Record payment for ${studio.name}` : `Activate subscription for ${studio.name}`}
               >
                 <Banknote className="h-3.5 w-3.5" />
-                Activate
+                {payment}
               </Button>
             )}
 
@@ -355,7 +355,6 @@ function StudioRow({ studio, plans, listSearch, onOpen, knowledge, subsChecking,
             studioName={studio.name}
             plans={plans}
             idSuffix={studio.id}
-            status={subStatus}
             notePlaceholder="e.g. Cash paid in person on 2026-06-13"
             knowledge={knowledge}
             checking={subsChecking}
@@ -630,7 +629,7 @@ function AdminStudioList({ initialSearch }: { initialSearch: string }) {
                 >
                   <StudioRow studio={s} plans={plans}
                     listSearch={searchWithFocus(s.id)} onOpen={() => openStudio(s.id)}
-                    knowledge={knowSubscriptionStatus(listQuery, { status: s.subscriptionStatus })}
+                    knowledge={knowSubscriptionStatus(listQuery, planOf({ ...s, status: s.subscriptionStatus }))}
                     subsChecking={isFetching}
                     onRecheckSubs={() => void listQuery.refetch()} />
                 </div>

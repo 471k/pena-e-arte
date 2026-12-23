@@ -27,6 +27,9 @@ public record AdminStudioListResponse(
 /// for an inactive studio whatever this says, as it always has.</param>
 /// <param name="SubscriptionTrialExpiresAt">The subscription's trial end (the row prefers it to the studio's).</param>
 /// <param name="CurrentPeriodEnd">Null when there is no subscription row.</param>
+/// <param name="BilledBy">Who bills the plan now, as on the Subscriptions page: "Pok", "Cash" (paid in cash or by bank
+/// transfer), or null when nothing is billed (Free, a trial, ended).</param>
+/// <param name="PlanId">The plan the studio is on.</param>
 public record AdminStudioListItemResponse(
     Guid Id,
     string Name,
@@ -39,4 +42,6 @@ public record AdminStudioListItemResponse(
     string? PlanName,
     DateTime? SubscriptionTrialExpiresAt,
     DateTime? CurrentPeriodEnd,
-    bool CancelAtPeriodEnd);
+    bool CancelAtPeriodEnd,
+    string? BilledBy = null,
+    Guid? PlanId = null);

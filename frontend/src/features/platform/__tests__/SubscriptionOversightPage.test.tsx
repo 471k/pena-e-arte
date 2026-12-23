@@ -573,6 +573,24 @@ describe("SubscriptionOversightPage", () => {
     expect(screen.getByText("Grant Extension (+7 days)")).toBeInTheDocument();
   });
 
+  it("a plan paid in cash says until when it's paid and offers Record payment; one paid by card does neither (CASH-PLANS)", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/platform/subscriptions", () =>
+        HttpResponse.json([
+          { ...SUBS[0], studioId: "c1", studioName: "Cash Studio", billedBy: "Cash", currentPeriodEnd: "2031-03-12T09:30:00Z" },
+          { ...SUBS[0], studioId: "k1", studioName: "Card Studio", billedBy: "Pok", currentPeriodEnd: "2031-03-14T09:30:00Z" },
+          { ...SUBS[0], studioId: "f1", studioName: "Free Studio", billedBy: null, planName: "Free" },
+        ]),
+      ),
+    );
+    renderPage();
+    expect(await screen.findByText(/Paid until: 12 Mar 2031/)).toBeInTheDocument();
+    expect(screen.getByText(/Renews: 14 Mar 2031/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Record payment for Cash Studio" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Activate subscription for Free Studio" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /(activate subscription|record payment) for card studio/i })).not.toBeInTheDocument();
+  });
+
   // ── Activate button hierarchy ────────────────────────────────────────────────
 
   it("Activate button for a Cancelled subscription is an outline button, not filled", async () => {

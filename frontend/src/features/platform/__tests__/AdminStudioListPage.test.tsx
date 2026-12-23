@@ -153,6 +153,8 @@ function toRow(st: StudioResponse, sub: PlatformSubscriptionResponse | undefined
     subscriptionTrialExpiresAt: sub?.trialExpiresAt ?? null,
     currentPeriodEnd:           sub ? sub.currentPeriodEnd : null,
     cancelAtPeriodEnd:          sub?.cancelAtPeriodEnd ?? false,
+    billedBy:                   sub?.billedBy ?? null,
+    planId:                     sub?.planId ?? null,
   };
 }
 
@@ -590,15 +592,37 @@ describe("AdminStudioListPage", () => {
     renderPage();
     await screen.findByText("Suspended Studio");
 
-    const activateBtns = screen.getAllByRole("button", { name: /activate subscription/i });
+    const activateBtns = screen.getAllByRole("button", { name: /activate subscription for/i });
     await user.click(activateBtns[0]);
 
-    const confirmActivateBtn = screen.getByRole("button", { name: /activate subscription/i });
+    const confirmActivateBtn = screen.getByRole("button", { name: /^activate subscription$/i });
     expect(confirmActivateBtn).toBeDisabled();
 
     const planSelect = screen.getByLabelText(/^plan$/i);
     await user.selectOptions(planSelect, "plan-1");
     expect(confirmActivateBtn).not.toBeDisabled();
+  });
+
+  it("a plan paid in cash says until when it's paid and offers Record payment; one paid by card does neither (CASH-PLANS)", async () => {
+    server.use(
+      fakeList(
+        [{ ...STUDIO_ACTIVE, id: "c1", name: "Cash Studio", slug: "cash-studio" }, { ...STUDIO_ACTIVE, id: "k1", name: "Card Studio", slug: "card-studio" }],
+        [
+          { ...SUB_ACTIVE, studioId: "c1", billedBy: "Cash", planName: "Starter", planId: "plan-1", currentPeriodEnd: "2031-03-12T09:30:00Z" },
+          { ...SUB_ACTIVE, studioId: "k1", billedBy: "Pok", currentPeriodEnd: "2031-03-14T09:30:00Z" },
+        ],
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText(/Paid until: 12 Mar 2031/)).toBeInTheDocument();
+    expect(screen.getByText(/Renews: 14 Mar 2031/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /(activate subscription|record payment) for card studio/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Record payment for Cash Studio" }));
+    const review = screen.getByRole("region", { name: "Record payment (cash or bank transfer)" });
+    expect(within(review).getByLabelText("Plan")).toHaveValue("plan-1");
+    expect(within(review).getByText(/one month after 12 Mar 2031/)).toBeInTheDocument();
   });
 
   it("plan filter shows available plans in dropdown", async () => {

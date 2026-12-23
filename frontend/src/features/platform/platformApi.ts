@@ -168,14 +168,20 @@ export const platformApi = createApi({
       SubscriptionResponse,
       // RUN17 (D1): billingDetails is what the admin entered or confirmed for the tax invoice.
       // RUN18 add-on: paymentMethod is required for a paid plan (cash: invoice at once; bank transfer: within 72 hours).
-      { studioId: string; planId: string; note?: string; billingDetails?: UpdateBillingDetailsRequest; paymentMethod?: ManualPaymentMethod }
+      // CASH-PLANS: expectedPeriodEnd is the period end the form showed, as the server sent it (null: no subscription).
+      // When it no longer matches, nothing is recorded: a payment sent twice counts once.
+      {
+        studioId: string; planId: string; note?: string; billingDetails?: UpdateBillingDetailsRequest;
+        paymentMethod?: ManualPaymentMethod; expectedPeriodEnd: string | null;
+      }
     >({
       query: ({ studioId, ...body }) => ({
         url:    `platform/studios/${studioId}/subscription/activate`,
         method: "POST",
         body,
       }),
-      invalidatesTags: (_result, _err, { studioId }) => ["PlatformSubscription", "PlatformStats", { type: "StudioBillingDetails", id: studioId }],
+      invalidatesTags: (_result, _err, { studioId }) =>
+        ["PlatformSubscription", "PlatformStats", "InvoicesToIssue", { type: "StudioBillingDetails", id: studioId }],
     }),
     // RUN17: a studio's business details for the activation form (last three characters of a personal number only).
     getStudioBillingDetails: builder.query<BillingDetailsResponse, string>({

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Commands;
@@ -95,7 +96,7 @@ public sealed record InvoiceItem(
 /// RUN17 (D3): builds the items to invoice from the three sources: each succeeded POK charge
 /// (<see cref="SubscriptionInvoicePayment"/>), each paid refund (<see cref="SubscriptionRefund"/>, a corrective invoice)
 /// and each paid manual activation (its revenue ledger row). A fixed number of queries whatever the row count (no N+1):
-/// three source reads, then one batch each for subscriptions, studios, plans, records and rates.
+/// three source reads, then one batch each for the paid months, subscriptions, studios, plans, records and rates.
 /// </summary>
 public static class InvoiceItemsLoader
 {
@@ -159,6 +160,18 @@ public static class InvoiceItemsLoader
 
         if (sources.Count == 0)
             return [];
+
+        // CASH-PLANS: the invoice names the month that was paid for. For the next month of the same plan that is the one
+        // after the last, not a month from the day the payment was recorded.
+        List<Guid> paidByHand = sources
+            .Where(s => s.Kind == FiscalInvoiceSourceKind.ManualActivation).Select(s => s.StudioId).Distinct().ToList();
+        List<SubscriptionRevenueEvent> ledger = await db.SubscriptionRevenueEvents.AsNoTracking()
+            .Where(e => paidByHand.Contains(e.StudioId))
+            .ToListAsync(ct);
+        Dictionary<Guid, DateTime> starts = ManualPaymentPeriod.StartsOf(ledger, ManualActivationSource);
+        sources = sources
+            .Select(s => starts.TryGetValue(s.Id, out DateTime start) ? s with { PeriodStart = start } : s)
+            .ToList();
 
         List<Guid> studioIds = sources.Select(s => s.StudioId).Distinct().ToList();
         Dictionary<Guid, string> studioNames = await db.Studios.AsNoTracking()

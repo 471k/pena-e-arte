@@ -446,9 +446,13 @@ public class CashPaymentIntegrationTests
 
     private async Task<SubscriptionResponse> RunActivateHandler(Guid studioId, Guid planId)
     {
+        // The period end the admin's form showed: the one stored now.
+        DateTime? shown;
+        await using (AppDbContext read = _fixture.CreateDbContext(Guid.Empty))
+            shown = await read.Subscriptions.Where(s => s.StudioId == studioId).Select(s => (DateTime?)s.CurrentPeriodEnd).SingleOrDefaultAsync();
         await using AppDbContext db = _fixture.CreateDbContext(Guid.Empty);
         ActivateSubscriptionManuallyHandler handler = new(db, BillingDetailsTestData.Protector(), TimeProvider.System, NullLogger<ActivateSubscriptionManuallyHandler>.Instance);
         return await handler.Handle(
-            new ActivateSubscriptionManuallyCommand(studioId, planId, "Cash payment received", BillingDetailsTestData.NiptRequest(), "Cash"), default);
+            new ActivateSubscriptionManuallyCommand(studioId, planId, "Cash payment received", BillingDetailsTestData.NiptRequest(), "Cash", shown), default);
     }
 }

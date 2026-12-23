@@ -689,6 +689,7 @@ describe("AdminStudioDetailPage", () => {
           idKind: "Nipt", nipt: "X00000000T", personalNumber: null,
         },
         paymentMethod: "BankTransfer",
+        expectedPeriodEnd: null,
       }));
     });
 
@@ -714,7 +715,47 @@ describe("AdminStudioDetailPage", () => {
       await user.click(screen.getByRole("radio", { name: /^bank transfer/i }));
       await user.click(screen.getByRole("button", { name: /activate subscription/i }));
 
-      await waitFor(() => expect(body).toEqual({ planId: "plan-1", paymentMethod: "BankTransfer" }));
+      await waitFor(() => expect(body).toEqual({ planId: "plan-1", paymentMethod: "BankTransfer", expectedPeriodEnd: null }));
+    });
+  });
+
+  describe("a plan paid in cash or by bank transfer (CASH-PLANS)", () => {
+    const show = (sub: Partial<PlatformSubscriptionResponse>) =>
+      server.use(http.get("http://localhost/api/v1/platform/subscriptions", () =>
+        HttpResponse.json([{ ...SUB, planName: "Starter", planId: "plan-1", ...sub }])));
+
+    it("the next month can be recorded: the plan is chosen, and the page says until when it's paid", async () => {
+      show({ billedBy: "Cash" });
+      const user = userEvent.setup();
+      renderPage();
+      expect(await screen.findByText("Paid until")).toBeInTheDocument();
+      expect(screen.queryByText("Renews")).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /^record payment$/i }));
+      const review = screen.getByRole("region", { name: "Record payment (cash or bank transfer)" });
+      expect(within(review).getByLabelText("Plan")).toHaveValue("plan-1");
+      expect(within(review).getByText(/^Ink Soul stays on Starter, at /)).toBeInTheDocument();
+    });
+
+    it("on Free and in its trial, a payment can be recorded too", async () => {
+      show({ billedBy: null, planName: "Free", planId: "plan-free" });
+      renderPage();
+      expect(await screen.findByRole("button", { name: /^activate$/i })).toBeInTheDocument();
+      cleanup();
+      show({ billedBy: null, status: "Trialing" });
+      renderPage();
+      expect(await screen.findByRole("button", { name: /^activate$/i })).toBeInTheDocument();
+    });
+
+    it("a studio that pays by card has no such button, active or past due", async () => {
+      show({ billedBy: "Pok" });
+      renderPage();
+      expect(await screen.findByText("Renews")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^(activate|record payment)$/i })).not.toBeInTheDocument();
+      cleanup();
+      show({ billedBy: "Pok", status: "PastDue" });
+      renderPage();
+      await screen.findByRole("button", { name: /cancel subscription/i });
+      expect(screen.queryByRole("button", { name: /^(activate|record payment)$/i })).not.toBeInTheDocument();
     });
   });
 
@@ -754,7 +795,7 @@ describe("AdminStudioDetailPage", () => {
       let posts = 0;
       server.use(
         http.get("http://localhost/api/v1/platform/subscriptions", () =>
-          HttpResponse.json([activated ? { ...SUB, status: "Active" } : SUB_NONE])),
+          HttpResponse.json([activated ? { ...SUB, status: "Active", planId: "plan-1", currentPeriodEnd: "2027-01-17T00:00:00Z" } : SUB_NONE])),
         http.post("http://localhost/api/v1/platform/studios/s1/subscription/activate", () => {
           posts += 1;
           activated = true; // it went through, but the response was lost
@@ -765,7 +806,7 @@ describe("AdminStudioDetailPage", () => {
       renderPage();
       await openAndFill(user);
 
-      expect(await screen.findByText(/the studio's subscription is now active, so there is nothing to activate/i)).toBeInTheDocument();
+      expect(await screen.findByText(/the payment was recorded after all: paid through 17 jan 2027/i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /try again/i })).toBeDisabled();
       expect(posts).toBe(1);
     });

@@ -347,11 +347,12 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         // W5 + review: owner cancels, pays again, admin re-activates; the new paid period must not end on Free.
         await FreePlanSeed.EnsureAsync(fixture);
         Guid studioId = await SeedCashAsync(periodEnd: Day(20), cancelAtPeriodEnd: true);
-        Guid planId = (await LoadAsync(studioId)).PlanId!.Value;
+        Subscription before = await LoadAsync(studioId);
+        Guid planId = before.PlanId!.Value;
         await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
         {
             await new ActivateSubscriptionManuallyHandler(db, BillingDetailsTestData.Protector(), TimeProvider.System, NullLogger<ActivateSubscriptionManuallyHandler>.Instance)
-                .Handle(new ActivateSubscriptionManuallyCommand(studioId, planId, null, BillingDetailsTestData.NiptRequest(), "BankTransfer"), CancellationToken.None);
+                .Handle(new ActivateSubscriptionManuallyCommand(studioId, planId, null, BillingDetailsTestData.NiptRequest(), "BankTransfer", before.CurrentPeriodEnd), CancellationToken.None);
         }
         DateTime newPeriodEnd = (await LoadAsync(studioId)).CurrentPeriodEnd;
 
