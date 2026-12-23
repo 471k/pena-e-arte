@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 
@@ -33,13 +34,11 @@ public class GetSitemapUrlsHandler(IAppDbContext db)
         // Approved: public SEO sitemap — same justification as GetPublicStudioQuery/
         // GetPublicArtistQuery (#2 in architecture.md's IgnoreQueryFilters table). Only pages that
         // actually render are listed: a studio page requires IsActive && IsPublished
-        // (GetPublishedStudioBySlugAsync), an artist page requires the artist's studio to be active
+        // (GetPublishedStudioBySlugAsync) and, to be listed at all, an artist (StudiosForBrowsing), an artist page requires the artist's studio to be active
         // (artists deliberately do NOT require IsPublished — see architecture.md, "IsActive vs
         // IsPublished"). A studio whose owner took it off Discover (ListedOnDiscover false) is left out with
         // its artists: those pages still work by direct link but ask search engines not to index them.
-        List<SitemapUrlEntry> studioUrls = await db.Studios
-            .IgnoreQueryFilters()
-            .Where(s => s.IsActive && s.IsPublished && s.ListedOnDiscover)
+        List<SitemapUrlEntry> studioUrls = await db.StudiosForBrowsing()
             .Select(s => new SitemapUrlEntry($"/s/{s.Slug}", s.CreatedAt))
             .ToListAsync(ct);
 

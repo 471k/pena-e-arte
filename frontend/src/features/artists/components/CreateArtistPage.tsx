@@ -191,6 +191,11 @@ export function CreateArtistPage() {
             )}
           </div>
 
+          {/* TODO(marketing) */}
+          <p className="text-sm text-muted-foreground">
+            They start with the studio's opening hours. Change them under Availability.
+          </p>
+
           {alreadyTakenValues && (
             <div className="rounded-md border bg-muted/30 px-3 py-3 space-y-2">
               <p className="text-xs text-muted-foreground">

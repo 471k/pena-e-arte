@@ -492,6 +492,10 @@ export function ArtistListPage() {
                 />
               )}
             </div>
+            {/* TODO(marketing) */}
+            <p className="text-sm text-muted-foreground">
+              You start with the studio's opening hours. Change them under Availability.
+            </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setBecomeArtistOpen(false)} disabled={isEnabling}>

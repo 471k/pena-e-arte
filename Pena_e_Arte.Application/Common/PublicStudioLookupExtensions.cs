@@ -22,4 +22,16 @@ public static class PublicStudioLookupExtensions
         db.Studios
           .IgnoreQueryFilters()
           .FirstOrDefaultAsync(s => s.Slug == slug && s.IsActive && s.IsPublished, ct);
+
+    /// <summary>
+    /// Studios shown to someone who is browsing: Discover, the Studio Map and the sitemap. A studio with no artist has
+    /// nothing to book and no work to show, so it isn't there (Phi, 23 Dec 2026). Its page still opens by link, and the
+    /// owner's own switch (<see cref="Studio.ListedOnDiscover"/>) isn't touched. The artist needs a page of their own
+    /// (a slug), because that page is what the listing leads to.
+    /// </summary>
+    public static IQueryable<Studio> StudiosForBrowsing(this IAppDbContext db) =>
+        db.Studios.IgnoreQueryFilters().Where(s =>
+            s.IsActive && s.IsPublished && s.ListedOnDiscover
+            && db.Artists.IgnoreQueryFilters().Any(
+                a => a.StudioId == s.Id && a.IsActive && a.DeletedAt == null && a.Slug != null));
 }

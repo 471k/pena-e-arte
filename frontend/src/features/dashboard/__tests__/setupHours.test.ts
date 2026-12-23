@@ -11,23 +11,23 @@ function week(open: Record<number, [string, string]>): StudioHoursEntry[] {
 const NINE_TO_SIX: [string, string] = ["09:00:00", "18:00:00"];
 
 describe("summariseHours (OWNER-DASHBOARD 2.4)", () => {
-  it("says registration's default as one range, Monday first, with the weekend closed", () => {
+  it("says registration's default as one range, Monday first", () => {
     expect(summariseHours(week({ 1: NINE_TO_SIX, 2: NINE_TO_SIX, 3: NINE_TO_SIX, 4: NINE_TO_SIX, 5: NINE_TO_SIX })))
-      .toEqual({ open: "Mon–Fri, 09:00–18:00", closed: "Weekends closed." });
+      .toBe("Mon–Fri 09:00–18:00");
   });
 
-  it("splits a run where the times change, and names the closed days that aren't the weekend", () => {
+  it("splits a run where the times change, and leaves closed days out", () => {
     const s = summariseHours(week({ 1: NINE_TO_SIX, 2: NINE_TO_SIX, 3: ["10:00", "20:00"], 6: ["10:00", "14:00"] }));
-    expect(s).toEqual({ open: "Mon–Tue, 09:00–18:00; Wed, 10:00–20:00; Sat, 10:00–14:00", closed: "Closed on Thu, Fri, Sun." });
+    expect(s).toBe("Mon–Tue 09:00–18:00; Wed 10:00–20:00; Sat 10:00–14:00");
   });
 
   it("doesn't join days across a closed day", () => {
-    expect(summariseHours(week({ 1: NINE_TO_SIX, 3: NINE_TO_SIX }))!.open).toBe("Mon, 09:00–18:00; Wed, 09:00–18:00");
+    expect(summariseHours(week({ 1: NINE_TO_SIX, 3: NINE_TO_SIX }))).toBe("Mon 09:00–18:00; Wed 09:00–18:00");
   });
 
-  it("has no closed line when every day is open, and puts Sunday last", () => {
+  it("puts Sunday last when every day is open", () => {
     const all = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, NINE_TO_SIX])) as Record<number, [string, string]>;
-    expect(summariseHours(week(all))).toEqual({ open: "Mon–Sun, 09:00–18:00", closed: null });
+    expect(summariseHours(week(all))).toBe("Mon–Sun 09:00–18:00");
   });
 
   it("returns null with nothing to show, so the step keeps its general note", () => {

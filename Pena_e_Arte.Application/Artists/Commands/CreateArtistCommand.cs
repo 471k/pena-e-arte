@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Artists;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -108,6 +109,7 @@ public class CreateArtistHandler(
         artist.SetSlug(slug);
 
         db.Artists.Add(artist);
+        await db.AddStudioHoursAsScheduleAsync(artist, ct);
         await db.SaveChangesAsync(ct);
 
         // Write-through cache invalidation — the next EnsureWithinLimitAsync call for

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest
 import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -15,6 +15,7 @@ import {
   type SetupReadinessResponse,
   type StudioHoursEntry,
 } from "@/features/studios/studiosApi";
+import { artistsApi } from "@/features/artists/artistsApi";
 import { SetupChecklist } from "@/features/dashboard/components/SetupChecklist";
 
 // The QR step saves a file through the shared helper; the test checks it was asked to, not jsdom's anchor download.
@@ -44,11 +45,18 @@ const ALL_OPEN: Areas = {
   DepositRules: "NotConfigured", Hours: "DefaultUnreviewed", PayModel: "DefaultUnreviewed",
 };
 
-/** What the server sends since STUDIO-PAGE (22 Dec 2026): the four steps that make the public page ready. */
-const ALL_TEN_OPEN: Areas = {
+/** What the server sends since STUDIO-ARTIST-BOOK (23 Dec 2026): the four public-page steps and Contact as well. */
+const ALL_ELEVEN_OPEN: Areas = {
   ...ALL_OPEN,
   PortfolioPhotos: "NotConfigured", CoverPhoto: "NotConfigured", Description: "NotConfigured", Logo: "NotConfigured",
+  Contact: "NotConfigured",
 };
+
+/** The studio has an artist, and nobody has a working day. */
+function withArtistButNoHours(areas: Areas): SetupReadinessResponse {
+  const response = readiness(areas);
+  return { areas: response.areas.map((a) => (a.area === "Artists" ? { ...a, detail: "NoWorkingHours" } : a)) };
+}
 
 const SEEDED_HOURS: StudioHoursEntry[] = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
   dayOfWeek: d, startTime: "09:00", endTime: "18:00", isOpen: d >= 1 && d <= 5,
@@ -57,6 +65,7 @@ const SEEDED_HOURS: StudioHoursEntry[] = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
 let readinessResponse: SetupReadinessResponse = readiness(ALL_OPEN);
 let readinessStatus = 200;
 let hoursStatus = 200;
+let artistIds: string[] = [];
 let confirmCalls = 0;
 let sharedCalls = 0;
 
@@ -76,6 +85,7 @@ const server = setupServer(
     HttpResponse.json({ id: "stud-0001", slug: "ink-house", name: "Ink House", timezone: "Europe/Tirane", currency: "EUR" })),
   http.get("http://localhost/api/v1/studios/stud-0001/hours", () =>
     hoursStatus === 200 ? HttpResponse.json(SEEDED_HOURS) : HttpResponse.json({}, { status: hoursStatus })),
+  http.get("http://localhost/api/v1/artists", () => HttpResponse.json(artistIds.map((id) => ({ id, specializations: [] })))),
   http.get("http://localhost/api/v1/studios/stud-0001/qr", () =>
     new HttpResponse(new Blob(["png"], { type: "image/png" }), { headers: { "Content-Type": "image/png" } })),
   http.post("http://localhost/api/v1/studios/me/hours/confirm", () => {
@@ -106,18 +116,25 @@ afterEach(() => {
   readinessResponse = readiness(ALL_OPEN);
   readinessStatus = 200;
   hoursStatus = 200;
+  artistIds = [];
   confirmCalls = 0;
   sharedCalls = 0;
 });
 afterAll(() => server.close());
+
+function Landed({ id }: { id: string }) {
+  const { pathname, search } = useLocation();
+  return <div data-testid={id}>{pathname + search}</div>;
+}
 
 function renderChecklist() {
   const store = configureStore({
     reducer: {
       auth: authReducer,
       [studiosApi.reducerPath]: studiosApi.reducer,
+      [artistsApi.reducerPath]: artistsApi.reducer,
     },
-    middleware: (gd) => gd().concat(studiosApi.middleware),
+    middleware: (gd) => gd().concat(studiosApi.middleware, artistsApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u1", email: "owner@ink.test" }, token: "fake-token", tenantId: "stud-0001", role: "owner", pendingReferralCode: null, impersonation: null } as any,
@@ -128,15 +145,16 @@ function renderChecklist() {
       <MemoryRouter initialEntries={["/dashboard"]}>
         <Routes>
           <Route path="/dashboard" element={<SetupChecklist />} />
-          <Route path="/artists" element={<div data-testid="artists-page" />} />
-          <Route path="/artists/new" element={<div data-testid="new-artist-page" />} />
+          <Route path="/artists" element={<Landed id="artists-page" />} />
+          <Route path="/artists/:id" element={<Landed id="artist-page" />} />
           <Route path="/deposit-rules/new" element={<div data-testid="new-deposit-rule-page" />} />
-          <Route path="/studios/me" element={<div data-testid="studio-settings-page" />} />
+          <Route path="/studios/me" element={<Landed id="studio-settings-page" />} />
           <Route path="/services" element={<div data-testid="services-page" />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
   );
+  return store;
 }
 
 function openStepKeys(): string[] {
@@ -147,26 +165,27 @@ function openStepKeys(): string[] {
 }
 
 describe("SetupChecklist", () => {
-  it("lists open steps in the order a new studio needs them, numbered, whatever order the server sends", async () => {
+  it("lists open steps in the order clients need them, numbered, whatever order the server sends", async () => {
     renderChecklist();
     expect(await screen.findByRole("heading", { level: 2, name: "Finish setting up" })).toBeInTheDocument();
-    expect(openStepKeys()).toEqual(["Services", "BookingPage", "Hours", "PayModel", "Artists", "DepositRules"]);
+    expect(openStepKeys()).toEqual(["Artists", "Hours", "Services", "BookingPage", "PayModel", "DepositRules"]);
   });
 
-  it("puts the four public-page steps between the services and sharing the page, and counts ten", async () => {
-    readinessResponse = readiness({ ...ALL_TEN_OPEN, Artists: "Reviewed" });
+  it("starts with someone to book, hours clients can see and a way to ask, and counts eleven", async () => {
+    readinessResponse = readiness(ALL_ELEVEN_OPEN);
     renderChecklist();
-    expect(await screen.findByTestId("setup-progress-text")).toHaveTextContent(/^1 of 10 done\./);
+    expect(await screen.findByTestId("setup-progress-text")).toHaveTextContent(/^0 of 11 done\.$/);
     expect(openStepKeys()).toEqual([
-      "Services", "PortfolioPhotos", "CoverPhoto", "Description", "Logo", "BookingPage", "Hours", "PayModel", "DepositRules",
+      "Artists", "Hours", "Contact", "Services", "PortfolioPhotos", "CoverPhoto", "Description", "Logo", "BookingPage",
+      "PayModel", "DepositRules",
     ]);
   });
 
-  // An API from before the four steps (the frontend can roll out first) sends six areas: six are shown and counted.
-  it("still counts six when the server sends no public-page steps", async () => {
+  // An older API (the frontend can roll out first) sends fewer areas: only those are shown and counted.
+  it("counts only the steps the server sends", async () => {
     renderChecklist();
-    expect(await screen.findByTestId("setup-progress-text")).toHaveTextContent(/^0 of 6 done\./);
-    expect(screen.queryByTestId("setup-area-Logo")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("setup-progress-text")).toHaveTextContent(/^0 of 6 done\.$/);
+    expect(screen.queryByTestId("setup-area-Contact")).not.toBeInTheDocument();
   });
 
   it.each([
@@ -174,9 +193,11 @@ describe("SetupChecklist", () => {
     ["CoverPhoto", "Add a cover photo", "The first thing clients see on your page.", "Add photo", "studio-settings-page"],
     ["Description", "Write a short description", "Your style, walk-ins and languages, in a few lines.", "Write it", "studio-settings-page"],
     ["Logo", "Add your logo", "Shown next to your studio’s name.", "Add logo", "studio-settings-page"],
+    ["Contact", "Let clients ask a question", "Add a phone number or your Instagram. Your page has neither.", "Add contact", "studio-settings-page"],
+    ["Artists", "Add your first artist", "Your page has no Book button until you do. If you tattoo yourself, add yourself.", "Add artist", "artists-page"],
   ])("the %s step says why and goes where it is done", async (area, title, note, cta, landsOn) => {
     const user = userEvent.setup();
-    readinessResponse = readiness(ALL_TEN_OPEN);
+    readinessResponse = readiness(ALL_ELEVEN_OPEN);
     renderChecklist();
     const step = await screen.findByTestId(`setup-area-${area}`);
     expect(within(step).getByRole("heading", { name: title })).toBeInTheDocument();
@@ -185,28 +206,58 @@ describe("SetupChecklist", () => {
     expect(screen.getByTestId(landsOn)).toBeInTheDocument();
   });
 
-  it("says how many are done, and that clients can book once services are in", async () => {
+  // Without a service, clients choose a session length: services never decide whether they can book.
+  it("says how many are done, and nothing about services", async () => {
     readinessResponse = readiness({ ...ALL_OPEN, Artists: "Reviewed" });
     renderChecklist();
     const text = await screen.findByTestId("setup-progress-text");
-    expect(text).toHaveTextContent("1 of 6 done. Clients can book once your services are in.");
+    expect(text).toHaveTextContent(/^1 of 6 done\.$/);
     const bar = screen.getByRole("progressbar", { name: "Setup progress" });
     expect(bar).toHaveAttribute("aria-valuenow", "1");
     expect(bar).toHaveAttribute("aria-valuemax", "6");
   });
 
-  it("leaves the services sentence out once services are done", async () => {
-    readinessResponse = readiness({ ...ALL_OPEN, Services: "Reviewed" });
-    renderChecklist();
-    expect(await screen.findByTestId("setup-progress-text")).toHaveTextContent(/^1 of 6 done\.$/);
-  });
-
-  it("badges a step 'To do' when nothing is set and 'Review' when it was set for the owner", async () => {
+  it("badges a step 'To do' when nothing is set, 'Review' when it was set for the owner, and says what clients miss", async () => {
+    readinessResponse = readiness(ALL_ELEVEN_OPEN);
     renderChecklist();
     await screen.findByTestId("setup-checklist");
-    expect(within(screen.getByTestId("setup-area-Services")).getByTestId("setup-badge")).toHaveTextContent("To do");
-    expect(within(screen.getByTestId("setup-area-Hours")).getByTestId("setup-badge")).toHaveTextContent("Review");
-    expect(within(screen.getByTestId("setup-area-PayModel")).getByTestId("setup-badge")).toHaveTextContent("Review");
+    const badge = (area: SetupAreaKey) => within(screen.getByTestId(`setup-area-${area}`)).getByTestId("setup-badge");
+    expect(badge("Services")).toHaveTextContent(/^To do$/);
+    expect(badge("Contact")).toHaveTextContent(/^To do$/);
+    expect(badge("PayModel")).toHaveTextContent(/^Review$/);
+    expect(badge("Artists")).toHaveTextContent(/^Clients can't book yet$/);
+    expect(badge("Hours")).toHaveTextContent(/^Not on your page yet$/);
+    for (const area of ["Artists", "Hours", "PayModel"] as const) expect(badge(area)).toHaveClass("text-warning-text");
+    expect(badge("Services")).not.toHaveClass("text-warning-text");
+  });
+
+  // An artist without a working day is as good as none for a client, but the owner's next step is another one.
+  it.each([
+    ["the one artist's Availability tab", ["art-1"], "artist-page", "/artists/art-1?tab=hours"],
+    ["the list, with two", ["art-1", "art-2"], "artists-page", "/artists"],
+  ])("with an artist but no working hours, the step asks for hours and opens %s", async (_case, ids, page, address) => {
+    const user = userEvent.setup();
+    artistIds = ids;
+    readinessResponse = withArtistButNoHours(ALL_ELEVEN_OPEN);
+    const store = renderChecklist();
+    const step = await screen.findByTestId("setup-area-Artists");
+    expect(within(step).getByRole("heading", { name: "Set your artist's working hours" })).toBeInTheDocument();
+    expect(within(step).getByTestId("setup-badge")).toHaveTextContent("Clients can't book yet");
+    expect(step).toHaveTextContent("Clients only see times inside an artist's working hours, and none are set.");
+    expect(within(step).queryByRole("button", { name: "Add artist" })).not.toBeInTheDocument();
+    // The address depends on how many artists there are, so press once that answer is in.
+    await waitFor(() => expect(artistsApi.endpoints.getArtists.select(undefined)(store.getState()).isSuccess).toBe(true));
+    await user.click(within(screen.getByTestId("setup-area-Artists")).getByRole("button", { name: "Set working hours" }));
+    expect(screen.getByTestId(page)).toHaveTextContent(address);
+  });
+
+  it("asks for hours without a review badge when the studio has none at all", async () => {
+    readinessResponse = readiness({ ...ALL_ELEVEN_OPEN, Hours: "NotConfigured" });
+    renderChecklist();
+    const step = await screen.findByTestId("setup-area-Hours");
+    expect(within(step).getByRole("heading", { name: "Set your hours" })).toBeInTheDocument();
+    expect(within(step).getByTestId("setup-badge")).toHaveTextContent(/^To do$/);
+    expect(within(step).queryByRole("button", { name: "Keep these hours" })).not.toBeInTheDocument();
   });
 
   it("folds finished steps into one line, without strike-through", async () => {
@@ -249,7 +300,8 @@ describe("SetupChecklist", () => {
     renderChecklist();
     const step = await screen.findByTestId("setup-area-Hours");
     expect(await within(step).findByTestId("setup-hours-note"))
-      .toHaveTextContent("We set these for you: Mon–Fri, 09:00–18:00. Weekends closed.");
+      .toHaveTextContent("We set these for you: Mon–Fri 09:00–18:00. Clients see them once you keep or change them.");
+    expect(within(step).getByRole("heading", { name: "Check your hours" })).toBeInTheDocument();
     await user.click(within(step).getByRole("button", { name: "Keep these hours" }));
     await waitFor(() => expect(confirmCalls).toBe(1));
     expect(toastSuccess).toHaveBeenCalledWith("Opening hours confirmed");
@@ -260,7 +312,7 @@ describe("SetupChecklist", () => {
     hoursStatus = 500;
     renderChecklist();
     const step = await screen.findByTestId("setup-area-Hours");
-    expect(await within(step).findByText("We've set opening hours for you. Check they're right.")).toBeInTheDocument();
+    expect(await within(step).findByText("We've set opening hours for you. Clients see them once you keep or change them.")).toBeInTheDocument();
     expect(within(step).queryByTestId("setup-hours-note")).not.toBeInTheDocument();
   });
 
@@ -333,11 +385,12 @@ describe("SetupChecklist", () => {
     await waitFor(() => expect(sharedCalls).toBe(1));
   });
 
-  it("the other steps' buttons go to their pages", async () => {
+  it("Add contact opens Business details, where the phone number and the social accounts are", async () => {
     const user = userEvent.setup();
+    readinessResponse = readiness(ALL_ELEVEN_OPEN);
     renderChecklist();
-    await user.click(within(await screen.findByTestId("setup-area-Artists")).getByRole("button", { name: "Add artist" }));
-    expect(screen.getByTestId("new-artist-page")).toBeInTheDocument();
+    await user.click(within(await screen.findByTestId("setup-area-Contact")).getByRole("button", { name: "Add contact" }));
+    expect(screen.getByTestId("studio-settings-page")).toHaveTextContent("/studios/me?section=profile");
   });
 
   it("ignores an area it doesn't know: no crash, and it doesn't count toward the total", async () => {

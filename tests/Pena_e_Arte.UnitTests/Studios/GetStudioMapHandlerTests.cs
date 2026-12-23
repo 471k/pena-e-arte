@@ -73,6 +73,7 @@ public class GetStudioMapHandlerTests
             IsPublished = true,
         });
         await _db.SaveChangesAsync();
+        await SeedAnArtistInEveryStudio();
 
         List<StudioMapItemResponse> result = await CreateSut().Handle(new GetStudioMapQuery(), default);
 
@@ -92,6 +93,7 @@ public class GetStudioMapHandlerTests
             IsActive = true
         });
         await _db.SaveChangesAsync();
+        await SeedAnArtistInEveryStudio();
 
         List<StudioMapItemResponse> result = await CreateSut().Handle(new GetStudioMapQuery(), default);
 
@@ -111,6 +113,19 @@ public class GetStudioMapHandlerTests
         for (int i = 0; i < inactive; i++)
             _db.Studios.Add(new Studio { Name = $"Inactive {i}", Slug = $"inactive-{i}", City = "Porto", IsActive = false });
 
+        await _db.SaveChangesAsync();
+        await SeedAnArtistInEveryStudio();
+    }
+
+    /// <summary>A studio with no artist isn't on the map at all (BookableStudioTests), so these tests give each one.</summary>
+    private async Task SeedAnArtistInEveryStudio()
+    {
+        foreach (Studio studio in _db.Studios.ToList())
+        {
+            Artist artist = new() { StudioId = studio.Id, FirstName = "Any", LastName = "Artist", Email = $"{studio.Slug}@artist.test" };
+            artist.SetSlug($"artist-{studio.Slug}");
+            _db.Artists.Add(artist);
+        }
         await _db.SaveChangesAsync();
     }
 }

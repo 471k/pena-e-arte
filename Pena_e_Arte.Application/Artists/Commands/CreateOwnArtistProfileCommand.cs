@@ -73,6 +73,7 @@ public class CreateOwnArtistProfileHandler(
         artist.SetSlug(slug);
 
         db.Artists.Add(artist);
+        await db.AddStudioHoursAsScheduleAsync(artist, ct);
         await db.SaveChangesAsync(ct);
 
         await planLimits.InvalidateUsageCacheAsync(QuotaType.Artists, ct);

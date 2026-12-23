@@ -189,9 +189,11 @@ export interface UpsertStudioHoursRequest {
 }
 
 /** E05a (O02): where one setup area stands. Hours and PayModel can be "DefaultUnreviewed" (registration seeds them).
- *  "Services" (22 Nov 2026): at least one active service, so a client books a service rather than a length. */
+ *  "Services" (22 Nov 2026): at least one active service, so a client books a service rather than a length.
+ *  "Artists" (23 Dec 2026): someone clients can book, so an artist with a working day. "Contact": a phone number or a
+ *  social link of the studio's own. */
 export type SetupAreaKey =
-  | "Artists" | "BookingPage" | "CoverPhoto" | "DepositRules" | "Description" | "Hours" | "Logo" | "PayModel"
+  | "Artists" | "BookingPage" | "Contact" | "CoverPhoto" | "DepositRules" | "Description" | "Hours" | "Logo" | "PayModel"
   | "PortfolioPhotos" | "Services";
 export type SetupAreaState = "NotConfigured" | "DefaultUnreviewed" | "Reviewed";
 
@@ -199,6 +201,8 @@ export interface SetupAreaResponse {
   area:       SetupAreaKey;
   state:      SetupAreaState;
   reviewedAt: string | null;
+  /** What is missing, where "NotConfigured" can mean two things: "NoWorkingHours" on Artists. */
+  detail?:    string | null;
 }
 
 export interface SetupReadinessResponse {

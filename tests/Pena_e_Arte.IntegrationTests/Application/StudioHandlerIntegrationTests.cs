@@ -129,8 +129,10 @@ public class StudioHandlerIntegrationTests(DatabaseFixture fixture)
         string inactiveSlug = UniqueSlug();
 
         await using AppDbContext seed = fixture.CreateDbContext(Guid.Empty);
-        seed.Studios.Add(new Studio { Name = "Active", Slug = activeSlug, City = "Lisbon", IsActive = true, Latitude = 38.7, Longitude = -9.1 });
-        seed.Studios.Add(new Studio { Name = "Inactive", Slug = inactiveSlug, City = "Porto", IsActive = false, Latitude = 41.1, Longitude = -8.6 });
+        Studio active = new() { Name = "Active", Slug = activeSlug, City = "Lisbon", IsActive = true, Latitude = 38.7, Longitude = -9.1 };
+        Studio inactive = new() { Name = "Inactive", Slug = inactiveSlug, City = "Porto", IsActive = false, Latitude = 41.1, Longitude = -8.6 };
+        seed.Studios.AddRange(active, inactive);
+        seed.Artists.AddRange(ArtistOf(active), ArtistOf(inactive));
         await seed.SaveChangesAsync();
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
@@ -146,7 +148,7 @@ public class StudioHandlerIntegrationTests(DatabaseFixture fixture)
     {
         string slug = UniqueSlug();
         await using AppDbContext seed = fixture.CreateDbContext(Guid.Empty);
-        seed.Studios.Add(new Studio
+        Studio studio = new()
         {
             Name = "Coord Studio",
             Slug = slug,
@@ -154,7 +156,9 @@ public class StudioHandlerIntegrationTests(DatabaseFixture fixture)
             IsActive = true,
             Latitude = 38.716667,
             Longitude = -9.133333
-        });
+        };
+        seed.Studios.Add(studio);
+        seed.Artists.Add(ArtistOf(studio));
         await seed.SaveChangesAsync();
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
@@ -168,6 +172,14 @@ public class StudioHandlerIntegrationTests(DatabaseFixture fixture)
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────
+
+    /// <summary>A studio with no artist isn't on the map at all (BookableStudioEndpointTests).</summary>
+    private static Artist ArtistOf(Studio studio)
+    {
+        Artist artist = new() { StudioId = studio.Id, FirstName = "Any", LastName = "Artist", Email = $"{studio.Slug}@artist.test" };
+        artist.SetSlug($"a-{studio.Slug}");
+        return artist;
+    }
 
     private async Task<StudioResponse> RunRegisterHandler(RegisterStudioRequest req)
     {

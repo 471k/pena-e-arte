@@ -57,7 +57,9 @@ public class OwnerDashboardIntegrationTests(DatabaseFixture fixture)
     public async Task SetupReadiness_SeededHoursAreUnreviewed_AndOtherStudiosRowsDontCount()
     {
         Guid bare = await BareStudio(withHours: true);
-        await Seed(perGroup: 1); // a studio that has artists, a deposit rule and an active service
+        // Another studio that has artists, one of them with a working day, a deposit rule and an active service.
+        Seeded other = await Seed(perGroup: 1);
+        await AddWorkingArtist(other.StudioId);
 
         await using AppDbContext db = fixture.CreateDbContext(bare);
         SetupReadinessResponse r = await new GetSetupReadinessHandler(db, Tenant(bare)).Handle(new GetSetupReadinessQuery(), default);
@@ -65,7 +67,46 @@ public class OwnerDashboardIntegrationTests(DatabaseFixture fixture)
         r.Areas.Select(a => (a.Area, a.State)).Should().Equal(
             ("Artists", "NotConfigured"), ("Services", "NotConfigured"), ("PortfolioPhotos", "NotConfigured"), ("CoverPhoto", "NotConfigured"),
             ("Description", "NotConfigured"), ("Logo", "NotConfigured"), ("BookingPage", "NotConfigured"), ("DepositRules", "NotConfigured"),
-            ("Hours", "DefaultUnreviewed"), ("PayModel", "DefaultUnreviewed"));
+            ("Hours", "DefaultUnreviewed"), ("PayModel", "DefaultUnreviewed"), ("Contact", "NotConfigured"));
+        r.Areas.Single(a => a.Area == "Artists").Detail.Should().BeNull();
+    }
+
+    // STUDIO-ARTIST-BOOK (23 Dec 2026), against the real filters: an artist counts once clients can book them.
+    [Fact]
+    public async Task SetupReadiness_Artists_NeedsAWorkingDay_AndSaysWhenOnlyThatIsMissing()
+    {
+        Guid bare = await BareStudio(withHours: true);
+
+        async Task<(string State, string? Detail)> ArtistsState()
+        {
+            await using AppDbContext db = fixture.CreateDbContext(bare);
+            SetupReadinessResponse r = await new GetSetupReadinessHandler(db, Tenant(bare)).Handle(new GetSetupReadinessQuery(), default);
+            SetupAreaResponse area = r.Areas.Single(a => a.Area == "Artists");
+            return (area.State, area.Detail);
+        }
+
+        await AddArtistWithPhotos(bare, 0);
+        (await ArtistsState()).Should().Be(("NotConfigured", "NoWorkingHours"));
+
+        await AddWorkingArtist(bare);
+        (await ArtistsState()).Should().Be(("Reviewed", null));
+    }
+
+    private async Task AddWorkingArtist(Guid studioId)
+    {
+        await using AppDbContext ctx = fixture.CreateDbContext(studioId);
+        Artist artist = new() { StudioId = studioId, UserId = Guid.NewGuid(), FirstName = "W", LastName = "H", Email = $"{Guid.NewGuid():N}@a.test" };
+        ctx.Artists.Add(artist);
+        ctx.ArtistSchedules.Add(new ArtistSchedule
+        {
+            StudioId = studioId,
+            ArtistId = artist.Id,
+            DayOfWeek = DayOfWeek.Monday,
+            StartTime = new TimeSpan(9, 0, 0),
+            EndTime = new TimeSpan(18, 0, 0),
+            IsAvailable = true,
+        });
+        await ctx.SaveChangesAsync();
     }
 
     // STUDIO-PAGE (22 Dec 2026), against the real tenant and soft-delete filters: a photo counts when it is this

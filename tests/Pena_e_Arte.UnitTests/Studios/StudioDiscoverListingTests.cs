@@ -62,6 +62,15 @@ public class StudioDiscoverListingTests
         _db.Artists.Add(artist);
         await _db.SaveChangesAsync();
 
+        _db.ArtistSchedules.Add(new ArtistSchedule
+        {
+            ArtistId = artist.Id,
+            StudioId = studio.Id,
+            DayOfWeek = DayOfWeek.Monday,
+            StartTime = TimeSpan.FromHours(9),
+            EndTime = TimeSpan.FromHours(18),
+            IsAvailable = true,
+        });
         for (int i = 0; i < images; i++)
             _db.PortfolioImages.Add(new PortfolioImage { ArtistId = artist.Id, StudioId = studio.Id, ImageUrl = $"{slug}-{i}.jpg" });
         await _db.SaveChangesAsync();
@@ -151,7 +160,8 @@ public class StudioDiscoverListingTests
     public async Task Discover_studios_tab_leaves_an_unlisted_studio_out()
     {
         Studio listed = await SeedStudioAsync("listed", listed: true);
-        await SeedStudioAsync("unlisted", listed: false);
+        await SeedArtistAsync(listed, "ana");
+        await SeedArtistAsync(await SeedStudioAsync("unlisted", listed: false), "hidden");
 
         List<NearbyStudioResponse> result = await new GetNearbyStudiosHandler(_db)
             .Handle(new GetNearbyStudiosQuery(Lat, Lng, 50), default);
@@ -163,7 +173,8 @@ public class StudioDiscoverListingTests
     public async Task Studio_map_leaves_an_unlisted_studio_out()
     {
         Studio listed = await SeedStudioAsync("listed", listed: true);
-        await SeedStudioAsync("unlisted", listed: false);
+        await SeedArtistAsync(listed, "ana");
+        await SeedArtistAsync(await SeedStudioAsync("unlisted", listed: false), "hidden");
 
         List<StudioMapItemResponse> result = await new GetStudioMapHandler(_db).Handle(new GetStudioMapQuery(), default);
 
@@ -226,7 +237,7 @@ public class StudioDiscoverListingTests
     [Fact]
     public async Task Unlisted_studio_page_still_answers_and_carries_the_flag()
     {
-        await SeedStudioAsync("unlisted", listed: false);
+        await SeedArtistAsync(await SeedStudioAsync("unlisted", listed: false), "hidden");
 
         PublicStudioResponse? page = await new GetPublicStudioHandler(_db, TimeProvider.System).Handle(new GetPublicStudioQuery("unlisted"), default);
 

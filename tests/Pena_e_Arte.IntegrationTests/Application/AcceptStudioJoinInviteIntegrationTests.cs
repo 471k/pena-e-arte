@@ -100,6 +100,9 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
             CurrentPeriodEnd = DateTime.UtcNow.AddDays(30),
             GracePeriodEnd = DateTime.UtcNow.AddDays(37),
         });
+        // Different opening hours, to see whose the new artist starts with.
+        seedDb.StudioHours.Add(new StudioHours { StudioId = oldStudioId, DayOfWeek = DayOfWeek.Tuesday, StartTime = new TimeSpan(7, 0, 0), EndTime = new TimeSpan(23, 0, 0) });
+        seedDb.StudioHours.Add(new StudioHours { StudioId = newStudioId, DayOfWeek = DayOfWeek.Monday, StartTime = new TimeSpan(10, 0, 0), EndTime = new TimeSpan(19, 0, 0) });
         StudioJoinInvite invite = new()
         {
             StudioId = newStudioId,
@@ -144,6 +147,9 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext verifyArtistDb = fixture.CreateDbContext(newStudioId);
         Artist artist = await verifyArtistDb.Artists.SingleAsync(a => a.UserId == userId);
         artist.StudioId.Should().Be(newStudioId);
+        List<ArtistSchedule> days = await verifyArtistDb.ArtistSchedules.AsNoTracking().Where(s => s.ArtistId == artist.Id).ToListAsync();
+        days.Should().ContainSingle("the new studio is open on one day, and the old studio's day is not theirs")
+            .Which.DayOfWeek.Should().Be(DayOfWeek.Monday);
 
         // 4. The invite is marked Accepted.
         (await verifyDb.StudioJoinInvites.SingleAsync(i => i.Id == invite.Id))

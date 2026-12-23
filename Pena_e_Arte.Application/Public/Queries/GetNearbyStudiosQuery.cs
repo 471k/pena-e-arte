@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses.Public;
@@ -23,10 +24,8 @@ public class GetNearbyStudiosHandler(IAppDbContext db)
         double latDelta = query.RadiusKm / 111.0;
         double lngDelta = query.RadiusKm / (111.0 * Math.Cos(query.Lat * Math.PI / 180.0));
 
-        List<Studio> candidates = await db.Studios
-            .IgnoreQueryFilters()
+        List<Studio> candidates = await db.StudiosForBrowsing()
             .Where(s =>
-                s.IsActive && s.IsPublished && s.ListedOnDiscover &&
                 s.Latitude >= query.Lat - latDelta && s.Latitude <= query.Lat + latDelta &&
                 s.Longitude >= query.Lng - lngDelta && s.Longitude <= query.Lng + lngDelta)
             .ToListAsync(ct);

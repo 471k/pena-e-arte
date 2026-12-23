@@ -8,7 +8,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
-import { studiosApi, type StudioResponse } from "@/features/studios/studiosApi";
+import { studiosApi, type SetupAreaResponse, type StudioResponse } from "@/features/studios/studiosApi";
 import { DiscoverListingCard } from "@/features/studios/components/DiscoverListingCard";
 
 // "Listed on Discover" (7 Dec 2026): the owner's switch in Studio Settings, under Online booking.
@@ -54,7 +54,16 @@ const UNLISTED: StudioResponse = { ...LISTED, listedOnDiscover: false };
 let current: StudioResponse = LISTED;
 let putBodies: unknown[] = [];
 
+const BOOKABLE: SetupAreaResponse = { area: "Artists", state: "Reviewed", reviewedAt: null, detail: null };
+const NO_ARTIST: SetupAreaResponse = { ...BOOKABLE, state: "NotConfigured" };
+let artists: SetupAreaResponse = BOOKABLE;
+let readinessCalls = 0;
+
 const server = setupServer(
+  http.get("http://localhost/api/v1/studios/me/setup-readiness", () => {
+    readinessCalls += 1;
+    return HttpResponse.json({ areas: [artists] });
+  }),
   http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json(current)),
   http.put("http://localhost/api/v1/studios/me/discover-listing", async ({ request }) => {
     const body = (await request.json()) as { listedOnDiscover: boolean };
@@ -65,7 +74,7 @@ const server = setupServer(
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => { server.resetHandlers(); cleanup(); current = LISTED; putBodies = []; supportSession = false; });
+afterEach(() => { server.resetHandlers(); cleanup(); current = LISTED; putBodies = []; supportSession = false; artists = BOOKABLE; readinessCalls = 0; });
 afterAll(() => server.close());
 
 function renderCard() {
@@ -90,7 +99,8 @@ describe("DiscoverListingCard", () => {
     const sw = screen.getByRole("switch", { name: "List my studio on Discover" });
     expect(sw).toHaveAttribute("aria-describedby", "discover-listing-description");
     const description = document.getElementById("discover-listing-description");
-    expect(description).toHaveTextContent(/Discover, on the Studio Map and in search engines/);
+    expect(description).toHaveTextContent(
+      /On: once your studio has an artist, it and its artists show on Discover, on the Studio Map and in search engines/);
     expect(description).toHaveTextContent(/every link you share keep working/);
   });
 
@@ -157,6 +167,40 @@ describe("DiscoverListingCard", () => {
     renderCard();
 
     expect(await screen.findByText(/isn't on the Map or the Studios tab yet/)).toBeInTheDocument();
+  });
+
+  it("tells a listed studio with no artist why it isn't on Discover yet", async () => {
+    artists = NO_ARTIST;
+    renderCard();
+
+    expect(await screen.findByText(
+      "Your studio isn't on Discover or the Map yet: it has no artist. Add one and it appears.")).toBeInTheDocument();
+  });
+
+  // An artist without working hours can't be booked, but the studio is on Discover.
+  it.each([
+    ["someone who can be booked", BOOKABLE],
+    ["an artist who only lacks working hours", { ...NO_ARTIST, detail: "NoWorkingHours" }],
+  ])("doesn't say it with %s", async (_case, area) => {
+    artists = area;
+    renderCard();
+
+    await screen.findByRole("switch");
+    await waitFor(() => expect(readinessCalls).toBe(1));
+    await waitFor(() => expect(screen.queryByText(/it has no artist/)).not.toBeInTheDocument());
+  });
+
+  it.each([
+    ["off Discover by its own switch", UNLISTED],
+    ["not published", { ...LISTED, isSolo: true, isPublished: false }],
+  ])("doesn't ask or say it for a studio that is %s", async (_case, studio) => {
+    artists = NO_ARTIST;
+    current = studio;
+    renderCard();
+
+    await screen.findByRole("switch");
+    expect(screen.queryByText(/it has no artist/)).not.toBeInTheDocument();
+    expect(readinessCalls).toBe(0);
   });
 
   it("is read-only in a support session, and says why", async () => {

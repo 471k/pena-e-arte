@@ -3,7 +3,8 @@ import type { StudioHoursEntry } from "@/features/studios/studiosApi";
 /**
  * The setup checklist's hours line (OWNER-DASHBOARD 2.4): the hours registration set, in words, so the owner can say
  * "Keep these hours" without opening Settings. Days run Monday to Sunday; days in a row with the same times become one
- * range ("Mon–Fri, 09:00–18:00"). Returns null when there is nothing to show, so the caller keeps its generic note.
+ * range ("Mon–Fri 09:00–18:00"), several are separated by "; ". Returns null when there is nothing to show, so the
+ * caller keeps its generic note.
  */
 
 const ORDER = [1, 2, 3, 4, 5, 6, 0] as const; // Monday first; dayOfWeek is .NET's DayOfWeek (0 = Sunday).
@@ -19,25 +20,16 @@ function span(days: number[]): string {
   return `${first}–${SHORT[days[days.length - 1]]}`;
 }
 
-export interface HoursSummary {
-  /** "Mon–Fri, 09:00–18:00", or several separated by "; ". */
-  open: string;
-  /** "Weekends closed.", "Closed on Sun.", or null when every day is open. */
-  closed: string | null;
-}
-
-export function summariseHours(entries: StudioHoursEntry[] | undefined): HoursSummary | null {
+export function summariseHours(entries: StudioHoursEntry[] | undefined): string | null {
   if (!entries || entries.length === 0) return null;
   const byDay = new Map<number, StudioHoursEntry>();
   for (const e of entries) byDay.set(e.dayOfWeek, e);
 
   const runs: { days: number[]; times: string }[] = [];
-  const closedDays: number[] = [];
   let previousOpen = false;
   for (const day of ORDER) {
     const entry = byDay.get(day);
     if (!entry || !entry.isOpen) {
-      closedDays.push(day);
       previousOpen = false;
       continue;
     }
@@ -47,12 +39,5 @@ export function summariseHours(entries: StudioHoursEntry[] | undefined): HoursSu
     else runs.push({ days: [day], times });
     previousOpen = true;
   }
-  if (runs.length === 0) return null;
-
-  const open = runs.map((r) => `${span(r.days)}, ${r.times}`).join("; ");
-  const closed =
-    closedDays.length === 0 ? null
-    : closedDays.length === 2 && closedDays.includes(6) && closedDays.includes(0) ? "Weekends closed."
-    : `Closed on ${closedDays.map((d) => SHORT[d]).join(", ")}.`;
-  return { open, closed };
+  return runs.length === 0 ? null : runs.map((r) => `${span(r.days)} ${r.times}`).join("; ");
 }

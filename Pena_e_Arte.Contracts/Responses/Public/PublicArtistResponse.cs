@@ -21,4 +21,7 @@ public record PublicArtistResponse(
     // euro prices (Albanian EUR studios only).
     string CountryCode = "",
     // False when the studio's owner took it off Discover: the page then asks search engines not to index it.
-    bool ListedOnDiscover = true);
+    bool ListedOnDiscover = true,
+    // Where the studio is and which clock its times are on, for "at {studio}, {city}" and the next open time.
+    string StudioCity = "",
+    string StudioTimezone = "");

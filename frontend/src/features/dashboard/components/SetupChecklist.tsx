@@ -16,6 +16,7 @@ import {
   type SetupAreaKey,
   type SetupAreaResponse,
 } from "@/features/studios/studiosApi";
+import { useGetArtistsQuery } from "@/features/artists/artistsApi";
 import { settingsSectionHref } from "@/features/studios/settingsGroups";
 import { saveQrCode } from "@/features/studios/qrCodeDownload";
 import { SITE_URL } from "@/shared/constants/legalEntity";
@@ -25,7 +26,8 @@ import { summariseHours } from "../setupHours";
  * "Finish setting up" (E05a O02, redone by OWNER-DASHBOARD 2.4). Each area is one of three states from the server:
  * not configured ("To do"), set for the owner but not yet reviewed ("Review"), or reviewed (done). Only "Reviewed"
  * counts as done, so a studio with nothing but registration's seeded rows is never shown as set up. Open steps come
- * first in the order a new studio needs them; finished ones fold into one line. The owner can hide it per studio.
+ * first in the order clients need them (STUDIO-ARTIST-BOOK, 23 Dec 2026: someone to book, hours they can see, a way to
+ * ask a question); finished ones fold into one line. The owner can hide it per studio.
  */
 
 interface AreaCopy {
@@ -35,14 +37,26 @@ interface AreaCopy {
   tourId?: string;
   /** Under the title when the area is "To do". */
   todoNote?: string;
+  /** Instead of "To do", when clients are waiting for this step. */
+  todoBadge?: string;
   /** For an area that can be "set for you, not yet reviewed": the note and the button to change it. */
-  review?: { note: string; cta: string };
+  review?: { note: string; cta: string; title?: string; badge?: string };
 }
+
+const CANT_BOOK_YET = "Clients can't book yet";
+
+/** The studio has an artist, but nobody has a working day (SetupReadiness.NoWorkingHours on the server). */
+const NO_WORKING_HOURS = "NoWorkingHours";
 
 const COPY: Record<SetupAreaKey, AreaCopy> = {
   Services: {
     title: "Add your services", href: "/services", cta: "Add services",
     todoNote: "Until a service is active, clients booking online choose a session length themselves.",
+  },
+  // TODO(marketing): the words of Artists, Hours and Contact (STUDIO-ARTIST-BOOK, 23 Dec 2026).
+  Contact: {
+    title: "Let clients ask a question", href: settingsSectionHref("profile"), cta: "Add contact",
+    todoNote: "Add a phone number or your Instagram. Your page has neither.",
   },
   PortfolioPhotos: {
     title: "Add at least 6 photos of your work", href: "/artists", cta: "Add photos",
@@ -67,7 +81,10 @@ const COPY: Record<SetupAreaKey, AreaCopy> = {
   Hours: {
     // E05c: Studio Settings is grouped; the link opens the group with the hours in it.
     title: "Set your hours", href: settingsSectionHref("hours"), cta: "Set hours", tourId: "owner-studio-profile-nav",
-    review: { note: "We've set opening hours for you. Check they're right.", cta: "Change hours" },
+    review: {
+      title: "Check your hours", badge: "Not on your page yet", cta: "Change hours",
+      note:  "We've set opening hours for you. Clients see them once you keep or change them.",
+    },
   },
   // A07a. No confirm here: every studio starts on commission with no rate, which can't be confirmed (the server
   // refuses terms that give artists no share), so the owner sets it in the form.
@@ -75,14 +92,20 @@ const COPY: Record<SetupAreaKey, AreaCopy> = {
     title: "Set how artists get paid", href: settingsSectionHref("money"), cta: "Set pay model",
     review: { note: "Artists can't see their earnings until you set their rate.", cta: "Set pay model" },
   },
-  Artists:      { title: "Add your first artist", href: "/artists/new", cta: "Add artist" },
+  // The list, not the form: it holds "New Artist" and the card that turns on the owner's own artist profile.
+  Artists: {
+    title: "Add your first artist", href: "/artists", cta: "Add artist", todoBadge: CANT_BOOK_YET,
+    todoNote: "Your page has no Book button until you do. If you tattoo yourself, add yourself.",
+  },
   DepositRules: { title: "Set a deposit rule", href: "/deposit-rules/new", cta: "Set a rule", tourId: "owner-deposit-rules-nav" },
 };
 
-/** Open steps are shown in this order (Phi's form, D2): what a new studio needs before clients can book comes first. What
- *  the page shows (photos, cover, description, logo) comes before sharing it (Phi's form of 21 Dec, Q7). */
+/** Open steps are shown in this order: what clients need comes first (Phi, 23 Dec 2026). Nobody can be booked without an
+ *  artist, the hours stay off the page until they're kept, and a page without a phone number or Instagram leaves no way
+ *  to ask. What else the page shows comes before sharing it (Phi's form of 21 Dec, Q7). */
 const ORDER: SetupAreaKey[] = [
-  "Services", "PortfolioPhotos", "CoverPhoto", "Description", "Logo", "BookingPage", "Hours", "PayModel", "Artists", "DepositRules",
+  "Artists", "Hours", "Contact", "Services", "PortfolioPhotos", "CoverPhoto", "Description", "Logo", "BookingPage", "PayModel",
+  "DepositRules",
 ];
 
 const ACTION = "min-h-10";
@@ -110,19 +133,27 @@ function writeHidden(studioId: string, hidden: boolean): boolean {
   }
 }
 
-function StateBadge({ state }: { state: SetupAreaResponse["state"] }) {
-  const review = state === "DefaultUnreviewed";
+function StateBadge({ area }: { area: SetupAreaResponse }) {
+  const copy = COPY[area.area];
+  const review = area.state === "DefaultUnreviewed";
+  const waiting = review ? copy.review?.badge : copy.todoBadge;
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-medium",
-        review ? "border-warning-text/60 text-warning-text" : "border-border text-foreground",
+        "inline-flex max-w-full items-center rounded-2xl border px-2 py-0.5 text-xs font-medium",
+        review || waiting ? "border-warning-text/60 text-warning-text" : "border-border text-foreground",
       )}
       data-testid="setup-badge"
     >
-      {review ? "Review" : "To do"}
+      {waiting ?? (review ? "Review" : "To do")}
     </span>
   );
+}
+
+function titleFor(area: SetupAreaResponse): string {
+  const copy = COPY[area.area];
+  if (area.detail === NO_WORKING_HOURS) return "Set your artist's working hours";
+  return (area.state === "DefaultUnreviewed" ? copy.review?.title : undefined) ?? copy.title;
 }
 
 /** The booking-page step's own body: the address, Copy link, QR code and Done. Each marks the step done. */
@@ -194,7 +225,19 @@ function BookingPageActions() {
   );
 }
 
-/** The hours-review note with the hours themselves; today's note when they can't be read. */
+/** "Set working hours": straight to the artist's Availability tab when there is one artist, else to the list. */
+function WorkingHoursAction() {
+  const navigate = useNavigate();
+  const { data: artists } = useGetArtistsQuery(undefined);
+  const href = artists?.length === 1 ? `/artists/${artists[0].id}?tab=hours` : "/artists";
+  return (
+    <div className="mt-3">
+      <Button wrapLabel variant="outline" className={ACTION} onClick={() => navigate(href)}>Set working hours</Button>
+    </div>
+  );
+}
+
+/** The hours-review note with the hours themselves; the general note when they can't be read. */
 function HoursNote({ fallback }: { fallback: string }) {
   const { data: studio } = useGetMyStudioQuery();
   const { data: hours, isError } = useGetStudioHoursQuery(studio?.id ?? "", { skip: !studio?.id });
@@ -202,14 +245,13 @@ function HoursNote({ fallback }: { fallback: string }) {
   if (!summary) return <p className="text-sm text-muted-foreground">{fallback}</p>;
   return (
     <p className="text-sm text-muted-foreground" data-testid="setup-hours-note">
-      We set these for you: <strong className="font-semibold text-foreground">{summary.open}</strong>.
-      {summary.closed && ` ${summary.closed}`}
+      We set these for you: <strong className="font-semibold text-foreground">{summary}</strong>. Clients see them once
+      you keep or change them.
     </p>
   );
 }
 
 function Step({ area, index, children }: { area: SetupAreaResponse; index: number; children: ReactNode }) {
-  const copy = COPY[area.area];
   return (
     <li
       className="flex gap-3 border-t border-rule py-4 first:border-t-0 first:pt-0"
@@ -224,8 +266,8 @@ function Step({ area, index, children }: { area: SetupAreaResponse; index: numbe
       </span>
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h3 className="font-medium [overflow-wrap:anywhere]">{copy.title}</h3>
-          <StateBadge state={area.state} />
+          <h3 className="font-medium [overflow-wrap:anywhere]">{titleFor(area)}</h3>
+          <StateBadge area={area} />
         </div>
         {children}
       </div>
@@ -243,7 +285,7 @@ export function SetupChecklist() {
     useGetSetupReadinessQuery(undefined, { refetchOnMountOrArgChange: true });
   const [confirmHours, { isLoading: confirming }] = useConfirmStudioHoursMutation();
 
-  // Nothing until the answer arrives: a loading checklist would flash "0 of 10" at a set-up studio.
+  // Nothing until the answer arrives: a loading checklist would flash "0 of 11" at a set-up studio.
   if (isLoading) return null;
 
   // A response without an areas list (a broken proxy, a test's catch-all mock) is treated like a failed read:
@@ -291,7 +333,6 @@ export function SetupChecklist() {
     );
   }
 
-  const servicesOpen = open.some((a) => a.area === "Services");
   const doneKeys = ORDER.filter((k) => done.some((a) => a.area === k));
 
   async function onConfirmHours() {
@@ -307,6 +348,7 @@ export function SetupChecklist() {
     const copy = COPY[area.area];
     const review = area.state === "DefaultUnreviewed";
     if (area.area === "BookingPage") return <BookingPageActions />;
+    if (area.detail === NO_WORKING_HOURS) return <WorkingHoursAction />;
     return (
       <div className="mt-3 flex flex-wrap gap-2">
         {area.area === "Hours" && review && (
@@ -328,6 +370,13 @@ export function SetupChecklist() {
         ? <HoursNote fallback={copy.review.note} />
         : <p className="text-sm text-muted-foreground">{copy.review.note}</p>;
     }
+    if (area.detail === NO_WORKING_HOURS) {
+      return (
+        <p className="text-sm text-muted-foreground">
+          Clients only see times inside an artist's working hours, and none are set.
+        </p>
+      );
+    }
     if (area.state === "NotConfigured" && copy.todoNote) {
       return <p className="text-sm text-muted-foreground">{copy.todoNote}</p>;
     }
@@ -343,7 +392,6 @@ export function SetupChecklist() {
               <h2 id="setup-heading" className="text-2xl font-semibold tracking-tight">Finish setting up</h2>
               <p className="mt-1 text-muted-foreground" data-testid="setup-progress-text">
                 {`${done.length} of ${areas.length} done.`}
-                {servicesOpen && " Clients can book once your services are in."}
               </p>
             </div>
             <Button wrapLabel variant="ghost" className="min-h-10 shrink-0" onClick={() => hide(true)}>Hide for now</Button>

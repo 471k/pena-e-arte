@@ -20,12 +20,26 @@ public enum SetupAreaState
 /// The setup checklist's derivation, kept pure so every state is unit-testable. Two areas can be in
 /// <see cref="SetupAreaState.DefaultUnreviewed"/>: opening hours (registration seeds a Mon–Fri
 /// schedule) and the artist pay model (every studio starts on Commission with no rate, A07a).
-/// Registration never creates an artist or a deposit rule, so one existing means the owner made it.
+/// Registration never creates an artist or a deposit rule, so one existing means the owner made it. An artist counts
+/// only once clients can book them (<see cref="Artists"/>).
 /// </summary>
 public static class SetupReadiness
 {
+    /// <summary>Why <see cref="Artists"/> isn't done although the studio has an artist.</summary>
+    public const string NoWorkingHours = "NoWorkingHours";
+
     /// <summary>
-    /// Areas whose rows only the owner can create (artists, deposit rules): there is no seeded
+    /// The first artist (STUDIO-ARTIST-BOOK, 23 Dec 2026). Done once clients can book someone: an active artist with at
+    /// least one working day, the same rule as the public pages' Book button. With an artist but no working day it
+    /// stays open, and the detail says which of the two is missing.
+    /// </summary>
+    public static (SetupAreaState State, string? Detail) Artists(bool anyActiveArtist, bool anyWorkingDay) =>
+        anyWorkingDay ? (SetupAreaState.Reviewed, null)
+        : anyActiveArtist ? (SetupAreaState.NotConfigured, NoWorkingHours)
+        : (SetupAreaState.NotConfigured, null);
+
+    /// <summary>
+    /// Areas whose rows only the owner can create (services, deposit rules): there is no seeded
     /// default to tell apart, so existence is the honest measure.
     /// </summary>
     public static SetupAreaState OwnerCreated(bool anyExist) =>

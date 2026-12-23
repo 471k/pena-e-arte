@@ -560,9 +560,14 @@ public static class DataSeeder
         foreach (Guid studioId in new[] { Studio1Id, Studio2Id })
         {
             // IgnoreQueryFilters approved: dev seeder — no tenant context, runs only when Seeding:Enabled.
-            bool studioExists = await db.Studios.IgnoreQueryFilters().AnyAsync(s => s.Id == studioId);
-            bool hasHours = await db.StudioHours.IgnoreQueryFilters().AnyAsync(h => h.StudioId == studioId);
-            if (!studioExists || hasHours)
+            Studio? studio = await db.Studios.IgnoreQueryFilters().FirstOrDefaultAsync(s => s.Id == studioId);
+            if (studio is null)
+                continue;
+
+            // The demo hours are chosen here, not registration's guess: without this the demo pages show no hours.
+            studio.HoursReviewedAt ??= studio.CreatedAt;
+
+            if (await db.StudioHours.IgnoreQueryFilters().AnyAsync(h => h.StudioId == studioId))
                 continue;
 
             foreach (DayOfWeek day in new[]
