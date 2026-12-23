@@ -10,6 +10,8 @@ import { Money } from "@/shared/components/Money";
 import { useStudioCurrency } from "@/shared/hooks/useStudioCurrency";
 import { useGetPaymentCapabilitiesQuery } from "@/features/payments/paymentsApi";
 import { useGiftCardAndPackageSales } from "@/features/payments/useGiftCardAndPackageSales";
+import { useAppDispatch } from "@/app/hooks";
+import { toastIfEmailNotConfirmed } from "@/features/auth/confirmEmailToast";
 import { useGetPackagesQuery, usePurchasePackageMutation } from "../packagesApi";
 
 /** Client package purchase. Packages aren't sold online until their payment step exists (C-3:
@@ -25,6 +27,7 @@ export function PurchasePackagePage() {
   const currency = capabilities?.currency;
   // With the currency, the studio's country decides whether lek is shown next to euro (AL + EUR).
   const { countryCode } = useStudioCurrency();
+  const dispatch = useAppDispatch();
   const [purchase, { isLoading: isPurchasing }] = usePurchasePackageMutation();
 
   const activePackages = packages?.filter((p) => p.isActive) ?? [];
@@ -33,7 +36,7 @@ export function PurchasePackagePage() {
     const result = await purchase({ packageId });
     if ("data" in result) toast.success("Package purchase started — check your email to complete payment.");
     // The server's message when it has one (e.g. the 2,500 EUR card limit), else the generic text.
-    else toast.error(extractErrorMessage(result.error, "Failed to start package purchase."));
+    else if (!toastIfEmailNotConfirmed(dispatch, result.error)) toast.error(extractErrorMessage(result.error, "Failed to start package purchase."));
   }
 
   return (

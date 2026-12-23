@@ -25,6 +25,8 @@ import type { RootState } from "@/app/store";
 import { setCredentials, logout } from "@/features/auth/authSlice";
 import { decodeToken } from "@/shared/utils/jwt";
 import { renewSessionNow } from "@/shared/api/baseQuery";
+import { toastIfEmailNotConfirmed } from "../confirmEmailToast";
+import { switchStudioError } from "../useEnsureActiveStudio";
 import { useLeaveThen } from "@/shared/hooks/useLeaveThen";
 import {
   useGetMyStudiosQuery,
@@ -238,8 +240,8 @@ export function MyStudiosPage() {
       );
       // The new studio's bookings: the client's home (C01).
       navigate("/my-appointments", { replace: true });
-    } catch {
-      toast.error("Couldn't switch studios. Please try again.");
+    } catch (e) {
+      if (!toastIfEmailNotConfirmed(dispatch, e)) toast.error(switchStudioError(e));
     } finally {
       setSwitchingId(null);
     }

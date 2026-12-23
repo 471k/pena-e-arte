@@ -40,6 +40,9 @@ public class RegisterStudioOwnerHandler(
 
         // 1. Checks only, nothing written.
         OAuthUserInfo? oauthUser = await ValidateOAuthAsync(req, ct);
+        if (oauthUser is { EmailVerified: false })
+            throw new BusinessRuleViolationException(
+                $"{ProviderName(req)} hasn't confirmed this email address. Go back and use a password instead.");
         if (oauthUser is not null && !string.Equals(oauthUser.Email, email, StringComparison.OrdinalIgnoreCase))
             throw new UnauthorizedAccessException("You are not authorized to register as the owner of this studio.");
 
@@ -85,6 +88,8 @@ public class RegisterStudioOwnerHandler(
     /// <summary>ASP.NET Identity's own sentence for a taken user name, which /auth/register answers for the same case.</summary>
     private static string EmailTaken(string email) => $"Username '{email}' is already taken.";
 
+    private static string ProviderName(RegisterStudioOwnerRequest req) => req.OAuthProvider == "apple" ? "Apple" : "Google";
+
     private async Task<OAuthUserInfo?> ValidateOAuthAsync(RegisterStudioOwnerRequest req, CancellationToken ct)
     {
         if (req.OAuthProvider is null)
@@ -104,7 +109,7 @@ public class RegisterStudioOwnerHandler(
             // The token is taken on the first step of the form and lasts an hour, so an owner who takes longer over the
             // studio step gets here: say what to do instead of "An unexpected error occurred."
             logger.LogInformation(ex, "Studio sign-up refused: the {@Provider} ID token is not valid", req.OAuthProvider);
-            string provider = req.OAuthProvider == "google" ? "Google" : "Apple";
+            string provider = ProviderName(req);
             throw new BusinessRuleViolationException(
                 $"Your {provider} sign-in has expired or isn't valid. Go back and sign in with {provider} again.");
         }

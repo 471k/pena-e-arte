@@ -49,10 +49,21 @@ public class IdentityService(
         return (true, Guid.Parse(user.Id), []);
     }
 
+    /// <summary>
+    /// The account with this email. The database's comparison also ignores accents, so what it finds can be another
+    /// address (<see cref="EmailAddress.Same"/>). To ask whether an address is free, use FindByEmailAsync itself: one that
+    /// only looks like an account's is not free either.
+    /// </summary>
+    private async Task<IdentityUser?> FindAccountAsync(string email)
+    {
+        IdentityUser? found = await userManager.FindByEmailAsync(email);
+        return EmailAddress.Same(found?.Email, email) ? found : null;
+    }
+
     public async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginAsync(
         string email, string password)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindAccountAsync(email);
         if (user is null) return (false, null, null, "Invalid credentials.");
 
         // A locked-out account (e.g. after account erasure) can never log in. CheckPasswordAsync
@@ -103,7 +114,7 @@ public class IdentityService(
 
     public async Task<(bool Success, string? Token, string? Error)> GeneratePasswordResetTokenAsync(string email)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindAccountAsync(email);
         if (user is null)
             return (true, null, null); // don't reveal user existence
 
@@ -114,11 +125,16 @@ public class IdentityService(
     public async Task<(bool Success, string[] Errors, bool TokenInvalid)> ResetPasswordAsync(
         string email, string token, string newPassword)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindAccountAsync(email);
         if (user is null)
             return (false, ["Invalid reset request."], true);
 
+        // The token came by email, so whoever uses it reads that address. Set before the call, so the new password and the
+        // confirmation are saved by one statement; put back when the call refuses, which saves nothing.
+        bool wasConfirmed = user.EmailConfirmed;
+        user.EmailConfirmed = true;
         IdentityResult result = await userManager.ResetPasswordAsync(user, token, newPassword);
+        if (!result.Succeeded) user.EmailConfirmed = wasConfirmed;
         if (result.Succeeded)
         {
             // PB3: a reset password means "someone else may have had my account": every device signs in again.
@@ -428,6 +444,7 @@ public class IdentityService(
     {
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return (false, ["Invalid confirmation request."]);
+        if (user.EmailConfirmed) return (true, []);
 
         IdentityResult result = await userManager.ConfirmEmailAsync(user, token);
         return result.Succeeded
@@ -449,7 +466,7 @@ public class IdentityService(
 
     public async Task<Guid?> GetUserIdByEmailAsync(string email, CancellationToken ct)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindAccountAsync(email);
         if (user is null) return null;
         return Guid.TryParse(user.Id, out Guid id) ? id : null;
     }
@@ -466,7 +483,7 @@ public class IdentityService(
 
     public async Task<string?> GetUserDisplayNameAsync(string email, CancellationToken ct)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindAccountAsync(email);
         if (user is null) return null;
 
         IList<Claim> claims = await userManager.GetClaimsAsync(user);
@@ -504,20 +521,55 @@ public class IdentityService(
             await userManager.ReplaceClaimAsync(user, existing, updated);
     }
 
-    public async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginWithVerifiedEmailAsync(
-        string email)
+    public async Task<VerifiedEmailSignIn> LoginWithVerifiedEmailAsync(string email)
     {
-        IdentityUser? user = await userManager.FindByEmailAsync(email);
+        IdentityUser? user = await FindAccountAsync(email);
 
         if (user is null)
-            return (false, null, null, "No account found with this email. Please register first.");
+            return VerifiedEmailSignIn.Refused("No account found with this email. Please register first.");
 
         // A locked-out account (e.g. after erasure) can't log in via OAuth either.
         if (await userManager.IsLockedOutAsync(user))
-            return (false, null, null, "No account found with this email. Please register first.");
+            return VerifiedEmailSignIn.Refused("No account found with this email. Please register first.");
+
+        bool confirmedNow = !user.EmailConfirmed;
+        bool passwordRemoved = confirmedNow && await ConfirmByProviderAsync(user);
 
         (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true);
-        return (true, accessToken, refreshToken, null);
+        return new VerifiedEmailSignIn(
+            true, accessToken, refreshToken, null, Guid.Parse(user.Id), confirmedNow, passwordRemoved);
+    }
+
+    /// <summary>
+    /// The first proof that this address belongs to the person signing in: what was set up before it goes. Removing the
+    /// password renews the security stamp, as the explicit renewal does for an account without one, and with that older
+    /// reset, confirmation and change-email links stop working. The email is confirmed last, so a sign-in that fails
+    /// halfway is done again in full by the next one. Returns whether there was a password.
+    /// </summary>
+    private async Task<bool> ConfirmByProviderAsync(IdentityUser user)
+    {
+        bool hadPassword = await userManager.HasPasswordAsync(user);
+        EnsureSaved(
+            hadPassword ? await userManager.RemovePasswordAsync(user) : await userManager.UpdateSecurityStampAsync(user), user);
+        int ended = await RevokeSessionsAsync(Guid.Parse(user.Id), exceptSessionId: null);
+        await RemoveLegacyRefreshTokenAsync(user);
+
+        user.EmailConfirmed = true;
+        EnsureSaved(await userManager.UpdateAsync(user), user);
+        logger.LogInformation(
+            "User {UserId} confirmed the email by a provider's sign-in (password removed: {PasswordRemoved}, sessions ended: {SessionCount})",
+            user.Id, hadPassword, ended);
+        return hadPassword;
+    }
+
+    /// <summary>Stops when Identity didn't save the account, for steps nothing may follow. The usual reason is another
+    /// request that changed the same account at that moment, so trying again helps. Error codes only in the log.</summary>
+    private void EnsureSaved(IdentityResult result, IdentityUser user)
+    {
+        if (result.Succeeded) return;
+        logger.LogWarning("Account {UserId} could not be saved ({ErrorCodes})",
+            user.Id, string.Join(", ", result.Errors.Select(e => e.Code)));
+        throw new ConflictException("Your account was changed at the same moment. Try again.");
     }
 
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateOAuthUserAsync(

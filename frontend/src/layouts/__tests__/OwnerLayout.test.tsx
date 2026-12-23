@@ -138,6 +138,7 @@ type StoreOverrides = {
   planLimitError?: string | null;
   impersonationScopeError?:     string | null;
   impersonationSessionExpired?: boolean;
+  emailVerified?: boolean;
 };
 
 function makeStore(overrides: StoreOverrides = {}) {
@@ -163,7 +164,7 @@ function makeStore(overrides: StoreOverrides = {}) {
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u3", email: "owner@ink.test" }, token: "fake", tenantId: "t1", role: "owner", pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: { id: "u3", email: "owner@ink.test", emailVerified: overrides.emailVerified }, token: "fake", tenantId: "t1", role: "owner", pendingReferralCode: null, impersonation: null } as any,
       ui:   { readOnlyError: overrides.readOnlyError ?? null, sessionExpired: false, studioSuspended: false, planLimitError: overrides.planLimitError ?? null, impersonationScopeError: overrides.impersonationScopeError ?? null, impersonationSessionExpired: overrides.impersonationSessionExpired ?? false },
     },
   });
@@ -202,6 +203,25 @@ async function expandGroup(user: ReturnType<typeof userEvent.setup>, name: RegEx
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("OwnerLayout", () => {
+  describe("an owner whose email isn't confirmed", () => {
+    const notice = () => screen.queryByText(/requests to join a studio appear here once it's confirmed/i);
+    const studioIs = (isSolo: boolean) =>
+      server.use(http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json({ ...ACTIVE_STUDIO, isSolo })));
+
+    it("sees the notice in a solo studio, whose owner can be asked to join another", async () => {
+      studioIs(true);
+      renderLayout({ emailVerified: false });
+      await waitFor(() => expect(notice()).toBeInTheDocument());
+    });
+
+    it.each([["in a studio with a team", false, false], ["once it is confirmed", true, true]])("sees none %s", async (_case, isSolo, emailVerified) => {
+      studioIs(isSolo);
+      const store = renderLayout({ emailVerified });
+      await waitFor(() => expect(studiosApi.endpoints.getMyStudio.select()(store.getState()).data?.isSolo).toBe(isSolo));
+      expect(notice()).not.toBeInTheDocument();
+    });
+  });
+
   it("the first Tab stop is Skip to content, and Enter moves focus to the page (WCAG 2.4.1)", async () => {
     const user = userEvent.setup();
     renderLayout();

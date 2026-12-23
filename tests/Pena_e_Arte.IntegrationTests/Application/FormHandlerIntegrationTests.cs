@@ -365,5 +365,6 @@ public class FormHandlerIntegrationTests(DatabaseFixture fixture)
     {
         public bool IsAuthenticated => true;
         public bool IsImpersonating => false;
+        public bool EmailConfirmed => true;
     }
 }

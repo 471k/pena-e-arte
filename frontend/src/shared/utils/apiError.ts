@@ -53,6 +53,14 @@ export function isNoAccount(e: unknown): boolean {
   return apiErrorBody(e)?.code === OAUTH_NO_ACCOUNT;
 }
 
+/** The API's code for "this needs the account's email to be confirmed first". */
+const EMAIL_NOT_CONFIRMED = "EMAIL_NOT_CONFIRMED";
+
+/** The server refused because the signed-in person hasn't confirmed their email yet. */
+export function isEmailNotConfirmed(e: unknown): boolean {
+  return apiErrorBody(e)?.code === EMAIL_NOT_CONFIRMED;
+}
+
 /** Sign-up refused because the email has an account. Identity's own words name its "username"; there is no code for it. */
 export function isEmailTaken(e: unknown): boolean {
   return /is already taken/i.test(apiErrorBody(e)?.message ?? "");

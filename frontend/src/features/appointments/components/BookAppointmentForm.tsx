@@ -58,6 +58,8 @@ import { useGetDepositRulesQuery }                from "@/features/deposit-rules
 import { useGetServicesQuery }                    from "@/features/services/servicesApi";
 import { useGetPublicStudioQuery }                from "@/features/public/publicApi";
 import { useEnsureActiveStudio }                  from "@/features/auth/useEnsureActiveStudio";
+import { ConfirmEmailFirst }                      from "@/features/auth/components/ConfirmEmailFirst";
+import { isEmailNotConfirmed }                    from "@/shared/utils/apiError";
 import { PaymentMethodSelector }                  from "@/features/payments/components/PaymentMethodSelector";
 import { NotifyMeDialog }                         from "@/features/waitlist/components/NotifyMeDialog";
 import { WaitlistClaimNotice }                    from "@/features/waitlist/components/WaitlistClaimNotice";
@@ -260,6 +262,8 @@ export function BookAppointmentForm() {
   const { isSwitching, error: switchError, ensure } = useEnsureActiveStudio();
   const [switchAttempted, setSwitchAttempted] = useState(false);
   const [switchFailed,    setSwitchFailed]    = useState(false);
+  // A studio that already has this email on file lets the client in once it's confirmed, so that is worth another try.
+  const emailConfirmed = user?.emailVerified !== false;
 
   useEffect(() => {
     if (!studioSlug || !targetStudio) return;
@@ -270,7 +274,7 @@ export function BookAppointmentForm() {
       setSwitchAttempted(true);
     });
     return () => { cancelled = true; };
-  }, [studioSlug, targetStudio, ensure]);
+  }, [studioSlug, targetStudio, ensure, emailConfirmed]);
 
   // Blocks all tenant-scoped queries below until we're certain the session is
   // scoped to the right studio (or there was never a studio to switch to).
@@ -288,8 +292,8 @@ export function BookAppointmentForm() {
   const { data: myPackagePurchases } = useGetMyPackagePurchasesQuery(undefined, { skip: !isClientRole || !studioReady });
   const usablePackages = (myPackagePurchases ?? []).filter((p) => p.sessionsRemaining > 0);
 
-  const [createAppointment, { isLoading: isCreating }] = useCreateAppointmentMutation();
-  const [requestCatalogDesign, { isLoading: isRequestingCatalog }] = useRequestCatalogDesignMutation();
+  const [createAppointment, { isLoading: isCreating, error: createError }] = useCreateAppointmentMutation();
+  const [requestCatalogDesign, { isLoading: isRequestingCatalog, error: requestCatalogError }] = useRequestCatalogDesignMutation();
   const isLoading = isCreating || isRequestingCatalog;
 
   const [booked,      setBooked]      = useState<AppointmentResponse | null>(null);
@@ -751,7 +755,7 @@ export function BookAppointmentForm() {
       // The 50-day card-deposit rule, decided by the server: say where the limit is, on the time field.
       const limit = cardDepositDateLimit(result.error)!;
       setError("scheduledAt", { message: slotLimitNote(limit.latestStart, "booking", zone) });
-    } else {
+    } else if (!isEmailNotConfirmed(result.error)) { // that one stands above the button (ConfirmEmailFirst)
       const errMsg =
         (result.error as { data?: { message?: string } } | undefined)?.data?.message
         ?? "Failed to book appointment.";
@@ -1339,6 +1343,7 @@ export function BookAppointmentForm() {
           ? "This is a request, not a confirmed appointment. The studio picks an artist and replies by email."
           : "This is a request, not a confirmed appointment. The studio replies by email."}
       >
+      <ConfirmEmailFirst error={createError ?? requestCatalogError} />
       <Button
         type="submit"
         className="w-full font-medium"

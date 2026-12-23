@@ -229,7 +229,7 @@ afterAll(() => server.close());
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function makeStore(role: Role = Role.Client) {
+function makeStore(role: Role = Role.Client, emailVerified?: boolean) {
   return configureStore({
     reducer: {
       auth:                              authReducer,
@@ -271,7 +271,7 @@ function makeStore(role: Role = Role.Client) {
         .concat(savedPaymentMethodsApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u-001", email: "test@test.com" }, token: "fake-token", tenantId: "s-001", role, pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: { id: "u-001", email: "test@test.com", emailVerified }, token: "fake-token", tenantId: "s-001", role, pendingReferralCode: null, impersonation: null } as any,
       ui:   { readOnlyError: null, sessionExpired: false, studioSuspended: false, planLimitError: null, impersonationScopeError: null, impersonationSessionExpired: false },
     },
   });
@@ -283,9 +283,9 @@ function tokenFor(studioId: string): string {
   return ["{}", JSON.stringify(claims), "x"].map((part) => btoa(part).replace(/=+$/, "")).join(".");
 }
 
-function renderBookPage(role: Role = Role.Client) {
+function renderBookPage(role: Role = Role.Client, emailVerified?: boolean) {
   render(
-    <Provider store={makeStore(role)}>
+    <Provider store={makeStore(role, emailVerified)}>
       <MemoryRouter>
         <BookPage />
       </MemoryRouter>
@@ -372,6 +372,43 @@ function renderMyBookings(role: Role = Role.Client) {
 // ── BookPage layout ────────────────────────────────────────────────────────────
 
 describe("BookPage", () => {
+  describe("a client whose email isn't confirmed", () => {
+    const NOT_CONFIRMED = { status: 422, code: "EMAIL_NOT_CONFIRMED", message: "Confirm your email first. We sent a link to it." };
+
+    it("sees the notice above the card, in its column", () => {
+      renderBookPage(Role.Client, false);
+      expect(screen.getByText(/we sent a link to test@test\.com/i)).toBeInTheDocument();
+      cleanup();
+      renderBookPage(Role.Client, true);
+      expect(screen.queryByText(/we sent a link to/i)).not.toBeInTheDocument();
+    });
+
+    it("keeps everything typed when the server asks for it first, and can send the link from there", async () => {
+      let resent = 0;
+      server.use(
+        http.post("http://localhost/api/v1/appointments", () => HttpResponse.json(NOT_CONFIRMED, { status: 422 })),
+        http.post("http://localhost/api/v1/auth/resend-verification", () => { resent += 1; return new HttpResponse(null, { status: 204 }); }),
+      );
+      const user = userEvent.setup();
+      renderBookPage(Role.Client, false);
+      await screen.findByText("Luna Artista");
+      await user.click(screen.getByLabelText("Select artist"));
+      await user.click(await screen.findByRole("option", { name: "Luna Artista" }));
+      const when = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16);
+      await user.type(screen.getByLabelText(/date.*time/i), when);
+      await fillTattooDescription(user);
+      await user.click(screen.getByRole("button", { name: /send request/i }));
+
+      const refusal = (await screen.findByText(NOT_CONFIRMED.message)).closest<HTMLElement>("[role=alert]")!;
+      expect(screen.getByLabelText("Select artist")).toHaveTextContent("Luna Artista");
+      expect(screen.getByLabelText(/date.*time/i)).toHaveValue(when);
+      expect(screen.getByRole("button", { name: /send request/i })).toBeEnabled();
+      await user.click(within(refusal).getByRole("button", { name: "Send the link again" }));
+      expect(await within(refusal).findByText("Sent. Check your inbox and spam.")).toBeInTheDocument();
+      expect(resent).toBe(1);
+    });
+  });
+
   it("renders the 'Book an appointment' page heading", () => {
     renderBookPage();
     expect(screen.getByRole("heading", { name: /book an appointment/i })).toBeInTheDocument();

@@ -2,8 +2,10 @@ using FluentAssertions;
 using NSubstitute;
 using Pena_e_Arte.Application.Auth.Commands;
 using Pena_e_Arte.Contracts.Requests;
+using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Auth;
 
@@ -11,7 +13,27 @@ public class ResetPasswordHandlerTests
 {
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
 
-    private ResetPasswordHandler CreateSut() => new(_identity);
+    private readonly FakeDbContext _db = FakeDbContext.Create();
+
+    private ResetPasswordHandler CreateSut() => new(_identity, ConfirmedAccounts.Linker(_db, _identity));
+
+    // The reset link came by email, so using it confirmed the address (IdentityService does that part).
+    [Fact]
+    public async Task Handle_ValidReset_LinksTheStudiosRecord()
+    {
+        Guid userId = Guid.NewGuid();
+        Client record = new() { StudioId = Guid.NewGuid(), FirstName = "Ana", LastName = "Hoxha", Email = "ana@test.com" };
+        _db.Clients.Add(record);
+        await _db.SaveChangesAsync();
+        _identity.HasClientAccount(userId, "ana@test.com", confirmed: true, record.StudioId);
+        _identity.ResetPasswordAsync("ana@test.com", "tok", "NewPass1!")
+                 .Returns((true, Array.Empty<string>(), false));
+
+        await CreateSut().Handle(
+            new ResetPasswordCommand(new ResetPasswordRequest("ana@test.com", "tok", "NewPass1!")), default);
+
+        record.UserId.Should().Be(userId);
+    }
 
     [Fact]
     public async Task Handle_ValidReset_DoesNotThrow()

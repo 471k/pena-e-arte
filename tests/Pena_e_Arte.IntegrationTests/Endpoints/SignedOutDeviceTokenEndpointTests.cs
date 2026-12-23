@@ -392,6 +392,9 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
         IIdentityService identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
         (bool created, Guid userId, string[] errors) = await identity.CreateUserAsync(email, Password, "owner", solo.Id);
         created.Should().BeTrue(string.Join("; ", errors));
+        // An invitation is accepted by its own address, so by an account that confirmed it.
+        string token = await identity.GenerateEmailConfirmationTokenAsync(userId);
+        (await identity.ConfirmEmailAsync(userId, token, CancellationToken.None)).Success.Should().BeTrue();
 
         return new SoloOwnerFixture(email, userId, solo.Id, invite.Id);
     }
@@ -490,6 +493,7 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
                     // The app's own JWT bearer setup, so the claims (and their names) are the ones production sees.
                     services.AddApiAuthentication(context.Configuration);
                     services.AddApiAuthorization();
+                    services.AddScoped<Pena_e_Arte.Application.Common.ClientRecordLinker>();
                     configure?.Invoke(services);
                 });
                 webBuilder.Configure(app =>

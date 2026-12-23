@@ -277,6 +277,7 @@ public class OAuthClientSignUpEndpointTests(DatabaseFixture fixture)
                     // The app's own JWT bearer setup: a client without a studio has no tenant claim, and must still get in.
                     services.AddApiAuthentication(context.Configuration);
                     services.AddApiAuthorization();
+                    services.AddStandInsForTheRest();
                 });
                 webBuilder.Configure(app =>
                 {

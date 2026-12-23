@@ -1,6 +1,6 @@
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Entities;
@@ -30,12 +30,10 @@ public class RegisterUserHandler(
         if (!success)
             throw new BusinessRuleViolationException(string.Join("; ", errors));
 
-        // Client accounts must map to a tenant Client record, or they cannot book,
-        // pay deposits, or see their bookings. Link a studio-created record by email,
-        // or create a fresh one.
-        // IgnoreQueryFilters is required here: registration is anonymous, so there is
-        // no tenant JWT — the studio scope comes from the request and is applied
-        // explicitly in the predicate below.
+        // A client account needs a Client record at its studio to book, pay deposits or see
+        // its bookings. When the studio has none under this email, the client's own is
+        // created here. When it has one, nothing is linked and no second one is made:
+        // ClientRecordLinker links it once the email below is confirmed.
         // A client registering with no StudioId (studio-less signup) gets no Client
         // row here at all — their first one is created on demand by SwitchStudioHandler
         // the first time they book at a studio.
@@ -43,17 +41,7 @@ public class RegisterUserHandler(
         {
             Guid studioId = req.StudioId.Value;
 
-            Client? existing = await db.Clients
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(
-                    c => c.StudioId == studioId && c.Email == req.Email && c.UserId == null, ct);
-
-            if (existing is not null)
-            {
-                existing.UserId = userId;
-                existing.UpdatedAt = DateTime.UtcNow;
-            }
-            else
+            if (await db.FindClientByEmailAtStudioAsync(studioId, req.Email, ct) is null)
             {
                 db.Clients.Add(new Client
                 {
@@ -63,9 +51,8 @@ public class RegisterUserHandler(
                     LastName = string.Empty,
                     Email = req.Email,
                 });
+                await db.SaveChangesAsync(ct);
             }
-
-            await db.SaveChangesAsync(ct);
         }
 
         // Send email verification (non-blocking; failure must not abort registration)

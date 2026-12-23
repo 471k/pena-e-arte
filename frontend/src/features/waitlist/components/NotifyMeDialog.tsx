@@ -7,6 +7,8 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import { Textarea } from "@/shared/components/ui/textarea";
+import { ConfirmEmailFirst } from "@/features/auth/components/ConfirmEmailFirst";
+import { isEmailNotConfirmed } from "@/shared/utils/apiError";
 import { useJoinWaitlistMutation } from "../waitlistApi";
 
 interface NotifyMeDialogProps {
@@ -90,7 +92,8 @@ export function NotifyMeDialog({ studioSlug, artistId, preferredDate, isAuthenti
                 <Label htmlFor="waitlist-notes">Notes (optional)</Label>
                 <Textarea id="waitlist-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
               </div>
-              {error && (
+              <ConfirmEmailFirst error={error} />
+              {error && !isEmailNotConfirmed(error) && (
                 <p className="text-xs text-destructive-text" role="alert">
                   Something went wrong — please try again.
                 </p>

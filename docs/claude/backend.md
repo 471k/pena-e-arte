@@ -195,6 +195,25 @@ public class TenantMiddleware
 
 ---
 
+## Accounts And A Studio's Client Records
+
+`Client.UserId` says whose account a studio's record belongs to. Two rules (2026-12-23):
+
+- **Only `ClientRecordLinker` puts an account on a record that exists.** Call `LinkAsync` where an account's email becomes
+  confirmed or a studio is added to it; `TryLinkAsync` where a failure must not undo what the request already did. The one
+  exception is a record made together with its account (guest booking, sign-up at a studio that has none).
+- **A handler never looks a client up by `currentUser.Email` itself.** `db.FindClientForUserAsync(currentUser, ct)` for a
+  read (null: show nothing); `db.RequireClientForUserAsync(currentUser, ct)` for a write, which throws
+  `EmailNotConfirmedException` (422, `EMAIL_NOT_CONFIRMED`) or `NotFoundException`. The app shows the first with
+  "Send the link again" (`ConfirmEmailFirst`, or `toastIfEmailNotConfirmed` on pages that answer in toasts).
+
+- **An email column finds a row; `EmailAddress.Same` says whether it is that person's.** The collation ignores case and
+  accents, and accents make another address. `IdentityService.FindAccountAsync` does both for accounts.
+
+A `GET` a client may read must be in one of the two lists in `StudioRecordAfterConfirmationEndpointTests`.
+
+---
+
 ## SignalR Hubs
 
 One hub per domain. Connections join a studio's group through the one shared `JoinStudio`, which decides the

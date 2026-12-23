@@ -44,6 +44,7 @@ import { campaignsApi } from "@/features/campaigns/campaignsApi";
 import { marketingApi } from "@/features/public/marketingApi";
 import { appVersionApi } from "@/features/app-version/appVersionApi";
 import appVersionReducer from "@/features/app-version/appVersionSlice";
+import { refetchOnConfirmedEmail } from "./refetchOnConfirmedEmail";
 
 const appReducer = combineReducers({
   auth:          authReducer,
@@ -187,6 +188,7 @@ export const store = configureStore({
       campaignsApi.middleware,
       marketingApi.middleware,
       appVersionApi.middleware,
+      refetchOnConfirmedEmail,
     ),
 });
 

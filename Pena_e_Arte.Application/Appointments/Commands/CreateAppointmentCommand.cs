@@ -43,8 +43,7 @@ public class CreateAppointmentHandler(
         Guid clientId;
         if (currentUser.Role == "client")
         {
-            Client client = await db.FindClientForUserAsync(currentUser, ct)
-                ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
+            Client client = await db.RequireClientForUserAsync(currentUser, ct);
             clientId = client.Id;
         }
         else

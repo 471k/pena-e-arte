@@ -31,8 +31,7 @@ public class JoinWaitlistHandler(IAppDbContext db, ICurrentTenant tenant, ICurre
         // studio explicitly via StudioSlug — same resolution CreateGuestAppointmentCommand uses.
         if (currentUser.IsAuthenticated && currentUser.Role == "client")
         {
-            client = await db.FindClientForUserAsync(currentUser, ct)
-                ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
+            client = await db.RequireClientForUserAsync(currentUser, ct);
             studioId = tenant.StudioId;
         }
         else

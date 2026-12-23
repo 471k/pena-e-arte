@@ -3,10 +3,11 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { AccountPageLayout } from "./account/AccountPageLayout";
+import { useStore } from "react-redux";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { decodeToken } from "@/shared/utils/jwt";
-import { useRefreshTokenMutation } from "../authApi";
-import { setCredentials } from "../authSlice";
+import { getRoleRedirectPath } from "@/app/router";
+import type { RootState } from "@/app/store";
+import { renewSessionNow } from "@/shared/api/baseQuery";
 
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
@@ -24,13 +25,8 @@ export function VerifyEmailPage() {
   );
 
   const dispatch = useAppDispatch();
-  // If this browser tab already holds a session (e.g. the user was auto-signed-in
-  // right after registering, before verifying), that session's JWT still carries
-  // email_verified=false. Clicking "Sign in" below won't fix it — the user is
-  // already authenticated, so LoginPage just redirects them without requesting a
-  // fresh token. Refresh it here instead, the moment confirmation succeeds.
-  const existingRefreshToken = useAppSelector((s) => s.auth.refreshToken);
-  const [refreshToken] = useRefreshTokenMutation();
+  const store = useStore<RootState>();
+  const role = useAppSelector((s) => s.auth.role);
 
   useEffect(() => {
     if (!userId || !token) return;
@@ -41,27 +37,16 @@ export function VerifyEmailPage() {
       .then((res) => {
         if (res.ok || res.redirected) {
           setStatus("success");
-          if (existingRefreshToken) {
-            refreshToken({ refreshToken: existingRefreshToken })
-              .unwrap()
-              .then(({ accessToken, refreshToken: newRefreshToken }) => {
-                const payload = decodeToken(accessToken);
-                dispatch(setCredentials({ ...payload, refreshToken: newRefreshToken }));
-              })
-              .catch(() => {
-                // Best-effort — if this fails the user still gets a correct token
-                // the next time they actually sign in with credentials.
-              });
-          }
+          // A session in this browser still says "not confirmed" (someone signs up, is signed in, then opens the
+          // email). Renewed here, by the one renewal every tab shares; without a session this does nothing, and if it
+          // fails the next renewal brings the news.
+          void renewSessionNow(dispatch, store.getState);
         } else {
           setStatus("error");
         }
       })
       .catch(() => setStatus("error"));
-    // Deliberately excludes existingRefreshToken/refreshToken/dispatch — this must
-    // only run once per confirmation link, not re-fire as the token itself updates.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, token]);
+  }, [userId, token, dispatch, store]);
 
   if (status === "loading") {
     return (
@@ -75,10 +60,14 @@ export function VerifyEmailPage() {
   return (
     <AccountPageLayout
       title={confirmed ? "Email confirmed" : "We couldn't confirm your email"}
-      intro={confirmed ? "You can sign in now." : "The link may be too old, or already used. Sign in: if your email still needs confirming, the booking page offers a new link."}
+      intro={confirmed
+        ? role ? "Everything studios keep for you under this address is in your account now." : "You can sign in now."
+        : "The link may be too old, or already used. Sign in: if your email still needs confirming, a notice there offers a new link."}
       art={confirmed ? "shade" : "line"}
     >
-      <Button asChild className="min-h-12 w-full text-base font-semibold"><Link to="/login">Sign in</Link></Button>
+      <Button asChild className="min-h-12 w-full text-base font-semibold">
+        {confirmed && role ? <Link to={getRoleRedirectPath(role)}>Go on</Link> : <Link to="/login">Sign in</Link>}
+      </Button>
     </AccountPageLayout>
   );
 }

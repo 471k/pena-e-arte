@@ -1,8 +1,10 @@
 using FluentAssertions;
 using NSubstitute;
 using Pena_e_Arte.Application.Auth.Commands;
+using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Auth;
 
@@ -10,7 +12,48 @@ public class ConfirmEmailHandlerTests
 {
     private readonly IIdentityService _identity = Substitute.For<IIdentityService>();
 
-    private ConfirmEmailHandler CreateSut() => new(_identity);
+    private readonly FakeDbContext _db = FakeDbContext.Create();
+
+    private ConfirmEmailHandler CreateSut() => new(_identity, ConfirmedAccounts.Linker(_db, _identity));
+
+    private async Task<Client> StudiosRecordAsync(Guid userId, bool confirmed)
+    {
+        Client record = new() { StudioId = Guid.NewGuid(), FirstName = "Ana", LastName = "Hoxha", Email = "ana@example.com" };
+        _db.Clients.Add(record);
+        await _db.SaveChangesAsync();
+        _identity.HasClientAccount(userId, "ana@example.com", confirmed, record.StudioId);
+        return record;
+    }
+
+    [Fact]
+    public async Task Handle_Confirmed_LinksTheStudiosRecord_AndASecondPressChangesNothing()
+    {
+        Guid userId = Guid.NewGuid();
+        Client record = await StudiosRecordAsync(userId, confirmed: true);
+        _identity.ConfirmEmailAsync(userId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+                 .Returns((true, Array.Empty<string>()));
+
+        await CreateSut().Handle(new ConfirmEmailCommand(userId, "token"), default);
+        DateTime linkedAt = record.UpdatedAt;
+        await CreateSut().Handle(new ConfirmEmailCommand(userId, "token"), default);
+
+        record.UserId.Should().Be(userId);
+        record.UpdatedAt.Should().Be(linkedAt);
+    }
+
+    [Fact]
+    public async Task Handle_InvalidToken_LinksNothing()
+    {
+        Guid userId = Guid.NewGuid();
+        Client record = await StudiosRecordAsync(userId, confirmed: false);
+        _identity.ConfirmEmailAsync(userId, Arg.Any<string>(), Arg.Any<CancellationToken>())
+                 .Returns((false, new[] { "Invalid token." }));
+
+        Func<Task> act = () => CreateSut().Handle(new ConfirmEmailCommand(userId, "bad"), default);
+
+        await act.Should().ThrowAsync<BusinessRuleViolationException>();
+        record.UserId.Should().BeNull();
+    }
 
     [Fact]
     public async Task Handle_ValidToken_DoesNotThrow()

@@ -286,4 +286,19 @@ public class AcceptStudioJoinInviteHandlerTests
         await act.Should().ThrowAsync<DomainException>();
         _db.Artists.Should().HaveCount(1);
     }
+
+    [Fact]
+    public async Task Handle_CallersEmailIsNotConfirmed_AsksToConfirm_AndChangesNothing()
+    {
+        Guid inviteId = await SeedPendingInviteAndSoloStudio();
+        AcceptStudioJoinInviteHandler sut = new(
+            _db, _currentUser with { EmailConfirmed = false }, _identity, _planLimits,
+            NullLogger<AcceptStudioJoinInviteHandler>.Instance);
+
+        Func<Task> act = () => sut.Handle(new AcceptStudioJoinInviteCommand(inviteId), default);
+
+        await act.Should().ThrowAsync<EmailNotConfirmedException>();
+        _db.StudioJoinInvites.Single(i => i.Id == inviteId).Status.Should().Be(StudioJoinInviteStatus.Pending);
+        await _identity.DidNotReceiveWithAnyArgs().SwapRoleAsync(default, default!, default!, default);
+    }
 }

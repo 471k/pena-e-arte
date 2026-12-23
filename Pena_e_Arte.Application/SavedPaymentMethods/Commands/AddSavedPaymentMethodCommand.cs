@@ -28,8 +28,7 @@ public class AddSavedPaymentMethodHandler(
 
         AddSavedPaymentMethodRequest req = command.Request;
 
-        Client client = await db.FindClientForUserAsync(currentUser, ct)
-            ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
+        Client client = await db.RequireClientForUserAsync(currentUser, ct);
 
         PokTokenizedCard tokenized = await cardTokens.TokenizeCardAsync(
             tenant.StudioId, req.Jwe, req.SecurityCode,

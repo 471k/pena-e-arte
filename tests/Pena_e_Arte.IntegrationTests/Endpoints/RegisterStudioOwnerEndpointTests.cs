@@ -251,6 +251,7 @@ public class RegisterStudioOwnerEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(Substitute.For<INotificationService>());
                     services.AddSingleton(Substitute.For<IRealtimeNotifier>());
                     services.AddSingleton(Substitute.For<IAppSettings>());
+                    services.AddScoped<Pena_e_Arte.Application.Common.ClientRecordLinker>();
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseTestMySql(fixture.ConnectionString).AddInterceptors(interceptors));

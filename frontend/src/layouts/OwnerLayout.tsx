@@ -28,6 +28,7 @@ import { quickSearchShortcut } from "@/features/search/quickSearchItems";
 import type { NavEntry, NavItem, NavSection } from "@/shared/types/navItem";
 import { buildArtistSections } from "@/layouts/artistNavSections";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { ConfirmEmailNotice } from "@/features/auth/components/ConfirmEmailNotice";
 import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
@@ -276,6 +277,8 @@ export function OwnerLayout() {
       <ReadOnlyBanner />
       <PlanLimitBanner storageOverCap={planUsage?.storageOverCap === true} />
       <SoloStudioPublishBanner studio={studio} />
+      {/* A solo studio's owner can be asked to join another studio, by a request sent to their address. */}
+      {studio?.isSolo && <ConfirmEmailNotice about="joinRequests" layout="strip" />}
       {/* The header's padding and gaps are px, not rem: at 200% text on a 320px phone the rem spacing doubled and
           pushed the account menu 68px off-screen (28px at 360px). Text and controls still scale; WCAG 1.4.4
           asks for text to resize, not the space between controls. At 100% text 16px = 1rem, so nothing moves. */}

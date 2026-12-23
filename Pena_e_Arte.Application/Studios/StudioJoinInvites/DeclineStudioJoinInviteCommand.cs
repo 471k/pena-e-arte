@@ -4,6 +4,7 @@ using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Services;
 
 namespace Pena_e_Arte.Application.Studios.StudioJoinInvites;
 
@@ -14,6 +15,10 @@ public class DeclineStudioJoinInviteHandler(IAppDbContext db, ICurrentUser curre
 {
     public async Task Handle(DeclineStudioJoinInviteCommand command, CancellationToken ct)
     {
+        // An invite is addressed to an email: only someone who confirmed that email can answer it.
+        if (!currentUser.EmailConfirmed)
+            throw new EmailNotConfirmedException();
+
         if (currentUser.Email is null)
             throw new NotFoundException(nameof(StudioJoinInvite), command.InviteId);
 
@@ -26,7 +31,9 @@ public class DeclineStudioJoinInviteHandler(IAppDbContext db, ICurrentUser curre
                 i.Id == command.InviteId
                 && i.InvitedEmail == currentUser.Email, ct);
 
-        if (invite is null || invite.Status != StudioJoinInviteStatus.Pending)
+        // The collation ignores accents too, and those make a different address.
+        if (invite is null || !EmailAddress.Same(invite.InvitedEmail, currentUser.Email)
+            || invite.Status != StudioJoinInviteStatus.Pending)
             throw new NotFoundException(nameof(StudioJoinInvite), command.InviteId);
 
         invite.Status = StudioJoinInviteStatus.Declined;

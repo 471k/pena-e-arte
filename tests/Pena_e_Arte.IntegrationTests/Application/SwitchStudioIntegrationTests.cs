@@ -6,9 +6,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Pena_e_Arte.Application.Auth.Commands;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
@@ -85,7 +87,7 @@ public class SwitchStudioIntegrationTests(DatabaseFixture fixture)
 
         StubCurrentUser currentUser = new(userId, "client", email);
         SwitchStudioHandler handler = new(
-            handlerDb, identity, currentUser, NullLogger<SwitchStudioHandler>.Instance);
+            handlerDb, identity, currentUser, Linker(handlerDb, identity), NullLogger<SwitchStudioHandler>.Instance);
 
         SwitchStudioResponse response = await handler.Handle(
             new SwitchStudioCommand(new SwitchStudioRequest(targetStudioId)), default);
@@ -130,7 +132,7 @@ public class SwitchStudioIntegrationTests(DatabaseFixture fixture)
 
         StubCurrentUser currentUser = new(userId, "client", email);
         SwitchStudioHandler handler = new(
-            handlerDb, identity, currentUser, NullLogger<SwitchStudioHandler>.Instance);
+            handlerDb, identity, currentUser, Linker(handlerDb, identity), NullLogger<SwitchStudioHandler>.Instance);
 
         // Switch to B (new membership), then back to A (already a member — no duplicate row).
         await handler.Handle(new SwitchStudioCommand(new SwitchStudioRequest(studioB)), default);
@@ -171,7 +173,7 @@ public class SwitchStudioIntegrationTests(DatabaseFixture fixture)
         await using AppDbContext handlerDb = fixture.CreateDbContext(Guid.Empty);
         StubCurrentUser currentUser = new(userId, "client", email);
         SwitchStudioHandler handler = new(
-            handlerDb, identity, currentUser, NullLogger<SwitchStudioHandler>.Instance);
+            handlerDb, identity, currentUser, Linker(handlerDb, identity), NullLogger<SwitchStudioHandler>.Instance);
 
         SwitchStudioResponse response = await handler.Handle(
             new SwitchStudioCommand(new SwitchStudioRequest(targetStudioId)), default);
@@ -187,11 +189,55 @@ public class SwitchStudioIntegrationTests(DatabaseFixture fixture)
         createdClient.Email.Should().Be(email);
     }
 
+    [Fact]
+    public async Task ARecordUnderAnAddressThatOnlyLooksTheSame_StaysTheStudios()
+    {
+        Guid homeStudioId = Guid.NewGuid();
+        Guid targetStudioId = Guid.NewGuid();
+        string email = UniqueEmail();
+        string lookalike = email.Replace("@test.com", "@tèst.com", StringComparison.Ordinal);
+
+        (UserManager<IdentityUser> um, IdentityService identity) = await BuildIdentityAsync();
+        await using (AppDbContext seedDb = fixture.CreateDbContext(Guid.Empty))
+        {
+            seedDb.Studios.Add(new Studio { Id = homeStudioId, Name = "Home", Slug = $"home-{Guid.NewGuid():N}" });
+            seedDb.Studios.Add(new Studio { Id = targetStudioId, Name = "Target", Slug = $"target-{Guid.NewGuid():N}" });
+            foreach (Guid studioId in new[] { homeStudioId, targetStudioId })
+                seedDb.Clients.Add(new Client { StudioId = studioId, FirstName = "Ana", LastName = "Rossi", Email = lookalike });
+            await seedDb.SaveChangesAsync();
+        }
+
+        (_, Guid userId, _) = await identity.CreateUserAsync(email, "Password1!", "client", homeStudioId, "Ana");
+        IdentityUser account = (await um.FindByIdAsync(userId.ToString()))!;
+        account.EmailConfirmed = true;
+        await um.UpdateAsync(account);
+
+        await using AppDbContext db = fixture.CreateDbContext(homeStudioId);
+        StubCurrentUser currentUser = new(userId, "client", email);
+
+        (await Linker(db, identity).LinkAsync(userId, default)).Should().Be(0);
+        (await db.FindClientForUserAsync(currentUser, default)).Should().BeNull();
+
+        // The studio's list is unique by the database's comparison, so a second record isn't possible either.
+        SwitchStudioHandler handler = new(
+            db, identity, currentUser, Linker(db, identity), NullLogger<SwitchStudioHandler>.Instance);
+        Func<Task> join = () => handler.Handle(new SwitchStudioCommand(new SwitchStudioRequest(targetStudioId)), default);
+        await join.Should().ThrowAsync<ConflictException>();
+
+        await using AppDbContext verifyDb = fixture.CreateDbContext(Guid.Empty);
+        (await verifyDb.Clients.IgnoreQueryFilters().CountAsync(c => c.UserId == userId)).Should().Be(0);
+        (await identity.GetTenantIdsAsync(userId, default)).Should().Equal(homeStudioId);
+    }
+
+    private static ClientRecordLinker Linker(AppDbContext db, IdentityService identity) =>
+        new(db, identity, TimeProvider.System, NullLogger<ClientRecordLinker>.Instance);
+
     private static string UniqueEmail() => $"user-{Guid.NewGuid():N}@test.com";
 
     private sealed record StubCurrentUser(Guid UserId, string Role, string? Email = null) : ICurrentUser
     {
         public bool IsAuthenticated => true;
         public bool IsImpersonating => false;
+        public bool EmailConfirmed => true;
     }
 }

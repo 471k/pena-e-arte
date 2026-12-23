@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Services;
 
 namespace Pena_e_Arte.Application.Common;
 
@@ -9,9 +11,10 @@ public static class ClientAccountExtensions
 {
     /// <summary>
     /// Resolves the tenant's Client record for the logged-in user.
-    /// Primary match is Client.UserId; when absent (accounts created before the
-    /// registration linkage existed, or clients pre-created by the studio), it
-    /// falls back to an email match and heals the link by stamping UserId.
+    /// Primary match is Client.UserId. Without one, a record the studio itself keeps under
+    /// the account's email is linked to the account, but only once that email is confirmed:
+    /// usually <see cref="ClientRecordLinker"/> has done that already, at the confirmation;
+    /// this covers a record the studio adds later.
     /// Tenant query filters apply — this never crosses studios.
     /// </summary>
     public static async Task<Client?> FindClientForUserAsync(
@@ -21,20 +24,46 @@ public static class ClientAccountExtensions
             .FirstOrDefaultAsync(c => c.UserId == currentUser.UserId, ct);
         if (client is not null) return client;
 
-        if (string.IsNullOrEmpty(currentUser.Email)) return null;
+        if (!currentUser.EmailConfirmed || string.IsNullOrEmpty(currentUser.Email)) return null;
 
         client = await db.Clients
             .FirstOrDefaultAsync(c => c.UserId == null && c.Email == currentUser.Email, ct);
 
-        if (client is not null)
-        {
-            client.UserId = currentUser.UserId; // heal the missing link
-            client.UpdatedAt = DateTime.UtcNow;
-            await db.SaveChangesAsync(ct);
-        }
+        if (client is null || !EmailAddress.Same(client.Email, currentUser.Email)) return null;
 
+        client.UserId = currentUser.UserId;
+        client.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
         return client;
     }
+
+    /// <summary>
+    /// <see cref="FindClientForUserAsync"/> for a command that can't go on without the client's record.
+    /// A client whose email isn't confirmed gets <see cref="EmailNotConfirmedException"/>, which says what to
+    /// do; whether the studio keeps a record under that address is not part of the answer.
+    /// </summary>
+    public static async Task<Client> RequireClientForUserAsync(
+        this IAppDbContext db, ICurrentUser currentUser, CancellationToken ct)
+    {
+        Client? client = await db.FindClientForUserAsync(currentUser, ct);
+        if (client is not null) return client;
+
+        if (currentUser.Role == "client" && !currentUser.EmailConfirmed)
+            throw new EmailNotConfirmedException();
+
+        throw new NotFoundException(nameof(Client), currentUser.UserId);
+    }
+
+    /// <summary>
+    /// Approved exception #5 — the record a studio holds under an email, whatever its account and even when it was
+    /// deleted: (StudioId, Email) is unique over all of them, so this is what decides whether a new record can be
+    /// created. The index ignores accents like the comparison here, so the record can carry an address that only looks the
+    /// same. For that decision only; a record is linked by <see cref="ClientRecordLinker"/>. Not tracked.
+    /// </summary>
+    public static Task<Client?> FindClientByEmailAtStudioAsync(
+        this IAppDbContext db, Guid studioId, string email, CancellationToken ct) =>
+        db.Clients.IgnoreQueryFilters().AsNoTracking()
+            .FirstOrDefaultAsync(c => c.StudioId == studioId && c.Email == email, ct);
 
     /// <summary>
     /// Approved exception #5 (see docs/claude/database.md "Tenant Isolation Rules"):

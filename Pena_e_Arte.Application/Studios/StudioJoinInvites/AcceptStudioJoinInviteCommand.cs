@@ -10,6 +10,7 @@ using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Services;
 
 namespace Pena_e_Arte.Application.Studios.StudioJoinInvites;
 
@@ -28,6 +29,10 @@ public class AcceptStudioJoinInviteHandler(
         // SESS1: a signed-out device gets no new tokens, and changes nothing (no role swap, no closed solo studio).
         await identity.EnsureCallerSessionLiveAsync(currentUser.UserId, ct);
 
+        // An invite is addressed to an email: only someone who confirmed that email can answer it.
+        if (!currentUser.EmailConfirmed)
+            throw new EmailNotConfirmedException();
+
         if (currentUser.Email is null)
             throw new NotFoundException(nameof(StudioJoinInvite), command.InviteId);
 
@@ -42,7 +47,9 @@ public class AcceptStudioJoinInviteHandler(
                 i.Id == command.InviteId
                 && i.InvitedEmail == currentUser.Email, ct);
 
-        if (invite is null || invite.Status != StudioJoinInviteStatus.Pending || invite.ExpiresAt <= DateTime.UtcNow)
+        // The collation ignores accents too, and those make a different address.
+        if (invite is null || !EmailAddress.Same(invite.InvitedEmail, currentUser.Email)
+            || invite.Status != StudioJoinInviteStatus.Pending || invite.ExpiresAt <= DateTime.UtcNow)
             throw new NotFoundException(nameof(StudioJoinInvite), command.InviteId);
 
         // The inviting studio may have been suspended/deactivated between invite creation and
@@ -56,9 +63,10 @@ public class AcceptStudioJoinInviteHandler(
         // The caller must currently be the owner of exactly one IsSolo studio — their own solo
         // studio. If they've already dissolved it, or this isn't actually a solo artist account
         // any more, there is nothing to convert.
-        Studio? callerSoloStudio = await db.Studios.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(s =>
-                s.OwnerEmail == currentUser.Email && s.IsSolo && s.IsActive, ct);
+        List<Studio> soloStudios = await db.Studios.IgnoreQueryFilters()
+            .Where(s => s.OwnerEmail == currentUser.Email && s.IsSolo && s.IsActive)
+            .ToListAsync(ct);
+        Studio? callerSoloStudio = soloStudios.FirstOrDefault(s => EmailAddress.Same(s.OwnerEmail, currentUser.Email));
 
         if (callerSoloStudio is null)
             throw new BusinessRuleViolationException(

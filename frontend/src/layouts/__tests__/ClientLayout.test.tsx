@@ -66,6 +66,7 @@ type StoreOverrides = {
   planLimitError?:  string | null;
   impersonationScopeError?:     string | null;
   impersonationSessionExpired?: boolean;
+  emailVerified?: boolean;
 };
 
 function makeStore(overrides: StoreOverrides = {}) {
@@ -87,7 +88,7 @@ function makeStore(overrides: StoreOverrides = {}) {
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u1", email: "client@test.com" }, token: "fake", tenantId: "t1", role: "client", pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: { id: "u1", email: "client@test.com", emailVerified: overrides.emailVerified }, token: "fake", tenantId: "t1", role: "client", pendingReferralCode: null, impersonation: null } as any,
       ui:   { readOnlyError: overrides.readOnlyError ?? null, sessionExpired: false, studioSuspended: overrides.studioSuspended ?? false, planLimitError: overrides.planLimitError ?? null, impersonationScopeError: overrides.impersonationScopeError ?? null, impersonationSessionExpired: overrides.impersonationSessionExpired ?? false },
     },
   });
@@ -130,6 +131,25 @@ describe("ClientLayout", () => {
     await user.keyboard("{Enter}");
     expect(document.getElementById(MAIN_CONTENT_ID)).toHaveFocus();
     expect(document.getElementById(MAIN_CONTENT_ID)).toContainElement(screen.getByTestId("outlet"));
+  });
+
+  describe("a client whose email isn't confirmed", () => {
+    const notice = () => screen.queryByText(/we sent a link to client@test\.com/i);
+
+    it("sees the notice above the page, on every page but the booking page, which has its own", () => {
+      renderLayout({ emailVerified: false }, "/designs");
+      const main = document.getElementById(MAIN_CONTENT_ID)!;
+      expect(notice()!.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(main).not.toContainElement(notice());
+      cleanup();
+      renderLayout({ emailVerified: false }, "/book");
+      expect(notice()).not.toBeInTheDocument();
+    });
+
+    it("sees none once it is", () => {
+      renderLayout({ emailVerified: true }, "/designs");
+      expect(notice()).not.toBeInTheDocument();
+    });
   });
 
   it("scopes the After Hours palette to its root element (DEC01)", () => {

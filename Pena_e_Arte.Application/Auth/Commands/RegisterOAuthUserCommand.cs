@@ -1,6 +1,6 @@
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Domain.Entities;
@@ -15,6 +15,7 @@ public class RegisterOAuthUserHandler(
     IOAuthTokenValidator validator,
     IIdentityService identity,
     IAppDbContext db,
+    ClientRecordLinker linker,
     ILogger<RegisterOAuthUserHandler> logger) : IRequestHandler<RegisterOAuthUserCommand>
 {
     public async Task Handle(RegisterOAuthUserCommand command, CancellationToken ct)
@@ -36,22 +37,16 @@ public class RegisterOAuthUserHandler(
         if (!success)
             throw new BusinessRuleViolationException(string.Join("; ", errors));
 
-        // Mirror the same Client-record logic as RegisterUserCommand for "client" role: without a studio there is no
-        // record yet; SwitchStudioHandler creates the first one when the client books somewhere.
-        // IgnoreQueryFilters required: registration is anonymous, no tenant JWT.
+        // Without a studio there is no record yet; SwitchStudioHandler creates the first one when the client books
+        // somewhere. The provider has confirmed the email, so a record the studio already keeps under it is linked here;
+        // the client's own is created only where there is none.
         if (req.Role == "client" && req.StudioId is not null)
         {
             Guid studioId = req.StudioId.Value;
 
-            Client? existing = await db.Clients
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(
-                    c => c.StudioId == studioId && c.Email == info.Email && c.UserId == null, ct);
-
-            if (existing is not null)
+            if (await db.FindClientByEmailAtStudioAsync(studioId, info.Email, ct) is not null)
             {
-                existing.UserId = userId;
-                existing.UpdatedAt = DateTime.UtcNow;
+                await linker.TryLinkAsync(userId, ct);
             }
             else
             {
@@ -63,9 +58,8 @@ public class RegisterOAuthUserHandler(
                     LastName = string.Empty,
                     Email = info.Email,
                 });
+                await db.SaveChangesAsync(ct);
             }
-
-            await db.SaveChangesAsync(ct);
         }
 
         logger.LogInformation(

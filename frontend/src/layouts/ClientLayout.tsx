@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   CalendarDays, Palette, FileText, ScrollText, User, Building2, MessageCircle,
   ListOrdered, ListChecks, Package as PackageIcon, CreditCard, Layers,
@@ -17,6 +17,7 @@ import { useNavShell } from "@/shared/hooks/useNavShell";
 import { withoutNavHrefs } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { ConfirmEmailNotice } from "@/features/auth/components/ConfirmEmailNotice";
 import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
@@ -88,6 +89,7 @@ const PACKAGES_HREF = "/packages/buy";
 export function ClientLayout() {
   const dispatch  = useAppDispatch();
   const navigate  = useNavigate();
+  const { pathname } = useLocation();
   const tenantId  = useAppSelector((s) => s.auth.tenantId);
   const { data: capabilities } = useGetPaymentCapabilitiesQuery(undefined, { skip: !tenantId });
   const savedCardsAvailable = capabilities?.savedCardsAvailable === true;
@@ -115,6 +117,8 @@ export function ClientLayout() {
       <SuspensionBanner role="client" />
       <ReadOnlyBanner />
       <PlanLimitBanner />
+      {/* The booking page shows the same notice inside its own column. */}
+      {pathname !== "/book" && <ConfirmEmailNotice about="records" layout="strip" />}
       {/* The header's padding and gaps are px, not rem: at 200% text on a 320px phone the rem spacing doubled and
           pushed the account menu 68px off-screen (28px at 360px). Text and controls still scale; WCAG 1.4.4
           asks for text to resize, not the space between controls. At 100% text 16px = 1rem, so nothing moves. */}

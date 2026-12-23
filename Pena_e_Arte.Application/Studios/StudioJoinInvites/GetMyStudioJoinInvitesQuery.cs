@@ -4,6 +4,7 @@ using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Domain.Services;
 
 namespace Pena_e_Arte.Application.Studios.StudioJoinInvites;
 
@@ -15,7 +16,8 @@ public class GetMyStudioJoinInvitesHandler(IAppDbContext db, ICurrentUser curren
     public async Task<List<MyStudioJoinInviteResponse>> Handle(
         GetMyStudioJoinInvitesQuery query, CancellationToken ct)
     {
-        if (currentUser.Email is null) return [];
+        // An invite is addressed to an email, so it is shown once that email is confirmed. OwnerLayout says so until then.
+        if (currentUser.Email is null || !currentUser.EmailConfirmed) return [];
 
         DateTime now = DateTime.UtcNow;
 
@@ -34,7 +36,9 @@ public class GetMyStudioJoinInvitesHandler(IAppDbContext db, ICurrentUser curren
                         && i.Studio.IsActive)
             .ToListAsync(ct);
 
+        // The collation ignores accents too, and those make a different address.
         return invites
+            .Where(i => EmailAddress.Same(i.InvitedEmail, currentUser.Email))
             .Select(i => new MyStudioJoinInviteResponse(
                 i.Id, i.StudioId, i.Studio.Name, i.Studio.Slug, i.Studio.City, i.ExpiresAt))
             .ToList();

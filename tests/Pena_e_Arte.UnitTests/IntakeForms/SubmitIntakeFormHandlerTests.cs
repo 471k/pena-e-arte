@@ -133,6 +133,7 @@ public class SubmitIntakeFormHandlerTests
     {
         _currentUser.UserId.Returns(Guid.NewGuid());
         _currentUser.Role.Returns("client");
+        _currentUser.EmailConfirmed.Returns(true);
 
         SubmitIntakeFormRequest req = new(Guid.NewGuid(), null, "{}", null, true);
 

@@ -89,6 +89,7 @@ public class ArtistOwnClientsIntegrationTests(DatabaseFixture fixture)
     {
         public bool IsAuthenticated => true;
         public bool IsImpersonating => false;
+        public bool EmailConfirmed => true;
     }
 
     private GetConsentFormByIdHandler ConsentById(AppDbContext db, ICurrentUser user) =>
