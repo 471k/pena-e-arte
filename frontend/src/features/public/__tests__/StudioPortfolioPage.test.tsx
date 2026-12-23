@@ -562,7 +562,9 @@ describe("StudioPortfolioPage", () => {
     it("never ask for an artist's Instagram photos, nor link to their accounts", () => {
       renderPage();
       expect(mockInstagram).not.toHaveBeenCalled();
-      const accounts = screen.getAllByRole("link").map((l) => l.getAttribute("href") ?? "").filter((href) => href.includes("instagram.com"));
+      const accounts = screen.getAllByRole<HTMLAnchorElement>("link")
+        .filter((l) => /(^|\.)instagram\.com$/.test(l.hostname))
+        .map((l) => l.getAttribute("href"));
       expect(new Set(accounts)).toEqual(new Set(["https://instagram.com/inksoultattoo"])); // the studio's own
     });
 
