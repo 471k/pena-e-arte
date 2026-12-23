@@ -15,6 +15,8 @@ export const ACCOUNT_COPY = {
   passwordRules:    "At least 8 characters, with an uppercase letter, a lowercase letter and a number.",
   newHere:          "New to TattooOS?",
   clientLine:       "Book and manage your appointments",
+  sameEmail:        { google: "Uses the same Google email", apple: "Uses the same Apple email" },
+  creating:         "Creating your account…",
   studioLine:       `${TRIAL_DAYS} days free, no card needed`,
 } as const;
 

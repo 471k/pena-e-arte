@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath } from "@/app/router";
+import { oauthFailure, type OAuthFailure } from "@/shared/auth/oauthFailure";
 import { OAuthButtons } from "@/shared/components/OAuthButtons";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
@@ -17,11 +18,13 @@ import { safeRedirect } from "@/shared/utils/safeRedirect";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { useLoginMutation, useOauthLoginMutation } from "../authApi";
 import { setCredentials } from "../authSlice";
+import { useClientOAuth, type OAuthToken } from "../useClientOAuth";
 import { AccountChoices } from "./account/AccountChoices";
 import { ACCOUNT_COPY, signInTitle } from "./account/accountCopy";
 import { accountError } from "./account/accountError";
 import { AccountField } from "./account/AccountField";
 import { AccountPageLayout } from "./account/AccountPageLayout";
+import { AgreeToTerms } from "./account/AgreeToTerms";
 
 const loginSchema = z.object({
   email:    z.string().min(1, "Email is required").email("Enter a valid email"),
@@ -68,14 +71,21 @@ export function LoginPage() {
   const existingRole = useAppSelector((s) => s.auth.role);
   const [remember, setRemember] = useState(true);
   const [capsLock, setCapsLock] = useState(false);
-  const [noAccount, setNoAccount] = useState(false);
+  // Google's token for an email with no account, kept for the "Client account" choice. In this state only: never in the
+  // address, the history entry, storage or Redux.
+  const [newcomer, setNewcomer] = useState<OAuthToken | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [signUpFailure, setSignUpFailure] = useState<OAuthFailure | null>(null);
   const [login, { isLoading, error }] = useLoginMutation();
   const [oauthLogin] = useOauthLoginMutation();
   const messageRef = useRef<HTMLDivElement>(null);
+  const signUpMessageRef = useRef<HTMLDivElement>(null);
+  const signingUp = useRef(false);
 
   const studioId = searchParams.get("studioId") ?? "";
   // Only a path of this site: a redirect must never lead to another one.
   const redirect = safeRedirect(searchParams.get("redirect"));
+  const { signUp } = useClientOAuth({ studioId, redirect, remember });
   const redirectPath = existingRole ? (redirect || getRoleRedirectPath(existingRole)) : null;
 
   // Client registration is studio-less: the link is always there, with studioId and redirect only when present.
@@ -83,15 +93,19 @@ export function LoginPage() {
   const clientRegisterUrl = `/client-register${carried && `?${carried}`}`;
 
   // Handles both "already logged in" and "just logged in" cases — fires once
-  // existingRole is set. Respects ?redirect= so post-auth deep-links work.
+  // existingRole is set. Respects ?redirect= so post-auth deep-links work. A new client account has its own
+  // destination (useClientOAuth), which this must not override.
   useEffect(() => {
-    if (redirectPath) navigate(redirectPath, { replace: true });
+    if (redirectPath && !signingUp.current) navigate(redirectPath, { replace: true });
   }, [redirectPath, navigate]);
 
   // A refused sign-in takes the keyboard to its message. Acceptable useEffect: focus, not data.
   useEffect(() => {
     if (error) messageRef.current?.focus();
   }, [error]);
+  useEffect(() => {
+    if (signUpFailure) signUpMessageRef.current?.focus();
+  }, [signUpFailure]);
 
   const { register, handleSubmit, control, formState: { errors } } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
 
@@ -106,15 +120,33 @@ export function LoginPage() {
     }
   }
 
-  async function handleOAuthToken({ provider, idToken }: { provider: "google" | "apple"; idToken: string }) {
-    setNoAccount(false);
+  async function handleOAuthToken(token: OAuthToken) {
+    setNewcomer(null);
+    setSignUpFailure(null);
     try {
-      const { accessToken, refreshToken } = await oauthLogin({ provider, idToken }).unwrap();
+      const { accessToken, refreshToken } = await oauthLogin(token).unwrap();
       const payload = decodeToken(accessToken);
       dispatch(setCredentials({ ...payload, refreshToken, remember }));
     } catch (err) {
-      setNoAccount(isNoAccount(err));
+      setNewcomer(isNoAccount(err) ? token : null);
       throw err;
+    }
+  }
+
+  async function createClientAccount(token: OAuthToken) {
+    setCreating(true);
+    setSignUpFailure(null);
+    signingUp.current = true;
+    try {
+      await signUp(token);
+    } catch (err) {
+      signingUp.current = false;
+      const failure = oauthFailure(err, token.provider === "apple" ? "Apple" : "Google");
+      setSignUpFailure(failure);
+      // Refused for good (an unconfirmed email, a token that ran out): the choices are links to the forms again.
+      if (!failure.again) setNewcomer(null);
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -179,16 +211,21 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <div className="mt-3.5"><OAuthButtons onToken={handleOAuthToken} disabled={isLoading} /></div>
+      <div className="mt-3.5"><OAuthButtons onToken={handleOAuthToken} disabled={isLoading || creating} /></div>
 
-      <div className={noAccount ? "mt-3" : "mt-8"}>
+      <div className={newcomer ? "mt-3" : "mt-8"}>
         <AccountChoices
-          heading={noAccount ? undefined : ACCOUNT_COPY.newHere}
+          heading={newcomer ? undefined : ACCOUNT_COPY.newHere}
           choices={[
-            { to: clientRegisterUrl, title: noAccount ? "Client account" : "Create a client account", text: ACCOUNT_COPY.clientLine },
-            { to: "/register", title: noAccount ? "Studio" : "Register your studio", text: ACCOUNT_COPY.studioLine },
+            newcomer
+              ? { onChoose: () => void createClientAccount(newcomer), busy: creating, title: "Client account", text: ACCOUNT_COPY.sameEmail[newcomer.provider] }
+              : { to: clientRegisterUrl, title: "Create a client account", text: ACCOUNT_COPY.clientLine },
+            { to: "/register", title: newcomer ? "Studio" : "Register your studio", text: ACCOUNT_COPY.studioLine },
           ]}
         />
+        <p role="status" className="sr-only">{creating ? ACCOUNT_COPY.creating : ""}</p>
+        {signUpFailure && <StatusMessage ref={signUpMessageRef} kind={signUpFailure.kind} className="mt-4">{signUpFailure.text}</StatusMessage>}
+        {newcomer && <AgreeToTerms>By creating a client account</AgreeToTerms>}
       </div>
     </AccountPageLayout>
   );

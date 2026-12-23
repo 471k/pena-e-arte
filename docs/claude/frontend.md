@@ -635,6 +635,9 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 - **`?redirect=` goes through `safeRedirect`** (`shared/utils`), never straight to `navigate`. Why someone is here is the title: a row in
   `signInTitle` (`accountCopy.ts`).
 - **A typed email travels in router state**, never in an address, a log line or storage.
+- **Google for clients goes through `useClientOAuth`** (`signInOrSignUp` on `/client-register`, `signUp` behind sign-in's "Client account"). The Google
+  token stays in component state: never in router state, storage, Redux or a log. Word a failure with `oauthFailure` (`shared/auth`); its `again` says
+  whether the same press can work in a moment.
 - **A busy button is `loading`, not `disabled`:** it keeps the focus, and a second press or Enter sends nothing.
 
 ## The owner's home and the shared header (OWNER-DASHBOARD, 2026-12-21)

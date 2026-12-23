@@ -1023,7 +1023,7 @@ ol.steps li { margin: 6px 0; }
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✗ (redirected to booking)</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
 <p>The free client account form at <code>/client-register</code>. Unlike studio registration, this is studio-less — you can sign up without picking a studio first, then join one later by visiting its page and tapping Book, or via Discover.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 560" role="img" aria-label="Client sign up wireframe">
+<svg viewBox="0 0 760 600" role="img" aria-label="Client sign up wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
 <text x="60" y="25" font-size="11" font-weight="700">TattooOS</text><text x="560" y="25" font-size="10" fill-opacity="0.6">Discover</text><rect x="620" y="9" width="80" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="660" y="24" font-size="9" text-anchor="middle">For studios</text>
 <text x="60" y="84" font-size="15" font-weight="700">Create your client account</text><text x="60" y="102" font-size="9" fill-opacity="0.6">Book and manage your appointments. It's free.</text>
@@ -1033,9 +1033,11 @@ ol.steps li { margin: 6px 0; }
 <text x="60" y="274" font-size="8" fill-opacity="0.5">Strength meter</text>
 <text x="60" y="296" font-size="9" fill-opacity="0.6">Confirm password</text><rect x="60" y="302" width="260" height="24" rx="4" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.2"/>
 <rect x="60" y="342" width="260" height="28" rx="4" fill="#7c3aed"/><text x="190" y="360" font-size="10" fill="#fff" text-anchor="middle">Create account</text>
-<text x="60" y="388" font-size="8" fill-opacity="0.6">By creating an account you agree to our Client Terms and Privacy Policy.</text>
-<line x1="60" y1="406" x2="320" y2="406" stroke="currentColor" stroke-opacity="0.15"/><text x="60" y="422" font-size="9" font-weight="700">Sign in</text><text x="60" y="434" font-size="8" fill-opacity="0.6">You already have an account</text><text x="310" y="428" font-size="10" fill-opacity="0.6">→</text>
-<line x1="60" y1="444" x2="320" y2="444" stroke="currentColor" stroke-opacity="0.15"/><text x="60" y="460" font-size="9" font-weight="700">Register your studio</text><text x="60" y="472" font-size="8" fill-opacity="0.6">14 days free, no card needed</text><text x="310" y="466" font-size="10" fill-opacity="0.6">→</text>
+<text x="190" y="386" font-size="8" fill-opacity="0.6" text-anchor="middle">or</text>
+<rect x="60" y="394" width="260" height="26" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="190" y="411" font-size="9" text-anchor="middle">Continue with Google</text>
+<text x="60" y="438" font-size="8" fill-opacity="0.6">By creating an account, with a password or with Google,</text><text x="60" y="449" font-size="8" fill-opacity="0.6">you agree to our Client Terms and Privacy Policy.</text>
+<line x1="60" y1="464" x2="320" y2="464" stroke="currentColor" stroke-opacity="0.15"/><text x="60" y="480" font-size="9" font-weight="700">Sign in</text><text x="60" y="492" font-size="8" fill-opacity="0.6">You already have an account</text><text x="310" y="486" font-size="10" fill-opacity="0.6">→</text>
+<line x1="60" y1="502" x2="320" y2="502" stroke="currentColor" stroke-opacity="0.15"/><text x="60" y="518" font-size="9" font-weight="700">Register your studio</text><text x="60" y="530" font-size="8" fill-opacity="0.6">14 days free, no card needed</text><text x="310" y="524" font-size="10" fill-opacity="0.6">→</text>
 <rect x="430" y="70" width="270" height="270" rx="4" fill="currentColor" fill-opacity="0.04"/><text x="565" y="208" font-size="9" fill-opacity="0.5" text-anchor="middle">A moth, drawn (wide screens only)</text>
 </svg>
 </figure>
@@ -1047,7 +1049,9 @@ ol.steps li { margin: 6px 0; }
 <li>Choose a <span class="step-title">Password</span> (at least 8 characters, with an uppercase letter, a lowercase letter and a number). A strength meter appears as you type.</li>
 <li><span class="step-title">Confirm password</span>.</li>
 <li>Submit to create the account and sign in automatically.</li>
+<li>Or skip the form: press <span class="step-title">Google</span>'s button. The account uses that Google email and needs no password; the same button on <a href="#guest-login">Sign in</a> opens it next time. If the email already has an account, you're simply signed in.</li>
 </ol>
+<div class="callout callout-tip"><strong>Tip:</strong> &ldquo;Google hasn't confirmed this email address&rdquo; means Google can't say the address is yours. Create your account with a password instead.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> if you followed a link from a specific studio's page, that studio is joined automatically; otherwise you'll land on Discover to pick your first studio.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> &ldquo;This email already has an account&rdquo; means you can sign in with it. Use <span class="step-title">Sign in</span> in the message, or another email.</div>
 <div class="crosslinks">See also: <a href="#guest-login">Sign in</a>, <a href="#client-my-studios">My Studios</a></div>
@@ -1124,7 +1128,7 @@ ol.steps li { margin: 6px 0; }
 <li>New here? <span class="step-title">Create a client account</span> to book and manage appointments, or <span class="step-title">Register your studio</span> to start a trial.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> If the Google button doesn't appear and you see &ldquo;Google's button didn't load&rdquo;, your browser or an ad blocker may be blocking Google. Sign in with your email and password instead, or allow Google's sign-in for this site.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> If you sign in with Google and see &ldquo;No TattooOS account uses this Google email yet&rdquo;, choose what to create under the message, a <span class="step-title">Client account</span> or a <span class="step-title">Studio</span>, or sign in with the email you used before.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> If you sign in with Google and see &ldquo;No TattooOS account uses this Google email yet&rdquo;, choose what to create under the message. <span class="step-title">Client account</span> makes one with the same Google email straight away and signs you in; <span class="step-title">Studio</span> opens <a href="#guest-register-studio">Register a studio</a>. Nothing is created until you choose. Have an account already? Sign in with the email you used before.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> &ldquo;Email or password is wrong&rdquo; never says which of the two, so that nobody can find out who has an account here. Check both (the eye shows the password, and the page tells you when Caps Lock is on), use <span class="step-title">reset your password</span> in the message, or use the Google button if you signed up with Google.</div>
 <div class="callout callout-warn"><strong>Warning:</strong> after too many tries in a row the page says so. Wait a minute, then try again.</div>
 <div class="crosslinks">See also: <a href="#guest-forgot-password">Forgot password</a>, <a href="#guest-register-client">Client sign up</a></div>
@@ -5273,6 +5277,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">What decides the order of photos on Discover?</span> The upload date: the latest photos come first. A visitor can switch <em>Sort</em> to <em>Nearest</em> to see the closest studios' photos first. Views and ratings don't move a photo up or down.</li>
 <li><span class="step-title">Can I share a design with someone who doesn't have an account?</span> Yes — use <a href="#artist-share-design">Share a design</a> to generate a 30-day public link.</li>
 <li><span class="step-title">Why does it say &ldquo;Email or password is wrong&rdquo;?</span> One of the two isn't right, and <a href="#guest-login">sign-in</a> doesn't say which. Check both, reset your password, or use the Google button if you signed up with Google.</li>
+<li><span class="step-title">Can I sign up with Google?</span> Yes, for a client account: use the Google button on <a href="#guest-register-client">client sign up</a>, or choose <span class="step-title">Client account</span> after <a href="#guest-login">signing in</a> with a Google email that has no account yet. There's no password; the same button signs you in later.</li>
 <li><span class="step-title">What if I forget my password?</span> Use <a href="#guest-forgot-password">Forgot password</a> — a reset link is emailed regardless of whether the account exists, for security.</li>
 </ol>
 </section>

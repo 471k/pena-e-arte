@@ -122,7 +122,9 @@ that save throws, delete the account with `CancellationToken.None` and rethrow; 
 `RegisterSoloArtistHandler` does the same (2026-12-21).
 
 **Owners sign up only through `/auth/register/studio-owner`; `/auth/register` and `/auth/oauth/register` are for
-clients** (their validators refuse any other role with 422). `POST /api/v1/studios` was removed on 2026-12-21.
+clients** (their validators refuse any other role with 422). Both take an optional `StudioId`: without one the account
+gets no `tenant_id` claim and no `Client` record, and `switch-studio` makes the first. `/auth/oauth/register` creates an
+account only when the provider says the email is confirmed (`OAuthUserInfo.EmailVerified`; 2026-12-23). `POST /api/v1/studios` was removed on 2026-12-21.
 
 ---
 

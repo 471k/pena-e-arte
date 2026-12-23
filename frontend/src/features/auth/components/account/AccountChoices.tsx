@@ -1,7 +1,23 @@
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
-export interface AccountChoice { to: string; title: string; text: string }
+interface ChoiceText { title: string; text: string }
+
+/** A way on: a link to another page, or something this page does itself (`onChoose`, with `busy` while it does it). */
+export type AccountChoice = ChoiceText & ({ to: string } | { onChoose: () => void; busy: boolean });
+
+const ROW = "group flex min-h-16 w-full items-center justify-between gap-4 py-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
+
+function Words({ title, text }: ChoiceText) {
+  return (
+    <span className="min-w-0">
+      <span className="block font-semibold underline-offset-4 group-hover:underline">{title}</span>
+      <span className="block text-sm text-muted-foreground">{text}</span>
+    </span>
+  );
+}
+
+const Arrow = () => <ArrowRight className="size-5 shrink-0 text-link" strokeWidth={1.75} aria-hidden="true" />;
 
 /** Two ways on from an account page, of equal weight: a client account and a studio look the same size here. */
 export function AccountChoices({ heading, choices }: { heading?: string; choices: AccountChoice[] }) {
@@ -9,18 +25,17 @@ export function AccountChoices({ heading, choices }: { heading?: string; choices
     <div>
       {heading && <h2 className="mb-2 font-medium text-muted-foreground">{heading}</h2>}
       <ul className="divide-y divide-rule border-y border-rule">
-        {choices.map(({ to, title, text }) => (
-          <li key={to}>
-            <Link
-              to={to}
-              className="group flex min-h-16 items-center justify-between gap-4 py-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="min-w-0">
-                <span className="block font-semibold underline-offset-4 group-hover:underline">{title}</span>
-                <span className="block text-sm text-muted-foreground">{text}</span>
-              </span>
-              <ArrowRight className="size-5 shrink-0 text-link" strokeWidth={1.75} aria-hidden="true" />
-            </Link>
+        {choices.map((choice) => (
+          <li key={choice.title}>
+            {"to" in choice ? (
+              <Link to={choice.to} className={ROW}><Words {...choice} /><Arrow /></Link>
+            ) : (
+              // Not `disabled` while busy: that would take the keyboard's place on the page away.
+              <button type="button" aria-disabled={choice.busy} onClick={() => { if (!choice.busy) choice.onChoose(); }} className={ROW}>
+                <Words {...choice} />
+                {choice.busy ? <Loader2 className="size-5 shrink-0 animate-spin text-link" aria-hidden="true" /> : <Arrow />}
+              </button>
+            )}
           </li>
         ))}
       </ul>

@@ -3208,6 +3208,13 @@ export const FAQ_ITEMS: FaqItem[] = [
     relatedArticleIds: ["client-change-password"],
   },
   {
+    id: "faq-google-sign-up",
+    roles: [Client],
+    question: "Can I sign up with Google?",
+    answer: "Yes. On \"Create your client account\", press the Google button under \"Create account\": your account uses that Google email, and there's no password to think of. You can start from the sign-in page too: if no account uses your Google email yet, choose \"Client account\" under the message. The same button signs you in from then on. If it says Google hasn't confirmed your email address, create your account with a password instead. If it says \"Too many tries\", wait a minute and press the button again.",
+    relatedArticleIds: ["guest-booking-account-setup", "client-change-password"],
+  },
+  {
     id: "faq-admin-suspend-effect",
     roles: [Admin],
     question: "What happens to a studio immediately after I suspend it?",

@@ -52,3 +52,8 @@ const OAUTH_NO_ACCOUNT = "OAUTH_NO_ACCOUNT";
 export function isNoAccount(e: unknown): boolean {
   return apiErrorBody(e)?.code === OAUTH_NO_ACCOUNT;
 }
+
+/** Sign-up refused because the email has an account. Identity's own words name its "username"; there is no code for it. */
+export function isEmailTaken(e: unknown): boolean {
+  return /is already taken/i.test(apiErrorBody(e)?.message ?? "");
+}

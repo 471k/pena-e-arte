@@ -64,8 +64,13 @@ const server = setupServer(
   change("reopen", (c) => { c.isClosed = false; }),
 );
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-beforeEach(() => { conversations = everyone(); found = []; searched = []; calls = []; refuse = false; });
-afterEach(() => { server.resetHandlers(); cleanup(); vi.clearAllMocks(); });
+// A fixed clock (clock-flake class): a result's date gets the year when it isn't this year's, so "1 Dec" would read
+// "1 Dec 2026" from 1 Jan 2027. Found by the clock sweep (.github/workflows/clock-sweep.yml).
+beforeEach(() => {
+  conversations = everyone(); found = []; searched = []; calls = []; refuse = false;
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 22, 15, 30) });
+});
+afterEach(() => { server.resetHandlers(); cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 afterAll(() => server.close());
 
 function renderInbox({ at = "/messages", role = Role.Owner, outbox = [] }: { at?: string; role?: Role; outbox?: OutgoingMessage[] } = {}) {
@@ -159,7 +164,9 @@ describe("the filters", () => {
 describe("the search", () => {
   it("finds names without accents at once, closed ones too, and messages after a pause, the match in bold", async () => {
     const user = userEvent.setup();
-    found = [{ conversationId: "c1", messageId: "m7", createdAt: "2026-12-01T09:00:00Z", fromMe: true, snippet: "Ask Mr Koçi about it" }];
+    // Built in the reader's own zone, as the row shows it: 09:00 UTC is still 30 November in Pago Pago.
+    const createdAt = new Date(2026, 11, 1, 9).toISOString();
+    found = [{ conversationId: "c1", messageId: "m7", createdAt, fromMe: true, snippet: "Ask Mr Koçi about it" }];
     renderInbox({ at: "/messages?filter=artists" });
     await screen.findByRole("button", { name: /^Marco Ink/ });
     await user.type(field(), "koci");

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { answerOutsideRequests, mockApiFallback } from "./helpers";
+import { answerOutsideRequests, CLIENT_TOKEN, mockApiFallback } from "./helpers";
 
 // ACCOUNT-PAGES (23 Dec 2026): sign-in, sign-up and the password and email-link pages in Home's ink look. What they say
 // is in the unit tests; here is what only a browser knows: sizes, edges, what moves, what is fetched and contrast.
@@ -197,7 +197,7 @@ const STATES: ReadonlyArray<readonly [name: string, path: string, reach: (page: 
     await answer(page, "oauth/login", 422, { status: 422, message: "x", code: "OAUTH_NO_ACCOUNT" });
     await expect(google(page)).toHaveAttribute("data-status", "ready");
     await page.evaluate(() => (window as unknown as { __pick: () => void }).__pick());
-    await expect(page.getByRole("link", { name: "Client account" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Client account" })).toBeVisible();
   }],
   ["signing in with Google", "/login", async (page) => {
     await page.route("**/api/v1/auth/oauth/login", () => undefined);
@@ -260,6 +260,46 @@ for (const [path, title] of [PAGES[0], PAGES[2]]) {
       await expect.poll(position, { message: `${width}px at 200%` }).toBe("relative");
     }
   });
+}
+
+// Google sign-up for clients (step 2). The rules are in clientGoogleSignUp.test.tsx; here it runs in a browser, with the
+// address, the history entry and both storages read at the end.
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  for (const from of ["/client-register", "/login"]) {
+    test(`a new client signs up with Google from ${from}, ${width}px`, async ({ page }) => {
+      let exists = false;
+      const calls: string[] = [];
+      await page.route("**/api/v1/auth/oauth/*", async (route) => {
+        const call = new URL(route.request().url()).pathname.split("/").pop()!;
+        calls.push(call);
+        if (call === "register") {
+          expect(route.request().postDataJSON()).toEqual({ provider: "google", idToken: "fake-google-id-token", role: "client" });
+          exists = true;
+          await route.fulfill({ status: 204 });
+        } else if (exists) {
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ accessToken: CLIENT_TOKEN, refreshToken: "r", tokenType: "Bearer" }) });
+        } else {
+          await route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ status: 422, message: "x", code: "OAUTH_NO_ACCOUNT" }) });
+        }
+      });
+      await page.setViewportSize({ width, height });
+      await open(page, from, from === "/login" ? "Sign in" : "Create your client account");
+      await expect(google(page)).toHaveAttribute("data-status", "ready");
+      await axe(page, `${from} before`);
+      await page.evaluate(() => (window as unknown as { __pick: () => void }).__pick());
+      if (from === "/login") {
+        const choice = page.getByRole("button", { name: "Client account" });
+        await expect(choice).toBeVisible();
+        expect(calls).toEqual(["login"]);
+        await axe(page, "no account");
+        await choice.click();
+      }
+      await expect(page).toHaveURL(/\/discover$/);
+      expect(calls).toEqual(["login", "register", "login"]);
+      expect(await page.evaluate(() => JSON.stringify([location.href, history.state, { ...localStorage }, { ...sessionStorage }])))
+        .not.toContain("fake-google-id-token");
+    });
+  }
 }
 
 // The usual text size doubled in the browser. /register has its own test in reflow-200-text.spec.ts.

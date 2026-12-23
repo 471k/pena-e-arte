@@ -80,7 +80,10 @@ public sealed class OAuthTokenValidator(
         string? given = principal.FindFirst(ClaimTypes.GivenName)?.Value
                      ?? principal.FindFirst("given_name")?.Value;
 
-        return new OAuthUserInfo(email.ToLowerInvariant(), sub, given);
+        // Google sends a boolean, Apple sometimes the string "true"; the claim's text is "true" or "True" either way.
+        bool emailVerified = bool.TryParse(principal.FindFirst("email_verified")?.Value, out bool verified) && verified;
+
+        return new OAuthUserInfo(email.ToLowerInvariant(), sub, given, emailVerified);
     }
 
     /// <summary>

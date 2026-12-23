@@ -606,7 +606,7 @@ describe("LoginPage — OAuth", () => {
   });
 
   // OAUTH-ERROR-HIDDEN (21 Dec): the API's real answer for a Google account with no TattooOS account.
-  it("no account (OAUTH_NO_ACCOUNT): the question, then a client account (keeping studioId) and a studio, once each", async () => {
+  it("no account (OAUTH_NO_ACCOUNT): the question, then a client account and a studio, once each", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/oauth/login", () =>
         HttpResponse.json(
@@ -623,7 +623,8 @@ describe("LoginPage — OAuth", () => {
 
     expect(await screen.findByText("No TattooOS account uses this Google email yet. What do you want to create?")).toBeInTheDocument();
     // The two choices already on the page answer it: they get short names, and the heading above them goes.
-    expect(screen.getByRole("link", { name: /^Client account/ })).toHaveAttribute("href", "/client-register?studioId=studio-1");
+    // The client one makes the account itself (clientGoogleSignUp.test.tsx).
+    expect(screen.getByRole("button", { name: /^Client account\s?Uses the same Google email/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Studio\s?14 days free/ })).toHaveAttribute("href", "/register");
     expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^(Create a client account|Register your studio)/ })).not.toBeInTheDocument();
