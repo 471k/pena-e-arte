@@ -6,22 +6,25 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath } from "@/app/router";
+import { OAuthButtons } from "@/shared/components/OAuthButtons";
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { PasswordInput } from "@/shared/components/ui/password-input";
 import { PasswordMatchIndicator } from "@/shared/components/ui/password-match-indicator";
 import { PasswordStrengthMeter } from "@/shared/components/ui/PasswordStrengthMeter";
 import { StatusMessage } from "@/shared/components/ui/status-message";
-import { apiErrorBody } from "@/shared/utils/apiError";
+import { isEmailTaken } from "@/shared/utils/apiError";
 import { decodeToken } from "@/shared/utils/jwt";
 import { safeRedirect } from "@/shared/utils/safeRedirect";
 import { useLoginMutation, useRegisterUserMutation } from "../authApi";
 import { setCredentials } from "../authSlice";
+import { useClientOAuth } from "../useClientOAuth";
 import { AccountChoices } from "./account/AccountChoices";
 import { ACCOUNT_COPY } from "./account/accountCopy";
 import { accountError } from "./account/accountError";
 import { AccountField } from "./account/AccountField";
 import { AccountPageLayout } from "./account/AccountPageLayout";
+import { AgreeToTerms } from "./account/AgreeToTerms";
 
 const schema = z
   .object({
@@ -59,7 +62,9 @@ export function ClientRegisterPage() {
   // studio membership gets created on demand later via the switch-studio flow, the
   // first time they book. /book needs an active tenant to be useful, so send a
   // studio-less registrant to Discover to pick their first studio instead.
-  const redirectTo = safeRedirect(params.get("redirect")) || (studioId ? "/book" : "/discover");
+  const redirect   = safeRedirect(params.get("redirect"));
+  const redirectTo = redirect || (studioId ? "/book" : "/discover");
+  const { signInOrSignUp } = useClientOAuth({ studioId, redirect });
 
   const [registerUser, { isLoading: isRegistering, error: registerError }] =
     useRegisterUserMutation();
@@ -83,7 +88,9 @@ export function ClientRegisterPage() {
     handleSubmit,
     control,
     formState: { errors },
-  } = useForm<FormValues>({ resolver: zodResolver(schema), mode: "onTouched" });
+    // Checked on "Create account", then as they are corrected; not when a field is left. Pressing Google's button leaves the
+    // focused, empty first name, and an error there would push the button away between press and release.
+  } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   const messageRef = useRef<HTMLDivElement>(null);
   // A refused sign-up takes the keyboard to its message. Acceptable useEffect: focus, not data.
@@ -122,8 +129,7 @@ export function ClientRegisterPage() {
   }
 
   const signInUrl = `/login${params.get("redirect") ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`;
-  // Identity's own words name the account's "username"; people here only have an email. As in registerErrors.ts.
-  const emailTaken = /is already taken/i.test(apiErrorBody(registerError)?.message ?? "");
+  const emailTaken = isEmailTaken(registerError);
   const failure = registerError
     ? accountError(registerError, emailTaken ? (
         <>This email already has an account. <Link to={signInUrl} className="text-link underline underline-offset-4 hover:text-foreground">Sign in</Link>, or use another email.</>
@@ -154,17 +160,15 @@ export function ClientRegisterPage() {
 
         {failure && <StatusMessage ref={messageRef} id={MESSAGE_ID} kind={failure.kind}>{failure.text}</StatusMessage>}
 
-        <p role="status" className="sr-only">{isLoading ? "Creating your account…" : ""}</p>
+        <p role="status" className="sr-only">{isLoading ? ACCOUNT_COPY.creating : ""}</p>
         <Button type="submit" loading={isLoading} className="min-h-12 w-full text-base font-semibold aria-disabled:bg-primary-hover aria-disabled:opacity-100">
-          {isLoading ? "Creating your account…" : "Create account"}
+          {isLoading ? ACCOUNT_COPY.creating : "Create account"}
         </Button>
       </form>
 
-      <p className="mt-4 text-sm text-muted-foreground">
-        By creating an account you agree to our{" "}
-        <Link to="/client-terms" className="whitespace-nowrap text-link underline underline-offset-4 hover:text-foreground">Client Terms</Link> and{" "}
-        <Link to="/privacy" className="whitespace-nowrap text-link underline underline-offset-4 hover:text-foreground">Privacy Policy</Link>.
-      </p>
+      <div className="mt-3.5"><OAuthButtons onToken={signInOrSignUp} disabled={isLoading} /></div>
+
+      <AgreeToTerms>By creating an account, with a password or with Google,</AgreeToTerms>
 
       <div className="mt-7">
         <AccountChoices

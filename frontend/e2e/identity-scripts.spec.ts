@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
   await mockApiFallback(page);
 });
 
-for (const path of ["/", "/discover", "/features", "/pricing", "/faq", "/use/booking", "/contact", "/privacy", "/client-register", "/forgot-password", "/reset-password", "/verify-email"]) {
+for (const path of ["/", "/discover", "/features", "/pricing", "/faq", "/use/booking", "/contact", "/privacy", "/forgot-password", "/reset-password", "/verify-email"]) {
   test(`${path}: nothing is asked from Google or Apple`, async ({ page }) => {
     const asked = providerRequests(page);
     await page.goto(path);
@@ -36,7 +36,7 @@ test("after signing in, no page asks again", async ({ page }) => {
   expect(asked).toEqual([]);
 });
 
-for (const path of ["/login", "/register"]) {
+for (const path of ["/login", "/client-register", "/register"]) {
   test(`${path}: Google's script is asked for once, also after leaving and coming back`, async ({ page }) => {
     const asked = providerRequests(page);
     await page.goto(path);

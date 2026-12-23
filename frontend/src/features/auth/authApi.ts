@@ -45,6 +45,14 @@ interface OAuthLoginRequest {
   idToken:  string;
 }
 
+/** A client account from Google or Apple. Owners and artists have sign-ups of their own. */
+interface RegisterOAuthUserRequest {
+  provider:  "google" | "apple";
+  idToken:   string;
+  role:      "client";
+  studioId?: string;
+}
+
 interface ResetPasswordRequest {
   email:       string;
   token:       string;
@@ -142,6 +150,9 @@ export const authApi = createApi({
     oauthLogin: builder.mutation<AuthResponse, OAuthLoginRequest>({
       query: (body) => ({ url: "auth/oauth/login", method: "POST", body }),
     }),
+    registerOAuthUser: builder.mutation<void, RegisterOAuthUserRequest>({
+      query: (body) => ({ url: "auth/oauth/register", method: "POST", body }),
+    }),
     requestPasswordReset: builder.mutation<{ message: string }, string>({
       query: (email) => ({ url: "auth/forgot-password", method: "POST", body: { email } }),
     }),
@@ -234,6 +245,7 @@ export const {
   useRegisterSoloArtistMutation,
   useRegisterStudioOwnerMutation,
   useOauthLoginMutation,
+  useRegisterOAuthUserMutation,
   useRequestPasswordResetMutation,
   useResetPasswordMutation,
   useRefreshTokenMutation,
