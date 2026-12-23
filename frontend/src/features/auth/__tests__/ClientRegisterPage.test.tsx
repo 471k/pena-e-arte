@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
-import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -95,29 +95,36 @@ describe("ClientRegisterPage", () => {
   it.each([
     ["without a studio", "/client-register"],
     ["with a studio", "/client-register?studioId=studio-1"],
-  ])("A11Y2: the card title is the page's one h1 (%s)", (_label, path) => {
+  ])("A11Y2: the title is the page's one h1 (%s)", (_label, path) => {
     renderPage(path);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Create your account");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Create your client account");
   });
 
   it("shows the registration form even when studioId is missing (studio-less signup)", () => {
     renderPage("/client-register");
-    expect(screen.getByRole("heading", { name: /create your account/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Create your client account" })).toBeInTheDocument();
     expect(screen.getByLabelText(/first name/i)).toBeInTheDocument();
   });
 
   it("shows the registration form when studioId is present", () => {
     renderPage();
-    expect(screen.getByRole("heading", { name: /create your account/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Create your client account" })).toBeInTheDocument();
     expect(screen.getByLabelText(/first name/i)).toBeInTheDocument();
   });
 
-  it("the studio line's link reads 'Start your free trial' and goes to /register", () => {
+  it("the studio choice goes to /register and names the trial", () => {
     renderPage();
-    const link = screen.getByRole("link", { name: "Start your free trial" });
+    const link = screen.getByRole("link", { name: /^Register your studio/ });
     expect(link).toHaveAttribute("href", "/register");
-    expect(link.parentElement).toHaveTextContent(/^Registering a studio instead\? Start your free trial$/);
+    expect(link).toHaveTextContent("14 days free, no card needed");
+  });
+
+  it("names the terms and the policy an account agrees to", () => {
+    renderPage();
+    const main = within(screen.getByRole("main"));
+    expect(main.getByRole("link", { name: "Client Terms" })).toHaveAttribute("href", "/client-terms");
+    expect(main.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   });
 
   it("requires first name", async () => {
@@ -144,7 +151,8 @@ describe("ClientRegisterPage", () => {
     await user.type(screen.getByLabelText(/^password$/i), "short");
     await user.click(screen.getByRole("button", { name: /create account/i }));
     const passwordInput = await screen.findByLabelText(/^password$/i);
-    expect(passwordInput).toHaveAttribute("aria-describedby", "password-error");
+    // The rules stay readable next to the error.
+    expect(passwordInput).toHaveAttribute("aria-describedby", "password-help password-error");
     expect(document.getElementById("password-error")).toHaveTextContent(/at least 8 characters/i);
   });
 
@@ -213,7 +221,7 @@ describe("ClientRegisterPage", () => {
     await fillValidForm(user);
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
-    expect(await screen.findByText(/too many attempts/i)).toBeInTheDocument();
+    expect(await screen.findByText("Too many tries. Wait a minute, then try again.")).toBeInTheDocument();
   });
 
   it("shows a toast and redirects to /login when register succeeds but login fails", async () => {
@@ -288,5 +296,49 @@ describe("ClientRegisterPage", () => {
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
     expect(await screen.findByTestId("book-page")).toBeInTheDocument();
+  });
+
+  // Identity's own sentence says "Username"; people here only have an email.
+  it("an email that already has an account: says so, offers sign-in, marks the field and takes the focus there", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/register", () =>
+        HttpResponse.json({ status: 422, message: "Username 'new.client@example.com' is already taken." }, { status: 422 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage("/client-register?studioId=studio-1&redirect=%2Fbook%3Fstudio%3Dink");
+    await fillValidForm(user);
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    const message = await screen.findByRole("alert");
+    expect(message).toHaveTextContent("This email already has an account. Sign in, or use another email.");
+    expect(message).not.toHaveTextContent(/username/i);
+    await waitFor(() => expect(message).toHaveFocus());
+    expect(within(message).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login?redirect=%2Fbook%3Fstudio%3Dink");
+    expect(screen.getByLabelText(/^email$/i)).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText(/^password$/i)).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("any other refusal shows the API's own sentence and blames no field", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/register", () =>
+        HttpResponse.json({ status: 422, message: "This studio takes no new clients." }, { status: 422 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await fillValidForm(user);
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This studio takes no new clients.");
+    expect(screen.getByLabelText(/^email$/i)).toHaveAttribute("aria-invalid", "false");
+  });
+
+  it("a redirect to another site is dropped: the new client lands on Discover", async () => {
+    const user = userEvent.setup();
+    renderPage("/client-register?redirect=%2F%2Fevil.example");
+    await fillValidForm(user);
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+    expect(await screen.findByTestId("discover-page")).toBeInTheDocument();
   });
 });

@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -114,6 +114,18 @@ function renderLoggedIn(role: string) {
   return store;
 }
 
+const REFUSED = "Email or password is wrong. Check both, or reset your password. Signed up with Google? Use the Google button.";
+
+function refuseWith(status: number, body: object = {}) {
+  server.use(http.post("http://localhost/api/v1/auth/login", () => HttpResponse.json(body, { status })));
+}
+
+async function submit(user: ReturnType<typeof userEvent.setup>, email = "owner@test.com") {
+  await user.type(screen.getByLabelText(/email/i), email);
+  await user.type(screen.getByLabelText("Password"), "wrongpass");
+  await user.click(screen.getByRole("button", { name: /^sign in$/i }));
+}
+
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("LoginPage", () => {
@@ -135,7 +147,9 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText("Password")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /sign in/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /forgot password/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Start your free trial" })).toBeInTheDocument();
+    // Two ways on, of equal weight: a client account and a studio.
+    expect(screen.getByRole("link", { name: /^Create a client account/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Register your studio/ })).toBeInTheDocument();
     // Boilerplate CardDescription must be gone
     expect(
       screen.queryByText(/enter your credentials to access your account/i)
@@ -144,12 +158,12 @@ describe("LoginPage", () => {
 
   it("shows the session-expired banner when ?reason=session_expired is in the URL", () => {
     renderPage("/login?reason=session_expired");
-    expect(screen.getByText(/your session expired/i)).toBeInTheDocument();
+    expect(screen.getByText("You were signed out. Sign in again to go on.")).toBeInTheDocument();
   });
 
   it("does not show session-expired banner without the query param", () => {
     renderPage();
-    expect(screen.queryByText(/your session expired/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/you were signed out/i)).not.toBeInTheDocument();
   });
 
   it("shows email-required validation error when submitting empty form", async () => {
@@ -229,10 +243,12 @@ describe("LoginPage", () => {
     await screen.findByTestId("client-home");
   });
 
-  it("shows server error message on 401 with body", async () => {
+  // The same words for an unknown email, a wrong password and a closed account, whatever the API says: they must not
+  // tell which emails have an account.
+  it("a refused sign-in says the page's own words, not the API's", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/login", () =>
-        HttpResponse.json({ message: "Invalid credentials." }, { status: 401 }),
+        HttpResponse.json({ status: 422, message: "Invalid credentials." }, { status: 422 }),
       ),
     );
 
@@ -243,10 +259,11 @@ describe("LoginPage", () => {
     await user.type(screen.getByLabelText("Password"), "wrongpass");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
-    expect(await screen.findByText("Invalid credentials.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(REFUSED);
+    expect(screen.queryByText("Invalid credentials.")).not.toBeInTheDocument();
   });
 
-  it("falls back to generic message when 401 body has no message", async () => {
+  it("says the same when the refusal has no message", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/login", () =>
         HttpResponse.json({}, { status: 401 }),
@@ -260,7 +277,7 @@ describe("LoginPage", () => {
     await user.type(screen.getByLabelText("Password"), "wrongpass");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
-    expect(await screen.findByText("Invalid email or password.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(REFUSED);
   });
 
   it("shows network-error message when fetch fails", async () => {
@@ -275,7 +292,7 @@ describe("LoginPage", () => {
     await user.type(screen.getByLabelText("Password"), "secret123");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
-    expect(await screen.findByText(/unable to reach the server/i)).toBeInTheDocument();
+    expect(await screen.findByText("We can't reach TattooOS. Check your connection, then try again.")).toBeInTheDocument();
   });
 
   it("redirects to role home when user is already logged in", async () => {
@@ -284,14 +301,18 @@ describe("LoginPage", () => {
     await screen.findByTestId("artist-home");
   });
 
-  it("renders the TattooOS brand mark once in the hero, as an image named TattooOS", () => {
+  it("the header's logo is the only TattooOS mark: it goes home, in the file for a dark ground", () => {
     renderPage();
-    const heroSection = screen.getByText(/run your studio\. book clients\. manage your team\./i).parentElement!;
-    expect(within(heroSection).getAllByRole("img", { name: "TattooOS" })).toHaveLength(1);
-    // Brand master 1.0.0 header lockup, and no second "TattooOS" text beside it.
-    expect(within(heroSection).getByRole("img", { name: "TattooOS" }).getAttribute("src"))
-      .toBe("/brand/after-hours/1.0.0/lockups/header-on-light.svg");
-    expect(within(heroSection).queryByText("TattooOS")).not.toBeInTheDocument();
+    const header = screen.getByRole("banner");
+    const logo = within(header).getByRole("link", { name: "TattooOS — Home" });
+    expect(logo).toHaveAttribute("href", "/");
+    // Brand master 1.0.0. The page is dark on every device, so the logo never follows the device's setting.
+    expect(Array.from(logo.querySelectorAll("img")).map((img) => img.getAttribute("src"))).toEqual([
+      "/brand/after-hours/1.0.0/lockups/small-on-dark.svg",
+      "/brand/after-hours/1.0.0/marks/cartridge-micro-on-dark.svg",
+    ]);
+    expect(logo.querySelector("source")).toBeNull();
+    expect(within(screen.getByRole("main")).queryByRole("img")).not.toBeInTheDocument();
   });
 
   it("does not render the generic credential subtitle", () => {
@@ -316,7 +337,7 @@ describe("LoginPage", () => {
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
     expect(
-      await screen.findByText(/too many sign-in attempts/i)
+      await screen.findByText("Too many tries. Wait a minute, then try again.")
     ).toBeInTheDocument();
   });
 
@@ -335,7 +356,7 @@ describe("LoginPage", () => {
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
     const alertEl = await screen.findByRole("alert");
-    expect(alertEl).toHaveTextContent("Invalid credentials.");
+    expect(alertEl).toHaveTextContent(REFUSED);
   });
 
   it("email field gets aria-invalid=true and aria-describedby on validation error", async () => {
@@ -373,32 +394,25 @@ describe("LoginPage", () => {
     expect(errorEl).toHaveAttribute("role", "alert");
   });
 
-  it("the studio line's link reads 'Start your free trial' and goes to /register", () => {
+  it("the studio choice goes to /register and names the trial", () => {
     renderPage();
-    const link = screen.getByRole("link", { name: "Start your free trial" });
+    const link = screen.getByRole("link", { name: /^Register your studio/ });
     expect(link).toHaveAttribute("href", "/register");
-    expect(link.parentElement).toHaveTextContent(/^Registering a studio instead\? Start your free trial$/);
+    expect(link).toHaveTextContent("14 days free, no card needed");
   });
 
-  it("always shows a generic 'Sign up' link to /client-register (studio-less signup)", () => {
+  it("always offers a client account at /client-register (studio-less signup)", () => {
     renderPage();
-    expect(screen.getByRole("link", { name: /^sign up$/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^Create a client account/ })).toHaveAttribute(
       "href", "/client-register",
     );
   });
 
-  it("'Sign up' link carries studioId when present in the URL", () => {
+  it("the client choice carries studioId when present in the URL", () => {
     renderPage("/login?studioId=studio-1");
-    expect(screen.getByRole("link", { name: /^sign up$/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^Create a client account/ })).toHaveAttribute(
       "href", "/client-register?studioId=studio-1",
     );
-  });
-
-  it("renders the updated subtitle copy", () => {
-    renderPage();
-    expect(
-      screen.getByText("Run your studio. Book clients. Manage your team.")
-    ).toBeInTheDocument();
   });
 
   it("does NOT render the old subtitle", () => {
@@ -408,9 +422,9 @@ describe("LoginPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("renders the registration prompt with updated copy", () => {
+  it("offers newcomers a heading above the two choices", () => {
     renderPage();
-    expect(screen.getByText(/don't have an account/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "New to TattooOS?" })).toBeInTheDocument();
   });
 
   it("does NOT render the old 'New studio?' copy", () => {
@@ -418,20 +432,15 @@ describe("LoginPage", () => {
     expect(screen.queryByText(/new studio\?/i)).not.toBeInTheDocument();
   });
 
-  it("renders the legal footer with Privacy Policy link", () => {
-    renderPage();
-    expect(screen.getByRole("link", { name: /privacy policy/i })).toBeInTheDocument();
-  });
-
-  it("renders the legal footer's four links, each to its own document", () => {
+  it("the footer has the policy links and Contact, each to its own page", () => {
     renderPage();
     const footer = screen.getByRole("contentinfo");
-    const links = within(footer).getAllByRole("link");
-    expect(links.map((a) => [a.textContent?.trim(), a.getAttribute("href")])).toEqual([
+    expect(within(footer).getAllByRole("link").map((a) => [a.textContent?.trim(), a.getAttribute("href")])).toEqual([
       ["Privacy Policy", "/privacy"],
       ["Studio Terms", "/terms"],
       ["Client Terms", "/client-terms"],
-      ["Contact support", "mailto:support@tattooos.co"],
+      ["Refund Policy", "/refund-policy"],
+      ["Contact", "/contact"],
     ]);
   });
 
@@ -443,49 +452,6 @@ describe("LoginPage", () => {
     const footer = screen.getByRole("contentinfo");
     expect(within(footer).getByRole("link", { name: "Client Terms" })).toHaveAttribute("href", "/client-terms");
     expect(within(footer).queryByRole("link", { name: /terms of service/i })).not.toBeInTheDocument();
-  });
-
-  it("renders the Contact support link in the footer", () => {
-    renderPage();
-    expect(screen.getByRole("link", { name: /contact support/i })).toBeInTheDocument();
-  });
-
-  // jsdom has no layout, so each link's line is stubbed: a link named in `secondLine` sits on a second line.
-  function stubFooterLines(secondLine: string[]) {
-    return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      const below = this.tagName === "A" && secondLine.includes(this.textContent?.trim() ?? "");
-      const top = below ? 22 : 0;
-      return { top, bottom: top + 16, left: 0, right: 80, width: 80, height: 16, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
-    });
-  }
-
-  function footerDots(): string[] {
-    const footer = screen.getByRole("contentinfo");
-    return Array.from(footer.querySelectorAll<HTMLElement>("span[aria-hidden='true']")).map((d) => d.style.visibility || "shown");
-  }
-
-  it("a wrapped footer hides the dot left dangling at the line break, and keeps the others", () => {
-    const spy = stubFooterLines(["Contact support"]);
-    renderPage();
-    // Privacy · Studio Terms · Client Terms [·] / Contact support
-    expect(footerDots()).toEqual(["shown", "shown", "hidden"]);
-    spy.mockRestore();
-  });
-
-  it("a footer on one line shows every dot, and the links and their order are unchanged", () => {
-    const spy = stubFooterLines([]);
-    renderPage();
-    expect(footerDots()).toEqual(["shown", "shown", "shown"]);
-    const footer = screen.getByRole("contentinfo");
-    expect(within(footer).getAllByRole("link").map((a) => a.textContent?.trim()))
-      .toEqual(["Privacy Policy", "Studio Terms", "Client Terms", "Contact support"]);
-    spy.mockRestore();
-  });
-
-  it("the hero brand adds no tab stop", () => {
-    renderPage();
-    const heroSection = screen.getByText(/run your studio\. book clients\. manage your team\./i).parentElement!;
-    expect(heroSection.querySelectorAll("a, button, input, [tabindex]")).toHaveLength(0);
   });
 
   it("honours ?redirect= after successful login instead of going to role home", async () => {
@@ -517,34 +483,33 @@ describe("LoginPage", () => {
     expect(screen.queryByTestId("client-home")).not.toBeInTheDocument();
   });
 
-  it("password field has a placeholder", () => {
+  it("the empty password field shows no dots, which read as a password already typed", () => {
     renderPage();
-    const passwordInput = screen.getByLabelText("Password");
-    expect(passwordInput).toHaveAttribute("placeholder", "••••••••");
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("placeholder");
   });
 
-  it("Forgot password link has accessible touch target (py-2 class applied)", () => {
+  it("the 'Forgot password?' link is a 44px target", () => {
     renderPage();
     const forgotLink = screen.getByRole("link", { name: /forgot password/i });
     expect(forgotLink).toBeInTheDocument();
-    expect(forgotLink).toHaveClass("py-2");
+    expect(forgotLink).toHaveClass("min-h-11");
   });
 });
 
-describe("LoginPage — Remember me", () => {
+describe("LoginPage — Keep me signed in", () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
   });
 
-  it("renders a 'Remember me' checkbox checked by default", () => {
+  it("renders a 'Keep me signed in' checkbox, checked by default, with its help line", () => {
     renderPage();
-    const checkbox = screen.getByRole("checkbox", { name: /remember me/i });
-    expect(checkbox).toBeInTheDocument();
+    const checkbox = screen.getByRole("checkbox", { name: "Keep me signed in" });
     expect(checkbox).toBeChecked();
+    expect(checkbox).toHaveAccessibleDescription("Turn this off on a shared tablet or computer.");
   });
 
-  it("stores token in localStorage when 'Remember me' is checked (default)", async () => {
+  it("stores token in localStorage when 'Keep me signed in' is checked (default)", async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -557,11 +522,11 @@ describe("LoginPage — Remember me", () => {
     expect(sessionStorage.getItem("auth_token")).toBeNull();
   });
 
-  it("stores token in sessionStorage when 'Remember me' is unchecked", async () => {
+  it("stores token in sessionStorage when 'Keep me signed in' is unchecked", async () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole("checkbox", { name: /remember me/i }));
+    await user.click(screen.getByRole("checkbox", { name: "Keep me signed in" }));
 
     await user.type(screen.getByLabelText(/email/i), "owner@test.com");
     await user.type(screen.getByLabelText("Password"), "secret123");
@@ -572,10 +537,10 @@ describe("LoginPage — Remember me", () => {
     expect(localStorage.getItem("auth_token")).toBeNull();
   });
 
-  it("'Forgot password?' and 'Remember me' are on the same row", () => {
+  it("'Forgot password?' and 'Keep me signed in' are on the same row", () => {
     renderPage();
     const forgotLink = screen.getByRole("link", { name: /forgot password/i });
-    const checkbox   = screen.getByRole("checkbox", { name: /remember me/i });
+    const checkbox   = screen.getByRole("checkbox", { name: "Keep me signed in" });
     expect(forgotLink.closest("div")).toBe(checkbox.closest("label")?.closest("div"));
   });
 });
@@ -641,7 +606,7 @@ describe("LoginPage — OAuth", () => {
   });
 
   // OAUTH-ERROR-HIDDEN (21 Dec): the API's real answer for a Google account with no TattooOS account.
-  it("no account (OAUTH_NO_ACCOUNT): the message, then Sign up (keeping studioId) and Start your free trial", async () => {
+  it("no account (OAUTH_NO_ACCOUNT): the question, then a client account (keeping studioId) and a studio, once each", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/oauth/login", () =>
         HttpResponse.json(
@@ -656,13 +621,141 @@ describe("LoginPage — OAuth", () => {
 
     await user.click(screen.getByRole("button", { name: /continue with google/i }));
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("No account found with this email. Please register first.");
-    const signUps = screen.getAllByRole("link", { name: "Sign up" });
-    expect(signUps).toHaveLength(2); // the alert's, then the footer's
-    expect(signUps[0]).toHaveAttribute("href", "/client-register?studioId=studio-1");
-    const trials = screen.getAllByRole("link", { name: "Start your free trial" });
-    expect(trials).toHaveLength(2);
-    expect(trials[0]).toHaveAttribute("href", "/register");
+    expect(await screen.findByText("No TattooOS account uses this Google email yet. What do you want to create?")).toBeInTheDocument();
+    // The two choices already on the page answer it: they get short names, and the heading above them goes.
+    expect(screen.getByRole("link", { name: /^Client account/ })).toHaveAttribute("href", "/client-register?studioId=studio-1");
+    expect(screen.getByRole("link", { name: /^Studio\s?14 days free/ })).toHaveAttribute("href", "/register");
+    expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^(Create a client account|Register your studio)/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("LoginPage — after a refusal (ACCOUNT-PAGES)", () => {
+  it("the message has the focus and describes both fields, which are marked invalid", async () => {
+    refuseWith(422, { status: 422, message: "Invalid credentials." });
+    renderPage();
+    await submit(userEvent.setup());
+
+    const message = await screen.findByRole("alert");
+    await waitFor(() => expect(message).toHaveFocus());
+    for (const field of [screen.getByLabelText(/email/i), screen.getByLabelText("Password")]) {
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(field).toHaveAccessibleDescription(REFUSED);
+    }
+  });
+
+  it.each([
+    [429, "Too many tries. Wait a minute, then try again.", "status"],
+    [500, "Something went wrong on our side. Try again in a moment.", "alert"],
+  ])("a %i isn't the fields' fault: they stay valid", async (status, words, role) => {
+    refuseWith(status, { status, message: "x" });
+    renderPage();
+    await submit(userEvent.setup());
+
+    const message = await screen.findByText(words);
+    expect(message.closest(`[role="${role}"]`)).toHaveFocus();
+    for (const field of [screen.getByLabelText(/email/i), screen.getByLabelText("Password")]) {
+      expect(field).toHaveAttribute("aria-invalid", "false");
+      expect(field).not.toHaveAccessibleDescription();
+    }
+  });
+
+  it("the next try takes the message of the last arrival away", async () => {
+    refuseWith(422);
+    renderPage("/login?reason=session_expired");
+    await submit(userEvent.setup());
+    expect(await screen.findByRole("alert")).toHaveTextContent(REFUSED);
+    expect(screen.queryByText(/you were signed out/i)).not.toBeInTheDocument();
+  });
+
+  it("both ways to the reset page carry the typed email in the history entry, never in the address", async () => {
+    refuseWith(422);
+    const router = createMemoryRouter(
+      [{ path: "/login", element: <LoginPage /> }, { path: "/forgot-password", element: <div data-testid="forgot" /> }],
+      { initialEntries: ["/login"] },
+    );
+    render(<Provider store={makeStore()}><RouterProvider router={router} /></Provider>);
+    const user = userEvent.setup();
+    await submit(user, "ana@test.com");
+    await screen.findByRole("alert");
+
+    for (const name of ["Forgot password?", "reset your password"]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", "/forgot-password");
+    }
+    await user.click(screen.getByRole("link", { name: "reset your password" }));
+    await screen.findByTestId("forgot");
+    expect(router.state.location.state).toEqual({ email: "ana@test.com" });
+    expect(router.state.location.search + router.state.location.hash).toBe("");
+  });
+});
+
+describe("LoginPage — while it signs in (ACCOUNT-PAGES)", () => {
+  it("a second press, by click or Enter, sends nothing, and the button keeps its place in the Tab order", async () => {
+    let requests = 0;
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    server.use(
+      http.post("http://localhost/api/v1/auth/login", async () => {
+        requests += 1;
+        await answered;
+        return HttpResponse.json({}, { status: 422 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await submit(user);
+
+    const busy = await screen.findByRole("button", { name: /signing in/i });
+    expect(busy).not.toBeDisabled();
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    await user.click(busy);
+    await user.type(screen.getByLabelText("Password"), "{Enter}");
+    answer();
+
+    await screen.findByRole("alert");
+    expect(requests).toBe(1);
+  });
+});
+
+describe("LoginPage — why someone is here (ACCOUNT-PAGES)", () => {
+  it.each([
+    ["?reason=password_changed", "Your password is changed. Sign in with the new one."],
+    ["?verified=true", "Your email is confirmed. You can sign in."],
+    ["?email-changed=true", "Your email is changed. Sign in with the new one."],
+  ])("%s says so, without interrupting a screen reader", (search, words) => {
+    renderPage(`/login${search}`);
+    expect(screen.getByText(words).closest("[role='status']")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("the title names what they came for, and a sign-up keeps it", () => {
+    renderPage("/login?redirect=%2Fbook%3Fstudio%3Dink");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign in to book");
+    expect(screen.getByRole("link", { name: /^Create a client account/ }))
+      .toHaveAttribute("href", "/client-register?redirect=%2Fbook%3Fstudio%3Dink");
+  });
+
+  it("a redirect to another site is dropped: plain title, plain link, and the role's own home after signing in", async () => {
+    renderPage("/login?redirect=%2F%2Fevil.example%2Fbook");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Sign in$/);
+    expect(screen.getByRole("link", { name: /^Create a client account/ })).toHaveAttribute("href", "/client-register");
+    await submit(userEvent.setup());
+    expect(await screen.findByTestId("owner-home")).toBeInTheDocument();
+  });
+});
+
+describe("LoginPage — Caps Lock (ACCOUNT-PAGES)", () => {
+  it("says so while it is on in the password field, and stops when it is off or the field is left", () => {
+    renderPage();
+    const password = screen.getByLabelText("Password");
+
+    fireEvent.keyDown(password, { key: "A", modifierCapsLock: true });
+    expect(screen.getByText("Caps Lock is on.")).toBeInTheDocument();
+    fireEvent.keyUp(password, { key: "CapsLock", modifierCapsLock: false });
+    expect(screen.queryByText("Caps Lock is on.")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(password, { key: "A", modifierCapsLock: true });
+    fireEvent.blur(password);
+    expect(screen.queryByText("Caps Lock is on.")).not.toBeInTheDocument();
   });
 });

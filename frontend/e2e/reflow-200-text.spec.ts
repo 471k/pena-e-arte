@@ -109,10 +109,10 @@ for (const width of [320, 360] as const) {
   }
 }
 
-// SMALL-FIXES (19 Dec 2026): sign-in's "Remember me" / "Forgot password?" row didn't wrap, so "Forgot password?" ran past
-// the screen at 320 and 360px with 200% text. Measured on the card, which holds everything the visitor has to reach.
+// SMALL-FIXES (19 Dec 2026): sign-in's "Keep me signed in" (then "Remember me") / "Forgot password?" row didn't wrap, so
+// "Forgot password?" ran past the screen at 320 and 360px with 200% text. The whole page is in account-pages.spec.ts.
 for (const width of [320, 360] as const) {
-  test(`/login at ${width}px and 200% text: "Forgot password?" and the card stay inside the screen`, async ({ page }) => {
+  test(`/login at ${width}px and 200% text: "Forgot password?" and the form stay inside the screen`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
     await page.setViewportSize({ width, height: 800 });
     await page.addInitScript(() => {

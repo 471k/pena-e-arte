@@ -80,7 +80,7 @@ describe("VerifyEmailPage", () => {
     );
     renderAt("/verify-email?userId=u1&token=abc");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Verifying your email");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Confirming your email…");
   });
 
   it("A11Y3: the success title is the page's one h1", async () => {
@@ -88,14 +88,14 @@ describe("VerifyEmailPage", () => {
       http.get("http://localhost/api/v1/auth/verify-email", () => new HttpResponse(null, { status: 204 })),
     );
     renderAt("/verify-email?userId=u1&token=abc");
-    expect(await screen.findByRole("heading", { level: 1, name: "Email confirmed!" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Email confirmed" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("A11Y3: the failure title is the page's one h1", () => {
     renderAt("/verify-email");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Verification failed");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("We couldn't confirm your email");
   });
 
   it("shows success when the backend confirms the token", async () => {
@@ -105,13 +105,13 @@ describe("VerifyEmailPage", () => {
 
     renderAt("/verify-email?userId=u1&token=abc");
 
-    expect(await screen.findByText(/email confirmed!/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Email confirmed" })).toBeInTheDocument();
   });
 
   it("shows an error when required query params are missing", async () => {
     renderAt("/verify-email");
 
-    expect(await screen.findByText(/verification failed/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "We couldn't confirm your email" })).toBeInTheDocument();
   });
 
   it("shows an error when the backend rejects the token", async () => {
@@ -122,7 +122,7 @@ describe("VerifyEmailPage", () => {
 
     renderAt("/verify-email?userId=u1&token=bad");
 
-    expect(await screen.findByText(/verification failed/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "We couldn't confirm your email" })).toBeInTheDocument();
   });
 
   it("refreshes the session token when the user already has an active session", async () => {
@@ -139,7 +139,7 @@ describe("VerifyEmailPage", () => {
     const store = makeStore({ token: "stale-token", refreshToken: "old-refresh-token" });
     renderAt("/verify-email?userId=u1&token=abc", store);
 
-    await screen.findByText(/email confirmed!/i);
+    await screen.findByRole("heading", { name: "Email confirmed" });
 
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -159,7 +159,7 @@ describe("VerifyEmailPage", () => {
 
     renderAt("/verify-email?userId=u1&token=abc");
 
-    await screen.findByText(/email confirmed!/i);
+    await screen.findByRole("heading", { name: "Email confirmed" });
     expect(refreshCalled).toBe(false);
   });
 });

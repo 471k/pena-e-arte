@@ -1,26 +1,27 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, Loader2 } from "lucide-react";
-import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useRef } from "react";
+import { useForm, useWatch, type Control } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath } from "@/app/router";
-import { AuthShellFooter } from "@/shared/components/AuthShellFooter";
-import { Alert, AlertDescription } from "@/shared/components/ui/alert";
-import { GuestAuthHeader } from "@/shared/components/GuestAuthHeader";
 import { Button } from "@/shared/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
-import { Label } from "@/shared/components/ui/label";
 import { PasswordInput } from "@/shared/components/ui/password-input";
 import { PasswordMatchIndicator } from "@/shared/components/ui/password-match-indicator";
 import { PasswordStrengthMeter } from "@/shared/components/ui/PasswordStrengthMeter";
+import { StatusMessage } from "@/shared/components/ui/status-message";
+import { apiErrorBody } from "@/shared/utils/apiError";
 import { decodeToken } from "@/shared/utils/jwt";
+import { safeRedirect } from "@/shared/utils/safeRedirect";
 import { useLoginMutation, useRegisterUserMutation } from "../authApi";
 import { setCredentials } from "../authSlice";
-import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
+import { AccountChoices } from "./account/AccountChoices";
+import { ACCOUNT_COPY } from "./account/accountCopy";
+import { accountError } from "./account/accountError";
+import { AccountField } from "./account/AccountField";
+import { AccountPageLayout } from "./account/AccountPageLayout";
 
 const schema = z
   .object({
@@ -45,6 +46,8 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>;
 
+const MESSAGE_ID = "sign-up-message";
+
 export function ClientRegisterPage() {
   const dispatch   = useAppDispatch();
   const navigate   = useNavigate();
@@ -56,7 +59,7 @@ export function ClientRegisterPage() {
   // studio membership gets created on demand later via the switch-studio flow, the
   // first time they book. /book needs an active tenant to be useful, so send a
   // studio-less registrant to Discover to pick their first studio instead.
-  const redirectTo = params.get("redirect") ?? (studioId ? "/book" : "/discover");
+  const redirectTo = safeRedirect(params.get("redirect")) || (studioId ? "/book" : "/discover");
 
   const [registerUser, { isLoading: isRegistering, error: registerError }] =
     useRegisterUserMutation();
@@ -78,12 +81,15 @@ export function ClientRegisterPage() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema), mode: "onTouched" });
 
-  const passwordValue        = watch("password");
-  const confirmPasswordValue = watch("confirmPassword");
+  const messageRef = useRef<HTMLDivElement>(null);
+  // A refused sign-up takes the keyboard to its message. Acceptable useEffect: focus, not data.
+  useEffect(() => {
+    if (registerError) messageRef.current?.focus();
+  }, [registerError]);
 
   async function onSubmit(values: FormValues) {
     try {
@@ -115,170 +121,69 @@ export function ClientRegisterPage() {
     }
   }
 
-  const serverError = registerError
-    ? "data" in registerError
-      ? registerError.status === 429
-        ? "Too many attempts. Please try again in a few minutes."
-        : (registerError.data as { message?: string; detail?: string })?.message ??
-          (registerError.data as { message?: string; detail?: string })?.detail ??
-          "Registration failed. Please try again."
-      : "Unable to reach the server. Please try again."
+  const signInUrl = `/login${params.get("redirect") ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`;
+  // Identity's own words name the account's "username"; people here only have an email. As in registerErrors.ts.
+  const emailTaken = /is already taken/i.test(apiErrorBody(registerError)?.message ?? "");
+  const failure = registerError
+    ? accountError(registerError, emailTaken ? (
+        <>This email already has an account. <Link to={signInUrl} className="text-link underline underline-offset-4 hover:text-foreground">Sign in</Link>, or use another email.</>
+      ) : undefined)
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <GuestAuthHeader />
-
-      <div className="flex-1 flex items-center justify-center p-4 relative overflow-hidden">
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse 90% 55% at 50% -5%, rgba(113,113,122,0.18) 0%, transparent 100%)",
-          }}
-          aria-hidden="true"
-        />
-
-        <div className="w-full max-w-md space-y-6 relative">
-          <div className="flex flex-col items-center gap-2 text-center">
-            {/* Brand master 1.0.0 header lockup (189x32). m-2 keeps the package's 8px clear space. */}
-            <TattooOSLogo variant="header" className="m-2" />
-            <p className="text-sm text-foreground/65">
-              Create a client account to book appointments.
-            </p>
-          </div>
-
-          <Card className="dark:bg-zinc-900/80 dark:border-zinc-800 shadow-lg dark:shadow-black/60">
-            <CardHeader>
-              <CardTitle as="h1">Create your account</CardTitle>
-              <CardDescription>Free client account — book, track, and manage your appointments.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="firstName">First name</Label>
-                  <Input
-                    id="firstName"
-                    type="text"
-                    autoComplete="given-name"
-                    placeholder="Alex"
-                    {...register("firstName")}
-                    aria-invalid={!!errors.firstName}
-                    aria-describedby={errors.firstName ? "firstName-error" : undefined}
-                  />
-                  {errors.firstName && (
-                    <p id="firstName-error" className="text-xs text-destructive-text" role="alert">
-                      {errors.firstName.message}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    {...register("email")}
-                    aria-invalid={!!errors.email}
-                    aria-describedby={errors.email ? "email-error" : undefined}
-                  />
-                  {errors.email && (
-                    <p id="email-error" className="text-xs text-destructive-text" role="alert">
-                      {errors.email.message}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="password">Password</Label>
-                  <PasswordInput
-                    id="password"
-                    autoComplete="new-password"
-                    placeholder="••••••••"
-                    {...register("password")}
-                    aria-invalid={!!errors.password}
-                    aria-describedby={errors.password ? "password-error" : undefined}
-                  />
-                  {errors.password && (
-                    <p id="password-error" className="text-xs text-destructive-text" role="alert">
-                      {errors.password.message}
-                    </p>
-                  )}
-                  <PasswordStrengthMeter password={passwordValue ?? ""} />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="confirmPassword">Confirm password</Label>
-                  <PasswordInput
-                    id="confirmPassword"
-                    autoComplete="new-password"
-                    placeholder="••••••••"
-                    {...register("confirmPassword")}
-                    aria-invalid={!!errors.confirmPassword}
-                    aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
-                  />
-                  <PasswordMatchIndicator password={passwordValue ?? ""} confirm={confirmPasswordValue ?? ""} />
-                  {errors.confirmPassword && (
-                    <p id="confirmPassword-error" className="text-xs text-destructive-text" role="alert">
-                      {errors.confirmPassword.message}
-                    </p>
-                  )}
-                </div>
-
-                {serverError && (
-                  <Alert variant="destructive" role="alert">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertDescription>{serverError}</AlertDescription>
-                  </Alert>
-                )}
-
-                <Button
-                  type="submit"
-                  className="w-full border-0"
-                  disabled={isLoading}
-                >
-                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Create account
-                </Button>
-
-                <p className="mt-3 text-center text-xs text-muted-foreground">
-                  By creating an account you agree to our{" "}
-                  <Link to="/client-terms" className="underline underline-offset-2 hover:text-foreground">
-                    Client Terms of Use
-                  </Link>{" "}
-                  and{" "}
-                  <Link to="/privacy" className="underline underline-offset-2 hover:text-foreground">
-                    Privacy Policy
-                  </Link>
-                  .
-                </p>
-              </form>
-
-              <AuthShellFooter>
-                Already have an account?{" "}
-                <Link
-                  to={`/login${redirectTo !== "/book" ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`}
-                  className="underline underline-offset-4 text-foreground/65 hover:text-foreground py-2 inline-block"
-                >
-                  Sign in
-                </Link>
-              </AuthShellFooter>
-            </CardContent>
-          </Card>
-
-          <p className="text-center text-sm text-foreground/65">
-            Registering a studio instead?{" "}
-            <Link
-              to="/register"
-              className="underline underline-offset-4 hover:text-foreground/70"
-            >
-              Start your free trial
-            </Link>
-          </p>
+    <AccountPageLayout title="Create your client account" intro="Book and manage your appointments. It's free." art="stencil">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+        <AccountField id="firstName" label="First name" error={errors.firstName?.message}>
+          {(aria) => <Input {...aria} type="text" autoComplete="given-name" autoFocus {...register("firstName")} />}
+        </AccountField>
+        <AccountField id="email" label="Email" error={errors.email?.message} messageId={emailTaken ? MESSAGE_ID : undefined}>
+          {(aria) => <Input {...aria} type="email" autoComplete="email" placeholder="you@example.com" {...register("email")} />}
+        </AccountField>
+        <div className="space-y-2">
+          <AccountField id="password" label="Password" error={errors.password?.message} help={ACCOUNT_COPY.passwordRules}>
+            {(aria) => <PasswordInput {...aria} autoComplete="new-password" {...register("password")} />}
+          </AccountField>
+          <Strength control={control} />
         </div>
+        <div className="space-y-2">
+          <AccountField id="confirmPassword" label="Confirm password" error={errors.confirmPassword?.message}>
+            {(aria) => <PasswordInput {...aria} autoComplete="new-password" {...register("confirmPassword")} />}
+          </AccountField>
+          <Match control={control} />
+        </div>
+
+        {failure && <StatusMessage ref={messageRef} id={MESSAGE_ID} kind={failure.kind}>{failure.text}</StatusMessage>}
+
+        <p role="status" className="sr-only">{isLoading ? "Creating your account…" : ""}</p>
+        <Button type="submit" loading={isLoading} className="min-h-12 w-full text-base font-semibold aria-disabled:bg-primary-hover aria-disabled:opacity-100">
+          {isLoading ? "Creating your account…" : "Create account"}
+        </Button>
+      </form>
+
+      <p className="mt-4 text-sm text-muted-foreground">
+        By creating an account you agree to our{" "}
+        <Link to="/client-terms" className="whitespace-nowrap text-link underline underline-offset-4 hover:text-foreground">Client Terms</Link> and{" "}
+        <Link to="/privacy" className="whitespace-nowrap text-link underline underline-offset-4 hover:text-foreground">Privacy Policy</Link>.
+      </p>
+
+      <div className="mt-7">
+        <AccountChoices
+          choices={[
+            { to: signInUrl, title: "Sign in", text: "You already have an account" },
+            { to: "/register", title: "Register your studio", text: ACCOUNT_COPY.studioLine },
+          ]}
+        />
       </div>
-    </div>
+    </AccountPageLayout>
   );
+}
+
+// These two watch the passwords themselves, so a keystroke re-renders one line and not the page.
+function Strength({ control }: { control: Control<FormValues> }) {
+  return <PasswordStrengthMeter password={useWatch({ control, name: "password" }) ?? ""} />;
+}
+
+function Match({ control }: { control: Control<FormValues> }) {
+  const [password, confirm] = useWatch({ control, name: ["password", "confirmPassword"] });
+  return <PasswordMatchIndicator password={password ?? ""} confirm={confirm ?? ""} />;
 }

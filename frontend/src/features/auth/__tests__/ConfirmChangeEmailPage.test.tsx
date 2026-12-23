@@ -31,7 +31,7 @@ describe("ConfirmChangeEmailPage", () => {
 
     renderAt("/confirm-change-email?userId=u1&newEmail=new%40test.com&token=abc");
 
-    expect(await screen.findByText(/email changed!/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Email changed" })).toBeInTheDocument();
   });
 
   it("shows an error when the token is invalid", async () => {
@@ -43,13 +43,13 @@ describe("ConfirmChangeEmailPage", () => {
 
     renderAt("/confirm-change-email?userId=u1&newEmail=new%40test.com&token=bad");
 
-    expect(await screen.findByText(/confirmation failed/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "We couldn't change your email" })).toBeInTheDocument();
   });
 
   it("shows an error when required query params are missing", async () => {
     renderAt("/confirm-change-email");
 
-    expect(await screen.findByText(/confirmation failed/i)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "We couldn't change your email" })).toBeInTheDocument();
   });
 
   // A11Y3 (9 Dec 2026): the page had no heading at all. Each state's title is the page's one h1.
@@ -67,13 +67,13 @@ describe("ConfirmChangeEmailPage", () => {
       http.get("http://localhost/api/v1/auth/confirm-change-email", () => new HttpResponse(null, { status: 204 })),
     );
     renderAt("/confirm-change-email?userId=u1&newEmail=new%40test.com&token=abc");
-    expect(await screen.findByRole("heading", { level: 1, name: "Email changed!" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Email changed" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("A11Y3: the failure title is the page's one h1", () => {
     renderAt("/confirm-change-email");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Confirmation failed");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("We couldn't change your email");
   });
 });

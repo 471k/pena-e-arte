@@ -210,7 +210,7 @@ const router = createBrowserRouter([
       },
     ],
   },
-  { path: "/login", ...lazyPage(() => import("@/features/auth/components/LoginPage"), "LoginPage", inPublicTheme) },
+  { path: "/login", ...lazyPage(() => import("@/features/auth/components/LoginPage"), "LoginPage", inInk) },
 ]);
 
 // After login, redirect by role:
@@ -520,10 +520,10 @@ or test name. Check width and spacing too, not height alone.
 ## Public ink scope and paper (REDESIGN-INK, 2026-12-18)
 
 - **Two public palettes.** `data-theme="public"` (brand accents on the public palette) is every public page's scope,
-  except Home, Discover, studio sign-up (20 Dec 2026) and the six pages for studios (22 Dec 2026), which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
+  except Home, Discover, the six pages for studios (22 Dec 2026) and the account pages (studio sign-up 20 Dec 2026, the others 23 Dec 2026), which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
   ground, **dark in both colour schemes** (no `prefers-color-scheme` block). `PublicContentLayout` and
-  `PublicThemeScope` take `theme?: "public" | "public-ink"` (default `"public"`); only `HomePage` and the router's
-  `/discover` and `/register` pass the ink value. Never add a page to the ink scope without the decision being made first.
+  `PublicThemeScope` take `theme?: "public" | "public-ink"` (default `"public"`); only `HomePage`, `StudioContentLayout` and the router's
+  `inInk` routes (`/discover` and the seven account pages) pass the ink value. Never add a page to the ink scope without the decision being made first.
 - **Pages for studios** (`/features`, `/pricing`, `/faq`, `/use/*`) use `StudioContentLayout`, not `PublicContentLayout`: always ink, with
   `StudioPageHeader` (Features, Pricing, FAQ, Sign in, the trial; 44px links, one row from 320px, the logo on the h1's line through
   `CONTAINER`; the trial button from 700px) and `SiteFooter variant="studio"` ("Find a studio" first). **The trial button is filled and
@@ -614,11 +614,28 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   Google's button is done in Phi's own Chrome through the Claude in Chrome extension, read-only.
 - **A rejected RTK Query call isn't an `Error`** (OAUTH-ERROR-HIDDEN, 2026-12-21): read it with `apiErrorBody`
   (`shared/utils/apiError.ts`); never `err instanceof Error ? … : generic` for an API call. `OAuthButtons` maps a
-  refused sign-in to words (server message; 429, 5xx and network words of its own) and, on the API's
-  `OAUTH_NO_ACCOUNT` code, shows the `signUpLinks` the page passes (`/login` passes its own, keeping `studioId`).
+  refused sign-in to words (server message; 429, 5xx, network and "no account" words of its own). It offers no way on
+  itself: a page that has one checks `isNoAccount(err)` in its `onToken` before it rethrows (`/login` renames its two choices).
 - **White bars on the ink page:** Chrome paints an opaque light backdrop beside a light-scheme frame on a
   `color-scheme: dark` page. The container gives Google's frame `color-scheme: light` in the ink scope only
   (`[[data-theme=public-ink]_&]:[&_iframe]:[color-scheme:light]`); other pages leave it alone.
+
+## The account pages (ACCOUNT-PAGES, 2026-12-23)
+
+- **Shell:** `/login`, `/client-register`, `/forgot-password`, `/reset-password`, `/verify-email` and `/confirm-change-email` use
+  `features/auth/components/account/AccountPageLayout.tsx` (skip link, `GuestAuthHeader`, one `<main>`, the h1, a 400px form, a moth from 1000px,
+  `SiteFooter variant="account"`). `/register` keeps its own column and shares the header, the footer and the message box.
+- **The header is pinned only while it is one row.** The page root is a size container (`@container`) and the header unpins under 19rem of it,
+  which is where large text wraps it. A page that uses `GuestAuthHeader` needs `@container` on its root.
+- **The fields never move.** Whatever appears (a message, Google's button) comes below them or in room kept free for it.
+  `e2e/account-pages.spec.ts` measures it.
+- **One message box, `StatusMessage`** (`error`, `wait`, `info`, `success`): only `error` is an `alert`, the icon tells the kind as well as the
+  colour, and a form moves the focus to it. What to say for a failed call comes from `accountError(error, wordsForARefusal)`.
+- **A refused sign-in says the same words** for every reason. Never show the API's sentence there.
+- **`?redirect=` goes through `safeRedirect`** (`shared/utils`), never straight to `navigate`. Why someone is here is the title: a row in
+  `signInTitle` (`accountCopy.ts`).
+- **A typed email travels in router state**, never in an address, a log line or storage.
+- **A busy button is `loading`, not `disabled`:** it keeps the focus, and a second press or Enter sends nothing.
 
 ## The owner's home and the shared header (OWNER-DASHBOARD, 2026-12-21)
 
@@ -671,7 +688,7 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   "dark"). Never add a `prefers-color-scheme` media query in a component; use `useColorScheme().effective`.
 - **The logo** (`TattooOSLogo` surface "auto") picks its file from `effective` when a choice is set, and keeps
   `<source media>` on Device so the first paint matches the device.
-- **`public-ink`** (Home, Discover, `/register`, the pages for studios) is dark under every choice and has no twin.
+- **`public-ink`** (Home, Discover, the account pages, the pages for studios) is dark under every choice and has no twin.
 
 ## Component Rules
 

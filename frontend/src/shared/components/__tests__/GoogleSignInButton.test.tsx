@@ -6,7 +6,7 @@ import { GoogleSignInButton } from "@/shared/components/GoogleSignInButton";
 // The failure line blames the browser or a blocker, not Google (21 Dec): it shows when Google's script or button
 // never arrives, which is almost always a blocker, a browser setting or no network to Google.
 const FAILURE_LINE =
-  "Google sign-in didn't load. Your browser or an ad blocker may be blocking it. You can sign in with your email instead.";
+  "Google's button didn't load. An ad blocker may be stopping it. You can use your email instead.";
 
 describe("GoogleSignInButton", () => {
   const originalGoogle = window.google;
@@ -25,14 +25,14 @@ describe("GoogleSignInButton", () => {
 
     render(<GoogleSignInButton onCredential={vi.fn()} />);
     // It waits for the async script first, without a message and without a Tab stop.
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.getByTestId("google-signin-button")).toHaveAttribute("inert");
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(8000);
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent(FAILURE_LINE);
+    expect(screen.getByRole("status")).toHaveTextContent(FAILURE_LINE);
   });
 
   it("hides the button container when the SDK never loads", async () => {
@@ -74,7 +74,7 @@ describe("GoogleSignInButton", () => {
     const container = screen.getByTestId("google-signin-button");
     expect(container).not.toHaveAttribute("inert");
     expect(container).not.toHaveClass("hidden");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   describe("when the SDK is loaded", () => {
@@ -110,7 +110,7 @@ describe("GoogleSignInButton", () => {
       });
 
       expect(screen.getByTestId("google-signin-button")).not.toHaveClass("hidden");
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
     it("shows the fallback message when the iframe never renders (0x0)", async () => {
@@ -124,7 +124,7 @@ describe("GoogleSignInButton", () => {
         await vi.advanceTimersByTimeAsync(2500);
       });
 
-      expect(screen.getByRole("alert")).toHaveTextContent(FAILURE_LINE);
+      expect(screen.getByRole("status")).toHaveTextContent(FAILURE_LINE);
     });
 
     // Release gate, 25 Nov: in Google's refusal state the iframe is 0x0 but tabbable. Until it is
@@ -184,7 +184,7 @@ describe("GoogleSignInButton", () => {
       expect(container).not.toHaveClass("opacity-0");
       expect(container).not.toHaveClass("invisible");
       expect(container).not.toHaveClass("hidden");
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
     it("is never invisible while it waits for Google's script either", async () => {

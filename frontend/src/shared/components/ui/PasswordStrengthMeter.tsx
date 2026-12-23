@@ -4,17 +4,16 @@ interface Props {
 
 type Strength = "weak" | "fair" | "good" | "strong";
 
+const hasAllKinds = (pw: string): boolean => /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /\d/.test(pw);
+
 function getStrength(pw: string): Strength | null {
   if (!pw) return null;
   const len        = pw.length;
-  const hasUpper   = /[A-Z]/.test(pw);
-  const hasLower   = /[a-z]/.test(pw);
-  const hasDigit   = /\d/.test(pw);
   const hasSpecial = /[^A-Za-z0-9]/.test(pw);
 
-  if (len < 8)                                         return "weak";
-  if (len < 10 || !(hasUpper && hasLower && hasDigit))  return "fair";
-  if (len < 12 || !hasSpecial)                          return "good";
+  if (len < 8)                       return "weak";
+  if (len < 10 || !hasAllKinds(pw))  return "fair";
+  if (len < 12 || !hasSpecial)       return "good";
   return "strong";
 }
 
@@ -57,7 +56,9 @@ export function PasswordStrengthMeter({ password }: Props) {
           {LABELS[strength]}
         </span>
         {strength === "weak" && " — use at least 8 characters"}
-        {strength === "fair" && " — add uppercase, lowercase, and a number"}
+        {strength === "fair" && (hasAllKinds(password)
+          ? " — a few more characters make it stronger"
+          : " — add uppercase, lowercase, and a number")}
         {strength === "good" && " — add a symbol (!@#…) to make it strong"}
       </p>
     </div>

@@ -30,6 +30,8 @@ interface GsiButtonConfiguration {
   text?:  "signin_with" | "signup_with" | "continue_with" | "signin";
   shape?: "rectangular" | "pill" | "circle" | "square";
   width?: number;
+  /** Without it Google picks the language of the person's browser or Google account. */
+  locale?: string;
 }
 
 interface Google {

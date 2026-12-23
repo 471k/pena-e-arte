@@ -180,7 +180,7 @@ test.describe("Google sign-in button: drawn by a button that only draws when sho
 
       await expect(container).toHaveAttribute("data-status", "ready", { timeout: 5000 });
       await expect(frameOf(page)).toHaveCSS("width", "300px");
-      await expect(page.getByText("Google sign-in didn't load", { exact: false })).toHaveCount(0);
+      await expect(page.getByText("Google's button didn't load", { exact: false })).toHaveCount(0);
     });
   }
 
@@ -214,8 +214,8 @@ test.describe("Google sign-in button: drawn by a button that only draws when sho
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
     expect(isLight(await frameCentre(page)), "a light backdrop in the frame on /register").toBe(false);
 
-    // /login on a dark device: the page is dark now (COLOR-SCHEME-NATIVE), and the frame still light.
-    await page.emulateMedia({ colorScheme: "dark" });
+    // /login, ink too since ACCOUNT-PAGES (23 Dec 2026): dark on a light device as well, and the frame still light.
+    await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/login");
     await expect(page.getByTestId("google-signin-button")).toHaveAttribute("data-status", "ready", { timeout: 5000 });
     await expect(frameOf(page)).toHaveCSS("width", "300px");
@@ -223,9 +223,10 @@ test.describe("Google sign-in button: drawn by a button that only draws when sho
     await expect(frameOf(page)).toHaveCSS("color-scheme", "light");
     expect(isLight(await frameCentre(page)), "a light backdrop in the frame on a dark /login").toBe(false);
 
-    // /login on a light device: nothing set on the page, the frame light, nothing to see.
-    await page.emulateMedia({ colorScheme: "light" });
-    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("normal");
+    // And on a dark device.
+    await page.emulateMedia({ colorScheme: "dark" });
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
     await expect(frameOf(page)).toHaveCSS("color-scheme", "light");
+    expect(isLight(await frameCentre(page)), "a light backdrop in the frame on /login on a dark device").toBe(false);
   });
 });

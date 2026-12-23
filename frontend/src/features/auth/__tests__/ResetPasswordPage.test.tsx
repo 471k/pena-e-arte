@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -34,95 +34,116 @@ function renderPage(search = "?email=owner%40test.com&token=tok123") {
     middleware: (gd) => gd().concat(authApi.middleware),
   });
 
-  const { container } = render(
-    <Provider store={store}>
-      <MemoryRouter initialEntries={[`/reset-password${search}`]}>
-        <Routes>
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/login"          element={<div data-testid="login-page" />} />
-          <Route path="/forgot-password" element={<div data-testid="forgot-password-page" />} />
-        </Routes>
-      </MemoryRouter>
-    </Provider>,
+  const router = createMemoryRouter(
+    [
+      { path: "/reset-password",  element: <ResetPasswordPage /> },
+      { path: "/login",           element: <div data-testid="login-page" /> },
+      { path: "/forgot-password", element: <div data-testid="forgot-password-page" /> },
+    ],
+    { initialEntries: [`/reset-password${search}`] },
   );
-  return { store, container };
+  const { container } = render(<Provider store={store}><RouterProvider router={router} /></Provider>);
+  return { store, container, router };
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
 
 describe("ResetPasswordPage", () => {
   it.each([
-    ["with a reset link", "?email=owner%40test.com&token=tok123"],
-    ["without a token", "?email=owner%40test.com"],
-  ])("A11Y3: the card title is the page's one h1 (%s)", (_label, search) => {
+    ["with a reset link", "?email=owner%40test.com&token=tok123", "Choose a new password"],
+    ["without a token", "?email=owner%40test.com", "This link no longer works"],
+  ])("A11Y3: the title is the page's one h1 (%s)", (_label, search, title) => {
     renderPage(search);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Reset your password");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
   });
 
   it("renders the reset-password form", () => {
     renderPage();
-    expect(screen.getByRole("heading", { name: /reset your password/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/^email$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/new password/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/confirm password/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /reset password/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Choose a new password" })).toBeInTheDocument();
+    expect(screen.getByLabelText("New password")).toBeInTheDocument();
+    expect(screen.getByLabelText("Confirm password")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save new password" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /back to sign in/i })).toBeInTheDocument();
   });
 
-  it("never shows a token field — it's carried as a hidden input, not a visible one", () => {
+  it("the token is never in a field, visible or hidden, nor anywhere in the page", () => {
     const { container } = renderPage("?email=owner%40test.com&token=my-reset-token");
 
     expect(screen.queryByLabelText(/reset token/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/reset token/i)).not.toBeInTheDocument();
-    const hiddenInput = container.querySelector('input[type="hidden"][name="token"]');
-    expect(hiddenInput).toHaveValue("my-reset-token");
+    expect(Array.from(container.querySelectorAll("input")).map((input) => input.value)).not.toContain("my-reset-token");
+    expect(container.innerHTML).not.toContain("my-reset-token");
   });
 
-  it("pre-populates email from URL query params, read-only by default", () => {
-    renderPage("?email=owner%40test.com&token=my-reset-token");
-
-    const emailInput = screen.getByLabelText<HTMLInputElement>(/^email$/i);
-    expect(emailInput.value).toBe("owner@test.com");
-    expect(emailInput).toHaveAttribute("readonly");
-  });
-
-  it("email is editable when no params are in the URL, but the form is blocked by the missing token", () => {
-    renderPage("?");
-
-    expect(screen.queryByLabelText(/^email$/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/needs a valid reset link/i)).toBeInTheDocument();
-  });
-
-  it("unlocks the email field for editing via the pencil affordance", async () => {
+  it("sends the link's email and token with the new password", async () => {
+    let body: unknown = null;
+    server.use(
+      http.post("http://localhost/api/v1/auth/reset-password", async ({ request }) => {
+        body = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
     const user = userEvent.setup();
-    renderPage();
-
-    await user.click(screen.getByRole("button", { name: /change email/i }));
-
-    const emailInput = screen.getByLabelText<HTMLInputElement>(/^email$/i);
-    expect(emailInput).not.toHaveAttribute("readonly");
-    await user.clear(emailInput);
-    await user.type(emailInput, "new@test.com");
-    expect(emailInput.value).toBe("new@test.com");
+    renderPage("?email=owner%40test.com&token=my-reset-token");
+    await user.type(screen.getByLabelText("New password"), "ValidPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "ValidPass1!");
+    await user.click(screen.getByRole("button", { name: "Save new password" }));
+    await screen.findByTestId("login-page");
+    expect(body).toEqual({ email: "owner@test.com", token: "my-reset-token", newPassword: "ValidPass1!" });
   });
 
-  it("blocks the form and offers a recovery link when the URL has no token", () => {
-    renderPage("?email=owner%40test.com");
+  it("shows whose password it is as text, with nothing to edit, and keeps it for a password manager", () => {
+    const { container } = renderPage("?email=owner%40test.com&token=my-reset-token");
 
-    expect(screen.getByText(/needs a valid reset link/i)).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: /request a new reset link/i });
-    expect(link).toHaveAttribute("href", "/forgot-password");
-    expect(screen.queryByRole("button", { name: /^reset password$/i })).not.toBeInTheDocument();
+    expect(screen.getByText("owner@test.com").parentElement).toHaveTextContent(/^For owner@test.com$/);
+    expect(screen.queryByLabelText(/^email$/i)).not.toBeInTheDocument();
+    const forManager = container.querySelector<HTMLInputElement>("input[autocomplete='username']");
+    expect(forManager).toHaveValue("owner@test.com");
+    expect(forManager).toHaveAttribute("aria-hidden", "true");
+    expect(forManager).toHaveAttribute("tabindex", "-1");
+    expect(forManager).toHaveAttribute("readonly");
+  });
+
+  it("a link without the email asks for it, and carries what was typed when a new link is needed", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/reset-password", () =>
+        HttpResponse.json({ status: 422, message: "x", code: "RESET_TOKEN_INVALID" }, { status: 422 }),
+      ),
+    );
+    const user = userEvent.setup();
+    const { router } = renderPage("?token=tok123");
+
+    await user.type(screen.getByLabelText("Email"), "ana@test.com");
+    await user.type(screen.getByLabelText("New password"), "ValidPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "ValidPass1!");
+    await user.click(screen.getByRole("button", { name: "Save new password" }));
+    await user.click(await screen.findByRole("button", { name: "Send a new link" }));
+
+    expect(router.state.location.pathname + router.state.location.search).toBe("/forgot-password");
+    expect(router.state.location.state).toEqual({ email: "ana@test.com" });
+  });
+
+  it("without a token there is no form, only the way to a new link, with the email carried out of the address", async () => {
+    const user = userEvent.setup();
+    const { router } = renderPage("?email=owner%40test.com");
+
+    expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save new password" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Send a new link" }));
+
+    expect(screen.getByTestId("forgot-password-page")).toBeInTheDocument();
+    expect(router.state.location.pathname + router.state.location.search).toBe("/forgot-password");
+    expect(router.state.location.state).toEqual({ email: "owner@test.com" });
   });
 
   it("shows password-min-length error when new password is too short", async () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/new password/i), "short");
-    await user.type(screen.getByLabelText(/confirm password/i), "short");
-    await user.click(screen.getByRole("button", { name: /reset password/i }));
+    await user.type(screen.getByLabelText("New password"), "short");
+    await user.type(screen.getByLabelText("Confirm password"), "short");
+    await user.click(screen.getByRole("button", { name: "Save new password" }));
 
     expect(await screen.findByText(/password must be at least 8 characters/i)).toBeInTheDocument();
   });
@@ -131,9 +152,9 @@ describe("ResetPasswordPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/new password/i), "ValidPass1!");
-    await user.type(screen.getByLabelText(/confirm password/i), "DifferentPass1!");
-    await user.click(screen.getByRole("button", { name: /reset password/i }));
+    await user.type(screen.getByLabelText("New password"), "ValidPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "DifferentPass1!");
+    await user.click(screen.getByRole("button", { name: "Save new password" }));
 
     expect(await screen.findByText(/passwords do not match/i)).toBeInTheDocument();
   });
@@ -142,29 +163,28 @@ describe("ResetPasswordPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/new password/i), "ValidPass1!");
-    await user.type(screen.getByLabelText(/confirm password/i), "ValidPass1");
+    await user.type(screen.getByLabelText("New password"), "ValidPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "ValidPass1");
     expect(await screen.findByText(/doesn't match yet/i)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/confirm password/i), "!");
+    await user.type(screen.getByLabelText("Confirm password"), "!");
     expect(await screen.findByText(/^passwords match$/i)).toBeInTheDocument();
   });
 
-  it("shows success state after a successful reset", async () => {
+  it("a saved password leads to sign-in, which says it is changed; Back doesn't return to the used link", async () => {
     const user = userEvent.setup();
-    renderPage();
+    const { router } = renderPage();
 
-    await user.type(screen.getByLabelText(/new password/i), "ValidPass1!");
-    await user.type(screen.getByLabelText(/confirm password/i), "ValidPass1!");
-    await user.click(screen.getByRole("button", { name: /reset password/i }));
+    await user.type(screen.getByLabelText("New password"), "ValidPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "ValidPass1!");
+    await user.click(screen.getByRole("button", { name: "Save new password" }));
 
-    expect(await screen.findByText(/password reset successfully/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /back to sign in/i })).toBeInTheDocument();
-    // Form is gone after success
-    expect(screen.queryByRole("button", { name: /reset password/i })).not.toBeInTheDocument();
+    expect(await screen.findByTestId("login-page")).toBeInTheDocument();
+    expect(router.state.location.pathname + router.state.location.search).toBe("/login?reason=password_changed");
+    expect(router.state.historyAction).toBe("REPLACE");
   });
 
-  it("shows an invalid-or-expired message with a recovery link for RESET_TOKEN_INVALID", async () => {
+  it("RESET_TOKEN_INVALID: the page says the link is over and offers a new one", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/reset-password", () =>
         HttpResponse.json(
@@ -177,13 +197,15 @@ describe("ResetPasswordPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/new password/i), "ValidPass1!");
-    await user.type(screen.getByLabelText(/confirm password/i), "ValidPass1!");
-    await user.click(screen.getByRole("button", { name: /reset password/i }));
+    await user.type(screen.getByLabelText("New password"), "ValidPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "ValidPass1!");
+    await user.click(screen.getByRole("button", { name: "Save new password" }));
 
-    expect(await screen.findByText(/invalid or has expired/i)).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: /request a new reset link/i });
-    expect(link).toHaveAttribute("href", expect.stringContaining("/forgot-password"));
+    const heading = await screen.findByRole("heading", { level: 1, name: "This link no longer works" });
+    expect(heading).toHaveFocus(); // the pressed button is gone
+    expect(screen.getByText(/Reset links work once, for 1.hour\. We can send you a new one\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send a new link" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("shows the raw server message for non-token failures (e.g. password policy)", async () => {
@@ -196,12 +218,12 @@ describe("ResetPasswordPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/new password/i), "ValidPass1!");
-    await user.type(screen.getByLabelText(/confirm password/i), "ValidPass1!");
-    await user.click(screen.getByRole("button", { name: /reset password/i }));
+    await user.type(screen.getByLabelText("New password"), "ValidPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "ValidPass1!");
+    await user.click(screen.getByRole("button", { name: "Save new password" }));
 
     expect(await screen.findByText(/passwords must have at least one non alphanumeric character/i)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /request a new reset link/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send a new link" })).not.toBeInTheDocument();
   });
 
   it("falls back to generic error when body has no message", async () => {
@@ -214,11 +236,11 @@ describe("ResetPasswordPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/new password/i), "ValidPass1!");
-    await user.type(screen.getByLabelText(/confirm password/i), "ValidPass1!");
-    await user.click(screen.getByRole("button", { name: /reset password/i }));
+    await user.type(screen.getByLabelText("New password"), "ValidPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "ValidPass1!");
+    await user.click(screen.getByRole("button", { name: "Save new password" }));
 
-    expect(await screen.findByText("Reset failed.")).toBeInTheDocument();
+    expect(await screen.findByText("Something went wrong on our side. Try again in a moment.")).toBeInTheDocument();
   });
 
   it("shows network-error message when fetch fails", async () => {
@@ -229,10 +251,10 @@ describe("ResetPasswordPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/new password/i), "ValidPass1!");
-    await user.type(screen.getByLabelText(/confirm password/i), "ValidPass1!");
-    await user.click(screen.getByRole("button", { name: /reset password/i }));
+    await user.type(screen.getByLabelText("New password"), "ValidPass1!");
+    await user.type(screen.getByLabelText("Confirm password"), "ValidPass1!");
+    await user.click(screen.getByRole("button", { name: "Save new password" }));
 
-    expect(await screen.findByText(/unable to reach the server/i)).toBeInTheDocument();
+    expect(await screen.findByText("We can't reach TattooOS. Check your connection, then try again.")).toBeInTheDocument();
   });
 });

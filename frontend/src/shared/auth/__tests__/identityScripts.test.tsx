@@ -5,7 +5,8 @@ import indexHtml from "../../../../index.html?raw";
 import { OAuthButtons } from "@/shared/components/OAuthButtons";
 import { loadGoogleIdentity } from "@/shared/auth/identityScripts";
 
-const GOOGLE = "https://accounts.google.com/gsi/client";
+// hl=en: without it Google's button speaks the browser's language on an English page.
+const GOOGLE = "https://accounts.google.com/gsi/client?hl=en";
 const APPLE = "https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js";
 const tags = (src: string) => Array.from(document.scripts).filter((script) => script.src === src);
 const buttons = () => render(<MemoryRouter><OAuthButtons onToken={async () => undefined} /></MemoryRouter>);
