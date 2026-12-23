@@ -695,21 +695,22 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
   });
 
   // FU8 (6 Dec 2026): /s/<slug> now carries the public accent scope too (PublicThemeScope), like the marketing pages.
-  // 7 Dec 2026: so do /login, /client-register, /payment-result and the guest booking page, whose raw violet classes
-  // became tokens (outside a scope the tokens are near-black, so their brand buttons would have turned black).
+  // 7 Dec 2026: so do /payment-result and the guest booking page, whose raw violet classes became tokens (outside a
+  // scope the tokens are near-black, so their brand buttons would have turned black). The account pages were with them
+  // until ACCOUNT-PAGES (23 Dec 2026) made them ink.
   // The embed (it renders inside other sites) stays unscoped. The page palette is the unscoped one on all.
   test("public pages outside the four layouts keep the unscoped palette", async ({ page, context }) => {
     await mockApiFallback(page);
     // LP3: the studio pages get a real studio, so the checks below run on the real page, not on React Router's
     // error page (which the fallback's `[]` produced).
     await mockPublicStudio(page);
-    const mode = await (async () => { await page.goto("/login"); return colourScheme(page); })();
-    // /client-register, /payment-result and guest booking are checked in "Public pages inside PublicThemeScope" below:
-    // three more pages here ran this test past its 30 s (seen 7 Dec, light scheme).
+    const mode = await (async () => { await page.goto("/contact"); return colourScheme(page); })();
+    // /payment-result and guest booking are checked in "Public pages inside PublicThemeScope" below: more pages here ran
+    // this test past its 30 s (seen 7 Dec, light scheme).
     // REDESIGN-INK D1 (18 Dec 2026): Home left this list for the ink scope; "Ink pages" below checks that its body
     // still keeps the unscoped palette (one more page here ran this loop past its 30 s budget).
-    // STUDIO-PAGES S1 (22 Dec 2026): so did /features, /pricing and /faq.
-    const accentScoped = ["/login", "/contact", "/s/tinta-alma"];
+    // STUDIO-PAGES S1 (22 Dec 2026): so did /features, /pricing and /faq; ACCOUNT-PAGES (23 Dec 2026): so did /login.
+    const accentScoped = ["/contact", "/s/tinta-alma"];
     const studioPages = ["/s/tinta-alma", "/embed/tinta-alma"];
     for (const path of [...accentScoped, ...studioPages]) {
       // LP3: /embed/tinta-alma gets a fresh page (a new page in the same context keeps the colour scheme). The loop's
@@ -767,40 +768,45 @@ test.describe("Signed-in public header (avatar tokens)", () => {
 // these pages before. Colour contrast only, on purpose: that is what this change can affect, in both schemes.
 // DISCOVER-LEFTOVERS (20 Dec 2026): the ring of a focused invalid field used the destructive FILL, too dark to see on a
 // dark canvas. It is the destructive text colour now; both Chromium projects run this, so both schemes are covered.
-test("an invalid field's focus ring can be seen, in both schemes", async ({ page }) => {
-  await mockApiFallback(page);
-  await page.goto("/login");
-  const submit = page.getByRole("button", { name: "Sign in", exact: true });
-  await submit.click();
-  const password = page.locator("#password");
-  await expect(password).toHaveAttribute("aria-invalid", "true");
-  // Back to the field the way a keyboard visitor goes. A "show password" button may sit between the two.
-  await submit.focus();
-  for (let i = 0; i < 4 && !(await password.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Shift+Tab");
-  await expect(password).toBeFocused();
+// ACCOUNT-PAGES (23 Dec 2026): /login is ink, dark in both, so a page that follows the device is checked beside it.
+for (const [path, field, button] of [["/login", "#password", "Sign in"], ["/account/change-password", "#currentPassword", "Change password"]] as const) {
+  test(`${path}: an invalid field's focus ring can be seen, in both schemes`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+    await mockApiFallback(page);
+    if (path !== "/login") await loginAs(page, CLIENT_TOKEN, "ana@example.com", /\/my-appointments/i);
+    await page.goto(path);
+    const submit = page.getByRole("button", { name: button, exact: true });
+    await submit.click();
+    const password = page.locator(field);
+    await expect(password).toHaveAttribute("aria-invalid", "true");
+    // Back to the field the way a keyboard visitor goes. A "show password" button may sit between the two.
+    await submit.focus();
+    for (let i = 0; i < 8 && !(await password.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Shift+Tab");
+    await expect(password).toBeFocused();
 
-  const ring = await password.evaluate((el) => {
-    const probe = document.createElement("span");
-    el.parentElement!.append(probe);
-    const resolve = (token: string): string => {
-      probe.style.color = `var(${token})`;
-      return getComputedStyle(probe).color;
-    };
-    const colours = { text: resolve("--color-destructive-text"), fill: resolve("--color-destructive"), canvas: resolve("--color-background") };
-    probe.remove();
-    const luminance = (rgb: string): number => {
-      const [r, g, b] = rgb.match(/[\d.]+/g)!.slice(0, 3).map((v) => Number(v) / 255)
-        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const [light, dark] = [luminance(colours.text), luminance(colours.canvas)].sort((a, b) => b - a);
-    return { shadow: getComputedStyle(el).boxShadow, ...colours, contrast: (light + 0.05) / (dark + 0.05) };
+    const ring = await password.evaluate((el) => {
+      const probe = document.createElement("span");
+      el.parentElement!.append(probe);
+      const resolve = (token: string): string => {
+        probe.style.color = `var(${token})`;
+        return getComputedStyle(probe).color;
+      };
+      const colours = { text: resolve("--color-destructive-text"), fill: resolve("--color-destructive"), canvas: resolve("--color-background") };
+      probe.remove();
+      const luminance = (rgb: string): number => {
+        const [r, g, b] = rgb.match(/[\d.]+/g)!.slice(0, 3).map((v) => Number(v) / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const [light, dark] = [luminance(colours.text), luminance(colours.canvas)].sort((a, b) => b - a);
+      return { shadow: getComputedStyle(el).boxShadow, ...colours, contrast: (light + 0.05) / (dark + 0.05) };
+    });
+    expect(ring.shadow).toContain(ring.text);
+    expect(ring.shadow).not.toContain(ring.fill);
+    expect(ring.contrast).toBeGreaterThanOrEqual(3);
+    await assertNoViolations(new AxeBuilder({ page }), page);
   });
-  expect(ring.shadow).toContain(ring.text);
-  expect(ring.shadow).not.toContain(ring.fill);
-  expect(ring.contrast).toBeGreaterThanOrEqual(3);
-  await assertNoViolations(new AxeBuilder({ page }), page);
-});
+}
 
 test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", () => {
   const ARTIST_FIXTURE = {
@@ -816,7 +822,7 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
   };
   const body = (value: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
 
-  // 7 Dec 2026: sign-in, client sign-up, the payment return page and guest booking joined the scope when their raw
+  // 7 Dec 2026: sign-in and client sign-up (ink since 23 Dec), the payment return page and guest booking joined the scope when their raw
   // violet classes became tokens (outside a scope the tokens are near-black: their brand buttons would have turned black).
   const SCOPED_PAGES = [
     "/discover", "/s/tinta-alma", "/artist/rafaela-costa", "/no-such-page",
@@ -839,8 +845,8 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       // Sign-in and client sign-up have an h1 since 8 Dec 2026 (A11Y2); the form stays in the list as a fallback.
       await expect(page.locator("h1, [role='tablist'], form").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
-      // REDESIGN-INK D1 (18 Dec 2026): /discover is the ink variant of the scope; the rest stay "public".
-      const theme: string = path === "/discover" ? "public-ink" : "public";
+      // The ink variant of the scope: /discover (REDESIGN-INK D1) and the account pages (ACCOUNT-PAGES). The rest stay "public".
+      const theme: string = ["/discover", "/login", "/client-register"].includes(path) ? "public-ink" : "public";
       await expect(page.locator(`[data-theme="${theme}"]`)).toHaveCount(1);
       await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(0);
       await waitForToastsToSettle(page);
@@ -888,15 +894,15 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
   // A11Y2 (8 Dec 2026): sign-in and client sign-up had no h1 at all (their card title was an h3). One test per
   // page, not a loop inside one test: a loop shares one 30 s budget. The h1 is waited for before axe runs.
   // A11Y3 (9 Dec 2026): the other auth pages joined. The two email-link pages open without a link here, so their
-  // h1 is the failure title; the reset page without a token keeps its card title.
+  // h1 is the failure title, and so is the reset page's without a token.
   const ONE_H1_PAGES = [
     ["/login", "Sign in"],
-    ["/client-register", "Create your account"],
+    ["/client-register", "Create your client account"],
     ["/register", "Register your studio"],
-    ["/forgot-password", "Reset password"],
-    ["/reset-password", "Reset your password"],
-    ["/verify-email", "Verification failed"],
-    ["/confirm-change-email", "Confirmation failed"],
+    ["/forgot-password", "Reset your password"],
+    ["/reset-password", "This link no longer works"],
+    ["/verify-email", "We couldn't confirm your email"],
+    ["/confirm-change-email", "We couldn't change your email"],
   ] as const;
   for (const [path, title] of ONE_H1_PAGES) {
     test(`${path} has exactly one h1, its page title`, async ({ page }) => {
@@ -918,9 +924,9 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
 // REDESIGN-INK P1 (18 Dec 2026), studio sign-up since 20 Dec 2026 and the six pages for studios since 22 Dec 2026: they are the ink palette in BOTH colour schemes (D2), so in each project
 // (light and dark) the page ground is #120F15, the header logo is the on-dark file, the cookie banner (rendered beside
 // the router, outside the page's wrapper) takes the ink colours, and the whole page passes axe, banner included.
-test.describe("Ink pages (Home, Discover, studio sign-up, the pages for studios): dark in both schemes", () => {
+test.describe("Ink pages (Home, Discover, the account pages, the pages for studios): dark in both schemes", () => {
   const INK_GROUND = "rgb(18, 15, 21)";
-  for (const path of ["/", "/discover", "/register", "/features", "/pricing", "/faq", "/use/booking", "/use/deposits", "/use/consent-forms"]) {
+  for (const path of ["/", "/discover", "/register", "/login", "/client-register", "/forgot-password", "/reset-password", "/verify-email", "/confirm-change-email", "/features", "/pricing", "/faq", "/use/booking", "/use/deposits", "/use/consent-forms"]) {
     test(`${path}: ink ground, on-dark logo, ink cookie banner, no violations`, async ({ page }) => {
       await mockApiFallback(page);
       await mockHomeRows(page, 3);
@@ -1106,9 +1112,9 @@ test.describe("Theme choice: every combination of device scheme and choice", () 
     return { light, dark };
   }
 
-  test("/login (public, default scope)", async ({ page }) => {
-    await page.goto("/login");
-    await fourCombinations(page, "h1", () => expect(page.getByLabel("Email")).toBeVisible());
+  test("/contact (public, default scope)", async ({ page }) => {
+    await page.goto("/contact");
+    await fourCombinations(page, "h1", () => expect(page.getByRole("heading", { level: 1 })).toBeVisible());
   });
 
   test("a client page (/my-studios)", async ({ page }) => {

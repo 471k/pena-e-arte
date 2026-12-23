@@ -73,8 +73,10 @@ const PUBLIC_CASES = [
   { path: "/", width: 416, brand: ["small"] },
   { path: "/s/tinta-alma", width: 390, brand: ["cartridge-micro"] },
   { path: "/s/tinta-alma", width: 420, brand: ["small"] },
+  // Account pages (ACCOUNT-PAGES): "Discover" and "For studios" beside the logo at 44px, so the swap is at 390.
   { path: "/login", width: 320, brand: ["cartridge-micro"] },
-  { path: "/login", width: 360, brand: ["small"] },
+  { path: "/login", width: 360, brand: ["cartridge-micro"] },
+  { path: "/login", width: 390, brand: ["small"] },
 ] as const;
 
 for (const c of PUBLIC_CASES) {

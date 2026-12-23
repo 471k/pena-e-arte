@@ -7,7 +7,7 @@ const PROVIDERS = /^https:\/\/(?:[\w-]+\.)*(?:accounts\.google\.com|appleid\.app
 
 function providerRequests(page: Page): string[] {
   const asked: string[] = [];
-  page.on("request", (request) => { if (PROVIDERS.test(request.url())) asked.push(new URL(request.url()).pathname); });
+  page.on("request", (request) => { if (PROVIDERS.test(request.url())) asked.push(new URL(request.url()).pathname + new URL(request.url()).search); });
   return asked;
 }
 
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
   await mockApiFallback(page);
 });
 
-for (const path of ["/", "/discover", "/features", "/pricing", "/faq", "/use/booking", "/contact", "/privacy", "/forgot-password"]) {
+for (const path of ["/", "/discover", "/features", "/pricing", "/faq", "/use/booking", "/contact", "/privacy", "/client-register", "/forgot-password", "/reset-password", "/verify-email"]) {
   test(`${path}: nothing is asked from Google or Apple`, async ({ page }) => {
     const asked = providerRequests(page);
     await page.goto(path);
@@ -40,11 +40,11 @@ for (const path of ["/login", "/register"]) {
   test(`${path}: Google's script is asked for once, also after leaving and coming back`, async ({ page }) => {
     const asked = providerRequests(page);
     await page.goto(path);
-    await expect.poll(() => asked).toEqual(["/gsi/client"]);
+    await expect.poll(() => asked).toEqual(["/gsi/client?hl=en"]); // hl: the button in English, whatever the browser speaks
     await page.evaluate(() => { history.pushState({}, "", "/faq"); dispatchEvent(new PopStateEvent("popstate")); });
     await expect(page.getByRole("heading", { level: 1, name: "Frequently asked questions" })).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId("google-signin-button")).toBeAttached();
-    expect(asked).toEqual(["/gsi/client"]);
+    expect(asked).toEqual(["/gsi/client?hl=en"]);
   });
 }

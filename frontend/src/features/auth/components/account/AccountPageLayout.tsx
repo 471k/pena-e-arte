@@ -17,6 +17,7 @@ interface AccountPageLayoutProps {
 /**
  * The shell of every account page but /register: Home's ink look, dark on every device. The form always starts at the
  * same height, whatever is shown inside it, so a message never moves the fields above it.
+ * TODO(marketing): the titles, intros and button words the pages pass are new, as is accountCopy.ts.
  */
 export function AccountPageLayout({ title, intro, art, children }: AccountPageLayoutProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);

@@ -36,7 +36,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["terms", "terms of service", "studio terms", "client terms", "privacy", "privacy policy", "refund policy", "legal", "contract", "gdpr", "data protection", "who controls my data", "controller", "processor", "withdrawal", "14 day", "cooling off", "cancellation", "deposit refund", "health data", "data request", "erase my data", "delete my data", "subscription refund", "yearly refund"],
     summary: "TattooOS has four legal documents, all linked in the site footer of the public pages. Each shows its version and the date it was last updated.",
     steps: [
-      "Scroll to the site footer of a public page such as the home page. You'll find Privacy Policy, Studio Terms, Client Terms and Refund Policy. The shorter footer on the sign-in page has Privacy Policy, Studio Terms, Client Terms and Contact support.",
+      "Scroll to the site footer of a public page such as the home page. You'll find Privacy Policy, Studio Terms, Client Terms and Refund Policy. The sign-in and sign-up pages have the same links.",
       "Studio Terms are the Platform Terms for Studios: the contract between TattooOS and a studio, covering the trial, plans, renewal, the first paid month back, yearly refunds, data processing and liability.",
       "Client Terms are for people booking a tattoo through a studio. Your agreement for the tattoo is with the studio, and TattooOS is the platform.",
       "The Privacy Policy explains what data we hold and why, who sees it, how long we keep it and how to exercise your rights. A studio controls its clients' booking, consent-form and health data, and TattooOS processes it for the studio. For a request about a studio's records, contact the studio first.",
@@ -120,7 +120,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Right after you submit a guest booking, check the email address you entered. You'll get two emails: \"Booking request received\" with the date and length of your request (plus a text message if you gave a phone number), and \"Set your password to manage your booking\" with two links: one to set your password, one to confirm your email.",
       "Click the \"set your password\" link to finish setting up your account, then sign in.",
       "Once signed in, your booking appears under \"My Bookings\" on this page — from there you can cancel, reschedule, or message the studio like any other client.",
-      "Didn't get the email, or lost it? Use \"Forgot password\" on the login page with the same email address any time — it works even if you never opened the original email.",
+      "Didn't get the email, or lost it? Use \"Forgot password?\" on the sign-in page with the same email address any time — it works even if you never opened the original email.",
     ],
     tips: [
       "If that email address already has an account on the platform, no booking is made and it's never attached to that account. The page looks the same, but the email that arrives asks you to sign in. For a client account it also has a \"Continue your booking request\" link that brings back what you typed (see \"Come back to a booking request you started\").",
@@ -615,9 +615,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Click the verification link in your email, which opens this page.",
       "Wait while the app confirms your email automatically.",
-      "If successful, click \"Sign in\" to continue; if it fails, go back to login and request a new link.",
+      "If it says \"Email confirmed\", click \"Sign in\" to continue.",
+      "If it says \"We couldn't confirm your email\", sign in, then ask for a new one: when your email isn't confirmed yet, the booking page shows \"Resend verification email\".",
     ],
-    warnings: ["If the link has expired or is invalid, verification fails and you must request a new email — the old link cannot be reused."],
+    warnings: ["A link that is too old or already used can't be used again."],
   },
   {
     id: "client-change-password",
@@ -3155,7 +3156,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-stay-signed-in",
     roles: [Client, Artist, Owner, Admin],
     question: "How long do I stay signed in?",
-    answer: "With \"Remember me\" ticked, you stay signed in on that device until you sign out or don't open TattooOS for 30 days. Signing in on another device doesn't sign this one out: each device is signed in on its own. Without \"Remember me\", closing the browser tab signs you out. If you open a link that needs signing in — from an email, say — you land on that page once you've signed in.",
+    answer: "With \"Keep me signed in\" ticked, you stay signed in on that device until you sign out or don't open TattooOS for 30 days. Turn it off on a shared tablet or computer. Signing in on another device doesn't sign this one out: each device is signed in on its own. Without \"Keep me signed in\", closing the browser tab signs you out. If you open a link that needs signing in — from an email, say — you land on that page once you've signed in.",
     relatedArticleIds: ["client-signed-in-devices"],
   },
   {
@@ -3196,7 +3197,15 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-forgot-password",
     roles: [Client, Artist, Owner, Admin],
     question: "I forgot my password — what do I do?",
-    answer: "Click \"Forgot password?\" on the login screen and enter your email. You'll get a reset link — click it to set a new password. Reset links expire 1 hour after they're sent; if yours has expired, the reset page shows a \"Request a new reset link\" button that takes you straight back to the forgot-password form. Setting a new password this way signs out every device, so sign in again with the new password.",
+    answer: "Click \"Forgot password?\" on the sign-in page. If you had typed your email there, it's already filled in. Press \"Send reset link\", then open the link in the email and choose a new password. The link works once, for 1 hour. Nothing after a few minutes? Look in your spam folder, or press \"Send it again\". If the link is too old, the page says \"This link no longer works\" and \"Send a new link\" takes you back with your email filled in. A new password signs out every device, so sign in again with it. If you signed up with Google you don't need a password: use the Google button.",
+    relatedArticleIds: ["client-change-password"],
+  },
+  {
+    id: "faq-sign-in-refused",
+    roles: [Client, Artist, Owner, Admin],
+    question: "Why does it say \"Email or password is wrong\"?",
+    answer: "One of the two isn't right, and the page doesn't say which, so that nobody can find out who has an account here. Check both: look for a typo in the email, press the eye to see your password, and see whether Caps Lock is on. If you're not sure of the password, use \"reset your password\" in the message; your email goes with you. If you signed up with Google, use the Google button instead: that account has no password until you set one. If it says \"Too many tries\", wait a minute and try again.",
+    relatedArticleIds: ["client-change-password"],
   },
   {
     id: "faq-admin-suspend-effect",

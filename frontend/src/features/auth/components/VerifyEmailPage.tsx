@@ -75,7 +75,7 @@ export function VerifyEmailPage() {
   return (
     <AccountPageLayout
       title={confirmed ? "Email confirmed" : "We couldn't confirm your email"}
-      intro={confirmed ? "You can sign in now." : "The link may be too old, or already used. Sign in and ask for a new one in your account settings."}
+      intro={confirmed ? "You can sign in now." : "The link may be too old, or already used. Sign in: if your email still needs confirming, the booking page offers a new link."}
       art={confirmed ? "shade" : "line"}
     >
       <Button asChild className="min-h-12 w-full text-base font-semibold"><Link to="/login">Sign in</Link></Button>

@@ -469,7 +469,7 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
   --color-accent-foreground: #F5F1E8;
 }
 
-/* ── Public ink: Home, Discover and /register in the After Hours ink (REDESIGN-INK, 2026-12-18) ──
+/* ── Public ink: Home, Discover, the pages for studios and the account pages in the After Hours ink (REDESIGN-INK, 2026-12-18) ──
    Decision D1 reverses brand decision D3 for these pages only: HomePage passes theme="public-ink" to
    PublicContentLayout, and the router wraps the others in <PublicThemeScope theme="public-ink"> (its `inInk` routes in
    router.tsx; PublicThemeScope's comment keeps the list). Every other public page keeps data-theme="public" above. D2: always dark, also on a device set to light, so this block has NO

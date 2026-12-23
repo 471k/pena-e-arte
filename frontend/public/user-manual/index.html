@@ -1023,18 +1023,20 @@ ol.steps li { margin: 6px 0; }
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✗ (redirected to booking)</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
 <p>The free client account form at <code>/client-register</code>. Unlike studio registration, this is studio-less — you can sign up without picking a studio first, then join one later by visiting its page and tapping Book, or via Discover.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 480" role="img" aria-label="Client sign up wireframe">
+<svg viewBox="0 0 760 560" role="img" aria-label="Client sign up wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
-<text x="16" y="25" font-size="11" font-weight="700">TattooOS</text><text x="680" y="25" font-size="10" fill-opacity="0.6">Discover</text>
-<rect x="270" y="70" width="220" height="360" rx="10" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
-<text x="380" y="100" font-size="13" font-weight="700" text-anchor="middle">Create your account</text>
-<text x="290" y="130" font-size="9" fill-opacity="0.6">First name</text><rect x="290" y="136" width="180" height="22" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<text x="290" y="176" font-size="9" fill-opacity="0.6">Email</text><rect x="290" y="182" width="180" height="22" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<text x="290" y="222" font-size="9" fill-opacity="0.6">Password</text><rect x="290" y="228" width="180" height="22" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<text x="290" y="256" font-size="8" fill-opacity="0.5">Strength meter</text>
-<text x="290" y="278" font-size="9" fill-opacity="0.6">Confirm password</text><rect x="290" y="284" width="180" height="22" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<rect x="290" y="322" width="180" height="28" rx="4" fill="#7c3aed"/><text x="345" y="341" font-size="10" fill="#fff">Create account</text>
-<text x="300" y="380" font-size="9" fill-opacity="0.6" text-anchor="middle">Already have an account? Sign in</text>
+<text x="60" y="25" font-size="11" font-weight="700">TattooOS</text><text x="560" y="25" font-size="10" fill-opacity="0.6">Discover</text><rect x="620" y="9" width="80" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="660" y="24" font-size="9" text-anchor="middle">For studios</text>
+<text x="60" y="84" font-size="15" font-weight="700">Create your client account</text><text x="60" y="102" font-size="9" fill-opacity="0.6">Book and manage your appointments. It's free.</text>
+<text x="60" y="126" font-size="9" fill-opacity="0.6">First name</text><rect x="60" y="132" width="260" height="24" rx="4" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.2"/>
+<text x="60" y="172" font-size="9" fill-opacity="0.6">Email</text><rect x="60" y="178" width="260" height="24" rx="4" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.2"/>
+<text x="60" y="218" font-size="9" fill-opacity="0.6">Password</text><rect x="60" y="224" width="260" height="24" rx="4" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.2"/><text x="60" y="260" font-size="8" fill-opacity="0.5">At least 8 characters, with an uppercase letter, a lowercase letter and a number.</text>
+<text x="60" y="274" font-size="8" fill-opacity="0.5">Strength meter</text>
+<text x="60" y="296" font-size="9" fill-opacity="0.6">Confirm password</text><rect x="60" y="302" width="260" height="24" rx="4" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.2"/>
+<rect x="60" y="342" width="260" height="28" rx="4" fill="#7c3aed"/><text x="190" y="360" font-size="10" fill="#fff" text-anchor="middle">Create account</text>
+<text x="60" y="388" font-size="8" fill-opacity="0.6">By creating an account you agree to our Client Terms and Privacy Policy.</text>
+<line x1="60" y1="406" x2="320" y2="406" stroke="currentColor" stroke-opacity="0.15"/><text x="60" y="422" font-size="9" font-weight="700">Sign in</text><text x="60" y="434" font-size="8" fill-opacity="0.6">You already have an account</text><text x="310" y="428" font-size="10" fill-opacity="0.6">→</text>
+<line x1="60" y1="444" x2="320" y2="444" stroke="currentColor" stroke-opacity="0.15"/><text x="60" y="460" font-size="9" font-weight="700">Register your studio</text><text x="60" y="472" font-size="8" fill-opacity="0.6">14 days free, no card needed</text><text x="310" y="466" font-size="10" fill-opacity="0.6">→</text>
+<rect x="430" y="70" width="270" height="270" rx="4" fill="currentColor" fill-opacity="0.04"/><text x="565" y="208" font-size="9" fill-opacity="0.5" text-anchor="middle">A moth, drawn (wide screens only)</text>
 </svg>
 </figure>
 <figcaption>Client sign up — studio-less by default; a studioId in the URL pre-selects a studio</figcaption>
@@ -1042,11 +1044,12 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Enter <span class="step-title">First name</span>.</li>
 <li>Enter <span class="step-title">Email</span>.</li>
-<li>Choose a <span class="step-title">Password</span> (at least 8 characters) — a strength meter appears as you type.</li>
+<li>Choose a <span class="step-title">Password</span> (at least 8 characters, with an uppercase letter, a lowercase letter and a number). A strength meter appears as you type.</li>
 <li><span class="step-title">Confirm password</span>.</li>
 <li>Submit to create the account and sign in automatically.</li>
 </ol>
 <div class="callout callout-tip"><strong>Tip:</strong> if you followed a link from a specific studio's page, that studio is joined automatically; otherwise you'll land on Discover to pick your first studio.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> &ldquo;This email already has an account&rdquo; means you can sign in with it. Use <span class="step-title">Sign in</span> in the message, or another email.</div>
 <div class="crosslinks">See also: <a href="#guest-login">Sign in</a>, <a href="#client-my-studios">My Studios</a></div>
 </section>
 
@@ -1093,35 +1096,37 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Sign in</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✗ (redirected)</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
-<p>The sign-in form at <code>/login</code>, shared by every role — the app reads your role from the login response and sends you to the right home screen automatically. Supports "remember me", Google sign-in (Apple too, once configured for this deployment), and a <code>?redirect=</code> deep link back to wherever you came from: a link that needs signing in (from an email, say) opens its page once you've signed in.</p>
+<p>The sign-in form at <code>/login</code>, shared by every role — the app reads your role from the login response and sends you to the right home screen automatically. It is always dark, like the home page. It has "Keep me signed in", Google sign-in (Apple too, once configured for this deployment), and a <code>?redirect=</code> deep link back to wherever you came from: a link that needs signing in (from an email, say) opens its page once you've signed in. The title then says what you came for, for example &ldquo;Sign in to see your appointment&rdquo;. After a new password or a confirmed email, a line at the top says so.</p>
 <figure class="wireframe">
 <svg viewBox="0 0 760 480" role="img" aria-label="Sign in wireframe">
 <rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
-<text x="16" y="25" font-size="11" font-weight="700">TattooOS</text>
-<rect x="270" y="80" width="220" height="300" rx="10" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
-<text x="380" y="110" font-size="13" font-weight="700" text-anchor="middle">Sign in</text>
-<text x="290" y="140" font-size="9" fill-opacity="0.6">Email</text><rect x="290" y="146" width="180" height="22" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<text x="290" y="186" font-size="9" fill-opacity="0.6">Password</text><rect x="290" y="192" width="180" height="22" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<text x="290" y="226" font-size="8" fill-opacity="0.5">☐ Remember me</text><text x="410" y="226" font-size="8" fill-opacity="0.5">Forgot password?</text>
-<rect x="290" y="238" width="180" height="26" rx="4" fill="#7c3aed"/><text x="355" y="255" font-size="10" fill="#fff">Sign in</text>
-<rect x="290" y="274" width="85" height="24" rx="4" fill="currentColor" fill-opacity="0.06"/><text x="305" y="290" font-size="8">Google</text>
-<rect x="385" y="274" width="85" height="24" rx="4" fill="currentColor" fill-opacity="0.06"/><text x="405" y="290" font-size="8">Apple</text>
-<text x="300" y="330" font-size="8" fill-opacity="0.6" text-anchor="middle">Don't have an account? Sign up</text>
-<text x="300" y="345" font-size="8" fill-opacity="0.5" text-anchor="middle">Registering a studio instead? Start your free trial</text>
+<text x="60" y="25" font-size="11" font-weight="700">TattooOS</text><text x="560" y="25" font-size="10" fill-opacity="0.6">Discover</text><rect x="620" y="9" width="80" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="660" y="24" font-size="9" text-anchor="middle">For studios</text>
+<text x="60" y="84" font-size="15" font-weight="700">Sign in</text>
+<text x="60" y="110" font-size="9" fill-opacity="0.6">Email</text><rect x="60" y="116" width="260" height="24" rx="4" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.2"/>
+<text x="60" y="156" font-size="9" fill-opacity="0.6">Password</text><rect x="60" y="162" width="260" height="24" rx="4" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.2"/>
+<text x="60" y="204" font-size="9">☑ Keep me signed in</text><text x="320" y="204" font-size="9" text-anchor="end" text-decoration="underline">Forgot password?</text><text x="72" y="218" font-size="8" fill-opacity="0.5">Turn this off on a shared tablet or computer.</text>
+<rect x="60" y="230" width="260" height="28" rx="4" fill="#7c3aed"/><text x="190" y="248" font-size="10" fill="#fff" text-anchor="middle">Sign in</text>
+<text x="190" y="276" font-size="8" fill-opacity="0.5" text-anchor="middle">or</text>
+<rect x="60" y="286" width="260" height="26" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="190" y="303" font-size="9" text-anchor="middle">Continue with Google</text>
+<text x="60" y="342" font-size="9" fill-opacity="0.6">New to TattooOS?</text>
+<line x1="60" y1="352" x2="320" y2="352" stroke="currentColor" stroke-opacity="0.15"/><text x="60" y="368" font-size="9" font-weight="700">Create a client account</text><text x="60" y="380" font-size="8" fill-opacity="0.6">Book and manage your appointments</text><text x="310" y="374" font-size="10" fill-opacity="0.6">→</text>
+<line x1="60" y1="390" x2="320" y2="390" stroke="currentColor" stroke-opacity="0.15"/><text x="60" y="406" font-size="9" font-weight="700">Register your studio</text><text x="60" y="418" font-size="8" fill-opacity="0.6">14 days free, no card needed</text><text x="310" y="412" font-size="10" fill-opacity="0.6">→</text>
+<rect x="430" y="70" width="270" height="270" rx="4" fill="currentColor" fill-opacity="0.04"/><text x="565" y="208" font-size="9" fill-opacity="0.5" text-anchor="middle">A tattooed moth (wide screens only)</text>
 </svg>
 </figure>
-<figcaption>Sign in — email/password first, OAuth buttons and sign-up links below</figcaption>
+<figcaption>Sign in — email and password first, then Google, then the two ways to start</figcaption>
 <h3>Steps (in field order)</h3>
 <ol class="steps">
 <li>Enter <span class="step-title">Email</span> and <span class="step-title">Password</span>.</li>
-<li>Toggle <span class="step-title">Remember me</span> to stay signed in on this device until you sign out or don't open TattooOS for 30 days. Signing in on another device doesn't sign this one out: each device is signed in on its own (see <a href="#client-signed-in-devices">Signed-in devices</a>). Without it, closing the browser tab signs you out.</li>
-<li>Click <span class="step-title">Forgot password?</span> if needed.</li>
+<li>Leave <span class="step-title">Keep me signed in</span> ticked to stay signed in on this device until you sign out or don't open TattooOS for 30 days. Turn it off on a shared tablet or computer. Signing in on another device doesn't sign this one out: each device is signed in on its own (see <a href="#client-signed-in-devices">Signed-in devices</a>). Without it, closing the browser tab signs you out.</li>
+<li>Click <span class="step-title">Forgot password?</span> if needed. The email you typed goes with you.</li>
 <li>Click <span class="step-title">Sign in</span>, or use the <span class="step-title">Google</span> button instead (an <span class="step-title">Apple</span> button appears alongside it once Apple Sign-In is configured for this deployment).</li>
-<li>Links at the bottom lead to client sign-up or studio registration.</li>
+<li>New here? <span class="step-title">Create a client account</span> to book and manage appointments, or <span class="step-title">Register your studio</span> to start a trial.</li>
 </ol>
-<div class="callout callout-tip"><strong>Tip:</strong> If the Google button doesn't appear and you see &ldquo;Google sign-in didn't load&rdquo;, your browser or an ad blocker may be blocking Google. Sign in with your email and password instead, or allow Google's sign-in for this site.</div>
-<div class="callout callout-tip"><strong>Tip:</strong> If you sign in with Google and see &ldquo;No account found with this email&rdquo;, that Google account isn't a TattooOS account yet. Use <span class="step-title">Sign up</span> or <span class="step-title">Start your free trial</span> under the message, or sign in with the email you used before.</div>
-<div class="callout callout-warn"><strong>Warning:</strong> too many failed sign-in attempts from the same device triggers a temporary lock — wait a few minutes before retrying.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> If the Google button doesn't appear and you see &ldquo;Google's button didn't load&rdquo;, your browser or an ad blocker may be blocking Google. Sign in with your email and password instead, or allow Google's sign-in for this site.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> If you sign in with Google and see &ldquo;No TattooOS account uses this Google email yet&rdquo;, choose what to create under the message, a <span class="step-title">Client account</span> or a <span class="step-title">Studio</span>, or sign in with the email you used before.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> &ldquo;Email or password is wrong&rdquo; never says which of the two, so that nobody can find out who has an account here. Check both (the eye shows the password, and the page tells you when Caps Lock is on), use <span class="step-title">reset your password</span> in the message, or use the Google button if you signed up with Google.</div>
+<div class="callout callout-warn"><strong>Warning:</strong> after too many tries in a row the page says so. Wait a minute, then try again.</div>
 <div class="crosslinks">See also: <a href="#guest-forgot-password">Forgot password</a>, <a href="#guest-register-client">Client sign up</a></div>
 </section>
 
@@ -1129,24 +1134,27 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Forgot password</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>A simple two-step password reset flow: request a reset link by email at <code>/forgot-password</code>, then use the token from that email on <code>/reset-password</code> to set a new password. Reset links expire <strong>1 hour</strong> after they're sent.</p>
+<p>A simple two-step password reset flow: request a reset link by email at <code>/forgot-password</code>, then open the link in that email to choose a new password. The link works once, for <strong>1 hour</strong>.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 480" role="img" aria-label="Forgot password wireframe">
-<rect x="270" y="100" width="220" height="200" rx="10" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
-<text x="380" y="130" font-size="12" font-weight="700" text-anchor="middle">Reset password</text>
-<text x="290" y="160" font-size="9" fill-opacity="0.6">Email</text><rect x="290" y="166" width="180" height="22" rx="4" fill="currentColor" fill-opacity="0.05"/>
-<rect x="290" y="200" width="180" height="26" rx="4" fill="#7c3aed"/><text x="330" y="217" font-size="10" fill="#fff">Send reset link</text>
-<text x="300" y="250" font-size="8" fill-opacity="0.6" text-anchor="middle">Back to sign in</text>
+<svg viewBox="0 0 760 340" role="img" aria-label="Forgot password wireframe">
+<rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/>
+<text x="60" y="25" font-size="11" font-weight="700">TattooOS</text><text x="560" y="25" font-size="10" fill-opacity="0.6">Discover</text><rect x="620" y="9" width="80" height="22" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.3"/><text x="660" y="24" font-size="9" text-anchor="middle">For studios</text>
+<text x="60" y="84" font-size="15" font-weight="700">Reset your password</text><text x="60" y="102" font-size="9" fill-opacity="0.6">Enter your email and we'll send you a link. It works for 1 hour.</text>
+<text x="60" y="126" font-size="9" fill-opacity="0.6">Email</text><rect x="60" y="132" width="260" height="24" rx="4" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.2"/>
+<rect x="60" y="172" width="260" height="28" rx="4" fill="#7c3aed"/><text x="190" y="190" font-size="10" fill="#fff" text-anchor="middle">Send reset link</text>
+<text x="60" y="224" font-size="8" fill-opacity="0.6">Signed up with Google? You don't need a password: use the Google button.</text>
+<text x="60" y="250" font-size="9" text-decoration="underline">← Back to sign in</text>
+<rect x="430" y="70" width="270" height="230" rx="4" fill="currentColor" fill-opacity="0.04"/><text x="565" y="188" font-size="9" fill-opacity="0.5" text-anchor="middle">A moth, in lines (wide screens only)</text>
 </svg>
 </figure>
-<figcaption>Forgot password — success state always shown, regardless of whether the email exists</figcaption>
+<figcaption>Forgot password — the next page is the same whether or not the email has an account</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Enter your <span class="step-title">Email</span> and click <span class="step-title">Send reset link</span>.</li>
-<li>A confirmation always appears ("if an account exists…") — this is deliberate and doesn't reveal whether the email is registered.</li>
-<li>Open the reset link from your email, which takes you to a page pre-filled with your email and reset token — both shown read-only with a pencil icon to edit them if needed.</li>
-<li>Enter and confirm a <span class="step-title">new password</span> (at least 8 characters, with an uppercase letter, a lowercase letter, and a number) — a live checkmark confirms once the two entries match.</li>
-<li>Submit. If the link has expired or is invalid, the page explains this and offers a <span class="step-title">Request a new reset link</span> button back to <code>/forgot-password</code>.</li>
+<li>Enter your <span class="step-title">Email</span> (if you had typed it on the sign-in page, it is already there) and click <span class="step-title">Send reset link</span>.</li>
+<li>&ldquo;Check your email&rdquo; always appears. It says &ldquo;if this email has an account&rdquo; on purpose, so it doesn't reveal who is registered. Nothing after a few minutes? Look in your spam folder, press <span class="step-title">Send it again</span>, or <span class="step-title">Use another email</span>.</li>
+<li>Open the link from your email. The page shows which account the new password is for.</li>
+<li>Enter and confirm a <span class="step-title">New password</span> (at least 8 characters, with an uppercase letter, a lowercase letter, and a number) — a live checkmark confirms once the two entries match.</li>
+<li>Click <span class="step-title">Save new password</span>. If the link is too old or already used, the page says &ldquo;This link no longer works&rdquo;, and <span class="step-title">Send a new link</span> takes you back with your email filled in.</li>
 <li>A new password set this way signs out every device, so sign in again with it.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#guest-login">Sign in</a>, <a href="#client-change-password">Change password</a></div>
@@ -1213,7 +1221,7 @@ ol.steps li { margin: 6px 0; }
 <h2><span class="role-badge role-guest">Guest</span> Terms, Privacy Policy and Refund Policy</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>Four public pages carry the platform's legal text, all linked from the site footer of the public pages. The shorter footer on the sign-in page links Privacy Policy, Studio Terms, Client Terms and Contact support. Each document shows its version and the date it was last updated.</p>
+<p>Four public pages carry the platform's legal text, all linked from the site footer of the public pages. The sign-in and sign-up pages have the same links. Each document shows its version and the date it was last updated.</p>
 <h3>Steps</h3>
 <ol class="steps">
 <li><span class="step-title">Studio Terms</span> (<code>/terms</code>) are the Platform Terms for Studios: the contract between TattooOS and a studio, covering the trial, plans, renewal, the first paid month back, yearly refunds, data processing and liability.</li>
@@ -5264,6 +5272,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">What does "Reconnecting…" mean?</span> If you see 'Reconnecting…', the app lost its live connection and is getting it back. Your work is saved; the page refreshes on its own when it reconnects.</li>
 <li><span class="step-title">What decides the order of photos on Discover?</span> The upload date: the latest photos come first. A visitor can switch <em>Sort</em> to <em>Nearest</em> to see the closest studios' photos first. Views and ratings don't move a photo up or down.</li>
 <li><span class="step-title">Can I share a design with someone who doesn't have an account?</span> Yes — use <a href="#artist-share-design">Share a design</a> to generate a 30-day public link.</li>
+<li><span class="step-title">Why does it say &ldquo;Email or password is wrong&rdquo;?</span> One of the two isn't right, and <a href="#guest-login">sign-in</a> doesn't say which. Check both, reset your password, or use the Google button if you signed up with Google.</li>
 <li><span class="step-title">What if I forget my password?</span> Use <a href="#guest-forgot-password">Forgot password</a> — a reset link is emailed regardless of whether the account exists, for security.</li>
 </ol>
 </section>

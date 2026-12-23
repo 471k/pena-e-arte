@@ -1,4 +1,5 @@
-// The shape Home and the six pages for studios share (STUDIO-PAGES, 22 Dec 2026). Moved out of HomePage.tsx unchanged.
+// The shape Home and the six pages for studios share (STUDIO-PAGES, 22 Dec 2026). Moved out of HomePage.tsx unchanged. The
+// account pages (ACCOUNT-PAGES, 23 Dec 2026) use CONTAINER.
 
 /** Each band's content width: 1440px at most, with the screen's side padding (20px below 900, up to 80px). */
 export const CONTAINER: string = "mx-auto w-full max-w-[90rem] px-5 min-[900px]:px-[clamp(1.25rem,5.5vw,5rem)]";

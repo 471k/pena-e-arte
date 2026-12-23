@@ -52,7 +52,7 @@ export function ConfirmChangeEmailPage() {
   return (
     <AccountPageLayout
       title={confirmed ? "Email changed" : "We couldn't change your email"}
-      intro={confirmed ? "Sign in with your new email." : "The link may be too old, or already used. Sign in and ask for a new one in your account settings."}
+      intro={confirmed ? "Sign in with your new email." : "The link may be too old, or already used. Sign in, then choose Change email in your account menu to get a new one."}
       art={confirmed ? "shade" : "line"}
     >
       <Button asChild className="min-h-12 w-full text-base font-semibold"><Link to="/login">Sign in</Link></Button>

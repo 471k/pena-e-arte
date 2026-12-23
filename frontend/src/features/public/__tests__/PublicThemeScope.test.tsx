@@ -22,10 +22,12 @@ describe("PublicThemeScope", () => {
 
   // 7 Dec 2026: sign-in, client sign-up and the payment return page joined when their raw violet classes became
   // tokens. Outside a scope the tokens are near-black, so their brand buttons would have turned black.
-  // REDESIGN-INK D1 (18 Dec 2026): /discover is the only route in the ink variant; the others keep "public".
+  // The ink routes: /discover (REDESIGN-INK, 18 Dec 2026), /register (20 Dec 2026) and the other account pages
+  // (ACCOUNT-PAGES, 23 Dec 2026). The others keep "public".
   it.each([
-    ["/discover", "public-ink"], ["/s/:slug", undefined], ["/artist/:slug", undefined], ["/login", undefined],
-    ["/client-register", undefined], ["/payment-result", undefined],
+    ["/discover", "public-ink"], ["/register", "public-ink"], ["/login", "public-ink"], ["/client-register", "public-ink"],
+    ["/forgot-password", "public-ink"], ["/reset-password", "public-ink"], ["/verify-email", "public-ink"],
+    ["/confirm-change-email", "public-ink"], ["/s/:slug", undefined], ["/artist/:slug", undefined], ["/payment-result", undefined],
   ] as const)("the %s route renders inside the scope (theme %s)", async (path, theme) => {
     const route = routes.find((r) => r.path === path);
     expect(route).toBeDefined();

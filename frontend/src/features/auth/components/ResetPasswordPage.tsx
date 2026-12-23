@@ -43,7 +43,7 @@ export function ResetPasswordPage() {
   const email = searchParams.get("email") ?? "";
   const token = searchParams.get("token") ?? "";
 
-  const { register, handleSubmit, control, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, control, getValues, formState: { errors } } = useForm<FormValues>({
     resolver:      zodResolver(schema),
     mode:          "onTouched",
     defaultValues: { email, token, newPassword: "", confirm: "" },
@@ -66,7 +66,7 @@ export function ResetPasswordPage() {
   if (token === "" || apiErrorBody(error)?.code === "RESET_TOKEN_INVALID") {
     return (
       <AccountPageLayout title="This link no longer works" intro={<>Reset links work once, for 1&nbsp;hour. We can send you a new one.</>} art="line">
-        <Button onClick={() => navigate("/forgot-password", { state: { email } })} className="min-h-12 w-full text-base font-semibold">Send a new link</Button>
+        <Button onClick={() => navigate("/forgot-password", { state: { email: getValues("email") } })} className="min-h-12 w-full text-base font-semibold">Send a new link</Button>
         <BackToSignIn />
       </AccountPageLayout>
     );
