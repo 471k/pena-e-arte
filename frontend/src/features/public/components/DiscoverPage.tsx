@@ -305,14 +305,22 @@ export function DiscoverPage(): ReactElement {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="@container min-h-screen bg-background flex flex-col">
       <DiscoverMeta />
 
       {/* ── Sticky header ───────────────────────────────────────────────── */}
       {/* Not sticky on a short viewport (short-viewport, max-height 30rem; see index.css): at 400% zoom it would cover
           too much of the page and of any focused control (WCAG 2.4.11). z-40, below the dialogs' z-50: the location
-          picker and the photo viewer open over it. */}
-      <header className="sticky short-viewport:relative top-0 z-40 border-b border-rule bg-background/95 backdrop-blur-sm">
+          picker and the photo viewer open over it.
+          Nor where it wraps (23 Dec 2026): at 200% text on a small phone it and the cookie notice covered the whole page.
+          The page root is a size container for this. Measured in Chromium with the micro mark: the row needs 20.5rem
+          signed out; signed in, 12.5rem covers every width at which it wraps at 200% text. */}
+      <header
+        className={cn(
+          "sticky short-viewport:relative top-0 z-40 border-b border-rule bg-background/95 backdrop-blur-sm",
+          token ? "@max-[12.5rem]:relative" : "@max-[20.5rem]:relative",
+        )}
+      >
         {/* flex-wrap on the row and the nav (LP3), as in PublicPageHeader: at 200% text the links drop to
             another line instead of running past a 320px screen. */}
         <div className={cn(COLUMN, "flex flex-wrap items-center justify-between gap-y-1 py-2.5")}>

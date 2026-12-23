@@ -84,6 +84,15 @@ function formatDate(iso: string): string {
   });
 }
 
+/**
+ * The page's own row under the shell's header, in the loading state too. It wraps where its buttons don't fit beside
+ * "Clients" (under 26.5rem, measured in Chromium), and there it lets go of the top (`top-0`, because `relative` would move it down by the shell's height). The
+ * page root must be a size container (`@container`).
+ */
+const HEADER: string =
+  "flex flex-wrap items-center justify-between gap-2 border-b bg-background px-6 py-3 sticky top-[var(--shell-top,0px)] z-10 " +
+  "short-viewport:relative @max-[26.5rem]:relative @max-[26.5rem]:top-0";
+
 export function ClientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -233,8 +242,8 @@ export function ClientDetailPage() {
 
   if (clientLoading || clientUninitialized || profileLoading || profileUninitialized) {
     return (
-      <div role="status" className="min-h-page bg-background" aria-label="Loading client">
-        <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
+      <div role="status" className="@container min-h-page bg-background" aria-label="Loading client">
+        <header className={HEADER}>
           <Skeleton className="h-8 w-24" />
         </header>
         <main className="max-w-2xl mx-auto px-4 py-8 space-y-6">
@@ -269,8 +278,8 @@ export function ClientDetailPage() {
   }
 
   return (
-    <div className="min-h-page bg-background">
-      <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
+    <div className="@container min-h-page bg-background">
+      <header className={HEADER}>
         <Button
           variant="ghost"
           size="sm"
@@ -282,10 +291,11 @@ export function ClientDetailPage() {
         </Button>
 
         {canEdit && !isEditing && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <SubscriptionGatedButton
               variant="outline"
               size="sm"
+              wrapLabel
               onClick={() => setReminderDialogOpen(true)}
               className="gap-1.5"
             >
@@ -293,7 +303,7 @@ export function ClientDetailPage() {
               Send Reminder
             </SubscriptionGatedButton>
             {!healthHidden && !profileFailed && (
-              <SubscriptionGatedButton variant="outline" size="sm" onClick={startEdit} className="gap-1.5">
+              <SubscriptionGatedButton variant="outline" size="sm" wrapLabel onClick={startEdit} className="gap-1.5">
                 <Pencil className="h-3.5 w-3.5" />
                 {profileNotFound ? "Add Profile" : "Edit Profile"}
               </SubscriptionGatedButton>
@@ -319,8 +329,8 @@ export function ClientDetailPage() {
           <Avatar className="h-14 w-14 text-base">
             <AvatarFallback>{getInitials(client.firstName, client.lastName)}</AvatarFallback>
           </Avatar>
-          <div>
-            <h1 className="text-lg font-semibold leading-tight">
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold leading-tight [overflow-wrap:anywhere]">
               {client.firstName} {client.lastName}
             </h1>
           </div>
@@ -330,12 +340,12 @@ export function ClientDetailPage() {
           <CardContent className="p-4 space-y-3">
             <div className="flex items-center gap-2 text-sm">
               <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{client.email}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{client.email}</span>
             </div>
             {client.phone && (
               <div className="flex items-center gap-2 text-sm">
                 <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span>{client.phone}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{client.phone}</span>
               </div>
             )}
             <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1 border-t">
@@ -352,7 +362,7 @@ export function ClientDetailPage() {
                 >
                   <SelectTrigger
                     aria-label="Assigned artist"
-                    className="h-7 w-auto gap-1.5 border-none px-0 shadow-none text-sm"
+                    className="h-7 w-auto min-w-0 gap-1.5 border-none px-0 text-left shadow-none text-sm"
                   >
                     <SelectValue placeholder="Unassigned" />
                   </SelectTrigger>
@@ -366,7 +376,7 @@ export function ClientDetailPage() {
                   </SelectContent>
                 </Select>
               ) : (
-                <span>{client.artistName ?? "Unassigned"}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{client.artistName ?? "Unassigned"}</span>
               )}
             </div>
           </CardContent>
@@ -431,7 +441,7 @@ export function ClientDetailPage() {
           </form>
         ) : (
           <Tabs defaultValue="profile">
-            <TabsList className="w-full">
+            <TabsList className="h-auto w-full flex-wrap">
               <TabsTrigger value="profile"  className="flex-1">Profile</TabsTrigger>
               <TabsTrigger value="tattoos"  className="flex-1">Tattoo History</TabsTrigger>
               {portableProfile && (
@@ -688,8 +698,8 @@ export function ClientDetailPage() {
 
         {canEdit && !isEditing && (
           <Card>
-            <CardContent className="flex items-center justify-between gap-3 p-4">
-              <div className="space-y-0.5">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="min-w-[min(9rem,100%)] grow basis-0 space-y-0.5">
                 <h3 className="text-sm font-medium">
                   {client.archivedAt ? "Client archived" : "Archive this client"}
                 </h3>

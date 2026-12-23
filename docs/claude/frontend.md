@@ -831,6 +831,20 @@ success) live in the shared primitives, so use them rather than re-creating them
   tall. **The quick-book bar is not under this rule**: it is the booking path, so a short window keeps it. Large text
   is another matter: there the bar and the header let go together and the button stands in the page ("The pages a client
   books on"). `e2e/public-page-breakpoints.spec.ts` pins the public headers at 256, 390, 479, 481 and 844px of height.
+- **A pinned header also unpins where its row WRAPS (HEADER-PINNED-200, 2026-12-23), by the width in rem.** At 200% text
+  on a 320x568 phone the wrapped public headers and the cookie notice covered the whole page, and a media query can't see
+  the text size. So the page root is a size container (`@container`) and the header says `@max-[<width>rem]:relative`,
+  with the width under which its own row no longer fits, measured in Chromium and written in the header's comment:
+  `StudioPageHeader` 18rem, `PublicPageHeader` 22rem (signed in 14rem), Discover 20.5rem (12.5rem), a client's page in the
+  app 26.5rem. Without a container above it nothing says so: the header just stays pinned. So
+  `src/app/__tests__/headerContainers.test.ts` finds every page that draws one of these headers and checks its root. A
+  header pinned below the shell also needs `@max-[...]:top-0`: `relative` keeps `top`, and would move it down by the
+  shell's 56px. `e2e/reflow-200-text.spec.ts` measures what is left of the page.
+- **A dialog gives the keyboard its place back by itself (DIALOG-FOCUS, 2026-12-23).** `DialogContent`,
+  `AlertDialogContent` and `SheetContent` use `useReturnFocus`: back to what had the focus on opening (for a menu's item,
+  the menu's button), else to the page's heading. Radix alone does that only for a dialog with its own `Trigger`; one
+  opened from state left the focus on `<body>`. Write `onCloseAutoFocus` with `event.preventDefault()` only where the
+  focus belongs somewhere else (the message box after a saved reply, the photo that was open last).
 - **Known engine difference, not fixed on purpose: Gecko leaves focus partly under pinned chrome at 320x256
   (2026-12-02).** The slice 9 Firefox capture (#514, build `477c46bd`, Playwright Firefox 159) found, at 400% zoom
   (320x256), three focused controls ending partly under pinned chrome: "Powered by TattooOS" on `/artist/{slug}`

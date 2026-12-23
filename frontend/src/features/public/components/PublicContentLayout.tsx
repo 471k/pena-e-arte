@@ -48,7 +48,7 @@ export function PublicContentLayout({
     : `mx-auto w-full ${wide ? "max-w-6xl" : "max-w-3xl"} flex-1 px-4 py-10`;
 
   return (
-    <div data-theme={theme} className="flex min-h-screen flex-col bg-background">
+    <div data-theme={theme} className="@container flex min-h-screen flex-col bg-background">
       <PublicPageHeader brandSurface={theme === "public-ink" ? "dark" : "auto"} />
       <main className={mainClass}>{children}</main>
       <SiteFooter />
