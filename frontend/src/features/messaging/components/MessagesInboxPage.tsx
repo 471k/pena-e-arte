@@ -17,7 +17,7 @@ import { filterFrom, type ConversationFilter } from "../conversationFilters";
 import { resultId, rowId } from "../listIds";
 import type { MessageSearchResult } from "../messaging.types";
 import type { MessageTarget } from "../useGoToMessage";
-import { ClientPanel, ClientPanelButton } from "./ClientPanel";
+import { AddNoteButton, ClientPanel, ClientPanelButton } from "./ClientPanel";
 import { ConversationGone } from "./ConversationGone";
 import { ConversationList } from "./ConversationList";
 import { ConversationThread } from "./ConversationThread";
@@ -71,6 +71,9 @@ export function MessagesInboxPage() {
   const client = role !== Role.Client && selected?.otherRole === "client"
     ? { conversationId: selected.id, name: selected.otherDisplayName }
     : null;
+  // "Add a note", pressed in the conversation that is open: forgotten when it isn't any more, however it was left.
+  const [noteAsk, setNoteAsk] = useState<{ conversationId: string; times: number } | null>(null);
+  if (noteAsk && noteAsk.conversationId !== selectedId) setNoteAsk(null);
   // Picking a name creates the conversation on the server before anything is written, and the server lists it for both
   // people. It shows once it has a message (M4), also one that couldn't be sent; the open one always does.
   const listed = conversations?.filter((c) => c.lastMessageAt || c.id === selectedId || notSent.has(c.id));
@@ -236,6 +239,14 @@ export function MessagesInboxPage() {
                 onMarkUnread={() => void leaveUnread(selected.id)}
                 onSetClosed={role === Role.Client ? undefined : (closed) => void setClosed(selected.id, closed)}
                 about={client && !threeColumns && <ClientPanelButton {...client} />}
+                addNote={client && (
+                  <AddNoteButton
+                    {...client}
+                    onAsk={threeColumns
+                      ? () => setNoteAsk((last) => ({ conversationId: client.conversationId, times: (last?.times ?? 0) + 1 }))
+                      : undefined}
+                  />
+                )}
               />
             ) : !isGone && (listed?.length ?? 0) > 0 && (
               <div className="flex flex-1 flex-col items-center justify-center gap-3 p-4">
@@ -245,7 +256,7 @@ export function MessagesInboxPage() {
             )}
           </section>
         )}
-        {client && threeColumns && <ClientPanel key={client.conversationId} {...client} />}
+        {client && threeColumns && <ClientPanel key={client.conversationId} {...client} noteAsks={noteAsk?.times ?? 0} />}
       </main>
 
       <NewConversationDialog open={newMessageOpen} onOpenChange={setNewMessageOpen} onConversationSelected={openPicked} />

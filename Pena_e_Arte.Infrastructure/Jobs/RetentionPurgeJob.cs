@@ -24,7 +24,8 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 /// TattooRecords days after the client's last appointment (or the row's own date, if later), and booking photos for
 /// RetentionOptions.BookingPhotos days after their appointment, or CancelledBookingPhotos days after it was cancelled.
 /// MESSAGES-REST (22 Dec 2026): Pass 1 also puts away the conversations of clients whose account this job deleted before
-/// conversations were part of an erasure, and Pass 2 removes put-away conversations with their messages.
+/// conversations were part of an erasure, and Pass 2 removes put-away conversations with their messages, and deleted
+/// team notes.
 /// Same cross-tenant, IgnoreQueryFilters, two-pass shape as PaymentReconciliationJob — the soft-delete query filter
 /// would otherwise hide exactly the rows this job must find.
 /// </summary>
@@ -49,6 +50,7 @@ public class RetentionPurgeJob(
         int profilesHard = await HardPurgeClientProfilesAsync(graceCutoff, ct);
         ClientFilePurge files = await HardPurgeClientFilesAsync(graceCutoff, ct);
         (int conversationsHard, int messagesHard) = await HardPurgeConversationsAsync(graceCutoff, ct);
+        int notesHard = await HardPurgeClientNotesAsync(graceCutoff, ct);
         int anonymized = await AnonymizeErasedClientsAsync(graceCutoff, ct);
 
         // One line per run, zeros included (architecture.md "Jobs: one line per run"). Each pass used to
@@ -62,12 +64,14 @@ public class RetentionPurgeJob(
             "booking photos: soft-deleted {PhotosSoftDeleted}, hard-purged {PhotosHardPurged} ({PhotosDeferred} deferred); " +
             "tattoo records: soft-deleted {TattooSoftDeleted}, hard-purged {TattooHardPurged} ({TattooDeferred} deferred); " +
             "conversations: soft-deleted {ConversationsSoftDeleted} of clients deleted earlier, hard-purged {ConversationsHardPurged} with {MessagesHardPurged} message(s); " +
+            "team notes: hard-purged {NotesHardPurged}; " +
             "files: deleted {FilesDeleted}, kept {FilesKeptShared} another row still names, {FilesFailed} failed",
             soft.ConsentForms, soft.Profiles, formsHard, formsDeferred, profilesHard, _opts.GracePeriodBeforeHardPurge, anonymized,
             soft.IntakeForms, files.Intake.Purged, files.Intake.Deferred,
             soft.BookingPhotos, files.Photos.Purged, files.Photos.Deferred,
             soft.TattooRecords, files.Tattoos.Purged, files.Tattoos.Deferred,
             soft.Conversations, conversationsHard, messagesHard,
+            notesHard,
             files.Files.Deleted, files.Files.KeptShared, files.Files.Failed);
     }
 
@@ -370,6 +374,24 @@ public class RetentionPurgeJob(
         db.Conversations.RemoveRange(purgeable);
         await db.SaveChangesAsync(ct);
         return (purgeable.Count, messages);
+    }
+
+    // ── Pass 2f: hard-purge team notes ─────────────────────────────────────────────
+    // MESSAGES-REST (P4). Deleted by the team or with the client's data. The second half of the condition is for a note
+    // saved in the same moment as the erasure request, which nothing had marked: no note outlives the client's data.
+
+    private async Task<int> HardPurgeClientNotesAsync(DateTime cutoff, CancellationToken ct)
+    {
+        List<ClientNote> purgeable = await db.ClientNotes
+            .IgnoreQueryFilters()
+            .Where(n => (n.DeletedAt != null && n.DeletedAt < cutoff)
+                || (n.Client.ErasureRequestedAt != null && n.Client.ErasureRequestedAt < cutoff))
+            .ToListAsync(ct);
+        if (purgeable.Count == 0) return 0;
+
+        db.ClientNotes.RemoveRange(purgeable);
+        await db.SaveChangesAsync(ct);
+        return purgeable.Count;
     }
 
     // ── Pass 2c: anonymize the PII of erased Clients past the grace window ─────────

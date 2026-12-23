@@ -121,6 +121,8 @@ public static class AuditActions
     public const string ClientArchived = "Client.Archived";
     public const string ClientRestored = "Client.Restored";
     public const string ClientDataErasureCancelled = "Client.DataErasureCancelled";
+    /// <summary>A team note about a client was deleted. Metadata carries the note's id, never its text.</summary>
+    public const string ClientNoteDeleted = "Client.NoteDeleted";
 
     public const string ManualReminderSent = "ManualReminder.Sent";
     public const string ManualReminderCancelled = "ManualReminder.Cancelled";

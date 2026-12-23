@@ -180,10 +180,24 @@ export interface PortableClientProfile {
   tattooHistory: PortableTattooRecord[];
 }
 
+/** What the studio's team wrote about a client, for each other. Never part of anything the client is shown. */
+export interface ClientNote {
+  id:         string;
+  authorName: string;
+  body:       string;
+  createdAt:  string;
+  editedAt:   string | null;
+  canEdit:    boolean;
+  canDelete:  boolean;
+}
+
+/** GetClientNotesHandler.PageSize on the server. */
+const NOTE_PAGE_SIZE = 20;
+
 export const clientsApi = createApi({
   reducerPath: "clientsApi",
   baseQuery,
-  tagTypes: ["Client", "ClientProfile", "TattooRecord", "PortableProfile"],
+  tagTypes: ["Client", "ClientProfile", "TattooRecord", "PortableProfile", "ClientNote"],
   endpoints: (builder) => ({
     getMyClient: builder.query<ClientResponse, void>({
       query: () => "clients/me",
@@ -337,6 +351,27 @@ export const clientsApi = createApi({
       query: (userId) => `clients/${userId}/portable-profile`,
       providesTags: (_result, _error, userId) => [{ type: "PortableProfile", id: userId }],
     }),
+    // Newest first, page after page; one cache entry holds all the pages somebody has loaded.
+    getClientNotes: builder.infiniteQuery<ClientNote[], string, string | null>({
+      infiniteQueryOptions: {
+        initialPageParam: null,
+        getNextPageParam: (lastPage) => (lastPage.length >= NOTE_PAGE_SIZE ? lastPage[lastPage.length - 1].id : undefined),
+      },
+      query: ({ queryArg, pageParam }) => `clients/${queryArg}/notes${pageParam ? `?before=${pageParam}` : ""}`,
+      providesTags: (_result, _error, clientId) => [{ type: "ClientNote", id: clientId }],
+    }),
+    addClientNote: builder.mutation<ClientNote, { clientId: string; body: string }>({
+      query: ({ clientId, body }) => ({ url: `clients/${clientId}/notes`, method: "POST", body: { body } }),
+      invalidatesTags: (_result, _error, { clientId }) => [{ type: "ClientNote", id: clientId }],
+    }),
+    editClientNote: builder.mutation<ClientNote, { clientId: string; noteId: string; body: string }>({
+      query: ({ clientId, noteId, body }) => ({ url: `clients/${clientId}/notes/${noteId}`, method: "PUT", body: { body } }),
+      invalidatesTags: (_result, _error, { clientId }) => [{ type: "ClientNote", id: clientId }],
+    }),
+    deleteClientNote: builder.mutation<void, { clientId: string; noteId: string }>({
+      query: ({ clientId, noteId }) => ({ url: `clients/${clientId}/notes/${noteId}`, method: "DELETE" }),
+      invalidatesTags: (_result, _error, { clientId }) => [{ type: "ClientNote", id: clientId }],
+    }),
     // Client self-service "delete my account" (GDPR Art. 17). No id in the URL — the backend
     // resolves the caller's own client from the JWT, so only the caller's data can be erased.
     requestMyDataErasure: builder.mutation<void, void>({
@@ -349,6 +384,7 @@ export const clientsApi = createApi({
         { type: "Client", id: clientId },
         "Client",
         { type: "ClientProfile", id: clientId },
+        { type: "ClientNote", id: clientId },
       ],
       // Erasure also soft-deletes the client's consent forms, but ConsentForm lives in a
       // separate RTK Query slice — invalidatesTags here can't reach it.
@@ -380,6 +416,7 @@ export const clientsApi = createApi({
       invalidatesTags: (_result, _error, clientId) => [
         { type: "Client", id: clientId },
         "Client",
+        { type: "ClientNote", id: clientId },
       ],
     }),
   }),
@@ -405,6 +442,10 @@ export const {
   useDeleteTattooRecordMutation,
   useUpdatePortableProfileOptInMutation,
   useGetPortableProfileQuery,
+  useGetClientNotesInfiniteQuery,
+  useAddClientNoteMutation,
+  useEditClientNoteMutation,
+  useDeleteClientNoteMutation,
   useRequestMyDataErasureMutation,
   useRequestDataErasureMutation,
   useArchiveClientMutation,

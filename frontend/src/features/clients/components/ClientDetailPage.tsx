@@ -44,6 +44,7 @@ import { useGetConsentFormsQuery } from "@/features/forms/consentFormsApi";
 import { useGetArtistsQuery } from "@/features/artists/artistsApi";
 import { AppointmentStatusBadge } from "@/features/appointments/components/AppointmentStatusBadge";
 import { BodyMap } from "./BodyMap";
+import { ClientNotes } from "./ClientNotes";
 import { TattooHistorySection } from "./TattooHistorySection";
 import { ReminderDialog } from "@/features/reminders/components/ReminderDialog";
 import { useGetPortableProfileQuery } from "../clientsApi";
@@ -536,6 +537,15 @@ export function ClientDetailPage() {
                       legendHidden
                       perspective="client"
                     />
+                  </CardContent>
+                </Card>
+              )}
+
+              {canEdit && (
+                <Card>
+                  <CardContent className="p-4 space-y-3">
+                    <h2 className="text-sm font-medium">Team notes</h2>
+                    <ClientNotes clientId={id!} canAdd={!client.erasureRequestedAt} />
                   </CardContent>
                 </Card>
               )}

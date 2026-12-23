@@ -552,6 +552,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "This includes every studio you're a client at, not just the one you're currently viewing.",
       "You can export as many times as you like — it never affects your account or data.",
+      "Notes the studio's team wrote about you aren't in the file. Ask the studio for them.",
       "The links to your files in the export open for 15 minutes after the download. To get new links, export your data again.",
     ],
     relatedArticleIds: ["client-delete-account"],
@@ -884,8 +885,31 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "On the Profile tab, click \"Edit\" next to Body Map, tick the areas in the \"Front of body\" and \"Back of body\" lists (or click them on the figure), then \"Save\". Left and right are the client's own left and right.",
       "In the Forms tab, click an intake or consent form entry to open its full detail.",
     ],
-    tips: ["A \"Cross-Studio\" tab appears automatically if the client has shared tattoo history from other studios on the app."],
-    relatedArticleIds: ["artist-send-manual-reminder"],
+    tips: ["A \"Cross-Studio\" tab appears automatically if the client has shared tattoo history from other studios on the app.", "The Profile tab also has the team's notes about the client. See \"Team notes about a client\"."],
+    relatedArticleIds: ["artist-client-notes", "artist-send-manual-reminder"],
+  },
+  {
+    id: "artist-client-notes",
+    roles: [Artist],
+    title: "Team notes about a client",
+    route: "/clients",
+    keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client"],
+    summary: "Write down what the team should know about a client, such as how they like to be contacted. The client doesn't see it.",
+    steps: [
+      "Open a client's profile from Clients. \"Team notes\" is on the Profile tab.",
+      "Write the note and choose \"Save note\". A note has at most 2,000 characters. Each shows who wrote it and when, newest first.",
+      "While you write with a client in Messages, choose \"Add a note\" under the message box. The client's details open with the cursor in the note field. Only \"Save note\" keeps it, and nothing is sent to the client.",
+    ],
+    tips: [
+      "The owner and this client's artists see the notes: the artist assigned to the client and every artist who has a booking with them. When a client isn't yours any more, you don't see their notes.",
+      "You can edit and delete the notes you wrote. The owner can delete all of them, but not change yours.",
+      "When a client's account or data is deleted, the notes about them go too, for good after 30 days.",
+      "Notes aren't in the file a client gets with \"Export my data\". The file tells them to ask the studio. If a client asks for them, answer: people have a right to see what is kept about them, so write only what you'd be ready to show.",
+    ],
+    warnings: [
+      "Don't write health details in a note. They belong in the health profile, where they are protected.",
+    ],
+    relatedArticleIds: ["artist-messaging", "artist-client-detail"],
   },
   {
     id: "artist-designs",
@@ -1055,7 +1079,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "If the recipient is offline, they get a one-time email so a burst of messages doesn't flood their inbox.",
       "When a client writes from their appointment's page, their message carries a small label with that appointment's day, time and service (in your studio's local time) — so you know which booking they mean. Click it to open the appointment's detail page. It appears once at the start of a run of messages about the same appointment, and in the conversation list when the latest message is about one. After a reschedule it shows the new date.",
     ],
-    relatedArticleIds: ["artist-saved-replies", "artist-schedule"],
+    relatedArticleIds: ["artist-saved-replies", "artist-client-notes", "artist-schedule"],
   },
   {
     id: "artist-saved-replies",
@@ -1406,6 +1430,29 @@ export const HELP_ARTICLES: HelpArticle[] = [
     relatedArticleIds: ["owner-clients-archive"],
   },
   {
+    id: "owner-client-notes",
+    roles: [Owner],
+    title: "Team notes about a client",
+    route: "/clients",
+    keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client"],
+    summary: "Write down what the team should know about a client, such as how they like to be contacted. The client doesn't see it.",
+    steps: [
+      "Open a client's profile from Clients. \"Team notes\" is on the Profile tab.",
+      "Write the note and choose \"Save note\". A note has at most 2,000 characters. Each shows who wrote it and when, newest first.",
+      "While you write with a client in Messages, choose \"Add a note\" under the message box. The client's details open with the cursor in the note field. Only \"Save note\" keeps it, and nothing is sent to the client.",
+    ],
+    tips: [
+      "You and this client's artists see the notes: the artist assigned to the client and every artist who has a booking with them. Other artists and the client don't.",
+      "\"Edit\" changes a note you wrote, which then says \"edited\". \"Delete\" removes any note, after asking you.",
+      "When a client's account or data is deleted, the notes about them go too, for good after 30 days.",
+      "Notes aren't in the file a client gets with \"Export my data\". The file tells them to ask the studio. If a client asks for them, answer: people have a right to see what is kept about them, so write only what you'd be ready to show.",
+    ],
+    warnings: [
+      "Don't write health details in a note. They belong in the health profile, where they are protected.",
+    ],
+    relatedArticleIds: ["owner-messaging", "owner-clients-erase-data"],
+  },
+  {
     id: "owner-clients-reassign-artist",
     roles: [Owner],
     title: "Reassign a client to a different artist",
@@ -1450,14 +1497,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Erase client data\", read the warning, type the client's full name to confirm, then click \"Erase client data\" in the dialog.",
     ],
     warnings: [
-      "Their profile, body map, consent and intake forms, tattoo records, booking photos and messages are permanently deleted after a 30-day grace period, and this cannot be undone. Their conversations leave everyone's list at once, both sides.",
+      "Their profile, body map, consent and intake forms, tattoo records, booking photos, messages and team notes are permanently deleted after a 30-day grace period, and this cannot be undone. Their conversations leave everyone's list at once, both sides.",
       "If the client has their own login, it's disabled immediately.",
       "This only erases the targeted client's data — it never affects any other client.",
       "If the client belongs to more than one studio, this erases their data and login everywhere they're a client — not just at your studio.",
     ],
     tips: [
       "A client can also request this themselves from their own profile — see the client-facing \"Delete my account\" article. Use this owner-initiated version only when the client can't or didn't do it themselves.",
-      "Changed your mind, or the request was a mistake? While the 30-day grace period is still running, the pending banner in the \"Erase client data\" section shows a \"Cancel erasure request\" button — this restores their profile, consent and intake forms, tattoo records, booking photos, messages and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so it has to go through an owner.",
+      "Changed your mind, or the request was a mistake? While the 30-day grace period is still running, the pending banner in the \"Erase client data\" section shows a \"Cancel erasure request\" button — this restores their profile, consent and intake forms, tattoo records, booking photos, messages, team notes and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so it has to go through an owner.",
     ],
     relatedArticleIds: ["owner-clients-list", "owner-clients-reassign-artist", "owner-clients-archive"],
   },
@@ -2384,7 +2431,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "If your messages can't be loaded, the page says so with a \"Try again\" button. It never shows an empty inbox when the real problem is the connection.",
       "When a client writes from their appointment's page, their message carries a small label with that appointment's day, time and service (in your studio's local time). Click it to open the appointment's detail page. It also shows in the conversation list when the latest message is about an appointment, and follows any reschedule.",
     ],
-    relatedArticleIds: ["owner-saved-replies"],
+    relatedArticleIds: ["owner-saved-replies", "owner-client-notes"],
   },
   {
     id: "owner-saved-replies",

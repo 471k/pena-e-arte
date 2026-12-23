@@ -131,6 +131,38 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
         response.StatusCode.Should().Be(expected);
     }
 
+    // MESSAGES-REST step 4: team notes. 404 for staff: no such client, or for an artist not theirs (ClientNotesTests).
+    [Theory]
+    [InlineData("GET", "", null, HttpStatusCode.Unauthorized)]
+    [InlineData("GET", "", "client", HttpStatusCode.Forbidden)]
+    [InlineData("GET", "", "artist", HttpStatusCode.NotFound)]
+    [InlineData("GET", "", "owner", HttpStatusCode.NotFound)]
+    [InlineData("GET", "", "admin", HttpStatusCode.NotFound)]
+    [InlineData("POST", "", null, HttpStatusCode.Unauthorized)]
+    [InlineData("POST", "", "client", HttpStatusCode.Forbidden)]
+    [InlineData("POST", "", "artist", HttpStatusCode.NotFound)]
+    [InlineData("POST", "", "owner", HttpStatusCode.NotFound)]
+    [InlineData("PUT", "/{id}", "client", HttpStatusCode.Forbidden)]
+    [InlineData("PUT", "/{id}", "artist", HttpStatusCode.NotFound)]
+    [InlineData("DELETE", "/{id}", null, HttpStatusCode.Unauthorized)]
+    [InlineData("DELETE", "/{id}", "client", HttpStatusCode.Forbidden)]
+    [InlineData("DELETE", "/{id}", "owner", HttpStatusCode.NotFound)]
+    public async Task TeamNotes_AreForTheTeam(string method, string path, string? role, HttpStatusCode expected)
+    {
+        using IHost host = await BuildHost();
+        using TestServer server = host.GetTestServer();
+        using HttpClient client = server.CreateClient();
+        HttpRequestMessage request = new(new HttpMethod(method),
+            $"/api/v1/clients/{Guid.NewGuid()}/notes{path.Replace("{id}", Guid.NewGuid().ToString())}");
+        if (method is "POST" or "PUT")
+            request.Content = new StringContent("""{ "body": "Pays in cash." }""", Encoding.UTF8, "application/json");
+        if (role is not null) request.Headers.Add("Authorization", $"Bearer {BuildToken(Guid.NewGuid(), role)}");
+
+        HttpResponseMessage response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(expected);
+    }
+
     [Fact]
     public async Task ATooShortSearch_Answers422_AndNothingElse()
     {
@@ -217,6 +249,7 @@ public class MessagingEndpointAuthorizationTests(DatabaseFixture fixture)
                     {
                         endpoints.MapMessagingEndpoints();
                         endpoints.MapSavedReplyEndpoints();
+                        endpoints.MapClientNoteEndpoints();
                     });
                 });
             });

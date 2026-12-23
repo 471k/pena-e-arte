@@ -1148,6 +1148,57 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("clients", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ClientNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AuthorRole")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid>("AuthorUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("varchar(2000)");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id")
+                        .HasName("pk_client_notes");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("StudioId")
+                        .HasDatabaseName("ix_client_notes_studio_id");
+
+                    b.HasIndex("StudioId", "ClientId", "CreatedAt")
+                        .HasDatabaseName("ix_client_notes_studio_client_created");
+
+                    b.ToTable("client_notes", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ClientNotificationPreference", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5560,6 +5611,18 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasConstraintName("fk_clients_artists");
 
                     b.Navigation("Artist");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ClientNote", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_client_notes_clients");
+
+                    b.Navigation("Client");
                 });
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.ClientProfile", b =>

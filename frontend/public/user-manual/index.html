@@ -370,6 +370,7 @@ ol.steps li { margin: 6px 0; }
         <ul class="nav-section-list">
           <li><a href="#artist-clients" data-nav-link>Client list</a></li>
           <li><a href="#artist-client-detail" data-nav-link>Client detail</a></li>
+          <li><a href="#artist-client-notes" data-nav-link>Team notes</a></li>
           <li><a href="#artist-tattoo-record" data-nav-link>Tattoo record detail</a></li>
         </ul>
       </div>
@@ -423,6 +424,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#owner-clients" data-nav-link>Client list</a></li>
           <li><a href="#owner-create-client" data-nav-link>Add client</a></li>
           <li><a href="#owner-client-detail" data-nav-link>Client detail</a></li>
+          <li><a href="#owner-client-notes" data-nav-link>Team notes</a></li>
         </ul>
       </div>
       <div class="nav-section">
@@ -1657,7 +1659,7 @@ ol.steps li { margin: 6px 0; }
 <li>Click <span class="step-title">Edit</span> on the <span class="step-title">Body Map</span>, tick or untick areas in the <span class="step-title">Front of body</span> and <span class="step-title">Back of body</span> lists (or click them on the figure), then <span class="step-title">Save</span>. Left and right mean your own left and right.</li>
 <li>The <span class="step-title">Tattoo History</span> tab lists completed tattoos recorded by your artists.</li>
 <li>The <span class="step-title">Sharing</span> tab lets you opt your tattoo history (tattoo photos, descriptions and where each tattoo is) in or out of cross-studio visibility. Your body map, medical notes, allergies, contact details, and payment history are never shared, and you can turn sharing off again at any time.</li>
-<li>The <span class="step-title">Sharing</span> tab also has a <span class="step-title">Delete my account</span> section, with an <span class="step-title">Export my data</span> button above it — download a copy of your data (profile and body map, appointments with booking photos, consent and intake forms, tattoo records, and your conversations with each studio, both sides, across every studio you're a client at) before or instead of deleting your account. The links to your files in the export open for 15 minutes after the download. To get new links, export your data again.</li>
+<li>The <span class="step-title">Sharing</span> tab also has a <span class="step-title">Delete my account</span> section, with an <span class="step-title">Export my data</span> button above it — download a copy of your data (profile and body map, appointments with booking photos, consent and intake forms, tattoo records, and your conversations with each studio, both sides, across every studio you're a client at) before or instead of deleting your account. The links to your files in the export open for 15 minutes after the download. To get new links, export your data again. Notes the studio's team wrote about you aren't in the file. Ask the studio for them.</li>
 <li>Click <span class="step-title">Delete my account</span> to permanently delete your own account and personal data (profile, body map, consent and intake forms, tattoo records, booking photos and messages). You type <code>DELETE</code> to confirm; you're signed out immediately, land on Discover, and can't log back in, and your data is then permanently deleted after a 30-day grace period (unrecoverable thereafter). You can only ever delete your own account, never anyone else's — but if you're a client at more than one studio, this deletes your account and data everywhere you're a client, not just at the studio you happened to be viewing.</li>
 </ol>
 <div class="crosslinks">See also: <a href="#artist-client-detail">Artist: client detail</a>, <a href="#artist-tattoo-record">Tattoo record detail</a></div>
@@ -2163,14 +2165,33 @@ ol.steps li { margin: 6px 0; }
 <h3>Steps</h3>
 <ol class="steps">
 <li>Click <span class="step-title">Edit Profile</span> (or "Add Profile" if none exists yet) to set date of birth, allergies, and medical notes.</li>
-<li><span class="step-title">Profile</span> tab also holds the body map — click Edit, tick areas in the <span class="step-title">Front of body</span> and <span class="step-title">Back of body</span> lists (or click them on the figure), then Save. Left and right are the client's own.</li>
+<li><span class="step-title">Profile</span> tab also holds the body map — click Edit, tick areas in the <span class="step-title">Front of body</span> and <span class="step-title">Back of body</span> lists (or click them on the figure), then Save. Left and right are the client's own. Below it are the team's notes: see <a href="#artist-client-notes">Team notes about a client</a>.</li>
 <li><span class="step-title">Tattoo History</span> tab — see <a href="#artist-tattoo-record">Tattoo record detail</a>.</li>
 <li><span class="step-title">Cross-Studio</span> tab (if present) shows tattoo history the client has chosen to share from other studios.</li>
 <li><span class="step-title">Forms</span> tab lists the client's intake and consent forms.</li>
 <li><span class="step-title">Appointments</span> tab lists this client's bookings.</li>
 <li>Click <span class="step-title">Send Reminder</span> (top right) to text this client now or schedule it for later. Reopen the dialog to see the history — a <span class="step-title">Failed</span> reminder says why.</li>
 </ol>
-<div class="crosslinks">See also: <a href="#artist-tattoo-record">Tattoo record detail</a>, <a href="#client-profile">Client: my profile</a></div>
+<div class="crosslinks">See also: <a href="#artist-client-notes">Artist: team notes about a client</a>, <a href="#artist-tattoo-record">Tattoo record detail</a>, <a href="#client-profile">Client: my profile</a></div>
+</section>
+
+<section id="artist-client-notes" data-role="artist">
+<h2><span class="role-badge role-artist">Artist</span> Team notes about a client</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✓ (own clients)</td></tr><tr><td>Owner</td><td>✗ (has its own Team notes section)</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
+<p>On the Profile tab at <code>/clients/&lt;id&gt;</code>, and beside the client's conversation in Messages. Write down what the team should know about a client, such as how they like to be contacted. The client doesn't see it.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open a client's profile from Clients. <span class="step-title">Team notes</span> is on the Profile tab.</li>
+<li>Write the note and choose <span class="step-title">Save note</span>. A note has at most 2,000 characters. Each shows who wrote it and when, newest first.</li>
+<li>While you write with a client in Messages, choose <span class="step-title">Add a note</span> under the message box. The client's details open with the cursor in the note field. Only <span class="step-title">Save note</span> keeps it, and nothing is sent to the client.</li>
+</ol>
+<div class="callout callout-tip"><strong>Who sees them:</strong> the owner and this client's artists see the notes: the artist assigned to the client and every artist who has a booking with them. When a client isn't yours any more, you don't see their notes.</div>
+<div class="callout callout-warn"><strong>No health details:</strong> don't write health details in a note. They belong in the health profile, where they are protected.</div>
+<div class="callout callout-tip"><strong>Change or delete:</strong> you can edit and delete the notes you wrote. The owner can delete all of them, but not change yours.</div>
+<div class="callout callout-tip"><strong>When a client's data is deleted:</strong> when a client's account or data is deleted, the notes about them go too, for good after 30 days.</div>
+<div class="callout callout-tip"><strong>When a client asks:</strong> notes aren't in the file a client gets with <span class="step-title">Export my data</span>. The file tells them to ask the studio. If a client asks for them, answer: people have a right to see what is kept about them, so write only what you'd be ready to show.</div>
+<div class="crosslinks">See also: <a href="#artist-client-detail">Artist: client detail</a>, <a href="#artist-messaging">Artist: messages</a></div>
 </section>
 
 <section id="artist-tattoo-record" data-role="artist">
@@ -2508,7 +2529,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Read, and web links:</strong> "Read" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.</div>
 <div class="callout callout-tip"><strong>Unsent text:</strong> text you haven't sent isn't kept if you open another conversation, so it can never be sent to the wrong person. If your messages can't be loaded, the page says so with a <span class="step-title">Try again</span> button rather than showing an empty inbox.</div>
 <div class="callout callout-tip"><strong>Which appointment a message is about:</strong> when a client writes from their appointment's page, their message carries a small label with that appointment's day, time and service, in your studio's local time — so you know which booking they mean. Click it to open the appointment's detail page. It appears once at the start of a run of messages about the same appointment, and under the preview in the conversation list when the latest message is about one. After a reschedule it shows the new date.</div>
-<div class="crosslinks">See also: <a href="#artist-saved-replies">Artist: saved replies</a>, <a href="#artist-appointment-detail">Artist: appointment detail</a></div>
+<div class="crosslinks">See also: <a href="#artist-saved-replies">Artist: saved replies</a>, <a href="#artist-client-notes">Artist: team notes</a>, <a href="#artist-appointment-detail">Artist: appointment detail</a></div>
 </section>
 
 <section id="artist-saved-replies" data-role="artist">
@@ -3007,10 +3028,29 @@ ol.steps li { margin: 6px 0; }
 <ol class="steps">
 <li>Same as <a href="#artist-client-detail">the artist client detail</a> walkthrough.</li>
 <li>Click <span class="step-title">Archive</span> near the bottom of the page to remove this client from your active list without deleting anything — their appointments, payments, and consent records stay exactly as they are. A lightweight confirm dialog is enough since this is fully reversible; click <span class="step-title">Restore</span> (same spot) at any time to bring them back.</li>
-<li>To honor a right-to-erasure request the client made by phone or email (or for a walk-in client without their own account), scroll to the <span class="step-title">Erase client data</span> section, click <span class="step-title">Erase client data</span>, type the client's full name to confirm, then confirm again in the dialog. Their profile, body map, consent and intake forms, tattoo records, booking photos and messages are permanently deleted after a 30-day grace period (their conversations leave everyone's list at once, both sides), their login (if any) is disabled immediately, and this cannot be undone — it only ever affects the targeted client's data at every studio they belong to, never another client's data. Once requested, this section shows a banner with the request date instead of the button.</li>
-<li>While that 30-day grace period is still running, the same banner shows a <span class="step-title">Cancel erasure request</span> button — use this if the request was a mistake or the client changed their mind. It restores their profile, consent and intake forms, tattoo records, booking photos, messages and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so an owner has to action it.</li>
+<li>To honor a right-to-erasure request the client made by phone or email (or for a walk-in client without their own account), scroll to the <span class="step-title">Erase client data</span> section, click <span class="step-title">Erase client data</span>, type the client's full name to confirm, then confirm again in the dialog. Their profile, body map, consent and intake forms, tattoo records, booking photos, messages and team notes are permanently deleted after a 30-day grace period (their conversations leave everyone's list at once, both sides), their login (if any) is disabled immediately, and this cannot be undone — it only ever affects the targeted client's data at every studio they belong to, never another client's data. Once requested, this section shows a banner with the request date instead of the button.</li>
+<li>While that 30-day grace period is still running, the same banner shows a <span class="step-title">Cancel erasure request</span> button — use this if the request was a mistake or the client changed their mind. It restores their profile, consent and intake forms, tattoo records, booking photos, messages, team notes and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so an owner has to action it.</li>
 </ol>
-<div class="crosslinks">See also: <a href="#artist-client-detail">Artist: client detail</a>, <a href="#artist-tattoo-record">Tattoo record detail</a></div>
+<div class="crosslinks">See also: <a href="#owner-client-notes">Owner: team notes about a client</a>, <a href="#artist-client-detail">Artist: client detail</a>, <a href="#artist-tattoo-record">Tattoo record detail</a></div>
+</section>
+
+<section id="owner-client-notes" data-role="owner">
+<h2><span class="role-badge role-owner">Owner</span> Team notes about a client</h2>
+<table class="access-table"><tr><th>Role</th><th>Access</th></tr>
+<tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✗</td></tr><tr><td>Artist</td><td>✗ (has its own Team notes section)</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
+<p>On the Profile tab at <code>/clients/&lt;id&gt;</code>, and beside the client's conversation in Messages. Write down what the team should know about a client, such as how they like to be contacted. The client doesn't see it.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open a client's profile from Clients. <span class="step-title">Team notes</span> is on the Profile tab.</li>
+<li>Write the note and choose <span class="step-title">Save note</span>. A note has at most 2,000 characters. Each shows who wrote it and when, newest first.</li>
+<li>While you write with a client in Messages, choose <span class="step-title">Add a note</span> under the message box. The client's details open with the cursor in the note field. Only <span class="step-title">Save note</span> keeps it, and nothing is sent to the client.</li>
+</ol>
+<div class="callout callout-tip"><strong>Who sees them:</strong> you and this client's artists see the notes: the artist assigned to the client and every artist who has a booking with them. Other artists and the client don't.</div>
+<div class="callout callout-warn"><strong>No health details:</strong> don't write health details in a note. They belong in the health profile, where they are protected.</div>
+<div class="callout callout-tip"><strong>Change or delete:</strong> <span class="step-title">Edit</span> changes a note you wrote, which then says "edited". <span class="step-title">Delete</span> removes any note, after asking you.</div>
+<div class="callout callout-tip"><strong>When a client's data is deleted:</strong> when a client's account or data is deleted, the notes about them go too, for good after 30 days.</div>
+<div class="callout callout-tip"><strong>When a client asks:</strong> notes aren't in the file a client gets with <span class="step-title">Export my data</span>. The file tells them to ask the studio. If a client asks for them, answer: people have a right to see what is kept about them, so write only what you'd be ready to show.</div>
+<div class="crosslinks">See also: <a href="#owner-client-detail">Owner: client detail</a>, <a href="#owner-messaging">Owner: messages</a></div>
 </section>
 
 <section id="owner-designs" data-role="owner">
@@ -4554,7 +4594,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Read, and web links:</strong> "Read" under your last message means the other person has had it on their screen. Web links in a message open in a new tab.</div>
 <div class="callout callout-tip"><strong>Unsent text:</strong> text you haven't sent isn't kept if you open another conversation, so it can never be sent to the wrong person. If your messages can't be loaded, the page says so with a <span class="step-title">Try again</span> button rather than showing an empty inbox.</div>
 <div class="callout callout-tip"><strong>Which appointment a message is about:</strong> when a client writes from their appointment's page, their message carries a small label with that appointment's day, time and service, in your studio's local time. Click it to open the appointment's detail page. It also shows under the preview in the conversation list when the latest message is about an appointment, and follows any reschedule.</div>
-<div class="crosslinks">See also: <a href="#owner-saved-replies">Owner: saved replies</a>, <a href="#artist-appointment-detail">Artist: appointment detail</a></div>
+<div class="crosslinks">See also: <a href="#owner-saved-replies">Owner: saved replies</a>, <a href="#owner-client-notes">Owner: team notes</a>, <a href="#artist-appointment-detail">Artist: appointment detail</a></div>
 </section>
 
 <section id="owner-saved-replies" data-role="owner">
