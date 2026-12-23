@@ -4,8 +4,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath } from "@/app/router";
 import { setPendingReferralCode } from "@/features/auth/authSlice";
-import { BrandMark } from "@/features/public/components/PublicPageHeader";
 import { useGetVisitorGeoQuery } from "@/features/public/publicApi";
+import { GuestAuthHeader } from "@/shared/components/GuestAuthHeader";
 import { SiteFooter } from "@/shared/components/SiteFooter";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { cn } from "@/shared/utils/cn";
@@ -58,7 +58,7 @@ export function RegisterStudioPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <RegisterHeader />
+      <GuestAuthHeader />
 
       {/* The page's side padding is px, not rem, so at 200% text it does not double and squeeze the form on a 320px phone. */}
       <main className="mx-auto w-full max-w-[35rem] flex-1 space-y-6 px-[16px] py-8">
@@ -98,26 +98,8 @@ export function RegisterStudioPage() {
         </p>
       </main>
 
-      <SiteFooter />
+      <SiteFooter variant="account" />
     </div>
-  );
-}
-
-/** GuestAuthHeader for the ink page: that one's logo follows the device's colour scheme, and this page is always dark,
- *  so on a device set to light its dark logo would disappear into the ground. */
-function RegisterHeader() {
-  return (
-    <header className="sticky top-0 z-20 border-b border-rule bg-background/95 backdrop-blur-sm" aria-label="Site header">
-      <div className="flex items-center justify-between px-4 py-2.5">
-        <BrandMark surface="dark" />
-        <Link
-          to="/discover"
-          className="rounded-md px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
-        >
-          Discover
-        </Link>
-      </div>
-    </header>
   );
 }
 

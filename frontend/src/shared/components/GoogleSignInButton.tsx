@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { StatusMessage } from "@/shared/components/ui/status-message";
 
 interface GoogleSignInButtonProps {
   onCredential: (credential: string) => void;
@@ -94,6 +95,7 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
         size:  "large",
         text:  "continue_with",
         shape: "rectangular",
+        locale: "en",
         width,
       });
       renderedAt = Date.now();
@@ -138,7 +140,8 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
         data-status={status}
         inert={status !== "ready"}
         className={[
-          "flex w-full justify-center",
+          // min-h-10: the 40px of Google's large button, kept free from the start so the page doesn't jump when it comes.
+          "flex min-h-10 w-full justify-center",
           // White bars on dark pages, see the comment above the component.
           "[&_iframe]:[color-scheme:light]",
           disabled ? "pointer-events-none opacity-50" : "",
@@ -147,9 +150,9 @@ export function GoogleSignInButton({ onCredential, disabled = false }: GoogleSig
         ].filter(Boolean).join(" ")}
       />
       {status === "failed" && (
-        <p className="text-xs text-destructive-text text-center" role="alert">
-          Google sign-in didn't load. Your browser or an ad blocker may be blocking it. You can sign in with your email instead.
-        </p>
+        <StatusMessage kind="info">
+          Google's button didn't load. An ad blocker may be stopping it. You can use your email instead.
+        </StatusMessage>
       )}
     </div>
   );

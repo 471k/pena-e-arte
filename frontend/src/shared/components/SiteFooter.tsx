@@ -20,19 +20,21 @@ const POLICY_LINKS: ReadonlyArray<{ to: string; label: string }> = [
 const STUDIO_LINKS: typeof POLICY_LINKS = [{ to: "/discover", label: "Find a studio" }, ...POLICY_LINKS];
 
 interface SiteFooterProps {
-  /** "studio": left-aligned on the page's own line, 16px text and 44px links. */
-  variant?: "default" | "studio";
+  /** "studio" and "account": left-aligned on the page's own line, 16px text and 44px links. "account" (sign-in, sign-up
+   *  and the password pages) has no "Find a studio": Discover is in their header. */
+  variant?: "default" | "studio" | "account";
 }
 
 export function SiteFooter({ variant = "default" }: SiteFooterProps = {}) {
   const currentYear: number = new Date().getFullYear();
 
-  if (variant === "studio") {
+  if (variant !== "default") {
+    const links = variant === "studio" ? STUDIO_LINKS : POLICY_LINKS;
     return (
       <footer className="border-t border-rule bg-background text-muted-foreground" aria-label="Site footer">
         <div className={`${CONTAINER} flex flex-wrap items-center justify-between gap-x-8 gap-y-2 py-6`}>
           <nav aria-label="Site links" className="flex min-w-0 flex-wrap items-center gap-x-6">
-            {STUDIO_LINKS.map((link) => (
+            {links.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}

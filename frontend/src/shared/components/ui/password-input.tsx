@@ -13,14 +13,14 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, Omit<InputProps,
           {...props}
           ref={ref}
           type={show ? "text" : "password"}
-          className={cn("pr-10", className)}
+          className={cn(className, "pr-12")}
         />
         <button
           type="button"
           aria-label={show ? "Hide password" : "Show password"}
           onClick={() => setShow((v) => !v)}
-          className="absolute inset-y-0 right-0 flex items-center justify-center
-                     min-h-[44px] min-w-[44px] px-3
+          // Centred on the field, whatever its height: 44px in a 40px field reaches 2px past it above and below.
+          className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center
                      text-muted-foreground hover:text-foreground transition-colors
                      cursor-pointer
                      focus-visible:outline-hidden focus-visible:ring-2

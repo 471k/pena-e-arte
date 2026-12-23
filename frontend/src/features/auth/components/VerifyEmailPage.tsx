@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { AccountPageLayout } from "./account/AccountPageLayout";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { decodeToken } from "@/shared/utils/jwt";
 import { useRefreshTokenMutation } from "../authApi";
@@ -9,7 +10,6 @@ import { setCredentials } from "../authSlice";
 
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
-  const navigate       = useNavigate();
 
   // The backend redirects GET /api/v1/auth/verify-email?userId=&token= to /login?verified=true
   // This page handles the /verify-email client-side route shown in confirmation emails.
@@ -63,36 +63,22 @@ export function VerifyEmailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, token]);
 
+  if (status === "loading") {
+    return (
+      <AccountPageLayout title="Confirming your email…" art="line">
+        <Loader2 className="size-8 animate-spin text-muted-foreground" aria-hidden="true" />
+      </AccountPageLayout>
+    );
+  }
+
+  const confirmed = status === "success";
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="max-w-sm w-full text-center space-y-4">
-        {status === "loading" && (
-          <>
-            <Loader2 className="h-10 w-10 animate-spin mx-auto text-muted-foreground" />
-            <h1 className="text-sm text-muted-foreground">Verifying your email…</h1>
-          </>
-        )}
-        {status === "success" && (
-          <>
-            <CheckCircle2 aria-hidden="true" className="h-10 w-10 mx-auto text-emerald-500" />
-            <h1 className="font-semibold">Email confirmed!</h1>
-            <p className="text-sm text-muted-foreground">You can now sign in.</p>
-            <Button onClick={() => navigate("/login")} className="w-full">Sign in</Button>
-          </>
-        )}
-        {status === "error" && (
-          <>
-            <XCircle className="h-10 w-10 mx-auto text-destructive" />
-            <h1 className="font-semibold">Verification failed</h1>
-            <p className="text-sm text-muted-foreground">
-              The link may have expired. Request a new one from your account settings.
-            </p>
-            <Button variant="outline" onClick={() => navigate("/login")} className="w-full">
-              Back to login
-            </Button>
-          </>
-        )}
-      </div>
-    </div>
+    <AccountPageLayout
+      title={confirmed ? "Email confirmed" : "We couldn't confirm your email"}
+      intro={confirmed ? "You can sign in now." : "The link may be too old, or already used. Sign in and ask for a new one in your account settings."}
+      art={confirmed ? "shade" : "line"}
+    >
+      <Button asChild className="min-h-12 w-full text-base font-semibold"><Link to="/login">Sign in</Link></Button>
+    </AccountPageLayout>
   );
 }

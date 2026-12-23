@@ -44,3 +44,11 @@ export function apiErrorBody(e: unknown): ApiErrorBody | null {
   }
   return body;
 }
+
+/** The API's code for "a valid Google/Apple token, but no TattooOS account can sign in with that email". */
+const OAUTH_NO_ACCOUNT = "OAUTH_NO_ACCOUNT";
+
+/** The server said that no TattooOS account uses this Google or Apple email. */
+export function isNoAccount(e: unknown): boolean {
+  return apiErrorBody(e)?.code === OAUTH_NO_ACCOUNT;
+}

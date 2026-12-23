@@ -175,13 +175,13 @@ export const routes: RouteObject[] = [
   // Sign-in, client sign-up and the payment return page are public pages outside every themed layout. They
   // carry the brand accents through the same scope as the other public pages (FU8), so their buttons and links
   // are the brand violet through tokens, not raw violet classes (7 Dec 2026).
-  { path: "/login",           ...lazyPage(() => import("@/features/auth/components/LoginPage"), "LoginPage", inPublicTheme) },
-  { path: "/forgot-password", ...lazyPage(() => import("@/features/auth/components/ForgotPasswordPage"), "ForgotPasswordPage") },
-  { path: "/reset-password",  ...lazyPage(() => import("@/features/auth/components/ResetPasswordPage"), "ResetPasswordPage") },
-  { path: "/verify-email",    ...lazyPage(() => import("@/features/auth/components/VerifyEmailPage"), "VerifyEmailPage") },
-  { path: "/confirm-change-email", ...lazyPage(() => import("@/features/auth/components/ConfirmChangeEmailPage"), "ConfirmChangeEmailPage") },
+  { path: "/login",           ...lazyPage(() => import("@/features/auth/components/LoginPage"), "LoginPage", inInk) },
+  { path: "/forgot-password", ...lazyPage(() => import("@/features/auth/components/ForgotPasswordPage"), "ForgotPasswordPage", inInk) },
+  { path: "/reset-password",  ...lazyPage(() => import("@/features/auth/components/ResetPasswordPage"), "ResetPasswordPage", inInk) },
+  { path: "/verify-email",    ...lazyPage(() => import("@/features/auth/components/VerifyEmailPage"), "VerifyEmailPage", inInk) },
+  { path: "/confirm-change-email", ...lazyPage(() => import("@/features/auth/components/ConfirmChangeEmailPage"), "ConfirmChangeEmailPage", inInk) },
   { path: "/register",         ...lazyPage(() => import("@/features/studios/components/RegisterStudioPage"), "RegisterStudioPage", inInk) },
-  { path: "/client-register", ...lazyPage(() => import("@/features/auth/components/ClientRegisterPage"), "ClientRegisterPage", inPublicTheme) },
+  { path: "/client-register", ...lazyPage(() => import("@/features/auth/components/ClientRegisterPage"), "ClientRegisterPage", inInk) },
   { path: "/map",             ...lazyPage(() => import("@/features/map/components/StudioMapPage"), "StudioMapPage") },
   // FU8: brand accents (data-theme="public") for the public pages outside PublicContentLayout.
   { path: "/discover",        ...lazyPage(loadDiscover, "DiscoverPage", inInk) },
