@@ -246,6 +246,22 @@ test("Google blocked: the page says so and the email form works", async ({ page 
   await axe(page, "Google blocked");
 });
 
+// Three pinned rows and the cookie bar left 55px of a phone for the form. The sign-in in reflow-200-text.spec.ts presses
+// the button with that bar open; this is the rule behind it, on both kinds of page that have the header.
+for (const [path, title] of [PAGES[0], PAGES[2]]) {
+  test(`${path}: the header is pinned while it is one row, and scrolls away once large text wraps it`, async ({ page }) => {
+    const position = () => page.getByRole("banner", { name: "Site header" }).evaluate((el) => getComputedStyle(el).position);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await open(page, path, title);
+    expect(await position()).toBe("sticky");
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await expect.poll(position, { message: `${width}px at 200%` }).toBe("relative");
+    }
+  });
+}
+
 // The usual text size doubled in the browser. /register has its own test in reflow-200-text.spec.ts.
 for (const [path, title] of PAGES.filter(([p]) => p !== "/register")) {
   test(`${path} at 200% text: nothing runs past a 320 or a 360px screen, header and footer included`, async ({ page }) => {

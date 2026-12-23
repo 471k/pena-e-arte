@@ -625,6 +625,8 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 - **Shell:** `/login`, `/client-register`, `/forgot-password`, `/reset-password`, `/verify-email` and `/confirm-change-email` use
   `features/auth/components/account/AccountPageLayout.tsx` (skip link, `GuestAuthHeader`, one `<main>`, the h1, a 400px form, a moth from 1000px,
   `SiteFooter variant="account"`). `/register` keeps its own column and shares the header, the footer and the message box.
+- **The header is pinned only while it is one row.** The page root is a size container (`@container`) and the header unpins under 19rem of it,
+  which is where large text wraps it. A page that uses `GuestAuthHeader` needs `@container` on its root.
 - **The fields never move.** Whatever appears (a message, Google's button) comes below them or in room kept free for it.
   `e2e/account-pages.spec.ts` measures it.
 - **One message box, `StatusMessage`** (`error`, `wait`, `info`, `success`): only `error` is an `alert`, the icon tells the kind as well as the
