@@ -155,6 +155,11 @@ test("signed out, 320px: the same bar on a public page, above the page and reada
   await expect(bar(page)).toBeVisible();
   await expect(bar(page).getByRole("status")).toHaveText(MESSAGE);
   await expect(reloadButton(page)).toBeVisible();
+  // A refused sign-in moves the focus to its message, and on a window this small the browser scrolls to show all of it
+  // (36px). That is right for the person and moves the bar out of the place measured here, so: wait for the focus, which
+  // ends the scrolling, then measure from the top of the page.
+  await expect(page.getByRole("main").getByRole("alert")).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, 0));
   const barBox = (await bar(page).boundingBox())!;
   expect(barBox.y).toBe(0);
   expect(barBox.width).toBe(320);
