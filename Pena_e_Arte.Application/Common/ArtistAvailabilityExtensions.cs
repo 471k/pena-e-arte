@@ -8,6 +8,43 @@ namespace Pena_e_Arte.Application.Common;
 public static class ArtistAvailabilityExtensions
 {
     /// <summary>
+    /// Whether a client can book anyone here at all: an active artist with at least one working day. One artist when
+    /// <paramref name="artistId"/> is given. It says nothing about a free time. The public pages show a Book button only
+    /// when this is true (Phi, 23 Dec 2026). IgnoreQueryFilters() with an explicit studioId: the visitor is anonymous,
+    /// see <see cref="IsAnyArtistAvailableAsync"/>.
+    /// </summary>
+    public static Task<bool> CanBeBookedAsync(
+        this IAppDbContext db, Guid studioId, Guid? artistId, CancellationToken ct) =>
+        db.ArtistSchedules.IgnoreQueryFilters().AnyAsync(
+            s => s.StudioId == studioId && s.DeletedAt == null && s.IsAvailable
+                 && (artistId == null || s.ArtistId == artistId)
+                 && db.Artists.IgnoreQueryFilters().Any(
+                     a => a.Id == s.ArtistId && a.StudioId == studioId && a.IsActive && a.DeletedAt == null), ct);
+
+    /// <summary>
+    /// A new artist can be booked on the studio's open days until someone changes it (Phi, 23 Dec 2026): without a
+    /// schedule an artist is unavailable on every day. A copy at this moment; changing the studio's hours later doesn't
+    /// change the artist's. Reads by the artist's own StudioId, with IgnoreQueryFilters(): someone who accepts an
+    /// invitation still carries the old studio's token. The caller saves, so artist and schedule are written together.
+    /// </summary>
+    public static async Task AddStudioHoursAsScheduleAsync(this IAppDbContext db, Artist artist, CancellationToken ct)
+    {
+        List<StudioHours> openDays = await db.StudioHours.IgnoreQueryFilters().AsNoTracking()
+            .Where(h => h.StudioId == artist.StudioId && h.DeletedAt == null && h.IsOpen)
+            .ToListAsync(ct);
+
+        db.ArtistSchedules.AddRange(openDays.Select(h => new ArtistSchedule
+        {
+            ArtistId = artist.Id,
+            StudioId = artist.StudioId,
+            DayOfWeek = h.DayOfWeek,
+            StartTime = h.StartTime,
+            EndTime = h.EndTime,
+            IsAvailable = true,
+        }));
+    }
+
+    /// <summary>
     /// True if the studio is open (StudioClosures, StudioHours) at [date, date +
     /// durationMinutes) AND at least one active artist has open schedule, no
     /// time-off, and no conflicting appointment covering that window. Used

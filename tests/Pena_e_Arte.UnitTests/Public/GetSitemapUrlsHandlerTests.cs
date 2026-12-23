@@ -60,7 +60,8 @@ public class GetSitemapUrlsHandlerTests
     [Fact]
     public async Task Handle_IncludesActivePublishedStudioBySlug()
     {
-        await AddStudioAsync("ink-studio");
+        Studio studio = await AddStudioAsync("ink-studio");
+        await AddArtistAsync(studio.Id, "elena-martins");
 
         List<SitemapUrlEntry> result = await RunAsync();
 
@@ -70,7 +71,8 @@ public class GetSitemapUrlsHandlerTests
     [Fact]
     public async Task Handle_ExcludesInactiveStudio()
     {
-        await AddStudioAsync("closed-studio", isActive: false);
+        Studio studio = await AddStudioAsync("closed-studio", isActive: false);
+        await AddArtistAsync(studio.Id, "elena-martins");
 
         List<SitemapUrlEntry> result = await RunAsync();
 
@@ -80,7 +82,8 @@ public class GetSitemapUrlsHandlerTests
     [Fact]
     public async Task Handle_ExcludesActiveButUnpublishedStudio_BecauseItsPageRendersNothing()
     {
-        await AddStudioAsync("solo-unlisted", isActive: true, isPublished: false);
+        Studio studio = await AddStudioAsync("solo-unlisted", isActive: true, isPublished: false);
+        await AddArtistAsync(studio.Id, "elena-martins");
 
         List<SitemapUrlEntry> result = await RunAsync();
 

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Artists;
 using Pena_e_Arte.Application.Auth.Sessions;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -100,6 +101,7 @@ public class AcceptStudioJoinInviteHandler(
         };
         artist.SetSlug(slug);
         db.Artists.Add(artist);
+        await db.AddStudioHoursAsScheduleAsync(artist, ct);
 
         // Soft-close the old solo studio — retain all its data (appointments, clients,
         // portfolio, payments), never delete or cross-tenant-copy any of it (see the

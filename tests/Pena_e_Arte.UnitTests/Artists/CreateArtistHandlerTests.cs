@@ -64,6 +64,16 @@ public class CreateArtistHandlerTests
     }
 
     [Fact]
+    public async Task Handle_NewArtist_StartsWithTheStudiosOpenDays()
+    {
+        await StartingSchedule.SeedHoursAsync(_db, _studioId, Guid.NewGuid());
+
+        await CreateSut().Handle(new CreateArtistCommand(new("Rui", "Tavares", "rui@studio.com", null)), default);
+
+        StartingSchedule.ShouldBeTheOpenDay(_db, _studioId);
+    }
+
+    [Fact]
     public async Task Handle_NullSpecializations_ReturnsArtistWithEmptySpecializations()
     {
         CreateArtistRequest req = new("Ana", "Lima", "ana@studio.com", null);

@@ -87,6 +87,17 @@ public class AcceptStudioJoinInviteHandlerTests
     }
 
     [Fact]
+    public async Task Handle_HappyPath_StartsWithTheNewStudiosOpenDays_NotTheOldOnes()
+    {
+        Guid inviteId = await SeedPendingInviteAndSoloStudio();
+        await StartingSchedule.SeedHoursAsync(_db, _newStudioId, _oldStudioId);
+
+        await CreateSut().Handle(new AcceptStudioJoinInviteCommand(inviteId), default);
+
+        StartingSchedule.ShouldBeTheOpenDay(_db, _newStudioId);
+    }
+
+    [Fact]
     public async Task Handle_CallerSessionEnded_Throws401_AndChangesNothing()
     {
         // SESS1: a device that signed out still holds a valid access token for a few minutes.

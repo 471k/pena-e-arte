@@ -62,6 +62,16 @@ public class CreateOwnArtistProfileHandlerTests
     }
 
     [Fact]
+    public async Task Handle_NoExistingProfile_StartsWithTheStudiosOpenDays()
+    {
+        await StartingSchedule.SeedHoursAsync(_db, _studioId, Guid.NewGuid());
+
+        await CreateSut().Handle(new CreateOwnArtistProfileCommand(new("Rui", "Tavares", null)), default);
+
+        StartingSchedule.ShouldBeTheOpenDay(_db, _studioId);
+    }
+
+    [Fact]
     public async Task Handle_AlreadyHasProfile_ThrowsBusinessRuleViolationException()
     {
         _db.Artists.Add(new Artist

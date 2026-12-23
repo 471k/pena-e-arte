@@ -88,6 +88,20 @@ public class PublicPortfolioIntegrationTests(DatabaseFixture fixture)
     {
         Studio studio = await SeedStudio(isActive: true);
         Artist artist = await SeedArtist(studio.Id, "jane-doe");
+        await using (AppDbContext seed = fixture.CreateDbContext(studio.Id))
+        {
+            // The Book button needs a working day (STUDIO-ARTIST-BOOK, 23 Dec 2026).
+            seed.ArtistSchedules.Add(new ArtistSchedule
+            {
+                StudioId = studio.Id,
+                ArtistId = artist.Id,
+                DayOfWeek = DayOfWeek.Monday,
+                StartTime = new TimeSpan(9, 0, 0),
+                EndTime = new TimeSpan(18, 0, 0),
+                IsAvailable = true,
+            });
+            await seed.SaveChangesAsync();
+        }
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         GetPublicArtistHandler handler = new(db);

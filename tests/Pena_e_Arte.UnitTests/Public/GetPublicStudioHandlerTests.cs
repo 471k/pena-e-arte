@@ -573,6 +573,7 @@ public class GetPublicStudioHandlerTests
     public async Task Handle_StudioWithHours_ReturnsHoursOrderedByDayOfWeek()
     {
         Studio studio = MakeStudio();
+        studio.HoursReviewedAt = Now.UtcDateTime;
         _db.Studios.Add(studio);
         await _db.SaveChangesAsync();
 

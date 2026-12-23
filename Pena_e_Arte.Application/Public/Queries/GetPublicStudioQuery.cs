@@ -11,7 +11,7 @@ using Pena_e_Arte.Domain.Enums;
 
 namespace Pena_e_Arte.Application.Public.Queries;
 
-// IHoldsOneConnection: seven read-only queries, no external call (no payment, email, SMS, storage or HTTP call), so
+// IHoldsOneConnection: eight read-only queries (seven until the owner has reviewed the hours), no external call (no payment, email, SMS, storage or HTTP call), so
 // they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
 public record GetPublicStudioQuery(string Slug) : IRequest<PublicStudioResponse?>, IHoldsOneConnection;
 
@@ -82,13 +82,17 @@ public class GetPublicStudioHandler(IAppDbContext db, TimeProvider time)
                 s.Platform.ToString(), s.Handle, s.IsVerified, SocialProfileUrlBuilder.Build(s.Platform, s.Handle)))
             .ToList();
 
+        // Registration fills the hours in, so until the owner has kept or saved them they are a guess: they stay off the
+        // page and out of the structured data (SeoShellHtmlWriter), while booking goes on using them (Phi, 23 Dec 2026).
         // Approved: public portfolio query — same class as the other reads in this handler.
-        IReadOnlyList<PublicStudioHoursResponse> hours = await db.StudioHours
-            .IgnoreQueryFilters()
-            .Where(h => h.StudioId == studio.Id && h.DeletedAt == null)
-            .OrderBy(h => h.DayOfWeek)
-            .Select(h => new PublicStudioHoursResponse(h.DayOfWeek, h.StartTime, h.EndTime, h.IsOpen))
-            .ToListAsync(ct);
+        IReadOnlyList<PublicStudioHoursResponse> hours = studio.HoursReviewedAt is null
+            ? []
+            : await db.StudioHours
+                .IgnoreQueryFilters()
+                .Where(h => h.StudioId == studio.Id && h.DeletedAt == null)
+                .OrderBy(h => h.DayOfWeek)
+                .Select(h => new PublicStudioHoursResponse(h.DayOfWeek, h.StartTime, h.EndTime, h.IsOpen))
+                .ToListAsync(ct);
 
         // Approved: public portfolio query — same class as the other reads in this handler. Dates are whole days on the
         // studio's own calendar, both ends included; from yesterday, because "today" there can still be yesterday in
@@ -104,6 +108,9 @@ public class GetPublicStudioHandler(IAppDbContext db, TimeProvider time)
             .Take(5)
             .Select(c => new { c.StartDate, c.EndDate })
             .ToListAsync(ct);
+
+        // Approved: public portfolio query — see CanBeBookedAsync.
+        bool canBeBooked = await db.CanBeBookedAsync(studio.Id, null, ct);
 
         IReadOnlyList<PublicArtistSummary> artistSummaries = artists
             .Select(a =>
@@ -136,7 +143,7 @@ public class GetPublicStudioHandler(IAppDbContext db, TimeProvider time)
             studioReviewStats?.Count ?? 0,
             galleryImages,
             artistSummaries,
-            ShowBookingCta: true,
+            ShowBookingCta: canBeBooked,
             socialLinks,
             hours,
             studio.Timezone,

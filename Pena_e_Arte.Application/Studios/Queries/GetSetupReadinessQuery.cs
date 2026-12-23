@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.Services;
@@ -25,7 +26,7 @@ public class GetSetupReadinessHandler(IAppDbContext db, ICurrentTenant tenant)
     : IRequestHandler<GetSetupReadinessQuery, SetupReadinessResponse>
 {
     private sealed record Facts(
-        bool AnyArtist, bool AnyActiveService, bool AnyDepositRule, bool AnyHours, DateTime? HoursReviewedAt, DateTime? PayModelReviewedAt,
+        bool AnyArtist, bool AnyWorkingDay, bool HasContact, bool AnyActiveService, bool AnyDepositRule, bool AnyHours, DateTime? HoursReviewedAt, DateTime? PayModelReviewedAt,
         DateTime? BookingPageSharedAt, bool HasCover, bool HasDescription, bool HasLogo, int PortfolioPhotos);
 
     public async Task<SetupReadinessResponse> Handle(GetSetupReadinessQuery query, CancellationToken ct)
@@ -34,7 +35,13 @@ public class GetSetupReadinessHandler(IAppDbContext db, ICurrentTenant tenant)
         Facts facts = await db.Studios
             .Where(s => s.Id == tenant.StudioId)
             .Select(s => new Facts(
-                db.Artists.Any(),
+                db.Artists.Any(a => a.IsActive),
+                // The same rule as CanBeBookedAsync, with the tenant filters on: the caller is this studio's owner.
+                db.ArtistSchedules.Any(w => w.IsAvailable && db.Artists.Any(a => a.Id == w.ArtistId && a.IsActive)),
+                // SocialAccountLink has no tenant filter, so the studio is named. Its row is the studio's own link, not
+                // an artist's.
+                (s.PhoneNumber != null && s.PhoneNumber != "")
+                    || db.SocialAccountLinks.Any(l => l.SubjectType == SocialLinkSubjectType.Studio && l.SubjectId == s.Id),
                 db.Services.Any(sv => sv.IsActive),
                 db.DepositRules.Any(),
                 db.StudioHours.Any(),
@@ -49,9 +56,11 @@ public class GetSetupReadinessHandler(IAppDbContext db, ICurrentTenant tenant)
             .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException(nameof(Domain.Entities.Studio), tenant.StudioId);
 
+        (SetupAreaState artistsState, string? artistsDetail) = SetupReadiness.Artists(facts.AnyArtist, facts.AnyWorkingDay);
+
         return new SetupReadinessResponse(
         [
-            new SetupAreaResponse("Artists", SetupReadiness.OwnerCreated(facts.AnyArtist).ToString(), null),
+            new SetupAreaResponse("Artists", artistsState.ToString(), null, artistsDetail),
             // C04 (22 Nov 2026): with no ACTIVE service, a client booking online is asked for a session length
             // instead of a service. Nothing seeds services, so "one is active" is the owner's own act; an
             // inactive-only list counts as not set up, because the booking form offers none of it.
@@ -79,6 +88,8 @@ public class GetSetupReadinessHandler(IAppDbContext db, ICurrentTenant tenant)
                 "PayModel",
                 SetupReadiness.PayModel(facts.PayModelReviewedAt).ToString(),
                 facts.PayModelReviewedAt),
+            // STUDIO-ARTIST-BOOK (23 Dec 2026): a way to ask a question, shown on the page as "Questions?".
+            new SetupAreaResponse("Contact", SetupReadiness.OwnerCreated(facts.HasContact).ToString(), null),
         ]);
     }
 }

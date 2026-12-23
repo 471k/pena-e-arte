@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Social;
@@ -9,7 +10,7 @@ using Pena_e_Arte.Domain.Enums;
 
 namespace Pena_e_Arte.Application.Public.Queries;
 
-// IHoldsOneConnection: four read-only queries, no external call,
+// IHoldsOneConnection: five read-only queries, no external call,
 // so they share one open connection. See docs/claude/architecture.md, "One database connection per marked handler".
 public record GetPublicArtistQuery(string Slug, Guid? CurrentUserId)
     : IRequest<PublicArtistResponse?>, IHoldsOneConnection;
@@ -57,6 +58,9 @@ public class GetPublicArtistHandler(IAppDbContext db)
                 s.Platform.ToString(), s.Handle, s.IsVerified, SocialProfileUrlBuilder.Build(s.Platform, s.Handle)))
             .ToList();
 
+        // Approved: public portfolio query — see CanBeBookedAsync.
+        bool canBeBooked = await db.CanBeBookedAsync(artist.StudioId, artist.Id, ct);
+
         return new PublicArtistResponse(
             artist.Id,
             $"{artist.FirstName} {artist.LastName}",
@@ -73,11 +77,13 @@ public class GetPublicArtistHandler(IAppDbContext db)
             reviewStats?.Count ?? 0,
             studio.Name,
             studio.Slug,
-            ShowBookingCta: true,
+            ShowBookingCta: canBeBooked,
             isOwnProfile,
             socialLinks,
             studio.Currency,
             studio.CountryCode,
-            ListedOnDiscover: studio.ListedOnDiscover);
+            ListedOnDiscover: studio.ListedOnDiscover,
+            StudioCity: studio.City,
+            StudioTimezone: studio.Timezone);
     }
 }

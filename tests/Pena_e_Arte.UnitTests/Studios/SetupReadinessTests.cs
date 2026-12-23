@@ -4,6 +4,7 @@ using Pena_e_Arte.Application.Studios.Commands;
 using Pena_e_Arte.Application.Studios.Queries;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Domain.Services;
@@ -57,6 +58,14 @@ public class SetupReadinessTests
     public void OwnerCreatedAreas_HaveNoDefaultState(bool anyExist, SetupAreaState expected) =>
         SetupReadiness.OwnerCreated(anyExist).Should().Be(expected);
 
+    // STUDIO-ARTIST-BOOK (23 Dec 2026): an artist nobody can book is as good as none, and the detail says which it is.
+    [Theory]
+    [InlineData(false, false, SetupAreaState.NotConfigured, null)]
+    [InlineData(true, false, SetupAreaState.NotConfigured, SetupReadiness.NoWorkingHours)]
+    [InlineData(true, true, SetupAreaState.Reviewed, null)]
+    public void Artists_AreDoneOnceSomeoneCanBeBooked(bool anyArtist, bool anyWorkingDay, SetupAreaState state, string? detail) =>
+        SetupReadiness.Artists(anyArtist, anyWorkingDay).Should().Be((state, detail));
+
     // ── the handler ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -78,6 +87,7 @@ public class SetupReadinessTests
             ["DepositRules"] = "NotConfigured",
             ["Hours"] = "DefaultUnreviewed",
             ["PayModel"] = "DefaultUnreviewed",
+            ["Contact"] = "NotConfigured",
         });
         states.Values.Should().NotContain("Reviewed", "nothing here was done by the owner");
     }
@@ -89,16 +99,91 @@ public class SetupReadinessTests
     }
 
     [Fact]
-    public async Task ArtistsAndDepositRules_AreReviewedOnceTheOwnerCreatesThem()
+    public async Task DepositRules_AreReviewedOnceTheOwnerCreatesOne()
     {
-        _db.Artists.Add(new Artist { StudioId = _studioId, FirstName = "A", LastName = "B", Email = "a@b.test" });
         _db.DepositRules.Add(new DepositRule { StudioId = _studioId, Name = "Standard", AmountFixed = 50m, IsActive = true });
         await _db.SaveChangesAsync();
 
-        Dictionary<string, string> states = await States();
+        (await States())["DepositRules"].Should().Be("Reviewed");
+    }
 
-        states["Artists"].Should().Be("Reviewed");
-        states["DepositRules"].Should().Be("Reviewed");
+    [Fact]
+    public async Task Artists_StayOpenUntilOneHasAWorkingDay()
+    {
+        async Task<(string State, string? Detail)> Artists()
+        {
+            SetupAreaResponse area = (await Read()).Areas.Single(a => a.Area == "Artists");
+            return (area.State, area.Detail);
+        }
+        (await Artists()).Should().Be(("NotConfigured", null));
+
+        // Someone who left, with a schedule still there: neither an artist nor a working day.
+        Artist left = new() { StudioId = _studioId, FirstName = "C", LastName = "D", Email = "c@d.test", IsActive = false };
+        _db.Artists.Add(left);
+        AddDay(left, isAvailable: true);
+        (await Artists()).Should().Be(("NotConfigured", null));
+
+        Artist artist = new() { StudioId = _studioId, FirstName = "A", LastName = "B", Email = "a@b.test" };
+        _db.Artists.Add(artist);
+        AddDay(artist, isAvailable: false);
+        (await Artists()).Should().Be(("NotConfigured", "NoWorkingHours"));
+
+        _db.ArtistSchedules.Single(s => s.ArtistId == artist.Id).IsAvailable = true;
+        _db.SaveChanges();
+        (await Artists()).Should().Be(("Reviewed", null));
+
+        void AddDay(Artist who, bool isAvailable)
+        {
+            _db.ArtistSchedules.Add(new ArtistSchedule
+            {
+                StudioId = _studioId,
+                ArtistId = who.Id,
+                DayOfWeek = DayOfWeek.Monday,
+                IsAvailable = isAvailable,
+                StartTime = new TimeSpan(9, 0, 0),
+                EndTime = new TimeSpan(18, 0, 0),
+            });
+            _db.SaveChanges();
+        }
+    }
+
+    [Fact]
+    public async Task Contact_IsDoneWithAPhoneNumber()
+    {
+        Studio studio = _db.Studios.Single(s => s.Id == _studioId);
+        studio.PhoneNumber = "";
+        _db.SaveChanges();
+        (await States())["Contact"].Should().Be("NotConfigured", "an empty number is no number");
+
+        studio.PhoneNumber = "+355 69 000 0000";
+        _db.SaveChanges();
+        (await States())["Contact"].Should().Be("Reviewed");
+    }
+
+    [Fact]
+    public async Task Contact_IsDoneWithAStudiosOwnSocialAccount_NotAnArtists()
+    {
+        _db.SocialAccountLinks.Add(new SocialAccountLink
+        {
+            StudioId = _studioId,
+            SubjectType = SocialLinkSubjectType.Artist,
+            SubjectId = Guid.NewGuid(),
+            Platform = SocialPlatform.Instagram,
+            Handle = "someone",
+        });
+        _db.SaveChanges();
+        (await States())["Contact"].Should().Be("NotConfigured", "that one belongs to an artist");
+
+        _db.SocialAccountLinks.Add(new SocialAccountLink
+        {
+            StudioId = _studioId,
+            SubjectType = SocialLinkSubjectType.Studio,
+            SubjectId = _studioId,
+            Platform = SocialPlatform.Instagram,
+            Handle = "ink",
+        });
+        _db.SaveChanges();
+        (await States())["Contact"].Should().Be("Reviewed");
     }
 
     [Fact]
@@ -159,7 +244,8 @@ public class SetupReadinessTests
     public async Task AreasComeBackInAFixedOrder()
     {
         (await Read()).Areas.Select(a => a.Area).Should().Equal(
-            "Artists", "Services", "PortfolioPhotos", "CoverPhoto", "Description", "Logo", "BookingPage", "DepositRules", "Hours", "PayModel");
+            "Artists", "Services", "PortfolioPhotos", "CoverPhoto", "Description", "Logo", "BookingPage", "DepositRules", "Hours", "PayModel",
+            "Contact");
     }
 
     // STUDIO-PAGE (22 Dec 2026): the four steps that make the public page worth sharing.
