@@ -14,7 +14,7 @@ export interface StudioClosureDates { startDate: string; endDate: string }
 
 export interface StudioOpenStatus {
   open: boolean;
-  /** "Open now · closes 18:00", "Closed today · opens Mon 09:00", "Closed now". */
+  /** "Open until 18:00", "Closed today · opens Mon 09:00", "Closed now". */
   text: string;
 }
 
@@ -74,7 +74,7 @@ export function studioOpenStatus(
   const closedToday = isClosed(closures, clock);
   const today = closedToday ? null : openRow(hours, clock);
   if (today && minutes >= minutesOf(today.startTime) && minutes < minutesOf(today.endTime)) {
-    return { open: true, text: `Open now · closes ${today.endTime.slice(0, 5)}` };
+    return { open: true, text: `Open until ${today.endTime.slice(0, 5)}` };
   }
 
   const next = nextOpening(hours, closures, clock, minutes);

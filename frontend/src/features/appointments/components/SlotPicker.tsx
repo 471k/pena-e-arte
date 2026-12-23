@@ -6,7 +6,7 @@ import { formatStudioTime, type StudioZone } from "@/shared/utils/formatInStudio
 import { addWallDays, formatWallDate, sameWallDate, studioWallDate, type WallDate } from "@/shared/utils/studioDay";
 import type { AvailableSlotsResponse } from "../appointment.types";
 import {
-  SLOT_RANGE_DAYS, nearestStarts, parseWallDateKey, rangeStartContaining, slotLimitNote, wallDateKey,
+  DAY_TIME, SLOT_RANGE_DAYS, nearestStarts, parseWallDateKey, rangeStartContaining, slotLimitNote, wallDateKey,
 } from "../slotList";
 
 export interface SlotListQuery {
@@ -42,7 +42,6 @@ interface SlotPickerProps {
 const DAY_LABEL: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric" };
 const DAY_LONG: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" };
 const TIME: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
-const DAY_TIME: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 
 /**
  * Open times to choose from (C03). A preview, not a reservation: choosing one only fills the time field, and the

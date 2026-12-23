@@ -6,7 +6,7 @@ const AFTER_BOUNDARY_MS = 50;
 
 /**
  * The current time, read again once a minute and whenever the tab comes back into view: a hidden tab's timers are
- * throttled or stopped, and someone who returns the next morning must not read last night's "Open now". Timers and a
+ * throttled or stopped, and someone who returns the next morning must not read last night's "Open until 18:00". Timers and a
  * DOM event, no data fetching: the approved kind of effect.
  */
 export function useMinuteNow(): Date {

@@ -22,6 +22,15 @@ import {
 
 const PAGE_SIZE = 10;
 
+// `in-data-client-page:` (ClientPageLayout): on a studio's or an artist's page the text is 16px, nothing is under 14px and
+// a control is 44px high. In a photo's dialog, here and on Discover, which renders outside the page, all of it stays small.
+const QUIET_BUTTON = `text-xs text-link hover:text-foreground transition-colors underline underline-offset-2
+  in-data-client-page:min-h-11 in-data-client-page:text-base`;
+const FIELD = `w-full resize-none rounded-md border bg-background px-3 py-2 text-sm focus:outline-hidden focus:ring-1 focus:ring-ring
+  placeholder:text-muted-foreground in-data-client-page:text-base`;
+const SMALL = "text-xs in-data-client-page:text-sm";
+const BODY = "text-sm in-data-client-page:text-base";
+
 function OwnerReplyForm({ reviewId }: { reviewId: string }) {
   const [expanded, setExpanded] = useState(false);
   const [text, setText]         = useState("");
@@ -32,8 +41,7 @@ function OwnerReplyForm({ reviewId }: { reviewId: string }) {
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className="text-xs text-link hover:text-foreground transition-colors
-                   underline underline-offset-2"
+        className={QUIET_BUTTON}
       >
         Reply
       </button>
@@ -55,8 +63,7 @@ function OwnerReplyForm({ reviewId }: { reviewId: string }) {
     <div className="space-y-2 pt-1">
       <textarea
         aria-label="Write a reply"
-        className="w-full min-h-[60px] resize-none rounded-md border bg-background px-3 py-2 text-sm
-                   focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground"
+        className={`min-h-[60px] ${FIELD}`}
         placeholder="Thank the client or address their feedback…"
         maxLength={2000}
         value={text}
@@ -67,14 +74,16 @@ function OwnerReplyForm({ reviewId }: { reviewId: string }) {
           size="sm"
           onClick={handleSubmit}
           disabled={isLoading || text.trim().length === 0}
-          className="bg-primary hover:bg-primary-hover text-primary-foreground disabled:opacity-50"
+          className="bg-primary hover:bg-primary-hover text-primary-foreground disabled:opacity-50
+                     in-data-client-page:h-11 in-data-client-page:text-base"
         >
           {isLoading ? "Posting…" : "Post reply"}
         </Button>
         <button
           type="button"
           onClick={() => { setExpanded(false); setText(""); }}
-          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          className="text-xs text-muted-foreground hover:text-foreground transition-colors
+                     in-data-client-page:min-h-11 in-data-client-page:px-2 in-data-client-page:text-base"
         >
           Cancel
         </button>
@@ -85,39 +94,41 @@ function OwnerReplyForm({ reviewId }: { reviewId: string }) {
 
 function ReviewCard({ review, canRespond }: { review: ReviewResponse; canRespond?: boolean }) {
   return (
-    <div className="py-4 border-b last:border-b-0 space-y-2">
+    <div className="py-4 border-b last:border-b-0 space-y-2 in-data-client-page:border-rule">
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div className="min-w-0 space-y-0.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{review.authorName}</span>
+            <span className={`min-w-0 font-medium [overflow-wrap:anywhere] ${BODY}`}>{review.authorName}</span>
             {review.isVerifiedBooking && (
               <span
                 className="inline-flex items-center gap-0.5
                            text-[10px] font-medium text-link
                            px-1.5 py-0.5 rounded-full
-                           bg-primary/10 border border-primary/20"
+                           bg-primary/10 border border-primary/20
+                           in-data-client-page:gap-1 in-data-client-page:px-2 in-data-client-page:text-sm"
                 title="This reviewer booked at this studio"
               >
-                <BadgeCheck className="h-2.5 w-2.5" aria-hidden="true" />
+                <BadgeCheck className="h-2.5 w-2.5 in-data-client-page:h-3.5 in-data-client-page:w-3.5" aria-hidden="true" />
                 Verified client
               </span>
             )}
           </div>
           <StarRating value={review.rating} size="sm" />
         </div>
-        <span className="text-xs text-muted-foreground shrink-0">
+        <span className={`text-muted-foreground shrink-0 ${SMALL}`}>
           {new Date(review.createdAt).toLocaleDateString("en-US", {
             month: "short", day: "numeric", year: "numeric",
           })}
         </span>
       </div>
-      <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
+      <p className={`text-muted-foreground whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere] ${BODY}`}>
         {review.body}
       </p>
 
       {review.ownerResponse && (
         <div className="ml-4 mt-2 pl-3 border-l-2 border-border/50 space-y-1">
-          <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
+          <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide
+                        in-data-client-page:text-sm in-data-client-page:normal-case in-data-client-page:tracking-normal">
             Studio response
             {review.ownerResponseAt && (
               <span className="font-normal ml-1">
@@ -127,7 +138,7 @@ function ReviewCard({ review, canRespond }: { review: ReviewResponse; canRespond
               </span>
             )}
           </p>
-          <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">
+          <p className={`text-muted-foreground leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] ${BODY}`}>
             {review.ownerResponse}
           </p>
         </div>
@@ -254,11 +265,10 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
       <div
         role="status"
         aria-live="polite"
-        className="flex items-center gap-2.5 rounded-lg border border-green-800/60
-                   bg-green-500/10 dark:bg-green-950/30 px-4 py-3"
+        className="flex items-center gap-2.5 rounded-lg border border-success-text/40 bg-success-text/10 px-4 py-3"
       >
-        <CheckCircle className="h-4 w-4 shrink-0 text-success-text dark:text-green-400" aria-hidden="true" />
-        <p className="text-sm text-success-text dark:text-green-400">
+        <CheckCircle className="h-4 w-4 shrink-0 text-success-text" aria-hidden="true" />
+        <p className={`text-success-text ${BODY}`}>
           Review submitted — thank you!
         </p>
       </div>
@@ -273,12 +283,13 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
       : `/discover`;
     // One quiet line: most visitors are choosing a studio, not reviewing one. A photo's review needs no session.
     return (
-      <p className="text-sm text-muted-foreground">
+      <p className={`text-muted-foreground ${BODY}`}>
         {needsAppointment && "Had a session here? "}
         <Link
           to={`/login?redirect=${encodeURIComponent(returnUrl)}`}
           className="rounded-sm font-medium text-link underline underline-offset-4 focus-visible:outline-hidden
-                     focus-visible:ring-2 focus-visible:ring-ring"
+                     focus-visible:ring-2 focus-visible:ring-ring
+                     in-data-client-page:inline-flex in-data-client-page:min-h-11 in-data-client-page:items-center"
         >
           {needsAppointment ? "Sign in to leave a review" : "Sign in to review this tattoo"}
         </Link>
@@ -294,9 +305,9 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
     return (
       <div
         className="rounded-lg border bg-muted/20 px-5 py-6
-                   flex flex-col items-center gap-2 text-center"
+                   flex flex-col items-center gap-2 text-center in-data-client-page:border-rule"
       >
-        <p className="text-sm text-muted-foreground">
+        <p className={`text-muted-foreground ${BODY}`}>
           You can leave a review after a completed appointment
           {target === "studio" ? " at this studio." : " with this artist."}
         </p>
@@ -306,13 +317,13 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
 
   return (
     <div className="rounded-lg border p-4 space-y-3 bg-muted/30">
-      <label htmlFor="review-body" className="text-sm font-medium">
+      <label htmlFor="review-body" className={`font-medium ${BODY}`}>
         Write a review
       </label>
 
       {needsAppointment && eligibleAppointments && eligibleAppointments.length > 1 && (
         <div className="space-y-1">
-          <label htmlFor="review-appointment" className="text-xs text-muted-foreground">
+          <label htmlFor="review-appointment" className={`text-muted-foreground ${SMALL}`}>
             Which visit are you reviewing?
           </label>
           <select
@@ -320,7 +331,8 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
             value={selectedAppointmentId}
             onChange={(e) => setSelectedAppointmentId(e.target.value)}
             className="w-full rounded-md border bg-background px-2.5 py-1.5 text-sm
-                       focus:outline-hidden focus:ring-1 focus:ring-ring"
+                       focus:outline-hidden focus:ring-1 focus:ring-ring
+                       in-data-client-page:min-h-12 in-data-client-page:text-base"
           >
             {eligibleAppointments.map((a) => (
               <option key={a.id} value={a.id}>{formatVisitDate(a)}</option>
@@ -337,8 +349,7 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
       <textarea
         id="review-body"
         aria-label="Write a review"
-        className="w-full min-h-[80px] resize-none rounded-md border bg-background px-3 py-2 text-sm
-                   focus:outline-hidden focus:ring-1 focus:ring-ring placeholder:text-muted-foreground"
+        className={`min-h-[80px] ${FIELD}`}
         placeholder="How was the experience? Quality of the work, cleanliness, communication…"
         maxLength={2000}
         value={body}
@@ -352,7 +363,7 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
       />
 
       {error && (
-        <p className="text-xs text-destructive-text" role="alert">{error}</p>
+        <p className={`text-destructive-text ${SMALL}`} role="alert">{error}</p>
       )}
 
       <Button
@@ -361,7 +372,8 @@ function ReviewForm({ slug, token, target, imageId }: ReviewFormProps) {
         disabled={isSubmitting || rating === 0 || (needsAppointment && !selectedAppointmentId)}
         aria-label="Post review"
         className="bg-primary hover:bg-primary-hover text-primary-foreground
-                   disabled:opacity-50 disabled:cursor-not-allowed"
+                   disabled:opacity-50 disabled:cursor-not-allowed
+                   in-data-client-page:h-12 in-data-client-page:px-5 in-data-client-page:text-base"
       >
         {isSubmitting ? "Posting…" : "Post Review"}
       </Button>
@@ -420,10 +432,10 @@ function ReviewList({
       {averageRating !== null && reviewCount > 0 && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-3">
           <StarRating value={Math.round(averageRating)} size="sm" />
-          <span className="text-sm font-semibold tabular-nums">
+          <span className={`font-semibold tabular-nums ${BODY}`}>
             {averageRating.toFixed(1)}
           </span>
-          <span className="text-xs text-muted-foreground">
+          <span className={`text-muted-foreground ${SMALL}`}>
             · {reviewCount} review{reviewCount !== 1 ? "s" : ""}
           </span>
         </div>
@@ -432,7 +444,7 @@ function ReviewList({
         <ReviewsSkeleton />
       ) : !reviews || reviews.length === 0 ? (
         // No stars here: a row of faint ones reads as a rating of zero.
-        <p className="text-sm text-muted-foreground">{emptyText}</p>
+        <p className={`text-muted-foreground ${BODY}`}>{emptyText}</p>
       ) : (
         <div>
           {visible.map((r) => (
@@ -445,7 +457,8 @@ function ReviewList({
               onClick={() => setShowAll(true)}
               className="mt-3 w-full py-2.5 text-xs text-muted-foreground
                          hover:text-foreground border border-border/40
-                         rounded-md transition-colors"
+                         rounded-md transition-colors
+                         in-data-client-page:min-h-12 in-data-client-page:border-border in-data-client-page:text-base"
             >
               Show {hiddenCount} more review{hiddenCount !== 1 ? "s" : ""}
             </button>
@@ -468,8 +481,13 @@ export function ReviewSection({ slug, target, token, imageId, canRespond }: Prop
   return (
     <section className="space-y-4" aria-labelledby="reviews-heading">
       <div className="flex items-center gap-2">
-        <MessageSquare className="h-5 w-5 text-muted-foreground/70" aria-hidden="true" />
-        <h2 id="reviews-heading" className="text-lg font-semibold">Reviews</h2>
+        <MessageSquare className="h-5 w-5 text-muted-foreground/70 in-data-client-page:hidden" aria-hidden="true" />
+        <h2
+          id="reviews-heading"
+          className="text-lg font-semibold in-data-client-page:text-2xl in-data-client-page:leading-tight in-data-client-page:tracking-[-0.01em]"
+        >
+          Reviews
+        </h2>
       </div>
 
       {target === "studio"
@@ -478,7 +496,7 @@ export function ReviewSection({ slug, target, token, imageId, canRespond }: Prop
         ? <ArtistReviewList   slug={slug} canRespond={canRespond} />
         : <PortfolioImageReviewList imageId={imageId ?? ""} canRespond={canRespond} />}
 
-      <div className="pt-4 border-t border-border/40">
+      <div className="pt-4 border-t border-border/40 in-data-client-page:border-t-0 in-data-client-page:pt-0">
         <ReviewForm slug={slug} token={token} target={target} imageId={imageId} />
       </div>
     </section>

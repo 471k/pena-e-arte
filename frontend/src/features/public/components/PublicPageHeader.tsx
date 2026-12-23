@@ -15,16 +15,19 @@ import { TattooOSLogo, type TattooOSLogoSurface } from "@/shared/components/Tatt
  * pages' header ("Discover · Sign in · …") 410px; the guest auth header ("Discover" only) fits at 320px
  * and keeps the package's own sub-360px rule. The header of the pages for studios ("Features · Pricing · FAQ · Sign in",
  * 44px links) needs 448px (22 Dec 2026). Static class strings so Tailwind generates them.
+ * "29rem" is ClientPageHeader's (23 Dec 2026) and asks the page's root, a size container, so it also gives way for large
+ * text: the lockup is an image and keeps its 141px while the links beside it grow.
  */
 const BRAND_SWAP = {
   360: { full: "inline-flex max-[359px]:hidden", micro: "hidden max-[359px]:inline-flex" },
   390: { full: "inline-flex max-[389px]:hidden", micro: "hidden max-[389px]:inline-flex" },
   416: { full: "inline-flex max-[415px]:hidden", micro: "hidden max-[415px]:inline-flex" },
   448: { full: "inline-flex max-[447px]:hidden", micro: "hidden max-[447px]:inline-flex" },
+  "29rem": { full: "hidden @min-[29rem]:inline-flex", micro: "inline-flex @min-[29rem]:hidden" },
 } as const;
 
 interface BrandMarkProps {
-  /** Window width (px) from which the small lockup shows; below it, the micro mark. */
+  /** The width from which the small lockup shows; below it, the micro mark. A number is the window's, in px. */
   fullFrom?: keyof typeof BRAND_SWAP;
   /** The ground behind the header. "auto" follows the device's colour scheme, as the public palette does; the ink
    *  pages (Home, Discover: REDESIGN-INK) are dark in both schemes, so they pass "dark". */

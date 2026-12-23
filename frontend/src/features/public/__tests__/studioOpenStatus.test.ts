@@ -17,13 +17,13 @@ describe("studioOpenStatus", () => {
     studioOpenStatus(hours, closures, zone, now)?.text ?? null;
 
   it("is open between the two times, and says when it closes", () => {
-    expect(studioOpenStatus(MON_TO_FRI, [], TIRANE, TUESDAY_NOON)).toEqual({ open: true, text: "Open now · closes 18:00" });
+    expect(studioOpenStatus(MON_TO_FRI, [], TIRANE, TUESDAY_NOON)).toEqual({ open: true, text: "Open until 18:00" });
   });
 
   it("opens on the minute and closes on the minute", () => {
     expect(text(at("2026-12-22T07:59:59Z"))).toBe("Closed now · opens 09:00");
-    expect(text(at("2026-12-22T08:00:00Z"))).toBe("Open now · closes 18:00");
-    expect(text(at("2026-12-22T16:59:59Z"))).toBe("Open now · closes 18:00");
+    expect(text(at("2026-12-22T08:00:00Z"))).toBe("Open until 18:00");
+    expect(text(at("2026-12-22T16:59:59Z"))).toBe("Open until 18:00");
     expect(text(at("2026-12-22T17:00:00Z"))).toBe("Closed now · opens Wed 09:00");
   });
 
@@ -64,7 +64,7 @@ describe("studioOpenStatus", () => {
   });
 
   it("goes by the studio's clock and calendar: late Tuesday in UTC is already Wednesday morning in Tokyo", () => {
-    expect(text(at("2026-12-22T23:30:00Z"), [open(3, "08:00:00")], [], "Asia/Tokyo")).toBe("Open now · closes 18:00");
+    expect(text(at("2026-12-22T23:30:00Z"), [open(3, "08:00:00")], [], "Asia/Tokyo")).toBe("Open until 18:00");
     expect(text(at("2026-12-22T23:30:00Z"), [open(3, "08:00:00")], [], TIRANE)).toBe("Closed now · opens 08:00"); // 00:30 on Wednesday
   });
 
@@ -72,9 +72,9 @@ describe("studioOpenStatus", () => {
   it("holds on both days the clocks change", () => {
     const sunday = [open(0, "09:00:00", "14:00:00")];
     expect(text(at("2027-03-28T06:59:00Z"), sunday)).toBe("Closed now · opens 09:00"); // 08:59 summer time
-    expect(text(at("2027-03-28T07:00:00Z"), sunday)).toBe("Open now · closes 14:00");
+    expect(text(at("2027-03-28T07:00:00Z"), sunday)).toBe("Open until 14:00");
     expect(text(at("2026-10-25T07:59:00Z"), sunday)).toBe("Closed now · opens 09:00"); // 08:59 winter time
-    expect(text(at("2026-10-25T08:00:00Z"), sunday)).toBe("Open now · closes 14:00");
+    expect(text(at("2026-10-25T08:00:00Z"), sunday)).toBe("Open until 14:00");
   });
 });
 

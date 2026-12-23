@@ -14,7 +14,7 @@ const ARTIST = {
 const STUDIO_ME = { id: STUDIO_ID, name: "Tinta & Alma Studio", slug: "tinta-alma", timeZone: "Europe/Tirane", currency: "EUR" };
 const PUBLIC_STUDIO = {
   studioId: "studio-001", name: "Tinta & Alma Tattoo Collective", slug: "tinta-alma", city: "Tirana", description: "Five artists.",
-  coverImageUrl: null, artists: [], showPlatformBranding: true, socialLinks: [], hours: [], galleryImages: [], showBookingCta: true,
+  coverImageUrl: null, artists: [], showPlatformBranding: true, socialLinks: [], hours: [], galleryImages: [], showBookingCta: false,
   currency: "EUR", timezone: "Europe/Tirane",
 };
 
@@ -64,15 +64,16 @@ for (const c of ROLE_CASES) {
 }
 
 const PUBLIC_CASES = [
-  // Signed out. Discover's nav needs 386px beside the small lockup, the portfolio header's 410px.
+  // Signed out. Discover's nav needs 386px beside the small lockup, ClientPageHeader's (the studio and artist pages) 464px.
   { path: "/discover", width: 360, brand: ["cartridge-micro"] },
   { path: "/discover", width: 390, brand: ["small"] },
   // REDESIGN-INK: Home's header (PublicPageHeader, fullFrom 416) on the ink ground: the on-dark files, same swap.
   // Tailwind v4's max-[415px] is `width < 415px`, so 414 is the last width with the micro mark.
   { path: "/", width: 414, brand: ["cartridge-micro"] },
   { path: "/", width: 416, brand: ["small"] },
-  { path: "/s/tinta-alma", width: 390, brand: ["cartridge-micro"] },
-  { path: "/s/tinta-alma", width: 420, brand: ["small"] },
+  { path: "/s/tinta-alma", width: 320, brand: ["cartridge-micro"] },
+  { path: "/s/tinta-alma", width: 463, brand: ["cartridge-micro"] },
+  { path: "/s/tinta-alma", width: 464, brand: ["small"] },
   // Account pages (ACCOUNT-PAGES): "Discover" and "For studios" beside the logo at 44px, so the swap is at 390.
   { path: "/login", width: 320, brand: ["cartridge-micro"] },
   { path: "/login", width: 360, brand: ["cartridge-micro"] },

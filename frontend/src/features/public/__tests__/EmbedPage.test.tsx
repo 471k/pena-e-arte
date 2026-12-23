@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import { EmbedPage } from "@/features/public/components/EmbedPage";
@@ -73,6 +73,9 @@ const STUDIO: PublicStudioResponse = {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
+const refetch = vi.fn();
+const answer = (studio: PublicStudioResponse) => ({ currentData: studio, error: undefined, isFetching: false, refetch });
+
 function renderPage() {
   return render(
     <MemoryRouter>
@@ -85,20 +88,32 @@ function renderPage() {
 
 describe("EmbedPage", () => {
   beforeEach(() => {
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: STUDIO, isLoading: false, isError: false });
+    refetch.mockClear();
+    mockUseGetPublicStudioQuery.mockReturnValue(answer(STUDIO));
   });
 
   it("shows skeleton while loading", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false });
+    mockUseGetPublicStudioQuery.mockReturnValue({ currentData: undefined, error: undefined, isFetching: true, refetch });
     renderPage();
     expect(screen.getByLabelText("Loading booking widget")).toBeInTheDocument();
   });
 
   it("shows error state when studio not found", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true });
+    mockUseGetPublicStudioQuery.mockReturnValue({ currentData: undefined, error: { status: 404, data: {} }, isFetching: false, refetch });
     renderPage();
-    expect(screen.getByText("Studio not found.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Studio not found.");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  // Only the server's 404 says that the studio doesn't exist: on the studio's own website every failure used to.
+  it.each([{ status: 429, data: {} }, { status: 500, data: {} }, { status: "FETCH_ERROR", error: "Failed to fetch" }])(
+    "says that it didn't load, and can try again: $status", (error) => {
+      mockUseGetPublicStudioQuery.mockReturnValue({ currentData: undefined, error, isFetching: false, refetch });
+      renderPage();
+      expect(screen.getByRole("alert")).toHaveTextContent("This didn’t load.");
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
 
   it("renders studio name, book button, and artist list", () => {
     renderPage();
@@ -109,9 +124,7 @@ describe("EmbedPage", () => {
   });
 
   it("shows an empty-state message when the studio has no artists", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({
-      data: { ...STUDIO, artists: [] }, isLoading: false, isError: false,
-    });
+    mockUseGetPublicStudioQuery.mockReturnValue(answer({ ...STUDIO, artists: [] }));
     renderPage();
     expect(screen.getByText(/artists being added soon/i)).toBeInTheDocument();
   });
@@ -132,9 +145,7 @@ describe("EmbedPage", () => {
   });
 
   it("leaves the badge out when the studio has turned branding off", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({
-      data: { ...STUDIO, showPlatformBranding: false }, isLoading: false, isError: false,
-    });
+    mockUseGetPublicStudioQuery.mockReturnValue(answer({ ...STUDIO, showPlatformBranding: false }));
     const { container } = renderPage();
     expect(screen.queryByRole("link", { name: /powered by tattooos/i })).not.toBeInTheDocument();
     expect(container.querySelector('img[src*="powered-by"]')).toBeNull();

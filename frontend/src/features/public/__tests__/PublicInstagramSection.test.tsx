@@ -30,6 +30,14 @@ describe("PublicInstagramSection", () => {
     expect(screen.getByRole("img", { name: "two" })).toBeInTheDocument();
   });
 
+  // React leaves an empty address out, so no load fails and nothing would hide the tile.
+  it("leaves out a post that came without a picture", () => {
+    render(<PublicInstagramSection posts={[POSTS[0], { ...POSTS[1], mediaUrl: null }]} />);
+
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+    expect(screen.queryByRole("img", { name: "two" })).not.toBeInTheDocument();
+  });
+
   it("hides the whole section when every tile fails", () => {
     const { container } = render(<PublicInstagramSection posts={POSTS} />);
 
@@ -38,6 +46,22 @@ describe("PublicInstagramSection", () => {
 
     expect(screen.queryByRole("heading", { name: "Instagram" })).not.toBeInTheDocument();
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("can say where the photos come from, under another heading", () => {
+    render(<PublicInstagramSection posts={POSTS} heading="Work" note="From Maria’s Instagram" />);
+
+    expect(screen.getByRole("region", { name: "Work" })).toHaveTextContent("WorkFrom Maria’s Instagram");
+  });
+
+  it("shows what the page gives it instead, with no posts and once every tile has failed", () => {
+    const { rerender } = render(<PublicInstagramSection posts={[]} empty={<p>Nothing yet</p>} />);
+    expect(screen.getByText("Nothing yet")).toBeInTheDocument();
+
+    rerender(<PublicInstagramSection posts={[POSTS[0]]} empty={<p>Nothing yet</p>} />);
+    expect(screen.queryByText("Nothing yet")).not.toBeInTheDocument();
+    fireEvent.error(screen.getByRole("img", { name: "one" }));
+    expect(screen.getByText("Nothing yet")).toBeInTheDocument();
   });
 
   it("renders nothing with no posts", () => {

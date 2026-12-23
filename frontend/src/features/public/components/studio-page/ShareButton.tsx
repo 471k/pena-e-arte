@@ -26,7 +26,7 @@ export function ShareButton({ title, url, className }: { title: string; url: str
   return (
     <>
       <button type="button" onClick={() => void share()} className={cn("inline-flex items-center justify-center", className)}>
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
         {copied ? "Link copied" : "Share"}
       </button>
       {/* A button's changed words aren't read out by themselves. */}

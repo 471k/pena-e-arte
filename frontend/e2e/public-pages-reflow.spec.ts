@@ -19,7 +19,8 @@ const STUDIO = {
 const ARTIST = {
   artistId: ARTIST_ID, name: LONG_ARTIST, slug: "maxi-bertolini", bio: "Fine line and botanicals.", profileImageUrl: null,
   portfolioImages: [], specializations: ["Fine line", "Blackwork"], hourlyRate: 80, averageRating: 4.9, reviewCount: 8,
-  studioName: LONG_STUDIO, studioSlug: "tinta-alma", showBookingCta: true, isOwnProfile: false, socialLinks: [],
+  studioName: LONG_STUDIO, studioSlug: "tinta-alma", studioCity: "Tirana", studioTimezone: "Europe/Tirane",
+  showBookingCta: true, isOwnProfile: false, socialLinks: [],
   currency: "ALL", countryCode: "AL",
 };
 

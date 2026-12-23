@@ -1,15 +1,7 @@
-import { useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import {
-  ChevronLeft,
-  Images,
-  Sparkles,
-  X,
-  ZoomIn,
-} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Images, Sparkles, X, ZoomIn } from "lucide-react";
 import { Button }   from "@/shared/components/ui/button";
-import { QuickBookBar } from "./QuickBookBar";
-import { PublicInstagramSection } from "./PublicInstagramSection";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import {
   Dialog,
@@ -28,21 +20,32 @@ import {
   type ArtistPortfolioImage,
   type DesignCatalogItemResponse,
 } from "../publicApi";
+import { cn }                      from "@/shared/utils/cn";
 import { useDocumentMeta }         from "@/shared/utils/useDocumentMeta";
 import { useStructuredData }       from "@/shared/utils/useStructuredData";
-import { ReviewSection }           from "./ReviewSection";
-import { PublicPageHeader }        from "./PublicPageHeader";
-import { useEffect } from "react";
 import { VerifiedSocialBadge } from "@/shared/components/VerifiedSocialBadge";
-import { SOCIAL_LINK_ICON, SOCIAL_PLATFORM_LABEL } from "@/shared/utils/socialPlatforms";
+import { SOCIAL_PLATFORM_LABEL } from "@/shared/utils/socialPlatforms";
 import { useIsClientRole } from "@/shared/hooks/useIsClientRole";
 import { ConductReportDialog } from "@/features/conduct-reports/components/ConductReportDialog";
-import { CategoryTabs } from "./CategoryTabs";
-import { CATEGORIES } from "./categoryConstants";
-import { FilterChips } from "./FilterChips";
-import { ALL_STYLES, emptyWorkHeading, FILTER_STYLE } from "../discoverCopy";
 import { TATTOO_STYLE_OPTIONS } from "@/shared/constants/tattooStyles";
 import { SITE_URL } from "@/shared/constants/legalEntity";
+import { ALL_STYLES, emptyWorkHeading, FILTER_STYLE } from "../discoverCopy";
+import { CONTAINER } from "../publicLayout";
+import { CATEGORIES } from "./categoryConstants";
+import { CategoryTabs } from "./CategoryTabs";
+import { ClientPageBackLink } from "./ClientPageBackLink";
+import { ClientPageLayout } from "./ClientPageLayout";
+import { FilterChips } from "./FilterChips";
+import { PublicInstagramSection } from "./PublicInstagramSection";
+import { PublicPageProblem } from "./PublicPageProblem";
+import { QuickBookBar } from "./QuickBookBar";
+import { ReviewSection } from "./ReviewSection";
+import { ArtistAvatar } from "./studio-page/ArtistAvatar";
+import { ArtistBookingCard } from "./studio-page/ArtistBookingCard";
+import { STANDALONE_LINK } from "./studio-page/linkStyles";
+import { ReportLink } from "./studio-page/ReportLink";
+import { SectionHeading } from "./studio-page/SectionHeading";
+import { useNextOpenTime } from "./studio-page/useNextOpenTime";
 
 // ── Document meta ──────────────────────────────────────────────────────────────
 
@@ -70,41 +73,6 @@ function ArtistMeta({
   return null;
 }
 
-// ── Avatar ─────────────────────────────────────────────────────────────────────
-
-function ArtistAvatar({
-  name, profileImageUrl,
-}: {
-  name: string; profileImageUrl: string | null;
-}) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
-
-  if (profileImageUrl) {
-    return (
-      <img
-        src={profileImageUrl}
-        alt={`Profile photo of ${name}`}
-        className="h-24 w-24 rounded-full object-cover ring-2 ring-border/60"
-      />
-    );
-  }
-
-  return (
-    <div
-      className="h-24 w-24 rounded-full bg-gradient-to-br from-zinc-700 to-zinc-800
-                 ring-2 ring-border/40 flex items-center justify-center"
-      aria-hidden="true"
-    >
-      <span className="text-2xl font-bold text-white/25 select-none">{initials}</span>
-    </div>
-  );
-}
-
 // ── Style filter chips ─────────────────────────────────────────────────────────
 
 // Shared with PortfolioFeed.tsx and TattooIntakeFields.tsx — see tattooStyles.ts.
@@ -115,13 +83,11 @@ const STYLES = TATTOO_STYLE_OPTIONS;
 function SpecializationChips({ value }: { value: string[] }) {
   if (value.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-2">
       {value.map((tag) => (
         <span
           key={tag}
-          className="text-xs px-2.5 py-1 rounded-full
-                     bg-muted/60 text-muted-foreground
-                     border border-border/50"
+          className="rounded-md border border-rule px-3 py-1 text-muted-foreground"
         >
           {TATTOO_STYLE_OPTIONS.find((o) => o.value === tag)?.label ?? tag}
         </span>
@@ -139,33 +105,15 @@ function RatingSummary({
   reviewCount:   number;
   onWriteReview: () => void;
 }) {
-  if (reviewCount === 0) {
-    return (
-      <div className="flex items-center gap-2">
-        <StarRating value={0} />
-        <button
-          type="button"
-          onClick={onWriteReview}
-          className="text-xs text-link hover:text-foreground transition-colors
-                     underline underline-offset-2"
-        >
-          Be the first to review
-        </button>
-      </div>
-    );
-  }
+  // Five empty stars read as a rating of zero.
+  if (reviewCount === 0) return null;
   return (
-    <div className="flex items-center gap-2 flex-wrap">
+    <div className="flex flex-wrap items-center gap-x-3">
       <StarRating value={Math.round(averageRating ?? 0)} />
-      <span className="text-sm text-muted-foreground">
+      <span className="text-muted-foreground">
         {averageRating?.toFixed(1)} · {reviewCount} review{reviewCount !== 1 ? "s" : ""}
       </span>
-      <button
-        type="button"
-        onClick={onWriteReview}
-        className="text-xs text-link hover:text-foreground transition-colors
-                   underline underline-offset-2 ml-auto"
-      >
+      <button type="button" onClick={onWriteReview} className={STANDALONE_LINK}>
         Leave a review
       </button>
     </div>
@@ -198,17 +146,17 @@ function ProfileStrengthNudge({
   if (!hasRate)            missing.push("Set your hourly rate");
 
   return (
-    <div className="rounded-lg border border-amber-800/50 bg-amber-500/10 dark:bg-amber-950/20 p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-warning-text dark:text-amber-300">
+    <div className="space-y-3 rounded-lg border border-warning-text/40 bg-warning-text/10 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 text-warning-text">
+        <p className="font-semibold">
           Profile {pct}% complete
         </p>
-        <span className="text-xs text-warning-text dark:text-amber-400/70">{done}/{total} sections</span>
+        <span className="text-sm">{done}/{total} sections</span>
       </div>
 
-      <div className="h-1.5 rounded-full bg-amber-900/40 overflow-hidden">
+      <div className="h-1.5 overflow-hidden rounded-full bg-warning-text/25">
         <div
-          className="h-full rounded-full bg-amber-400 transition-all duration-500"
+          className="h-full rounded-full bg-warning-text transition-all duration-500"
           style={{ width: `${pct}%` }}
           aria-valuenow={pct}
           aria-valuemin={0}
@@ -220,14 +168,14 @@ function ProfileStrengthNudge({
 
       <ul className="space-y-1">
         {missing.map((action) => (
-          <li key={action} className="flex items-center gap-1.5 text-xs text-foreground dark:text-amber-300/70">
+          <li key={action} className="flex items-center gap-1.5 text-sm">
             <span aria-hidden="true">·</span>
             {action}
           </li>
         ))}
       </ul>
 
-      <p className="text-xs text-muted-foreground dark:text-amber-400/70">
+      <p className="text-sm text-muted-foreground">
         Only visible to you. Complete your profile to attract more clients.
       </p>
     </div>
@@ -240,7 +188,7 @@ function FlashCatalogCard({ item, ctaUrl, countryCode }: {
   item: DesignCatalogItemResponse; ctaUrl: string; countryCode: string | undefined;
 }) {
   return (
-    <div className="rounded-lg border overflow-hidden flex flex-col">
+    <div className="flex h-full flex-col overflow-hidden rounded-lg border border-rule bg-card">
       {item.imageUrl ? (
         <img
           src={item.imageUrl}
@@ -253,15 +201,15 @@ function FlashCatalogCard({ item, ctaUrl, countryCode }: {
           <Sparkles className="h-6 w-6 text-muted-foreground/40" aria-hidden="true" />
         </div>
       )}
-      <div className="p-2.5 space-y-1.5">
-        <p className="text-xs font-medium truncate">{item.title}</p>
+      <div className="flex flex-1 flex-col gap-2 p-3">
+        <p className="font-medium [overflow-wrap:anywhere]">{item.title}</p>
         {item.price != null && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-muted-foreground">
             <Money amount={item.price} currency={item.currency}
               studio={{ countryCode, currency: item.currency } satisfies MoneyStudio} />
           </p>
         )}
-        <Button asChild size="sm" variant="outline" className="w-full h-7 text-xs">
+        <Button asChild wrapLabel variant="outline" className="mt-auto min-h-11 w-full px-3 text-base">
           <Link to={ctaUrl} state={{ flashDesignId: item.id, flashDesignTitle: item.title, flashDesignImageUrl: item.imageUrl }}>
             Book this design
           </Link>
@@ -283,10 +231,9 @@ function PortfolioGrid({
 }) {
   if (images.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 py-16 text-center rounded-lg
-                      border border-dashed border-border/50">
-        <Images className="h-8 w-8 text-muted-foreground/30" aria-hidden="true" />
-        <p className="text-sm text-muted-foreground">
+      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-4 py-16 text-center">
+        <Images className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
+        <p className="text-muted-foreground">
           {emptyMessage ?? "No portfolio images yet."}
         </p>
       </div>
@@ -294,16 +241,16 @@ function PortfolioGrid({
   }
 
   return (
-    <div className="columns-2 page-md:columns-3 gap-3">
+    <div className="columns-2 gap-2 page-md:columns-3">
       {images.map((item, i) => (
         <button
           key={item.imageId}
           type="button"
           onClick={() => onImageClick(item)}
-          className="mb-3 break-inside-avoid block w-full group relative
+          className="mb-2 break-inside-avoid block w-full group relative
                      overflow-hidden rounded-lg cursor-zoom-in
                      focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring
-                     focus-visible:ring-offset-1"
+                     focus-visible:ring-offset-1 focus-visible:ring-offset-background"
           aria-label={`View portfolio image ${i + 1} of ${images.length} by ${artistName}`}
         >
           <img
@@ -311,7 +258,7 @@ function PortfolioGrid({
             alt={`Tattoo by ${artistName} — image ${i + 1}`}
             loading={i < 6 ? "eager" : "lazy"}
             decoding="async"
-            className="w-full object-cover transition-transform duration-300
+            className="min-h-11 w-full object-cover transition-transform duration-300
                        group-hover:scale-[1.03]"
           />
           <div
@@ -372,8 +319,9 @@ function Lightbox({
                 type="button"
                 onClick={onClose}
                 aria-label="Close image"
-                className="absolute top-3 right-3 rounded-full bg-black/60 backdrop-blur-sm
-                           p-1.5 text-white hover:bg-black/80 transition-colors"
+                className="absolute top-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-black/60
+                           text-white backdrop-blur-sm transition-colors hover:bg-black/80
+                           focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -394,42 +342,33 @@ function Lightbox({
 
 // ── Skeleton ───────────────────────────────────────────────────────────────────
 
+const COLUMNS = "grid grid-cols-1 items-start gap-10 page-lg:grid-cols-[320px_minmax(0,1fr)] page-lg:gap-18";
+
 function ArtistPageSkeleton() {
   return (
-    <div
-      className="min-h-screen bg-background"
-      aria-label="Loading artist profile"
-      aria-busy="true"
-    >
-      {/* Header placeholder */}
-      <div className="h-[49px] border-b bg-background/95" aria-hidden="true" />
-
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        <Skeleton className="h-4 w-32 mb-6" />
-
-        <div className="grid grid-cols-1 page-lg:grid-cols-[340px_1fr] gap-8 page-lg:gap-12">
+    <ClientPageLayout>
+      <div role="status" aria-label="Loading artist profile" className={cn(CONTAINER, "pt-3 pb-18")}>
+        <div className="flex h-11 items-center"><Skeleton className="h-4 w-32" /></div>
+        <div className={cn(COLUMNS, "pt-2")}>
           <div className="space-y-5">
-            <Skeleton className="h-24 w-24 rounded-full" />
-            <Skeleton className="h-7 w-48" />
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-16 w-full" />
-            <div className="flex gap-1.5">
-              <Skeleton className="h-6 w-20 rounded-full" />
-              <Skeleton className="h-6 w-24 rounded-full" />
-            </div>
-            <Skeleton className="h-11 w-full rounded-md" />
-          </div>
-
-          <div className="columns-2 page-md:columns-3 gap-3">
-            {["h-52", "h-40", "h-64", "h-48", "h-60", "h-44"].map((h, i) => (
-              <div key={i} className={`mb-3 break-inside-avoid ${h}`}>
-                <Skeleton className="w-full h-full rounded-lg" />
+            <div className="flex items-center gap-4 page-lg:block page-lg:space-y-5">
+              <Skeleton className="h-16 w-16 shrink-0 rounded-full page-lg:h-24 page-lg:w-24" />
+              <div className="min-w-0 flex-1 space-y-3">
+                <Skeleton className="h-9 w-48 max-w-full" />
+                <Skeleton className="h-5 w-40 max-w-full" />
               </div>
+            </div>
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-12 w-full page-lg:h-40" />
+          </div>
+          <div className="columns-2 gap-2 page-md:columns-3">
+            {["h-52", "h-40", "h-64", "h-48", "h-60", "h-44"].map((h) => (
+              <Skeleton key={h} className={`mb-2 w-full break-inside-avoid ${h}`} />
             ))}
           </div>
         </div>
       </div>
-    </div>
+    </ClientPageLayout>
   );
 }
 
@@ -444,22 +383,21 @@ export function ArtistPortfolioPage() {
   const [activeCategory, setActiveCategory] = useState<string>("");
   const [reportOpen,   setReportOpen]   = useState(false);
   const canFileReport  = useIsClientRole();
-  const navigate       = useNavigate();
-  const location       = useLocation();
 
-  // See StudioPortfolioPage — "default" is React Router's key for the first
-  // history entry, meaning there's nothing in-app to go back to.
-  const canGoBack = location.key !== "default";
+  // currentData, not data: data keeps the artist of the address before this one.
+  const { currentData: artist, error, isFetching, refetch } = useGetPublicArtistQuery(slug, { skip: !slug });
 
-  const { data: artist, isLoading, isError } =
-    useGetPublicArtistQuery(slug, { skip: !slug });
-
-  const { data: instagramPosts = [] } = useGetArtistInstagramPostsQuery(slug, { skip: !slug });
+  const { data: instagramPosts = [], isLoading: instagramLoading } = useGetArtistInstagramPostsQuery(slug, { skip: !slug });
 
   const { data: studioDesignCatalog = [] } = useGetDesignCatalogQuery(
     artist?.studioSlug ?? "", { skip: !artist?.studioSlug },
   );
   const flashCatalog = studioDesignCatalog.filter((item) => item.artistId === artist?.artistId);
+
+  const next = useNextOpenTime({
+    studioSlug: artist?.studioSlug ?? "", artistId: artist?.artistId, timeZone: artist?.studioTimezone,
+    bookable: artist?.showBookingCta === true,
+  });
 
   const [recordView] = useRecordArtistViewMutation();
 
@@ -486,20 +424,10 @@ export function ArtistPortfolioPage() {
     reviewsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  if (isLoading) return <ArtistPageSkeleton />;
-
-  if (isError || !artist) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col">
-        <PublicPageHeader />
-        <div className="flex flex-col items-center justify-center flex-1 gap-4">
-          <p className="text-muted-foreground">Artist not found.</p>
-          <Button variant="outline" asChild>
-            <Link to="/discover">Browse artists</Link>
-          </Button>
-        </div>
-      </div>
-    );
+  if (!artist) {
+    return error
+      ? <PublicPageProblem what="artist" path={`/artist/${slug}`} error={error} retrying={isFetching} onRetry={() => void refetch()} />
+      : <ArtistPageSkeleton />;
   }
 
   // Guest checkout (Decision #1/#13, 2026-08-31): /book itself branches on auth state, so an
@@ -508,12 +436,8 @@ export function ArtistPortfolioPage() {
   // verification, 2026-09-02: this page's CTA was never updated when the guest checkout
   // feature shipped, so every anonymous visitor landing here was forced through login first.
   const ctaUrl = `/book?studio=${artist.studioSlug}&artist=${artist.slug}`;
-  const studioSlug = artist.studioSlug;
-
-  function handleBack() {
-    if (canGoBack) navigate(-1);
-    else navigate(`/s/${studioSlug}`);
-  }
+  const firstName = artist.name.split(" ")[0];
+  const bookLabel = `Book with ${firstName}`;
 
   const visibleImages = artist.portfolioImages.filter((p) =>
     (!activeStyle || p.style === activeStyle) &&
@@ -521,9 +445,12 @@ export function ArtistPortfolioPage() {
   );
 
   const activeStyleLabel = STYLES.find(({ value }) => value === activeStyle)?.label ?? activeStyle;
+  // A visitor sees no empty box: the artist, on their own page, does, because it's where their work will go.
+  const showPortfolio = artist.portfolioImages.length > 0 || artist.isOwnProfile;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    // Below page-lg the card with the Book button isn't beside the portfolio, and the bar carries it.
+    <ClientPageLayout bar={artist.showBookingCta && <QuickBookBar to={ctaUrl} label={bookLabel} />}>
       <ArtistMeta
         name={artist.name}
         slug={artist.slug}
@@ -540,32 +467,17 @@ export function ArtistPortfolioPage() {
         onClose={() => setLightboxItem(null)}
       />
 
-      <PublicPageHeader />
+      <div className={cn(CONTAINER, "pt-3 pb-18")}>
+        <ClientPageBackLink to={`/s/${artist.studioSlug}`} label={artist.studioName} />
 
-      <div className="flex-1 max-w-6xl mx-auto w-full px-4 py-8 space-y-6">
-        {/* Back link */}
-        <button
-          type="button"
-          onClick={handleBack}
-          className="inline-flex max-w-full items-center gap-1 text-left text-sm text-muted-foreground
-                     hover:text-foreground transition-colors
-                     py-2 -my-2 min-h-[44px]"
-          aria-label={canGoBack ? "Go back" : `Back to ${artist.studioName}`}
-        >
-          <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          {/* FU2: a long one-word studio name breaks instead of running past a 320px screen at 200% text. */}
-          <span className="min-w-0 [overflow-wrap:anywhere]">{canGoBack ? "Back" : artist.studioName}</span>
-        </button>
+        <div className={cn(COLUMNS, "pt-2")}>
 
-        {/* Two-column layout */}
-        <div className="grid grid-cols-1 page-lg:grid-cols-[340px_1fr] gap-8 page-lg:gap-12 items-start">
-
-          {/* LEFT: sticky profile panel */}
-          <aside className="page-lg:sticky page-lg:top-[72px] space-y-5">
+          {/* LEFT: who they are, pinned beside the work */}
+          <div className="min-w-0 space-y-5 page-lg:sticky page-lg:top-[5.5rem]">
 
             {/* Only the artist sees this: visitors are not told the studio chose to stay off Discover. */}
             {artist.isOwnProfile && artist.listedOnDiscover === false && (
-              <p role="note" className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+              <p role="note" className="rounded-lg border border-rule bg-card p-4 text-sm text-muted-foreground">
                 Your studio is not listed on Discover, so this page is left out of Discover and search
                 engines. Your link still works: anyone you send it to can see your work and book you.
               </p>
@@ -581,22 +493,29 @@ export function ArtistPortfolioPage() {
               />
             )}
 
-            <ArtistAvatar
-              name={artist.name}
-              profileImageUrl={artist.profileImageUrl}
-            />
-
-            <div className="space-y-1.5">
-              <h1 className="text-2xl font-bold tracking-tight [overflow-wrap:anywhere]">{artist.name}</h1>
-              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                at{" "}
-                <Link
-                  to={`/s/${artist.studioSlug}`}
-                  className="hover:text-foreground underline underline-offset-2 transition-colors"
-                >
-                  {artist.studioName}
-                </Link>
-              </p>
+            {/* The basis is in rem: large text puts the name under the picture before it gets narrower than a word. */}
+            <div className="flex flex-wrap items-center gap-4 page-lg:block page-lg:space-y-5">
+              <ArtistAvatar
+                name={artist.name}
+                profileImageUrl={artist.profileImageUrl}
+                className="h-16 w-16 text-xl page-lg:h-24 page-lg:w-24 page-lg:text-[2rem]"
+              />
+              <div className="min-w-0 flex-1 basis-48">
+                <h1 className="text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere] page-lg:text-[2.5rem]">
+                  {artist.name}
+                </h1>
+                <p className="mt-1 text-muted-foreground [overflow-wrap:anywhere]">
+                  at{" "}
+                  <Link
+                    to={`/s/${artist.studioSlug}`}
+                    className="rounded-sm text-link underline underline-offset-4 transition-colors hover:text-foreground
+                               focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {artist.studioName}
+                  </Link>
+                  {artist.studioCity && `, ${artist.studioCity}`}
+                </p>
+              </div>
             </div>
 
             <RatingSummary
@@ -606,9 +525,7 @@ export function ArtistPortfolioPage() {
             />
 
             {artist.bio && (
-              <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">
-                {artist.bio}
-              </p>
+              <p className="max-w-prose whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{artist.bio}</p>
             )}
 
             {artist.specializations.length > 0 && (
@@ -616,7 +533,7 @@ export function ArtistPortfolioPage() {
             )}
 
             {artist.hourlyRate != null && (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-muted-foreground">
                 From{" "}
                 <span className="font-semibold text-foreground">
                   <Money amount={artist.hourlyRate} currency={artist.currency}
@@ -626,112 +543,91 @@ export function ArtistPortfolioPage() {
             )}
 
             {artist.socialLinks.length > 0 && (
-              <div className="flex flex-col gap-1.5">
+              <ul>
                 {artist.socialLinks.map((link) => {
-                  const Icon = SOCIAL_LINK_ICON;
                   const label = SOCIAL_PLATFORM_LABEL[link.platform] ?? link.platform;
                   return (
-                    <a
-                      key={link.platform}
-                      href={link.profileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 text-sm text-muted-foreground
-                                 hover:text-foreground transition-colors min-h-[44px]"
-                      aria-label={`${artist.name} on ${label}`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="font-medium">{label}</span>
-                      @{link.handle}
+                    <li key={link.platform} className="flex flex-wrap items-center gap-x-2">
+                      <a href={link.profileUrl} target="_blank" rel="noopener noreferrer" className={STANDALONE_LINK}>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          {label} @{link.handle} <span className="sr-only">(opens in a new tab)</span>
+                        </span>
+                      </a>
                       {link.isVerified && <VerifiedSocialBadge platform={label} />}
-                    </a>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
 
             {artist.showBookingCta && (
-              <Button
-                className="w-full bg-primary hover:bg-primary-hover
-                           text-primary-foreground border-0 min-h-[44px] text-sm font-semibold"
-                asChild
-              >
-                <Link to={ctaUrl}>
-                  Book an appointment
-                </Link>
-              </Button>
+              <ArtistBookingCard next={next} timeZone={artist.studioTimezone} bookTo={ctaUrl} label={bookLabel} />
             )}
-
-            <div className="rounded-lg border bg-muted/20 p-3.5 space-y-1">
-              <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">
-                Studio
-              </p>
-              <Link
-                to={`/s/${artist.studioSlug}`}
-                className="text-sm font-medium hover:underline underline-offset-2 [overflow-wrap:anywhere]"
-              >
-                {artist.studioName}
-              </Link>
-            </div>
-          </aside>
+          </div>
 
           {/* RIGHT: portfolio + reviews */}
-          <div className="space-y-12">
+          <div className="min-w-0 space-y-12 page-lg:space-y-16">
 
-            <section aria-labelledby="portfolio-heading">
-              <div className="flex items-center gap-2.5 mb-5">
-                <h2 id="portfolio-heading" className="text-lg font-semibold flex items-center gap-2">
-                  <Images className="h-5 w-5 text-muted-foreground/70" aria-hidden="true" />
-                  Portfolio
-                </h2>
-                {artist.portfolioImages.length > 0 && (
-                  <span className="text-sm text-muted-foreground">
-                    ({artist.portfolioImages.length}{" "}
-                    {artist.portfolioImages.length === 1 ? "image" : "images"})
-                  </span>
+            {showPortfolio && (
+              <section aria-labelledby="portfolio-heading">
+                <div className="mb-5 flex flex-wrap items-baseline gap-x-3">
+                  <SectionHeading id="portfolio-heading">Portfolio</SectionHeading>
+                  {artist.portfolioImages.length > 0 && (
+                    <span className="text-muted-foreground">
+                      ({artist.portfolioImages.length}{" "}
+                      {artist.portfolioImages.length === 1 ? "image" : "images"})
+                    </span>
+                  )}
+                </div>
+
+                {availableCategories.length > 2 && (
+                  <CategoryTabs
+                    activeCategory={activeCategory}
+                    onChange={setActiveCategory}
+                    categories={availableCategories}
+                    className="mb-4"
+                  />
                 )}
-              </div>
 
-              {availableCategories.length > 2 && (
-                <CategoryTabs
-                  activeCategory={activeCategory}
-                  onChange={setActiveCategory}
-                  categories={availableCategories}
-                  className="mb-4"
+                {availableStyles.length > 1 && (
+                  <FilterChips
+                    label={FILTER_STYLE}
+                    options={[{ value: "", label: ALL_STYLES }, ...availableStyles]}
+                    value={activeStyle}
+                    onChange={setActiveStyle}
+                    className="mb-4"
+                  />
+                )}
+
+                <PortfolioGrid
+                  images={visibleImages}
+                  artistName={artist.name}
+                  onImageClick={(item) => setLightboxItem(item)}
+                  emptyMessage={
+                    activeCategory
+                      ? `${emptyWorkHeading({ style: activeStyle ? activeStyleLabel : "", category: activeCategory, words: "", city: "", radius: "anywhere" })}.`
+                      : activeStyle
+                        ? `No ${activeStyleLabel} images yet.`
+                        : undefined
+                  }
                 />
-              )}
+              </section>
+            )}
 
-              {availableStyles.length > 1 && (
-                <FilterChips
-                  label={FILTER_STYLE}
-                  options={[{ value: "", label: ALL_STYLES }, ...availableStyles]}
-                  value={activeStyle}
-                  onChange={setActiveStyle}
-                  className="mb-4"
-                />
-              )}
+            <PublicInstagramSection
+              posts={instagramPosts}
+              {...(showPortfolio ? {} : {
+                heading: "Work",
+                note:    `From ${firstName}’s Instagram`,
+                empty:   instagramLoading ? null : <p className="text-muted-foreground [overflow-wrap:anywhere]">{firstName} hasn’t added any work yet.</p>,
+              })}
+            />
 
-              <PortfolioGrid
-                images={visibleImages}
-                artistName={artist.name}
-                onImageClick={(item) => setLightboxItem(item)}
-                emptyMessage={
-                  activeCategory
-                    ? `${emptyWorkHeading({ style: activeStyle ? activeStyleLabel : "", category: activeCategory, words: "", city: "", radius: "anywhere" })}.`
-                    : activeStyle
-                      ? `No ${activeStyleLabel} images yet.`
-                      : undefined
-                }
-              />
-            </section>
-
-            {flashCatalog.length > 0 && (
-              <section aria-labelledby="flash-heading" className="space-y-3">
-                <h2 id="flash-heading" className="text-lg font-semibold flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-muted-foreground/70" aria-hidden="true" />
-                  Flash
-                </h2>
-                <div className="grid grid-cols-2 gap-3 page-md:grid-cols-3">
+            {/* Without a time to book there is nothing to do with a flash design. */}
+            {artist.showBookingCta && flashCatalog.length > 0 && (
+              <section aria-labelledby="flash-heading">
+                <SectionHeading id="flash-heading">Flash</SectionHeading>
+                <div className="mt-5 grid grid-cols-2 gap-3 page-md:grid-cols-3">
                   {flashCatalog.map((item) => (
                     <FlashCatalogCard key={item.id} item={item} ctaUrl={ctaUrl} countryCode={artist.countryCode} />
                   ))}
@@ -739,24 +635,11 @@ export function ArtistPortfolioPage() {
               </section>
             )}
 
-            <PublicInstagramSection posts={instagramPosts} />
-
-            <div ref={reviewsRef}>
+            <div ref={reviewsRef} className="scroll-mt-6">
               <ReviewSection slug={artist.slug} target="artist" token={token} />
             </div>
 
-            {canFileReport && (
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={() => setReportOpen(true)}
-                  className="text-xs text-muted-foreground hover:text-muted-foreground
-                             underline underline-offset-2 transition-colors"
-                >
-                  Report this artist
-                </button>
-              </div>
-            )}
+            {canFileReport && <ReportLink onClick={() => setReportOpen(true)}>Report this artist</ReportLink>}
           </div>
         </div>
       </div>
@@ -768,21 +651,6 @@ export function ArtistPortfolioPage() {
           target={{ kind: "artist", slug: artist.slug, name: artist.name }}
         />
       )}
-
-      <footer className="py-4 text-center text-xs text-foreground/65 border-t mt-auto">
-        <a
-          href="https://app.tattooos.co"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-foreground/80 hover:underline transition-colors"
-        >
-          Powered by TattooOS
-        </a>
-      </footer>
-
-      {/* Below page-lg the page's own Book button sits after the portfolio; this keeps one on screen. Its spacer
-          ends the page, so the footer is never under it (the old pb-20 padded the content, not the footer). */}
-      {artist.showBookingCta && <QuickBookBar to={ctaUrl} label={`Book with ${artist.name.split(" ")[0]}`} />}
-    </div>
+    </ClientPageLayout>
   );
 }

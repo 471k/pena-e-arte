@@ -10,7 +10,7 @@ public record PublicStudioClosureResponse(DateOnly StartDate, DateOnly EndDate);
 /// follow. This endpoint is anonymous, so it carries only this resolved yes/no, which the rendered widget shows
 /// anyone anyway. Never add the plan, <c>AllowBrandingRemoval</c> or anything else describing what the studio is
 /// entitled to: that is commercial information about a customer (Desktop, 14 Nov 2026; a test enforces it).
-/// The public studio and artist pages on tattooos.co deliberately ignore it and always show the line.</param>
+/// The public studio and artist pages on tattooos.co deliberately ignore it: they never show the line (23 Dec 2026).</param>
 public record PublicStudioResponse(
     Guid StudioId,
     string Name,

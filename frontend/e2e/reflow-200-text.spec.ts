@@ -140,20 +140,14 @@ for (const width of [320, 360] as const) {
 
 // LP1 (2026-12-04, flag F2): "For studios" replaced "Register studio" in the two public headers without
 // re-measuring BRAND_SWAP, because it is narrower. These pin that at the measured minimum widths (Discover 386px,
-// the portfolio header 410px), signed out, at 100% text: the small lockup still shows and nothing scrolls sideways.
-const PUBLIC_STUDIO = {
-  studioId: "studio-001", name: "Tinta & Alma Tattoo Collective", slug: "tinta-alma", city: "Tirana", description: "Five artists.",
-  coverImageUrl: null, artists: [], showPlatformBranding: true, socialLinks: [], hours: [], galleryImages: [], showBookingCta: true,
-  currency: "EUR", timezone: "Europe/Tirane",
-};
-
-for (const c of [{ path: "/discover", width: 386 }, { path: "/s/tinta-alma", width: 410 }] as const) {
+// PublicPageHeader 410px, ClientPageHeader 464px), signed out, at 100% text: the small lockup still shows and nothing
+// scrolls sideways.
+for (const c of [{ path: "/discover", width: 386 }, { path: "/contact", width: 410 }, { path: "/s/tinta-alma", width: 464 }] as const) {
   test(`${c.path} header with "For studios" at its measured ${c.width}px: no sideways scroll`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
     await page.setViewportSize({ width: c.width, height: 800 });
     await mockApiFallback(page);
-    await page.route("**/api/v1/public/studios/tinta-alma", (route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PUBLIC_STUDIO) }));
+    await mockPublicStudio(page);
     await page.goto(c.path);
     await expect(page.getByRole("link", { name: "For studios" }).first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),

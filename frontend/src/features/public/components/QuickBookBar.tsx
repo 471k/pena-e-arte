@@ -1,38 +1,34 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/shared/components/ui/button";
-import { cn } from "@/shared/utils/cn";
-
-const BAR = "inset-x-0 border-t bg-background/95 backdrop-blur-sm px-4 py-3 safe-area-inset-bottom page-lg:hidden";
-const BUTTON = "w-full bg-primary hover:bg-primary-hover text-primary-foreground border-0 min-h-[44px] text-sm font-semibold";
+import { BOOK_BUTTON } from "./studio-page/linkStyles";
 
 /**
- * The public portfolio pages' booking button, kept on screen below page-lg (1100), where the page's own Book
- * button sits in a sidebar that stacks after the portfolio. One component for the artist and studio pages, so
- * the conversion control can't drift between two copies.
+ * The studio and artist pages' Book button on a phone or tablet: below page-lg (1100) the page's own card, with its Book
+ * button, isn't beside the page. One component for both, so the conversion control can't drift between two copies.
  *
- * It ends the page with an invisible, inert twin of itself in normal flow, so scrolled to the bottom the footer
- * sits above the bar rather than under it. The twin is the bar's own markup, so its height follows the bar's at
- * any text size, where a fixed padding (the artist page's old pb-20 on the content, above the footer) can't.
+ * It is `sticky`, the last child of ClientPageLayout's root, not `fixed`: in some browsers a fixed element inside a size
+ * container is placed in the container instead of the window. Sticky, it also takes its own place at the end of the
+ * page, so the footer ends above it at any text size (it used to need an invisible twin for that).
  *
- * While the cookie notice shows, the bar sits on top of it rather than over it (COOKIE-BAR-UNDER-BOOK-BAR, 21 Dec):
- * the notice publishes its measured height as --cookie-bar-h (CookieConsentBanner), the bar's `bottom` is that
- * height, and the twin adds it below itself so the page's end still scrolls clear of both. Before, the bar (z-[90])
- * covered the notice's last line, its Privacy Policy link and Got it on every phone, and a tap meant for Got it
- * opened booking. Once the notice is accepted the property is removed and both fall back to 0.
+ * While the cookie notice shows, the bar stands on top of it rather than over it (COOKIE-BAR-UNDER-BOOK-BAR, 21 Dec):
+ * the notice publishes its measured height as --cookie-bar-h (CookieConsentBanner), which is the bar's `bottom` and the
+ * root's bottom padding. Before, the bar (z-[90]) covered the notice's last line, its Privacy Policy link and Got it on
+ * every phone, and a tap meant for Got it opened booking. Once the notice is accepted both fall back to 0.
+ *
+ * It goes at the width where the header lets go (ClientPageHeader): at 200% text on a small phone the two left 6px of
+ * the page. The box under the page's top then shows the same button (StudioPhoneBox, ArtistBookingCard), so there is
+ * always exactly one.
  */
 export function QuickBookBar({ to, label }: { to: string; label: string }) {
   return (
-    <>
-      <div aria-hidden="true" inert className={cn(BAR, "invisible mb-[var(--cookie-bar-h,0px)]")} data-testid="quick-book-spacer">
-        {/* The same Button, so the twin's height follows the bar's at any text size (Button sets its own height). */}
-        <Button className={BUTTON} wrapLabel asChild tabIndex={-1}><span>{label}</span></Button>
-      </div>
-      <div className={cn(BAR, "fixed bottom-[var(--cookie-bar-h,0px)] z-[90]")} aria-label="Quick book bar">
-        {/* wrapLabel (FU2): "Book with <a long first name>" wraps at 200% text instead of running off the screen. */}
-        <Button className={BUTTON} wrapLabel asChild>
-          <Link to={to}>{label}</Link>
-        </Button>
-      </div>
-    </>
+    <div
+      role="region"
+      aria-label="Quick book bar"
+      className="sticky bottom-[var(--cookie-bar-h,0px)] z-[90] border-t border-rule bg-background/95 px-5 py-3 backdrop-blur-sm
+                 @max-[20rem]:hidden page-lg:hidden"
+    >
+      {/* wrapLabel (FU2): "Book with <a long first name>" wraps at large text instead of running off the screen. */}
+      <Button wrapLabel className={BOOK_BUTTON} asChild><Link to={to}>{label}</Link></Button>
+    </div>
   );
 }

@@ -53,7 +53,7 @@ export interface PublicStudioResponse {
   timezone:       string;
   /**
    * Whether the website embed shows "Powered by TattooOS" (the studio's branding switch). Only this yes/no
-   * is public, never the plan behind it. The studio and artist pages on tattooos.co ignore it on purpose.
+   * is public, never the plan behind it. The studio and artist pages on tattooos.co never show the line.
    */
   showPlatformBranding: boolean;
   /** False when the owner took the studio off Discover: the page still opens, and asks search engines not to list it. */
@@ -102,6 +102,10 @@ export interface PublicArtistResponse {
   reviewCount:     number;
   studioName:      string;
   studioSlug:      string;
+  /** Both missing while an older API still answers during a deploy: no city is named and no open time asked for. */
+  studioCity?:     string;
+  studioTimezone?: string;
+  /** Whether this artist can be booked at all: active, with at least one working day. */
   showBookingCta:  boolean;
   isOwnProfile:    boolean;
   socialLinks:     PublicSocialLinkResponse[];

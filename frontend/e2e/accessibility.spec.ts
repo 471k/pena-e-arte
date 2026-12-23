@@ -701,7 +701,7 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
   // The embed (it renders inside other sites) stays unscoped. The page palette is the unscoped one on all.
   test("public pages outside the four layouts keep the unscoped palette", async ({ page, context }) => {
     await mockApiFallback(page);
-    // LP3: the studio pages get a real studio, so the checks below run on the real page, not on React Router's
+    // LP3: the embed gets a real studio, so the checks below run on the real page, not on React Router's
     // error page (which the fallback's `[]` produced).
     await mockPublicStudio(page);
     const mode = await (async () => { await page.goto("/contact"); return colourScheme(page); })();
@@ -709,9 +709,10 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     // this test past its 30 s (seen 7 Dec, light scheme).
     // REDESIGN-INK D1 (18 Dec 2026): Home left this list for the ink scope; "Ink pages" below checks that its body
     // still keeps the unscoped palette (one more page here ran this loop past its 30 s budget).
-    // STUDIO-PAGES S1 (22 Dec 2026): so did /features, /pricing and /faq; ACCOUNT-PAGES (23 Dec 2026): so did /login.
-    const accentScoped = ["/contact", "/s/tinta-alma"];
-    const studioPages = ["/s/tinta-alma", "/embed/tinta-alma"];
+    // STUDIO-PAGES S1 (22 Dec 2026): so did /features, /pricing and /faq; on 23 Dec 2026 /login (ACCOUNT-PAGES) and a
+    // studio's and an artist's page (STUDIO-ARTIST-BOOK).
+    const accentScoped = ["/contact"];
+    const studioPages = ["/embed/tinta-alma"];
     for (const path of [...accentScoped, ...studioPages]) {
       // LP3: /embed/tinta-alma gets a fresh page (a new page in the same context keeps the colour scheme). The loop's
       // flake: on that navigation the Vite dev server sometimes leaves the app unmounted. Seen 2 in 8 runs on
@@ -812,8 +813,8 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
   const ARTIST_FIXTURE = {
     artistId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", name: "Rafaela Costa", slug: "rafaela-costa", bio: "Fine line and botanicals.",
     profileImageUrl: null, portfolioImages: [], specializations: ["Fine line"], hourlyRate: 80, averageRating: 4.9, reviewCount: 1,
-    studioName: PUBLIC_STUDIO_FIXTURE.name, studioSlug: "tinta-alma", showBookingCta: true, isOwnProfile: false, socialLinks: [],
-    currency: "EUR", countryCode: "AL",
+    studioName: PUBLIC_STUDIO_FIXTURE.name, studioSlug: "tinta-alma", studioCity: "Tirana", studioTimezone: "Europe/Tirane",
+    showBookingCta: true, isOwnProfile: false, socialLinks: [], currency: "EUR", countryCode: "AL",
   };
   const REVIEWS_FIXTURE = {
     averageRating: 4.8, reviewCount: 1,
@@ -845,8 +846,10 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       // Sign-in and client sign-up have an h1 since 8 Dec 2026 (A11Y2); the form stays in the list as a fallback.
       await expect(page.locator("h1, [role='tablist'], form").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
-      // The ink variant of the scope: /discover (REDESIGN-INK D1) and the account pages (ACCOUNT-PAGES). The rest stay "public".
-      const theme: string = ["/discover", "/login", "/client-register"].includes(path) ? "public-ink" : "public";
+      // The ink variant of the scope: /discover (REDESIGN-INK D1), the account pages (ACCOUNT-PAGES) and a studio's and an
+      // artist's page (STUDIO-ARTIST-BOOK). The rest stay "public".
+      const ink = ["/discover", "/login", "/client-register", "/s/tinta-alma", "/artist/rafaela-costa"];
+      const theme: string = ink.includes(path) ? "public-ink" : "public";
       await expect(page.locator(`[data-theme="${theme}"]`)).toHaveCount(1);
       await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(0);
       await waitForToastsToSettle(page);

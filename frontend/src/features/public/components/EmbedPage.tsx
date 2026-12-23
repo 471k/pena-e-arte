@@ -3,6 +3,7 @@ import { CalendarDays, MapPin } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
+import { apiErrorBody } from "@/shared/utils/apiError";
 import { useGetPublicStudioQuery, type PublicArtistSummary } from "../publicApi";
 
 const EMBED_BASE = import.meta.env.VITE_PUBLIC_URL ?? window.location.origin;
@@ -55,18 +56,26 @@ function ArtistPill({ artist }: { artist: PublicArtistSummary }) {
 export function EmbedPage() {
   const { studioSlug = "" } = useParams<{ studioSlug: string }>();
   const embedded = isEmbedded();
-  const { data: studio, isLoading, isError } = useGetPublicStudioQuery(studioSlug, { skip: !studioSlug });
+  const { currentData: studio, error, isFetching, refetch } = useGetPublicStudioQuery(studioSlug, { skip: !studioSlug });
 
-  if (isLoading) return <EmbedSkeleton />;
+  if (!studio && !error) return <EmbedSkeleton />;
 
-  if (isError || !studio) {
+  if (!studio) {
+    // Only the server's 404 says that the studio doesn't exist. Anything else (429, our own fault, no connection) can be
+    // tried again.
+    const missing = apiErrorBody(error)?.status === 404;
     return (
       <div
-        className="flex items-center justify-center min-h-screen bg-background"
+        className="flex flex-col items-center justify-center gap-3 min-h-screen bg-background px-4 text-center"
         role="alert"
         aria-live="polite"
       >
-        <p className="text-sm text-muted-foreground">Studio not found.</p>
+        <p className="text-sm text-muted-foreground">{missing ? "Studio not found." : "This didn’t load."}</p>
+        {!missing && (
+          <Button variant="outline" size="lg" loading={isFetching} onClick={() => void refetch()}>
+            {isFetching ? "Trying again…" : "Try again"}
+          </Button>
+        )}
       </div>
     );
   }
@@ -127,8 +136,8 @@ export function EmbedPage() {
       </div>
 
       {/* The embed sits on the studio's own website, so it follows the studio's branding switch, as its
-          emails, consent forms and receipts do. The Book button opens the studio page on tattooos.co,
-          which always shows the line: that page is ours (Decisions Log, 14 Nov 2026). */}
+          emails, consent forms and receipts do (Decisions Log, 14 Nov 2026). The Book button opens the studio
+          page on tattooos.co, which never has the line: its header and footer say whose site it is (23 Dec 2026). */}
       {studio.showPlatformBranding && (
         <footer className="px-4 py-3 border-t text-center">
           <a
