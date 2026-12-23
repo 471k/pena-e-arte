@@ -401,7 +401,8 @@ The first script carries the shell (the store, the four layouts, the guards, the
   previous two builds' `assets/` files, copied from the image that was live when it was built
   (`scripts/find-previous-image.sh` reads the site's `/version.json`; `frontend/Dockerfile`'s `previous` stage,
   `scripts/merge-previous-assets.ts`); `/usr/share/nginx/asset-history.json` (outside the served folder) lists
-  which build each file belongs to, newest last. A tab two deploys old still opens its pages; only an older one, or a
+  which build each file belongs to, newest last. A build with exactly the page files of an earlier one (an API-only
+  deploy, a revert) takes that build's place, so it pushes nothing out (2026-12-23). A tab two deploys old still opens its pages; only an older one, or a
   build that found no previous image, reaches the reload above. Local and `ci.yml` builds carry nothing.
 - **Testing:** Vite's dev server never fires `vite:preloadError` and has no chunks, so `e2e/pages-on-demand.spec.ts` builds the
   app and serves that. A vitest test that mounts `routes` waits for the page (`findBy…`).

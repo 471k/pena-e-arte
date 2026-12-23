@@ -12,6 +12,8 @@
  * - The same commit built again (a CD re-run, with the first build already live) is one build, not two: its two file
  *   lists are joined. A changed build argument or base image can give the second build other names, and open tabs have
  *   the first build's.
+ * - A build with exactly the file names of an earlier one (a deploy that changed only the API, or a revert) takes that
+ *   build's place instead of one of the three: nothing is lost, the files are its own, and the older builds stay longer.
  * - A file already in `dist/assets/` is never overwritten: names carry a content hash, so the same name is the same
  *   bytes, and this build's copy wins.
  * - Nothing here fails the build: a missing or unreadable history, or a listed file that isn't in the previous image,
@@ -38,6 +40,8 @@ export interface MergeResult {
   carried: string[];
   /** The previous build's commit, or null when there was no previous build. */
   parent: string | null;
+  /** The newest earlier build with the same page files, whose place this one took, or null. */
+  sameFilesAs: string | null;
 }
 
 export interface MergeOptions {
@@ -84,6 +88,9 @@ export function readHistory(path: string, log: (message: string) => void): Histo
   }
 }
 
+const sameFiles = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && new Set([...a, ...b]).size === a.length;
+
 export function mergePreviousAssets({ distDir, previousRoot, commit, builtAt, log }: MergeOptions): MergeResult {
   const assetsDir = join(distDir, "assets");
   const previousAssetsDir = join(previousRoot, "html", "assets");
@@ -98,7 +105,9 @@ export function mergePreviousAssets({ distDir, previousRoot, commit, builtAt, lo
   }
 
   const sameBuild = new Set(previous.filter((entry) => entry.commit === commit).flatMap((entry) => entry.files));
-  const older = previous.filter((entry) => entry.commit !== commit).slice(1 - KEEP_BUILDS);
+  const others = previous.filter((entry) => entry.commit !== commit);
+  const sameFilesAs = others.findLast((entry) => sameFiles(entry.files, own))?.commit ?? null;
+  const older = others.filter((entry) => !sameFiles(entry.files, own)).slice(1 - KEEP_BUILDS);
   const have = new Set(own);
   const wanted = [...new Set([...older.flatMap((entry) => entry.files), ...sameBuild])].sort();
   const available = new Set(previousFiles);
@@ -120,14 +129,16 @@ export function mergePreviousAssets({ distDir, previousRoot, commit, builtAt, lo
 
   const files = [...new Set([...own, ...carried.filter((name) => sameBuild.has(name))])].sort();
   const history: HistoryEntry[] = [...older, { commit, builtAt, files }];
-  return { history, carried, parent: previous.length > 0 ? previous[previous.length - 1].commit : null };
+  return { history, carried, parent: previous.length > 0 ? previous[previous.length - 1].commit : null, sameFilesAs };
 }
 
 /** The line the build log shows: what was carried, from where. */
 export function summary(result: MergeResult): string {
   if (result.parent === null) return "No previous build files: building without old files.";
-  const builds = result.history.slice(0, -1).map((entry) => entry.commit.slice(0, 8)).join(", ") || "this one, built again";
-  return `Carried ${result.carried.length} old files from ${result.parent.slice(0, 8)} (builds: ${builds}).`;
+  const reused = result.sameFilesAs === null ? "" : ` Same page files as ${result.sameFilesAs.slice(0, 8)}: that build's place is reused.`;
+  const builds = result.history.slice(0, -1).map((entry) => entry.commit.slice(0, 8)).join(", ")
+    || (reused ? "none older" : "this one, built again");
+  return `Carried ${result.carried.length} old files from ${result.parent.slice(0, 8)} (builds: ${builds}).${reused}`;
 }
 
 function main(argv: string[]): void {
