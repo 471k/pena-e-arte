@@ -31,7 +31,7 @@ export function SlotAvailabilityIndicator({
   return (
     <>
       {checking && !pastLimit && (
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground in-data-client-page:text-base">
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
           Checking availability…
         </p>
@@ -39,19 +39,19 @@ export function SlotAvailabilityIndicator({
       {/* Emptied while a check runs, so the same answer twice is read twice. */}
       <LiveAnnouncement className={settled || pastLimit ? undefined : "sr-only"}>
         {pastLimit && (
-          <p className="flex items-start gap-1.5 text-xs text-destructive-text" data-testid="slot-limit-note">
+          <p className="flex items-start gap-1.5 text-xs text-destructive-text in-data-client-page:text-base" data-testid="slot-limit-note">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {limitNote}
           </p>
         )}
         {settled && status.available && (
-          <p className="flex items-center gap-1.5 text-xs text-success-text dark:text-green-400">
+          <p className="flex items-center gap-1.5 text-xs text-success-text dark:text-green-400 in-data-client-page:text-base in-data-client-page:text-success-text!">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             This slot is available
           </p>
         )}
         {settled && !status.available && (
-          <p className="flex items-center gap-1.5 text-xs text-destructive-text">
+          <p className="flex items-center gap-1.5 text-xs text-destructive-text in-data-client-page:text-base">
             <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
             {status.reason ?? "This slot is not available."}
           </p>

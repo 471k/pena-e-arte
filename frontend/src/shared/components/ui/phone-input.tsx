@@ -19,6 +19,9 @@ interface PhoneInputProps {
   defaultCountry?: PhoneCountryCode;
   disabled?: boolean;
   className?: string;
+  /** Passed on to the country list: 44px choices (SelectContent). */
+  touchItems?: boolean;
+  autoComplete?: string;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }
@@ -55,7 +58,7 @@ const CallingCodeItems = memo(function CallingCodeItems() {
 });
 
 export function PhoneInput({
-  id, value, onChange, onBlur, placeholder, defaultCountry, disabled, className,
+  id, value, onChange, onBlur, placeholder, defaultCountry, disabled, className, touchItems, autoComplete,
   "aria-invalid": ariaInvalid, "aria-describedby": ariaDescribedBy,
 }: PhoneInputProps) {
   const fallbackCountry: PhoneCountryCode = defaultCountry ?? DEFAULT_PHONE_COUNTRY;
@@ -121,12 +124,12 @@ export function PhoneInput({
   }
 
   return (
-    <div className={cn("flex gap-2", className)}>
+    <div className={cn("flex gap-2 in-data-client-page:@max-[20rem]:flex-wrap", className)}>
       <Select value={country} onValueChange={handleCountryChange} disabled={disabled}>
-        <SelectTrigger className="w-[120px] shrink-0 min-h-[44px]" aria-label="Country code">
+        <SelectTrigger className="w-[120px] shrink-0 min-h-[44px] in-data-client-page:w-32 in-data-client-page:@max-[20rem]:w-full" aria-label="Country code">
           <SelectValue>{flagEmoji(country)} +{getCountryCallingCode(country)}</SelectValue>
         </SelectTrigger>
-        <SelectContent className="max-h-72" showScrollbar>
+        <SelectContent className="max-h-72" showScrollbar touchItems={touchItems}>
           <CallingCodeItems />
         </SelectContent>
       </Select>
@@ -134,6 +137,7 @@ export function PhoneInput({
         id={id}
         type="tel"
         inputMode="tel"
+        autoComplete={autoComplete}
         value={nationalText}
         onChange={(e) => handleNationalChange(e.target.value)}
         onBlur={onBlur}
@@ -141,7 +145,7 @@ export function PhoneInput({
         disabled={disabled}
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
-        className="flex-1 min-h-[44px]"
+        className="flex-1 min-h-[44px] in-data-client-page:min-w-0"
       />
     </div>
   );

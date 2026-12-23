@@ -520,7 +520,7 @@ or test name. Check width and spacing too, not height alone.
 ## Public ink scope and paper (REDESIGN-INK, 2026-12-18)
 
 - **Two public palettes.** `data-theme="public"` (brand accents on the public palette) is every public page's scope,
-  except Home, Discover, the six pages for studios (22 Dec 2026), the account pages (studio sign-up 20 Dec 2026, the others 23 Dec 2026) and the studio and artist pages (23 Dec 2026), which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
+  except Home, Discover, the six pages for studios (22 Dec 2026), the account pages (studio sign-up 20 Dec 2026, the others 23 Dec 2026), the studio and artist pages and the signed-out `/book` (23 Dec 2026), which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
   ground, **dark in both colour schemes** (no `prefers-color-scheme` block). `PublicContentLayout` and
   `PublicThemeScope` take `theme?: "public" | "public-ink"` (default `"public"`); only `HomePage`, `StudioContentLayout` and the router's
   `inInk` routes (`/discover`, the seven account pages, `/s/:slug` and `/artist/:slug`) pass the ink value. Never add a page to the ink scope without the decision being made first.
@@ -622,7 +622,7 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 
 ## The pages a client books on (STUDIO-ARTIST-BOOK, 2026-12-23)
 
-- **Shell:** `/s/:slug` and `/artist/:slug`, their loading and their error states use `features/public/components/ClientPageLayout.tsx`
+- **Shell:** `/s/:slug`, `/artist/:slug` and the signed-out `/book`, their loading and their error states use `features/public/components/ClientPageLayout.tsx`
   (skip link, `ClientPageHeader`, one `<main>`, `SiteFooter variant="account"`, then the Book bar). They don't show "Powered by TattooOS",
   whatever the studio's branding switch says: the header has the logo.
 - **Large text is a container query.** The layout's root is a size container (`@container`), and the header, the Book bar and the button in
@@ -636,6 +636,17 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   Book button never waits for it and never moves when it arrives; when it can't be read, the page says nothing about it.
 - **Three endings, three pages:** a 404 is "We can’t find this studio" (or artist), anything else is "This page didn’t load" with Try again
   (`PublicPageProblem.tsx`); the embed has its own short words. Never say that a page doesn't exist because a request failed.
+- **Two booking forms, one set of parts.** `/book` shows `GuestBookPage` signed out and `AuthenticatedBookPage` signed in. The parts they share
+  (the fields in `shared/components/ui`, `BookingSections`, `SlotPicker`, `TattooIntakeFields`, `CategorizedImagesField`,
+  `DesiredPlacementField`, `FormErrorSummary`) carry the bigger sizes as `in-data-client-page:` variants: labels, hints and fields 16px, fields and
+  the main button 48px, everything else that is pressed at least 44px, no text under 14px. **Never copy a part to restyle it for guests**, and give a
+  new control in one of them its client-page size in the same change. A Radix list is drawn on `<body>`, outside the attribute: it takes the prop
+  `touchItems` instead.
+- **One artist is not a question** (`appointments/onlyArtist.ts`, both forms): the form sets the artist without `shouldDirty`, so leaving an untouched
+  form asks nothing, and hides the field and "Let the studio choose my artist". A link, a waitlist claim and a draft win over it. A test that needs
+  the artist list has to serve two artists.
+- **`BodyMap`'s `oneSide`** (booking forms only) lists the areas of the side that Front/Back shows, and names both sides under it. The profile
+  and the client's page keep the full list.
 
 ## The account pages (ACCOUNT-PAGES, 2026-12-23)
 
@@ -711,7 +722,7 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   "dark"). Never add a `prefers-color-scheme` media query in a component; use `useColorScheme().effective`.
 - **The logo** (`TattooOSLogo` surface "auto") picks its file from `effective` when a choice is set, and keeps
   `<source media>` on Device so the first paint matches the device.
-- **`public-ink`** (Home, Discover, the account pages, the pages for studios, the studio and artist pages) is dark under every choice and has no twin.
+- **`public-ink`** (Home, Discover, the account pages, the pages for studios, the studio and artist pages, the signed-out `/book`) is dark under every choice and has no twin.
 
 ## Component Rules
 

@@ -233,7 +233,7 @@ export function ClientDetailPage() {
 
   if (clientLoading || clientUninitialized || profileLoading || profileUninitialized) {
     return (
-      <div className="min-h-page bg-background" aria-label="Loading client">
+      <div role="status" className="min-h-page bg-background" aria-label="Loading client">
         <header className="flex items-center justify-between px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
           <Skeleton className="h-8 w-24" />
         </header>

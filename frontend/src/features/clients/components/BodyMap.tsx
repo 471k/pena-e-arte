@@ -22,8 +22,8 @@ export const FRONT_ZONES: Zone[] = [
   { id: "abdomen",          label: "Abdomen",        svgLabel: "Abdomen",  x: 60,  y: 147, w: 80,  h: 53 },
   { id: "left_upper_arm",   label: "Left Upper Arm", svgLabel: "L.Arm",    x: 22,  y: 127, w: 36,  h: 60 },
   { id: "right_upper_arm",  label: "Right Upper Arm",svgLabel: "R.Arm",    x: 142, y: 127, w: 36,  h: 60 },
-  { id: "left_forearm",     label: "Left Forearm",   svgLabel: "L.Forarm", x: 18,  y: 187, w: 36,  h: 60 },
-  { id: "right_forearm",    label: "Right Forearm",  svgLabel: "R.Forarm", x: 146, y: 187, w: 36,  h: 60 },
+  { id: "left_forearm",     label: "Left Forearm",   svgLabel: "L.Forearm", x: 18,  y: 187, w: 36,  h: 60 },
+  { id: "right_forearm",    label: "Right Forearm",  svgLabel: "R.Forearm", x: 146, y: 187, w: 36,  h: 60 },
   { id: "left_hand",        label: "Left Hand",      svgLabel: "L.Hand",   x: 16,  y: 247, w: 36,  h: 35 },
   { id: "right_hand",       label: "Right Hand",     svgLabel: "R.Hand",   x: 148, y: 247, w: 36,  h: 35 },
   { id: "left_thigh",       label: "Left Thigh",     svgLabel: "L.Thigh",  x: 60,  y: 200, w: 38,  h: 80 },
@@ -45,8 +45,8 @@ export const BACK_ZONES: Zone[] = [
   { id: "lower_back",            label: "Lower Back",        svgLabel: "LowerBk",  x: 60,  y: 142, w: 80,  h: 58 },
   { id: "left_upper_arm_back",   label: "Left Upper Arm",    svgLabel: "L.Arm",    x: 22,  y: 127, w: 36,  h: 60 },
   { id: "right_upper_arm_back",  label: "Right Upper Arm",   svgLabel: "R.Arm",    x: 142, y: 127, w: 36,  h: 60 },
-  { id: "left_forearm_back",     label: "Left Forearm",      svgLabel: "L.Forarm", x: 18,  y: 187, w: 36,  h: 60 },
-  { id: "right_forearm_back",    label: "Right Forearm",     svgLabel: "R.Forarm", x: 146, y: 187, w: 36,  h: 60 },
+  { id: "left_forearm_back",     label: "Left Forearm",      svgLabel: "L.Forearm", x: 18,  y: 187, w: 36,  h: 60 },
+  { id: "right_forearm_back",    label: "Right Forearm",     svgLabel: "R.Forearm", x: 146, y: 187, w: 36,  h: 60 },
   { id: "left_hand_back",        label: "Left Hand",         svgLabel: "L.Hand",   x: 16,  y: 247, w: 36,  h: 35 },
   { id: "right_hand_back",       label: "Right Hand",        svgLabel: "R.Hand",   x: 148, y: 247, w: 36,  h: 35 },
   { id: "left_buttock",          label: "Left Buttock",      svgLabel: "L.Buttk",  x: 60,  y: 200, w: 38,  h: 45 },
@@ -64,6 +64,9 @@ export const BACK_ZONES: Zone[] = [
 export const ALL_BODY_ZONES = [...FRONT_ZONES, ...BACK_ZONES];
 
 type Side = "front" | "back";
+
+// `in-data-client-page:` (ClientPageLayout): 16px on the signed-out booking page.
+const ONE_SIDE_TEXT = "text-xs in-data-client-page:text-base";
 
 const BACK_IDS = new Set(BACK_ZONES.map((z) => z.id));
 
@@ -85,6 +88,27 @@ export function bodyZoneLabel(id: string): string | null {
   return zone ? `${baseLabel(zone)} · ${sideOf(id)}` : null;
 }
 
+/** "Left Upper Arm" -> "Left upper arm": the booking forms write in sentence case. */
+function areaName(zone: Zone): string {
+  const label = baseLabel(zone);
+  return label.charAt(0) + label.slice(1).toLowerCase();
+}
+
+/** With its side, which two areas can share a name without: "Right forearm, front". "Upper back" already says it. */
+function areaWithSide(zone: Zone): string {
+  const name = areaName(zone);
+  return name.endsWith(" back") ? name : `${name}, ${sideOf(zone.id)}`;
+}
+
+/** The areas of a booking in words: "Right forearm, front; Neck, back". */
+export function bodyZonesInWords(ids: readonly string[]): string {
+  return ids
+    .map((id) => ALL_BODY_ZONES.find((z) => z.id === id))
+    .filter((zone): zone is Zone => zone !== undefined)
+    .map(areaWithSide)
+    .join("; ");
+}
+
 interface BodyMapProps {
   locations: string[];
   readOnly?: boolean;
@@ -95,6 +119,8 @@ interface BodyMapProps {
   legendHidden?: boolean;
   /** Whose body this is, for the left/right note: the viewer's own, or a client's. */
   perspective?: "self" | "client";
+  /** The booking forms: the list shows only the side that Front/Back has chosen, and the figure has no text in it. */
+  oneSide?: boolean;
 }
 
 /**
@@ -107,7 +133,7 @@ interface BodyMapProps {
  * (as in a mirror) — unchanged here, because the zone ids and their meaning are stored data.
  */
 export function BodyMap({
-  locations, readOnly = false, onChange, legend = "Body areas", legendHidden = false, perspective = "self",
+  locations, readOnly = false, onChange, legend = "Body areas", legendHidden = false, perspective = "self", oneSide = false,
 }: BodyMapProps) {
   const [view, setView] = useState<Side>("front");
   const groupId = useId();
@@ -133,58 +159,65 @@ export function BodyMap({
     .map((id) => ({ id, label: bodyZoneLabel(id) }))
     .filter((m): m is { id: string; label: string } => m.label !== null);
 
-  const figure = (
-    <div className="space-y-2">
-      <div className="flex justify-center gap-1">
-        {(["front", "back"] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={view === v}
-            aria-label={v === "front" ? "Front of the figure" : "Back of the figure"}
-            onClick={() => setView(v)}
-            className={cn(
-              "px-4 py-1 text-xs rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-              view === v
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {v === "front" ? "Front" : "Back"}
-          </button>
-        ))}
-      </div>
+  const sideButtons = (
+    <div className={cn("flex justify-center gap-1", oneSide && "in-data-client-page:flex-wrap in-data-client-page:justify-start in-data-client-page:gap-2")}>
+      {(["front", "back"] as const).map((v) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={view === v}
+          // With one side at a time they also choose what the list shows, so they are named after the body.
+          aria-label={`${v === "front" ? "Front" : "Back"} of the ${oneSide ? "body" : "figure"}`}
+          onClick={() => setView(v)}
+          className={cn(
+            "px-4 py-1 text-xs rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+            view === v
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:text-foreground",
+            oneSide && "in-data-client-page:min-h-11 in-data-client-page:border in-data-client-page:border-border in-data-client-page:px-5 in-data-client-page:text-base in-data-client-page:font-medium",
+            oneSide && (view === v
+              ? "in-data-client-page:bg-foreground in-data-client-page:text-background"
+              : "in-data-client-page:bg-background in-data-client-page:text-foreground in-data-client-page:hover:bg-accent"),
+          )}
+        >
+          {v === "front" ? "Front" : "Back"}
+        </button>
+      ))}
+    </div>
+  );
 
-      {/* Pointer enhancement only: the checkboxes (editable) or the summary list (read-only) carry the meaning. */}
-      <svg
-        viewBox="0 0 200 380"
-        className="w-full max-w-[190px] mx-auto block select-none"
-        aria-hidden="true"
-        data-testid="body-map-figure"
-      >
-        {zones.map((zone) => {
-          const on = selected.has(zone.id);
-          const cx = zone.x + zone.w / 2;
-          const cy = zone.y + zone.h / 2;
-          return (
-            <g
-              key={zone.id}
-              data-zone={zone.id}
-              onClick={() => toggle(zone.id)}
-              style={{ cursor: editable ? "pointer" : "default" }}
-            >
-              <title>{zone.label}</title>
-              <rect
-                x={zone.x} y={zone.y} width={zone.w} height={zone.h}
-                rx={zone.rx ?? 3}
-                style={{
-                  fill:    on ? "var(--color-primary)"    : "var(--color-muted)",
-                  opacity: on ? 0.9 : 0.55,
-                  stroke:  "var(--color-border)",
-                  strokeWidth: "1",
-                  transition: "opacity 0.1s, fill 0.1s",
-                }}
-              />
+  const drawing = (
+    /* Pointer enhancement only: the checkboxes (editable) or the summary list (read-only) carry the meaning. */
+    <svg
+      viewBox="0 0 200 380"
+      className="w-full max-w-[190px] mx-auto block select-none"
+      aria-hidden="true"
+      data-testid="body-map-figure"
+    >
+      {zones.map((zone) => {
+        const on = selected.has(zone.id);
+        const cx = zone.x + zone.w / 2;
+        const cy = zone.y + zone.h / 2;
+        return (
+          <g
+            key={zone.id}
+            data-zone={zone.id}
+            onClick={() => toggle(zone.id)}
+            style={{ cursor: editable ? "pointer" : "default" }}
+          >
+            <title>{zone.label}</title>
+            <rect
+              x={zone.x} y={zone.y} width={zone.w} height={zone.h}
+              rx={zone.rx ?? 3}
+              style={{
+                fill:    on ? "var(--color-primary)"    : "var(--color-muted)",
+                opacity: on ? 0.9 : 0.55,
+                stroke:  "var(--color-border)",
+                strokeWidth: "1",
+                transition: "opacity 0.1s, fill 0.1s",
+              }}
+            />
+            {!oneSide && (
               <text
                 x={cx} y={cy + 1}
                 textAnchor="middle"
@@ -198,12 +231,14 @@ export function BodyMap({
               >
                 {zone.svgLabel}
               </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
+            )}
+          </g>
+        );
+      })}
+    </svg>
   );
+
+  const figure = <div className="space-y-2">{sideButtons}{drawing}</div>;
 
   const summary = marked.length > 0 ? (
     <ul className="flex flex-wrap gap-1" aria-label={editable ? "Selected areas" : "Marked body areas"}>
@@ -218,6 +253,52 @@ export function BodyMap({
       {editable ? "No areas selected yet." : "No body areas recorded."}
     </p>
   );
+
+  if (editable && oneSide) {
+    return (
+      <fieldset className="min-w-0 space-y-3" aria-describedby={`${groupId}-hint`}>
+        <legend className="text-sm font-medium in-data-client-page:text-base">{legend}</legend>
+        <p id={`${groupId}-hint`} className={cn(ONE_SIDE_TEXT, "mt-1.5 text-muted-foreground")}>
+          Choose as many areas as you need, on the figure or in the list.
+        </p>
+        {sideButtons}
+        <div className="flex flex-wrap items-start justify-center gap-x-10 gap-y-3 in-data-client-page:gap-y-6">
+          <div className="w-44 max-w-full shrink-0 space-y-2">
+            {drawing}
+            <p className="flex justify-between text-xs text-muted-foreground in-data-client-page:text-sm">
+              <span>Your left</span><span>Your right</span>
+            </p>
+          </div>
+          <ul
+            aria-label={view === "front" ? "Areas on the front" : "Areas on the back"}
+            className="grid min-w-0 flex-[1_1_17.5rem] grid-cols-2 gap-x-4 @max-[20rem]:grid-cols-1"
+          >
+            {zones.map((zone) => (
+              <li key={zone.id}>
+                <label
+                  htmlFor={`${groupId}-${zone.id}`}
+                  className="flex cursor-pointer items-center gap-2 py-1 text-sm in-data-client-page:min-h-11 in-data-client-page:gap-2.5 in-data-client-page:text-base"
+                >
+                  <input
+                    id={`${groupId}-${zone.id}`}
+                    type="checkbox"
+                    aria-label={areaWithSide(zone)}
+                    className="h-4 w-4 shrink-0 accent-primary in-data-client-page:h-5 in-data-client-page:w-5"
+                    checked={selected.has(zone.id)}
+                    onChange={() => toggle(zone.id)}
+                  />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{areaName(zone)}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className={ONE_SIDE_TEXT}>
+          <span className="text-muted-foreground">Chosen:</span> {bodyZonesInWords(locations) || "none yet"}
+        </p>
+      </fieldset>
+    );
+  }
 
   if (!editable) {
     return (

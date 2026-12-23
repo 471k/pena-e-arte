@@ -8,22 +8,8 @@ import { CONTAINER } from "../../publicLayout";
 import { STANDALONE_LINK } from "./linkStyles";
 import { RatingLink } from "./RatingLink";
 import { ShareButton } from "./ShareButton";
-import { initialsOf, studioAddress } from "./studioAddress";
-
-/** The studio's square: its logo, else its initials. White behind a logo: a black logo with a transparent background
- *  would vanish on the dark page. */
-function StudioTile({ name, logoUrl }: { name: string; logoUrl: string | null | undefined }) {
-  const box = "h-14 w-14 shrink-0 overflow-hidden rounded-lg border page-md:h-[5.5rem] page-md:w-[5.5rem]";
-  if (logoUrl) return <img src={logoUrl} alt="" className={cn(box, "bg-white object-contain")} />;
-  return (
-    <div
-      aria-hidden="true"
-      className={cn(box, "flex select-none items-center justify-center bg-accent text-xl font-semibold text-accent-foreground page-md:text-[1.75rem]")}
-    >
-      {initialsOf(name)}
-    </div>
-  );
-}
+import { studioAddress } from "./studioAddress";
+import { StudioTile } from "./StudioTile";
 
 /**
  * The top of a studio's page. With a cover photo, the photo sits behind the name; without one, a thin rule closes it. The
@@ -34,7 +20,7 @@ export function StudioTop({ studio }: { studio: PublicStudioResponse }) {
 
   const content = (
     <div className={cn("flex items-center gap-4 @max-[20rem]:flex-col @max-[20rem]:items-stretch page-md:gap-6", cover ? `${CONTAINER} pb-5 pt-1` : "pb-5 pt-2 page-lg:border-b page-lg:border-rule page-lg:pb-8")}>
-      {(!cover || studio.logoUrl) && <StudioTile name={studio.name} logoUrl={studio.logoUrl} />}
+      {(!cover || studio.logoUrl) && <StudioTile name={studio.name} logoUrl={studio.logoUrl} className="h-14 w-14 text-xl page-md:h-[5.5rem] page-md:w-[5.5rem] page-md:text-[1.75rem]" />}
       {/* At large text on a phone the square goes above: beside it, one long word no longer fits. */}
       <div className="min-w-0 flex-1">
         <h1 className="text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere] page-md:text-[2.5rem]">

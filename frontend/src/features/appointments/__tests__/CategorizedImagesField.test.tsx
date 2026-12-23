@@ -9,8 +9,8 @@ afterEach(() => cleanup());
 
 const BASE_PROPS = {
   category:   AppointmentAttachmentCategory.AreaPhoto,
-  label:      "Area photo",
-  helperText: "Click to add a photo of the area",
+  label:      "Photo of the area",
+  helperText: "JPEG, PNG or WebP, 25 MB each, up to 6",
   purpose:    "So your artist can see the skin.",
   max:        6,
   images:     [] as CategorizedImage[],
@@ -24,24 +24,24 @@ const BASE_PROPS = {
 describe("CategorizedImagesField", () => {
   it("renders the provided label", () => {
     render(<CategorizedImagesField {...BASE_PROPS} required />);
-    expect(screen.getByText("Area photo")).toBeInTheDocument();
+    expect(screen.getByText("Photo of the area")).toBeInTheDocument();
   });
 
   it("shows a required asterisk when required is true", () => {
     render(<CategorizedImagesField {...BASE_PROPS} required />);
-    const label = screen.getByText("Area photo", { selector: "label" });
+    const label = screen.getByText("Photo of the area", { selector: "label" });
     expect(label.textContent).toContain("*");
   });
 
   it("does not show a required asterisk when required is false", () => {
     render(<CategorizedImagesField {...BASE_PROPS} required={false} />);
-    const label = screen.getByText("Area photo", { selector: "label" });
+    const label = screen.getByText("Photo of the area", { selector: "label" });
     expect(label.textContent).not.toContain("*");
   });
 
   it("renders the helper text", () => {
     render(<CategorizedImagesField {...BASE_PROPS} required={false} />);
-    expect(screen.getByText("Click to add a photo of the area")).toBeInTheDocument();
+    expect(screen.getByText("JPEG, PNG or WebP, 25 MB each, up to 6")).toBeInTheDocument();
   });
 
   it("renders a file input accepting only jpeg/png/webp", () => {
@@ -96,7 +96,7 @@ describe("CategorizedImagesField", () => {
     );
     // C06: said in text, not a hover-only title, and announced as a failure the person can act on.
     expect(screen.getByText("Upload failed")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(/1 photo in Area photo didn't upload/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/1 photo in Photo of the area didn't upload/);
   });
 
   it("C06: Retry sends the failed image's id back, and a field with no failures announces nothing", async () => {
@@ -124,11 +124,11 @@ describe("CategorizedImagesField", () => {
     expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   });
 
-  it("C06: the picker is a real button named by the field's label, described by why the photo is wanted, and Space opens it", async () => {
+  it("C06: the picker is a real button named by its words and the field's label, described by why the photo is wanted, and Space opens it", async () => {
     const user = userEvent.setup();
     render(<CategorizedImagesField {...BASE_PROPS} required={false} />);
-    const picker = screen.getByRole("button", { name: "Area photo" });
-    expect(picker).toHaveAccessibleDescription(/So your artist can see the skin\. Click to add a photo of the area/);
+    const picker = screen.getByRole("button", { name: "Add photos: Photo of the area" });
+    expect(picker).toHaveAccessibleDescription(/So your artist can see the skin\. JPEG, PNG or WebP, 25 MB each, up to 6/);
 
     const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
     const opened = vi.fn();

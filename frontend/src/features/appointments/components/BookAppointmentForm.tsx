@@ -37,7 +37,7 @@ import { StudioDateTimeNote } from "@/shared/components/StudioDateTimeNote";
 import { useStudioZone } from "@/features/studios/useStudioZone";
 import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
-import { bodyZoneLabel } from "@/features/clients/components/BodyMap";
+import { bodyZonesInWords } from "@/features/clients/components/BodyMap";
 import { Role }            from "@/shared/types/roles";
 import { skipToken } from "@reduxjs/toolkit/query";
 import {
@@ -63,6 +63,8 @@ import { NotifyMeDialog }                         from "@/features/waitlist/comp
 import { WaitlistClaimNotice }                    from "@/features/waitlist/components/WaitlistClaimNotice";
 import { DraftRestoreNotice, type DraftNoticeState } from "./DraftRestoreNotice";
 import { readBookingLinkChoice, useApplyBookingLink } from "../bookingLink";
+import { readFlashDesignHandoff } from "../flashDesignHandoff";
+import { sessionDescription, studioTimesHint, useOnlyArtist } from "../onlyArtist";
 import { draftPayload, readDraft, type BookingDraftImage, type BookingDraftResponse } from "../bookingDraft";
 import { useDeleteMyBookingDraftMutation, useGetMyBookingDraftQuery, useSaveMyBookingDraftMutation } from "../appointmentsApi";
 import { readWaitlistClaimHandoff, claimHandoffDefaults, claimHandoffScheduledAt } from "@/features/waitlist/waitlistClaim";
@@ -77,6 +79,7 @@ import {
   BookingReview, BookingSection, DepositReviewValue, OptionalCodes, type ReviewGroup,
 } from "./BookingSections";
 import { useBookingSections } from "./useBookingSections";
+import { FlashDesignNotice } from "./FlashDesignNotice";
 import { TattooIntakeFields } from "./TattooIntakeFields";
 import { validateTattooIntake, type TattooIntakeValues } from "./tattooIntakeValidation";
 import { CategorizedImagesField } from "./CategorizedImagesField";
@@ -229,8 +232,7 @@ export function BookAppointmentForm() {
   // FlashCatalogCard in ArtistPortfolioPage.tsx. Booking then goes through
   // RequestCatalogDesignCommand instead of the normal create-appointment path.
   const location = useLocation();
-  const flashDesign = location.state as
-    { flashDesignId?: string; flashDesignTitle?: string; flashDesignImageUrl?: string } | null;
+  const flashDesign = readFlashDesignHandoff(location.state);
   // C09: arriving from a waitlist claim page — prefill the offered slot and pass the claim token on.
   const waitlistClaim = readWaitlistClaimHandoff(location.state);
 
@@ -331,7 +333,7 @@ export function BookAppointmentForm() {
   const [tattooDescriptionError, setTattooDescriptionError] = useState<string | null>(null);
   // C04: "Something else (choose a session length)" picked on purpose. A waitlist claim or a flash design
   // already carries its own length, so those start there, as before.
-  const [customLength, setCustomLength] = useState<boolean>(!!waitlistClaim || !!flashDesign?.flashDesignId);
+  const [customLength, setCustomLength] = useState<boolean>(!!waitlistClaim || !!flashDesign);
   const [serviceChoiceError, setServiceChoiceError] = useState<string | null>(null);
   const [referralSourceOtherError, setReferralSourceOtherError] = useState<string | null>(null);
   const [desiredPlacement, setDesiredPlacement] = useState<string[]>([]);
@@ -515,7 +517,7 @@ export function BookAppointmentForm() {
       { label: "Session length", value: serviceUnchosen
         ? "Set by the service you choose"
         : describeSessionLength(watchedDuration, selectedService?.name ?? null) },
-      { label: "Date & time", value: pickedIso
+      { label: "Date and time", value: pickedIso
         ? `${formatStudioTime(pickedIso, REVIEW_TIME_FORMAT, zone)}${studioTz ? ` (studio time, ${studioTz})` : ""}`
         : "Not chosen yet" },
     );
@@ -530,15 +532,13 @@ export function BookAppointmentForm() {
 
     const imageCount = (n: number, one: string, many: string) => (n === 0 ? null : `${n} ${n === 1 ? one : many}`);
     const images = [
-      imageCount(areaPhotos.images.length, "area photo", "area photos"),
+      imageCount(areaPhotos.images.length, "photo of the area", "photos of the area"),
       imageCount(referenceImages.images.length, "reference image", "reference images"),
     ].filter((c): c is string => c !== null);
-    const idea: ReviewGroup = { section: "book-idea", title: "Idea & references", rows: [
+    const idea: ReviewGroup = { section: "book-idea", title: "Idea and photos", rows: [
       { label: "Your idea", value: intake.tattooDescription.trim() ? clip(intake.tattooDescription.trim()) : "Not written yet" },
-      { label: "Placement", value: desiredPlacement.length > 0
-        ? desiredPlacement.map((id) => bodyZoneLabel(id) ?? id).join(", ")
-        : "None marked" },
-      { label: "Images", value: images.length > 0 ? images.join(", ") : "None added" },
+      { label: "Where", value: bodyZonesInWords(desiredPlacement) || "None chosen" },
+      { label: "Photos", value: images.length > 0 ? images.join(", ") : "None added" },
     ] };
     if (watchedNotes?.trim()) idea.rows.push({ label: "Notes", value: clip(watchedNotes.trim()) });
     return [session, idea];
@@ -550,13 +550,13 @@ export function BookAppointmentForm() {
     ...rhfErrorItems(errors, [
       { name: "artistId", label: "Artist" },
       { name: "clientId", label: "Client" },
-      { name: "scheduledAt", label: "Date & time" },
+      { name: "scheduledAt", label: "Date and time" },
       { name: "durationMinutes", label: "Session length" },
       { name: "promoCode", label: "Promo code" },
     ]),
     ...extraErrorItem("serviceId", "Service", serviceChoiceError),
-    ...extraErrorItem("tattooDescription", "What you're looking to get done", tattooDescriptionError),
-    ...extraErrorItem("referralSourceOther", "Where you heard about us", referralSourceOtherError),
+    ...extraErrorItem("tattooDescription", "What would you like done?", tattooDescriptionError),
+    ...extraErrorItem("referralSourceOther", "How did you hear about the studio?", referralSourceOtherError),
   ];
   // safetyNotes counts here on purpose, although a saved draft never keeps it (S04): someone whose only entry is
   // that answer still gets the leave-the-page warning, because leaving loses it and the draft can't bring it back.
@@ -568,7 +568,7 @@ export function BookAppointmentForm() {
   // ── Saved booking draft (S04) ───────────────────────────────────────────────────────────────────────────────
   // A signed-in client's plain booking only: a waitlist claim or a flash design opens this form with its own
   // prefilled context, which a draft must not overwrite. Everything is kept except the safety notes.
-  const draftsEnabled = isClientRole && !waitlistClaim && !flashDesign?.flashDesignId;
+  const draftsEnabled = isClientRole && !waitlistClaim && !flashDesign;
   // After the active studio is settled (?studio=<slug>), like the client lookup: a draft belongs to one studio.
   const draftQuery = useGetMyBookingDraftQuery(undefined, { skip: !draftsEnabled || !studioReady });
   const [saveDraft] = useSaveMyBookingDraftMutation();
@@ -630,12 +630,19 @@ export function BookAppointmentForm() {
   // lists can still be the last studio's.
   useApplyBookingLink({
     link:              readBookingLinkChoice(searchParams),
-    enabled:           studioReady && !waitlistClaim && !flashDesign?.flashDesignId && draftChoice !== "resumed",
+    enabled:           studioReady && !waitlistClaim && draftChoice !== "resumed",
     publicArtists:     targetStudio?.artists,
     offeredArtistIds:  uniqueArtists.map((a) => a.id),
     offeredServiceIds: activeServices.map((s) => s.id),
     chooseArtist:  (id) => { if (!getValues("artistId") && !getValues("bookAnyArtist")) setValue("artistId", id); },
     chooseService: (id) => { if (!getValues("serviceId") && !customLength) setValue("serviceId", id); },
+  });
+  // After the link: a list with one artist leaves nothing to ask.
+  const artistSettled = useOnlyArtist({
+    offeredArtistIds: studioReady && artists ? uniqueArtists.map((a) => a.id) : undefined,
+    artistId:         watchedArtistId,
+    bookAnyArtist:    watchedBookAnyArtist,
+    chooseArtist:     (id) => setValue("artistId", id),
   });
 
   // When the draft was saved is a record, so it is shown in the reader's own zone (the rule in formatInStudioTimezone.ts).
@@ -707,8 +714,8 @@ export function BookAppointmentForm() {
       packagePurchaseId,
       waitlistClaimToken: waitlistClaim?.token ?? null,
     };
-    const result = flashDesign?.flashDesignId
-      ? await requestCatalogDesign({ catalogDesignId: flashDesign.flashDesignId, booking: body })
+    const result = flashDesign
+      ? await requestCatalogDesign({ catalogDesignId: flashDesign.id, booking: body })
       : await createAppointment(body);
     if ("data" in result) {
       toast.success("Appointment requested.");
@@ -904,60 +911,48 @@ export function BookAppointmentForm() {
       <FormErrorSummary items={errorItems} attempt={attempt} />
       {/* text-muted-foreground/75 ≈ 4.7:1 on the dark theme's #09090b background — passes WCAG
           AA (measured 2026-09-05 while adding axe-core e2e coverage; /60 measured 3.38:1). */}
-      <p className="text-xs text-muted-foreground">* Required</p>
+      <p className="text-xs text-muted-foreground">Fields marked * are needed.</p>
 
       {waitlistClaim && <WaitlistClaimNotice handoff={waitlistClaim} />}
       {draftNotice && <DraftRestoreNotice state={draftNotice} />}
 
-      {flashDesign?.flashDesignId && (
-        <div className="flex items-center gap-3 rounded-md border border-border/40 bg-muted/20 p-2">
-          {flashDesign.flashDesignImageUrl && (
-            <img
-              src={flashDesign.flashDesignImageUrl}
-              alt=""
-              aria-hidden="true"
-              className="h-10 w-10 rounded object-cover shrink-0"
-            />
-          )}
-          <p className="text-xs">
-            Booking flash design: <span className="font-medium">{flashDesign.flashDesignTitle}</span>
-          </p>
-        </div>
-      )}
+      {flashDesign && <FlashDesignNotice design={flashDesign} />}
 
       <BookingSection
         id="book-session"
         number={1}
         title="Session"
-        description="Who, what and when."
+        description={sessionDescription({ asksWho: isStaffRole || !artistSettled, hasServices: activeServices.length > 0 })}
         showBack={sections.changing === "book-session"}
         onBack={sections.backToReview}
       >
-      {/* Let the studio choose */}
-      <div className="flex items-center justify-between rounded-md border border-border/40
-                      bg-muted/20 px-3 py-2">
-        <div>
-          <p className="text-xs font-medium">Let the studio choose my artist</p>
-          <p className="text-[11px] text-muted-foreground">
-            We&apos;ll confirm someone&apos;s available — the studio assigns your artist before
-            confirming.
-          </p>
+      {/* Let the studio choose. A studio with one artist asks neither this nor who: that artist is chosen (useOnlyArtist). */}
+      {!artistSettled && (
+        <div className="flex items-center justify-between rounded-md border border-border/40
+                        bg-muted/20 px-3 py-2">
+          <div>
+            <p className="text-xs font-medium">Let the studio choose my artist</p>
+            <p className="text-[11px] text-muted-foreground">
+              We&apos;ll confirm someone&apos;s available — the studio assigns your artist before
+              confirming.
+            </p>
+          </div>
+          <Controller
+            control={control}
+            name="bookAnyArtist"
+            render={({ field }) => (
+              <ToggleSwitch
+                checked={field.value}
+                onChange={() => field.onChange(!field.value)}
+                aria-label="Let the studio choose my artist"
+              />
+            )}
+          />
         </div>
-        <Controller
-          control={control}
-          name="bookAnyArtist"
-          render={({ field }) => (
-            <ToggleSwitch
-              checked={field.value}
-              onChange={() => field.onChange(!field.value)}
-              aria-label="Let the studio choose my artist"
-            />
-          )}
-        />
-      </div>
+      )}
 
       {/* Artist selector */}
-      {!watchedBookAnyArtist && (
+      {!artistSettled && !watchedBookAnyArtist && (
         <div className="space-y-1.5">
           <FieldLabel htmlFor="artistId" required>Artist</FieldLabel>
           <Controller
@@ -1070,7 +1065,7 @@ export function BookAppointmentForm() {
         />
       )}
 
-      {/* Open times (C03) — fills Date & Time below, which stays for typing a time by hand */}
+      {/* Open times (C03) — fills "Date and time" below, which stays for typing a time by hand */}
       <SlotPicker
         id="book-slots"
         zone={zone}
@@ -1088,20 +1083,19 @@ export function BookAppointmentForm() {
         takenIso={takenIso !== null && takenIso === pickedIso ? takenIso : null}
       />
 
-      {/* Date & Time + Appointment Duration */}
+      {/* Date and time + session length */}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5 col-span-2 sm:col-span-1">
-          <FieldLabel htmlFor="scheduledAt" required>
-            Date &amp; Time {studioTz && <span className="font-normal text-muted-foreground">(studio time, {studioTz})</span>}
-          </FieldLabel>
+          <FieldLabel htmlFor="scheduledAt" required>Date and time</FieldLabel>
           <Input
             id="scheduledAt"
             type="datetime-local"
             min={studioTz ? toStudioInputValue(new Date(), studioTz) : undefined}
-            aria-describedby="scheduledAt-note"
+            aria-describedby="scheduledAt-hint scheduledAt-note"
             {...register("scheduledAt")}
             className={cn(errors.scheduledAt && "border-destructive-text")}
           />
+          <p id="scheduledAt-hint" className="text-xs text-muted-foreground">{studioTimesHint(targetStudio?.city ?? myStudio?.city)}</p>
           <StudioDateTimeNote
             id="scheduledAt-note"
             zone={zone}
@@ -1259,8 +1253,8 @@ export function BookAppointmentForm() {
       <BookingSection
         id="book-idea"
         number={2}
-        title="Idea & references"
-        description="What you'd like done, where, and anything that shows it."
+        title="Idea and photos"
+        description="What you'd like, where, and photos that show it."
         showBack={sections.changing === "book-idea"}
         onBack={sections.backToReview}
       >
@@ -1287,9 +1281,9 @@ export function BookAppointmentForm() {
           className="resize-none"
         />
         {/* A note goes into the studio's and the artist's emails, so health details belong in the intake's
-            "Anything else I should know?" above (never saved in a draft, never emailed). */}
+            "Anything your artist should know?" above (never saved in a draft, never emailed). */}
         <p id="notes-hint" className="text-xs text-muted-foreground">
-          Health details (conditions, allergies, medications) go in “Anything else I should know?” above. Notes are
+          Health details (conditions, allergies, medications) go in “Anything your artist should know?” above. Notes are
           emailed to the studio and your artist.
         </p>
       </div>
@@ -1297,9 +1291,9 @@ export function BookAppointmentForm() {
       {/* Area photo + reference images */}
       <CategorizedImagesField
         category={AppointmentAttachmentCategory.AreaPhoto}
-        label="Area photo"
+        label="Photo of the area"
         purpose="So your artist can see the skin, the size and the placement before your session."
-        helperText={`Click to add a photo of the area — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_REFERENCE_IMAGES})`}
+        helperText={`JPEG, PNG or WebP, ${UPLOAD_SIZE_HINT}, up to ${MAX_REFERENCE_IMAGES}`}
         required={false}
         max={MAX_REFERENCE_IMAGES}
         images={areaPhotos.images}
@@ -1313,7 +1307,7 @@ export function BookAppointmentForm() {
         category={AppointmentAttachmentCategory.Reference}
         label="Reference images"
         purpose="The style or idea you have in mind, so your artist can plan the design."
-        helperText={`Click to add photos — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_REFERENCE_IMAGES})`}
+        helperText={`JPEG, PNG or WebP, ${UPLOAD_SIZE_HINT}, up to ${MAX_REFERENCE_IMAGES}`}
         required={false}
         max={MAX_REFERENCE_IMAGES}
         images={referenceImages.images}
@@ -1342,8 +1336,8 @@ export function BookAppointmentForm() {
           />
         }
         request={watchedBookAnyArtist
-          ? "A request, not a confirmed appointment. The studio assigns an artist, then confirms it."
-          : "A request, not a confirmed appointment, until it's confirmed."}
+          ? "This is a request, not a confirmed appointment. The studio picks an artist and replies by email."
+          : "This is a request, not a confirmed appointment. The studio replies by email."}
       >
       <Button
         type="submit"
@@ -1351,17 +1345,16 @@ export function BookAppointmentForm() {
         disabled={isLoading || slotStatus?.available === false || anyImageUploading}
       >
         {isLoading ? (
-          <><Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />Booking…</>
+          <><Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />Sending…</>
         ) : anyImageUploading ? (
           <><Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />Uploading images…</>
         ) : (
-          "Request Appointment"
+          "Send request"
         )}
       </Button>
 
-      {/* text-muted-foreground/75 — see the "* Required" note above for the measured ratio. */}
       <p className="text-center text-[11px] text-muted-foreground">
-        Your artist will confirm availability within 24 hours.
+        The studio replies within 24 hours.
       </p>
       </BookingReview>
     </form>

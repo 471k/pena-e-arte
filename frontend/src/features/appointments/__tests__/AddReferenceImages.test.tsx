@@ -119,7 +119,7 @@ describe("AddReferenceImages", () => {
 
   it("says the size limit beside the picker", () => {
     renderBlock();
-    expect(screen.getByText(/JPEG, PNG, or WebP, up to 25 MB each/)).toBeInTheDocument();
+    expect(screen.getByText(/JPEG, PNG or WebP, 25 MB each/)).toBeInTheDocument();
   });
 
   it("an image removed before confirming is never attached", async () => {
@@ -179,7 +179,7 @@ describe("AddReferenceImages", () => {
 
   it("only as many as there is room for: four already there leaves room for two", async () => {
     renderBlock(4);
-    expect(screen.getByRole("button", { name: /Add reference images/ })).toHaveTextContent("2 more at most");
+    expect(screen.getByRole("button", { name: /Add reference images/ })).toHaveAccessibleDescription(/2 more at most/);
 
     await pick(png("a.png"), png("b.png"), png("c.png"));
 

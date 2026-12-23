@@ -35,11 +35,11 @@ export function StudioDateTimeNote({ id, zone, value, onRetry, showZoneError = t
   return (
     <div id={id} aria-live="polite">
       {zone.status === "loading" && (
-        <p className="text-xs text-muted-foreground">Loading the studio&apos;s time zone…</p>
+        <p className="text-xs text-muted-foreground in-data-client-page:text-base">Loading the studio&apos;s time zone…</p>
       )}
       {zone.status === "error" && showZoneError && (
         <div className="flex flex-wrap items-center gap-2" role="alert">
-          <p className="text-xs text-destructive-text">
+          <p className="text-xs text-destructive-text in-data-client-page:text-base">
             Couldn&apos;t load the studio&apos;s time zone, so a time can&apos;t be picked safely.
           </p>
           {onRetry && (
@@ -51,18 +51,18 @@ export function StudioDateTimeNote({ id, zone, value, onRetry, showZoneError = t
         </div>
       )}
       {wall?.kind === "gap" && (
-        <p className="text-xs text-destructive-text" role="alert">
+        <p className="text-xs text-destructive-text in-data-client-page:text-base" role="alert">
           That time doesn&apos;t exist on that day: the clocks go forward. Pick another time.
         </p>
       )}
       {wall?.kind === "repeated" && (
-        <p className="text-xs text-warning-text">
+        <p className="text-xs text-warning-text in-data-client-page:text-base">
           That time happens twice on that day because the clocks go back. The first one is used
           ({formatStudioTime(wall.first, TIME_WITH_ZONE, zone)}).
         </p>
       )}
       {picked && timeZone && viewerTimeZone() !== timeZone && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground in-data-client-page:text-base">
           That&apos;s {picked.toLocaleString("en-GB", {
             weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
           })} your time.

@@ -1,80 +1,18 @@
-import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ChevronLeft, X } from "lucide-react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader } from "@/shared/components/ui/card";
-import { Button } from "@/shared/components/ui/button";
 import { BookingWidget } from "@/features/booking/components/BookingWidget";
-import { GuestBookAppointmentForm } from "@/features/booking/components/GuestBookAppointmentForm";
-import { PublicPageHeader } from "@/features/public/components/PublicPageHeader";
-import { PublicThemeScope } from "@/features/public/components/PublicThemeScope";
+import { GuestBookPage, NoStudioBookPage } from "@/features/booking/components/GuestBookPage";
+import { NoOnlineBooking } from "@/features/public/components/studio-page/StudioContact";
+import { useGetPublicStudioQuery, type PublicStudioResponse } from "@/features/public/publicApi";
+import { useGetMyStudioQuery } from "@/features/studios/studiosApi";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { useAppSelector } from "@/app/hooks";
 import { useResendVerificationEmailMutation } from "@/features/auth/authApi";
 import { Role } from "@/shared/types/roles";
 import { getRoleRedirectPath } from "@/app/router";
-import { readWaitlistClaimHandoff } from "@/features/waitlist/waitlistClaim";
-import { readBookingLinkChoice } from "../bookingLink";
 import { BookAppointmentForm } from "./BookAppointmentForm";
-
-// Unauthenticated visitor with a target studio (?studio=<slug>) — true guest checkout
-// (Decision #1). No verification banner (nothing to verify yet), no MyBookingsSection
-// (nothing to show pre-account).
-function GuestBookPage({ slug }: { slug: string }) {
-  useDocumentMeta({ title: "Book — TattooOS", canonical: "/book" });
-  // C09: a guest arriving from a waitlist claim page carries the offer in router state.
-  const waitlistClaim = readWaitlistClaimHandoff(useLocation().state);
-  const [searchParams] = useSearchParams();
-
-  // A guest has no role layout, so no theme scope: the public one gives the form the brand accents the studio
-  // page it came from has, and the same violet a signed-in client sees on this form inside the app.
-  return (
-    <PublicThemeScope>
-    <div className="min-h-page bg-background flex flex-col">
-      <PublicPageHeader />
-      <div className="flex-1 flex items-start justify-center px-4 py-12">
-        <div className="w-full max-w-md space-y-6">
-          <Card>
-            <CardHeader className="pb-2">
-              <h1 className="text-base font-semibold tracking-tight">Book an appointment</h1>
-              <p className="text-xs text-muted-foreground">
-                Select an artist, date, and appointment duration. Your booking is a
-                request — the studio will confirm within 24 hours.
-              </p>
-            </CardHeader>
-            <CardContent>
-              <GuestBookAppointmentForm slug={slug} waitlistClaim={waitlistClaim} link={readBookingLinkChoice(searchParams)} />
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
-    </PublicThemeScope>
-  );
-}
-
-// Unauthenticated visitor with no ?studio=<slug> — nothing to book against. Same empty
-// state BookAppointmentForm already shows a studio-less authenticated client (Part 5c).
-function NoStudioBookPage() {
-  useDocumentMeta({ title: "Book — TattooOS", canonical: "/book" });
-
-  return (
-    <PublicThemeScope>
-    <div className="min-h-page bg-background flex flex-col">
-      <PublicPageHeader />
-      <div className="flex-1 flex items-center justify-center px-4 py-12">
-        <div className="flex flex-col items-center justify-center gap-3 text-center">
-          <p className="text-sm text-muted-foreground">
-            You haven&apos;t chosen a studio yet. Browse studios to book your first appointment.
-          </p>
-          <Button asChild>
-            <Link to="/discover">Browse studios</Link>
-          </Button>
-        </div>
-      </div>
-    </div>
-    </PublicThemeScope>
-  );
-}
 
 export function BookPage() {
   const role = useAppSelector((s) => s.auth.role);
@@ -96,8 +34,21 @@ export function BookPage() {
   return <AuthenticatedBookPage />;
 }
 
+/** The studio a signed-in client would book at, when nobody there can be booked: the link's, else their own. */
+function useClosedStudio(): PublicStudioResponse | null {
+  const isClient = useAppSelector((s) => s.auth.role === Role.Client);
+  const tenantId = useAppSelector((s) => s.auth.tenantId);
+  const [searchParams] = useSearchParams();
+  const linkedSlug = searchParams.get("studio");
+  const { data: ownStudio } = useGetMyStudioQuery(undefined, { skip: !isClient || !!linkedSlug || !tenantId });
+  const slug = linkedSlug ?? ownStudio?.slug ?? "";
+  const { currentData: studio } = useGetPublicStudioQuery(slug, { skip: !isClient || !slug });
+  return studio?.showBookingCta === false ? studio : null;
+}
+
 function AuthenticatedBookPage() {
   useDocumentMeta({ title: "Book — TattooOS", canonical: "/book" });
+  const closedStudio = useClosedStudio();
 
   const user        = useAppSelector((s) => s.auth.user);
   const needsVerify = user != null && user.emailVerified === false;
@@ -175,13 +126,14 @@ function AuthenticatedBookPage() {
           <Card>
             <CardHeader className="pb-2">
               <h1 className="text-base font-semibold tracking-tight">Book an appointment</h1>
-              <p className="text-xs text-muted-foreground">
-                Select an artist, date, and appointment duration. Your booking is a
-                request — the studio will confirm within 24 hours.
-              </p>
+              {!closedStudio && (
+                <p className="text-xs text-muted-foreground">
+                  Send a request, and the studio replies within 24 hours.
+                </p>
+              )}
             </CardHeader>
             <CardContent>
-              <BookAppointmentForm />
+              {closedStudio ? <NoOnlineBooking studio={closedStudio} /> : <BookAppointmentForm />}
             </CardContent>
           </Card>
 

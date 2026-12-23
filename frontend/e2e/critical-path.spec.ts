@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID, OWNER_TOKEN, CLIENT_TOKEN, mockAuthLogin } from "./helpers";
+import { STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID, OWNER_TOKEN, CLIENT_TOKEN, mockAuthLogin, SECOND_ARTIST } from "./helpers";
 
 // ---------------------------------------------------------------------------
 // Mock helpers
@@ -90,7 +90,7 @@ async function mockBookingApis(page: Page) {
       status: 200,
       contentType: "application/json",
       body: JSON.stringify([
-        { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] },
+        { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] }, SECOND_ARTIST,
       ]),
     });
   });
@@ -233,7 +233,7 @@ test.describe("Critical path — register, login, create appointment", () => {
       .waitFor({ state: "visible", timeout: 5_000 });
     await page.getByRole("option", { name: "Rafaela Costa" }).click();
 
-    // Date & Time: datetime-local input, Label "Date & Time" (htmlFor="scheduledAt")
+    // Date and time: datetime-local input, Label "Date and time" (htmlFor="scheduledAt")
     // Build a local datetime string — toISOString() is UTC, which causes past-date
     // validation failures in timezones behind UTC.
     const future = new Date(Date.now() + 7 * 86_400_000);
@@ -241,7 +241,7 @@ test.describe("Critical path — register, login, create appointment", () => {
     const dateStr =
       `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}` +
       `T${pad(future.getHours())}:${pad(future.getMinutes())}`;
-    await page.getByLabel("Date & Time").fill(dateStr);
+    await page.getByLabel("Date and time").fill(dateStr);
 
     // Duration: Radix Select (no longer a free-text number input), id="durationMinutes",
     // Label "Session length" (C04). 120 minutes is the "2 hours" option.
@@ -253,10 +253,10 @@ test.describe("Critical path — register, login, create appointment", () => {
     // Tattoo description: required since TattooIntakeFields was added to this form
     // (shared with the guest checkout form, Decision #8) — submission is blocked
     // client-side (validateTattooIntake) without it.
-    await page.getByLabel("What are you looking to get done?").fill("A small rose");
+    await page.getByLabel("What would you like done?").fill("A small rose");
 
-    // Submit — button text is "Request Appointment"
-    await page.getByRole("button", { name: "Request Appointment" }).click();
+    // Submit — button text is "Send request"
+    await page.getByRole("button", { name: "Send request" }).click();
 
     // On success the form renders: <p className="text-sm font-medium">Appointment requested!</p>
     await expect(page.getByText("Appointment requested!")).toBeVisible({ timeout: 10_000 });

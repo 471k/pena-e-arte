@@ -182,6 +182,6 @@ describe("BookingDraftResumePage (C05)", () => {
   it("the restore notice it lands on names the answer that was not kept (#460's sentence, reused)", () => {
     render(<DraftRestoreNotice state={{ kind: "offer", savedAtLabel: "25 November, 13:00", onResume: () => {}, onDiscard: () => {}, busy: false }} />);
 
-    expect(screen.getByText(/except your answer to "Anything else I should know\?"/)).toBeInTheDocument();
+    expect(screen.getByText(/except your answer to "Anything your artist should know\?"/)).toBeInTheDocument();
   });
 });

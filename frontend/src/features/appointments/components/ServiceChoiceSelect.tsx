@@ -32,12 +32,15 @@ export function ServiceChoiceSelect({
   choice,
   requireChoice,
   error,
+  touchItems,
   onChange,
 }: {
   services:      ServiceOption[];
   choice:        ServiceChoice;
   requireChoice: boolean;
   error:         string | null;
+  /** Passed on to the list: 44px choices (SelectContent). */
+  touchItems?:   boolean;
   onChange:      (choice: ServiceChoice) => void;
 }) {
   const value = choice.serviceId ?? (choice.custom || !requireChoice ? CUSTOM : "");
@@ -57,7 +60,7 @@ export function ServiceChoiceSelect({
         >
           <SelectValue placeholder="Choose a service" />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent touchItems={touchItems}>
           {services.map((s) => (
             <SelectItem key={s.id} value={s.id}>
               {s.name} — {formatSessionLength(s.durationMinutes)}
@@ -66,10 +69,10 @@ export function ServiceChoiceSelect({
           <SelectItem value={CUSTOM}>Something else (choose a session length)</SelectItem>
         </SelectContent>
       </Select>
-      <p id="serviceId-hint" className="text-xs text-muted-foreground">
+      <p id="serviceId-hint" className="text-xs text-muted-foreground in-data-client-page:text-base">
         {selected?.description ?? "The service you choose sets how long your session is."}
       </p>
-      {error && <p className="text-xs text-destructive-text" role="alert">{error}</p>}
+      {error && <p className="text-xs text-destructive-text in-data-client-page:text-base" role="alert">{error}</p>}
     </div>
   );
 }

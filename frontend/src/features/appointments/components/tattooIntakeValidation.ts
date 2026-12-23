@@ -7,7 +7,7 @@ export interface TattooIntakeValues {
   style:               string;
   referralSource:      string;
   referralSourceOther: string;
-  /** Maps to BookingIntake.SafetyNotes — "anything else I should know?" (medical issues,
+  /** Maps to BookingIntake.SafetyNotes — "Anything your artist should know?" (medical issues,
    *  allergies, antibiotics, skin conditions). Distinct from Appointment.Notes, which each
    *  form renders separately as a plain, general-purpose field. */
   safetyNotes:         string;
@@ -32,7 +32,7 @@ export function validateTattooIntake(value: TattooIntakeValues): TattooIntakeVal
   return {
     tattooDescriptionError: value.tattooDescription.trim()
       ? null
-      : "Tell us what you're looking to get done.",
+      : "Tell us what you'd like done.",
     referralSourceOtherError: value.referralSource === ReferralSource.Other && !value.referralSourceOther.trim()
       ? "Please tell us where."
       : null,

@@ -40,7 +40,15 @@ interface SlotPickerProps {
 }
 
 const DAY_LABEL: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric" };
+const MONTH: Intl.DateTimeFormatOptions = { month: "long" };
 const DAY_LONG: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" };
+// `in-data-client-page:` (ClientPageLayout): bigger text and 44px targets on the signed-out booking page, nothing else.
+const NOTE = "text-xs text-muted-foreground in-data-client-page:text-base";
+const TOUCH = "in-data-client-page:h-auto in-data-client-page:min-h-11 in-data-client-page:whitespace-normal in-data-client-page:text-base";
+// Under 20rem of page (large text on a phone) the dates stand above the two arrows, which share the row.
+const ARROW = "h-7 w-7 p-0 in-data-client-page:h-11 in-data-client-page:w-11 in-data-client-page:@max-[20rem]:w-full";
+const ARROW_ICON = "h-4 w-4 in-data-client-page:h-5 in-data-client-page:w-5";
+const openCount = (count: number): string => (count === 0 ? "None" : `${count} open`);
 const TIME: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 
 /**
@@ -80,13 +88,16 @@ export function SlotPicker({
   const alternatives = takenIso ? nearestStarts(data, takenIso) : [];
 
   return (
-    <section aria-labelledby={`${id}-title`} className="space-y-2 rounded-md border border-border/40 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 id={`${id}-title`} className="text-xs font-medium">Open times</h3>
+    <section
+      aria-labelledby={`${id}-title`}
+      className="space-y-2 rounded-md border border-border/40 p-3 in-data-client-page:border-rule in-data-client-page:bg-card in-data-client-page:p-4 page-md:in-data-client-page:px-5"
+    >
+      <div className="flex items-center justify-between gap-2 in-data-client-page:flex-wrap in-data-client-page:gap-y-0">
+        <h3 id={`${id}-title`} className="text-xs font-medium in-data-client-page:text-base in-data-client-page:font-semibold">Open times</h3>
         {rangeStart && today && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 in-data-client-page:@max-[20rem]:grid in-data-client-page:@max-[20rem]:w-full in-data-client-page:@max-[20rem]:grid-cols-2">
             <Button
-              type="button" variant="ghost" size="sm" className="h-7 w-7 p-0"
+              type="button" variant="ghost" size="sm" className={ARROW}
               aria-label="Earlier dates"
               disabled={sameWallDate(rangeStart, today)}
               onClick={() => {
@@ -95,31 +106,31 @@ export function SlotPicker({
                 onRangeStart(Date.UTC(back.year, back.month - 1, back.day) < earliest ? today : back);
               }}
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              <ChevronLeft className={ARROW_ICON} aria-hidden="true" />
             </Button>
-            <span className="text-xs text-muted-foreground tabular-nums">
+            <span className={cn(NOTE, "tabular-nums in-data-client-page:@max-[20rem]:order-first in-data-client-page:@max-[20rem]:col-span-2")}>
               {formatWallDate(rangeStart, { day: "numeric", month: "short" })}
               {" – "}
               {formatWallDate(addWallDays(rangeStart, SLOT_RANGE_DAYS - 1), { day: "numeric", month: "short" })}
             </span>
             <Button
-              type="button" variant="ghost" size="sm" className="h-7 w-7 p-0"
+              type="button" variant="ghost" size="sm" className={ARROW}
               aria-label="Later dates"
               disabled={atLimit}
               onClick={() => onRangeStart(addWallDays(rangeStart, SLOT_RANGE_DAYS))}
             >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              <ChevronRight className={ARROW_ICON} aria-hidden="true" />
             </Button>
           </div>
         )}
       </div>
 
       {latestIso && (
-        <p className="text-xs text-muted-foreground">{slotLimitNote(latestIso, limitKind, zone)}</p>
+        <p className={NOTE}>{slotLimitNote(latestIso, limitKind, zone)}</p>
       )}
 
       {takenIso && (
-        <div role="alert" className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs">
+        <div role="alert" className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs in-data-client-page:p-3 in-data-client-page:text-base">
           <p className="flex items-start gap-1.5 font-medium text-destructive-text">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {formatStudioTime(takenIso, DAY_TIME, zone)} was just booked by someone else. Everything else you
@@ -132,7 +143,7 @@ export function SlotPicker({
               <p>The nearest open times — choose one, or pick another below:</p>
               <div className="flex flex-wrap gap-1.5">
                 {alternatives.map((s) => (
-                  <Button key={s} type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => onPick(s)}>
+                  <Button key={s} type="button" variant="outline" size="sm" className={cn("h-8 text-xs", TOUCH)} onClick={() => onPick(s)}>
                     {formatStudioTime(s, DAY_TIME, zone)}
                   </Button>
                 ))}
@@ -145,23 +156,29 @@ export function SlotPicker({
       )}
 
       {query === null ? (
-        <p className="text-xs text-muted-foreground">{waitingFor ?? "Choose the details above to see open times."}</p>
+        <p className={NOTE}>{waitingFor ?? "Choose the details above to see open times."}</p>
       ) : query.isError && !query.isFetching ? (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs in-data-client-page:text-base">
           <p className="text-destructive-text">Couldn&apos;t load open times. You can still type a time below.</p>
-          <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => void query.refetch()}>
+          <Button type="button" variant="outline" size="sm" className={cn("h-7 gap-1.5 text-xs", TOUCH)} onClick={() => void query.refetch()}>
             <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
             Try again
           </Button>
         </div>
       ) : !data || (query.isFetching && data.from !== (rangeStart ? wallDateKey(rangeStart) : data.from)) ? (
-        <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <p role="status" className={cn("flex items-center gap-1.5", NOTE)}>
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
           Finding open times…
         </p>
       ) : (
         <>
-          <div role="group" aria-label="Day" className="flex gap-1 overflow-x-auto pb-1">
+          {/* On a page a client books on the days wrap instead of scrolling sideways: seven in a row, or four and three. */}
+          <div
+            role="group"
+            aria-label="Day"
+            className="flex gap-1 overflow-x-auto pb-1 in-data-client-page:grid in-data-client-page:grid-cols-[repeat(auto-fit,minmax(4.25rem,1fr))]
+                       in-data-client-page:gap-2 in-data-client-page:overflow-visible in-data-client-page:pb-2"
+          >
             {days.map((d) => {
               const wall = parseWallDateKey(d.date);
               const selected = d.date === dayKey;
@@ -170,23 +187,31 @@ export function SlotPicker({
                   key={d.date}
                   type="button"
                   aria-pressed={selected}
-                  aria-label={`${formatWallDate(wall, DAY_LONG)}, ${d.starts.length === 0 ? "no open times" : `${d.starts.length} open time${d.starts.length === 1 ? "" : "s"}`}`}
                   onClick={() => setShownDay({ range: rangeKey, day: d.date })}
                   className={cn(
-                    "flex min-h-11 min-w-12 shrink-0 flex-col items-center justify-center rounded-md border px-2 text-xs",
-                    selected ? "border-primary bg-primary/10 font-medium" : "border-border/40",
+                    "relative flex min-h-11 min-w-12 shrink-0 flex-col items-center justify-center rounded-md border px-2 text-xs",
+                    "in-data-client-page:min-h-15 in-data-client-page:px-0.5 in-data-client-page:text-base in-data-client-page:leading-[1.35]",
+                    "focus-visible:in-data-client-page:outline-hidden focus-visible:in-data-client-page:ring-2 focus-visible:in-data-client-page:ring-ring",
+                    selected
+                      ? "border-primary bg-primary/10 font-medium in-data-client-page:border-link in-data-client-page:bg-accent in-data-client-page:font-semibold in-data-client-page:ring-1 in-data-client-page:ring-link"
+                      : cn("border-border/40", d.starts.length > 0 ? "in-data-client-page:border-border in-data-client-page:bg-background" : "in-data-client-page:border-rule in-data-client-page:bg-background"),
                     d.starts.length === 0 && "text-muted-foreground",
                   )}
                 >
-                  <span>{formatWallDate(wall, DAY_LABEL)}</span>
-                  <span className="text-[10px] text-muted-foreground">{d.starts.length || "–"}</span>
+                  {/* The name is what the button shows, with the month and the noun added for a screen reader. */}
+                  <span>{formatWallDate(wall, DAY_LABEL)}<span className="sr-only"> {formatWallDate(wall, MONTH)}, </span></span>
+                  <span className="text-[10px] font-normal text-muted-foreground in-data-client-page:text-sm">
+                    {openCount(d.starts.length)}<span className="sr-only"> times</span>
+                  </span>
                 </button>
               );
             })}
           </div>
 
           {day && day.starts.length > 0 ? (
-            <div role="group" aria-label={`Open times on ${formatWallDate(parseWallDateKey(day.date), DAY_LONG)}`} className="flex flex-wrap gap-1.5">
+            <div role="group" aria-label={`Open times on ${formatWallDate(parseWallDateKey(day.date), DAY_LONG)}`} className="flex flex-wrap gap-1.5
+                 in-data-client-page:grid in-data-client-page:grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] in-data-client-page:gap-2
+                 page-md:in-data-client-page:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]">
               {day.starts.map((s) => {
                 const selected = selectedIso !== null && new Date(s).getTime() === new Date(selectedIso).getTime();
                 return (
@@ -196,7 +221,7 @@ export function SlotPicker({
                     variant={selected ? "default" : "outline"}
                     size="sm"
                     aria-pressed={selected}
-                    className="h-9 min-w-16 text-xs tabular-nums"
+                    className={cn("h-9 min-w-16 text-xs tabular-nums", TOUCH, "in-data-client-page:px-0", selected && "in-data-client-page:font-semibold")}
                     onClick={() => onPick(s)}
                   >
                     {formatStudioTime(s, TIME, zone)}
@@ -205,22 +230,22 @@ export function SlotPicker({
               })}
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className={NOTE}>
               {anyInRange ? "No open times this day." : "No open times on these dates."}
             </p>
           )}
 
           {!anyInRange && (
             data.nextAvailable ? (
-              <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => jumpTo(data.nextAvailable!)}>
+              <Button type="button" variant="outline" size="sm" className={cn("h-8 text-xs", TOUCH)} onClick={() => jumpTo(data.nextAvailable!)}>
                 Next open time: {formatStudioTime(data.nextAvailable, DAY_TIME, zone)}
               </Button>
             ) : latestIso ? (
-              <p className="text-xs text-muted-foreground">
+              <p className={NOTE}>
                 No open times up to {formatStudioTime(latestIso, DAY_TIME, zone)}, the latest this booking can take.
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">
+              <p className={NOTE}>
                 No open times in the next 60 days. You can still type a time below to ask.
               </p>
             )

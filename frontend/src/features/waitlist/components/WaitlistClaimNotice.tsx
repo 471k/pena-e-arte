@@ -4,7 +4,7 @@ import type { WaitlistClaimHandoff } from "../waitlistClaim";
 /** Shown at the top of either booking form when the visit came from a waitlist claim. Never implies a hold. */
 export function WaitlistClaimNotice({ handoff }: { handoff: WaitlistClaimHandoff }) {
   return (
-    <div className="flex gap-2 rounded-md border bg-muted/40 p-3 text-xs text-foreground" role="note">
+    <div className="flex gap-2 rounded-md border bg-muted/40 p-3 text-xs text-foreground in-data-client-page:border-rule in-data-client-page:p-4 in-data-client-page:text-base" role="note">
       <Bell className="h-4 w-4 shrink-0 text-info-text" aria-hidden="true" />
       <p>
         {handoff.slotStart

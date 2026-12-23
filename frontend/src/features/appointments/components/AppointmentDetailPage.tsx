@@ -341,7 +341,7 @@ export function AppointmentDetailPage() {
                           className="rounded-md border border-amber-800/40 bg-amber-500/10 dark:bg-amber-950/20 px-3 py-2"
                         >
                           <p className="text-xs font-medium text-warning-text dark:text-amber-400 mb-0.5">
-                            Anything else I should know
+                            Anything your artist should know
                           </p>
                           <p className="text-sm text-foreground dark:text-amber-200">{appt.safetyNotes}</p>
                         </div>

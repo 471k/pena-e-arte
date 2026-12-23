@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { ARTIST_ID, mockApiFallback, mockPublicStudio, PUBLIC_STUDIO_FIXTURE } from "./helpers";
+import { mockApiFallback, mockPublicStudio, PUBLIC_BOOKING_ARTISTS_FIXTURE, PUBLIC_STUDIO_FIXTURE } from "./helpers";
 
 // STUDIO-PAGE (22 Dec 2026): what only a real layout can show about /s/<slug>. Its words and states are unit-tested
 // in StudioPortfolioPage.test.tsx; its sideways-scroll widths at normal text are in public-page-breakpoints.spec.ts.
@@ -96,9 +96,7 @@ test("a phone gets its three buttons, the next open time and the hours before an
 
 test("Book next to a service opens the form with it chosen; Book with an artist, with that artist", async ({ page }) => {
   await open(page, 1440, 900);
-  await page.route("**/api/v1/public/studios/tinta-alma/booking/artists", (route) => route.fulfill(json([
-    { artistId: ARTIST_ID, name: "Rafaela Costa", specializations: ["fineline"], hourlyRate: 80, avatarUrl: null },
-  ])));
+  await page.route("**/api/v1/public/studios/tinta-alma/booking/artists", (route) => route.fulfill(json(PUBLIC_BOOKING_ARTISTS_FIXTURE)));
   await page.getByRole("link", { name: /^Small tattoo/ }).click();
   await expect(page).toHaveURL(/\/book\?studio=tinta-alma&service=svc-small$/);
   await expect(page.getByRole("combobox", { name: /service/i })).toContainText("Small tattoo");

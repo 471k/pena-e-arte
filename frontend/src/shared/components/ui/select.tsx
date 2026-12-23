@@ -18,6 +18,7 @@ export const SelectTrigger = React.forwardRef<
       "focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2",
       "disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
       "aria-invalid:border-destructive-text aria-invalid:focus:ring-destructive-text",
+      "in-data-client-page:h-12 in-data-client-page:text-base",
       className
     )}
     {...props}
@@ -64,8 +65,11 @@ export const SelectContent = React.forwardRef<
     /** Radix hides the list's scrollbar. Long lists (timezones, ~400 entries) need a visible one
      * so people can drag to where they want instead of waiting on the hover auto-scroll. */
     showScrollbar?: boolean;
+    /** 44px choices with 16px text. The list renders outside the page, so a page that a client books on (ClientPageLayout)
+     * can't size it with `in-data-client-page:` and says so here. */
+    touchItems?: boolean;
   }
->(({ className, children, position = "popper", showScrollbar = false, ...props }, ref) => (
+>(({ className, children, position = "popper", showScrollbar = false, touchItems = false, ...props }, ref) => (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       ref={ref}
@@ -85,6 +89,7 @@ export const SelectContent = React.forwardRef<
         className={cn(
           "p-1",
           showScrollbar && "select-scrollbar",
+          touchItems && "[&_[role=option]]:min-h-11 [&_[role=option]]:text-base",
           position === "popper" &&
             "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]"
         )}
