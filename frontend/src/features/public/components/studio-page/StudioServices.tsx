@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ListChecks } from "lucide-react";
+import { buttonVariants } from "@/shared/components/ui/button";
 import { Money } from "@/shared/components/Money";
 import type { MoneyStudio } from "@/shared/hooks/useEurAllRate";
+import { cn } from "@/shared/utils/cn";
 import { formatSessionLength } from "@/features/appointments/sessionLength";
 import type { DepositRuleShape } from "@/features/appointments/depositEstimate";
 import type { PublicServiceResponse } from "@/features/services/service.types";
@@ -32,8 +33,8 @@ export function StudioServices({ studio, services, rule }: StudioServicesProps) 
 
   return (
     <section aria-labelledby="services-heading">
-      <SectionHeading id="services-heading" icon={ListChecks}>Services</SectionHeading>
-      <ul className="divide-y border-y">
+      <SectionHeading id="services-heading">Services</SectionHeading>
+      <ul className="mt-4 divide-y divide-rule border-y border-rule">
         {shown.map((service, i) => (
           <li key={service.id} {...(showAll && i === SHOWN_AT_FIRST ? { tabIndex: -1, ref: focusOnReveal } : {})}
             className="focus:outline-hidden">
@@ -54,14 +55,13 @@ export function StudioServices({ studio, services, rule }: StudioServicesProps) 
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="mt-3 min-h-11 w-full rounded-md border px-3 py-2 text-sm font-medium transition-colors hover:bg-accent
-                     hover:text-accent-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn(buttonVariants({ variant: "outline", wrapLabel: true }), "mt-4 min-h-12 w-full text-base")}
         >
           Show all {services.length} services
         </button>
       )}
       {shown.some((s) => s.price !== null && s.price > 0) && (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-4 text-muted-foreground">
           “From” prices depend on size and detail. The studio confirms the final price.
         </p>
       )}
@@ -76,25 +76,25 @@ function ServiceRow({ studio, service, rule, bookable = false }: {
   const deposit = depositBeforeArtist(service, rule);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-4">
       <div className="min-w-0 flex-1 basis-52 space-y-0.5 [overflow-wrap:anywhere]">
-        <div className="text-sm font-medium">{service.name}</div>
-        {service.description && <div className="text-sm text-muted-foreground">{service.description}</div>}
-        <div className="text-xs text-muted-foreground">
+        <div className="font-semibold">{service.name}</div>
+        {service.description && <div className="text-muted-foreground">{service.description}</div>}
+        <div className="text-muted-foreground">
           {formatSessionLength(service.durationMinutes)}
           {deposit.kind === "amount" && <> · Deposit <Money amount={deposit.amount} currency={studio.currency} studio={money} /></>}
           {deposit.kind === "awaiting-artist" && " · Deposit depends on the artist"}
         </div>
       </div>
       {/* On a phone always its own row, so every price starts at the left edge and every Book ends at the right. */}
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm max-page-md:w-full max-page-md:justify-between">
-        <div className="font-medium [overflow-wrap:anywhere]">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 max-page-md:w-full max-page-md:justify-between">
+        <div className="font-semibold [overflow-wrap:anywhere]">
           {service.price === null ? "Price on request"
             : service.price > 0 ? <>From <Money amount={service.price} currency={studio.currency} studio={money} /></>
               : "Free"}
         </div>
         {bookable && (
-          <div className="rounded-md border px-3 py-1.5 text-xs font-medium transition-colors group-hover:bg-accent group-hover:text-accent-foreground">
+          <div className="flex min-h-11 items-center rounded-md border px-5 font-medium transition-colors group-hover:bg-accent group-hover:text-accent-foreground">
             Book
           </div>
         )}

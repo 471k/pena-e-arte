@@ -127,7 +127,7 @@ export const PUBLIC_STUDIO_FIXTURE = {
     previewImages: ["/images/home/engraved-plate-480.webp", "/images/home/engraved-plate-480.webp"],
   }],
   showBookingCta: true,
-  socialLinks: [],
+  socialLinks: [{ platform: "Instagram", handle: "tintaalma", isVerified: true, profileUrl: "https://www.instagram.com/tintaalma" }],
   hours: [1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({ dayOfWeek, startTime: "10:00:00", endTime: dayOfWeek === 6 ? "15:00:00" : "19:00:00", isOpen: true })),
   upcomingClosures: [{ startDate: "2026-12-24", endDate: "2026-12-26" }],
   timezone: "Europe/Tirane",
@@ -149,13 +149,19 @@ export const PUBLIC_SERVICES_FIXTURE = [
  *  page shows a status, weekdays and closure dates, so every test that opens it pins the clock here. */
 export const STUDIO_PAGE_NOW = new Date("2026-12-22T12:00:00Z");
 
-/** The studio page's services, deposit rule and lek rate, with the clock pinned. Call after mockApiFallback. */
+/** 23 December, 10:00 in Tirana. */
+export const NEXT_OPEN_TIME = "2026-12-23T09:00:00Z";
+
+/** The studio and artist pages' services, deposit rule, next open time and lek rate, with the clock pinned. Call after
+ *  mockApiFallback. */
 export async function mockStudioPageExtras(page: Page) {
   const json = (value: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
   await page.clock.setFixedTime(STUDIO_PAGE_NOW);
   await page.route("**/api/v1/public/studios/tinta-alma/booking/services", (route) => route.fulfill(json(PUBLIC_SERVICES_FIXTURE)));
   await page.route("**/api/v1/public/studios/tinta-alma/booking/deposit-rule", (route) =>
     route.fulfill(json({ amountFixed: null, amountPercent: 20 })));
+  await page.route("**/api/v1/public/studios/tinta-alma/booking/available-slots*", (route) =>
+    route.fulfill(json({ slots: [], nextAvailable: NEXT_OPEN_TIME })));
   await page.route("**/api/v1/public/exchange-rates/eur-all", (route) =>
     route.fulfill(json({ rate: 93.4, rateDate: "2026-12-21", source: "Bank of Albania", isStale: false })));
 }
@@ -165,6 +171,47 @@ export async function mockPublicStudio(page: Page) {
   await mockStudioPageExtras(page);
   await page.route("**/api/v1/public/studios/tinta-alma", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PUBLIC_STUDIO_FIXTURE) }));
+}
+
+/** One of the studio's artists (`GET /public/artists/rafaela-costa`), with a portfolio, photos from Instagram and flash. */
+export const PUBLIC_ARTIST_FIXTURE = {
+  artistId: ARTIST_ID,
+  name: "Rafaela Costa",
+  slug: "rafaela-costa",
+  bio: "Fine line and botanicals, mostly small pieces.",
+  profileImageUrl: null,
+  portfolioImages: Array.from({ length: 6 }, (_, i) => ({
+    imageId: `img-${i}`, imageUrl: "/images/home/engraved-plate-480.webp",
+    style: i % 2 ? "blackwork" : "fineline", category: i % 3 ? "fresh" : "design",
+  })),
+  specializations: ["fineline", "blackwork"],
+  hourlyRate: 80,
+  averageRating: 4.9,
+  reviewCount: 8,
+  studioName: PUBLIC_STUDIO_FIXTURE.name,
+  studioSlug: PUBLIC_STUDIO_FIXTURE.slug,
+  studioCity: PUBLIC_STUDIO_FIXTURE.city,
+  studioTimezone: PUBLIC_STUDIO_FIXTURE.timezone,
+  showBookingCta: true,
+  isOwnProfile: false,
+  socialLinks: [{ platform: "Instagram", handle: "rafaela.ink", isVerified: true, profileUrl: "https://www.instagram.com/rafaela.ink" }],
+  currency: "EUR",
+  countryCode: "AL",
+} as const;
+
+/** Serves PUBLIC_ARTIST_FIXTURE with its Instagram photos and one flash design. Call after mockPublicStudio. */
+export async function mockPublicArtist(page: Page) {
+  const json = (value: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+  await page.route("**/api/v1/public/artists/rafaela-costa", (route) => route.fulfill(json(PUBLIC_ARTIST_FIXTURE)));
+  await page.route("**/api/v1/public/artists/rafaela-costa/instagram*", (route) => route.fulfill(json(
+    Array.from({ length: 3 }, (_, i) => ({
+      id: `ig-${i}`, instagramMediaId: `m-${i}`, mediaUrl: "/images/home/engraved-plate-480.webp", thumbnailUrl: null,
+      caption: `Botanical piece ${i + 1}`, mediaType: "IMAGE", postedAt: "2026-12-01T09:00:00Z", isVisible: true,
+    })))));
+  await page.route("**/api/v1/public/studios/tinta-alma/design-catalog*", (route) => route.fulfill(json([
+    { id: "flash-1", title: "Rosemary branch", description: null, price: 90, artistId: ARTIST_ID, artistName: "Rafaela Costa",
+      imageUrl: "/images/home/engraved-plate-480.webp", currency: "EUR" },
+  ])));
 }
 
 export async function loginAs(page: Page, token: string, email: string, landingUrlPattern: RegExp) {

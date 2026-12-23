@@ -21,17 +21,18 @@ async function open(page: Page, width: number, height: number, textSize?: string
   await expect(page.getByRole("heading", { name: "Services" })).toBeVisible();
 }
 
-test("on a 1366×768 laptop the pinned side panel ends inside the window, with seven days and a closure", async ({ page }) => {
+test("on a 1366×768 laptop the pinned card ends inside the window, with the next open time, seven days and a closure", async ({ page }) => {
   await open(page, 1366, 768);
-  const panel = page.locator("aside").first();
-  await expect(panel.getByRole("listitem")).toHaveCount(7);
-  await expect(panel.getByText("Open now · closes 19:00")).toBeVisible();
+  const panel = page.locator('[class*="page-lg:sticky"]');
+  await expect(panel.getByText("Wed 23 Dec, 10:00")).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Hours" }).getByRole("listitem")).toHaveCount(7);
+  await expect(panel.getByText("Open until 19:00")).toBeVisible();
   await expect(panel.getByText("Closed 24–26 Dec")).toBeVisible();
   // Scrolled into the page, where the panel is pinned: a panel taller than the window would hide its own end.
   await page.evaluate(() => window.scrollTo(0, 600));
-  await expect.poll(() => panel.evaluate((aside) => {
-    const box = aside.firstElementChild!.getBoundingClientRect();
-    return box.top >= 0 && box.bottom <= window.innerHeight;
+  await expect.poll(() => panel.evaluate((side) => {
+    const box = side.getBoundingClientRect();
+    return box.top >= document.querySelector("header")!.getBoundingClientRect().bottom && box.bottom <= window.innerHeight;
   }), { message: "the panel is cut off" }).toBe(true);
 });
 
@@ -76,13 +77,14 @@ test("at 200% text nothing scrolls sideways, from a phone to a wide screen", asy
   }
 });
 
-test("a phone gets its three buttons and the hours before anything else, all big enough to tap", async ({ page }) => {
+test("a phone gets its three buttons, the next open time and the hours before anything else, all big enough to tap", async ({ page }) => {
   await open(page, 390, 844);
-  const top = page.locator("main, #root").first();
+  const top = page.getByRole("main");
+  await expect(top.getByText("Wed 23 Dec, 10:00").locator("visible=true")).toBeInViewport({ ratio: 1 });
   for (const control of [
     top.getByRole("link", { name: "Call", exact: true }),
     top.getByRole("link", { name: "Directions (opens Google Maps)" }),
-    top.getByRole("button", { name: "Share" }).first(),
+    top.getByRole("button", { name: "Share" }).locator("visible=true"),
     page.locator("details summary"),
   ]) {
     await expect(control).toBeVisible();

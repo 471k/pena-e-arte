@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 
 import authReducer from "@/features/auth/authSlice";
 import { ArtistPortfolioPage } from "@/features/public/components/ArtistPortfolioPage";
-import type { PublicArtistResponse, ArtistPortfolioImage } from "@/features/public/publicApi";
+import type { ArtistInstagramPostResponse, PublicArtistResponse, ArtistPortfolioImage } from "@/features/public/publicApi";
 
 // ── Mocks ──────────────────────────────────────────────────────────────────────
 
@@ -19,6 +20,8 @@ const mockUseGetPublicArtistQuery  = vi.fn();
 const mockUseGetArtistReviewsQuery = vi.fn();
 const mockUseGetDesignCatalogQuery = vi.fn();
 const mockUseGetEurAllRateQuery    = vi.fn();
+const mockUseSlots                 = vi.fn();
+let mockInstagram: { data?: ArtistInstagramPostResponse[]; isLoading: boolean } = { data: [], isLoading: false };
 
 vi.mock("@/features/public/publicApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/public/publicApi")>();
@@ -33,7 +36,10 @@ vi.mock("@/features/public/publicApi", async (importOriginal) => {
     useGetReviewableArtistAppointmentsQuery: () => ({ data: [], isLoading: false }),
     useGetReviewableStudioAppointmentsQuery: () => ({ data: [], isLoading: false }),
     useRecordArtistViewMutation:           () => [vi.fn(), { isLoading: false }],
-    useGetArtistInstagramPostsQuery:       () => ({ data: [], isLoading: false }),
+    useGetArtistInstagramPostsQuery:       () => mockInstagram,
+    useGetPublicServicesQuery:             () => ({ data: [], isLoading: false }),
+    useGetPublicDepositRuleQuery:          () => ({ data: null, isLoading: false }),
+    useGetPublicAvailableSlotsQuery:       (...args: unknown[]) => mockUseSlots(...args),
     useGetDesignCatalogQuery:              (...args: unknown[]) => mockUseGetDesignCatalogQuery(...args),
     useGetEurAllRateQuery:                 (...args: unknown[]) => mockUseGetEurAllRateQuery(...args),
   };
@@ -57,6 +63,8 @@ const ARTIST: PublicArtistResponse = {
   reviewCount:     8,
   studioName:      "Ink Soul",
   studioSlug:      "ink-soul",
+  studioCity:      "Porto",
+  studioTimezone:  "Europe/Lisbon",
   showBookingCta:  true,
   isOwnProfile:    false,
   socialLinks: [
@@ -65,7 +73,24 @@ const ARTIST: PublicArtistResponse = {
   currency: "EUR",
 };
 
+const POST: ArtistInstagramPostResponse = {
+  id: "p1", instagramMediaId: "m1", mediaUrl: "https://cdn.example.com/ig1.jpg", thumbnailUrl: null, caption: "a rose",
+  mediaType: "IMAGE", postedAt: "2026-12-01T09:00:00Z", isVisible: true,
+};
+
 // ── Helpers ────────────────────────────────────────────────────────────────────
+
+const refetch = vi.fn();
+const answer = (artist: PublicArtistResponse) => ({ currentData: artist, error: undefined, isFetching: false, refetch });
+const LOADING = { currentData: undefined, error: undefined, isFetching: true, refetch };
+/** What RTK Query keeps of a refused request: the server's status, or its own name for a request that never got there. */
+const failed = (status: number | "FETCH_ERROR") =>
+  ({ currentData: undefined, error: status === "FETCH_ERROR" ? { status, error: "Failed to fetch" } : { status, data: {} }, isFetching: false, refetch });
+
+function show(artist: Partial<PublicArtistResponse>) {
+  mockUseGetPublicArtistQuery.mockReturnValue(answer({ ...ARTIST, ...artist }));
+  renderPage();
+}
 
 function makeStore(token: string | null = null) {
   return configureStore({
@@ -89,10 +114,13 @@ function renderPage(token: string | null = null) {
 
 describe("ArtistPortfolioPage", () => {
   beforeEach(() => {
-    mockUseGetPublicArtistQuery.mockReturnValue({ data: ARTIST, isLoading: false, isError: false });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer(ARTIST));
     mockUseGetArtistReviewsQuery.mockReturnValue({ data: { reviews: [], averageRating: null, reviewCount: 0 }, isLoading: false });
     mockUseGetDesignCatalogQuery.mockReturnValue({ data: [], isLoading: false });
     mockUseGetEurAllRateQuery.mockReturnValue({ data: undefined, isLoading: false });
+    mockUseSlots.mockReset().mockReturnValue({ currentData: { slots: [], nextAvailable: "2099-12-24T09:00:00Z" }, isError: false });
+    mockInstagram = { data: [], isLoading: false };
+    refetch.mockClear();
   });
 
   it("renders artist name", () => {
@@ -132,16 +160,25 @@ describe("ArtistPortfolioPage", () => {
       const link = screen.getByRole("link", { name: /book this design/i });
       expect(link.getAttribute("href")).toContain("/book?studio=ink-soul&artist=maria-silva");
     });
+
+    it("is left out while the artist can't be booked: there would be nothing to do with a design", () => {
+      mockUseGetDesignCatalogQuery.mockReturnValue({
+        data: [{ id: "d1", title: "Rose", description: null, price: 100, artistId: "artist-001", artistName: "Maria Silva", imageUrl: null, currency: "EUR" }],
+        isLoading: false,
+      });
+      show({ showBookingCta: false });
+      expect(screen.queryByRole("heading", { name: "Flash" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /book/i })).not.toBeInTheDocument();
+    });
   });
 
   it("names the social platform in visible text and draws no brand logo", () => {
     renderPage();
-    const link = screen.getByRole("link", { name: /maria silva on instagram/i });
-    expect(link).toHaveTextContent("Instagram");
-    expect(link).toHaveTextContent("@mariasilva.ink");
-    const svg = link.querySelector("svg");
-    expect(svg).toHaveAttribute("aria-hidden", "true");
-    expect(svg?.getAttribute("class") ?? "").toContain("lucide-link");
+    // Its name is what it shows, plus the new tab (WCAG 2.5.3): it used to be announced as "Maria Silva on Instagram".
+    const link = screen.getByRole("link", { name: "Instagram @mariasilva.ink (opens in a new tab)" });
+    expect(link).toHaveAttribute("href", "https://instagram.com/mariasilva.ink");
+    expect(link.querySelector("svg, img")).toBeNull();
+    expect(screen.getByText("Verified")).toBeInTheDocument();
   });
 
   it("sets og:title meta tag with artist name", () => {
@@ -178,7 +215,7 @@ describe("ArtistPortfolioPage", () => {
 
   it("renders profile photo when profileImageUrl is set", () => {
     const artistWithAvatar = { ...ARTIST, profileImageUrl: "https://cdn.example.com/avatar.jpg" };
-    mockUseGetPublicArtistQuery.mockReturnValue({ data: artistWithAvatar, isLoading: false, isError: false });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer(artistWithAvatar));
     renderPage();
     const profileImg = screen.getByAltText("Profile photo of Maria Silva");
     expect(profileImg).toBeInTheDocument();
@@ -190,14 +227,12 @@ describe("ArtistPortfolioPage", () => {
     expect(screen.getByText(/8 review/i)).toBeInTheDocument();
   });
 
-  it("renders 'Be the first to review' when reviewCount === 0", () => {
-    mockUseGetPublicArtistQuery.mockReturnValue({
-      data: { ...ARTIST, reviewCount: 0, averageRating: null },
-      isLoading: false,
-      isError: false,
-    });
-    renderPage();
-    expect(screen.getByText(/be the first to review/i)).toBeInTheDocument();
+  // Five empty stars read as a rating of zero.
+  it("shows no rating without reviews", () => {
+    show({ reviewCount: 0, averageRating: null });
+    expect(screen.queryByText(/be the first to review/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\d reviews?/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Reviews" })).toBeInTheDocument();
   });
 
   it("renders specialization chips when specializations is set", () => {
@@ -207,11 +242,7 @@ describe("ArtistPortfolioPage", () => {
   });
 
   it("does not render specialization chips when specializations is empty", () => {
-    mockUseGetPublicArtistQuery.mockReturnValue({
-      data: { ...ARTIST, specializations: [] },
-      isLoading: false,
-      isError: false,
-    });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer({ ...ARTIST, specializations: [] }));
     renderPage();
     expect(screen.queryByText("Blackwork")).not.toBeInTheDocument();
   });
@@ -222,9 +253,7 @@ describe("ArtistPortfolioPage", () => {
   });
 
   it("shows the lek beside the hourly rate for an Albanian EUR studio, at the latest rate", () => {
-    mockUseGetPublicArtistQuery.mockReturnValue({
-      data: { ...ARTIST, countryCode: "AL" }, isLoading: false, isError: false,
-    });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer({ ...ARTIST, countryCode: "AL" }));
     mockUseGetEurAllRateQuery.mockReturnValue({
       data: { rate: 90.74, rateDate: "2026-12-04", source: "BoA-Fix", isStale: false }, isLoading: false,
     });
@@ -239,9 +268,7 @@ describe("ArtistPortfolioPage", () => {
     ["text",          { rate: "abc", rateDate: "2026-12-04", source: "BoA-Fix", isStale: false }],
     ["an empty list", []],
   ])("shows only the studio's own price when the exchange-rate answer is %s", (_label, data) => {
-    mockUseGetPublicArtistQuery.mockReturnValue({
-      data: { ...ARTIST, countryCode: "AL" }, isLoading: false, isError: false,
-    });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer({ ...ARTIST, countryCode: "AL" }));
     mockUseGetEurAllRateQuery.mockReturnValue({ data, isLoading: false });
     renderPage();
 
@@ -250,36 +277,42 @@ describe("ArtistPortfolioPage", () => {
   });
 
   it("does not render hourly rate when hourlyRate is null", () => {
-    mockUseGetPublicArtistQuery.mockReturnValue({
-      data: { ...ARTIST, hourlyRate: null },
-      isLoading: false,
-      isError: false,
-    });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer({ ...ARTIST, hourlyRate: null }));
     renderPage();
     expect(screen.queryByText(/\/hr/i)).not.toBeInTheDocument();
   });
 
-  it("renders 'Book an appointment' as CTA text", () => {
+  // Three Book links: the card's, the phone box's for large text and the quick-book bar's (see StudioPortfolioPage.test).
+  // Guest checkout (Decision #1/#13, 2026-08-31): /book itself branches on auth state, so they go straight there for
+  // everyone, never through a forced /login hop. This page was missed when guest checkout shipped, 2026-09-02.
+  it.each([["signed out", null], ["signed in", "test-token"]])("'Book with Maria' leads straight to booking, %s", (_label, token) => {
+    renderPage(token);
+    const links = screen.getAllByRole("link", { name: "Book with Maria" });
+    expect(links).toHaveLength(3);
+    expect(new Set(links.map((l) => l.getAttribute("href")))).toEqual(new Set(["/book?studio=ink-soul&artist=maria-silva"]));
+    expect(screen.getByRole("region", { name: "Quick book bar" })).toContainElement(links[2]);
+  });
+
+  it("has no Book link and no next open time while the artist can't be booked", () => {
+    show({ showBookingCta: false });
+    expect(screen.queryByRole("link", { name: /^book/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Quick book bar" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Next open time")).not.toBeInTheDocument();
+    expect(mockUseSlots).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+  });
+
+  it("names this artist's next open time, on the studio's clock", () => {
     renderPage();
-    expect(screen.getByRole("link", { name: /book an appointment/i })).toBeInTheDocument();
+    expect(mockUseSlots).toHaveBeenLastCalledWith(expect.objectContaining({ slug: "ink-soul", artistId: "artist-001" }), { skip: false });
+    expect(screen.getAllByText("Next open time").map((el) => el.nextElementSibling?.textContent)).toEqual(["Thu 24 Dec, 09:00", "Thu 24 Dec, 09:00"]);
   });
 
-  // Guest checkout (Decision #1/#13, 2026-08-31): /book itself branches on auth state, so
-  // the CTA must link straight there for both authenticated and unauthenticated visitors —
-  // never through a forced /login hop. This page's CTA was missed when the guest checkout
-  // feature shipped and still forced login; found via manual browser verification, 2026-09-02.
-  it("book button links directly to booking when not authenticated (guest checkout)", () => {
-    renderPage(null);
-    const bookLink = screen.getByRole("link", { name: /book an appointment/i });
-    expect(bookLink.getAttribute("href")).toMatch(/^\/book\?studio=/);
-    expect(bookLink.getAttribute("href")).not.toContain("/login");
-  });
-
-  it("book button links directly to booking when authenticated", () => {
-    renderPage("test-token");
-    const bookLink = screen.getByRole("link", { name: /book an appointment/i });
-    expect(bookLink.getAttribute("href")).toContain("/book");
-    expect(bookLink.getAttribute("href")).not.toContain("/login");
+  // An older API can still answer during a deploy, without the studio's city and zone.
+  it("shows the page and the Book button without the studio's city and zone", () => {
+    show({ studioCity: undefined, studioTimezone: undefined });
+    expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toHaveTextContent(/^at Ink Soul$/);
+    expect(screen.queryByText("Next open time")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Book with Maria" })).toHaveLength(3);
   });
 
   it("renders portfolio images as buttons with aria-labels", () => {
@@ -306,27 +339,27 @@ describe("ArtistPortfolioPage", () => {
       hourlyRate:      null,
       portfolioImages: [] as ArtistPortfolioImage[],
     };
-    mockUseGetPublicArtistQuery.mockReturnValue({ data: ownProfileArtist, isLoading: false, isError: false });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer(ownProfileArtist));
     renderPage();
     expect(screen.getByText(/profile.*% complete/i)).toBeInTheDocument();
   });
 
   it("an unlisted studio's artist page asks search engines not to list it, and tells only the artist why", () => {
-    mockUseGetPublicArtistQuery.mockReturnValue({ data: { ...ARTIST, listedOnDiscover: false }, isLoading: false, isError: false });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer({ ...ARTIST, listedOnDiscover: false }));
     renderPage();
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
     // A visitor is not told the studio chose to stay off Discover.
     expect(screen.queryByText(/not listed on Discover/i)).not.toBeInTheDocument();
     cleanup();
 
-    mockUseGetPublicArtistQuery.mockReturnValue({ data: { ...ARTIST, listedOnDiscover: false, isOwnProfile: true }, isLoading: false, isError: false });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer({ ...ARTIST, listedOnDiscover: false, isOwnProfile: true }));
     renderPage();
     expect(screen.getByRole("note")).toHaveTextContent(/Your studio is not listed on Discover/);
     expect(screen.getByRole("note")).toHaveTextContent(/Your link still works/);
   });
 
   it("a listed studio's artist page carries no robots tag and no notice, own page included", () => {
-    mockUseGetPublicArtistQuery.mockReturnValue({ data: { ...ARTIST, listedOnDiscover: true, isOwnProfile: true }, isLoading: false, isError: false });
+    mockUseGetPublicArtistQuery.mockReturnValue(answer({ ...ARTIST, listedOnDiscover: true, isOwnProfile: true }));
     renderPage();
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
     expect(screen.queryByText(/not listed on Discover/i)).not.toBeInTheDocument();
@@ -337,41 +370,89 @@ describe("ArtistPortfolioPage", () => {
     expect(screen.queryByText(/profile.*% complete/i)).not.toBeInTheDocument();
   });
 
-  it("renders empty portfolio state when portfolioImages is empty", () => {
-    mockUseGetPublicArtistQuery.mockReturnValue({
-      data: { ...ARTIST, portfolioImages: [] },
-      isLoading: false,
-      isError: false,
+  describe("without a portfolio", () => {
+    const headings = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+
+    it("a visitor sees no empty box: the Instagram photos are the work, and it says where they come from", () => {
+      mockInstagram = { data: [POST], isLoading: false };
+      show({ portfolioImages: [] });
+      expect(headings()).toEqual(["Work", "Reviews"]);
+      expect(screen.getByText("From Maria’s Instagram")).toBeInTheDocument();
+      expect(screen.queryByText(/no portfolio images yet/i)).not.toBeInTheDocument();
     });
-    renderPage();
-    expect(screen.getByText(/no portfolio images yet/i)).toBeInTheDocument();
+
+    it("beside a portfolio they keep their own heading", () => {
+      mockInstagram = { data: [POST], isLoading: false };
+      renderPage();
+      expect(headings()).toEqual(["Portfolio", "Instagram", "Reviews"]);
+      expect(screen.queryByText("From Maria’s Instagram")).not.toBeInTheDocument();
+    });
+
+    it("and without photos it says so, also when none of them loads, but not before they are here", () => {
+      const none = "Maria hasn’t added any work yet.";
+      show({ portfolioImages: [] });
+      expect(screen.getByText(none)).toBeInTheDocument();
+      cleanup();
+      mockInstagram = { isLoading: true };
+      show({ portfolioImages: [] });
+      expect(screen.queryByText(none)).not.toBeInTheDocument();
+      cleanup();
+      mockInstagram = { data: [POST], isLoading: false };
+      show({ portfolioImages: [] });
+      fireEvent.error(screen.getByRole("img", { name: "a rose" }));
+      expect(screen.getByText(none)).toBeInTheDocument();
+      expect(headings()).toEqual(["Reviews"]);
+    });
+
+    it("the artist keeps the empty box on their own page: it's where the work will go", () => {
+      show({ portfolioImages: [], isOwnProfile: true });
+      expect(screen.getByRole("heading", { level: 2, name: "Portfolio" })).toBeInTheDocument();
+      expect(screen.getByText(/no portfolio images yet/i)).toBeInTheDocument();
+      expect(screen.queryByText(/hasn’t added any work yet/)).not.toBeInTheDocument();
+    });
   });
 
-  it("back button has aria-label containing the studio name", () => {
+  it("names the studio once under the artist's name, with its city, and leads back to it", () => {
     renderPage();
-    const backButton = screen.getByRole("button", { name: /back to ink soul/i });
-    expect(backButton).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 }).nextElementSibling).toHaveTextContent(/^at Ink Soul, Porto$/);
+    const links = screen.getAllByRole("link", { name: "Ink Soul" }); // the back link and the line under the name
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/s/ink-soul", "/s/ink-soul"]);
+    expect(screen.queryByRole("button", { name: "Back" })).not.toBeInTheDocument(); // opened directly
+    expect(screen.queryByRole("heading", { name: "Studio" })).not.toBeInTheDocument();
   });
 
-  it("renders studio link back to /s/{studioSlug}", () => {
+  it("has no 'Powered by TattooOS', and ends in the site footer", () => {
     renderPage();
-    const studioLinks = screen.getAllByRole("link", { name: /ink soul/i });
-    expect(studioLinks.some((l) => l.getAttribute("href")?.includes("/s/ink-soul"))).toBe(true);
+    expect(screen.queryByText(/powered by/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /powered by/i })).not.toBeInTheDocument();
+    expect(document.querySelectorAll("footer")).toHaveLength(1);
+    expect(screen.getAllByRole("main")).toHaveLength(1);
   });
 
   it("shows loading skeleton while fetching", () => {
-    mockUseGetPublicArtistQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false });
+    mockUseGetPublicArtistQuery.mockReturnValue(LOADING);
     renderPage();
     expect(screen.getByLabelText(/loading artist profile/i)).toBeInTheDocument();
   });
 
-  it("shows 'Artist not found' when isError is true", () => {
-    mockUseGetPublicArtistQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true });
+  it("404: the artist isn't there", () => {
+    mockUseGetPublicArtistQuery.mockReturnValue(failed(404));
     renderPage();
-    expect(screen.getByText("Artist not found.")).toBeInTheDocument();
+    expect(within(screen.getByRole("alert")).getByRole("heading", { level: 1 })).toHaveTextContent("We can’t find this artist");
+    expect(screen.getByText("The link may have a typing mistake, or the artist has left TattooOS.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Find an artist" })).toHaveAttribute("href", "/discover");
+    expect(document.title).toContain("We can’t find this artist");
   });
 
-  describe("PublicPageHeader on ArtistPortfolioPage", () => {
+  it.each([429, 500, "FETCH_ERROR"] as const)("%s: it didn't load, and can be tried again", async (status) => {
+    mockUseGetPublicArtistQuery.mockReturnValue(failed(status));
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This page didn’t load");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  describe("ClientPageHeader on ArtistPortfolioPage", () => {
     it("renders 'Sign in' and 'Sign up' links when unauthenticated", () => {
       renderPage(null);
       expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
@@ -394,15 +475,15 @@ describe("ArtistPortfolioPage", () => {
     });
 
     it("header is present in the loading skeleton", () => {
-      mockUseGetPublicArtistQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false });
+      mockUseGetPublicArtistQuery.mockReturnValue(LOADING);
       renderPage();
       expect(screen.getByLabelText(/loading artist profile/i)).toBeInTheDocument();
     });
 
     it("header is present in the not-found error state", () => {
-      mockUseGetPublicArtistQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true });
+      mockUseGetPublicArtistQuery.mockReturnValue(failed(404));
       renderPage(null);
-      expect(screen.getByText("Artist not found.")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "We can’t find this artist" })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
     });
   });
@@ -414,17 +495,13 @@ describe("ArtistPortfolioPage", () => {
     });
 
     it("renders category tabs and filters images when >= 2 distinct categories are present", () => {
-      mockUseGetPublicArtistQuery.mockReturnValue({
-        data: {
+      mockUseGetPublicArtistQuery.mockReturnValue(answer({
           ...ARTIST,
           portfolioImages: [
             { imageId: "img-fresh", imageUrl: "https://cdn.example.com/fresh.jpg", style: null, category: "fresh" },
             { imageId: "img-design", imageUrl: "https://cdn.example.com/design.jpg", style: null, category: "design" },
           ] satisfies ArtistPortfolioImage[],
-        },
-        isLoading: false,
-        isError: false,
-      });
+        }));
       renderPage();
 
       const group = screen.getByRole("group", { name: "Show" });
@@ -437,18 +514,14 @@ describe("ArtistPortfolioPage", () => {
     });
 
     it("combines an active category with an active style filter", () => {
-      mockUseGetPublicArtistQuery.mockReturnValue({
-        data: {
+      mockUseGetPublicArtistQuery.mockReturnValue(answer({
           ...ARTIST,
           portfolioImages: [
             { imageId: "img-1", imageUrl: "https://cdn.example.com/1.jpg", style: "blackwork", category: "fresh" },
             { imageId: "img-2", imageUrl: "https://cdn.example.com/2.jpg", style: "realism", category: "fresh" },
             { imageId: "img-3", imageUrl: "https://cdn.example.com/3.jpg", style: "blackwork", category: "design" },
           ] satisfies ArtistPortfolioImage[],
-        },
-        isLoading: false,
-        isError: false,
-      });
+        }));
       renderPage();
 
       fireEvent.click(screen.getByRole("button", { name: "Fresh" }));

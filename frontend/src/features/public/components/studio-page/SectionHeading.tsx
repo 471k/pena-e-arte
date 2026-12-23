@@ -1,12 +1,6 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
 
-/** The heading every section of a public studio page starts with. */
-export function SectionHeading({ id, icon: Icon, children }: { id: string; icon: LucideIcon; children: ReactNode }) {
-  return (
-    <h2 id={id} className="mb-4 flex items-center gap-2 text-lg font-semibold">
-      <Icon className="h-5 w-5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-      {children}
-    </h2>
-  );
+/** The heading every section of a studio's or an artist's page starts with. */
+export function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
+  return <h2 id={id} className="text-2xl leading-tight font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{children}</h2>;
 }

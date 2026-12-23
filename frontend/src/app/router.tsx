@@ -184,8 +184,8 @@ export const routes: RouteObject[] = [
   { path: "/map",             ...lazyPage(() => import("@/features/map/components/StudioMapPage"), "StudioMapPage") },
   // FU8: brand accents (data-theme="public") for the public pages outside PublicContentLayout.
   { path: "/discover",        ...lazyPage(loadDiscover, "DiscoverPage", inInk) },
-  { path: "/s/:slug",                 ...lazyPage(() => import("@/features/public/components/StudioPortfolioPage"), "StudioPortfolioPage", inPublicTheme) },
-  { path: "/artist/:slug",            ...lazyPage(() => import("@/features/public/components/ArtistPortfolioPage"), "ArtistPortfolioPage", inPublicTheme) },
+  { path: "/s/:slug",                 ...lazyPage(() => import("@/features/public/components/StudioPortfolioPage"), "StudioPortfolioPage", inInk) },
+  { path: "/artist/:slug",            ...lazyPage(() => import("@/features/public/components/ArtistPortfolioPage"), "ArtistPortfolioPage", inInk) },
   { path: "/share/:token",            ...lazyPage(() => import("@/features/public/components/SharedDesignPage"), "SharedDesignPage") },
   { path: "/embed/:studioSlug",       ...lazyPage(() => import("@/features/public/components/EmbedPage"), "EmbedPage") },
   { path: "/s/:slug/gift-cards/buy",  ...lazyPage(() => import("@/features/gift-cards/components/PurchaseGiftCardPage"), "PurchaseGiftCardPage") },

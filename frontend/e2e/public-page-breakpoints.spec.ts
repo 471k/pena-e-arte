@@ -5,9 +5,9 @@ import { mockApiFallback, mockStudioPageExtras } from "./helpers";
 // package's page breakpoints, so a client sees the same layout on an artist's work signed in or out (6c had
 // moved the signed-in pages). These pin the two bands that visibly changed and run the overflow pass.
 //
-// The artist page's fixed "Book with ..." bar, the padding that clears it and the side column holding the
-// booking button change TOGETHER at 1100: the bar shows exactly while that column is stacked. Measured from
-// computed styles (grid tracks, column count), not positions, so placeholder images can't move the answer.
+// The artist page's pinned "Book with ..." bar and the side column holding the booking button change TOGETHER at
+// 1100: the bar shows exactly while that column is stacked. Measured from computed styles (grid tracks, column
+// count), not positions, so placeholder images can't move the answer.
 // Like page-breakpoints.spec.ts, the pairs sit ON the boundary with zero margin on purpose; a sudden failure
 // with nothing relevant in the diff is most likely a classic vertical scrollbar, not a layout regression.
 
@@ -18,6 +18,7 @@ const ARTIST = {
   artistId: "artist-001", name: "Maria Silva Hoxhaj", slug: "maria-silva", bio: "Neo-traditional and blackwork, mostly large colour pieces.",
   profileImageUrl: null, portfolioImages: Array.from({ length: 9 }, (_, i) => IMG(i)), specializations: ["blackwork", "neo-traditional"],
   hourlyRate: 120, averageRating: 4.5, reviewCount: 8, studioName: "Tinta & Alma Tattoo Collective", studioSlug: "tinta-alma",
+  studioCity: "Tirana", studioTimezone: "Europe/Tirane",
   showBookingCta: true, isOwnProfile: false, socialLinks: [], currency: "EUR",
 };
 const STUDIO = {
@@ -46,7 +47,7 @@ test.use({ geolocation: { latitude: 41.33, longitude: 19.82 }, permissions: ["ge
 async function mocks(page: Page) {
   await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
   await mockApiFallback(page);
-  await mockStudioPageExtras(page); // services on the studio page, and its clock pinned: it shows "Open now"
+  await mockStudioPageExtras(page); // services on the studio page, and its clock pinned: it shows "Open until"
   // The fixtures' images are served locally (a 1x1 PNG): an unresolvable host made each load wait on DNS.
   await page.route("https://cdn.example.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: PNG }));
   await page.route("**/api/v1/public/artists/maria-silva", (r) => r.fulfill(json(ARTIST)));
@@ -61,24 +62,15 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 const tracks = (page: Page, selector: string) =>
   page.locator(selector).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").filter(Boolean).length);
 
-test("artist page: the side column, the quick-book bar and its padding switch together at 1100", async ({ page }) => {
+test("artist page: the side column and the quick-book bar switch together at 1100", async ({ page }) => {
   await mocks(page);
   for (const [width, beside] of [[1099, false], [1100, true]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/artist/maria-silva");
     await expect(page.getByRole("heading", { name: ARTIST.name })).toBeVisible();
-    const layout = page.locator("aside").first().locator("..");
-    expect(await layout.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length), `two columns at ${width}`).toBe(beside ? 2 : 1);
+    expect(await tracks(page, '[class*="page-lg:grid-cols-[320px"]'), `two columns at ${width}`).toBe(beside ? 2 : 1);
     const bar = page.getByLabel("Quick book bar");
     if (beside) await expect(bar).toBeHidden(); else await expect(bar).toBeVisible();
-    // The bar's spacer ends the page and is exactly the bar's height while the bar shows, gone when it doesn't
-    // (QuickBookBar; it replaced the content's pb-20, which padded the content rather than the footer).
-    const spacer = page.getByTestId("quick-book-spacer");
-    expect(await spacer.evaluate((el) => getComputedStyle(el).display), `spacer at ${width}`).toBe(beside ? "none" : "block");
-    if (!beside) {
-      const height = (sel: string) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().height);
-      expect(await height('[data-testid="quick-book-spacer"]')).toBe(await height('[aria-label="Quick book bar"]'));
-    }
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   }
 });
@@ -134,8 +126,8 @@ test("public product pages: no sideways scroll at ten widths", async ({ page }) 
 
 // WCAG 2.4.11: the public headers unpin on a SHORT viewport (short-viewport, max-height 30rem in index.css), not a
 // narrow one. 400% zoom on 1280x1024 (320x256) and a landscape phone (844x390) unpin; a portrait phone (390x844)
-// keeps its pinned header. 479/481 sit on either side of the 480px threshold. The quick-book bar stays fixed
-// in every case: it is the booking path.
+// keeps its pinned header. 479/481 sit on either side of the 480px threshold. The quick-book bar stays pinned
+// in every case: it is the booking path. (Large text is another matter: client-pages.spec.ts.)
 const HEIGHT_CASES = [
   { name: "400% zoom", width: 320, height: 256, pinned: false },
   { name: "landscape phone", width: 844, height: 390, pinned: false },
@@ -157,19 +149,42 @@ test("public headers pin by viewport height, and the quick-book bar always stays
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       expect(await position("header"), `${route} header, ${c.name} (${c.width}x${c.height})`).toBe(c.pinned ? "sticky" : "relative");
       if (QUICK_BOOK_ROUTES.includes(route) && c.width < 1100) {
-        expect(await position('[aria-label="Quick book bar"]'), `${route} quick-book bar, ${c.name}`).toBe("fixed");
+        expect(await position('[aria-label="Quick book bar"]'), `${route} quick-book bar, ${c.name}`).toBe("sticky");
       }
     }
   }
 });
 
-// 6e's tail: the studio page had no booking button on screen below 1100 (its Book button sits in the aside, which
-// stacks after the portfolio); the artist page did. Both now use one QuickBookBar. Scrolled to the very bottom, the
-// footer must sit above the bar, not under it, at both text sizes.
+// 6e's tail: the studio page had no booking button on screen below 1100; the artist page did. Both now use one
+// QuickBookBar. Scrolled to the very bottom, the footer must sit above the bar, not under it. At 200% text neither the
+// bar nor the header is pinned on a phone, and the Book button stands in the page (STUDIO-ARTIST-BOOK, 23 Dec 2026):
+// client-pages.spec.ts has that, and what is left of the page, with the cookie notice open and closed.
 const QUICK_BOOK_PAGES = [
   { name: "artist", path: "/artist/maria-silva", label: "Book with Maria" },
   { name: "studio", path: "/s/tinta-alma", label: "Book an appointment" },
 ] as const;
+
+/** The page can still grow while it is being scrolled (a picture arrives, the hours open): until its height stands still.
+ *  One scroll was once not enough on main. */
+async function scrollToTheEnd(page: Page) {
+  let last = -1;
+  await expect.poll(async () => {
+    const height = await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      return document.documentElement.scrollHeight;
+    });
+    const still = height === last;
+    last = height;
+    return still && await page.evaluate(() => Math.abs(window.scrollY + window.innerHeight - document.documentElement.scrollHeight) <= 1);
+  }, { message: "the page keeps growing", intervals: [200] }).toBe(true);
+}
+
+/** How far the footer reaches under the first thing that stands at the bottom: the bar, else the cookie notice. */
+const footerUnderTheBar = (page: Page) => page.evaluate(() => {
+  const tops = ['[aria-label="Quick book bar"]', '[aria-label="Cookie consent"]'].map((s) => document.querySelector(s))
+    .filter((el): el is Element => !!el && el.getClientRects().length > 0).map((el) => el.getBoundingClientRect().top);
+  return document.querySelector("footer")!.getBoundingClientRect().bottom - Math.min(window.innerHeight, ...tops);
+});
 
 for (const p of QUICK_BOOK_PAGES) {
   for (const [width, present] of [[1099, true], [1100, false]] as const) {
@@ -188,28 +203,20 @@ for (const p of QUICK_BOOK_PAGES) {
     });
   }
 
-  for (const textSize of ["100%", "200%"] as const) {
-    test(`${p.name} page at 390px, ${textSize} text: scrolled to the bottom, the footer sits above the bar`, async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 800 });
-      await page.addInitScript((size) => {
-        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = size; });
-      }, textSize);
-      await mocks(page);
-      await page.goto(p.path);
-      const bar = page.getByLabel("Quick book bar");
-      await expect(bar).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await page.waitForTimeout(200);
-      const { footerBottom, barTop } = await page.evaluate(() => ({
-        footerBottom: document.querySelector("footer")!.getBoundingClientRect().bottom,
-        barTop: document.querySelector('[aria-label="Quick book bar"]')!.getBoundingClientRect().top,
-      }));
-      expect(footerBottom, "the footer ends under the bar").toBeLessThanOrEqual(barTop + 0.5);
-    });
+  test(`${p.name} page at 390px: scrolled to the bottom, the footer sits above the bar`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await mocks(page);
+    await page.goto(p.path);
+    await expect(page.getByLabel("Quick book bar")).toBeVisible();
+    await scrollToTheEnd(page);
+    expect(await footerUnderTheBar(page), "the footer ends under the bar").toBeLessThanOrEqual(0.5);
+  });
 
+  for (const textSize of ["100%", "200%"] as const) {
     // COOKIE-BAR-UNDER-BOOK-BAR (21 Dec): every other test here accepts the cookie notice first (mocks), which hid this.
     // On a phone the bar (z-[90]) covered the notice's last line, its Privacy Policy link and Got it; a tap meant for
     // Got it opened booking. Now the bar sits on top of the notice while it shows, and drops back once it's accepted.
+    // At 200% text the bar isn't pinned, so there only the notice is left to look at.
     test(`${p.name} page at 390px, ${textSize} text: the bar sits on top of the cookie notice, and Got it is reachable`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 800 });
       await page.addInitScript((size) => {
@@ -218,10 +225,13 @@ for (const p of QUICK_BOOK_PAGES) {
       await mocks(page);
       await page.addInitScript(() => localStorage.removeItem("cookie-consent")); // runs after mocks' accept: notice shows
       await page.goto(p.path);
+      // First the page itself: "the bar is hidden" is also true while nothing has loaded yet.
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       const notice = page.getByRole("region", { name: "Cookie consent" });
       const bar = page.getByLabel("Quick book bar");
+      const pinned = textSize === "100%";
       await expect(notice).toBeVisible();
-      await expect(bar).toBeVisible();
+      if (pinned) await expect(bar).toBeVisible(); else await expect(bar).toBeHidden();
 
       const layout = await page.evaluate(() => {
         // Per line box: at 200% text the link wraps ("Privacy / Policy"), and the middle of its overall box then falls
@@ -242,30 +252,25 @@ for (const p of QUICK_BOOK_PAGES) {
       });
       expect(layout.gotItOnTop, "nothing covers Got it").toBe(true);
       expect(layout.privacyOnTop, "nothing covers the Privacy Policy link").toBe(true);
-      expect(layout.barBottom, "the bar ends where the notice starts").toBeCloseTo(layout.noticeTop, 0);
+      if (pinned) expect(layout.barBottom, "the bar ends where the notice starts").toBeCloseTo(layout.noticeTop, 0);
       expect(layout.noticeBottom, "the notice keeps the bottom of the screen").toBeCloseTo(layout.viewport, 0);
 
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await page.waitForTimeout(200);
-      const end = await page.evaluate(() => ({
-        footerBottom: document.querySelector("footer")!.getBoundingClientRect().bottom,
-        barTop: document.querySelector('[aria-label="Quick book bar"]')!.getBoundingClientRect().top,
-      }));
-      expect(end.footerBottom, "scrolled to the end, the footer clears both bars").toBeLessThanOrEqual(end.barTop + 0.5);
+      await scrollToTheEnd(page);
+      expect(await footerUnderTheBar(page), "scrolled to the end, the footer clears both bars").toBeLessThanOrEqual(0.5);
 
       // A real pointer click: Playwright refuses it if another element would receive it.
       await notice.getByRole("button", { name: "Got it" }).click();
       await expect(notice).toBeHidden();
-      await expect.poll(() => bar.evaluate((el) => Math.round(window.innerHeight - el.getBoundingClientRect().bottom)),
+      if (pinned) await expect.poll(() => bar.evaluate((el) => Math.round(window.innerHeight - el.getBoundingClientRect().bottom)),
         { message: "with the notice gone, the bar is back at the bottom" }).toBe(0);
     });
   }
 }
 
-test("studio page: no quick-book bar when the studio has the booking button turned off", async ({ page }) => {
+test("studio page: no quick-book bar when nobody can be booked", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await mocks(page);
-  await page.route("**/api/v1/public/studios/tinta-alma", (r) => r.fulfill(json({ ...STUDIO, showBookingCta: false })));
+  await page.route("**/api/v1/public/studios/tinta-alma", (r) => r.fulfill(json({ ...STUDIO, artists: [], showBookingCta: false })));
   await page.goto("/s/tinta-alma");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByLabel("Quick book bar")).toHaveCount(0);

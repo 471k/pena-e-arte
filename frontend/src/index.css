@@ -142,7 +142,8 @@
    wide, so a pinned header never takes more than half the height), above every landscape phone (~360-430 px,
    which unpin) and below every portrait phone (667 px and up, which stay pinned). rem, like the breakpoints
    above, so a larger default text size, which also makes the headers taller, moves it with them. The
-   quick-book bar is NOT under this rule: it stays pinned everywhere, because it is the booking path. */
+   quick-book bar is NOT under this rule: a short window keeps it, because it is the booking path. Large text lets
+   it go together with its header, by a container query (ClientPageHeader, QuickBookBar). */
 @custom-variant short-viewport (@media (max-height: 30rem));
 
 /* A page root: fills what the signed-in shell leaves (--page-min-h), or the whole window where there is no shell. */
@@ -469,7 +470,8 @@ body:has([data-theme="public"]) [data-sonner-toaster] {
   --color-accent-foreground: #F5F1E8;
 }
 
-/* ── Public ink: Home, Discover, the pages for studios and the account pages in the After Hours ink (REDESIGN-INK, 2026-12-18) ──
+/* ── Public ink: Home, Discover, the pages for studios, the account pages and the studio and artist pages in the After Hours ink
+   (REDESIGN-INK, 2026-12-18) ──
    Decision D1 reverses brand decision D3 for these pages only: HomePage passes theme="public-ink" to
    PublicContentLayout, and the router wraps the others in <PublicThemeScope theme="public-ink"> (its `inInk` routes in
    router.tsx; PublicThemeScope's comment keeps the list). Every other public page keeps data-theme="public" above. D2: always dark, also on a device set to light, so this block has NO

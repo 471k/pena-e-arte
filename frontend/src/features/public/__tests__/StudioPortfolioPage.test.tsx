@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { CONTAINER } from "@/features/public/publicLayout";
 import { render, screen, cleanup, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
@@ -21,8 +22,10 @@ vi.mock("react-router-dom", async (importOriginal) => {
 
 const mockUseGetPublicStudioQuery  = vi.fn();
 const mockUseGetStudioReviewsQuery = vi.fn();
-let mockServices: { data?: PublicServiceResponse[]; isError?: boolean } = {};
-let mockRule: { data?: { amountFixed: number | null; amountPercent: number | null } | null } = {};
+let mockServices: { data?: PublicServiceResponse[]; isError?: boolean; isLoading?: boolean } = {};
+let mockRule: { data?: { amountFixed: number | null; amountPercent: number | null } | null; isLoading?: boolean } = {};
+const mockUseSlots = vi.fn();
+const mockInstagram = vi.fn();
 
 vi.mock("@/features/public/publicApi", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/public/publicApi")>();
@@ -32,6 +35,8 @@ vi.mock("@/features/public/publicApi", async (importOriginal) => {
     useGetStudioReviewsQuery:      (...args: unknown[]) => mockUseGetStudioReviewsQuery(...args),
     useGetPublicServicesQuery:     () => mockServices,
     useGetPublicDepositRuleQuery:  () => mockRule,
+    useGetPublicAvailableSlotsQuery: (...args: unknown[]) => mockUseSlots(...args),
+    useGetArtistInstagramPostsQuery: (...args: unknown[]) => { mockInstagram(...args); return { data: [], isLoading: false }; },
     // An Albanian EUR studio shows lek beside its euro prices (Money).
     useGetEurAllRateQuery:         () => ({ data: { rate: 93.4, rateDate: "2026-12-21", source: "BoA", isStale: false } }),
     useCreateStudioReviewMutation:         () => [vi.fn(), { isLoading: false }],
@@ -104,6 +109,14 @@ const STUDIO: PublicStudioResponse = {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
+const refetch = vi.fn();
+const answer = (studio: Partial<PublicStudioResponse>) => ({ currentData: studio, error: undefined, isFetching: false, refetch });
+const LOADING = { currentData: undefined, error: undefined, isFetching: true, refetch };
+/** What RTK Query keeps of a refused request: the server's status, or its own name for a request that never got there. */
+const failed = (status: number | "FETCH_ERROR", isFetching = false) =>
+  ({ currentData: undefined, error: status === "FETCH_ERROR" ? { status, error: "Failed to fetch" } : { status, data: {} }, isFetching, refetch });
+const slots = (nextAvailable: string | null) => ({ currentData: { slots: [], nextAvailable }, isError: false });
+
 function makeStore(token: string | null = null) {
   return configureStore({
     reducer: { auth: authReducer },
@@ -125,7 +138,7 @@ function renderPage(token: string | null = null, history: string[] = ["/s/test-s
 }
 
 function show(studio: Partial<PublicStudioResponse>, token: string | null = null) {
-  mockUseGetPublicStudioQuery.mockReturnValue({ data: { ...STUDIO, ...studio }, isLoading: false, isError: false });
+  mockUseGetPublicStudioQuery.mockReturnValue(answer({ ...STUDIO, ...studio }));
   renderPage(token);
 }
 
@@ -144,15 +157,17 @@ describe("StudioPortfolioPage", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOON_TUESDAY);
-    mockServices = { data: [] };
-    mockRule = { data: null };
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: STUDIO, isLoading: false, isError: false });
+    mockServices = { data: [], isLoading: false };
+    mockRule = { data: null, isLoading: false };
+    mockUseGetPublicStudioQuery.mockReturnValue(answer(STUDIO));
+    mockUseSlots.mockReset().mockReturnValue(slots("2026-12-24T09:00:00Z"));
+    refetch.mockClear();
     mockUseGetStudioReviewsQuery.mockReturnValue({ data: { reviews: [], averageRating: null, reviewCount: 0 }, isLoading: false });
     mockNavigate.mockClear();
   });
 
   it("asks search engines not to list a studio its owner took off Discover; the page itself still renders", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: { ...STUDIO, listedOnDiscover: false }, isLoading: false, isError: false });
+    mockUseGetPublicStudioQuery.mockReturnValue(answer({ ...STUDIO, listedOnDiscover: false }));
     renderPage();
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
     expect(screen.getByText("Ink Soul")).toBeInTheDocument();
@@ -162,7 +177,7 @@ describe("StudioPortfolioPage", () => {
     renderPage();
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
     cleanup();
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: { ...STUDIO, listedOnDiscover: true }, isLoading: false, isError: false });
+    mockUseGetPublicStudioQuery.mockReturnValue(answer({ ...STUDIO, listedOnDiscover: true }));
     renderPage();
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
   });
@@ -170,8 +185,7 @@ describe("StudioPortfolioPage", () => {
   it("renders studio name and city when data loads", () => {
     renderPage();
     expect(screen.getByText("Ink Soul")).toBeInTheDocument();
-    // City appears in main content and sidebar
-    expect(screen.getAllByText("Porto").length).toBeGreaterThan(0);
+    expect(screen.getByText("Porto")).toBeInTheDocument();
   });
 
   it("renders cover image when coverImageUrl is present", () => {
@@ -187,25 +201,151 @@ describe("StudioPortfolioPage", () => {
   });
 
   it("shows loading skeleton while fetching", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false });
+    mockUseGetPublicStudioQuery.mockReturnValue(LOADING);
     renderPage();
     expect(screen.getByLabelText(/loading studio page/i)).toBeInTheDocument();
   });
 
-  it("shows 'Studio not found' when isError is true", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true });
-    renderPage();
-    expect(screen.getByText("Studio not found.")).toBeInTheDocument();
+  describe("a page that can't be shown", () => {
+    const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+
+    it("404: the studio isn't there, said on a page with its own title, out of search engines", () => {
+      mockUseGetPublicStudioQuery.mockReturnValue(failed(404));
+      renderPage();
+      expect(within(screen.getByRole("alert")).getByRole("heading", { level: 1 })).toHaveTextContent("We can’t find this studio");
+      expect(screen.getByText("The link may have a typing mistake, or the studio has closed its page.")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Find a studio" })).toHaveAttribute("href", "/discover?tab=studios");
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+      expect(document.title).toContain("We can’t find this studio");
+      expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
+    });
+
+    // Every failure used to read "Studio not found.", so a visitor on a train was told that the studio is gone.
+    it.each([429, 500, 503, "FETCH_ERROR"] as const)("%s: it didn't load, and can be tried again", async (status) => {
+      mockUseGetPublicStudioQuery.mockReturnValue(failed(status));
+      renderPage();
+      expect(heading()).toBe("This page didn’t load");
+      expect(screen.queryByText(/can’t find/)).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Go to Discover" })).toHaveAttribute("href", "/discover");
+      expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+      await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+      expect(refetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("while it tries again the button says so, stays where it is and can keep the focus", () => {
+      mockUseGetPublicStudioQuery.mockReturnValue(failed(500, true));
+      renderPage();
+      const button = screen.getByRole("button", { name: "Trying again…" });
+      button.focus();
+      expect(button).toHaveFocus();
+      expect(screen.queryByLabelText(/loading studio page/i)).not.toBeInTheDocument();
+    });
   });
 
-  // Two Book links: the sidebar's, and the quick-book bar's for screens below 1100 (jsdom has no media queries, so
-  // both render here; which one shows at which width is e2e/public-page-breakpoints.spec.ts). They go to one place.
-  it("renders 'Book an appointment' CTA when showBookingCta is true, in the sidebar and the quick-book bar", () => {
+  // Three Book links: the side card's, the quick-book bar's for screens below 1100, and the phone box's for large text,
+  // where the bar isn't pinned. jsdom has no media or container queries, so all three render here; that exactly one
+  // shows at any width and text size is e2e/public-page-breakpoints.spec.ts. They go to one place.
+  it("renders 'Book an appointment' when showBookingCta is true: side card, phone box and quick-book bar", () => {
     renderPage();
     const links = screen.getAllByRole("link", { name: "Book an appointment" });
-    expect(links).toHaveLength(2);
+    expect(links).toHaveLength(3);
     expect(new Set(links.map((l) => l.getAttribute("href"))).size).toBe(1);
-    expect(screen.getByLabelText("Quick book bar")).toContainElement(links[1]);
+    expect(screen.getByRole("region", { name: "Quick book bar" })).toContainElement(links[2]);
+  });
+
+  describe("the next open time", () => {
+    const shown = () => screen.getAllByText("Next open time").map((el) => el.nextElementSibling?.textContent);
+
+    it("names the first one, on the studio's clock, in the card and in the phone box", () => {
+      renderPage();
+      expect(shown()).toEqual(["Thu 24 Dec, 09:00", "Thu 24 Dec, 09:00"]);
+    });
+
+    it("asks for today in the studio's zone, one day, an hour long, with anyone there", () => {
+      show({ timezone: "Pacific/Auckland" }); // already the 23rd
+      expect(mockUseSlots).toHaveBeenLastCalledWith(
+        { slug: "test-studio", from: "2026-12-23", to: "2026-12-23", durationMinutes: 60, cardDepositExpected: false }, { skip: false },
+      );
+    });
+
+    it("asks for the shortest service, and with the deposit limit when a deposit can apply", () => {
+      mockServices = { data: [SERVICE, { ...SERVICE, id: "2", durationMinutes: 45, depositAmount: 20 }], isLoading: false };
+      renderPage();
+      expect(mockUseSlots).toHaveBeenLastCalledWith(expect.objectContaining({ durationMinutes: 45, cardDepositExpected: true }), { skip: false });
+    });
+
+    it("isn't asked for before the services are there, or where nobody can be booked", () => {
+      mockServices = { isLoading: true };
+      renderPage();
+      expect(mockUseSlots).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+      cleanup();
+      mockServices = { data: [] };
+      show({ showBookingCta: false, artists: [] });
+      expect(mockUseSlots).toHaveBeenLastCalledWith(expect.anything(), { skip: true });
+      expect(screen.queryByText("Next open time")).not.toBeInTheDocument();
+    });
+
+    it("keeps its place while it loads, says when there is none, and goes when it can't be told", () => {
+      mockUseSlots.mockReturnValue({ currentData: undefined, isError: false });
+      renderPage();
+      expect(screen.getAllByTestId("next-open-time-loading")).toHaveLength(2);
+      cleanup();
+      mockUseSlots.mockReturnValue(slots(null));
+      renderPage();
+      expect(shown()).toEqual(["None in the next 60 days", "None in the next 60 days"]);
+      cleanup();
+      mockUseSlots.mockReturnValue({ currentData: undefined, isError: true });
+      renderPage();
+      expect(screen.queryByText("Next open time")).not.toBeInTheDocument();
+      expect(screen.getAllByRole("link", { name: "Book an appointment" })).toHaveLength(3);
+    });
+
+    it("shows even while the owner hasn't confirmed the hours: it's what the form will offer", () => {
+      show({ hours: [] });
+      expect(shown()).toHaveLength(2);
+      expect(screen.queryByRole("region", { name: "Hours" })).not.toBeInTheDocument();
+    });
+
+    it("says whose clock it is, once per card, only to a visitor on another one", () => {
+      vi.setSystemTime(NOON_TUESDAY);
+      const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      show({ timezone: here });
+      expect(screen.queryByText("Times are the studio’s local time.")).not.toBeInTheDocument();
+      cleanup();
+      show({ timezone: "Pacific/Auckland" });
+      expect(screen.getAllByText("Times are the studio’s local time.")).toHaveLength(2); // the card and the phone box
+    });
+
+    it("says so from the start, also where only the next open time shows, so nothing moves when it arrives", () => {
+      vi.setSystemTime(NOON_TUESDAY);
+      mockUseSlots.mockReturnValue({ currentData: undefined, isError: false });
+      show({ timezone: "Pacific/Auckland", hours: [] });
+      expect(screen.getAllByText("Times are the studio’s local time.")).toHaveLength(2);
+      cleanup();
+      mockUseSlots.mockReturnValue(slots(null));
+      show({ timezone: "Pacific/Auckland", hours: [] });
+      expect(screen.queryByText("Times are the studio’s local time.")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("where nobody can be booked", () => {
+    it("has no Book button anywhere and says whom to ask, with the phone and the accounts as buttons", () => {
+      show({ showBookingCta: false, artists: [] });
+      expect(screen.queryByRole("link", { name: /^book/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Quick book bar" })).not.toBeInTheDocument();
+      expect(screen.getAllByRole("heading", { level: 2, name: "No online booking yet" })).toHaveLength(2); // the card and the phone box
+      expect(screen.getAllByText("This studio doesn’t take bookings on TattooOS yet. Ask them directly.")).toHaveLength(2);
+      expect(screen.getAllByRole("link", { name: "Call +351 912 345 678" })).toHaveLength(2);
+      expect(screen.getAllByRole("link", { name: "See other studios" })[0]).toHaveAttribute("href", "/discover?tab=studios");
+      expect(screen.queryByRole("region", { name: "Questions?" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: /^artists?$/i })).not.toBeInTheDocument();
+    });
+
+    it("doesn't send anyone to ask a studio without a phone or an account", () => {
+      show({ showBookingCta: false, artists: [], phoneNumber: null, socialLinks: [] });
+      expect(screen.getAllByText("This studio doesn’t take bookings on TattooOS yet.")).toHaveLength(2);
+      expect(screen.queryByText(/Ask them directly/)).not.toBeInTheDocument();
+    });
   });
 
   it("Book an appointment links directly to /book when unauthenticated (guest checkout)", () => {
@@ -257,11 +397,7 @@ describe("StudioPortfolioPage", () => {
   });
 
   it("omits openingHoursSpecification entirely when every day is closed", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({
-      data: { ...STUDIO, hours: STUDIO.hours.map((h) => ({ ...h, isOpen: false })) },
-      isLoading: false,
-      isError: false,
-    });
+    mockUseGetPublicStudioQuery.mockReturnValue(answer({ ...STUDIO, hours: STUDIO.hours.map((h) => ({ ...h, isOpen: false })) }));
     renderPage();
     const script = document.head.querySelector('script[type="application/ld+json"]');
     const json = JSON.parse(script!.textContent ?? "{}");
@@ -281,22 +417,22 @@ describe("StudioPortfolioPage", () => {
   it("marks today on the studio's calendar, and says whether it is open", () => {
     renderPage();
     expect(within(panelHours()).getByText("Tuesday").closest("li")).toHaveAttribute("aria-current", "date");
-    expect(within(panelHours()).getByText("Open now · closes 18:00")).toBeInTheDocument();
+    expect(within(panelHours()).getByText("Open until 18:00")).toBeInTheDocument();
     // The folded hours' closed row is the status itself.
-    expect(document.querySelector("summary")).toHaveTextContent("Open now · closes 18:00");
+    expect(document.querySelector("summary")).toHaveTextContent("Open until 18:00");
   });
 
   it("turns the status over when the time comes, and at once when a hidden tab comes back", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-22T17:59:30Z"));
     renderPage();
-    expect(within(panelHours()).getByText("Open now · closes 18:00")).toBeInTheDocument();
+    expect(within(panelHours()).getByText("Open until 18:00")).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(31_000); });
     expect(within(panelHours()).getByText("Closed now · opens Mon 09:00")).toBeInTheDocument();
 
     vi.setSystemTime(new Date("2026-12-28T10:00:00Z")); // no timer ran in between, as in a tab left in the background
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });
-    expect(within(panelHours()).getByText("Open now · closes 18:00")).toBeInTheDocument();
+    expect(within(panelHours()).getByText("Open until 18:00")).toBeInTheDocument();
   });
 
   it("names a closure's dates, and doesn't call the studio open on one", () => {
@@ -309,14 +445,25 @@ describe("StudioPortfolioPage", () => {
   it("without a usable time zone the hours stay and no status is claimed", () => {
     show({ timezone: "" });
     expect(within(panelHours()).getAllByRole("listitem")).toHaveLength(7);
-    expect(screen.queryByText(/open now|closed now|closed today/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/open until|closed now|closed today/i)).not.toBeInTheDocument();
     expect(document.querySelector("summary")).toHaveTextContent("Hours");
   });
 
-  it("shows no hours at all for a studio with no open day", () => {
-    show({ hours: STUDIO.hours.map((h) => ({ ...h, isOpen: false })) });
-    expect(screen.queryByRole("region", { name: "Hours" })).not.toBeInTheDocument();
+  // An empty list is what the server sends until the owner has kept or saved the hours.
+  it.each([["no open day", STUDIO.hours.map((h) => ({ ...h, isOpen: false }))], ["hours nobody confirmed", []]])(
+    "shows no hours at all for a studio with %s", (_label, hours) => {
+      show({ hours });
+      expect(screen.queryByRole("region", { name: "Hours" })).not.toBeInTheDocument();
+      expect(document.querySelector("details")).toBeNull();
+    });
+
+  it("still says that it is closed on some days ahead when there are no hours to show", () => {
+    show({ hours: [], upcomingClosures: [{ startDate: "2026-12-24", endDate: "2026-12-26" }] });
+    // In the card and in the phone box, there without anything to fold.
+    const regions = screen.getAllByRole("region", { name: "Hours" });
+    expect(regions.map((region) => region.textContent)).toEqual(["HoursClosed 24–26 Dec", "HoursClosed 24–26 Dec"]);
     expect(document.querySelector("details")).toBeNull();
+    expect(screen.queryByText(/open until|closed now|closed today/i)).not.toBeInTheDocument();
   });
 
   // ── New tests ────────────────────────────────────────────────────────────────
@@ -326,76 +473,58 @@ describe("StudioPortfolioPage", () => {
     expect(screen.getByRole("link", { name: /4\.7 · 12 reviews/ })).toHaveAttribute("href", "#reviews");
   });
 
-  it("renders phone number link when phoneNumber is set", () => {
-    renderPage();
-    const phoneLink = screen.getByRole("link", { name: /call ink soul/i });
-    expect(phoneLink).toHaveAttribute("href", "tel:+351 912 345 678");
+  describe("Questions?", () => {
+    // Twice in the page: in the card, and below page-lg as the content's last section.
+    const parts = () => screen.getAllByRole("region", { name: "Questions?" });
+
+    it("has the phone and the accounts, named by what they show, without brand logos", () => {
+      renderPage();
+      expect(parts()).toHaveLength(2);
+      for (const part of parts()) {
+        expect(within(part).getByRole("link", { name: "Call +351 912 345 678" })).toHaveAttribute("href", "tel:+351 912 345 678");
+        // Its name is what it shows, plus the new tab (WCAG 2.5.3).
+        const instagram = within(part).getByRole("link", { name: "Instagram @inksoultattoo (opens in a new tab)" });
+        expect(instagram).toHaveAttribute("href", "https://instagram.com/inksoultattoo");
+        expect(instagram.querySelector("svg, img")).toBeNull();
+        expect(within(part).getByText("Verified")).toBeInTheDocument();
+      }
+    });
+
+    it("is left out when there is no phone and no social link", () => {
+      show({ phoneNumber: null, socialLinks: [] });
+      expect(screen.queryByRole("region", { name: "Questions?" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Call" })).not.toBeInTheDocument();
+    });
   });
 
-  it("renders Instagram link when instagramHandle is set", () => {
+  it("leads to Google Maps from the address, and from a button on a phone, when coordinates are set", () => {
     renderPage();
-    const igLink = screen.getByRole("link", { name: /instagram/i });
-    expect(igLink).toHaveAttribute("href", "https://instagram.com/inksoultattoo");
-  });
-
-  it("names the platform in visible text and draws no brand logo (the icon alone no longer identifies it)", () => {
-    renderPage();
-    // Its name is what it shows, plus the new tab (WCAG 2.5.3): it used to be announced as "Ink Soul on Instagram".
-    const igLink = screen.getByRole("link", { name: /^Instagram @inksoultattoo.*\(opens in a new tab\)$/ });
-    expect(igLink).toHaveTextContent("Instagram");
-    expect(igLink).toHaveTextContent("@inksoultattoo");
-    // Decorative neutral icon only; platform logos are not used (logo-usage terms).
-    const svg = igLink.querySelector("svg");
-    expect(svg).toHaveAttribute("aria-hidden", "true");
-    expect(svg?.getAttribute("class") ?? "").toContain("lucide-link");
-  });
-
-  it("renders 'Get directions' link to Google Maps when coordinates are set", () => {
-    renderPage();
-    const link = screen.getByRole("link", { name: "Get directions (opens Google Maps)" });
-    expect(link).toHaveAttribute(
-      "href",
-      "https://www.google.com/maps/dir/?api=1&destination=41.1579%2C-8.6291",
-    );
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    for (const name of ["Get directions (opens Google Maps)", "Directions (opens Google Maps)"]) {
+      const link = screen.getByRole("link", { name });
+      expect(link).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=41.1579%2C-8.6291");
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
   });
 
   it("falls back to plain city text when the studio has no pinned location", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({
-      data: { ...STUDIO, latitude: 0, longitude: 0 },
-      isLoading: false,
-      isError: false,
-    });
+    mockUseGetPublicStudioQuery.mockReturnValue(answer({ ...STUDIO, latitude: 0, longitude: 0 }));
     renderPage();
     expect(screen.queryByRole("link", { name: /directions/i })).not.toBeInTheDocument();
-    // City appears in both the main content and the sidebar fallback text.
-    expect(screen.getAllByText(STUDIO.city).length).toBeGreaterThan(0);
+    expect(screen.getByText(STUDIO.city)).toBeInTheDocument();
   });
 
   it("renders the full street address when addressLine1 is present, falling back to city otherwise", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({
-      data: { ...STUDIO, addressLine1: "Rua das Flores 10", addressLine2: "2nd Floor" },
-      isLoading: false,
-      isError: false,
-    });
+    mockUseGetPublicStudioQuery.mockReturnValue(answer({ ...STUDIO, addressLine1: "Rua das Flores 10", addressLine2: "2nd Floor" }));
     renderPage();
-    // Under the name and once in the panel, not a third time inside the directions link.
-    expect(screen.getAllByText("Rua das Flores 10, 2nd Floor, Porto")).toHaveLength(2);
+    // Once on the whole page: under the name.
+    expect(screen.getAllByText("Rua das Flores 10, 2nd Floor, Porto")).toHaveLength(1);
   });
 
   it("shows the plain city text (no address) when addressLine1 is null", () => {
     renderPage();
     expect(screen.getAllByText(STUDIO.city).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Rua das Flores/i)).not.toBeInTheDocument();
-  });
-
-  it("calls the panel's last part Location when there is no phone and no social link", () => {
-    renderPage();
-    expect(screen.getByRole("heading", { name: "Contact and location" })).toBeInTheDocument();
-    cleanup();
-    show({ phoneNumber: null, socialLinks: [] });
-    expect(screen.getByRole("heading", { name: "Location" })).toBeInTheDocument();
   });
 
   it("renders gallery images when galleryImages is not empty", () => {
@@ -405,11 +534,7 @@ describe("StudioPortfolioPage", () => {
   });
 
   it("gallery section is hidden when galleryImages is empty", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({
-      data: { ...STUDIO, galleryImages: [] },
-      isLoading: false,
-      isError: false,
-    });
+    mockUseGetPublicStudioQuery.mockReturnValue(answer({ ...STUDIO, galleryImages: [] }));
     renderPage();
     expect(screen.queryByRole("button", { name: /view portfolio image/i })).not.toBeInTheDocument();
   });
@@ -421,7 +546,7 @@ describe("StudioPortfolioPage", () => {
       expect(screen.getByRole("link", { name: "View profile of Maria Silva" })).toHaveAttribute("href", "/artist/maria-silva");
     });
 
-    it("have no booking link when the studio has booking turned off", () => {
+    it("have no booking link when nobody can be booked", () => {
       show({ showBookingCta: false });
       expect(screen.queryByRole("link", { name: /book/i })).not.toBeInTheDocument();
       expect(screen.getAllByRole("link", { name: /view profile/i })).toHaveLength(2);
@@ -433,6 +558,27 @@ describe("StudioPortfolioPage", () => {
       expect(card).toHaveTextContent("Neo-Traditional, Blackwork, Fineline +2 more styles");
     });
 
+    it("the only artist heads a section of their own: styles and profile, no card, second Book button or photo", () => {
+      show({ artists: [{ ...STUDIO.artists[0], previewImages: ["https://cdn.example.com/a.jpg"] }] });
+      const section = screen.getByRole("region", { name: "Maria Silva" });
+      expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent("Maria Silva");
+      expect(section).toHaveTextContent("Neo-Traditional");
+      expect(within(section).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")]))
+        .toEqual([["View Maria’s profile", "/artist/maria-silva"]]);
+      expect(section.querySelector("img")).toBeNull();
+      expect(screen.queryByRole("heading", { name: /^artists?$/i })).not.toBeInTheDocument();
+    });
+
+    // Waits for Legal: the Privacy Policy says that an artist's Instagram photos show on the artist's own page only.
+    it("never ask for an artist's Instagram photos, nor link to their accounts", () => {
+      renderPage();
+      expect(mockInstagram).not.toHaveBeenCalled();
+      const accounts = screen.getAllByRole<HTMLAnchorElement>("link")
+        .filter((l) => /(^|\.)instagram\.com$/.test(l.hostname))
+        .map((l) => l.getAttribute("href"));
+      expect(new Set(accounts)).toEqual(new Set(["https://instagram.com/inksoultattoo"])); // the studio's own
+    });
+
     it("show photos only when there is more than one artist: a lone artist's are already in Portfolio", () => {
       const previewImages = ["a", "b", "c", "d", "e"].map((n) => `https://cdn.example.com/${n}.jpg`);
       const artists = STUDIO.artists.map((a) => ({ ...a, previewImages: a.slug === "maria-silva" ? previewImages : [] }));
@@ -441,26 +587,28 @@ describe("StudioPortfolioPage", () => {
       expect(screen.getAllByRole("img", { name: "Tattoo by Maria Silva" })).toHaveLength(4);
       cleanup();
       show({ artists: [artists[0]] });
-      expect(screen.getByRole("heading", { name: "Artist" })).toBeInTheDocument();
       expect(screen.queryByRole("img", { name: "Tattoo by Maria Silva" })).not.toBeInTheDocument();
     });
   });
 
-  // The studio page is ours, on our domain: it keeps the line even when the studio has turned branding off.
-  // Only the embed on the studio's own website follows that switch (Decisions Log, 14 Nov 2026).
-  it("keeps 'Powered by TattooOS' even when the studio's branding switch is off", () => {
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: { ...STUDIO, showPlatformBranding: false }, isLoading: false, isError: false });
-    renderPage();
-    expect(screen.getByRole("link", { name: "Powered by TattooOS" })).toBeInTheDocument();
+  // The page's header and footer already say whose site it is (S3, 23 Dec 2026; replaces part 2 of the decision of
+  // 14 Nov). The embed on the studio's own website still follows the studio's switch.
+  it.each([true, false])("has no 'Powered by TattooOS', with the studio's branding switch %s", (showPlatformBranding) => {
+    show({ showPlatformBranding });
+    expect(screen.queryByText(/powered by/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /powered by/i })).not.toBeInTheDocument();
+    expect(document.querySelector('img[src*="powered-by"]')).toBeNull();
   });
 
-  it("ends in the site footer, the page's only <footer>, after 'Powered by TattooOS'", () => {
+  it("ends in the site footer, the page's only <footer>, with one <main> before it", () => {
     renderPage();
     const footers = document.querySelectorAll("footer");
     expect(footers).toHaveLength(1);
     expect(within(footers[0]).getByRole("link", { name: "Privacy Policy" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Powered by TattooOS" }).compareDocumentPosition(footers[0]))
-      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const mains = screen.getAllByRole("main");
+    expect(mains).toHaveLength(1);
+    expect(mains[0]).toHaveAttribute("id", "main-content");
+    expect(mains[0].compareDocumentPosition(footers[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   // Shown and announced alike (WCAG 2.5.3): the label used to say "Back to studio discovery" over "Browse studios".
@@ -480,7 +628,7 @@ describe("StudioPortfolioPage", () => {
   });
 
   describe("the top", () => {
-    it("without a cover: a band with the studio's initials, no photo", () => {
+    it("without a cover: the studio's initials, no photo", () => {
       show({ coverImageUrl: null });
       expect(screen.queryByRole("img", { name: /cover/i })).not.toBeInTheDocument();
       expect(screen.getByText("IS")).toHaveAttribute("aria-hidden", "true");
@@ -497,8 +645,8 @@ describe("StudioPortfolioPage", () => {
     it("puts the name in the same width and padding as the content below, with and without a cover", () => {
       for (const coverImageUrl of [null, STUDIO.coverImageUrl]) {
         show({ coverImageUrl });
-        const box = screen.getByRole("heading", { level: 1 }).closest(".max-w-6xl");
-        expect(box).toHaveClass("mx-auto", "w-full", "px-4");
+        const box = screen.getByRole("heading", { level: 1 }).closest(".mx-auto");
+        expect(box).toHaveClass(...CONTAINER.split(" "));
         cleanup();
       }
     });
@@ -615,39 +763,58 @@ describe("StudioPortfolioPage", () => {
       mockServices = { data: undefined, isError: true };
       renderPage();
       expect(screen.queryByRole("region", { name: "Services" })).not.toBeInTheDocument();
-      expect(screen.getAllByRole("link", { name: "Book an appointment" })).toHaveLength(2);
+      expect(screen.getAllByRole("link", { name: "Book an appointment" })).toHaveLength(3);
     });
 
-    it("has no links when the studio has booking turned off", () => {
+    it("has no links when nobody can be booked, and keeps the prices", () => {
       mockServices = { data: [SERVICE] };
       show({ showBookingCta: false });
       expect(within(services()).queryByRole("link")).not.toBeInTheDocument();
-      expect(services()).toHaveTextContent("Small tattoo");
+      expect(services()).toHaveTextContent(/Small tattoo.*From €80/);
     });
   });
 
   describe("how booking works", () => {
     const steps = () => within(screen.getByRole("region", { name: "How booking works" })).getAllByRole("listitem").map((li) => li.textContent);
+    const READY = "Have a photo of the area and a reference image ready.";
 
-    it("without services and without a deposit", () => {
-      renderPage();
+    it("one artist and no services: only a time to choose", () => {
+      show({ artists: [STUDIO.artists[0]] });
       expect(steps()).toEqual([
-        "1Choose an artist and a time, and describe your idea.",
-        "2Send your request. Nothing is charged when you send it.",
-        "3The studio confirms by email.",
+        `1Choose a timeDescribe your idea. ${READY}`,
+        "2Send your requestYou pay nothing when you send it.",
+        "3The studio replies within 24 hoursYou get the answer by email.",
       ]);
     });
 
-    it("with services, and with a deposit from either a service or the studio's rule", () => {
+    it("more artists, services, both", () => {
+      renderPage();
+      expect(steps()[0]).toBe(`1Choose an artist and a timePick an artist, or let the studio choose. ${READY}`);
+      cleanup();
+      mockServices = { data: [SERVICE] };
+      renderPage();
+      expect(steps()[0]).toBe(`1Choose a service and a timePick an artist, or let the studio choose. ${READY}`);
+      cleanup();
+      show({ artists: [STUDIO.artists[0]] });
+      expect(steps()[0]).toBe(`1Choose a service and a time${READY}`);
+    });
+
+    it("names the deposit when a service or the studio's rule can ask for one", () => {
+      const withDeposit = "3The studio replies within 24 hoursBy email. If there’s a deposit, you pay it separately.";
       mockServices = { data: [{ ...SERVICE, depositAmount: 20 }] };
       renderPage();
-      expect(steps()[0]).toBe("1Choose a service, an artist and a time, and describe your idea.");
-      expect(steps()[2]).toBe("3The studio confirms by email. If there’s a deposit, you pay it separately, after sending your request.");
+      expect(steps()[2]).toBe(withDeposit);
       cleanup();
       mockServices = { data: [] };
       mockRule = { data: { amountFixed: null, amountPercent: 20 } };
       renderPage();
-      expect(steps()[2]).toContain("If there’s a deposit");
+      expect(steps()[2]).toBe(withDeposit);
+    });
+
+    // The answer can also be a no (Marketing's rule R1, 19 Dec 2026).
+    it("says that the studio replies, never that it confirms", () => {
+      renderPage();
+      expect(screen.getByRole("region", { name: "How booking works" }).textContent).not.toMatch(/confirm/i);
     });
 
     // A deposit is a separate payment and doesn't reserve anything: the page must never suggest that it does.
@@ -657,18 +824,18 @@ describe("StudioPortfolioPage", () => {
       expect(document.body.textContent).not.toMatch(/secure|holds? (your|the) (time|slot|place)|reserve/i);
     });
 
-    it("is left out when the studio has booking turned off", () => {
+    it("is left out when nobody can be booked", () => {
       show({ showBookingCta: false });
       expect(screen.queryByRole("region", { name: "How booking works" })).not.toBeInTheDocument();
     });
   });
 
-  it("orders the sections: about, portfolio, services, how booking works, artists, reviews", () => {
+  it("orders the sections: about, portfolio, services, artists, how booking works, reviews, and on a phone the questions", () => {
     mockServices = { data: [SERVICE] };
     renderPage();
-    const main = screen.getByRole("heading", { name: "About" }).closest(".space-y-10") as HTMLElement;
+    const main = screen.getByRole("heading", { name: "About" }).closest("section")!.parentElement!;
     expect(within(main).getAllByRole("heading", { level: 2 }).map((h) => h.textContent))
-      .toEqual(["About", "Portfolio", "Services", "How booking works", "Artists", "Reviews"]);
+      .toEqual(["About", "Portfolio", "Services", "Artists", "How booking works", "Reviews", "Questions?"]);
   });
 
   // During a deploy the new page can still be answered by the old API, without the three new fields.
@@ -676,10 +843,10 @@ describe("StudioPortfolioPage", () => {
     const old: Partial<PublicStudioResponse> = { ...STUDIO };
     delete old.logoUrl;
     delete old.upcomingClosures;
-    mockUseGetPublicStudioQuery.mockReturnValue({ data: old, isLoading: false, isError: false });
+    mockUseGetPublicStudioQuery.mockReturnValue(answer(old));
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Ink Soul" })).toBeInTheDocument();
-    expect(within(panelHours()).getByText("Open now · closes 18:00")).toBeInTheDocument();
+    expect(within(panelHours()).getByText("Open until 18:00")).toBeInTheDocument();
   });
 
   it("cover image renders with alt text including studio name", () => {
@@ -688,7 +855,7 @@ describe("StudioPortfolioPage", () => {
     expect(img).toHaveAttribute("src", STUDIO.coverImageUrl);
   });
 
-  describe("PublicPageHeader on StudioPortfolioPage", () => {
+  describe("ClientPageHeader on StudioPortfolioPage", () => {
     it("renders 'Sign in' and 'Sign up' links when unauthenticated", () => {
       renderPage(null);
       expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
@@ -714,15 +881,15 @@ describe("StudioPortfolioPage", () => {
     });
 
     it("header is present in the loading skeleton", () => {
-      mockUseGetPublicStudioQuery.mockReturnValue({ data: undefined, isLoading: true, isError: false });
+      mockUseGetPublicStudioQuery.mockReturnValue(LOADING);
       renderPage();
       expect(screen.getByLabelText(/loading studio page/i)).toBeInTheDocument();
     });
 
     it("header is present in the not-found error state", () => {
-      mockUseGetPublicStudioQuery.mockReturnValue({ data: undefined, isLoading: false, isError: true });
+      mockUseGetPublicStudioQuery.mockReturnValue(failed(404));
       renderPage(null);
-      expect(screen.getByText("Studio not found.")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "We can’t find this studio" })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
     });
   });

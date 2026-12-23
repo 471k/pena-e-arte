@@ -84,7 +84,8 @@ export function isAfterLatestStart(instant: Date, latestIso: string | null | und
   return !!latestIso && instant.getTime() > new Date(latestIso).getTime();
 }
 
-const DAY_TIME: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+/** An open time in words: "Thu 24 Dec, 09:00". */
+export const DAY_TIME: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
 
 /** What the 50-day card-deposit limit means for this list, in the studio's time. */
 export function slotLimitNote(latestIso: string, kind: "booking" | "move", zone: StudioZone): string {

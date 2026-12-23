@@ -127,8 +127,8 @@ function Landed({ id }: { id: string }) {
   return <div data-testid={id}>{pathname + search}</div>;
 }
 
-function renderChecklist() {
-  const store = configureStore({
+function makeStore() {
+  return configureStore({
     reducer: {
       auth: authReducer,
       [studiosApi.reducerPath]: studiosApi.reducer,
@@ -140,6 +140,9 @@ function renderChecklist() {
       auth: { user: { id: "u1", email: "owner@ink.test" }, token: "fake-token", tenantId: "stud-0001", role: "owner", pendingReferralCode: null, impersonation: null } as any,
     },
   });
+}
+
+function renderChecklist(store = makeStore()) {
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={["/dashboard"]}>
@@ -154,7 +157,6 @@ function renderChecklist() {
       </MemoryRouter>
     </Provider>,
   );
-  return store;
 }
 
 function openStepKeys(): string[] {
@@ -239,14 +241,15 @@ describe("SetupChecklist", () => {
     const user = userEvent.setup();
     artistIds = ids;
     readinessResponse = withArtistButNoHours(ALL_ELEVEN_OPEN);
-    const store = renderChecklist();
+    // The address depends on how many artists there are, so that answer is in before the checklist shows.
+    const store = makeStore();
+    await store.dispatch(artistsApi.endpoints.getArtists.initiate(undefined));
+    renderChecklist(store);
     const step = await screen.findByTestId("setup-area-Artists");
     expect(within(step).getByRole("heading", { name: "Set your artist's working hours" })).toBeInTheDocument();
     expect(within(step).getByTestId("setup-badge")).toHaveTextContent("Clients can't book yet");
     expect(step).toHaveTextContent("Clients only see times inside an artist's working hours, and none are set.");
     expect(within(step).queryByRole("button", { name: "Add artist" })).not.toBeInTheDocument();
-    // The address depends on how many artists there are, so press once that answer is in.
-    await waitFor(() => expect(artistsApi.endpoints.getArtists.select(undefined)(store.getState()).isSuccess).toBe(true));
     await user.click(within(screen.getByTestId("setup-area-Artists")).getByRole("button", { name: "Set working hours" }));
     expect(screen.getByTestId(page)).toHaveTextContent(address);
   });

@@ -520,10 +520,10 @@ or test name. Check width and spacing too, not height alone.
 ## Public ink scope and paper (REDESIGN-INK, 2026-12-18)
 
 - **Two public palettes.** `data-theme="public"` (brand accents on the public palette) is every public page's scope,
-  except Home, Discover, the six pages for studios (22 Dec 2026) and the account pages (studio sign-up 20 Dec 2026, the others 23 Dec 2026), which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
+  except Home, Discover, the six pages for studios (22 Dec 2026), the account pages (studio sign-up 20 Dec 2026, the others 23 Dec 2026) and the studio and artist pages (23 Dec 2026), which are `data-theme="public-ink"`: the whole After Hours dark set on the `#120F15`
   ground, **dark in both colour schemes** (no `prefers-color-scheme` block). `PublicContentLayout` and
   `PublicThemeScope` take `theme?: "public" | "public-ink"` (default `"public"`); only `HomePage`, `StudioContentLayout` and the router's
-  `inInk` routes (`/discover` and the seven account pages) pass the ink value. Never add a page to the ink scope without the decision being made first.
+  `inInk` routes (`/discover`, the seven account pages, `/s/:slug` and `/artist/:slug`) pass the ink value. Never add a page to the ink scope without the decision being made first.
 - **Pages for studios** (`/features`, `/pricing`, `/faq`, `/use/*`) use `StudioContentLayout`, not `PublicContentLayout`: always ink, with
   `StudioPageHeader` (Features, Pricing, FAQ, Sign in, the trial; 44px links, one row from 320px, the logo on the h1's line through
   `CONTAINER`; the trial button from 700px) and `SiteFooter variant="studio"` ("Find a studio" first). **The trial button is filled and
@@ -620,6 +620,23 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   `color-scheme: dark` page. The container gives Google's frame `color-scheme: light` in the ink scope only
   (`[[data-theme=public-ink]_&]:[&_iframe]:[color-scheme:light]`); other pages leave it alone.
 
+## The pages a client books on (STUDIO-ARTIST-BOOK, 2026-12-23)
+
+- **Shell:** `/s/:slug` and `/artist/:slug`, their loading and their error states use `features/public/components/ClientPageLayout.tsx`
+  (skip link, `ClientPageHeader`, one `<main>`, `SiteFooter variant="account"`, then the Book bar). They don't show "Powered by TattooOS",
+  whatever the studio's branding switch says: the header has the logo.
+- **Large text is a container query.** The layout's root is a size container (`@container`), and the header, the Book bar and the button in
+  the page ask it for its width in rem, so 200% text on a phone counts as a narrow page. Under 20rem the header and the bar let go
+  together and the same button stands under the next open time: **exactly one Book button at every width and text size.**
+- **The Book bar is `sticky`, the root's last child, not `fixed`:** inside a size container some browsers place a fixed element in the
+  container instead of the window. Sticky, it also takes its own room at the end, so nothing has to repeat its height.
+- **`data-client-page`** is on the root. A part that these pages share with others (reviews, the Verified badge) is bigger inside it through
+  Tailwind's `in-data-client-page:` variant and unchanged elsewhere. A dialog renders outside it and keeps its own sizes.
+- **`useNextOpenTime`** asks `booking/available-slots` for one day and reads only `nextAvailable`, the time the booking form offers first. The
+  Book button never waits for it and never moves when it arrives; when it can't be read, the page says nothing about it.
+- **Three endings, three pages:** a 404 is "We can’t find this studio" (or artist), anything else is "This page didn’t load" with Try again
+  (`PublicPageProblem.tsx`); the embed has its own short words. Never say that a page doesn't exist because a request failed.
+
 ## The account pages (ACCOUNT-PAGES, 2026-12-23)
 
 - **Shell:** `/login`, `/client-register`, `/forgot-password`, `/reset-password`, `/verify-email` and `/confirm-change-email` use
@@ -694,7 +711,7 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   "dark"). Never add a `prefers-color-scheme` media query in a component; use `useColorScheme().effective`.
 - **The logo** (`TattooOSLogo` surface "auto") picks its file from `effective` when a choice is set, and keeps
   `<source media>` on Device so the first paint matches the device.
-- **`public-ink`** (Home, Discover, the account pages, the pages for studios) is dark under every choice and has no twin.
+- **`public-ink`** (Home, Discover, the account pages, the pages for studios, the studio and artist pages) is dark under every choice and has no twin.
 
 ## Component Rules
 
@@ -798,8 +815,9 @@ success) live in the shared primitives, so use them rather than re-creating them
   portrait phone for no benefit. 480px was checked against the measured headers (25 Nov): 400% zoom and landscape
   phones (390-430px tall) unpin, portrait phones (667px and up) stay pinned, and just above the threshold the
   tallest header, Discover at 320px wide, is 49% of the height. Use the same variant for any new header that wraps
-  tall. **The quick-book bar is not under this rule** and stays fixed everywhere: it is the booking path.
-  `e2e/public-page-breakpoints.spec.ts` pins the public headers at 256, 390, 479, 481 and 844px of height.
+  tall. **The quick-book bar is not under this rule**: it is the booking path, so a short window keeps it. Large text
+  is another matter: there the bar and the header let go together and the button stands in the page ("The pages a client
+  books on"). `e2e/public-page-breakpoints.spec.ts` pins the public headers at 256, 390, 479, 481 and 844px of height.
 - **Known engine difference, not fixed on purpose: Gecko leaves focus partly under pinned chrome at 320x256
   (2026-12-02).** The slice 9 Firefox capture (#514, build `477c46bd`, Playwright Firefox 159) found, at 400% zoom
   (320x256), three focused controls ending partly under pinned chrome: "Powered by TattooOS" on `/artist/{slug}`

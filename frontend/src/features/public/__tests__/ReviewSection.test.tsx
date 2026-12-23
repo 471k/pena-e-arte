@@ -137,11 +137,11 @@ describe("ReviewSection — success auto-dismiss", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("success message uses muted green styling, not vivid green on black", async () => {
+  it("the success message uses the palette's own success colour", async () => {
     await submitReview();
     const status = screen.getByRole("status");
     expect(status.tagName).toBe("DIV");
-    expect(status.className).toContain("green-950");
+    expect(status.className).toContain("border-success-text/40 bg-success-text/10");
   });
 });
 
