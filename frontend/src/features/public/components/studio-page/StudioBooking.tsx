@@ -10,7 +10,7 @@ import { studioContactWays } from "./studioContactWays";
 import { StudioHoursDetails, StudioHoursPanel } from "./StudioHours";
 import { studioHoursView } from "./studioHoursView";
 import { useMinuteNow } from "./useMinuteNow";
-import type { NextOpenTime } from "./useNextOpenTime";
+import { hasPlaceForTime, type NextOpenTime } from "./useNextOpenTime";
 
 const CARD = "divide-y divide-rule rounded-lg border border-rule bg-card";
 const LOCAL_TIME = "Times are the studio’s local time.";
@@ -25,7 +25,7 @@ interface StudioBookingProps {
 export function StudioSideCard({ studio, next, bookTo }: StudioBookingProps) {
   const now = useMinuteNow();
   const hours = studioHoursView(studio, now);
-  const showsTimes = next.kind === "at" || !!hours?.week;
+  const showsTimes = hasPlaceForTime(next) || !!hours?.week;
 
   return (
     <div className={cn(CARD, "px-6 py-1 [&>*]:py-5")}>
@@ -56,7 +56,7 @@ export function StudioSideCard({ studio, next, bookTo }: StudioBookingProps) {
 export function StudioPhoneBox({ studio, next, bookTo }: StudioBookingProps) {
   const now = useMinuteNow();
   const hours = studioHoursView(studio, now);
-  const showsTimes = next.kind === "at" || !!hours?.week;
+  const showsTimes = hasPlaceForTime(next) || !!hours?.week;
   const bookable = studio.showBookingCta;
   // The part with the next open time holds only the large-text button when there is no time to name; then it, or the
   // whole box when it has nothing else either, waits for large text.

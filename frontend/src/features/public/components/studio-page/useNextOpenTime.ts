@@ -10,6 +10,10 @@ import { useMinuteNow } from "./useMinuteNow";
 /** What the page can say about the first time someone could book. "unknown" says nothing: the Book button never waits for it. */
 export type NextOpenTime = { kind: "loading" } | { kind: "none" } | { kind: "at"; text: string } | { kind: "unknown" };
 
+/** Whether a time stands on the page, or its place does: what is said about times ("the studio's local time") shows with
+ *  the place, so nothing below moves when the time arrives. */
+export const hasPlaceForTime = (next: NextOpenTime): boolean => next.kind === "loading" || next.kind === "at";
+
 const WITHOUT_SERVICES_MINUTES = 60;
 
 interface NextOpenTimeArgs {

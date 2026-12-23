@@ -5,7 +5,7 @@ import { visitorOnAnotherClock } from "../../studioOpenStatus";
 import { BOOK_BUTTON } from "./linkStyles";
 import { NextOpenTimeLines } from "./NextOpenTimeLines";
 import { useMinuteNow } from "./useMinuteNow";
-import type { NextOpenTime } from "./useNextOpenTime";
+import { hasPlaceForTime, type NextOpenTime } from "./useNextOpenTime";
 
 /**
  * When the artist's next open time is, and Book. Below page-lg the pinned bar carries the button (QuickBookBar), so here
@@ -16,7 +16,7 @@ export function ArtistBookingCard({ next, timeZone, bookTo, label }: {
 }) {
   const now = useMinuteNow();
   const button = <Button wrapLabel className={BOOK_BUTTON} asChild><Link to={bookTo}>{label}</Link></Button>;
-  const localTime = next.kind === "at" && visitorOnAnotherClock(now, timeZone)
+  const localTime = hasPlaceForTime(next) && visitorOnAnotherClock(now, timeZone)
     && <p className="text-sm text-muted-foreground">Times are the studio’s local time.</p>;
 
   return (

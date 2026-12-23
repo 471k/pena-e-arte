@@ -210,32 +210,36 @@ for (const state of [FULL_STUDIO, FULL_ARTIST]) {
     expect(wrong).toEqual([]);
   });
 
-  test(`${state[1]}: the Book button stands still when the next open time arrives`, async ({ page }) => {
-    for (const width of [1440, 390]) {
-      let release: () => void = () => undefined;
-      const held = new Promise<void>((resolve) => { release = resolve; });
-      await page.setViewportSize({ width, height: 900 });
-      await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
-      await answerOutsideRequests(page);
-      await mockApiFallback(page);
-      await mockPublicStudio(page);
-      await mockPublicArtist(page);
-      await page.route("**/booking/available-slots*", async (route) => {
-        await held;
-        await route.fulfill(json({ slots: [], nextAvailable: "2026-12-23T09:00:00Z" }));
-      });
-      await page.goto(state[1]);
-      await expect(page.getByTestId("next-open-time-loading").locator("visible=true")).toHaveCount(1);
-      await page.evaluate(() => document.fonts.ready);
-      // What stands under the time: the Book button in the card; on a phone the hours, or the portfolio.
-      const under = width === 1440
-        ? page.getByRole("link", { name: /^Book (an appointment|with Rafaela)$/ }).locator("visible=true").first()
-        : page.locator("details summary, #portfolio-heading").first();
-      const before = await under.boundingBox();
-      release();
-      await expect(page.getByText("Wed 23 Dec, 10:00").locator("visible=true")).toHaveCount(1);
-      expect(await under.boundingBox(), `${width}px`).toEqual(before);
-    }
+  // Both a visitor on the studio's clock and one on another: only the second is told whose time it is.
+  for (const timezoneId of ["Europe/Tirane", "UTC"]) test.describe(`from ${timezoneId}`, () => {
+    test.use({ timezoneId });
+    test(`${state[1]}: the Book button stands still when the next open time arrives`, async ({ page }) => {
+      for (const width of [1440, 390]) {
+        let release: () => void = () => undefined;
+        const held = new Promise<void>((resolve) => { release = resolve; });
+        await page.setViewportSize({ width, height: 900 });
+        await page.addInitScript(() => localStorage.setItem("cookie-consent", "accepted"));
+        await answerOutsideRequests(page);
+        await mockApiFallback(page);
+        await mockPublicStudio(page);
+        await mockPublicArtist(page);
+        await page.route("**/booking/available-slots*", async (route) => {
+          await held;
+          await route.fulfill(json({ slots: [], nextAvailable: "2026-12-23T09:00:00Z" }));
+        });
+        await page.goto(state[1]);
+        await expect(page.getByTestId("next-open-time-loading").locator("visible=true")).toHaveCount(1);
+        await page.evaluate(() => document.fonts.ready);
+        // What stands under the time: the Book button in the card; on a phone the hours, or the portfolio.
+        const under = width === 1440
+          ? page.getByRole("link", { name: /^Book (an appointment|with Rafaela)$/ }).locator("visible=true").first()
+          : page.locator("details summary, #portfolio-heading").first();
+        const before = await under.boundingBox();
+        release();
+        await expect(page.getByText("Wed 23 Dec, 10:00").locator("visible=true")).toHaveCount(1);
+        expect(await under.boundingBox(), `${width}px`).toEqual(before);
+      }
+    });
   });
 }
 

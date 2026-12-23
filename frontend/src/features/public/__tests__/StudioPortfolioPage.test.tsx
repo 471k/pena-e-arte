@@ -315,6 +315,17 @@ describe("StudioPortfolioPage", () => {
       show({ timezone: "Pacific/Auckland" });
       expect(screen.getAllByText("Times are the studio’s local time.")).toHaveLength(2); // the card and the phone box
     });
+
+    it("says so from the start, also where only the next open time shows, so nothing moves when it arrives", () => {
+      vi.setSystemTime(NOON_TUESDAY);
+      mockUseSlots.mockReturnValue({ currentData: undefined, isError: false });
+      show({ timezone: "Pacific/Auckland", hours: [] });
+      expect(screen.getAllByText("Times are the studio’s local time.")).toHaveLength(2);
+      cleanup();
+      mockUseSlots.mockReturnValue(slots(null));
+      show({ timezone: "Pacific/Auckland", hours: [] });
+      expect(screen.queryByText("Times are the studio’s local time.")).not.toBeInTheDocument();
+    });
   });
 
   describe("where nobody can be booked", () => {
