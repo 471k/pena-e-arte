@@ -108,9 +108,10 @@ public interface IIdentityService
     /// <summary>
     /// Creates an Identity user without a password (OAuth-only account).
     /// The caller must have already verified the user's email via an OAuth ID token.
+    /// Without a <paramref name="studioId"/> the account belongs to no studio yet, as with <see cref="CreateUserAsync"/>.
     /// </summary>
     Task<(bool Success, Guid UserId, string[] Errors)> CreateOAuthUserAsync(
-        string email, string role, Guid studioId, string? firstName);
+        string email, string role, Guid? studioId, string? firstName);
 
     /// <summary>
     /// Returns every studio a client has a "tenant_id" claim for (i.e. every studio

@@ -44,7 +44,7 @@ public class OAuthTokenValidatorTests : IDisposable
         return $$"""{"keys":[{"kty":"RSA","kid":"{{KeyId}}","use":"sig","alg":"RS256","n":"{{n}}","e":"{{e}}"}]}""";
     }
 
-    private string BuildSignedGoogleToken(string email = "user@example.com", string sub = "sub-123")
+    private string BuildSignedGoogleToken(string email = "user@example.com", string sub = "sub-123", Claim? emailVerified = null)
     {
         RsaSecurityKey key = new(_rsa) { KeyId = KeyId };
         SigningCredentials creds = new(key, SecurityAlgorithms.RsaSha256);
@@ -52,7 +52,9 @@ public class OAuthTokenValidatorTests : IDisposable
         JwtSecurityToken token = new(
             issuer: GoogleIssuer,
             audience: GoogleAudience,
-            claims: [new Claim("email", email), new Claim("sub", sub)],
+            claims: emailVerified is null
+                ? [new Claim("email", email), new Claim("sub", sub)]
+                : [new Claim("email", email), new Claim("sub", sub), emailVerified],
             expires: DateTime.UtcNow.AddMinutes(5),
             signingCredentials: creds);
 
@@ -77,6 +79,23 @@ public class OAuthTokenValidatorTests : IDisposable
         result.Email.Should().Be("user@example.com");
         result.ProviderUserId.Should().Be("sub-123");
         (await _cache.GetAsync("jwks_google")).Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData("true", ClaimValueTypes.Boolean, true)]
+    [InlineData("false", ClaimValueTypes.Boolean, false)]
+    [InlineData("true", ClaimValueTypes.String, true)]
+    [InlineData("false", ClaimValueTypes.String, false)]
+    [InlineData("yes", ClaimValueTypes.String, false)]
+    [InlineData(null, null, false)]
+    public async Task EmailVerified_IsTheTokensOwnWord_AndFalseWhenItSaysNothing(string? value, string? type, bool expected)
+    {
+        MockHttpReturnsJwks();
+        Claim? claim = value is null ? null : new Claim("email_verified", value, type);
+
+        OAuthUserInfo result = await CreateSut().ValidateGoogleTokenAsync(BuildSignedGoogleToken(emailVerified: claim), default);
+
+        result.EmailVerified.Should().Be(expected);
     }
 
     [Fact]

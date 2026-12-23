@@ -521,7 +521,7 @@ public class IdentityService(
     }
 
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateOAuthUserAsync(
-        string email, string role, Guid studioId, string? firstName)
+        string email, string role, Guid? studioId, string? firstName)
     {
         // Create the Identity user with no password — they will always sign in via OAuth.
         IdentityUser user = new() { UserName = email, Email = email, EmailConfirmed = true };
@@ -531,8 +531,11 @@ public class IdentityService(
             return (false, Guid.Empty, result.Errors.Select(e => e.Description).ToArray());
 
         await userManager.AddToRoleAsync(user, role);
-        await userManager.AddClaimAsync(user, new Claim("tenant_id", studioId.ToString()));
-        await userManager.SetAuthenticationTokenAsync(user, "App", "ActiveTenantId", studioId.ToString());
+        if (studioId is not null)
+        {
+            await userManager.AddClaimAsync(user, new Claim("tenant_id", studioId.Value.ToString()));
+            await userManager.SetAuthenticationTokenAsync(user, "App", "ActiveTenantId", studioId.Value.ToString());
+        }
         if (firstName is not null)
             await userManager.AddClaimAsync(user, new Claim(JwtRegisteredClaimNames.GivenName, firstName));
 

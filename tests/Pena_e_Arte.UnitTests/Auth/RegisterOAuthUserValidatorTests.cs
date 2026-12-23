@@ -35,6 +35,13 @@ public class RegisterOAuthUserValidatorTests
         _sut.ShouldFailOn(Command("google", "token", "client", Guid.Empty), "Request.StudioId");
     }
 
+    // Client sign-up has no studio: the first one is picked later, as with an email and a password.
+    [Fact]
+    public void Validate_NoStudio_IsValid()
+    {
+        _sut.ShouldBeValid(Command("google", "token", "client", null));
+    }
+
     [Fact]
     public void Validate_ValidCommand_IsValid()
     {
@@ -53,6 +60,6 @@ public class RegisterOAuthUserValidatorTests
             .Which.ErrorMessage.Should().Be("Role must be 'client'. Studio owners sign up at /register.");
     }
 
-    private static RegisterOAuthUserCommand Command(string provider, string idToken, string role, Guid studioId) =>
+    private static RegisterOAuthUserCommand Command(string provider, string idToken, string role, Guid? studioId) =>
         new(new RegisterOAuthUserRequest(provider, idToken, role, studioId));
 }

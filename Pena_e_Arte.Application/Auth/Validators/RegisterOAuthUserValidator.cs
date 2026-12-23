@@ -27,7 +27,8 @@ public class RegisterOAuthUserValidator : AbstractValidator<RegisterOAuthUserCom
             .Must(r => AllowedRoles.Contains(r, StringComparer.OrdinalIgnoreCase))
             .WithMessage("Role must be 'client'. Studio owners sign up at /register.");
 
+        // No studio is fine (a client picks one later); an empty id is a mistake.
         RuleFor(x => x.Request.StudioId)
-            .NotEmpty();
+            .NotEqual(Guid.Empty);
     }
 }

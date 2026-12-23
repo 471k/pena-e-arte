@@ -19,7 +19,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_GoogleHappyPath_ReturnsAuthResponse()
     {
         _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo("user@example.com", "sub-1", "Rui"));
+            .Returns(new OAuthUserInfo("user@example.com", "sub-1", "Rui", EmailVerified: true));
         _identity.LoginWithVerifiedEmailAsync("user@example.com")
             .Returns((true, "access-token", "refresh-token", (string?)null));
 
@@ -34,7 +34,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_AppleHappyPath_ReturnsAuthResponse()
     {
         _validator.ValidateAppleTokenAsync("apple-token", Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo("user@example.com", "sub-1", "Rui"));
+            .Returns(new OAuthUserInfo("user@example.com", "sub-1", "Rui", EmailVerified: true));
         _identity.LoginWithVerifiedEmailAsync("user@example.com")
             .Returns((true, "access-token", "refresh-token", (string?)null));
 
@@ -57,7 +57,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_NoAccountFound_ThrowsOAuthAccountNotFoundException_WithTheSameMessage()
     {
         _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo("nobody@example.com", "sub-1", null));
+            .Returns(new OAuthUserInfo("nobody@example.com", "sub-1", null, EmailVerified: true));
         _identity.LoginWithVerifiedEmailAsync("nobody@example.com")
             .Returns((false, (string?)null, (string?)null, "No account found with this email. Please register first."));
 
@@ -72,7 +72,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_AppleNoAccountFound_ThrowsOAuthAccountNotFoundException()
     {
         _validator.ValidateAppleTokenAsync("apple-token", Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo("nobody@example.com", "sub-1", null));
+            .Returns(new OAuthUserInfo("nobody@example.com", "sub-1", null, EmailVerified: true));
         _identity.LoginWithVerifiedEmailAsync("nobody@example.com")
             .Returns((false, (string?)null, (string?)null, "No account found with this email. Please register first."));
 
@@ -95,7 +95,7 @@ public class OAuthLoginCommandTests
     public async Task Handle_NoAccountFound_ThrowsBusinessRuleViolationException()
     {
         _validator.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo("nobody@example.com", "sub-1", null));
+            .Returns(new OAuthUserInfo("nobody@example.com", "sub-1", null, EmailVerified: true));
         _identity.LoginWithVerifiedEmailAsync("nobody@example.com")
             .Returns((false, (string?)null, (string?)null, "No account found with this email. Please register first."));
 

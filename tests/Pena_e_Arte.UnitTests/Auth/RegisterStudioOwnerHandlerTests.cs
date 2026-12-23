@@ -43,12 +43,12 @@ public class RegisterStudioOwnerHandlerTests
         _identity.GenerateEmailConfirmationTokenAsync(Arg.Any<Guid>()).Returns("token");
         _identity.CreateUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>())
             .Returns((true, _userId, Array.Empty<string>()));
-        _identity.CreateOAuthUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string?>())
+        _identity.CreateOAuthUserAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>())
             .Returns((true, _userId, Array.Empty<string>()));
         _oauth.ValidateGoogleTokenAsync("google-token", Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo(Email, "google-1", "Ana"));
+            .Returns(new OAuthUserInfo(Email, "google-1", "Ana", EmailVerified: true));
         _oauth.ValidateAppleTokenAsync("apple-token", Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo(Email, "apple-1", null));
+            .Returns(new OAuthUserInfo(Email, "apple-1", null, EmailVerified: true));
     }
 
     private Task<StudioResponse> Register(RegisterStudioOwnerRequest request, CancellationToken ct = default) =>
@@ -75,7 +75,7 @@ public class RegisterStudioOwnerHandlerTests
         result.Id.Should().Be(studio.Id);
         await _identity.Received(1).CreateUserAsync(Email, Password, "owner", studio.Id, null);
         await _identity.DidNotReceive().CreateOAuthUserAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string?>());
+            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>());
         await _identity.DidNotReceive().DeleteUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
 
         studio.OwnerEmail.Should().Be(Email);
@@ -206,7 +206,7 @@ public class RegisterStudioOwnerHandlerTests
     public async Task OAuthEmailDiffersFromTheStudios_Refused_NothingWritten()
     {
         _oauth.ValidateGoogleTokenAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo("someone-else@example.com", "google-2", null));
+            .Returns(new OAuthUserInfo("someone-else@example.com", "google-2", null, EmailVerified: true));
 
         await ShouldRefuse<UnauthorizedAccessException>(
             WithGoogle(), "You are not authorized to register as the owner of this studio.");
@@ -216,7 +216,7 @@ public class RegisterStudioOwnerHandlerTests
     public async Task OAuthEmailDiffersOnlyInCase_Accepted()
     {
         _oauth.ValidateGoogleTokenAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(new OAuthUserInfo("Owner@Example.com", "google-1", null));
+            .Returns(new OAuthUserInfo("Owner@Example.com", "google-1", null, EmailVerified: true));
 
         await Register(WithGoogle());
 
@@ -332,7 +332,7 @@ public class RegisterStudioOwnerHandlerTests
             await _identity.DidNotReceive().CreateUserAsync(
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>());
             await _identity.DidNotReceive().CreateOAuthUserAsync(
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string?>());
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>());
         }
         _jobs.ReceivedCalls().Should().BeEmpty();
         _sender.ReceivedCalls().Should().BeEmpty();

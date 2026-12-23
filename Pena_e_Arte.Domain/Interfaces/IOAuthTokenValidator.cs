@@ -3,11 +3,13 @@ namespace Pena_e_Arte.Domain.Interfaces;
 /// <summary>
 /// Claims extracted from a validated Google or Apple ID token.
 /// The validation has already verified the JWT signature against the provider's JWKS.
+/// <c>EmailVerified</c> is the provider's own word that the address belongs to this person; false when the token doesn't say.
 /// </summary>
 public record OAuthUserInfo(
     string Email,
     string ProviderUserId,
-    string? FirstName);
+    string? FirstName,
+    bool EmailVerified);
 
 public interface IOAuthTokenValidator
 {
