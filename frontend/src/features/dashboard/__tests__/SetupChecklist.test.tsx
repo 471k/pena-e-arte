@@ -154,6 +154,7 @@ function renderChecklist() {
       </MemoryRouter>
     </Provider>,
   );
+  return store;
 }
 
 function openStepKeys(): string[] {
@@ -238,18 +239,16 @@ describe("SetupChecklist", () => {
     const user = userEvent.setup();
     artistIds = ids;
     readinessResponse = withArtistButNoHours(ALL_ELEVEN_OPEN);
-    renderChecklist();
+    const store = renderChecklist();
     const step = await screen.findByTestId("setup-area-Artists");
     expect(within(step).getByRole("heading", { name: "Set your artist's working hours" })).toBeInTheDocument();
     expect(within(step).getByTestId("setup-badge")).toHaveTextContent("Clients can't book yet");
     expect(step).toHaveTextContent("Clients only see times inside an artist's working hours, and none are set.");
     expect(within(step).queryByRole("button", { name: "Add artist" })).not.toBeInTheDocument();
-    // The address depends on how many artists there are, so press until that answer is in.
-    await waitFor(async () => {
-      const button = within(screen.getByTestId("setup-area-Artists")).getByRole("button", { name: "Set working hours" });
-      await user.click(button);
-      expect(screen.getByTestId(page)).toHaveTextContent(address);
-    });
+    // The address depends on how many artists there are, so press once that answer is in.
+    await waitFor(() => expect(artistsApi.endpoints.getArtists.select(undefined)(store.getState()).isSuccess).toBe(true));
+    await user.click(within(screen.getByTestId("setup-area-Artists")).getByRole("button", { name: "Set working hours" }));
+    expect(screen.getByTestId(page)).toHaveTextContent(address);
   });
 
   it("asks for hours without a review badge when the studio has none at all", async () => {
