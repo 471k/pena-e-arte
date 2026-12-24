@@ -19,4 +19,8 @@ public record PlatformSubscriptionResponse(
     string? PokSubscriptionPrefix = null,
     string? PokState = null,
     // CASH-PLANS: the plan the studio is on, so "Record payment" starts with it chosen.
-    Guid? PlanId = null);
+    Guid? PlanId = null,
+    // CASH-PLANS: a month paid in cash or by bank transfer that ended with no payment recorded: when it ended, and the
+    // day the studio moves to Free if none is (both UTC). An excluded plan has the first and not the second.
+    DateTime? CashUnpaidSince = null,
+    DateTime? CashMovesToFreeOn = null);

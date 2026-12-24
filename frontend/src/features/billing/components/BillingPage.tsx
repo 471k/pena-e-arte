@@ -40,6 +40,8 @@ import { priceFor, toConfirmation, type SubscriptionResponse, type OwnerPlanResp
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { BookingCapCallout } from "./BookingCapCallout";
 import { BillingDetailsCard } from "./BillingDetailsCard";
+import { UnpaidCashNotice } from "./UnpaidCashNotice";
+import { unpaidCashMonth } from "../unpaidCashPlan";
 
 // GetCancellationQuoteQuery's response has no currency field of its own (there's only ever
 // one platform currency, MrrRules.PlatformCurrency) — used only where no PlanResponse with
@@ -652,6 +654,8 @@ export function BillingPage() {
   const isFreePlan    = (currentPrice?.price ?? -1) === 0;
   // #596: past the period end, the plan is kept while the saved card is charged or tried again (server switch on only).
   const chargeHold    = !isPokBilled && sub.pendingPlanId ? (sub.pokChargeHold ?? null) : null;
+  // CASH-PLANS: a month paid by hand is over and none is recorded for the next one: seven days, then Free.
+  const unpaidMonth   = unpaidCashMonth(sub, studio?.timezone);
   // Free-plan studios are Active + cash-billed by the existing model, but still need a
   // way to move to a paid plan — canSubscribe therefore also covers "Active on Free".
   // A POK past-due studio keeps its plan while POK retries: it fixes the card, it doesn't buy again.
@@ -728,6 +732,10 @@ export function BillingPage() {
           </Card>
         )}
 
+        {unpaidMonth && (
+          <UnpaidCashNotice month={unpaidMonth} planName={currentPlan?.name ?? null} canPayByCard={!paidUnavailable} />
+        )}
+
         {/* Status card */}
         <Card>
           <CardContent className="p-5 space-y-4">
@@ -786,7 +794,7 @@ export function BillingPage() {
                       ? <span className="text-warning-text dark:text-amber-400">Cancels on {formatDate(sub.currentPeriodEnd)}</span>
                       : isPokBilled
                         ? <span>Renews on {formatDate(sub.currentPeriodEnd)}</span>
-                        : <span>Active until {formatDate(sub.currentPeriodEnd)}</span>
+                        : <span>Paid until {formatDate(sub.currentPeriodEnd)}</span>
                     }
                   </div>
                 )}
@@ -1050,11 +1058,11 @@ export function BillingPage() {
                 Cash-billed subscription
               </p>
               <p className="text-muted-foreground">
-                {paidUnavailable
+                {paidUnavailable || unpaidMonth
                   ? "Your subscription is settled in cash."
                   : "Your subscription is settled in cash. Want to pay by card instead? Switch to card billing below: you pay on POK's secure page and your plan renews automatically from the end of your paid period."}
               </p>
-              {!paidUnavailable && (
+              {!paidUnavailable && !unpaidMonth && (
                 <Button
                   size="sm"
                   className="w-full gap-1.5"
@@ -1064,16 +1072,19 @@ export function BillingPage() {
                   Switch to card billing
                 </Button>
               )}
-              <p className="text-xs text-muted-foreground">
-                Prefer to keep paying cash?{" "}
-                <a
-                  href={`mailto:${import.meta.env.VITE_CONTACT_EMAIL ?? "contact@tattooos.co"}`}
-                  className="font-medium underline underline-offset-4"
-                >
-                  Contact us
-                </a>
-                .
-              </p>
+              {/* While a month is unpaid, the notice at the top has both ways to pay. */}
+              {!unpaidMonth && (
+                <p className="text-xs text-muted-foreground">
+                  Prefer to keep paying cash?{" "}
+                  <a
+                    href={`mailto:${import.meta.env.VITE_CONTACT_EMAIL ?? "contact@tattooos.co"}`}
+                    className="font-medium underline underline-offset-4"
+                  >
+                    Contact us
+                  </a>
+                  .
+                </p>
+              )}
               {/* W5: once a cancel is scheduled, the "Subscription ending" card above offers "Keep my plan" instead. */}
               {!sub.cancelAtPeriodEnd && (
                 <Button

@@ -186,6 +186,7 @@ public static class InfrastructureServiceExtensions
         services.AddTransient<OrphanedObjectSweepJob>();
         services.Configure<SubscriptionLifecycleSweepOptions>(configuration.GetSection(SubscriptionLifecycleSweepOptions.Section));
         services.AddTransient<SubscriptionLifecycleSweepJob>();
+        services.AddTransient<UnpaidCashPlanSteps>();
         // The sweep sends the 48-hour trial warning through it (rule 5); Hangfire also runs it as a scheduled job.
         services.AddTransient<TrialExpiryWarningJob>();
         services.AddTransient<PokSubscriptionReconciliationJob>();

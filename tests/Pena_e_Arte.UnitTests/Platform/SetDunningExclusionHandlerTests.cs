@@ -40,6 +40,36 @@ public class SetDunningExclusionHandlerTests
             .DunningExcludedManually.Should().BeFalse();
     }
 
+    // CASH-PLANS: an unpaid cash plan that was left alone starts over, so its owner is told and gets seven full days.
+    [Fact]
+    public async Task Handle_ExclusionEnds_AnUnpaidMonthStartsOver()
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedSubscription(studioId, dunningExcluded: true, told: true);
+
+        await CreateSut().Handle(
+            new SetDunningExclusionCommand(studioId, new SetDunningExclusionRequest(false)), default);
+
+        Subscription row = _db.Subscriptions.Single(s => s.StudioId == studioId);
+        (row.CashNoticeFor, row.CashNoticeAt, row.CashReminderFor).Should().Be((null, null, null));
+    }
+
+    [Theory]
+    [InlineData(false, true)]  // excluded now: what was sent stays on record
+    [InlineData(false, false)] // it wasn't excluded: nothing changes
+    public async Task Handle_OtherwiseWhatWasSentIsKept(bool excludedBefore, bool excluded)
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedSubscription(studioId, excludedBefore, told: true);
+
+        await CreateSut().Handle(
+            new SetDunningExclusionCommand(studioId, new SetDunningExclusionRequest(excluded)), default);
+
+        Subscription row = _db.Subscriptions.Single(s => s.StudioId == studioId);
+        row.CashNoticeFor.Should().Be(row.CurrentPeriodEnd);
+        row.CashNoticeAt.Should().NotBeNull();
+    }
+
     [Fact]
     public async Task Handle_NoSubscriptionForStudio_ThrowsNotFoundException()
     {
@@ -61,15 +91,19 @@ public class SetDunningExclusionHandlerTests
         command.AuditStudioId.Should().Be(studioId);
     }
 
-    private async Task SeedSubscription(Guid studioId, bool dunningExcluded = false)
+    private async Task SeedSubscription(Guid studioId, bool dunningExcluded = false, bool told = false)
     {
+        DateTime end = DateTime.UtcNow.AddDays(-2);
         _db.Subscriptions.Add(new Subscription
         {
             StudioId = studioId,
             Status = SubscriptionStatus.PastDue,
             PastDueSince = DateTime.UtcNow.AddDays(-2),
             DunningExcludedManually = dunningExcluded,
-            CurrentPeriodEnd = DateTime.UtcNow.AddDays(-2),
+            CurrentPeriodEnd = end,
+            CashNoticeFor = told ? end : null,
+            CashNoticeAt = told ? end.AddHours(8) : null,
+            CashReminderFor = told ? end : null,
             GracePeriodEnd = DateTime.UtcNow.AddDays(5),
         });
         await _db.SaveChangesAsync();

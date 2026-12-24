@@ -362,6 +362,27 @@ public class PlanLimitServiceTests
         result.Locations.Max.Should().BeNull();
     }
 
+    // CASH-PLANS: a job has no current tenant; it asks for one studio by its id.
+    [Fact]
+    public async Task GetStudioUsageSnapshotAsync_ReadsThatStudio_NotTheTenant()
+    {
+        Guid other = Guid.NewGuid();
+        Plan free = new() { Name = "Free", MaxArtists = 1, MaxStorageGb = 1 };
+        _db.Plans.Add(free);
+        _db.Studios.Add(new Studio { Id = other, Name = "Other", Slug = "other", StorageUsageBytes = 2L * 1024 * 1024 * 1024 });
+        _db.Subscriptions.Add(new Subscription { StudioId = other, PlanId = free.Id, Status = SubscriptionStatus.Active });
+        _db.Artists.Add(new Artist { StudioId = other });
+        _db.Artists.Add(new Artist { StudioId = other });
+        await _db.SaveChangesAsync();
+
+        PlanUsageSnapshot? result = await CreateSut().GetStudioUsageSnapshotAsync(other);
+
+        result!.PlanName.Should().Be("Free");
+        result.Artists.Should().Be(new PlanUsageDimension(2, 1));
+        result.StorageOverCap.Should().BeTrue();
+        (await CreateSut().GetUsageSnapshotAsync()).Should().BeNull("the tenant itself has no subscription here");
+    }
+
     [Fact]
     public async Task GetUsageSnapshotAsync_WithAPlan_IsNotTrial_FU10()
     {

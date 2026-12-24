@@ -383,7 +383,8 @@ public static class PokBillingEmails
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
 
-    private static string Wrap(string heading, string studioName, string paragraph, string url, string button) =>
+    /// <summary>The layout of every billing email to an owner. The heading and the paragraph are HTML already.</summary>
+    internal static string Wrap(string heading, string studioName, string paragraph, string url, string button) =>
         $"""
         <!DOCTYPE html>
         <html>

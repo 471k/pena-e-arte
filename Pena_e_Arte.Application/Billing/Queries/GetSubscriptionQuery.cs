@@ -72,11 +72,16 @@ public class GetSubscriptionHandler(
                     && (s.State == LaunchOfferStepUpState.Notified || s.State == LaunchOfferStepUpState.Scheduled), ct)
             : null;
 
+        // CASH-PLANS: the month paid by hand is over and nothing is recorded. An excluded plan says nothing: it stays.
+        DateTime now = clock.GetUtcNow().UtcDateTime;
+        bool cashUnpaid = UnpaidCashPlan.MayBeUnpaid(subscription, now)
+            && await db.Subscriptions.WhereUnpaidCashPlanMovesToFree(db, now).AnyAsync(s => s.Id == subscription.Id, ct);
+
         return response with
         {
             BillingProvider = billing.Provider.ToString(),
             PokCurrency = PokCurrencies.ForStudio(subscription.Studio?.Currency),
-            PokSubscriptionState = PokSubscriptionStates.Describe(subscription, plan, clock.GetUtcNow().UtcDateTime),
+            PokSubscriptionState = PokSubscriptionStates.Describe(subscription, plan, now),
             PokBilled = pokBilled,
             // W1 S5a: the amount actually billed (an offer subscriber's 400, not the 2,000 list price).
             PokBilledAmount = pokBilled ? subscription.BilledUnitAmount : null,
@@ -97,6 +102,8 @@ public class GetSubscriptionHandler(
             PokChargeHold = !held ? null : open!.Status == PokPeriodEndChargeStatus.Retrying ? "retrying" : "charging",
             PokPlanKeptUntil = keptUntil,
             PokChargeNextTryAt = cardTriedAgain ? open!.NextRetryAt : null,
+            CashUnpaidSince = cashUnpaid ? subscription.CurrentPeriodEnd : null,
+            CashMovesToFreeOn = cashUnpaid ? UnpaidCashPlan.MovesToFreeOn(subscription, now) : null,
         };
     }
 

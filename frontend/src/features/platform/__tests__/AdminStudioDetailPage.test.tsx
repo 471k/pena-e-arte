@@ -736,6 +736,22 @@ describe("AdminStudioDetailPage", () => {
       expect(within(review).getByText(/^Ink Soul stays on Starter, at /)).toBeInTheDocument();
     });
 
+    it("an unpaid month says since when and until when; an excluded plan has no second date", async () => {
+      show({ billedBy: "Cash", cashUnpaidSince: "2027-01-19T12:00:00Z", cashMovesToFreeOn: "2027-01-27T12:00:00Z" });
+      renderPage();
+      expect(await screen.findByTestId("unpaid-cash")).toHaveTextContent("Unpaid since 19 Jan 2027 · Free on 27 Jan 2027");
+      expect(screen.getByRole("button", { name: /^record payment$/i })).toBeInTheDocument();
+      cleanup();
+      show({ billedBy: "Cash", cashUnpaidSince: "2027-01-19T12:00:00Z", cashMovesToFreeOn: null });
+      renderPage();
+      expect(await screen.findByTestId("unpaid-cash")).toHaveTextContent("Unpaid since 19 Jan 2027 · excluded");
+      cleanup();
+      show({ billedBy: "Cash" });
+      renderPage();
+      expect(await screen.findByText("Paid until")).toBeInTheDocument();
+      expect(screen.queryByTestId("unpaid-cash")).not.toBeInTheDocument();
+    });
+
     it("on Free and in its trial, a payment can be recorded too", async () => {
       show({ billedBy: null, planName: "Free", planId: "plan-free" });
       renderPage();

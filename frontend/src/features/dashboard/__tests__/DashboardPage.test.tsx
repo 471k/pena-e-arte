@@ -443,6 +443,22 @@ describe("DashboardPage", () => {
     expect(await screen.findByText(/Trial ends in/i)).toBeInTheDocument();
   });
 
+  it("an unpaid cash month (CASH-PLANS) → the plan and the day in the studio's zone; the button opens Billing", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/billing/subscription", () =>
+        HttpResponse.json({
+          ...SUB_ACTIVE, planId: "plan-solo", currentPeriodEnd: "2027-01-19T22:30:00Z",
+          cashUnpaidSince: "2027-01-19T22:30:00Z", cashMovesToFreeOn: "2027-01-27T07:17:00Z",
+        })),
+      http.get("http://localhost/api/v1/billing/plans", () => HttpResponse.json([{ id: "plan-solo", name: "Solo", prices: [] }])),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText("Your Solo month has ended. Pay by 27 Jan 2027 to keep it.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open billing" }));
+    expect(screen.getByTestId("billing-page")).toBeInTheDocument();
+  });
+
   it("Trialing → countdown shows 7 days when 7 days remain", async () => {
     server.use(
       http.get("http://localhost/api/v1/billing/subscription", () =>

@@ -137,6 +137,10 @@ export interface PlatformSubscriptionResponse {
   pokSubscriptionPrefix?: string | null;
   pokState?:              "pending" | "active" | "past_due" | "cancelling" | null;
   planId?:                string | null;
+  // CASH-PLANS: a month paid by hand that ended with no payment recorded, and the day the studio moves to Free if none is.
+  // An excluded plan has the first and not the second.
+  cashUnpaidSince?:       string | null;
+  cashMovesToFreeOn?:     string | null;
 }
 
 // W1 S3: the admin's POK re-sync answer.

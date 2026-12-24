@@ -321,7 +321,7 @@ describe("SubscriptionOversightPage", () => {
     // ExtendTrialHandler refuses PastDue (Phi, 19 Nov): a trial date can't restore a past-due studio's access.
     expect(screen.queryByRole("button", { name: /extend trial|grant extension/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /activate subscription for overdue studio/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /exclude overdue studio from dunning/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /exclude from dunning: overdue studio/i })).toBeInTheDocument();
   });
 
   it("a cancelled studio is not offered Extend trial either, and keeps Activate (Phi, 20 Nov)", async () => {
@@ -710,7 +710,7 @@ describe("D04: dunning exclusion's receipt and reason", () => {
     );
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /exclude overdue studio from dunning/i }));
+    await user.click(await screen.findByRole("button", { name: /exclude from dunning: overdue studio/i }));
     const receipt = (await screen.findByText(/overdue studio is excluded from dunning reminders\. its access is unchanged\./i)).closest("[role='status']") as HTMLElement;
     expect(within(receipt).getByRole("link", { name: /view in the audit log/i }))
       .toHaveAttribute("href", "/platform/audit-log?studioId=pd1&action=Subscription.DunningExclusionChanged");
@@ -726,7 +726,7 @@ describe("D04: dunning exclusion's receipt and reason", () => {
     );
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /exclude overdue studio from dunning/i }));
+    await user.click(await screen.findByRole("button", { name: /exclude from dunning: overdue studio/i }));
     await waitFor(() => expect(error).toHaveBeenCalledWith("Only a past-due studio can be excluded."));
     error.mockRestore();
   });
@@ -780,5 +780,80 @@ describe("D04: dunning exclusion's receipt and reason", () => {
 
     expect(await screen.findByTestId("billed-by")).toHaveTextContent("Billed by: Cash");
     expect(screen.queryByRole("button", { name: /re-sync/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("CASH-PLANS: a cash or bank transfer plan with no payment for the next month", () => {
+  const DAY = 86_400_000;
+  const CASH: PlatformSubscriptionResponse = {
+    ...SUBS[0], studioId: "cash1", studioName: "Ink Lab", studioSlug: "ink-lab", planName: "Solo", planId: "plan-1", billedBy: "Cash",
+    trialExpiresAt: null, currentPeriodEnd: "2027-01-19T12:00:00Z",
+    cashUnpaidSince: "2027-01-19T12:00:00Z", cashMovesToFreeOn: "2027-01-27T12:00:00Z",
+  };
+  const EXCLUDED: PlatformSubscriptionResponse = {
+    ...CASH, studioId: "cash2", studioName: "Black Rose", studioSlug: "black-rose", dunningExcludedManually: true, cashMovesToFreeOn: null,
+  };
+  const show = (...rows: PlatformSubscriptionResponse[]) =>
+    server.use(http.get("http://localhost/api/v1/platform/subscriptions", () => HttpResponse.json(rows)));
+
+  it("says since when and until when, with Record payment beside it, in place of 'Paid until'", async () => {
+    show(CASH);
+    renderPage();
+    expect(await screen.findByTestId("unpaid-cash")).toHaveTextContent("Unpaid since 19 Jan 2027 · Free on 27 Jan 2027");
+    expect(screen.queryByText(/paid until/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Record payment for Ink Lab" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Exclude From Dunning: Ink Lab" }))
+      .toHaveAccessibleDescription("Exclude From Dunning: no emails, and it stays on Solo.");
+  });
+
+  it("an excluded one says so, and what turning the reminders on again does", async () => {
+    show(EXCLUDED);
+    renderPage();
+    expect(await screen.findByTestId("unpaid-cash")).toHaveTextContent("Unpaid since 19 Jan 2027 · excluded");
+    expect(screen.getByRole("button", { name: "Re-enable Reminders: Black Rose" }))
+      .toHaveAccessibleDescription("Re-enable Reminders: a new email, and seven days to pay.");
+  });
+
+  it("the Unpaid chip shows only those, and only while there are any", async () => {
+    show(...SUBS, CASH, EXCLUDED);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Unpaid (2)" }));
+    expect(screen.getAllByTestId("unpaid-cash")).toHaveLength(2);
+    expect(screen.queryByText("Active Studio")).not.toBeInTheDocument();
+    // Their status is still Active: nothing is blocked while the month is unpaid.
+    expect(screen.getByRole("button", { name: "Active (3)" })).toBeInTheDocument();
+    cleanup();
+    show(...SUBS);
+    renderPage();
+    await screen.findByText("Active Studio");
+    expect(screen.queryByRole("button", { name: /^Unpaid/ })).not.toBeInTheDocument();
+  });
+
+  it("'Days overdue' puts the longest unpaid first", async () => {
+    show(
+      { ...CASH, studioId: "u3", studioName: "Three days", cashUnpaidSince: new Date(Date.now() - 3 * DAY - 3_600_000).toISOString() },
+      { ...SUBS[0], studioId: "ok", studioName: "Paid" },
+      { ...CASH, studioId: "u6", studioName: "Six days", cashUnpaidSince: new Date(Date.now() - 6 * DAY - 3_600_000).toISOString() },
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Three days");
+    await user.selectOptions(screen.getByLabelText("Sort subscriptions"), "daysOverdue");
+    expect(screen.getAllByText(/^(Three days|Six days|Paid)$/).map((el) => el.textContent)).toEqual(["Six days", "Three days", "Paid"]);
+  });
+
+  it("the receipts say what the exclusion does to such a plan", async () => {
+    server.use(http.post("http://localhost/api/v1/platform/studios/:studioId/subscription/dunning-exclusion", () => new HttpResponse(null, { status: 204 })));
+    show(CASH);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Exclude From Dunning: Ink Lab" }));
+    expect(await screen.findByText("Ink Lab is excluded: no emails, and it stays on Solo.")).toBeInTheDocument();
+    cleanup();
+    show(EXCLUDED);
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Re-enable Reminders: Black Rose" }));
+    expect(await screen.findByText("Reminders are on again for Black Rose. It gets a new email and seven days to pay.")).toBeInTheDocument();
   });
 });

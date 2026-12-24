@@ -2142,7 +2142,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner],
     title: "Understand your plan, trial, and billing",
     route: "/billing",
-    keywords: ["subscription", "invoices", "plan usage", "update card", "retry payment", "change card", "pok", "sms allowance", "campaign emails", "booking limit", "refund owed", "payment received", "payment confirmation", "receipt", "yearly refund", "bank transfer", "change plan", "upgrade", "downgrade", "scheduled plan change", "tax invoice", "fiscal invoice", "nipt", "personal number", "business details", "billing address"],
+    keywords: ["subscription", "invoices", "plan usage", "update card", "retry payment", "change card", "pok", "sms allowance", "campaign emails", "booking limit", "refund owed", "payment received", "payment confirmation", "receipt", "yearly refund", "bank transfer", "cash", "paid until", "month ended", "pay the next month", "change plan", "upgrade", "downgrade", "scheduled plan change", "tax invoice", "fiscal invoice", "nipt", "personal number", "business details", "billing address"],
     summary: "Shows your studio's current subscription plan, status, and usage against your plan's limits, plus options to change or manage your billing.",
     steps: [
       "Go to Billing to see your plan, status, and next renewal or trial end date.",
@@ -2162,6 +2162,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "What you confirm is exactly what happens. If the amount changes while the message is open (for example a new month of your yearly plan starts), nothing is cancelled: the message shows the new amount and you confirm again if you still want to.",
       "Paying by card through POK? The price on your plan card is what you're actually charged: if you subscribed during a launch offer, that's the offer price, not the list price.",
       "If a card payment through POK fails, Billing shows \"Payment Failed\", the date POK tries your card again (when POK has told us), and a \"Retry payment\" button. Retrying charges the card straight away and uses one of POK's scheduled retries, so the page asks you first. If the bank declines, update the card, then retry. When the retry goes through, the warning at the top of the app goes away too.",
+      "Paying in cash or by bank transfer? Billing shows \"Paid until\" with the date. When that month ends and we haven't recorded a payment for the next one, nothing is blocked: your studio keeps its plan for seven more days. We email your studio's owner address when the month ends, again three days later, and when the plan ends. Meanwhile Billing and your dashboard name the last day to pay. Pay by then in cash, by bank transfer or by card (\"Switch to card billing\"), and your plan goes on; after that day your studio moves to the Free plan. Nothing is deleted, and you can choose a plan again at any time.",
+      "Already paid in cash or by transfer, and the message is still there? Reply to the email or click \"Contact us\" on Billing, and we'll record it. The next month starts where the last one ended, so paying a few days late or early doesn't move your date.",
       "If your plan was activated by the TattooOS team (paid in cash or by transfer), cancelling keeps your plan until the end of the period you paid for, then your studio moves to the Free plan. Until then, Billing shows \"Subscription ending\" with the date, and \"Keep my plan\" undoes the cancellation. No refund applies.",
       "Paying monthly by card through POK? \"Cancel plan\" tells POK to stop at the end of the period you've paid for. The message says the date: you keep everything until then, then your studio moves to the Free plan. No refund applies, except in your first paid month (see below). This can't be undone: POK can't restart a cancelled card plan, so after that date choose a plan again on Billing. You get an email confirming it. If POK isn't answering, the message says so and nothing changes: try again in a few minutes.",
       "In your first paid month (a yearly plan: up to 30 days after its first payment) \"Cancel plan\" works differently, once per studio (Studio Terms clause 8A): your plan ends today, your studio moves to the Free plan, and your first payment comes back in full by bank transfer. The message says so before you confirm.",
@@ -2212,7 +2214,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "What happens if a payment fails",
     route: "/dashboard",
     keywords: ["past due", "payment failed", "overdue", "declined card", "dunning", "billing reminder", "retry payment", "pok"],
-    summary: "If a card payment for your plan fails, your studio isn't suspended: it keeps working while POK tries the card again, and you see a banner and get reminder emails meanwhile.",
+    summary: "If a card payment for your plan fails, your studio isn't suspended: it keeps working while POK tries the card again, and you see a banner and get reminder emails meanwhile. A plan paid in cash or by bank transfer has seven days as well.",
     steps: [
       "An amber banner appears at the top of every page for you, the owner: your last card payment didn't go through.",
       "You'll also receive reminder emails on day 1, day 3, and day 7 after the payment first failed.",
@@ -2222,7 +2224,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Paying by card through POK? Your studio keeps working while POK tries the card again over the next days, and the banner (amber) says so, with the date of the next try when POK has told us. The reminder emails give that date too. Open Billing from it to update the card or retry the payment now. If every try fails, your studio moves to the Free plan and you get an email saying why; your data stays, and you can subscribe again at any time.",
       "Paying by card through POK? Every page and button keeps working during POK's retries, until your studio moves to the Free plan.",
-      "On a plan paid in cash or by transfer, where a page can't save while the payment is overdue (for example Studio Settings or adding an artist), its Save button stays on screen and says why when you hover over it or move to it with the Tab key.",
+      "On a plan paid in cash or by bank transfer, every page and button keeps working too when a month ends and the next one isn't paid yet. You have seven days from our first email; Billing and your dashboard name the last day. After that your studio moves to the Free plan.",
       "If reminder emails keep arriving after you've already fixed billing, contact support — there may be a delay in the payment reflecting on our side.",
     ],
     relatedArticleIds: ["owner-billing"],
@@ -2514,7 +2516,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Gross and Net Revenue Retention measure the last full calendar month (the tile names it, e.g. \"August 2026\"), never the month in progress — a rate over a half-finished month would read near 100% early on and drift down. They compare that month's contraction and churn (gross), plus expansion (net), against the MRR that existed at the start of it. New and reactivated studios aren't counted. They show \"—\" until a full month of recorded revenue exists. They count euro and lek studios together: lek is converted at the newest Bank of Albania rate, and each tile names the rate's date. If no rate is stored, they show \"—\" and say so. A studio that moves between euros and lek counts as kept, and only a difference in what it pays counts.",
       "Suspended studios' revenue is shown as \"paused\" on the Suspended card, not in MRR.",
       "\"Discounts this month\" sums referral discounts and credits actually applied to paid invoices — it doesn't reduce MRR (MRR is contracted revenue). \"Discounted this month\" and \"refunded this month\" on the MRR card are euro amounts. Refunds in lek are listed in the Refunds card.",
-      "A past-due studio isn't offered Extend trial: a new trial date wouldn't change anything. A card plan keeps its access while POK tries the payment again (days 1, 3 and 7) and moves to the Free plan if it still fails. A cash or transfer plan is blocked until the overdue payment is paid (the owner updates their billing details) or you record a cash payment with Activate on the studio's page. Exclude From Dunning only stops the reminder emails; a blocked studio stays blocked.",
+      "A past-due studio isn't offered Extend trial: a new trial date wouldn't change anything. A card plan keeps its access while POK tries the payment again (days 1, 3 and 7) and moves to the Free plan if it still fails. A plan paid in cash or by bank transfer is never past due: when its month ends unpaid it stays Active for seven days, shows as \"Unpaid\" in Subscriptions, and then moves to the Free plan unless you record a payment.",
     ],
   },
   {
@@ -2608,7 +2610,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Platform alerts",
     route: "/notifications",
-    keywords: ["new studio", "registration alert", "notification bell", "email log", "platform alerts", "reminder", "first paying studio", "paying studios", "Resend", "email limit", "invoice reminder", "invoices to issue"],
+    keywords: ["new studio", "registration alert", "notification bell", "email log", "platform alerts", "reminder", "first paying studio", "paying studios", "Resend", "email limit", "invoice reminder", "invoices to issue", "unpaid plan", "cash plan"],
     summary: "Every time a new studio registers on the platform, you get an email and a bell notification — live if you're connected, waiting for you next time you open the bell otherwise. The same way, you're reminded at the first paying studio, at 10 paying studios, and when a day's emails near Resend's free limit.",
     steps: [
       "Watch the bell in the header — its unread count updates instantly when a new studio registers while you're logged in, no refresh needed.",
@@ -2617,6 +2619,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Go to Notifications to see the full history, including past studio-registration notices, across every studio — not just one.",
       "The same bell and email also bring three platform reminders: \"First paying studio: switch on the database standby and raise the spend alert to about $90\" (once, when the first studio pays), \"10 paying studios: upgrade Resend to Pro ($20 a month, no daily limit), as you asked on 10 Dec\" (once, with the reminder to build the deposit fee/net and refund history before about 10 studios connect POK), and \"Today's emails reached 70 of Resend's 100-a-day free limit\" (at most once a day).",
       "Invoices to issue: when a card payment, paid refund or paid cash activation needs a fiscal invoice, you get \"New invoice to issue: <studio>\" (one email for all the new ones), and from 08:00 Tirana time a daily line, \"Invoices to issue: N overdue, N due within 24 hours\", naming the studios. They carry studio names, counts and times only, never the buyer's NIPT, personal number or address; a test studio's items don't remind you.",
+      "Unpaid plans: when a month paid in cash or by bank transfer ends and no payment is recorded for the next one, you get \"Unpaid plan: <studio>\" (one email for several), from 08:00 Tirana time and at most once a day: when it starts, and again the day before the studio moves to Free. It names the plan, the day the month ended and the day it moves. If the email to the owner couldn't be sent, it says so every day until one goes out; the studio stays on its plan until then. Excluded and test studios aren't in it.",
     ],
     tips: [
       "Unlike an owner's notification log (scoped to their own studio), yours shows this platform-wide event for every studio that has ever registered.",
@@ -2678,10 +2681,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Oversee all subscriptions",
     route: "/platform/subscriptions",
-    keywords: ["billing oversight", "subscription status", "dunning", "past due reminders", "exclude from dunning", "pok", "billed by", "re-sync", "resync"],
+    keywords: ["billing oversight", "subscription status", "dunning", "past due reminders", "exclude from dunning", "unpaid", "cash", "bank transfer", "record payment", "pok", "billed by", "re-sync", "resync"],
     summary: "A full list of every studio's subscription status across the platform, so you can review and manage billing situations one by one.",
     steps: [
-      "Filter by status using the chips at the top (Active, Trialing, Grace Period, Past Due, Cancelled, etc.).",
+      "Filter by status using the chips at the top (Active, Trialing, Grace Period, Past Due, Cancelled, etc.). \"Unpaid\" shows the plans paid in cash or by bank transfer whose month ended with no payment recorded for the next one; the chip is there only while there are any.",
       "Search by studio name or slug.",
       "Sort by trial end date, period end date, days overdue, or studio name. The status, the sort and the page are kept in the page's address, so a reload or a shared link opens the same view; the search box isn't, so what you type never goes in an address.",
       "Use each row's Extend Trial, Activate, or Cancel Subscription buttons as needed. On a plan paid in cash or by bank transfer, Activate is called Record payment; a studio that pays by card has neither. Each opens the same review as on the Studios list and the studio's page: who it's for, what will happen, and what can't be undone.",
@@ -2689,6 +2692,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Re-sync with POK\" to read that studio's subscription from POK and apply it now, for example when the row looks out of date. The receipt says what changed, and the re-sync is recorded in the audit log.",
       "Click \"cancellations from POK\" to open the audit log filtered to that studio's cancellations made from POK's own emails, outside TattooOS.",
       "For a Past Due studio, the row shows how many days overdue it is, and an \"Exclude From Dunning\" button — use it to stop that studio's automated day-1/3/7 reminder emails (e.g. while you're handling their case manually). Click \"Re-enable Reminders\" to turn them back on.",
+      "A cash or transfer plan whose month ended unpaid stays Active and says \"Unpaid since … · Free on …\". The owner gets an email when the month ends, another three days later, and seven days after the first one the studio moves to the Free plan. Click \"Record payment\" once you have the money, and all of it stops. \"Exclude From Dunning\" on such a plan means no emails, and it stays on its plan until you turn the reminders on again; then the owner gets a new email and seven days to pay.",
       "At the bottom of the page, the \"Data maintenance\" card runs two one-time backfills for subscriptions that existed before those features: Step 1 records what each subscription is actually billed, Step 2 seeds the recorded revenue history behind the dashboard's MRR charts. Run them in that order. Each asks you to confirm, then shows what it did. Step 1 also lists every cash-billed studio it assumed a price for, by studio name and slug with the assumed monthly price, each linking to that studio's page so you can review it. Both are safe to run again — only data that's still missing is filled in.",
       "\"Private file storage\" on the same card moves older client files to private storage: Check shows how many there are, Move copies and verifies them and then deletes the public copies. Files that can't be found are only counted.",
     ],
@@ -2766,7 +2770,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Days can't be taken back: there's no way to shorten a trial from here.",
       "The owner gets one \"trial ends in 48 hours\" reminder email for the trial's current end. When you extend, the reminder for the old end isn't sent; a new one goes out about 48 hours before the new end (at most an hour late), or within the hour if the new end is less than 48 hours away.",
       "If extending fails, the review stays open with your number of days and says why.",
-      "Extend trial isn't offered for an active, past-due or cancelled studio, or for a studio with no subscription, because a new trial date wouldn't help any of them. A past-due card plan keeps its access while POK tries again and moves to the Free plan if that fails; a past-due cash or transfer plan gets access back when its overdue payment is paid; any of them when you record a cash payment with Activate, which also creates the missing subscription for a studio that has none. If a studio's status changed after you opened the page, TattooOS refuses the extension and says so.",
+      "Extend trial isn't offered for an active, past-due or cancelled studio, or for a studio with no subscription, because a new trial date wouldn't help any of them. A past-due card plan keeps its access while POK tries again and moves to the Free plan if that fails; a cash or transfer plan is never past due (when its month ends unpaid it stays Active for seven days, then moves to the Free plan). To put a cancelled studio, or one with no subscription, back on a plan, record its payment with Activate. If a studio's status changed after you opened the page, TattooOS refuses the extension and says so.",
     ],
   },
   {

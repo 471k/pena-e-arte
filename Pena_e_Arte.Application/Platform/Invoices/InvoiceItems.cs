@@ -40,6 +40,14 @@ public static class InvoiceDeadlines
     public static DateTime TiraneDayStartUtc(DateTime utc) =>
         TimeZoneInfo.ConvertTimeToUtc(TiraneDate(utc).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), Tirane);
 
+    /// <summary>The same time of day in Tirana, <paramref name="days"/> days later, as UTC. A time that a change to summer
+    /// time skips moves on by that hour.</summary>
+    public static DateTime AddTiraneDays(DateTime utc, int days)
+    {
+        DateTime local = DateTime.SpecifyKind(ToTirane(utc).AddDays(days), DateTimeKind.Unspecified);
+        return TimeZoneInfo.ConvertTimeToUtc(Tirane.IsInvalidTime(local) ? local.AddHours(1) : local, Tirane);
+    }
+
     /// <summary>A Tirana calendar month as a half-open UTC range.</summary>
     public static (DateTime FromUtc, DateTime ToUtc) TiraneMonthUtc(int year, int month)
     {

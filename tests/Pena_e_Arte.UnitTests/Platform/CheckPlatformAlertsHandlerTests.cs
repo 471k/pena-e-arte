@@ -351,4 +351,119 @@ public class CheckPlatformAlertsHandlerTests
         _now = new DateTimeOffset(2027, 1, 22, 7, 0, 0, TimeSpan.Zero);
         (await RunAsync()).InvoiceDaily.Should().BeTrue("a new Tirana day");
     }
+
+    // ---- CASH-PLANS: unpaid cash and bank transfer plans ----
+
+    private Guid SeedCashPlan(
+        string name, DateTime paidUntil, DateTime? toldAt = null, bool excluded = false, Guid? studioId = null)
+    {
+        Plan plan = new() { Name = "Solo" };
+        Studio studio = new() { Id = studioId ?? Guid.NewGuid(), Name = name, Slug = name.ToLowerInvariant().Replace(' ', '-'), IsActive = true };
+        _db.Plans.Add(plan);
+        _db.Studios.Add(studio);
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = studio.Id,
+            PlanId = plan.Id,
+            Status = SubscriptionStatus.Active,
+            BilledUnitAmount = 20m,
+            CurrentPeriodEnd = paidUntil,
+            CashNoticeFor = toldAt is null ? null : paidUntil,
+            CashNoticeAt = toldAt,
+            DunningExcludedManually = excluded,
+        });
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+        return studio.Id;
+    }
+
+    private static DateTimeOffset At(int day, int utcHour, int minute = 0) => new(2027, 1, day, utcHour, minute, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task An_unpaid_plan_is_announced_once_when_it_starts_and_again_the_day_before_it_moves()
+    {
+        Guid studio = SeedCashPlan("Ink Lab", paidUntil: new DateTime(2027, 1, 19, 22, 30, 0, DateTimeKind.Utc));
+
+        _now = At(20, 6, 58); // 07:58 in Tirana
+        (await RunAsync()).CashUnpaid.Should().BeFalse("not before 08:00");
+
+        _now = At(20, 7, 3);
+        (await RunAsync()).CashUnpaid.Should().BeTrue();
+        NotificationLog first = Alerts(CheckPlatformAlertsHandler.CashUnpaidKind).Should().ContainSingle().Subject;
+        first.Subject.Should().Be("Unpaid plan: Ink Lab");
+        first.StudioId.Should().Be(studio);
+        first.Body.Should().Contain(
+            "Ink Lab: the month paid on Solo ended on 19 January 2027. Record the payment, or it moves to Free on 27 January 2027.");
+        await AdminEmailed("Unpaid plan: Ink Lab");
+
+        // The owner was told at 08:17 that morning.
+        Subscription row = _db.Subscriptions.Single(s => s.StudioId == studio);
+        row.CashNoticeFor = row.CurrentPeriodEnd;
+        row.CashNoticeAt = At(20, 7, 17).UtcDateTime;
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+
+        foreach (int quietDay in new[] { 20, 21, 25 })
+        {
+            _now = At(quietDay, 9);
+            (await RunAsync()).CashUnpaid.Should().BeFalse($"nothing new on the {quietDay}th");
+        }
+
+        _now = At(26, 7, 3);
+        (await RunAsync()).CashUnpaid.Should().BeTrue("it moves tomorrow");
+        (await RunAsync()).CashUnpaid.Should().BeFalse("at most once a Tirana day");
+        Alerts(CheckPlatformAlertsHandler.CashUnpaidKind).Should().HaveCount(2)
+            .And.OnlyContain(a => a.Body.Contains("moves to Free on 27 January 2027"));
+    }
+
+    [Fact]
+    public async Task While_the_owners_first_email_cannot_be_sent_the_alert_says_so_every_day()
+    {
+        Guid studio = SeedCashPlan("Ink Lab", paidUntil: new DateTime(2027, 1, 19, 22, 30, 0, DateTimeKind.Utc));
+        _db.NotificationLogs.Add(new NotificationLog
+        {
+            StudioId = studio,
+            RecipientType = NotificationRecipientType.Studio,
+            Channel = NotificationChannel.Email,
+            Kind = Pena_e_Arte.Domain.Constants.NotificationKinds.CashPlanEnded,
+            Body = "x",
+            SentAt = At(20, 7, 17).UtcDateTime,
+            IsSuccess = false,
+        });
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+
+        foreach (int day in new[] { 20, 21, 22 })
+        {
+            _now = At(day, 8);
+            (await RunAsync()).CashUnpaid.Should().BeTrue($"on the {day}th the owner still doesn't know");
+        }
+
+        Alerts(CheckPlatformAlertsHandler.CashUnpaidKind).Should().HaveCount(3).And.OnlyContain(a =>
+            a.Body.Contains("The email to the owner couldn&#39;t be sent, so it stays on Solo until one goes out."));
+    }
+
+    [Fact]
+    public async Task Excluded_paid_and_test_studios_are_not_announced()
+    {
+        SeedCashPlan("Excluded", Now.UtcDateTime.AddDays(-1), excluded: true);
+        SeedCashPlan("Paid", Now.UtcDateTime.AddDays(1));
+        SeedCashPlan("Phi", Now.UtcDateTime.AddDays(-1), studioId: PlatformTestStudios.PhisTestStudioId);
+
+        (await RunAsync()).CashUnpaid.Should().BeFalse();
+        Alerts(CheckPlatformAlertsHandler.CashUnpaidKind).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Several_unpaid_plans_go_in_one_alert()
+    {
+        SeedCashPlan("Ink Lab", Now.UtcDateTime.AddDays(-1));
+        SeedCashPlan("Black Rose", Now.UtcDateTime.AddDays(-2));
+
+        (await RunAsync()).CashUnpaid.Should().BeTrue();
+
+        NotificationLog alert = Alerts(CheckPlatformAlertsHandler.CashUnpaidKind).Should().ContainSingle().Subject;
+        alert.Subject.Should().Be("2 unpaid plans (cash or bank transfer)");
+        alert.Body.Should().Contain("Ink Lab: ").And.Contain("Black Rose: ");
+    }
 }

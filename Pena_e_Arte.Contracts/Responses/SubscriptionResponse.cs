@@ -59,4 +59,9 @@ public record SubscriptionResponse(
     DateTime? PokChargeNextTryAt = null,
     // CASH-PLANS: set only by the admin's manual activation: true when it recorded the next month of the plan the studio
     // was already on, false when it started a new one. CurrentPeriodEnd is the day paid through either way.
-    bool? Renewal = null);
+    bool? Renewal = null,
+    // CASH-PLANS: a month paid in cash or by bank transfer that ended with no payment recorded: when it ended, and the
+    // day the studio moves to Free if none is (both UTC). Null on every other plan, and when the admin excluded this one
+    // from dunning: then no email goes out and it stays on its plan.
+    DateTime? CashUnpaidSince = null,
+    DateTime? CashMovesToFreeOn = null);

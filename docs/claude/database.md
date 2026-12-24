@@ -111,6 +111,22 @@ public class Studio  // NOT a TenantEntity — admin-owned
 
 ---
 
+## What Was Sent About an Unpaid Cash Plan (CASH-PLANS, 2026-12-24)
+
+Three nullable `datetime(6)` columns on `subscriptions` (migration `AddCashPlanNoticeColumns`), written only by
+`UnpaidCashPlanSteps` and emptied only by `SetDunningExclusionCommand`:
+
+| Column | Holds |
+|---|---|
+| `CashNoticeFor` | The `CurrentPeriodEnd` the first email was sent for. Another value than the row's own means: not sent for this month |
+| `CashNoticeAt` | When that email was accepted. The seven days start here. Null while it is being sent |
+| `CashReminderFor` | The `CurrentPeriodEnd` the reminder was sent for. While the first email is being sent, the time of that claim: it lapses after an hour, so a run that died is picked up |
+
+Compare them with the row's period end through `UnpaidCashPlan`, never on their own: a recorded payment moves the period
+end and leaves them as they are.
+
+---
+
 ## Stripe Columns Dropped (W9-COL, 2026-12-09)
 
 Stripe billing went in W9. The nine Stripe columns it left behind are gone, in two steps, so no pod ever ran against a

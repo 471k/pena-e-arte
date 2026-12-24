@@ -1,6 +1,7 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Billing.PokSubscriptions;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
@@ -42,6 +43,14 @@ public class GetPlatformSubscriptionsHandler(IAppDbContext db, TimeProvider cloc
             .ToDictionaryAsync(p => p.Id, ct);
         DateTime now = clock.GetUtcNow().UtcDateTime;
 
+        // CASH-PLANS: asked only when a listed plan is past its end without POK; the rule itself runs in SQL.
+        List<Guid> maybeUnpaid = studios.Select(s => s.Subscription).OfType<Domain.Entities.Subscription>()
+            .Where(s => UnpaidCashPlan.MayBeUnpaid(s, now)).Select(s => s.Id).ToList();
+        HashSet<Guid> unpaid = maybeUnpaid.Count == 0
+            ? []
+            : (await db.Subscriptions.AsNoTracking().WhereUnpaidCashPlan(db, now)
+                .Where(s => maybeUnpaid.Contains(s.Id)).Select(s => s.Id).ToListAsync(ct)).ToHashSet();
+
         return studios.Select(s => new PlatformSubscriptionResponse(
             s.Id,
             s.Name,
@@ -58,8 +67,14 @@ public class GetPlatformSubscriptionsHandler(IAppDbContext db, TimeProvider cloc
             s.Subscription is null ? null : PokSubscriptionStates.BilledBy(s.Subscription, PokPlanOf(s.Subscription, pokPlans)),
             PokIds.PrefixOrNull(s.Subscription?.PokSubscriptionId),
             s.Subscription is null ? null : PokSubscriptionStates.Describe(s.Subscription, PokPlanOf(s.Subscription, pokPlans), now),
-            s.Subscription?.PlanId)).ToList();
+            s.Subscription?.PlanId,
+            IsUnpaid(s.Subscription, unpaid) ? s.Subscription!.CurrentPeriodEnd : null,
+            IsUnpaid(s.Subscription, unpaid) && !s.Subscription!.DunningExcludedManually
+                ? UnpaidCashPlan.MovesToFreeOn(s.Subscription, now) : null)).ToList();
     }
+
+    private static bool IsUnpaid(Domain.Entities.Subscription? subscription, HashSet<Guid> unpaid) =>
+        subscription is not null && unpaid.Contains(subscription.Id);
 
     private static Domain.Entities.PokSubscriptionPlan? PokPlanOf(
         Domain.Entities.Subscription subscription, Dictionary<Guid, Domain.Entities.PokSubscriptionPlan> plans) =>

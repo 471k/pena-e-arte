@@ -27,5 +27,7 @@ public class PlatformAlertsJob(ISender sender, ILogger<PlatformAlertsJob> logger
         if (run.NewInvoiceItems > 0 || run.InvoiceDaily)
             logger.LogInformation("Platform alerts: {NewInvoiceItems} new item(s) to invoice announced, daily invoice line {InvoiceDaily}",
                 run.NewInvoiceItems, run.InvoiceDaily);
+        if (run.CashUnpaid)
+            logger.LogInformation("Platform alerts: unpaid cash plans announced");
     }
 }

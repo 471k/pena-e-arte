@@ -281,9 +281,9 @@ describe("BillingPage", () => {
     expect(screen.queryByText(/card payment not confirmed yet/i)).not.toBeInTheDocument();
   });
 
-  it("shows Active Until text for cash-billed subscription", async () => {
+  it("shows how long a cash plan is paid for", async () => {
     renderPage();
-    expect(await screen.findByText(/active until/i)).toBeInTheDocument();
+    expect(await screen.findByText(/paid until/i)).toBeInTheDocument();
   });
 
   it("shows the current plan name when planId resolves to a known plan", async () => {
@@ -311,6 +311,53 @@ describe("BillingPage", () => {
     expect(screen.queryByRole("button", { name: /switch to card billing/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/POK's secure page/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
+  });
+
+  describe("CASH-PLANS: the month paid by hand is over", () => {
+    // 23:30 in Tirana on the 19th: the notice names the studio's day, as the emails do, not this machine's.
+    const UNPAID: SubscriptionResponse = {
+      ...SUB_ACTIVE_CASH, currentPeriodEnd: "2027-01-19T22:30:00Z",
+      cashUnpaidSince: "2027-01-19T22:30:00Z", cashMovesToFreeOn: "2027-01-27T07:17:00Z",
+    };
+    const show = (sub: SubscriptionResponse) => server.use(
+      http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json(sub)),
+      http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json({ ...ACTIVE_STUDIO, timezone: "Europe/Tirane" })));
+
+    it("says what happens and when, above the plan, with both ways to pay", async () => {
+      show(UNPAID);
+      const user = userEvent.setup();
+      renderPage();
+      const notice = await screen.findByTestId("cash-plan-unpaid");
+      await waitFor(() => expect(notice).toHaveTextContent(
+        "Your paid month ended on 19 Jan 2027. Pay the next month by 27 Jan 2027 to keep Starter. After that your studio moves to the Free plan. Nothing is deleted."));
+      expect(notice).toHaveAttribute("role", "status");
+      expect(notice.compareDocumentPosition(screen.getByText("Active")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(within(notice).getByRole("link", { name: "Contact us" })).toHaveAttribute("href", expect.stringMatching(/^mailto:\S+@\S+$/));
+      // Each way to pay stands once on the page.
+      expect(screen.getAllByRole("link", { name: "Contact us" })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: /switch to card billing/i })).toHaveLength(1);
+      expect(screen.getByRole("button", { name: "Cancel plan" })).toBeInTheDocument();
+
+      await user.click(within(notice).getByRole("button", { name: "Switch to card billing" }));
+      expect(screen.getByTestId("subscribe-page")).toBeInTheDocument();
+    });
+
+    it("where a plan can't be bought by card, only 'Contact us' is offered", async () => {
+      show({ ...UNPAID, billingProvider: "None" });
+      renderPage();
+      const notice = await screen.findByTestId("cash-plan-unpaid");
+      expect(within(notice).getByRole("link", { name: "Contact us" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /switch to card billing/i })).not.toBeInTheDocument();
+    });
+
+    it("says nothing while the month is paid, and for a plan that is left alone", async () => {
+      show({ ...UNPAID, cashUnpaidSince: null, cashMovesToFreeOn: null });
+      renderPage();
+      expect(await screen.findByText(/paid until/i)).toBeInTheDocument();
+      expect(screen.queryByTestId("cash-plan-unpaid")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /switch to card billing/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Contact us" })).toBeInTheDocument();
+    });
   });
 
   it("Switch to card billing button navigates to /billing/subscribe", async () => {
@@ -584,10 +631,10 @@ describe("BillingPage", () => {
     expect(priceEl).toBeInTheDocument();
   });
 
-  it("shows 'Active until' (never 'Next charge') for Active cash-billed subscription", async () => {
+  it("shows 'Paid until' (never 'Next charge') for Active cash-billed subscription", async () => {
     renderPage();
     await screen.findByText("Active");
-    expect(await screen.findByText(/active until/i)).toBeInTheDocument();
+    expect(await screen.findByText(/paid until/i)).toBeInTheDocument();
     expect(screen.queryByText(/next charge/i)).not.toBeInTheDocument();
   });
 
@@ -880,7 +927,7 @@ describe("BillingPage", () => {
     );
     renderPage();
     await screen.findByText("Active");
-    expect(screen.queryByText(/active until/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/paid until/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/next charge/i)).not.toBeInTheDocument();
   });
 });

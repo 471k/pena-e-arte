@@ -35,8 +35,12 @@ import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
 import { TRIAL_EXTENDABLE, knownPlan, paymentAction, planOf } from "./subscriptionKnowledge";
+import { unpaidCashLine } from "./unpaidCashLine";
 import type { PlatformSubscriptionResponse } from "@/features/platform/platform.types";
 import { BILLED_BY_LABELS, POK_STATE_LABELS, describeResync } from "./pokSubscriptionLabels";
+
+/** The chip for a cash or bank transfer plan whose month is over with no payment recorded (CASH-PLANS). */
+const UNPAID = "Unpaid";
 
 const STATUS_CLASSES: Record<string, string> = {
   Active:         "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
@@ -67,7 +71,14 @@ const STATUS_LABELS: Record<string, string> = {
   Cancelled:      "Cancelled",
   NoSubscription: "No Subscription",
   Suspended:      "Suspended",
+  Unpaid:         "Unpaid",
 };
+
+/** Does the row belong under this filter? "Unpaid" isn't a status: such a plan is still Active (CASH-PLANS). */
+function matchesFilter(sub: PlatformSubscriptionResponse, filter: string): boolean {
+  if (filter === UNPAID) return Boolean(sub.cashUnpaidSince);
+  return (sub.isSuspended ? "Suspended" : sub.status) === filter;
+}
 
 function SubscriptionRowSkeleton() {
   return (
@@ -132,8 +143,11 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
     sub.status !== "Trialing" && sub.status !== "NoSubscription" && !sub.planName;
 
   const overdueDays = sub.status === "PastDue" ? daysPastDue(sub.pastDueSince) : null;
+  const unpaidLine  = unpaidCashLine(sub);
+  const excludable  = sub.status === "PastDue" || unpaidLine !== null;
 
   const periodText = (() => {
+    if (unpaidLine) return null; // It names the same day.
     if (sub.status === "Active" && sub.cancelAtPeriodEnd) return `Cancels: ${fmt(sub.currentPeriodEnd)}`;
     if (sub.status === "Active")
       return `${sub.billedBy === "Cash" ? "Paid until" : "Renews"}: ${fmt(sub.currentPeriodEnd)}`;
@@ -163,12 +177,14 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
   async function handleToggleDunningExclusion() {
     try {
       await setDunningExclusion({ studioId: sub.studioId, excluded: !sub.dunningExcludedManually }).unwrap();
-      reportReceipt(makeReceipt(
-        sub.dunningExcludedManually
+      const done = unpaidLine
+        ? sub.dunningExcludedManually
+          ? `Reminders are on again for ${sub.studioName}. It gets a new email and seven days to pay.`
+          : `${sub.studioName} is excluded: no emails, and it stays on ${sub.planName ?? "its plan"}.`
+        : sub.dunningExcludedManually
           ? `Dunning reminders are on again for ${sub.studioName}.`
-          : `${sub.studioName} is excluded from dunning reminders. Its access is unchanged.`,
-        AUDIT_ACTIONS.dunningExclusionChanged, sub.studioId,
-      ));
+          : `${sub.studioName} is excluded from dunning reminders. Its access is unchanged.`;
+      reportReceipt(makeReceipt(done, AUDIT_ACTIONS.dunningExclusionChanged, sub.studioId));
     } catch (err) {
       toast.error(extractErrorMessage(err, "Failed to update dunning exclusion"));
     }
@@ -223,6 +239,9 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
               </p>
               {periodText && (
                 <p className="text-xs text-muted-foreground">{periodText}</p>
+              )}
+              {unpaidLine && (
+                <p className="text-xs font-medium text-warning-text" data-testid="unpaid-cash">{unpaidLine}</p>
               )}
               {(sub.billedBy || sub.pokSubscriptionPrefix) && (
                 <p className="text-xs text-muted-foreground" data-testid="billed-by">
@@ -310,16 +329,17 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
                 Re-sync with POK
               </Button>
             )}
-            {sub.status === "PastDue" && (
+            {excludable && (
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs gap-1"
+                className="h-auto min-h-7 whitespace-normal text-xs gap-1"
                 disabled={settingExclusion}
                 onClick={handleToggleDunningExclusion}
+                aria-describedby={unpaidLine ? `exclusion-${sub.studioId}` : undefined}
                 aria-label={sub.dunningExcludedManually
-                  ? `Re-enable dunning reminders for ${sub.studioName}`
-                  : `Exclude ${sub.studioName} from dunning reminders`}
+                  ? `Re-enable Reminders: ${sub.studioName}`
+                  : `Exclude From Dunning: ${sub.studioName}`}
               >
                 {settingExclusion ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BellOff className="h-3.5 w-3.5" />}
                 {sub.dunningExcludedManually ? "Re-enable Reminders" : "Exclude From Dunning"}
@@ -327,6 +347,14 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
             )}
           </div>
         </div>
+
+        {unpaidLine && (
+          <p id={`exclusion-${sub.studioId}`} className="text-xs text-muted-foreground page-md:text-right">
+            {sub.dunningExcludedManually
+              ? "Re-enable Reminders: a new email, and seven days to pay."
+              : `Exclude From Dunning: no emails, and it stays on ${sub.planName ?? "its plan"}.`}
+          </p>
+        )}
 
         {/* The shared consequence reviews (D03): the same shape here as on the studio list and detail pages. */}
         {extending && (
@@ -370,7 +398,7 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
   );
 }
 
-const ALL_STATUSES = ["Suspended", "Active", "Trialing", "GracePeriod", "PastDue", "Cancelled", "NoSubscription"];
+const FILTERS = [UNPAID, "Suspended", "Active", "Trialing", "GracePeriod", "PastDue", "Cancelled", "NoSubscription"];
 
 const PAGE_SIZE = 10;
 
@@ -416,10 +444,7 @@ export function SubscriptionOversightPage() {
   const { data: subscriptions, isLoading, isError, isFetching, refetch } =
     useGetPlatformSubscriptionsQuery(undefined, { refetchOnMountOrArgChange: true });
 
-  const baseFiltered = subscriptions?.filter((s) => {
-    const effective = s.isSuspended ? "Suspended" : s.status;
-    return statusFilter ? effective === statusFilter : true;
-  }) ?? [];
+  const baseFiltered = subscriptions?.filter((s) => !statusFilter || matchesFilter(s, statusFilter)) ?? [];
 
   const q = search.trim().toLowerCase();
 
@@ -440,8 +465,8 @@ export function SubscriptionOversightPage() {
     if (sortKey === "periodEnd") return new Date(a.currentPeriodEnd).getTime() - new Date(b.currentPeriodEnd).getTime();
     if (sortKey === "daysOverdue") {
       // Studios not currently overdue sort to the end regardless of direction.
-      const aDays = daysPastDue(a.pastDueSince) ?? -1;
-      const bDays = daysPastDue(b.pastDueSince) ?? -1;
+      const aDays = daysPastDue(a.pastDueSince ?? a.cashUnpaidSince) ?? -1;
+      const bDays = daysPastDue(b.pastDueSince ?? b.cashUnpaidSince) ?? -1;
       return bDays - aDays;
     }
     return 0;
@@ -503,10 +528,8 @@ export function SubscriptionOversightPage() {
             >
               All ({subscriptions.length})
             </button>
-            {ALL_STATUSES.map((s) => {
-              const count = subscriptions.filter(
-                (sub) => (sub.isSuspended ? "Suspended" : sub.status) === s,
-              ).length;
+            {FILTERS.map((s) => {
+              const count = subscriptions.filter((sub) => matchesFilter(sub, s)).length;
               if (count === 0) return null;
               return (
                 <button
