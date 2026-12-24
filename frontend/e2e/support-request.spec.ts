@@ -68,6 +68,20 @@ const tooWide = (window: Locator): Promise<string[]> => window.evaluate((el) => 
   return Array.from(el.querySelectorAll("*")).filter((e) => e.getBoundingClientRect().right > right).map((e) => e.outerHTML.slice(0, 90));
 });
 
+/** The dot against the ring around it (the page's colour): axe doesn't measure a shape without text, and WCAG 1.4.11 asks for 3:1. */
+const dotContrast = (dot: Locator): Promise<number> => dot.evaluate((el) => {
+  const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+  const luminance = (colour: string): number => {
+    canvas.fillStyle = colour;
+    canvas.fillRect(0, 0, 1, 1);
+    const [r, g, b] = Array.from(canvas.getImageData(0, 0, 1, 1).data).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const { backgroundColor, borderTopColor } = getComputedStyle(el);
+  const [light, dark] = [luminance(backgroundColor), luminance(borderTopColor)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+});
+
 for (const size of [DESKTOP, PHONE]) {
   test(`${size.width}px: the dot on the help button leads to the answer, and is gone once it was read`, async ({ page }) => {
     await page.setViewportSize(size);
@@ -80,6 +94,7 @@ for (const size of [DESKTOP, PHONE]) {
     const [dotBox, buttonBox] = [(await dot.boundingBox())!, (await button.boundingBox())!];
     expect(dotBox.width).toBeGreaterThanOrEqual(12);
     expect(dotBox.x + dotBox.width, "on the button, not beside it").toBeLessThanOrEqual(buttonBox.x + buttonBox.width + 1);
+    expect(await dotContrast(dot), "seen on the page behind it").toBeGreaterThanOrEqual(3);
     expect((await new AxeBuilder({ page }).include("[data-help-button]").withTags(WCAG_TAGS).analyze()).violations.map((v) => v.id)).toEqual([]);
 
     await button.click();

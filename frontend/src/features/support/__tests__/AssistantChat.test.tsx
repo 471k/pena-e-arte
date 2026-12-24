@@ -8,7 +8,7 @@ import { setupServer } from "msw/node";
 import { store } from "@/app/store";
 import { logout, setCredentials } from "@/features/auth/authSlice";
 import { SUPPORT_REPLIES } from "@/features/help/supportReplies.generated";
-import { resetHelpContentForTests } from "@/features/help/loadHelpContent";
+import { loadHelpContent, resetHelpContentForTests } from "@/features/help/loadHelpContent";
 import { Role } from "@/shared/types/roles";
 import { COOKIE_NOTICE_ACCEPTED_EVENT, COOKIE_NOTICE_KEY } from "@/shared/utils/cookieNotice";
 import { AssistantHost } from "../components/AssistantHost";
@@ -57,7 +57,11 @@ const server = setupServer(
   http.post(`${API}/help/search-log`, () => new HttpResponse(null, { status: 204 })),
 );
 
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+beforeAll(async () => {
+  server.listen({ onUnhandledFrame: "error" });
+  // Loaded beforehand, so no test pays for the first import.
+  await Promise.all([import("../components/AssistantWindow"), loadHelpContent()]);
+});
 beforeEach(() => { sent = []; sheet = asSheet(false); });
 afterEach(() => {
   act(() => { closeAssistant(); store.dispatch(logout()); });

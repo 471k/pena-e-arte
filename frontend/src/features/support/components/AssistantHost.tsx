@@ -136,7 +136,7 @@ function Host({
               ? <X className="size-[24px]" aria-hidden="true" />
               : <MessageCircleQuestionMark className="size-[24px]" aria-hidden="true" />}
             {hasNewAnswer && (
-              <span data-new-answer="" className="absolute top-0 right-0 size-[14px] rounded-full border-2 border-background bg-destructive" aria-hidden="true" />
+              <span data-new-answer="" className="absolute top-0 right-0 size-[14px] rounded-full border-2 border-background bg-destructive-text" aria-hidden="true" />
             )}
           </button>
         </>,

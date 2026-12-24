@@ -1013,7 +1013,9 @@ the backlog-carry-forward detail. This entry is the architecture-level summary.
   non-tenant shape as `FeedbackReport`/`UserOnboardingState`), so it doesn't get a row in
   the `IgnoreQueryFilters()` Approved Usages table above — "who can read which rows" is
   enforced entirely in `GetAuditLogHandler` (admin, cross-tenant) and
-  `GetMyStudioAuditLogHandler` (owner, explicit `.Where(StudioId == tenant.StudioId)`). New
+  `GetMyStudioAuditLogHandler` (owner, explicit `.Where(StudioId == tenant.StudioId)`; since
+  SUPPORT-ASSISTANT 17.1 without entries about a request that went to the TattooOS team, which
+  may be about that owner). New
   `IAuditableCommand` marker interface (mirrors `IQuotaCheckedCommand`'s exact shape) +
   `AuditLogBehavior` MediatR pipeline behavior, registered immediately after
   `PlanLimitBehavior` in `Program.cs`, logging only after the handler's own

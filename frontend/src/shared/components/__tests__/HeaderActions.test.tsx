@@ -10,6 +10,7 @@ import authReducer from "@/features/auth/authSlice";
 import { authApi } from "@/features/auth/authApi";
 import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { helpApi } from "@/features/help/helpApi";
+import { loadHelpContent } from "@/features/help/loadHelpContent";
 import { supportApi } from "@/features/support/supportApi";
 import supportChatReducer from "@/features/support/supportChatSlice";
 import { onboardingApi } from "@/features/help/onboardingApi";
@@ -46,8 +47,13 @@ const server = setupServer(
   http.get("http://localhost/api/v1/support/config", () =>
     HttpResponse.json({ assistantEnabled: false, screenshotsEnabled: false, guestRequestsEnabled: false })),
   http.post("http://localhost/api/v1/help/search-log", () => new HttpResponse(null, { status: 204 })),
+  http.get("http://localhost/api/v1/support/requests/new-answers", () => HttpResponse.json({ count: 0 })),
 );
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+beforeAll(async () => {
+  server.listen({ onUnhandledFrame: "error" });
+  // Loaded beforehand, so no test pays for the first import.
+  await Promise.all([import("@/features/support/components/AssistantWindow"), loadHelpContent()]);
+});
 afterEach(() => {
   server.resetHandlers();
   unread = 3;
