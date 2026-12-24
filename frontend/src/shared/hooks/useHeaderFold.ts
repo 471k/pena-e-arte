@@ -84,6 +84,7 @@ export function useHeaderFold<T extends HTMLElement>(belowRem: number): { ref: R
   return { ref, folded };
 }
 
-/** The width in rem each layout's header needs for every control inline (measured at 390px, 100% text, 23 Nov:
- * owner and artist 383px, client 347px). Below it the secondary controls fold into "More". */
+/** The width in rem below which a layout's header folds: the wordmark becomes the micro mark, the account menu shows the
+ * avatar alone, and the owner's switch moves to the drawer (measured at 390px, 100% text, 23 Nov, with the Help button that
+ * was still in the header: owner and artist 383px, client 347px). */
 export const HEADER_FOLD_BELOW_REM = { owner: 24, artist: 24, client: 22, admin: 22.5 } as const;

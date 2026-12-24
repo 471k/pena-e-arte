@@ -311,14 +311,9 @@ export function OwnerLayout() {
         />
 
         {/* ownerTourFacts: the values that render ArtistModeSwitcher, SoloStudioPublishBanner and
-            StudioJoinInviteBell, so the tour and its targets can't disagree. The invite bell stays outside the fold:
-            it renders only while invites are pending and carries that count, like the notification bell.
-            Phi's list of what stays in the bar named four items, and this bell is not
-            on it. But the list's reason was that anything carrying unread state stays visible, and the invite bell
-            meets that reason. Following the reason over the letter is right when the letter was shorthand for it,
-            so don't move this into the More menu to match the list. */}
+            StudioJoinInviteBell, so the tour and its targets can't disagree. The invite bell renders only while invites
+            are pending and carries that count, like the notification bell. */}
         <HeaderActions
-          folded={headerFolded}
           onFeedback={() => setFeedbackOpen(true)}
           showMessages
           help={{ onBeforeTourStep: onBeforeOwnerTourStep, onTourEnd, ownerTourFacts }}
@@ -329,7 +324,7 @@ export function OwnerLayout() {
 
       <div className="flex flex-1 min-h-0">
         <AppSidebar sections={navSections} revealTourId={revealTourId} search={navSearch} />
-        <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 pb-[var(--cookie-bar-h,0px)] focus:outline-none">
+        <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 pb-[var(--cookie-bar-h,0px)] help-room focus:outline-none">
           {/* A solo studio's owner can be asked to join another studio, by a request sent to their address. */}
           {studio?.isSolo && <ConfirmEmailNotice about="joinRequests" layout="strip" />}
           {/* Staff screens show lek next to euro for Albanian EUR studios (spec Q3, 2026-10-26). */}

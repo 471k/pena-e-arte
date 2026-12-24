@@ -53,7 +53,7 @@ shared/types/navItem.ts            NavItem (link) · NavGroup (expandable, has c
 shared/components/SidebarNav.tsx   renders sections + groups; `collapsed` = icon rail, `touch` = 44px rows
 shared/components/AppSidebar.tsx   desktop (lg+) sticky, scrollable aside; Collapse button + Ctrl/Cmd+B; persists "sidebar-collapsed"
 shared/components/NavDrawer.tsx    below lg: hamburger + Sheet rendering the same SidebarNav
-shared/hooks/useNavShell.ts        drawer open state + onboarding-tour reveal (pass to HelpMenu.onBeforeTourStep)
+shared/hooks/useNavShell.ts        drawer open state + onboarding-tour reveal (pass to HeaderActions' help.onBeforeTourStep)
 shared/utils/navSections.ts        withNavBadges / pruneNavSections / flattenNavItems / active-route helpers
 layouts/artistNavSections.tsx      artist menu, shared by ArtistLayout and OwnerLayout's artist mode
 ```
@@ -693,7 +693,7 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 - **The header gives the account menu its actions** through `AccountMenuActionsContext` (`openHelp`, `onFeedback`),
   provided by `HeaderActions` around the `userMenu` it is given, so the layouts pass `UserMenu` unchanged. `UserMenu` is a
   Radix `DropdownMenu` (role=menu, arrows, Escape returns focus); items are `DropdownMenuItem asChild` + `Link`, so in
-  tests they are `menuitem`s, not links or buttons. Feedback is no longer a header icon: it is the Help panel's last item
+  tests they are `menuitem`s, not links or buttons. Feedback is no longer a header icon: it is the help window's last item
   and an account-menu item.
 - **The cookie bar** takes the After Hours palette inside the signed-in shell through the same selector lists as the
   toaster (`body:has([data-theme="after-hours"]) [data-cookie-banner]`). While it shows it publishes its measured height
@@ -703,6 +703,24 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   same height, so a short page stays exactly one window tall while the bar shows.
 - **Banners on tokens:** `bannerConfig` uses `text-info-text` / `text-warning-text` / `text-destructive-text` with `/30`
   borders and `/10` grounds; `bannerConfig.test.tsx` checks 4.5:1 on the After Hours canvas in both schemes.
+
+## The help button in the corner (SUPPORT-ASSISTANT 16.1, 2026-12-24)
+
+- **It is `fixed`, bottom right, at `--help-bottom`** (`index.css`, on `body`): 16px + the safe area + `--cookie-bar-h` +
+  `--page-bar-h`. **A new bar at the bottom of a page** publishes its height with
+  `usePublishedHeight(ref, PAGE_BAR_HEIGHT_VAR, shown)`, as `QuickBookBar` and the plan editor do; hidden by a breakpoint it
+  measures 0 by itself. Without it the button covers the bar's right end.
+- **The end of a page leaves room for it:** the `help-room` utility on the signed-in content area, the site footers and the
+  booking widget's footer. 72px, and only while the button is there (`body:has([data-help-button])`). `min-h-page` takes the
+  same height off, so a short page still fits the window. A new public footer gets `help-room` too (`helpLayout.test.ts`).
+- **z-index:** button and window `z-[19]`, under the header (z-20, whose notification panel opens over them), the cookie
+  notice and dialogs (z-50) and the tour. Only the sheet is above all that: `z-[1150]`, still under the tour.
+- **`help-sheet:`** is the variant for "over the whole screen": narrower than 40rem or lower than 30rem. The same query is
+  `HELP_SHEET_QUERY` for the code (`inert` on `#root`, `aria-modal`, scroll lock); a test keeps the two the same.
+- **Toasts** stand above the button: `--toast-bottom`, in `ui/sonner.tsx`.
+- **In a test,** a page with the button has a dialog "Help" once it is open and a button "Open help" always. The window
+  waits for its own code: `await screen.findByRole("dialog", { name: "Help" })`. `closeAssistant()` in `afterEach`, because
+  its state is a module's. `asSheet(true)` makes it the phone's sheet.
 
 ## Light, dark and Device (OWNER-DASHBOARD Step 3, 2026-12-21)
 

@@ -65,7 +65,7 @@ export function HelpInsightsPage() {
 
       <main className="max-w-2xl mx-auto px-4 py-4 space-y-6">
         <p className="text-xs text-muted-foreground">
-          What studio users searched for in the in-app Help menu over the last {data?.days ?? 30} days.
+          What studio users searched for in Help over the last {data?.days ?? 30} days.
           Zero-result queries are the highest-signal list of missing documentation or confusing UX.
         </p>
 

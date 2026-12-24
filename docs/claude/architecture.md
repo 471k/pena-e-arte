@@ -610,8 +610,20 @@ trust-sensitive admin/owner actions, readable by admin (cross-tenant) and owner
 
 ### In-App Help Menu — 2026-07-20
 
-Searchable, role-scoped help panel opened from every layout header (mirrors the
-FeedbackDialog integration pattern). No backend, no entity, no endpoint.
+Searchable, role-scoped help. No backend, no entity, no endpoint for the text.
+
+**Where it is (SUPPORT-ASSISTANT 16.1, 2026-12-24; until then a header button and a Radix Sheet, `HelpMenu`).** A round
+button in the corner and a window, in `frontend/src/features/support/`:
+- `AssistantHost` is the button, the tours, Shift+?, the two window events and `?chat=request`. The signed-in pages mount it
+  through `HeaderActions`; the public pages through `PublicAssistant` in `app/router.tsx`, for the addresses in
+  `visitorPages.ts`. A new public page has no button until it is added there.
+- `AssistantWindow` is the window, with its own chunk; `HelpHome` is what it shows: search, up to four articles for the open
+  page (`articlesForPage.ts`: the ones whose `route` fits, else the role's `suggested` ones), all articles, FAQ.
+- `assistantWindow.ts` holds what is open, outside React, because going from one page to another can mount another host. It
+  closes when a page has none, and nothing of it is stored.
+- `useWindowFocus.ts` and `useWindowPlace.ts` are the keyboard's way in and out, and the window's place under the header.
+- To open it from anywhere: `openHelpArticle(id)`, `openHelpSearch(text)` or `openAssistant()`. Layout rules: `frontend.md`,
+  "The help button in the corner".
 
 **The text's one source is `support-kb/` (2026-12-24).** `support-kb/en/<id>.md` holds one article or FAQ each: front
 matter (`id`, `type`, `title`, `topic`, `audiences`, `route`, `keywords`, `related`, `manualIds`, `status`, `suggested`,
@@ -660,7 +672,8 @@ same reasoning Intercom/Zendesk/Help Scout apply to their own search analytics.
   the DB (the query text has analytical value a Redis-only counter would lose). No rate
   limiting — per the Redis rate-limiting rule, authenticated-only endpoints don't get one;
   volume is controlled client-side by an 800ms debounce plus a per-open-session dedupe Set
-  in `HelpMenu.tsx`, so at most one log call per distinct query per Sheet-open.
+  (`noteSearch` in `features/support/assistantWindow.ts`), so at most one log call per distinct query while the window is open.
+  A visitor's search and a text handed over by the quick search are never logged.
 - **Read path**: `GET /api/v1/platform/help-search-insights?days=30` (`AdminOnly`) →
   `GetHelpSearchInsightsHandler`, in `Application/Platform/Queries/` (not `Application/Help/`)
   to match where `PlatformEndpoints.cs` already groups every other admin aggregate-report
@@ -708,7 +721,7 @@ mechanics (masonry via CSS columns, lightbox via shadcn Dialog).
   attributes added to the real nav links/buttons they describe — added directly to
   `ClientLayout`/`ArtistLayout`/`OwnerLayout`/`AdminLayout`'s nav item arrays, `NotificationBell`,
   `DesignListPage`'s "New Design" button (both the header and empty-state variants — whichever
-  renders), `SetupChecklist`'s "Set rule" button, and `HelpMenu`'s own trigger button
+  renders), `SetupChecklist`'s "Set rule" button, and the help button (`AssistantHost`)
   (`data-tour="{role}-help-button"`, closing the loop back to Help).
 - **Persistence**: new `UserOnboardingState` entity — not tenant-scoped (per-user, like
   `SavedPortfolioImage`/`FeedbackReport`), configured inline in `AppDbContext.OnModelCreating`,
@@ -724,8 +737,8 @@ mechanics (masonry via CSS columns, lightbox via shadcn Dialog).
   nag again). Tracks a local `dismissed` flag set synchronously on finish, rather than relying
   solely on the invalidated status query's refetch — the network round-trip is too slow to hide
   the tour immediately, which was an actual bug caught by the hook's own test suite (see below).
-  Called from inside `HelpMenu` (not each of the four layouts separately) since `HelpMenu` is
-  already mounted in every layout header — avoids prop-drilling `restartTour` from layout to
+  Called from inside `AssistantHost` (not each of the four layouts separately) since it is
+  already mounted by every layout header — avoids prop-drilling `restartTour` from layout to
   menu for the "Take the tour again" button.
 - Verified end-to-end in a real browser (route-mocked backend, Playwright): all 6 owner tour
   steps resolve and advance in the correct order, Done fires the completion call and closes the
@@ -735,7 +748,7 @@ mechanics (masonry via CSS columns, lightbox via shadcn Dialog).
 ### Support Escalation — 2026-07-21
 
 Threaded messaging on top of the existing `FeedbackReport` inbox, reached from the Help
-menu's new "Contact Support" tab. Deliberately async (SignalR-pushed when the other party
+window's "Talk to a person" (until 24 Dec 2026 the menu's "Contact Support" tab). Deliberately async (SignalR-pushed when the other party
 is online, no live-chat presence requirement) rather than a parallel ticket system —
 builds on `FeedbackReport`/`FeedbackStatus`/`FeedbackInboxPage`, which were already an
 admin-facing ticket inbox, just one-shot until now.
@@ -2399,6 +2412,7 @@ to the repo, not a live production deploy. No Help Menu/user-manual/onboarding-t
 | The user manual is generated, visitors get articles, and the new rule 7 (Phi, 2026-12-24) | **SUPPORT-ASSISTANT, step 15.3.** The hand-written manual (671 KB, 151 sections) said the same as Help in other words, so every change was written twice and the two drifted (it still said that artists see every client's data, which RUN13 ended). Now `export-manual.ts` writes it. **Compared section by section:** 97 sections had an article with the same id, 27 one with another name (now in `manualIds`), and what no article covered got one: 14 for visitors (audience `guest`, `HelpRole.Guest`), `artist-profile`, `artist-tattoo-record`, `owner-plan-limits`, `who-can-do-what`, and four FAQs; the owner's intake and consent pages share the artist's articles. **Left out on purpose:** the wireframes (they went stale unseen), the access tables (the part and "Also for" say it) and the integration notes. **`topic`** in the front matter is the menu's heading, from a fixed list. **Rule 7 in CLAUDE.md** and its "Never do" line now name `support-kb/en/` and the scripts. |
 | All Help articles in the casual voice (Phi, 2026-12-24) | **SUPPORT-ASSISTANT, step 15.4; words only.** 143 of the 194 articles and FAQs were rewritten after `support-kb/config/voice.md`; the others keep their text (nearly all of it is protected, or a doubt was left). Nobody reads them before they go live, so two checks stand in for that. **`frontend/scripts/kb/fact-check.ts <git-ref> [id…]`** compares each article with the one at that ref and fails when a number, a label in quotation marks, bold text, a link, the number of items in a list, a condition word (only, never, unless, can, not…), anything in the front matter or a sentence about money, cancelling, trials, prices, deletion or consent differs. Run it whenever the words of articles change without a change in the app; CI doesn't run it, because an article about a changed feature is supposed to fail it. Then **a reader who wrote none of the texts** compared every pair, old and new: 19 articles had some doubt and got their old text back whole, and so did one that a content test quotes. **Suggested articles:** 7 to 10 for each audience carry `suggested: true`; `validate.ts` fails outside 6 to 10. |
 | The assistant on the server: on in staging, off in production (Phi, 2026-12-24) | **SUPPORT-ASSISTANT, step 15.5; migration `AddSupportAssistant` (seven new tables, nothing else touched).** **Words first.** A serious message, "are you a person?", "let me talk to someone", yes, small talk, and refunds, deposits or age from a client or visitor get a fixed reply from `support-kb/config/` and never reach the model. **Then articles.** `support-kb/` is embedded in the API (the build fails without it) and copied into MySQL at startup under a named lock, by hash; a missing file archives its article. The audience filter is part of the SQL, for the full-text search and for reads by id. MySQL finds 40 candidates; `SupportRelevance` (BM25 for each subject of the question) puts them in order and `SupportVocabulary` corrects typing mistakes against the articles' own words, because MySQL's own order prefers long articles (191 questions: the right article among six 148 times before, 178 now). No article, no answer. **Then counting,** before the call: one conditional UPDATE per pool in MySQL (studio 300 a month, client 30 and 20,000 for all clients together, admin uncounted), one Lua script in Redis for visitors. A failed call gives the place back. **Then the model:** Claude Haiku 5.5 over plain HTTP (no package), low effort, at most 600 tokens, 10 s, one retry when it is busy; it gets the sections, the roles, the page as a pattern and the last six messages, nothing else from the database. **Nothing it writes is trusted:** JSON in a fixed shape, sources it was given, links and pages only from the articles it cites, no claim to be human. **Cost:** every call is added to `support_daily_stats`; at $15 a month one email, at $30 one more and the model stays quiet until the UTC month ends, while fixed replies and people go on. **Privacy:** chats go after 7 days (`SupportChatCleanupJob`), at once with "Delete my account", and are part of "Export my data"; logs carry ids, outcome, token counts and time, never text. **Off means 404** on every route but the two `config` ones; without a key it counts as off. | Compared with [Intercom Fin](https://www.intercom.com/help/en/articles/7120684-fin-ai-agent-explained) (answers from the company's own articles, content limited by audience, configurable hand-over to a person) and [Zendesk's generative replies](https://support.zendesk.com/hc/en-us/articles/9517744828058-Configuring-settings-for-generative-replies-in-AI-agents) (sources shown to the customer by default). The same here; the fixed replies before the model, the check of every link and the hard monthly ceiling are ours. |
+| Help is a round button in the corner with a window beside the page (Phi, 2026-12-24) | **SUPPORT-ASSISTANT, step 16.1; frontend, plus one link in one email.** `AssistantHost` (`features/support/`) replaces `HelpMenu`: the same tours, Shift+?, events, search log and "Send feedback", now in a window that **leaves the page usable** from 640px up (no dark layer, no trap, it stays from page to page) and is a modal sheet on a phone, or when the screen is lower than 480px (a phone on its side). **The button is never in the way, by measurement:** it stands on the cookie notice and on a page's own bottom bar, which publish their heights (`--cookie-bar-h`, `--page-bar-h`), and the end of every page leaves 72px for it. `e2e/help-window.spec.ts` asks the browser what a tap on Book, Save and "Got it" hits at 320, 390 and 1280px, at 100% and 200% text. **The header's Help button and "More" menu are gone,** so Messages, the bell and the account menu are side by side at every width. **"Talk to a person" is always the first thing in it:** the request and its thread, `/contact` for a visitor, the inbox for the admin. **Visitors have it too,** on eleven public addresses named in `visitorPages.ts`, never in `/embed`, on a payment page or at the sign-in; nothing they search for is logged and nothing is stored. **`?chat=request`** opens the window at the request; the email about a reply links to `/?chat=request`, which leads through the sign-in. Not there while an admin looks at a studio. | Compared with Intercom's Messenger, whose launcher has a [fixed place on phones](https://www.intercom.com/help/en/articles/6612597-messenger-faqs) (its padding settings are ignored there), so [covered action buttons](https://community.intercom.com/messenger-8/intercom-messenger-overlapping-mobile-action-buttons-on-ios-safari-15898) are a known complaint; with [Zendesk's widget](https://developer.zendesk.com/documentation/zendesk-web-widget-sdks/sdks/web/changelog/) (Escape closes it, focus and `aria-expanded` on its button: the same here, with the button's name saying open or close); and with [Fresha](https://www.fresha.com/help-center/knowledge-base/workspace-settings/230-get-support-for-your-business), whose help is an icon in the side menu and behind "More" on a phone. Nothing found for Vagaro, GlossGenius, Booksy, Porter and Venue Ink. |
 
 ---
 
@@ -8306,6 +8320,10 @@ been marked Present in slice 3; it is **Partial** until this lands.
 - An internal-consistency fix (the same journey had the control on one page and not the other), not a benchmark
   finding: no published statement that the category mandates a sticky CTA was found.
 ## The phone header folds into "More" at large text (S05's last tail) — 2026-11-23
+
+> **Partly superseded on 24 Dec 2026** (SUPPORT-ASSISTANT 16.1): Help left the header for its own button in the corner, and
+> with it the "More" menu, `foldHelpStep` and the folded tour step went. `useHeaderFold` still decides the wordmark, the
+> account menu's name and the Owner/Artist switch; Messages, the bells and the account menu never fold.
 
 Measured 23 Nov in real Chromium at 390px: 200% text overflowed the header by 280px (owner, artist), 208 (client)
 and 119 (admin). Phi's decision: feedback, help and messages fold into one "More" menu; the notification bell and

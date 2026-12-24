@@ -56,7 +56,7 @@ export type QuickSearchAction =
   | { type: "help"; articleId: string }
   /** "See all": the list page at `to`, with the searched text in its own search box. */
   | { type: "list"; to: string }
-  /** "See all": the Help sheet, searching for the same text. */
+  /** "See all": the help window, searching for the same text. */
   | { type: "help-search" };
 
 export interface QuickSearchItem {

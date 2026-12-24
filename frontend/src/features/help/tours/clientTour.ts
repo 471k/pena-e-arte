@@ -63,7 +63,7 @@ export function getClientTourSteps(hasMultipleStudios: boolean, showPaymentMetho
   steps.push({
     targetSelector: '[data-tour="client-help-button"]',
     title: "Need help?",
-    body: "Open this any time for searchable guides and FAQ — or press Shift+? from anywhere.",
+    body: "Open this any time to get help, or press Shift+? from anywhere.",
   });
 
   return steps;

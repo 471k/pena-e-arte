@@ -111,7 +111,6 @@ export function AdminLayout() {
 
         {/* Help is the admin's only foldable control, so it stays inline: a one-item menu would save nothing. */}
         <HeaderActions
-          folded={headerFolded}
           help={{ onBeforeTourStep, onTourEnd }}
           userMenu={<UserMenu onLogout={handleLogout} compact={headerFolded} />}
         />
@@ -119,7 +118,7 @@ export function AdminLayout() {
 
       <div className="flex flex-1 min-h-0">
         <AppSidebar sections={navSections} revealTourId={revealTourId} search={navSearch} />
-        <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 pb-[var(--cookie-bar-h,0px)] focus:outline-none">
+        <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 pb-[var(--cookie-bar-h,0px)] help-room focus:outline-none">
           <Outlet />
         </div>
       </div>

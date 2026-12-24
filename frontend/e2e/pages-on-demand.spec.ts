@@ -109,6 +109,18 @@ test("the first script carries no Help text", () => {
   expect(help!.code).toContain(helpTitles[0]);
 });
 
+// SUPPORT-ASSISTANT 16.1: only the help button is in the first script. Its window comes when someone asks for it.
+test("the first script carries the help button, not its window", () => {
+  const first = firstScript();
+  const chunkOf = (name: string) => chunks.find((chunk) =>
+    chunk.moduleIds.some((id) => id.replaceAll("\\", "/").endsWith(`/src/features/support/components/${name}.tsx`)));
+  expect(first.has(chunkOf("AssistantHost")!.fileName)).toBe(true);
+  for (const name of ["AssistantWindow", "HelpHome"]) {
+    expect(chunkOf(name), `${name} is in the build`).toBeDefined();
+    expect(first.has(chunkOf(name)!.fileName), `${name} is imported statically`).toBe(false);
+  }
+});
+
 test("the home page fetches its own code and Discover's, and no page behind a sign-in", async ({ page }) => {
   const scripts: Response[] = [];
   page.on("response", (response) => { if (/\/assets\/[^/]+\.js$/.test(response.url())) scripts.push(response); });

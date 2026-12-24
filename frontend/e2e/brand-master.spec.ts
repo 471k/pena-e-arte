@@ -56,8 +56,8 @@ for (const c of ROLE_CASES) {
     const header = page.locator("header[data-pinned-shell]");
     await expect(header.getByRole("img", { name: "TattooOS" })).toHaveCount(1);
     await expect.poll(() => shownBrand(page, "header[data-pinned-shell]")).toEqual([...c.brand]);
-    // The small lockup never costs the header its inline controls.
-    await expect(header.getByRole("button", { name: "Open help menu" })).toBeVisible();
+    // The small lockup never costs the header its controls.
+    await expect(header.getByRole("button", { name: "User menu" })).toBeVisible();
     expect(await header.evaluate((h) => Math.round(h.getBoundingClientRect().height))).toBe(56);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });

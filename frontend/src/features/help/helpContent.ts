@@ -31,6 +31,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Find a tattoo, an artist or a studio on Discover",
     route: "/discover",
     keywords: ["discover", "search", "find a studio", "find an artist", "near me", "style", "city", "filter", "map", "photos"],
+    suggested: true,
     summary: "Discover shows tattoo photos and studios near you. You can look around without an account.",
     steps: [
       "Say yes when your browser asks for your location, or don't: without it, Discover starts from Tirana.",
@@ -55,6 +56,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "See studios on the map",
     route: "/map",
     keywords: ["map", "pins", "studio map", "directions", "near me"],
+    suggested: true,
     summary: "A full-screen map with the studios that have published their page.",
     steps: [
       "Move and zoom the map like any other.",
@@ -73,6 +75,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Guest],
     title: "Read a studio's page and book from it",
     keywords: ["studio page", "opening hours", "services", "prices", "book", "reviews", "directions", "phone number", "no online booking yet"],
+    suggested: true,
     summary: "Every studio has its own page with its photos, services, artists, opening hours and reviews. You can book from it without an account.",
     steps: [
       "At the top you'll find the studio's name, its rating once it has reviews, and its address. Tap \"Get directions\" to open Google Maps.",
@@ -168,6 +171,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Create a client account",
     route: "/client-register",
     keywords: ["sign up", "register", "create account", "client account", "google", "join"],
+    suggested: true,
     summary: "A client account is free. You don't need to pick a studio first.",
     steps: [
       "Go to \"Sign up\", or to \"Create a client account\" on the sign-in page.",
@@ -189,6 +193,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Register your studio",
     route: "/register",
     keywords: ["register a studio", "sign up", "free trial", "new studio", "independent artist", "solo artist", "referral code", "nipt", "open a studio"],
+    suggested: true,
     summary: "Set up your studio in two short steps. The trial is 14 days free, and no card is needed.",
     steps: [
       "Tap \"Start your free trial\" on the home page, on Pricing or on any page for studios.",
@@ -237,6 +242,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Reset a forgotten password",
     route: "/forgot-password",
     keywords: ["forgot password", "reset password", "new password", "reset link", "can't sign in"],
+    suggested: true,
     summary: "We'll email you a link to pick a new password. It works once, for 1 hour.",
     steps: [
       "On the sign-in page, tap \"Forgot password?\".",
@@ -259,6 +265,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "What TattooOS costs for a studio",
     route: "/pricing",
     keywords: ["price", "cost", "plans", "free plan", "trial", "launch offer", "how much", "subscription", "annual", "monthly"],
+    suggested: true,
     summary: "The Pricing page always has the current plans and prices. Clients don't pay for an account: these plans are for studios.",
     steps: [
       "Open Pricing, or tap \"For studios\" at the top and then \"Pricing\".",
@@ -312,7 +319,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Ctrl+B does nothing while you're typing in a text box, so it never gets in the way of writing.",
       "Owners who also have their own artist profile see a separate artist menu when they switch to \"Artist\" at the top of the page.",
       "Your account menu (your name or initial, top right) starts with your name and email and where you are (an owner also sees the plan, with Upgrade on Free or a trial). Below that: your profile (clients and artists), Studio settings and Billing and plan (owners), Help and guides, Send feedback (owners and artists), Theme (Device, Light or Dark), Change password, Change email, Signed-in devices, and Log out last. Use the arrow keys to move through it and Escape to close it.",
-      "On a phone the top bar shows just your initial next to the account menu. When the bar is too narrow for everything, for example with a large text size, Help and Messages move into one \"More\" button (three dots), which shows your unread message count, the TattooOS name is hidden, your account menu shows just your initial, and an owner's Owner/Artist switch moves to the top of the menu (three lines), as on a phone. The bell and your account menu always stay in the bar. So the page never scrolls sideways.",
+      "On a phone the top bar shows just your initial next to the account menu. When the bar is too narrow for everything, for example with a large text size, the TattooOS name is hidden, your account menu shows just your initial, and an owner's Owner/Artist switch moves to the top of the menu (three lines), as on a phone. Messages, the bell and your account menu always stay in the bar. So the page never scrolls sideways.",
+      "Need help? The round button at the bottom right opens Help on every page, or press Shift+?. On a computer the page stays usable next to it, so you can follow the steps while you read them. On a phone it fills the screen.",
       "The top bar names the studio you're working in, next to the TattooOS name. On a phone or small tablet there's no room for it there, so open the menu (three lines): its top line names the studio and your role. The same line is at the top of your account menu (your initial or name, top right) at any screen size or text size. If you belong to more than one studio, that's how to check which one you're in before you change anything.",
       "A button you can't use right now says why. Hover over it, or move to it with the Tab key, and the reason appears just under it (a screen reader reads it too). For example, while a studio's subscription is inactive, Save on some pages explains that changes can't be saved instead of just looking faded.",
     ],
@@ -379,6 +387,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Book an appointment",
     route: "/book",
     keywords: ["booking", "request", "artist", "schedule a tattoo", "new appointment", "reference images", "area photo", "photo of the area", "upload photo", "let studio choose", "any artist", "studio picks artist", "tattoo description", "style", "tattoo style", "referral source", "how did you hear", "desired placement", "where on your body", "body map", "guest", "no account", "sign up", "promo code", "discount code", "service", "service catalog", "notes", "booking notes", "health details"],
+    suggested: true,
     summary: "Here's how to request a tattoo appointment: pick a service (its length comes with it), an artist and a time. There's no account needed to start.",
     steps: [
       "You don't need an account first. Open a studio's page and click \"Book an appointment\". Already know what you want? Click \"Book\" next to a service, or \"Book with …\" on an artist, and the form opens with it already chosen.",
@@ -462,6 +471,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "My bookings: your home page",
     route: "/my-appointments",
     keywords: ["home", "my bookings", "my appointments", "upcoming", "past bookings", "where are my bookings", "start page", "landing page"],
+    suggested: true,
     summary: "You land on My bookings when you sign in. It shows every booking you've made at your active studio, upcoming and past, with what to do before each one. Booking a new appointment is just one click away.",
     steps: [
       "Sign in, or click \"My bookings\" at the top of the menu.",
@@ -516,6 +526,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Cancel an appointment",
     route: "/my-appointments",
     keywords: ["cancel appointment", "cancel booking", "refund", "forfeit deposit", "notice window"],
+    suggested: true,
     summary: "Cancel one of your own upcoming appointments from My Bookings or the appointment's own page, and see what will happen to your deposit before you confirm.",
     steps: [
       "Under \"My Bookings\", find the appointment and click \"Cancel appointment\". Or open the appointment's page (\"View appointment details\"), open \"Need to change or cancel?\" at the bottom and click \"Cancel appointment\" there. Both work the same way.",
@@ -541,6 +552,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Reschedule an appointment",
     route: "/my-appointments",
     keywords: ["reschedule appointment", "change date", "move appointment", "notice window"],
+    suggested: true,
     summary: "Need to move an appointment? Give one of your own upcoming ones a new date, time, or duration, right from My Bookings.",
     steps: [
       "Under \"My Bookings\", find the appointment and click \"Reschedule\" (or use \"Need to change or cancel?\" on the appointment's page).",
@@ -735,6 +747,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Approve a design or request changes",
     route: "/designs",
     keywords: ["approve", "request changes", "reject design", "design revision"],
+    suggested: true,
     summary: "Look at the artwork your artist uploaded, then tell them if it's ready or needs changes.",
     steps: [
       "Open a design. The latest version comes first. It's marked \"Latest\", with its version number and when it was uploaded (in the studio's time).",
@@ -791,6 +804,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Sign a consent form",
     route: "/forms/consent/new",
     keywords: ["digital signature", "sign consent", "agreement"],
+    suggested: true,
     summary: "Digitally sign the consent agreement for an upcoming appointment before your tattoo session. The full consent text is shown on the page so you can read exactly what you're agreeing to before you sign.",
     steps: [
       "Read the consent agreement shown at the top of the page in full.",
@@ -880,6 +894,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Pay a deposit (card or cash)",
     route: "/pay/:paymentId",
     keywords: ["pay deposit", "checkout", "card payment", "pay by card", "saved card", "3-D Secure", "bank code", "cancel payment", "lek", "exchange rate", "euro"],
+    suggested: true,
     summary: "Securely authorize a deposit payment by card for your appointment.",
     steps: [
       "If you have a saved card, the \"Saved card\" tab is selected automatically — pick a card and click \"Pay with this card\". You may be asked to confirm with your bank the first time.",
@@ -1009,6 +1024,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Message your artist or the studio",
     route: "/messages",
     keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "contact studio", "inbox", "text artist", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "not sent", "try again"],
+    suggested: true,
     summary: "Message your assigned or booked artist, or the studio owner, in real time without leaving the app.",
     steps: [
       "Open Messages from the menu.",
@@ -1088,6 +1104,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "View and manage your schedule",
     route: "/schedule",
     keywords: ["calendar", "weekly schedule", "appointments"],
+    suggested: true,
     summary: "Here are your appointments, one week at a time and organized by day, so you can see your schedule at a glance.",
     steps: [
       "Open Schedule from the menu.",
@@ -1108,6 +1125,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Artist],
     title: "Your profile and portfolio",
     keywords: ["my portfolio", "edit profile", "hourly rate", "specializations", "slug", "public profile", "social accounts"],
+    suggested: true,
     summary: "Your own page in the app has six tabs: Profile, Portfolio, Availability, Bookings, Designs and Social. It's where you fill in what clients see on your public page.",
     steps: [
       "Open \"My Portfolio\" in the menu.",
@@ -1130,6 +1148,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Set your working hours and time off",
     route: "/schedule/availability",
     keywords: ["working hours", "time off", "holiday", "vacation", "day off", "sick leave", "availability", "unavailable"],
+    suggested: true,
     summary: "Set your weekly working hours and your time off, one click from your schedule. Booking time off first shows which booked sessions fall inside it, and never moves or cancels any of them.",
     steps: [
       "Open Schedule and click \"Availability\". You'll also find it as the Availability tab on your artist profile.",
@@ -1152,6 +1171,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Open an appointment's details",
     route: "/schedule",
     keywords: ["confirm", "reschedule", "cancel", "decline", "decline request", "no-show", "complete appointment", "reference images", "new reference image", "client added images"],
+    suggested: true,
     summary: "Shows the full details of a single appointment — client, date/time, duration, status, and deposit — plus actions to move it forward.",
     steps: [
       "Review the client, date/time, duration, status, and deposit info.",
@@ -1247,6 +1267,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Team notes about a client",
     route: "/clients",
     keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client"],
+    suggested: true,
     summary: "Write down what the team should know about a client, like how they prefer to be contacted. The client doesn't see it.",
     steps: [
       "Open the client's profile from Clients. You'll find \"Team notes\" on the Profile tab.",
@@ -1330,6 +1351,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Create a new design for a client",
     route: "/designs/new",
     keywords: ["new design", "start design"],
+    suggested: true,
     summary: "Start a new tattoo design project for a client, so you can upload artwork for them to approve.",
     steps: [
       "Open Designs and click \"New Design\".",
@@ -1433,6 +1455,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Message a client or the studio owner",
     route: "/messages",
     keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"],
+    suggested: true,
     summary: "Chat in real time with a client you have an appointment with or who's assigned to you, or with the studio owner.",
     steps: [
       "Open Messages from the menu, or click \"Message [client name]\" on an appointment's detail page.",
@@ -1540,6 +1563,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Finish setting up your studio",
     route: "/dashboard",
     keywords: ["setup", "set up", "checklist", "studio setup", "finish setting up", "getting started", "opening hours", "default hours", "keep these hours", "review", "to do", "pay model", "how artists get paid", "services", "add your services", "session length", "portfolio photos", "add photos", "cover photo", "studio description", "logo", "public page", "booking page", "share", "copy link", "instagram bio", "qr code", "hide for now", "show setup", "no book button", "clients can't book", "working hours", "contact", "phone number"],
+    suggested: true,
     summary: "\"Finish setting up\" on your dashboard lists what's left, in the order clients need it: someone to book, your opening hours, a way to ask you a question, your services, photos of your work, a cover photo, a short description and your logo for your public page, sharing that page, how artists get paid and a deposit rule. A step counts as done only once you've done it yourself.",
     steps: [
       "Open Dashboard. \"Finish setting up\" tells you how many steps are done, with a bar, and lists the open ones in order, numbered. \"To do\" means nothing is set yet. \"Review\" means we've set something for you to check. \"Clients can't book yet\" and \"Not on your page yet\" tell you what clients miss until you do it.",
@@ -1593,6 +1617,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Add an artist to your studio",
     route: "/artists/new",
     keywords: ["new artist", "hire artist", "hourly rate", "invite", "set password", "resend invite", "working hours", "availability"],
+    suggested: true,
     summary: "Got a new tattoo artist? Here's how to add them to your studio.",
     steps: [
       "Go to Artists and click \"New Artist\".",
@@ -1686,6 +1711,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Publish your studio on the Map and in Discover",
     route: "/studios/me?section=profile",
     keywords: ["publish", "unpublished", "not on map", "studio map", "discover", "isPublished", "visibility", "location"],
+    suggested: true,
     summary: "A solo studio starts out hidden from the Studio Map and Discover until it has a real city and location saved. Here's how to fix that.",
     steps: [
       "Head to Studio Settings.",
@@ -1782,6 +1808,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Add a client manually",
     route: "/clients/new",
     keywords: ["new client", "walk-in client", "assign artist", "preferred artist"],
+    suggested: true,
     summary: "Got a new client? Here's how to add a record for them in your studio.",
     steps: [
       "Go to Clients and click \"New Client\".",
@@ -1946,6 +1973,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Create a new service",
     route: "/services/new",
     keywords: ["new service", "service duration", "service deposit", "service price"],
+    suggested: true,
     summary: "Create a new bookable service with its own duration and, optionally, its own price and deposit amount.",
     steps: [
       "Go to Services and click \"New Service\".",
@@ -1986,6 +2014,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Create a new deposit rule",
     route: "/deposit-rules/new",
     keywords: ["new deposit rule", "percentage deposit", "cancellation policy", "notice window", "late cancellation refund"],
+    suggested: true,
     summary: "Create a new deposit rule that determines how much of a deposit clients pay when booking, and your studio's cancellation policy.",
     steps: [
       "Go to Deposit Rules and click \"New Rule\".",
@@ -2029,6 +2058,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "View the studio-wide schedule",
     route: "/schedule",
     keywords: ["studio calendar", "all appointments", "export csv", "download appointments", "filter by artist", "one artist", "whose schedule", "unassigned"],
+    suggested: true,
     summary: "See every appointment booked across your whole studio, by week and day, or one artist's if you pick them. A line under the header always tells you which you're looking at.",
     steps: [
       "Go to Schedule.",
@@ -2067,6 +2097,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Connect your POK account for card deposits",
     route: "/studios/me?section=money",
     keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits", "automatic withdrawal", "auto withdraw", "withdraw"],
+    suggested: true,
     summary: "Connect your studio's own POK merchant account so clients can pay deposits by card — every studio brings its own account, there's no shared platform account.",
     steps: [
       "In your POK merchant dashboard, open E-payments → API Keys.",
@@ -2224,6 +2255,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner, Artist],
     title: "Confirm a cash deposit was received",
     keywords: ["cash received", "confirm payment"],
+    suggested: true,
     summary: "Mark a cash deposit as officially received once the client has physically paid.",
     steps: [
       "Open the payment's detail page from the Payments list, or use \"Cash to confirm\" under \"Needs you\" on the Dashboard, which lists every cash deposit still waiting to be confirmed, oldest session first. If the session has already happened, you see how long ago it was. The ones still unconfirmed a week or more after the session are highlighted.",
@@ -2613,6 +2645,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Choose or change your subscription plan",
     route: "/billing/subscribe",
     keywords: ["upgrade plan", "checkout", "monthly yearly", "pok", "secure payment page", "pay by card", "currency", "launch offer", "discount", "tax invoice", "nipt", "personal number", "business details"],
+    suggested: true,
     summary: "Choose or change your studio's subscription plan and pay by card.",
     steps: [
       "Go to Billing and click \"Subscribe\", \"Upgrade\" or \"Reactivate\".",
@@ -2866,6 +2899,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Read the platform dashboard",
     route: "/platform",
     keywords: ["platform overview", "mrr", "kpi"],
+    suggested: true,
     summary: "See how the whole platform is doing at a glance: how many studios, how much revenue, and which studios need attention.",
     steps: [
       "Check the KPI cards for totals (Total Studios, Active Subscriptions, MRR, ARPA).",
@@ -2901,6 +2935,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Oversee all studios",
     route: "/platform/studios",
     keywords: ["studio list", "manage studios", "pages", "next page"],
+    suggested: true,
     summary: "Every studio on the platform in one list. You can search it, filter it, and manage each studio from here.",
     steps: [
       "Search by studio name or slug, and filter by status or plan. The search and the filters look through every studio on the platform, not only the ones on screen. For a shortcut, the \"Quick views\" links take you to the Past due, Grace period and Suspended studios in one click.",
@@ -2940,6 +2975,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Suspend or unsuspend a studio",
     keywords: ["suspend", "lock out", "reactivate studio"],
+    suggested: true,
     summary: "Temporarily lock a studio out of the platform without deleting anything, or restore access afterward.",
     steps: [
       "Open the studio's detail page (or find its row in the Studios list).",
@@ -2962,6 +2998,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Impersonate a studio for support",
     route: "/platform/studios",
     keywords: ["impersonate", "view as", "support session", "troubleshoot", "sudo", "act as owner"],
+    suggested: true,
     summary: "Open a temporary, read-only view of a studio the way its owner sees it. Use it to look into a support ticket (\"why can't this studio see appointment X\") without needing their password.",
     steps: [
       "Open the studio's detail page and click \"Impersonate\".",
@@ -3064,6 +3101,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Oversee all subscriptions",
     route: "/platform/subscriptions",
     keywords: ["billing oversight", "subscription status", "dunning", "past due reminders", "exclude from dunning", "unpaid", "cash", "bank transfer", "record payment", "pok", "billed by", "re-sync", "resync"],
+    suggested: true,
     summary: "See every studio's subscription status across the platform in one list, so you can review and manage billing situations one by one.",
     steps: [
       "Filter by status using the chips at the top (Active, Trialing, Grace Period, Past Due, Cancelled, etc.). \"Unpaid\" shows the plans paid in cash or by bank transfer whose month ended with no payment recorded for the next one. The chip is there only while there are any.",
@@ -3139,6 +3177,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Extend a studio's trial",
     keywords: ["grant extension", "more trial days"],
+    suggested: true,
     summary: "Give a studio extra time before its trial runs out, without requiring payment.",
     steps: [
       "Find the studio on the Dashboard, Studios list, Subscriptions list, or its detail page.",
@@ -3203,6 +3242,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Admin],
     title: "Activate a subscription paid in cash or by bank transfer",
     keywords: ["cash payment", "record payment", "next month", "renewal", "paid until", "bank transfer", "manual activation", "tax invoice", "cash invoice", "invoice details", "nipt", "personal number", "100,000"],
+    suggested: true,
     summary: "Record what a studio paid you outside the app, in cash or by bank transfer, instead of by card: the first month of a plan, and every month after it.",
     steps: [
       "Click \"Activate\" on the studio (Studios list, Subscriptions list, or the studio's detail page). If a studio already pays in cash or by bank transfer, the button says \"Record payment\". That's how you record the next month.",
@@ -3269,6 +3309,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Read feedback submitted by owners",
     route: "/platform/feedback",
     keywords: ["bug reports", "feature requests", "inbox", "support requests", "triage", "needs action"],
+    suggested: true,
     summary: "The inbox where support requests, bug reports, feature requests and general feedback from studio users land, in two views: support work to answer, and product feedback to read.",
     steps: [
       "\"Support triage\" (the default) holds support requests and bug reports. It opens on \"Needs action\" (Open or Reviewing), oldest first, like a support queue. Pick another status to see resolved or dismissed ones.",
@@ -3287,7 +3328,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Review Help search insights",
     route: "/platform/help-insights",
     keywords: ["help search analytics", "zero-result queries", "missing documentation"],
-    summary: "See what studio users searched for in the in-app Help menu, including which searches returned no results. Those are the clearest signal of missing or confusing documentation.",
+    summary: "See what studio users searched for in Help, including which searches returned no results. Those are the clearest signal of missing or confusing documentation.",
     steps: [
       "Open Help Insights from the platform nav.",
       "Check the top queries table to see what users look for most.",
@@ -3389,7 +3430,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["feedback", "bug report", "feature request", "report a bug", "attachment", "screenshot", "photo"],
     summary: "Report a bug, request a feature, or share general feedback with the team, with an optional screenshot or photo attached.",
     steps: [
-      "Open your account menu (your name or initial, top right) and choose \"Send feedback\", or open Help (the question mark, or \"More\" when the top bar is narrow): \"Send feedback\" is its last item.",
+      "Open your account menu (your name or initial, top right) and choose \"Send feedback\", or open Help (the round button at the bottom right): \"Send feedback\" is its last item.",
       "Pick a Type (Bug Report, Feature Request, or General), then add a Title and Description.",
       "Got screenshots or photos to add? Attach up to 3 (JPEG, PNG or WebP) under \"Attachments\". Click the box to pick files.",
       "Click \"Send Feedback\".",
@@ -3676,7 +3717,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-contact-support",
     roles: [Client, Artist, Owner],
     question: "How do I reach TattooOS support?",
-    answer: "Open Help (the question mark, or \"More\" when the top bar is narrow), pick \"Contact Support\" and write what you need. The TattooOS team answers there, and you get an email when a reply is waiting. The email names your request (it starts with SR-) but never repeats what was written. This also works when your studio's subscription has ended or needs attention. A closed request stays under \"Your earlier requests\". Write in it and it opens again.",
+    answer: "Open Help (the round button at the bottom right), pick \"Talk to a person\" and write what you need. The TattooOS team answers there, and you get an email when a reply is waiting. The email names your request (it starts with SR-) but never repeats what was written. This also works when your studio's subscription has ended or needs attention. A closed request stays under \"Your earlier requests\". Write in it and it opens again.",
   },
   {
     id: "faq-page-not-found",

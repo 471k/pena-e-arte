@@ -130,7 +130,6 @@ export function ClientLayout() {
         <NavDrawer sections={sections} title="TattooOS" context={<StudioContextLabel variant="drawer" />} open={navOpen} onOpenChange={setNavOpen} revealTourId={revealTourId} modal={navModal} />
 
         <HeaderActions
-          folded={headerFolded}
           showMessages
           help={{ onBeforeTourStep, onTourEnd, showPaymentMethodsTourStep: savedCardsAvailable }}
           userMenu={<UserMenu onLogout={handleLogout} context={<StudioContextLabel variant="drawer" />} compact={headerFolded} />}
@@ -139,7 +138,7 @@ export function ClientLayout() {
 
       <div className="flex flex-1 min-h-0">
         <AppSidebar sections={sections} revealTourId={revealTourId} />
-        <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 pb-[var(--cookie-bar-h,0px)] focus:outline-none">
+        <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 pb-[var(--cookie-bar-h,0px)] help-room focus:outline-none">
           {/* The booking page shows the same notice inside its own column. */}
           {pathname !== "/book" && <ConfirmEmailNotice about="records" layout="strip" />}
           <Outlet />

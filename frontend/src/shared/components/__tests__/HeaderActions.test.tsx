@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -13,7 +13,7 @@ import { helpApi } from "@/features/help/helpApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { messagingApi } from "@/features/messaging/messagingApi";
 import { HeaderActions } from "../HeaderActions";
-import { HEADER_MORE_TOUR_ID } from "@/features/help/tours/headerFold";
+import { closeAssistant } from "@/features/support/assistantWindow";
 import { Role } from "@/shared/types/roles";
 import { useAccountMenuActions } from "../accountMenuActions";
 
@@ -44,10 +44,14 @@ const server = setupServer(
   http.post("http://localhost/api/v1/help/search-log", () => new HttpResponse(null, { status: 204 })),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
-afterEach(() => { server.resetHandlers(); unread = 3; });
+afterEach(() => {
+  server.resetHandlers();
+  unread = 3;
+  act(() => closeAssistant());
+});
 afterAll(() => server.close());
 
-function renderActions(props: { folded: boolean; feedback?: boolean; messages?: boolean; role?: Role }) {
+function renderActions(props: { feedback?: boolean; messages?: boolean; role?: Role; impersonation?: object } = {}) {
   const onFeedback = vi.fn();
   const store = configureStore({
     reducer: {
@@ -62,14 +66,13 @@ function renderActions(props: { folded: boolean; feedback?: boolean; messages?: 
       helpApi.middleware, onboardingApi.middleware, authApi.middleware, feedbackApi.middleware, messagingApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u1", email: "o@test.com" }, token: "t", tenantId: "s1", role: props.role ?? Role.Owner } as any,
+      auth: { user: { id: "u1", email: "o@test.com" }, token: "t", tenantId: "s1", role: props.role ?? Role.Owner, impersonation: props.impersonation ?? null } as any,
     },
   });
   render(
     <Provider store={store}>
       <MemoryRouter>
         <HeaderActions
-          folded={props.folded}
           onFeedback={props.feedback === false ? undefined : onFeedback}
           showMessages={props.messages !== false}
           help={{ ownerTourFacts: { hasArtistProfile: true, showsPublishBanner: false, hasJoinInvite: false } }}
@@ -81,89 +84,71 @@ function renderActions(props: { folded: boolean; feedback?: boolean; messages?: 
   return { onFeedback };
 }
 
-describe("HeaderActions (S05: the header at 200% text)", () => {
+const FIXED_LABELS = ["View notifications", "User menu"];
+
+describe("HeaderActions (S05: the header at 200% text; since 24 Dec 2026 without Help and \"More\")", () => {
   it("spaces its controls in px, so 200% text does not double the gaps (320px phone)", () => {
-    renderActions({ folded: true });
+    renderActions();
     const row = screen.getByRole("button", { name: "User menu" }).parentElement!;
     expect(row.className).toContain("gap-[4px]");
     expect(row.className).not.toMatch(/(^| )gap-1( |$)/);
   });
 
-  it("with room, every control is inline and there is no More menu", async () => {
-    renderActions({ folded: false });
+  it("Messages with its unread count, the bell and the account menu are in the header, and nothing else", async () => {
+    renderActions();
+    const messages = await screen.findByRole("link", { name: "View messages, 3 unread" });
+    expect(messages).toHaveAttribute("href", "/messages");
+    expect(within(messages).getByText("3")).toBeInTheDocument();
 
-    // OWNER-DASHBOARD 2.6: feedback isn't a header icon any more (Help panel and account menu).
-    expect(screen.queryByRole("button", { name: "Send feedback" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open help menu" })).toHaveAttribute("data-tour", "owner-help-button");
-    expect(await screen.findByRole("link", { name: "View messages, 3 unread" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^More/ })).not.toBeInTheDocument();
+    const row = within(screen.getByRole("button", { name: "User menu" }).parentElement!);
+    for (const name of FIXED_LABELS) expect(row.getByRole("button", { name })).toBeInTheDocument();
+    // No "More" menu, and neither Help nor feedback (OWNER-DASHBOARD 2.6) as a header icon.
+    expect(row.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent))
+      .toEqual(["View notifications", "User menu", "Probe help", "Probe feedback"]);
   });
 
-  it("folded, help and messages are in More, whose trigger carries the unread count", async () => {
-    renderActions({ folded: true });
-
-    const more = await screen.findByRole("button", { name: "More: help, messages and more, 3 unread messages" });
-    expect(more).toHaveAttribute("data-tour", HEADER_MORE_TOUR_ID);
-    expect(within(more).getByText("3")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Open help menu" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Send feedback" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /View messages/ })).not.toBeInTheDocument();
-  });
-
-  it("the bell and the account menu never fold", () => {
-    renderActions({ folded: true });
-
-    expect(screen.getByRole("button", { name: "View notifications" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "User menu" })).toBeInTheDocument();
-  });
-
-  it("with no unread messages the trigger carries no count", async () => {
+  it("with no unread messages, Messages carries no count", async () => {
     unread = 0;
-    renderActions({ folded: true });
-
-    const more = await screen.findByRole("button", { name: "More: help, messages and more" });
-    expect(more.textContent).toBe("");
+    renderActions();
+    expect((await screen.findByRole("link", { name: "View messages" })).textContent).toBe("");
   });
 
-  it("Help in More opens the Help sheet, and Messages names its unread count", async () => {
-    const user = userEvent.setup();
-    renderActions({ folded: true });
-
-    await user.click(await screen.findByRole("button", { name: /^More/ }));
-    expect(screen.getByRole("menuitem", { name: "Messages, 3 unread" })).toHaveAttribute("href", "/messages");
-    await user.click(screen.getByRole("menuitem", { name: "Help" }));
-    expect(await screen.findByRole("heading", { name: "Help" })).toBeInTheDocument();
+  it("the admin's header has no Messages", () => {
+    renderActions({ feedback: false, messages: false, role: Role.Admin });
+    expect(screen.queryByRole("link", { name: /View messages/ })).not.toBeInTheDocument();
+    for (const name of FIXED_LABELS) expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });
 
-  it("More no longer holds Send feedback (2.6)", async () => {
-    const user = userEvent.setup();
-    renderActions({ folded: true });
-
-    await user.click(await screen.findByRole("button", { name: /^More/ }));
-    expect(screen.queryByRole("menuitem", { name: "Send feedback" })).not.toBeInTheDocument();
+  it.each([Role.Owner, Role.Artist, Role.Client, Role.Admin])("the help button is outside the header, where the last step of the %s tour points", (role) => {
+    renderActions({ role });
+    const help = screen.getByRole("button", { name: "Open help" });
+    expect(help).toHaveAttribute("data-tour", `${role}-help-button`);
+    expect(help.parentElement).toBe(document.body);
   });
 
-  it("Send feedback is the Help panel's last item: it closes Help and opens the layout's dialog", async () => {
+  it("Send feedback is the help window's last item: it closes the window and opens the layout's dialog", async () => {
     const user = userEvent.setup();
-    const { onFeedback } = renderActions({ folded: false });
+    const { onFeedback } = renderActions();
 
-    await user.click(screen.getByRole("button", { name: "Open help menu" }));
-    const sheet = await screen.findByRole("dialog");
-    // After everything Help lists (its tabs and their panels), the panel's last item.
-    // (The Guides tab also lists the "Send feedback" article; the action is the last button of that name.)
-    const feedback = within(sheet).getAllByRole("button", { name: "Send feedback" }).at(-1)!;
-    const tabs = within(sheet).getByRole("tablist");
+    await user.click(screen.getByRole("button", { name: "Open help" }));
+    const help = await screen.findByRole("dialog", { name: "Help" });
+    // After everything Help lists (its tabs and their panels), the window's last item.
+    // (The articles also list one called "Send feedback"; the action is the last button of that name.)
+    await within(help).findByRole("tablist");
+    const feedback = within(help).getAllByRole("button", { name: "Send feedback" }).at(-1)!;
+    const tabs = within(help).getByRole("tablist");
     expect(tabs.compareDocumentPosition(feedback) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const panel of within(sheet).getAllByRole("tabpanel")) {
+    for (const panel of within(help).getAllByRole("tabpanel")) {
       expect(panel.compareDocumentPosition(feedback) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     await user.click(feedback);
     expect(onFeedback).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog", { name: "Help" })).not.toBeInTheDocument();
   });
 
   it("the account menu gets Help and feedback from the header", async () => {
     const user = userEvent.setup();
-    const { onFeedback } = renderActions({ folded: false });
+    const { onFeedback } = renderActions();
 
     await user.click(screen.getByRole("button", { name: "Probe feedback" }));
     expect(onFeedback).toHaveBeenCalledTimes(1);
@@ -171,19 +156,20 @@ describe("HeaderActions (S05: the header at 200% text)", () => {
     expect(await screen.findByRole("heading", { name: "Help" })).toBeInTheDocument();
   });
 
-  it("without feedback (admin, client), the Help panel and the account menu offer none", async () => {
+  it("without feedback (admin, client), the help window and the account menu offer none", async () => {
     const user = userEvent.setup();
-    renderActions({ folded: false, feedback: false, role: Role.Admin });
+    renderActions({ feedback: false, role: Role.Admin });
 
     expect(screen.queryByRole("button", { name: "Probe feedback" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Open help menu" }));
-    expect(within(await screen.findByRole("dialog")).queryByRole("button", { name: "Send feedback" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open help" }));
+    const help = await screen.findByRole("dialog", { name: "Help" });
+    await within(help).findByRole("tablist");
+    expect(within(help).queryByRole("button", { name: "Send feedback" })).not.toBeInTheDocument();
   });
 
-  it("with Help as the only foldable control (admin), it stays inline even when folded", () => {
-    renderActions({ folded: true, feedback: false, messages: false, role: Role.Admin });
-
-    expect(screen.getByRole("button", { name: "Open help menu" })).toHaveAttribute("data-tour", "admin-help-button");
-    expect(screen.queryByRole("button", { name: /^More/ })).not.toBeInTheDocument();
+  it("while an admin looks at a studio, the account menu offers no Help either (D13)", () => {
+    renderActions({ impersonation: { studioId: "s2", studioName: "A studio" } });
+    expect(screen.queryByRole("button", { name: "Open help" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Probe help" })).not.toBeInTheDocument();
   });
 });

@@ -4,6 +4,8 @@ import type { Location, RouteObject } from "react-router-dom";
 import { HomePage } from "@/features/public/components/HomePage";
 import { NotFoundPage } from "@/features/public/components/NotFoundPage";
 import { PublicThemeScope } from "@/features/public/components/PublicThemeScope";
+import { PublicAssistant } from "@/features/support/components/PublicAssistant";
+import { asksForRequest, REQUEST_SEARCH } from "@/features/support/requestLink";
 import { SupportViewWriteGuard } from "@/shared/components/SupportViewWriteGuard";
 import { SUPPORT_VIEW_HOME } from "@/shared/hooks/useSupportView";
 import { ImpersonationBanner } from "@/shared/components/ImpersonationBanner";
@@ -112,8 +114,11 @@ function IndexRedirect() {
   // Unauthenticated root visit now lands on the public Home surface (PENA-102)
   // instead of being bounced straight into /discover. Authenticated users still
   // go to their role home.
-  if (!role) return <SignedOutHome />;
-  return <Redirect to={getRoleRedirectPath(role, impersonating)} />;
+  // The email about a reply to a support request links to "/?chat=request": it leads through the sign-in to the person's
+  // own first page, where the help window opens at the request (AssistantHost).
+  const request: string = asksForRequest(useLocation().search) ? REQUEST_SEARCH : "";
+  if (!role) return request ? <Redirect to={`/login?${new URLSearchParams({ redirect: `/${request}` })}`} /> : <SignedOutHome />;
+  return <Redirect to={getRoleRedirectPath(role, impersonating) + request} />;
 }
 
 // Any URL no route matches gets a real "Page not found" instead of a silent redirect, so a broken
@@ -648,6 +653,7 @@ function RouterRoot() {
       <ScrollRestoration />
       <NavigationProgress />
       <Outlet />
+      <PublicAssistant />
     </>
   );
 }

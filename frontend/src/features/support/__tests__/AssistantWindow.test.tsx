@@ -1,20 +1,22 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import authReducer from "@/features/auth/authSlice";
 import { authApi } from "@/features/auth/authApi";
 import { feedbackApi } from "@/features/feedback/feedbackApi";
-import { helpApi } from "../helpApi";
-import { onboardingApi } from "../onboardingApi";
-import { HelpMenu } from "../components/HelpMenu";
-import { openHelpArticle, openHelpSearch } from "../openHelpArticle";
-import * as helpText from "../helpContent";
-import { resetHelpContentForTests } from "../loadHelpContent";
+import { helpApi } from "@/features/help/helpApi";
+import { onboardingApi } from "@/features/help/onboardingApi";
+import { openHelpArticle, openHelpSearch } from "@/features/help/openHelpArticle";
+import * as helpText from "@/features/help/helpContent";
+import { resetHelpContentForTests } from "@/features/help/loadHelpContent";
+import { AssistantHost } from "../components/AssistantHost";
+import { closeAssistant } from "../assistantWindow";
+import { asSheet } from "./asSheet";
 import { act } from "@testing-library/react";
 import type { Role } from "@/shared/types/roles";
 
@@ -28,7 +30,10 @@ const server = setupServer(
 );
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  act(() => closeAssistant());
+});
 afterAll(() => server.close());
 
 function makeStore(role: Role) {
@@ -48,19 +53,25 @@ function makeStore(role: Role) {
   });
 }
 
+function Address() {
+  const { pathname, search } = useLocation();
+  return <p data-testid="address">{pathname + search}</p>;
+}
+
 function renderMenu(role: Role = "client" as Role) {
   const store = makeStore(role);
-  render(
+  return render(
     <Provider store={store}>
       <MemoryRouter>
         {/* As OwnerLayout does once GET /artists/me has answered; the owner tour waits for it (other roles ignore it). */}
-        <HelpMenu ownerTourFacts={{ hasArtistProfile: true, showsPublishBanner: false, hasJoinInvite: false }} />
+        <AssistantHost ownerTourFacts={{ hasArtistProfile: true, showsPublishBanner: false, hasJoinInvite: false }} />
+        <Address />
       </MemoryRouter>
     </Provider>,
   );
 }
 
-describe("HelpMenu", () => {
+describe("the help window (it was HelpMenu until 24 Dec 2026)", () => {
   it("opens at an article when something outside asks (the quick search does, PB4)", async () => {
     renderMenu("owner" as Role);
     expect(screen.queryByRole("heading", { name: /help/i })).not.toBeInTheDocument();
@@ -75,7 +86,7 @@ describe("HelpMenu", () => {
 
     act(() => openHelpArticle("staff-quick-search"));
 
-    expect(await screen.findByRole("tab", { name: "Guides" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "All articles" })).toBeInTheDocument();
     expect(screen.queryByText("Find a client, appointment or page with quick search")).not.toBeInTheDocument();
   });
 
@@ -88,7 +99,7 @@ describe("HelpMenu", () => {
     // The text is in Help's own search box, and its results are listed: the article is one of them.
     expect(await screen.findByDisplayValue("quick search")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Find a client, appointment or page with quick search/ })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Guides" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "All articles" })).not.toBeInTheDocument();
   });
 
   it("a text handed over by the quick search is searched but never sent to the Help search log", async () => {
@@ -130,9 +141,9 @@ describe("HelpMenu", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
+    await user.click(screen.getByRole("button", { name: /open help/i }));
 
-    expect(screen.getByRole("heading", { name: /help/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /help/i })).toBeInTheDocument();
   });
 
   it("opens the sheet on Shift+? when no input is focused", async () => {
@@ -142,7 +153,7 @@ describe("HelpMenu", () => {
     document.body.focus();
     await user.keyboard("{Shift>}?{/Shift}");
 
-    expect(screen.getByRole("heading", { name: /help/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /help/i })).toBeInTheDocument();
   });
 
   it("does not open on Shift+? while typing in a text field", async () => {
@@ -151,7 +162,7 @@ describe("HelpMenu", () => {
       <Provider store={makeStore("client" as Role)}>
         <MemoryRouter>
           <input aria-label="some other field" />
-          <HelpMenu />
+          <AssistantHost />
         </MemoryRouter>
       </Provider>,
     );
@@ -166,9 +177,10 @@ describe("HelpMenu", () => {
     const user = userEvent.setup();
     renderMenu("client" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
+    await user.click(screen.getByRole("button", { name: /open help/i }));
 
-    expect(screen.getByText(/book an appointment/i)).toBeInTheDocument();
+    const all = await screen.findByRole("tabpanel", { name: "All articles" });
+    expect(within(all).getByText(/book an appointment/i)).toBeInTheDocument();
     expect(screen.queryByText(/manage subscription plans/i)).not.toBeInTheDocument();
   });
 
@@ -176,37 +188,46 @@ describe("HelpMenu", () => {
     const user = userEvent.setup();
     renderMenu("admin" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
+    await user.click(screen.getByRole("button", { name: /open help/i }));
 
-    expect(screen.getByRole("button", { name: /show all roles' guides/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /show all roles' guides/i })).toBeInTheDocument();
   });
 
   it("does not show the all-roles toggle for non-admin roles", async () => {
     const user = userEvent.setup();
     renderMenu("owner" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
+    await user.click(screen.getByRole("button", { name: /open help/i }));
 
+    expect(await screen.findByRole("tab", { name: "All articles" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /show all roles' guides/i })).not.toBeInTheDocument();
   });
 
-  it("navigates and closes the sheet when Go to this page is clicked", async () => {
+  it("Go to this page goes there: beside the page the window stays with the steps in view, as a sheet it closes", async () => {
     const user = userEvent.setup();
-    renderMenu("client" as Role);
+    for (const isSheet of [false, true]) {
+      const media = asSheet(isSheet);
+      const { unmount } = renderMenu("client" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.click(screen.getByText(/book an appointment/i));
-    await user.click(screen.getByRole("button", { name: /go to this page/i }));
+      await user.click(screen.getByRole("button", { name: /open help/i }));
+      await user.click(within(await screen.findByRole("tabpanel", { name: "All articles" })).getByText(/book an appointment/i));
+      await user.click(screen.getByRole("button", { name: /go to this page/i }));
 
-    expect(screen.queryByRole("heading", { name: /^help$/i })).not.toBeInTheDocument();
+      expect(screen.getByTestId("address")).toHaveTextContent("/book");
+      if (isSheet) expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      else expect(screen.getByRole("heading", { name: /book an appointment/i })).toBeInTheDocument();
+      unmount();
+      act(() => closeAssistant());
+      media.mockRestore();
+    }
   });
 
   it("narrows results as the user searches", async () => {
     const user = userEvent.setup();
     renderMenu("client" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.type(screen.getByLabelText(/search help/i), "body map");
+    await user.click(screen.getByRole("button", { name: /open help/i }));
+    await user.type(await screen.findByLabelText(/search help/i), "body map");
 
     // "body map" now legitimately matches both the profile article and the booking article
     // (which added a desired-placement body-map picker, 2026-08-31) — narrowing is still
@@ -226,8 +247,8 @@ describe("HelpMenu", () => {
     );
     renderMenu("client" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.type(screen.getByLabelText(/search help/i), "password");
+    await user.click(screen.getByRole("button", { name: /open help/i }));
+    await user.type(await screen.findByLabelText(/search help/i), "password");
 
     await waitFor(() => expect(captured).toHaveLength(1), { timeout: 3000 });
     expect(captured[0]).toMatchObject({ query: "password" });
@@ -244,8 +265,8 @@ describe("HelpMenu", () => {
     );
     renderMenu("client" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.type(screen.getByLabelText(/search help/i), "password");
+    await user.click(screen.getByRole("button", { name: /open help/i }));
+    await user.type(await screen.findByLabelText(/search help/i), "password");
     await waitFor(() => expect(callCount).toBe(1), { timeout: 3000 });
 
     // Clear and retype the same query — still within the same open session.
@@ -261,7 +282,7 @@ describe("HelpMenu", () => {
     // alongside the Service Catalog feature, 2026-09-16 — previously 10, before that step
     // existed) target nav elements that this isolated render doesn't include, so the tour
     // auto-skips through them before reaching the last step, "owner-help-button" — the
-    // trigger button HelpMenu itself renders, which does resolve. Each skip polls up to
+    // button AssistantHost itself renders, which does resolve. Each skip polls up to
     // MAX_POLL_ATTEMPTS (20) x POLL_INTERVAL_MS (50) = ~1s (OnboardingTour.tsx) before
     // giving up, so 11 steps is a ~11s floor before real overhead (RAF double-buffering,
     // React commit time) on top — timeouts below carry a large margin above that (not just
@@ -271,36 +292,36 @@ describe("HelpMenu", () => {
     const user = userEvent.setup();
     renderMenu("owner" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.click(screen.getByRole("button", { name: /take the tour again/i }));
+    await user.click(screen.getByRole("button", { name: /open help/i }));
+    await user.click(await screen.findByRole("button", { name: /take the tour again/i }));
 
     expect(screen.queryByRole("heading", { name: /^help$/i })).not.toBeInTheDocument();
     expect(await screen.findByRole("dialog", {}, { timeout: 25000 })).toBeInTheDocument();
   }, 32000);
 
-  it("Contact Support tab shows the request form when there is no open ticket", async () => {
+  it("Talk to a person shows the request form when there is no open ticket", async () => {
     const user = userEvent.setup();
     renderMenu("client" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.click(screen.getByRole("tab", { name: /contact support/i }));
+    await user.click(screen.getByRole("button", { name: /open help/i }));
+    await user.click(await screen.findByRole("button", { name: "Talk to a person" }));
 
     expect(await screen.findByLabelText(/subject/i)).toBeInTheDocument();
   });
 
   // Platform Terms §16 promises studios in-app support, so the panel must reach the owner too,
   // not only the client the test above uses (checked 26 Nov 2026 for the legal-pages PR).
-  it("Contact Support tab shows the request form to a studio owner", async () => {
+  it("Talk to a person shows the request form to a studio owner", async () => {
     const user = userEvent.setup();
     renderMenu("owner" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.click(screen.getByRole("tab", { name: /contact support/i }));
+    await user.click(screen.getByRole("button", { name: /open help/i }));
+    await user.click(await screen.findByRole("button", { name: "Talk to a person" }));
 
     expect(await screen.findByLabelText(/subject/i)).toBeInTheDocument();
   });
 
-  it("Contact Support tab shows the ticket thread when an open ticket exists", async () => {
+  it("Talk to a person shows the ticket thread when an open ticket exists", async () => {
     server.use(
       http.get("http://localhost/api/v1/feedback/mine", () => HttpResponse.json([{
         id: "fb-1", type: "SupportRequest", title: "Need help", body: "Can't find billing.",
@@ -312,15 +333,15 @@ describe("HelpMenu", () => {
     const user = userEvent.setup();
     renderMenu("client" as Role);
 
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.click(screen.getByRole("tab", { name: /contact support/i }));
+    await user.click(screen.getByRole("button", { name: /open help/i }));
+    await user.click(await screen.findByRole("button", { name: "Talk to a person" }));
 
     expect(await screen.findByText("Need help")).toBeInTheDocument();
     expect(screen.queryByLabelText(/subject/i)).not.toBeInTheDocument();
   });
 
   // The email about a reply can arrive after the request was closed: its answer must still be readable (24 Dec 2026).
-  it("Contact Support keeps a closed request readable under the form", async () => {
+  it("Talk to a person keeps a closed request readable under the form", async () => {
     server.use(
       http.get("http://localhost/api/v1/feedback/mine", () => HttpResponse.json([{
         id: "1a2b3c4d-0000-0000-0000-000000000000", type: "SupportRequest", title: "Need help", body: "Can't find billing.",
@@ -334,8 +355,8 @@ describe("HelpMenu", () => {
     );
     const user = userEvent.setup();
     renderMenu("client" as Role);
-    await user.click(screen.getByRole("button", { name: /open help menu/i }));
-    await user.click(screen.getByRole("tab", { name: /contact support/i }));
+    await user.click(screen.getByRole("button", { name: /open help/i }));
+    await user.click(await screen.findByRole("button", { name: "Talk to a person" }));
 
     expect(await screen.findByLabelText(/subject/i)).toBeInTheDocument();
     const earlier = await screen.findByRole("button", { name: /need help SR-1A2B3C4D/i });
@@ -350,7 +371,7 @@ describe("HelpMenu", () => {
 
 // HELP-TEXT-ON-DEMAND (21 Dec 2026): the articles and FAQ load the first time Help opens. Each test here holds that
 // load open, so what shows before the text arrives can be seen.
-describe("HelpMenu: the Help text, loaded on demand", () => {
+describe("the help window: the Help text, loaded on demand", () => {
   let loads = 0;
   let release: () => void = () => undefined;
   let fail: () => void = () => undefined;
@@ -371,12 +392,12 @@ describe("HelpMenu: the Help text, loaded on demand", () => {
     renderMenu("client" as Role);
     expect(loads).toBe(0);
 
-    await userEvent.click(screen.getByRole("button", { name: "Open help menu" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open help" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("Loading help…");
     expect(loads).toBe(1);
     act(() => release());
-    expect(await screen.findByRole("tab", { name: "Guides" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "All articles" })).toBeInTheDocument();
     expect(screen.queryByText("Loading help…")).toBeNull();
   });
 
@@ -392,12 +413,12 @@ describe("HelpMenu: the Help text, loaded on demand", () => {
 
   it("a failed load says a new version is out and offers a reload", async () => {
     renderMenu("client" as Role);
-    await userEvent.click(screen.getByRole("button", { name: "Open help menu" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open help" }));
     act(() => fail());
 
     expect(await screen.findByRole("alert")).toHaveTextContent("A new version of TattooOS is out.");
     expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Guides" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "All articles" })).toBeNull();
   });
 
   it("offline, the failure says so", async () => {
@@ -405,10 +426,10 @@ describe("HelpMenu: the Help text, loaded on demand", () => {
     Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => false });
     try {
       renderMenu("client" as Role);
-      await userEvent.click(screen.getByRole("button", { name: "Open help menu" }));
+      await userEvent.click(screen.getByRole("button", { name: "Open help" }));
       act(() => fail());
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("You're offline.");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Looks like you're offline. I'll be here when you're back.");
     } finally {
       if (online) Object.defineProperty(window.navigator, "onLine", online);
       else delete (window.navigator as { onLine?: boolean }).onLine;

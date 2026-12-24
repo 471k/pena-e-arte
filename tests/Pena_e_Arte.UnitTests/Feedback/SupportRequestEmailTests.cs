@@ -121,7 +121,7 @@ public class SupportRequestEmailTests
         SupportRequestEmail email = SupportRequestEmails.ReplyToRequester(id, BaseUrl);
 
         email.Subject.Should().Be("You have a reply to your support request SR-1A2B3C4D");
-        email.Body.Should().Contain($"href=\"{BaseUrl}\"").And.Contain("Contact Support");
+        email.Body.Should().Contain($"href=\"{BaseUrl}/?chat=request\"").And.Contain("open your request");
     }
 
     [Fact]

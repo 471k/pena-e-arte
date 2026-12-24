@@ -18,14 +18,14 @@ export function HelpArticleView({ article, articles, onBack, onGoToPage, onSelec
     .filter((a): a is HelpArticle => a !== undefined);
 
   return (
-    <div className="flex-1 overflow-y-auto space-y-4">
+    <div className="space-y-4">
       <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2">
         <ArrowLeft className="h-4 w-4 mr-1.5" />
         Back
       </Button>
 
       <div className="space-y-1.5">
-        <h3 className="text-base font-semibold">{article.title}</h3>
+        <h3 data-article-title="" tabIndex={-1} className="text-base font-semibold focus:outline-hidden">{article.title}</h3>
         <p className="text-sm text-muted-foreground">{article.summary}</p>
       </div>
 
