@@ -117,8 +117,6 @@ export function ClientLayout() {
       <SuspensionBanner role="client" />
       <ReadOnlyBanner />
       <PlanLimitBanner />
-      {/* The booking page shows the same notice inside its own column. */}
-      {pathname !== "/book" && <ConfirmEmailNotice about="records" layout="strip" />}
       {/* The header's padding and gaps are px, not rem: at 200% text on a 320px phone the rem spacing doubled and
           pushed the account menu 68px off-screen (28px at 360px). Text and controls still scale; WCAG 1.4.4
           asks for text to resize, not the space between controls. At 100% text 16px = 1rem, so nothing moves. */}
@@ -142,6 +140,8 @@ export function ClientLayout() {
       <div className="flex flex-1 min-h-0">
         <AppSidebar sections={sections} revealTourId={revealTourId} />
         <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 pb-[var(--cookie-bar-h,0px)] focus:outline-none">
+          {/* The booking page shows the same notice inside its own column. */}
+          {pathname !== "/book" && <ConfirmEmailNotice about="records" layout="strip" />}
           <Outlet />
         </div>
       </div>

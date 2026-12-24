@@ -67,7 +67,7 @@ const ROLES: Record<string, Role> = {
     ],
   },
   client: {
-    token: CLIENT_TOKEN, email: "ana@example.com",
+    token: makeJwt("client", "user-id-client", "ana@example.com", STUDIO_ID, { email_verified: "true" }), email: "ana@example.com",
     pages: [
       ["/my-studios", "My Studios"], ["/designs", "Designs"], ["/forms/intake", "Intake Forms"], ["/forms/consent", "Consent Forms"],
       ["/forms/intake/new", "Intake Form"], ["/forms/consent/new", "Consent Form"], ["/packages/buy", "Packages"],
@@ -120,7 +120,8 @@ const measure = (page: Page) => page.evaluate(() => {
   const extra = root.scrollHeight - root.clientHeight;
   const head = document.querySelector<HTMLElement>("#main-content header")!;
   // Messages is never longer than the window (its list and conversation scroll: messages-page.spec.ts).
-  if (head.closest("[data-fill-viewport]")) return { extra, headerTop: Math.round(head.getBoundingClientRect().top), scrolled: true };
+  const notice = document.querySelector<HTMLElement>("#main-content > [data-page-notice]")?.offsetHeight ?? 0;
+  if (head.closest("[data-fill-viewport]")) return { extra, headerTop: Math.round(head.getBoundingClientRect().top - notice), scrolled: true };
   const spacer = document.createElement("div");
   spacer.style.cssText = "height:3000px;flex-shrink:0";
   head.parentElement!.append(spacer);
@@ -131,13 +132,23 @@ const measure = (page: Page) => page.evaluate(() => {
   return result;
 });
 
-for (const [name, role] of Object.entries(ROLES)) {
+// An unconfirmed email shows a notice above every client page, and the page gives up that much of its height. The token of
+// helpers.ts says nothing about the email, which counts as unconfirmed.
+const UNCONFIRMED: Role = { ...ROLES.client, token: CLIENT_TOKEN };
+const FITS: ReadonlyArray<[name: string, role: Role, size: SignInOptions]> = [
+  ...Object.entries(ROLES).map(([name, role]) => [name, role, {}] as [string, Role, SignInOptions]),
+  ["client with an unconfirmed email", UNCONFIRMED, {}],
+  ["client with an unconfirmed email, on a phone", UNCONFIRMED, { width: 390 }],
+];
+for (const [name, role, size] of FITS) {
   test(`${name}: every short page fits the window, and its header is pinned right under the top bar`, async ({ page }) => {
     test.setTimeout(120_000);
-    await signIn(page, role);
+    await signIn(page, role, size);
+    const notice = page.locator("#main-content > [data-page-notice]");
     const wrong: string[] = [];
     for (const [path, header] of role.pages) {
       await open(page, path, header);
+      await expect(notice, path).toHaveCount(role === UNCONFIRMED ? 1 : 0);
       const fits = { extra: 0, headerTop: SHELL, scrolled: true };
       // Polled: a list can still be arriving when its header already stands.
       await expect.poll(async () => JSON.stringify(await measure(page)), { timeout: 5_000 }).toBe(JSON.stringify(fits))

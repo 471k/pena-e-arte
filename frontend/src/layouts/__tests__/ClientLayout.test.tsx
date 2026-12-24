@@ -138,9 +138,9 @@ describe("ClientLayout", () => {
 
     it("sees the notice above the page, on every page but the booking page, which has its own", () => {
       renderLayout({ emailVerified: false }, "/designs");
+      // First thing in the content area, under the top bar: the menu beside it keeps its height.
       const main = document.getElementById(MAIN_CONTENT_ID)!;
-      expect(notice()!.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(main).not.toContainElement(notice());
+      expect(main.firstElementChild).toContainElement(notice());
       cleanup();
       renderLayout({ emailVerified: false }, "/book");
       expect(notice()).not.toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MailCheck } from "lucide-react";
 import { useStore } from "react-redux";
 import { toast } from "sonner";
@@ -6,6 +6,7 @@ import type { RootState } from "@/app/store";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { renewSessionNow } from "@/shared/api/baseQuery";
 import { Button } from "@/shared/components/ui/button";
+import { usePublishedHeight } from "@/shared/hooks/usePublishedHeight";
 import { cn } from "@/shared/utils/cn";
 import { useResendVerificationEmailMutation } from "../authApi";
 import { CONFIRM_EMAIL_COPY as COPY } from "../confirmEmailCopy";
@@ -13,7 +14,7 @@ import { CONFIRM_EMAIL_COPY as COPY } from "../confirmEmailCopy";
 interface ConfirmEmailNoticeProps {
   /** What waits for the confirmation: a studio's bookings and forms, or requests to join a studio. */
   about: "records" | "joinRequests";
-  /** `strip` across the top of the signed-in shell, `box` inside a page's column. */
+  /** `strip` at the top of the signed-in shell's content area, above the page; `box` inside a page's column. */
   layout: "strip" | "box";
 }
 
@@ -27,6 +28,9 @@ export function ConfirmEmailNotice(props: ConfirmEmailNoticeProps) {
   return <Notice {...props} email={user.email} />;
 }
 
+/** The strip's height while it shows. index.css takes it off --page-min-h, so a short page still fits the window. */
+const PAGE_NOTICE_HEIGHT_VAR = "--page-notice-h";
+
 type Check = "idle" | "checking" | "notYet" | "failed";
 
 function Notice({ about, layout, email }: ConfirmEmailNoticeProps & { email: string }) {
@@ -34,6 +38,8 @@ function Notice({ about, layout, email }: ConfirmEmailNoticeProps & { email: str
   const store = useStore<RootState>();
   const [resend, { isLoading: sending, isSuccess: sent, isError: notSent }] = useResendVerificationEmailMutation();
   const [check, setCheck] = useState<Check>("idle");
+  const box = useRef<HTMLDivElement>(null);
+  usePublishedHeight(box, PAGE_NOTICE_HEIGHT_VAR, layout === "strip");
 
   async function sendAgain() {
     setCheck("idle");
@@ -58,7 +64,9 @@ function Notice({ about, layout, email }: ConfirmEmailNoticeProps & { email: str
 
   return (
     <div
+      ref={box}
       role="status"
+      data-page-notice={layout === "strip" ? "" : undefined}
       className={cn(
         "flex items-start gap-3 bg-card text-sm",
         layout === "strip" ? "border-b border-border px-4 py-3 sm:px-6" : "rounded-lg border border-border px-4 py-4",
