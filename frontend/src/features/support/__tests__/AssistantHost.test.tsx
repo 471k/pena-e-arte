@@ -88,7 +88,10 @@ function renderAt(address: string, role: Role | null, page: ReactNode, impersona
 const button = () => screen.getByRole("button", { name: "Open help" });
 const openWindow = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(button());
-  return screen.findByRole("dialog", { name: "Help" });
+  const help = await screen.findByRole("dialog", { name: "Help" });
+  // It asks the server first whether the assistant is on, and shows that it is loading until it knows.
+  await waitFor(() => expect(within(help).queryByText("Loading help…")).not.toBeInTheDocument());
+  return help;
 };
 
 describe("the help window beside the page", () => {

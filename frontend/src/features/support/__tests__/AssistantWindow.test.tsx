@@ -13,7 +13,7 @@ import { helpApi } from "@/features/help/helpApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { openHelpArticle, openHelpSearch } from "@/features/help/openHelpArticle";
 import * as helpText from "@/features/help/helpContent";
-import { resetHelpContentForTests } from "@/features/help/loadHelpContent";
+import { loadHelpContent, resetHelpContentForTests } from "@/features/help/loadHelpContent";
 import { supportApi } from "../supportApi";
 import supportChatReducer from "../supportChatSlice";
 import { AssistantHost } from "../components/AssistantHost";
@@ -34,7 +34,11 @@ const server = setupServer(
     HttpResponse.json({ assistantEnabled: false, screenshotsEnabled: false, guestRequestsEnabled: false })),
 );
 
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+beforeAll(async () => {
+  server.listen({ onUnhandledFrame: "error" });
+  // Loaded beforehand, so no test pays for the first import.
+  await Promise.all([import("../components/AssistantWindow"), loadHelpContent()]);
+});
 afterEach(() => {
   server.resetHandlers();
   act(() => closeAssistant());
@@ -385,11 +389,14 @@ describe("the help window: the Help text, loaded on demand", () => {
 
   beforeEach(() => {
     loads = 0;
+    // A browser keeps a failed module failed: every later try fails too.
+    let hasFailed = false;
+    const failure = () => new TypeError("Failed to fetch dynamically imported module");
     resetHelpContentForTests(() => {
       loads += 1;
-      return new Promise((resolve, reject) => {
+      return hasFailed ? Promise.reject(failure()) : new Promise((resolve, reject) => {
         release = () => resolve(helpText);
-        fail = () => reject(new TypeError("Failed to fetch dynamically imported module"));
+        fail = () => { hasFailed = true; reject(failure()); };
       });
     });
   });
@@ -421,6 +428,7 @@ describe("the help window: the Help text, loaded on demand", () => {
   it("a failed load says a new version is out and offers a reload", async () => {
     renderMenu("client" as Role);
     await userEvent.click(screen.getByRole("button", { name: "Open help" }));
+    await waitFor(() => expect(loads).toBe(1));
     act(() => fail());
 
     expect(await screen.findByRole("alert")).toHaveTextContent("A new version of TattooOS is out.");
@@ -434,6 +442,7 @@ describe("the help window: the Help text, loaded on demand", () => {
     try {
       renderMenu("client" as Role);
       await userEvent.click(screen.getByRole("button", { name: "Open help" }));
+      await waitFor(() => expect(loads).toBe(1));
       act(() => fail());
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Looks like you're offline. I'll be here when you're back.");
