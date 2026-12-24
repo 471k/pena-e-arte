@@ -12,7 +12,7 @@ import {
   useGetFeedbackReportsQuery,
   useUpdateFeedbackStatusMutation,
 } from "../feedbackApi";
-import { FEEDBACK_TYPE, FEEDBACK_STATUS } from "../feedback.types";
+import { FEEDBACK_TYPE, FEEDBACK_STATUS, supportReference } from "../feedback.types";
 import type { FeedbackReportResponse, FeedbackType, FeedbackStatus } from "../feedback.types";
 import { SupportTicketThread } from "./SupportTicketThread";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
@@ -110,6 +110,7 @@ function FeedbackCard({ report }: FeedbackCardProps) {
           </div>
           <p className="text-xs text-muted-foreground">
             {report.studioName} · {report.submitterRole} · {fmt(report.createdAt)}
+            {report.type === FEEDBACK_TYPE.SupportRequest && ` · ${supportReference(report.id)}`}
           </p>
         </button>
 

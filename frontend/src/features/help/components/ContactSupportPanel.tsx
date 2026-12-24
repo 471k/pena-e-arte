@@ -1,8 +1,11 @@
-import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { SupportRequestForm } from "@/features/feedback/components/SupportRequestForm";
 import { SupportTicketThread } from "@/features/feedback/components/SupportTicketThread";
 import { useGetMyFeedbackReportsQuery } from "@/features/feedback/feedbackApi";
+import { supportReference, type MyFeedbackReportResponse } from "@/features/feedback/feedback.types";
+import { cn } from "@/shared/utils/cn";
 
 const OPEN_STATUSES = new Set(["Open", "Reviewing"]);
 
@@ -33,5 +36,48 @@ export function ContactSupportPanel() {
     return <SupportTicketThread report={openTicket} />;
   }
 
-  return <SupportRequestForm />;
+  return (
+    <div className="space-y-6">
+      <SupportRequestForm />
+      {!!reports?.length && <EarlierRequests reports={reports} />}
+    </div>
+  );
+}
+
+/** Closed requests, newest first. The email about a reply can arrive after the request was closed, so its answer must
+ *  stay readable; writing in one opens it again. */
+function EarlierRequests({ reports }: { reports: MyFeedbackReportResponse[] }) {
+  const [shownId, setShownId] = useState<string | null>(null);
+
+  return (
+    <section aria-labelledby="earlier-requests" className="space-y-2 border-t pt-4">
+      <h3 id="earlier-requests" className="text-sm font-medium">Your earlier requests</h3>
+      {reports.map((report) => {
+        const shown = report.id === shownId;
+        return (
+          <div key={report.id} className="rounded-md border">
+            <button
+              type="button"
+              aria-expanded={shown}
+              onClick={() => setShownId(shown ? null : report.id)}
+              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-muted transition-colors"
+            >
+              <span className="min-w-0 break-words">
+                {report.title} <span className="text-xs text-muted-foreground">{supportReference(report.id)}</span>
+              </span>
+              <ChevronDown
+                className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", shown && "rotate-180")}
+                aria-hidden="true"
+              />
+            </button>
+            {shown && (
+              <div className="border-t px-3 py-3">
+                <SupportTicketThread report={report} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
 }

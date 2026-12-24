@@ -11,7 +11,8 @@ public static class FeedbackEndpoints
     public static void MapFeedbackEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/v1/feedback", SubmitFeedback)
-            .RequireAuthorization("ClientAndAbove");
+            .RequireAuthorization("ClientAndAbove")
+            .RequireRateLimiting("support-write");
 
         RouteGroupBuilder mine = app.MapGroup("/api/v1/feedback")
             .RequireAuthorization("ClientAndAbove");

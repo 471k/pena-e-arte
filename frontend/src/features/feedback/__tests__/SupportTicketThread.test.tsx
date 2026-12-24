@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
@@ -65,6 +65,17 @@ describe("SupportTicketThread", () => {
     expect(screen.getByText("Billing question")).toBeInTheDocument();
     expect(screen.getByText("Open")).toBeInTheDocument();
     expect(screen.getByText("Where do I see my invoices?")).toBeInTheDocument();
+  });
+
+  it("names a support request the way the emails do, and no other kind of report", () => {
+    const id = "1a2b3c4d-0000-0000-0000-000000000000";
+    server.use(http.get(`http://localhost/api/v1/feedback/${id}/messages`, () => HttpResponse.json([])));
+    renderThread(true, { ...REPORT, id });
+    expect(screen.getByText("SR-1A2B3C4D")).toBeInTheDocument();
+    cleanup();
+
+    renderThread(true, { ...REPORT, id, type: "BugReport" });
+    expect(screen.queryByText("SR-1A2B3C4D")).not.toBeInTheDocument();
   });
 
   it("renders every message once loaded", async () => {

@@ -25,6 +25,16 @@ public class FeedbackReport
 
     public ICollection<FeedbackMessage> Messages { get; private set; } = [];
 
+    /// <summary>When the TattooOS team was last emailed about this support request: about the request itself, then about
+    /// the requester's replies. Spaces those emails (SupportReplyEmailJob). Null: never.</summary>
+    public DateTime? SupportEmailedAt { get; private set; }
+
+    /// <summary>When the requester was last emailed about a reply from the TattooOS team. Null: never.</summary>
+    public DateTime? RequesterEmailedAt { get; private set; }
+
+    /// <summary>Notes the email about the new request, or takes the note back (null) when it could not be sent.</summary>
+    public void SetSupportEmailedAt(DateTime? at) => SupportEmailedAt = at;
+
     public static FeedbackReport Create(
         Guid studioId,
         Guid submitterUserId,

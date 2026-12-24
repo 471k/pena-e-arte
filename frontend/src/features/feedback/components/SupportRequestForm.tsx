@@ -32,7 +32,7 @@ export function SupportRequestForm() {
   async function onSubmit(values: FormValues) {
     try {
       await submitFeedback({ type: "SupportRequest", title: values.title, body: values.body }).unwrap();
-      toast.success("Support request sent — we'll reply here.");
+      toast.success("Support request sent. We'll reply here and let you know by email.");
       reset();
     } catch {
       toast.error("Failed to send. Please try again.");
@@ -42,7 +42,7 @@ export function SupportRequestForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-1">
       <p className="text-sm text-muted-foreground">
-        Can't find what you need in Guides or FAQ? Send us a message and we'll reply here.
+        Can't find what you need in Guides or FAQ? Send us a message. We'll reply here and let you know by email.
       </p>
 
       <div className="space-y-1.5">

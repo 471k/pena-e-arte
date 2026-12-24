@@ -259,6 +259,9 @@ A new endpoint under `/api/v1/auth` gets one of the four policies in `RateLimiti
 makes an account; `auth-provider` for a token a provider signed; `auth-session` for renewing a session; `auth-account` for a
 signed-in person's own account. "None" only with a reason.
 
+An endpoint anyone signed in can call and that sends an email needs a limit too: `support-write` (10 an hour per person)
+for a new support request.
+
 ---
 
 ## Error Handling

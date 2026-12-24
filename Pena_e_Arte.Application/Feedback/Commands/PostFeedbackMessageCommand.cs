@@ -15,7 +15,8 @@ public class PostFeedbackMessageHandler(
     IAppDbContext db,
     ICurrentUser user,
     ICurrentTenant tenant,
-    IRealtimeNotifier realtime)
+    IRealtimeNotifier realtime,
+    IJobScheduler jobs)
     : IRequestHandler<PostFeedbackMessageCommand, FeedbackMessageResponse>
 {
     public async Task<FeedbackMessageResponse> Handle(PostFeedbackMessageCommand command, CancellationToken ct)
@@ -36,6 +37,11 @@ public class PostFeedbackMessageHandler(
         }
 
         await db.SaveChangesAsync(ct);
+
+        // The live update below only reaches a browser that has the request open. Only support requests: the sender of a
+        // bug report has no page that shows the answer.
+        if (report.Type == FeedbackType.SupportRequest)
+            jobs.EnqueueSupportReplyEmail(message.Id);
 
         FeedbackMessageResponse response = Map(message);
         await realtime.NotifyTicketAsync(report.Id, "SupportMessageReceived", response, ct);

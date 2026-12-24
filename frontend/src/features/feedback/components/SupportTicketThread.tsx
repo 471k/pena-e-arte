@@ -10,7 +10,9 @@ import {
   useGetFeedbackMessagesQuery,
   usePostFeedbackMessageMutation,
 } from "../feedbackApi";
-import type { MyFeedbackReportResponse, FeedbackStatus } from "../feedback.types";
+import {
+  FEEDBACK_TYPE, supportReference, type MyFeedbackReportResponse, type FeedbackStatus,
+} from "../feedback.types";
 import { useSupportHub } from "../useSupportHub";
 import { StoredFileLink } from "@/shared/components/StoredFileLink";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
@@ -59,8 +61,13 @@ export function SupportTicketThread({ report, canReply = true }: SupportTicketTh
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium">{report.title}</p>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium break-words">{report.title}</p>
+          {report.type === FEEDBACK_TYPE.SupportRequest && (
+            <p className="text-xs text-muted-foreground">{supportReference(report.id)}</p>
+          )}
+        </div>
         <span className={cn("text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0", STATUS_BADGE[report.status])}>
           {report.status}
         </span>

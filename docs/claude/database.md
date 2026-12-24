@@ -127,6 +127,19 @@ end and leaves them as they are.
 
 ---
 
+## When a Support Request Was Last Emailed About (SUPPORT-ASSISTANT 15.1, 2026-12-24)
+
+Two nullable `datetime(6)` columns on `FeedbackReports` (migration `AddSupportEmailTimes`). They only space the emails:
+
+| Column | Holds |
+|---|---|
+| `SupportEmailedAt` | When the TattooOS team was last emailed: about the request itself, then about the requester's replies |
+| `RequesterEmailedAt` | When the requester was last emailed about a reply |
+
+`SupportReplyEmailJob` claims them with one conditional UPDATE. They say nothing about what was read.
+
+---
+
 ## Stripe Columns Dropped (W9-COL, 2026-12-09)
 
 Stripe billing went in W9. The nine Stripe columns it left behind are gone, in two steps, so no pod ever ran against a

@@ -6,6 +6,11 @@ export const FEEDBACK_TYPE = {
 } as const;
 export type FeedbackType = (typeof FEEDBACK_TYPE)[keyof typeof FEEDBACK_TYPE];
 
+/** What a support request is called in the emails about it, e.g. "SR-1A2B3C4D" (SupportReference on the server). */
+export function supportReference(id: string): string {
+  return `SR-${id.replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+}
+
 export const FEEDBACK_STATUS = {
   Open:      "Open",
   Reviewing: "Reviewing",

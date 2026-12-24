@@ -46,6 +46,13 @@ describe("helpContent", () => {
     }
   });
 
+  it("says how to reach support to everyone who has the Contact Support tab, and that the email repeats nothing", () => {
+    const faq = FAQ_ITEMS.find((f) => f.id === "faq-contact-support");
+    expect(faq?.roles).toEqual(["client", "artist", "owner"]);
+    expect(faq?.answer).toMatch(/Contact Support/);
+    expect(faq?.answer).toMatch(/never repeats what was written/);
+  });
+
   it("has at least 18 FAQ items", () => {
     expect(FAQ_ITEMS.length).toBeGreaterThanOrEqual(18);
   });

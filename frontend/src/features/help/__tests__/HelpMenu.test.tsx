@@ -318,6 +318,34 @@ describe("HelpMenu", () => {
     expect(await screen.findByText("Need help")).toBeInTheDocument();
     expect(screen.queryByLabelText(/subject/i)).not.toBeInTheDocument();
   });
+
+  // The email about a reply can arrive after the request was closed: its answer must still be readable (24 Dec 2026).
+  it("Contact Support keeps a closed request readable under the form", async () => {
+    server.use(
+      http.get("http://localhost/api/v1/feedback/mine", () => HttpResponse.json([{
+        id: "1a2b3c4d-0000-0000-0000-000000000000", type: "SupportRequest", title: "Need help", body: "Can't find billing.",
+        status: "Resolved", studioName: "Ink Soul", submitterRole: "client",
+        createdAt: "2026-07-21T00:00:00.000Z", resolvedAt: "2026-07-22T00:00:00.000Z",
+      }])),
+      http.get("http://localhost/api/v1/feedback/1a2b3c4d-0000-0000-0000-000000000000/messages", () => HttpResponse.json([{
+        id: "m1", feedbackReportId: "1a2b3c4d-0000-0000-0000-000000000000", authorUserId: "a1", authorRole: "admin",
+        body: "It is under Settings.", createdAt: "2026-07-22T00:00:00.000Z",
+      }])),
+    );
+    const user = userEvent.setup();
+    renderMenu("client" as Role);
+    await user.click(screen.getByRole("button", { name: /open help menu/i }));
+    await user.click(screen.getByRole("tab", { name: /contact support/i }));
+
+    expect(await screen.findByLabelText(/subject/i)).toBeInTheDocument();
+    const earlier = await screen.findByRole("button", { name: /need help SR-1A2B3C4D/i });
+    expect(earlier).toHaveAttribute("aria-expanded", "false");
+    await user.click(earlier);
+
+    expect(earlier).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText("It is under Settings.")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/type a reply/i)).toBeInTheDocument();
+  });
 });
 
 // HELP-TEXT-ON-DEMAND (21 Dec 2026): the articles and FAQ load the first time Help opens. Each test here holds that

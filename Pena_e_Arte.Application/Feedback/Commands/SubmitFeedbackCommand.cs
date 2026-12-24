@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
@@ -16,7 +17,11 @@ public class SubmitFeedbackHandler(
     IAppDbContext db,
     ICurrentTenant tenant,
     ICurrentUser user,
-    IR2Service r2)
+    IR2Service r2,
+    INotificationService notifications,
+    IAppSettings appSettings,
+    TimeProvider clock,
+    ILogger<SubmitFeedbackHandler> logger)
     : IRequestHandler<SubmitFeedbackCommand, MyFeedbackReportResponse>
 {
     public async Task<MyFeedbackReportResponse> Handle(SubmitFeedbackCommand command, CancellationToken ct)
@@ -37,10 +42,34 @@ public class SubmitFeedbackHandler(
             body: command.Request.Body,
             attachmentUrls: command.Request.AttachmentUrls);
 
+        // Only a support request waits for an answer; a bug report or an idea is read in the inbox. The time is saved with
+        // the request, so a reply written at once doesn't send the team a second email (SupportReplyEmailJob).
+        bool emailTeam = type == FeedbackType.SupportRequest;
+        if (emailTeam)
+            report.SetSupportEmailedAt(clock.GetUtcNow().UtcDateTime);
+
         db.FeedbackReports.Add(report);
         await db.SaveChangesAsync(ct);
 
+        if (emailTeam && !await SupportRequestNotifier.TrySendNewRequestAsync(notifications, appSettings, report, logger))
+            await ForgetTeamEmailAsync(report);
+
         return Map(report, r2);
+    }
+
+    /// <summary>No email went out, so the requester's next reply may send one straight away. The request itself is saved:
+    /// nothing here may fail it.</summary>
+    private async Task ForgetTeamEmailAsync(FeedbackReport report)
+    {
+        try
+        {
+            report.SetSupportEmailedAt(null);
+            await db.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "New support request {FeedbackReportId}: the time of the failed email was not taken back", report.Id);
+        }
     }
 
     // Returned to the submitter, so the submitter's shape: no AdminNote.

@@ -129,6 +129,22 @@ public class ImpersonationGateTests
         await act.Should().ThrowAsync<ImpersonationScopeException>();
     }
 
+    // Support skips the subscription check, not this gate: the admin can't read or write a studio's requests as the studio.
+    [Theory]
+    [InlineData("/api/v1/feedback", "POST")]
+    [InlineData("/api/v1/feedback/mine", "GET")]
+    [InlineData("/api/v1/support/requests", "GET")]
+    public async Task InvokeAsync_ImpClaim_SupportRoutes_ThrowImpersonationScopeException(string path, string method)
+    {
+        Guid sessionId = SeedActiveSession(_studioId);
+        DefaultHttpContext context = ContextWithClaims(_studioId, sessionId, path, method);
+
+        Func<Task> act = () => CreateSut(_ => Task.CompletedTask)
+            .InvokeAsync(context, _tenant, _subscriptions, _db);
+
+        await act.Should().ThrowAsync<ImpersonationScopeException>();
+    }
+
     private Guid SeedActiveSession(Guid studioId) =>
         SeedSession(studioId, endedAt: null, expiresAt: DateTime.UtcNow.AddMinutes(30));
 
