@@ -64,6 +64,7 @@ public static class RateLimitingExtensions
                     //   support-guest  |    20    | 1 min   ← the same for visitors, per address: a studio's guests can
                     //                                          share one. What an answer costs is limited by the day
                     //                                          (SupportQuota), not here
+                    //   support-guest-write | 10 | 1 hour  ← a visitor's support request, per address: each sends one email
 
                     AddRedisPolicy(opt, db, logger, "auth", permitLimit: 10, window: TimeSpan.FromMinutes(1));
                     AddRedisPolicy(opt, db, logger, "auth-provider", permitLimit: 30, window: TimeSpan.FromMinutes(1));
@@ -87,6 +88,7 @@ public static class RateLimitingExtensions
                         opt, db, logger, "support-message", permitLimit: 10, window: TimeSpan.FromMinutes(1),
                         partitionKeySelector: AuthenticatedPartitionKey);
                     AddRedisPolicy(opt, db, logger, "support-guest", permitLimit: 20, window: TimeSpan.FromMinutes(1));
+                    AddRedisPolicy(opt, db, logger, "support-guest-write", permitLimit: 10, window: TimeSpan.FromHours(1));
                 });
 
         return services;

@@ -2099,9 +2099,17 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<bool>("AboutStudioOwner")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("AdminNote")
                         .HasMaxLength(1000)
                         .HasColumnType("varchar(1000)");
+
+                    b.Property<Guid?>("AssignedToUserId")
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("AttachmentUrls")
                         .IsRequired()
@@ -2112,21 +2120,49 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("varchar(2000)");
 
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Other");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("GuestEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)");
 
                     b.Property<DateTime?>("RequesterEmailedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("RequesterReadAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("ResolvedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("RoutedTo")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("PlatformAdmin");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Form");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
-                    b.Property<Guid>("StudioId")
+                    b.Property<Guid?>("StudioId")
                         .HasColumnType("char(36)");
 
                     b.Property<string>("StudioName")
@@ -2139,7 +2175,10 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
-                    b.Property<Guid>("SubmitterUserId")
+                    b.Property<Guid?>("SubmitterUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("SupportConversationId")
                         .HasColumnType("char(36)");
 
                     b.Property<DateTime?>("SupportEmailedAt")
@@ -2162,6 +2201,8 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.HasIndex("Status");
 
                     b.HasIndex("StudioId");
+
+                    b.HasIndex("SubmitterUserId");
 
                     b.ToTable("FeedbackReports");
                 });

@@ -28,10 +28,10 @@ public class PostFeedbackMessageHandler(
             report.Id, user.UserId, user.Role, command.Request.Body);
         db.FeedbackMessages.Add(message);
 
-        // Replying to a closed ticket reopens it — the studio-side user is signaling it
-        // isn't actually resolved. Admin replies don't reopen (admin is the one closing it).
-        bool isStudioSideReply = !string.Equals(user.Role, "admin", StringComparison.OrdinalIgnoreCase);
-        if (isStudioSideReply && report.Status is FeedbackStatus.Resolved or FeedbackStatus.Dismissed)
+        // Writing in a closed request opens it again, when it is the person who asked: they are saying that it isn't solved.
+        // The admin and the studio's owner are the ones closing it, so an answer of theirs leaves it closed.
+        bool isFromRequester = report.SubmitterUserId == user.UserId;
+        if (isFromRequester && report.Status is FeedbackStatus.Resolved or FeedbackStatus.Dismissed)
         {
             report.UpdateStatus(FeedbackStatus.Open, report.AdminNote);
         }

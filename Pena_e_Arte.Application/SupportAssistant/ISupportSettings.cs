@@ -5,7 +5,8 @@ public interface ISupportSettings
 {
     bool Enabled { get; }
 
-    /// <summary>Whether visitors may ask too. Means nothing while <see cref="Enabled"/> is off.</summary>
+    /// <summary>Whether visitors have support in the window: a request to a person, and the assistant too while
+    /// <see cref="Enabled"/> is on.</summary>
     bool GuestEnabled { get; }
     bool ScreenshotsEnabled { get; }
 

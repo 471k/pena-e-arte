@@ -3,6 +3,7 @@ export interface SupportConfig {
   /** Switched on, with a key, and under the month's ceiling. */
   assistantEnabled: boolean;
   screenshotsEnabled: boolean;
+  /** Whether a visitor can write to a person from the window. */
   guestRequestsEnabled: boolean;
 }
 
@@ -41,5 +42,7 @@ export interface SupportAnswer {
   suggestedTarget: string | null;
   /** Offer to pass the question to a person. */
   handoff: boolean;
+  /** A request about this goes to the TattooOS team, never to the studio. */
+  teamOnly: boolean;
   createdAt: string;
 }

@@ -26,7 +26,7 @@ public sealed class SupportRules
     public SupportRules(ISupportContent content)
     {
         List<Topic> topics = content.Topics
-            .Select(t => new Topic(t.Name, t.Reply, Normalized(t.Phrases), Normalized(t.Except)))
+            .Select(t => new Topic(t.Name, t.Reply, t.TeamOnly, Normalized(t.Phrases), Normalized(t.Except)))
             .ToList();
         _policy = topics.SingleOrDefault(t => t.Name == PolicyTopic);
         // A group with a name this list doesn't know still counts: it comes last instead of being forgotten.
@@ -51,6 +51,18 @@ public sealed class SupportRules
         return _serious.Where(t => t.Matches(text)).Select(t => new SupportMatch(t.Name, t.Reply)).ToList();
     }
 
+    /// <summary>Harassment, self-harm or something legal: a request about it goes to the TattooOS team and never to the studio
+    /// (P6), whoever was picked. One such group is enough, also when a more urgent one answers in the chat.</summary>
+    public bool IsTeamOnly(string message)
+    {
+        string text = SupportText.Normalize(message);
+        return _serious.Any(t => t.TeamOnly && t.Matches(text));
+    }
+
+    /// <summary>The same for a group stored with a chat's message. One the file no longer has counts as team only.</summary>
+    public bool IsTeamOnlyTopic(string name) =>
+        name != PolicyTopic && (_serious.FirstOrDefault(t => t.Name == name)?.TeamOnly ?? true);
+
     /// <summary>Refunds, deposits and age (P16). The caller decides whether it applies to this person.</summary>
     public SupportMatch? Policy(string message) =>
         _policy is not null && _policy.Matches(SupportText.Normalize(message)) ? new SupportMatch(_policy.Name, _policy.Reply) : null;
@@ -70,7 +82,7 @@ public sealed class SupportRules
     private static string[] Normalized(IEnumerable<string> phrases) =>
         phrases.Select(SupportText.Normalize).Where(p => p.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
 
-    private sealed record Topic(string Name, string Reply, string[] Phrases, string[] Except)
+    private sealed record Topic(string Name, string Reply, bool TeamOnly, string[] Phrases, string[] Except)
     {
         public bool Matches(string text)
         {

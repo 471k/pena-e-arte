@@ -12,6 +12,7 @@ import uiReducer from "@/features/ui/uiSlice";
 import notificationsReducer from "@/features/notifications/notificationsSlice";
 import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { authApi } from "@/features/auth/authApi";
+import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { messagingApi } from "@/features/messaging/messagingApi";
 import { paymentsApi } from "@/features/payments/paymentsApi";
@@ -32,6 +33,7 @@ const server = setupServer(
     HttpResponse.json([]),
   ),
   // Onboarding tour: complete by default so it doesn't interfere with unrelated assertions.
+  http.get("http://localhost/api/v1/support/requests/new-answers", () => HttpResponse.json({ count: 0 })),
   http.get("http://localhost/api/v1/onboarding/tour-status", () =>
     HttpResponse.json({ hasCompletedTour: true }),
   ),
@@ -78,12 +80,13 @@ function makeStore(overrides: StoreOverrides = {}) {
       [notificationsApi.reducerPath]:  notificationsApi.reducer,
       [authApi.reducerPath]:           authApi.reducer,
       [onboardingApi.reducerPath]:     onboardingApi.reducer,
+      [feedbackApi.reducerPath]:       feedbackApi.reducer,
       [messagingApi.reducerPath]:      messagingApi.reducer,
       [paymentsApi.reducerPath]:       paymentsApi.reducer,
       [studiosApi.reducerPath]:        studiosApi.reducer,
     },
     middleware: (gd) => gd().concat(
-      notificationsApi.middleware, authApi.middleware, onboardingApi.middleware, messagingApi.middleware,
+      notificationsApi.middleware, authApi.middleware, onboardingApi.middleware, messagingApi.middleware, feedbackApi.middleware,
       paymentsApi.middleware, studiosApi.middleware,
     ),
     preloadedState: {

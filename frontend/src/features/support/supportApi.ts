@@ -1,5 +1,6 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
+import type { SupportRequestSent } from "@/features/feedback/feedback.types";
 import type { SupportAnswer, SupportChatStart, SupportConfig } from "./support.types";
 
 /** Who is asking: a visitor has addresses of their own, and a session token from the start of their first chat. */
@@ -31,6 +32,11 @@ export const supportApi = createApi({
         url: `${base(asker)}/conversations/${chatId}/messages`, method: "POST", headers: headers(asker), body: { text, route },
       }),
     }),
+    sendGuestSupportRequest: builder.mutation<SupportRequestSent, { sessionToken: string | null; text: string; email: string; consent: boolean; conversationId: string | null }>({
+      query: ({ sessionToken, ...body }) => ({
+        url: "support/guest/requests", method: "POST", headers: headers({ guest: true, sessionToken }), body,
+      }),
+    }),
     rateSupportAnswer: builder.mutation<void, Asker & { messageId: string; helpful: boolean }>({
       query: ({ messageId, helpful, ...asker }) => ({
         url: `${base(asker)}/messages/${messageId}/feedback`, method: "POST", headers: headers(asker), body: { helpful },
@@ -39,4 +45,4 @@ export const supportApi = createApi({
   }),
 });
 
-export const { useGetSupportConfigQuery, useRateSupportAnswerMutation } = supportApi;
+export const { useGetSupportConfigQuery, useRateSupportAnswerMutation, useSendGuestSupportRequestMutation } = supportApi;

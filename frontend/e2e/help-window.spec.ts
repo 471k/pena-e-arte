@@ -316,7 +316,7 @@ for (const { name, path, signedIn } of SCHEMES) {
       await scan("an article");
       if (signedIn) {
         await help.getByRole("button", { name: "Talk to a person" }).click();
-        await expect(page.getByRole("dialog", { name: "Talk to a person" }).getByLabel("Subject")).toBeVisible();
+        await expect(page.getByRole("dialog", { name: "Talk to a person" }).getByLabel("What's it about?")).toBeVisible();
         await scan("a request");
       } else {
         await help.getByRole("link", { name: "Talk to a person" }).click();

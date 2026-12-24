@@ -20,7 +20,7 @@ const STUDIO = {
 };
 const span = (text: string, bold = false, link: string | null = null) => ({ text, bold, link });
 const reply = (more: object = {}) => ({
-  id: "m1", outcome: "answered", reply: null, suggestedRoute: null, suggestedTarget: null, handoff: false, sources: [], createdAt: "2026-12-24T12:00:00Z",
+  id: "m1", outcome: "answered", reply: null, suggestedRoute: null, suggestedTarget: null, handoff: false, teamOnly: false, sources: [], createdAt: "2026-12-24T12:00:00Z",
   blocks: [], ...more,
 });
 const HOW_TO = reply({
@@ -105,7 +105,7 @@ test("asks, reads, opens the article, is shown the place, votes and reaches a pe
 
   await ask(page, "what colour is the moon");
   await chat.getByRole("button", { name: "Send it to a person" }).click();
-  await expect(page.getByRole("dialog", { name: "Talk to a person" }).getByLabel("Subject")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Talk to a person" }).getByLabel("Message")).toHaveValue("what colour is the moon");
 });
 
 test("with the keyboard only", async ({ page }) => {

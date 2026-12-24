@@ -724,6 +724,9 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 - **With the chat (16.2)** the dialog is called "TattooOS assistant" while the chat is shown, "Help" over an article or the
   list. The window asks `support/config` first, so a test's store needs `supportApi` and `supportChat`, and msw an answer for
   it; `assistantEnabled: false` gives the articles.
+- **The dot (17.1):** a signed-in page also asks `support/requests/new-answers`, so a test's store needs `feedbackApi` and msw
+  an answer (`{ count: 0 }`). With an answer waiting, the button is called "Open help. You have an answer".
+- **A request's text goes from the chat to the form** through `requestDraft()`: the last real question, never "yes" or "thanks".
 
 ## Light, dark and Device (OWNER-DASHBOARD Step 3, 2026-12-21)
 

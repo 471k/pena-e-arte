@@ -53,7 +53,7 @@ public class SendSupportMessageHandler(
         if (history.Count + 2 > SupportConversation.MaxMessages) throw new BusinessRuleViolationException(ChatIsFull);
 
         string text = command.Text.Trim();
-        string? route = SupportRoute.Clean(command.Route);
+        string? route = SupportPagePattern.Clean(command.Route);
         IReadOnlyList<SupportMatch> serious = rules.Serious(text);
         Answer answer = FixedAnswer(text, serious, caller, history) ?? await FromArticlesAsync(text, route, caller, history, ct);
 
@@ -191,7 +191,7 @@ public class SendSupportMessageHandler(
         return new SupportMessageResponse(
             reply.Id, answer.Outcome, answer.Reply, answer.Blocks,
             answer.Cited.DistinctBy(s => s.ArticleId).Select(s => new SupportSourceResponse(s.Slug, s.Title)).ToList(),
-            answer.SuggestedRoute, answer.SuggestedTarget, answer.Handoff, reply.CreatedAt);
+            answer.SuggestedRoute, answer.SuggestedTarget, answer.Handoff, answer.Topics.Any(rules.IsTeamOnlyTopic), reply.CreatedAt);
     }
 
     private SupportFigureChange FiguresOf(Answer answer) => new()

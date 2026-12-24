@@ -65,7 +65,7 @@ public class PostFeedbackMessageHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DifferentUser_ThrowsForbidden()
+    public async Task Handle_DifferentUser_ThrowsNotFound()
     {
         FeedbackReport report = SeedReport();
         await _db.SaveChangesAsync();
@@ -76,7 +76,7 @@ public class PostFeedbackMessageHandlerTests
         Func<Task> act = () => CreateSut().Handle(
             new PostFeedbackMessageCommand(report.Id, new PostFeedbackMessageRequest("Sneaky")), default);
 
-        await act.Should().ThrowAsync<ForbiddenException>();
+        await act.Should().ThrowAsync<NotFoundException>();
         _db.FeedbackMessages.Should().BeEmpty();
     }
 
@@ -121,6 +121,29 @@ public class PostFeedbackMessageHandlerTests
         await CreateSut().Handle(
             new PostFeedbackMessageCommand(report.Id, new PostFeedbackMessageRequest("Please reconsider")), default);
 
+        report.Status.Should().Be(FeedbackStatus.Open);
+    }
+
+    // SUPPORT-ASSISTANT 17.1: the studio's owner reads these too, and is the one closing them.
+    [Fact]
+    public async Task Handle_StudioOwnersAnswerOnAClosedRequest_DoesNotReopenIt_AndTheSendersDoes()
+    {
+        Guid client = Guid.NewGuid();
+        FeedbackReport report = FeedbackReport.CreateFromAssistant(
+            client, "client", _studioId, "Ink Soul", "Where do I park?", SupportCategory.Studio, SupportRoute.StudioOwner, false, null);
+        report.UpdateStatus(FeedbackStatus.Resolved, null);
+        _db.FeedbackReports.Add(report);
+        await _db.SaveChangesAsync();
+        _user.UserId.Returns(_ownerUserId);
+        _user.Role.Returns("owner");
+        _tenant.StudioId.Returns(_studioId);
+
+        await CreateSut().Handle(new PostFeedbackMessageCommand(report.Id, new PostFeedbackMessageRequest("Behind the shop.")), default);
+        report.Status.Should().Be(FeedbackStatus.Resolved);
+
+        _user.UserId.Returns(client);
+        _user.Role.Returns("client");
+        await CreateSut().Handle(new PostFeedbackMessageCommand(report.Id, new PostFeedbackMessageRequest("It was full.")), default);
         report.Status.Should().Be(FeedbackStatus.Open);
     }
 

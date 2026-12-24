@@ -128,7 +128,7 @@ public class SupportChatTests
     [InlineData("/pay/AbCdEf?x=1#y", "/pay/:id")]
     [InlineData("/clients/8d6f0c1e-1111-4222-8333-444455556666/notes", "/clients/:id/notes")]
     [InlineData("/a/someone@example.com", "/a/:id")]
-    public void ThePage_IsKeptAsAPattern(string? route, string? expected) => SupportRoute.Clean(route).Should().Be(expected);
+    public void ThePage_IsKeptAsAPattern(string? route, string? expected) => SupportPagePattern.Clean(route).Should().Be(expected);
 
     [Fact]
     public void AMessage_HasLimits()

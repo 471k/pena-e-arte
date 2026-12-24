@@ -21,7 +21,8 @@ internal static class FeedbackAccessGuard
             ?? throw new NotFoundException(nameof(FeedbackReport), reportId);
 
         if (!report.IsAccessibleBy(user.UserId, tenant.StudioId, user.Role))
-            throw new ForbiddenException("You do not have access to this feedback ticket.");
+            // Not found, like a request that never was: "you may not" would say that it exists (SUPPORT-ASSISTANT 17.1).
+            throw new NotFoundException(nameof(FeedbackReport), reportId);
 
         return report;
     }

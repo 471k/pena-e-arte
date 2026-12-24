@@ -7,16 +7,31 @@ import type {
   UpdateFeedbackStatusRequest,
   FeedbackMessageResponse,
   PostFeedbackMessageRequest,
+  SendSupportRequest,
+  SupportRequestSent,
 } from "./feedback.types";
 
 export const feedbackApi = createApi({
   reducerPath: "feedbackApi",
   baseQuery,
-  tagTypes: ["Feedback", "FeedbackMessage"],
+  tagTypes: ["Feedback", "FeedbackMessage", "NewAnswers"],
   endpoints: (builder) => ({
     submitFeedback: builder.mutation<MyFeedbackReportResponse, SubmitFeedbackRequest>({
       query: (body) => ({ url: "feedback", method: "POST", body }),
       invalidatesTags: ["Feedback"],
+    }),
+    sendSupportRequest: builder.mutation<SupportRequestSent, SendSupportRequest>({
+      query: (body) => ({ url: "support/requests", method: "POST", body }),
+      invalidatesTags: ["Feedback"],
+    }),
+    /** On how many of my support requests there is an answer I haven't opened. */
+    getNewSupportAnswers: builder.query<{ count: number }, void>({
+      query: () => "support/requests/new-answers",
+      providesTags: ["NewAnswers"],
+    }),
+    markSupportRequestRead: builder.mutation<void, string>({
+      query: (id) => ({ url: `support/requests/${id}/read`, method: "POST" }),
+      invalidatesTags: ["NewAnswers", "Feedback"],
     }),
     getFeedbackReports: builder.query<
       FeedbackReportResponse[],
@@ -75,6 +90,9 @@ export const feedbackApi = createApi({
 
 export const {
   useSubmitFeedbackMutation,
+  useSendSupportRequestMutation,
+  useGetNewSupportAnswersQuery,
+  useMarkSupportRequestReadMutation,
   useGetFeedbackReportsQuery,
   useUpdateFeedbackStatusMutation,
   useGetMyFeedbackReportsQuery,

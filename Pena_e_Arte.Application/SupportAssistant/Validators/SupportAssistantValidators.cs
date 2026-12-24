@@ -13,7 +13,7 @@ public class SendSupportMessageValidator : AbstractValidator<SendSupportMessageC
             .MaximumLength(SupportMessage.MaxPersonText).WithMessage("Your message is too long. Keep it under 2,000 characters.");
         RuleFor(x => x.Route)
             .Must(route => route!.StartsWith('/')).WithMessage("The page must start with /.")
-            .MaximumLength(SupportRoute.MaxLength).WithMessage("The page is too long.")
+            .MaximumLength(SupportPagePattern.MaxLength).WithMessage("The page is too long.")
             .When(x => x.Route is not null);
         RuleFor(x => x.Guest).SetValidator(new SupportGuestValidator()!).When(x => x.Guest is not null);
     }

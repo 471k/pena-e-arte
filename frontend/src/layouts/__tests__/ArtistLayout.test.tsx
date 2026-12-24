@@ -14,6 +14,7 @@ import { notificationsApi } from "@/features/notifications/notificationsApi";
 import { artistsApi } from "@/features/artists/artistsApi";
 import type { ArtistResponse } from "@/features/artists/artistsApi";
 import { authApi } from "@/features/auth/authApi";
+import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { conductReportsApi } from "@/features/conduct-reports/conductReportsApi";
 import { messagingApi } from "@/features/messaging/messagingApi";
@@ -51,6 +52,7 @@ const server = setupServer(
     HttpResponse.json(MY_ARTIST),
   ),
   // Onboarding tour: complete by default so it doesn't interfere with unrelated assertions.
+  http.get("http://localhost/api/v1/support/requests/new-answers", () => HttpResponse.json({ count: 0 })),
   http.get("http://localhost/api/v1/onboarding/tour-status", () =>
     HttpResponse.json({ hasCompletedTour: true }),
   ),
@@ -88,13 +90,14 @@ function makeStore(overrides: StoreOverrides = {}) {
       [notificationsApi.reducerPath]:  notificationsApi.reducer,
       [artistsApi.reducerPath]:        artistsApi.reducer,
       [onboardingApi.reducerPath]:     onboardingApi.reducer,
+      [feedbackApi.reducerPath]:       feedbackApi.reducer,
       [authApi.reducerPath]:           authApi.reducer,
       [conductReportsApi.reducerPath]: conductReportsApi.reducer,
       [messagingApi.reducerPath]:      messagingApi.reducer,
       [studiosApi.reducerPath]:        studiosApi.reducer,
     },
     middleware: (gd) => gd().concat(
-      notificationsApi.middleware, artistsApi.middleware, onboardingApi.middleware,
+      notificationsApi.middleware, artistsApi.middleware, onboardingApi.middleware, feedbackApi.middleware,
       authApi.middleware, conductReportsApi.middleware, messagingApi.middleware, studiosApi.middleware,
     ),
     preloadedState: {

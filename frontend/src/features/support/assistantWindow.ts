@@ -7,8 +7,9 @@ import { useSyncExternalStore } from "react";
  */
 export interface AssistantWindowState {
   open: boolean;
-  /** "home" is the chat when the assistant is on, and the articles when it isn't. */
-  view: "home" | "articles" | "person";
+  /** "home" is the chat when the assistant is on, and the articles when it isn't. "person" is the requests a person has,
+   *  or the form when they have none; "new-request" is always the form, for whoever comes from the chat. */
+  view: "home" | "articles" | "person" | "new-request";
   /** The article that is open. */
   articleId: string | null;
   query: string;

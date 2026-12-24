@@ -6,6 +6,8 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// (Help: "only visible to you, not the sender"), so it must not be in this type at all rather than
 /// being nulled out. The admin inbox uses <see cref="FeedbackReportResponse"/>, which keeps it.
 /// </summary>
+/// <param name="RoutedTo">Who reads it: "PlatformAdmin" (the TattooOS team) or "StudioOwner".</param>
+/// <param name="HasNewAnswer">Someone answered since the submitter last opened it. Always false in the POST response.</param>
 public record MyFeedbackReportResponse(
     Guid Id,
     string Type,
@@ -16,4 +18,6 @@ public record MyFeedbackReportResponse(
     string SubmitterRole,
     DateTime CreatedAt,
     DateTime? ResolvedAt,
+    string RoutedTo,
+    bool HasNewAnswer,
     IReadOnlyList<string>? AttachmentUrls = null);

@@ -36,6 +36,7 @@ const server = setupServer(
   http.post("http://localhost/api/v1/onboarding/tour-complete", () => new HttpResponse(null, { status: 204 })),
   http.get("http://localhost/api/v1/auth/my-studios", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/feedback/mine", () => HttpResponse.json([])),
+  http.get("http://localhost/api/v1/support/requests/new-answers", () => HttpResponse.json({ count: 0 })),
 );
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: "error" });
@@ -291,7 +292,7 @@ describe("the support request", () => {
     renderAt("/dashboard?tab=1&chat=request", Role.Owner, <AssistantHost />);
 
     const help = await screen.findByRole("dialog", { name: "Talk to a person" });
-    expect(await within(help).findByLabelText("Subject")).toBeInTheDocument();
+    expect(await within(help).findByLabelText("What's it about?")).toBeInTheDocument();
     expect(within(help).getByText("The TattooOS team reads this and answers here and by email.")).toBeInTheDocument();
     expect(screen.getByTestId("address")).toHaveTextContent(/^\/dashboard\?tab=1$/);
 
@@ -306,10 +307,10 @@ describe("the support request", () => {
   });
 
   it("a message that didn't go through stays in the form, and says where else to write", async () => {
-    server.use(http.post("http://localhost/api/v1/feedback", () => new HttpResponse(null, { status: 500 })));
+    server.use(http.post("http://localhost/api/v1/support/requests", () => new HttpResponse(null, { status: 500 })));
     const user = userEvent.setup();
     renderAt("/dashboard?chat=request", Role.Owner, <AssistantHost />);
-    await user.type(await screen.findByLabelText("Subject"), "My calendar");
+    await user.selectOptions(await screen.findByLabelText("What's it about?"), "How the app works");
     await user.type(screen.getByLabelText("Message"), "It shows the wrong week.");
     await user.click(screen.getByRole("button", { name: "Send message" }));
 
@@ -317,6 +318,111 @@ describe("the support request", () => {
     expect(alert).toHaveTextContent(/^That didn't go through\. Try again, or write to \S+@\S+\.$/);
     expect(within(alert).getByRole("link")).toHaveAttribute("href", expect.stringMatching(/^mailto:/));
     expect(screen.getByLabelText("Message")).toHaveValue("It shows the wrong week.");
+  });
+});
+
+describe("an answer to a request", () => {
+  const MINE = {
+    type: "SupportRequest", studioName: "Ink Soul", submitterRole: "owner", createdAt: "2026-12-20T00:00:00Z", resolvedAt: null, status: "Open",
+  };
+  const answered = { ...MINE, id: "fb-new", title: "The calendar", body: "The calendar", hasNewAnswer: true };
+  const older = { ...MINE, id: "fb-old", title: "An invoice", body: "An invoice", hasNewAnswer: false };
+  let unread = 1;
+  let read: string[] = [];
+  beforeEach(() => {
+    unread = 1;
+    read = [];
+    server.use(
+      http.get("http://localhost/api/v1/support/requests/new-answers", () => HttpResponse.json({ count: unread })),
+      http.get("http://localhost/api/v1/feedback/mine", () => HttpResponse.json([older, { ...answered, hasNewAnswer: unread > 0 }])),
+      http.get("http://localhost/api/v1/feedback/:id/messages", ({ params }) => HttpResponse.json(params.id === "fb-new"
+        ? [{ id: "m1", feedbackReportId: "fb-new", authorUserId: "a1", authorRole: "admin", body: "It's fixed.", createdAt: "2026-12-21T00:00:00Z" }] : [])),
+      http.post("http://localhost/api/v1/support/requests/:id/read", ({ params }) => {
+        read.push(String(params.id));
+        unread = 0;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+  });
+
+  it("puts a dot on the help button, opens that request first, and goes once it was read", async () => {
+    const user = userEvent.setup();
+    renderAt("/dashboard", Role.Owner, <AssistantHost />);
+    const dotted = await screen.findByRole("button", { name: "Open help. You have an answer" });
+    expect(dotted.querySelector("[data-new-answer]")).not.toBeNull();
+
+    await user.click(dotted);
+    const help = await screen.findByRole("dialog", { name: "Talk to a person" });
+    expect(await within(help).findByText("It's fixed.")).toBeInTheDocument();
+    await waitFor(() => expect(read).toEqual(["fb-new"]));
+    // The list is asked for again without a new answer in it. The one being read stays where it is.
+    expect(within(help).getByText("It's fixed.")).toBeInTheDocument();
+    expect(within(help).getByRole("button", { name: /An invoice/ })).toHaveAttribute("aria-expanded", "false");
+
+    act(() => closeAssistant());
+    await waitFor(() => expect(button()).toBeInTheDocument());
+    expect(button().querySelector("[data-new-answer]")).toBeNull();
+  });
+
+  it("isn't read while the tab is in the background", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const user = userEvent.setup();
+    renderAt("/dashboard", Role.Owner, <AssistantHost />);
+    await user.click(await screen.findByRole("button", { name: "Open help. You have an answer" }));
+    expect(await screen.findByText("It's fixed.")).toBeInTheDocument();
+    expect(read).toEqual([]);
+
+    visibility.mockReturnValue("visible");
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await waitFor(() => expect(read).toEqual(["fb-new"]));
+    visibility.mockRestore();
+  });
+
+  it.each([["a visitor", null], ["the admin", Role.Admin]])("nobody asks for it for %s", async (_, role) => {
+    let asked = 0;
+    server.use(http.get("http://localhost/api/v1/support/requests/new-answers", () => { asked++; return HttpResponse.json({ count: 3 }); }));
+    renderAt("/discover", role, role ? <AssistantHost /> : <PublicAssistant />);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(button()).toBeInTheDocument();
+    expect(asked).toBe(0);
+  });
+
+  it("someone with a request can write another one, and sees who got it", async () => {
+    unread = 0;
+    const sent: unknown[] = [];
+    server.use(http.post("http://localhost/api/v1/support/requests", async ({ request }) => {
+      sent.push(await request.json());
+      return HttpResponse.json({ id: "fb-3", reference: "SR-1A2B3C4D", routedTo: "PlatformAdmin" }, { status: 201 });
+    }));
+    const user = userEvent.setup();
+    renderAt("/dashboard?chat=request", Role.Owner, <AssistantHost />);
+    const help = await screen.findByRole("dialog", { name: "Talk to a person" });
+    await user.click(await within(help).findByRole("button", { name: "Write a new request" }));
+    // What they had is still there, under the form.
+    expect(within(help).getByRole("button", { name: /An invoice/ })).toBeInTheDocument();
+    await user.selectOptions(within(help).getByLabelText("What's it about?"), "My account or signing in");
+    await user.type(within(help).getByLabelText("Message"), "How do I change my email?");
+    await user.click(within(help).getByRole("button", { name: "Send message" }));
+
+    expect(await within(help).findByText(/^Sent\./)).toHaveTextContent(
+      "Sent. The TattooOS team reads it and answers here and by email. Your number is SR-1A2B3C4D.");
+    expect(sent).toHaveLength(1);
+    expect(within(help).queryByLabelText("Message")).not.toBeInTheDocument();
+  });
+});
+
+describe("a visitor's way to a person", () => {
+  it("is a form in the window when the server takes requests from visitors", async () => {
+    server.use(http.get("http://localhost/api/v1/support/guest/config", () =>
+      HttpResponse.json({ assistantEnabled: false, screenshotsEnabled: false, guestRequestsEnabled: true })));
+    const user = userEvent.setup();
+    renderAt("/pricing", null, <PublicAssistant />);
+    await user.click(await within(await openWindow(user)).findByRole("button", { name: "Talk to a person" }));
+
+    const help = await screen.findByRole("dialog", { name: "Talk to a person" });
+    expect(within(help).getByLabelText("Your email")).toBeInTheDocument();
+    expect(within(help).getByText("The TattooOS team reads this and answers by email.")).toBeInTheDocument();
+    expect(screen.getByTestId("address")).toHaveTextContent("/pricing");
   });
 });
 

@@ -19,6 +19,28 @@ export const FEEDBACK_STATUS = {
 } as const;
 export type FeedbackStatus = (typeof FEEDBACK_STATUS)[keyof typeof FEEDBACK_STATUS];
 
+/** Who reads a support request: the TattooOS team, or the studio's owner. */
+export type SupportReader = "PlatformAdmin" | "StudioOwner";
+export type SupportCategory = "Studio" | "Platform" | "Account" | "Other";
+
+export interface SendSupportRequest {
+  text:             string;
+  category:         SupportCategory;
+  /** Who they picked. The server decides, and says who got it. */
+  reader:           SupportReader;
+  aboutStudioOwner: boolean;
+  /** Only from someone who is in no studio right now: which of theirs they mean. */
+  studioId:         string | null;
+  /** The chat it comes from. */
+  conversationId:   string | null;
+}
+
+export interface SupportRequestSent {
+  id:        string;
+  reference: string;
+  routedTo:  SupportReader;
+}
+
 /** A report as its submitter sees it (GET feedback/mine, POST feedback). No adminNote: the API
  *  doesn't send the admin's internal note to the submitter at all. */
 export interface MyFeedbackReportResponse {
@@ -32,6 +54,9 @@ export interface MyFeedbackReportResponse {
   createdAt:       string;
   resolvedAt:      string | null;
   attachmentUrls?: string[];
+  routedTo?:       SupportReader;
+  /** Someone answered since they last opened it. */
+  hasNewAnswer?:   boolean;
 }
 
 /** A report as the platform admin sees it (platform/feedback): adds the internal note. */

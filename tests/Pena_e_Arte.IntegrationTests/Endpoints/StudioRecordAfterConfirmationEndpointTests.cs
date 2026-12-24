@@ -119,6 +119,8 @@ public class StudioRecordAfterConfirmationEndpointTests(DatabaseFixture fixture)
         "/api/v1/studios/{id:guid}/closures",
         "/api/v1/studios/{id:guid}/hours",
         "/api/v1/support/config",
+        // How many of the caller's own support requests have a new answer: a number (17.1).
+        "/api/v1/support/requests/new-answers",
     ];
 
     [Fact]

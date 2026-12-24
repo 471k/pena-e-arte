@@ -7,7 +7,7 @@ namespace Pena_e_Arte.Application.SupportAssistant;
 /// that promise: a part of the path that looks like an id or a token is replaced before anything is stored or sent on, so
 /// an old or a changed browser can't put one there either.
 /// </summary>
-public static partial class SupportRoute
+public static partial class SupportPagePattern
 {
     public const int MaxLength = 200;
 

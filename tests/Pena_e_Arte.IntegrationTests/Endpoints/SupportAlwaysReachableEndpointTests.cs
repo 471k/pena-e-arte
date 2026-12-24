@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
@@ -29,6 +30,7 @@ using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
@@ -74,6 +76,70 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
         elsewhere.Should().Be(problem == Problem.Suspended ? HttpStatusCode.Forbidden : HttpStatusCode.PaymentRequired);
     }
 
+    // SUPPORT-ASSISTANT 17.1: the assistant is switched off in this host, and none of this needs it.
+    [Fact]
+    public async Task InASuspendedStudio_AClientsRequestReachesTheOwner_WhoAnswers_AndNobodyElseSeesIt()
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedStudioAsync(studioId);
+        using IHost host = await BuildHostAsync(Problem.Suspended);
+        using HttpClient client = Client(host, studioId, "client");
+        using HttpClient owner = Client(host, studioId, "owner");
+        using HttpClient artist = Client(host, studioId, "artist");
+        using HttpClient otherOwner = Client(host, Guid.NewGuid(), "owner");
+
+        JsonElement sent = await JsonOf(await client.PostAsJsonAsync("/api/v1/support/requests",
+            new SendSupportRequestRequest("Is my appointment still on?", "Studio", "StudioOwner")));
+        sent.GetProperty("routedTo").GetString().Should().Be("StudioOwner");
+        string messages = $"/api/v1/feedback/{sent.GetProperty("id").GetGuid()}/messages";
+
+        (await otherOwner.GetAsync(messages)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await artist.GetAsync(messages)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await artist.PostAsJsonAsync(messages, new PostFeedbackMessageRequest("Sneaky"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await owner.PostAsJsonAsync(messages, new PostFeedbackMessageRequest("Yes, it is."))).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        (await NewAnswersAsync(client)).Should().Be(1);
+        string read = $"/api/v1/support/requests/{sent.GetProperty("id").GetGuid()}/read";
+        (await owner.PostAsync(read, null)).StatusCode.Should().Be(HttpStatusCode.NotFound, "only the sender's reading counts");
+        (await client.PostAsync(read, null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await NewAnswersAsync(client)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AReportAboutHarassment_NeverReachesTheStudiosOwner()
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedStudioAsync(studioId);
+        using IHost host = await BuildHostAsync(Problem.Suspended);
+        using HttpClient client = Client(host, studioId, "client");
+        using HttpClient owner = Client(host, studioId, "owner");
+
+        JsonElement sent = await JsonOf(await client.PostAsJsonAsync("/api/v1/support/requests",
+            new SendSupportRequestRequest("Someone here harassed me last week.", "Studio", "StudioOwner")));
+
+        sent.GetProperty("routedTo").GetString().Should().Be("PlatformAdmin");
+        (await owner.GetAsync($"/api/v1/feedback/{sent.GetProperty("id").GetGuid()}/messages")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await JsonOf(await owner.GetAsync("/api/v1/feedback/mine"))).GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AClientWithoutAStudio_SendsOpensAndAnswers()
+    {
+        using IHost host = await BuildHostAsync(Problem.NoSubscription);
+        using HttpClient client = Client(host, null, "client");
+        using HttpClient somebody = Client(host, null, "client");
+
+        JsonElement sent = await JsonOf(await client.PostAsJsonAsync("/api/v1/support/requests",
+            new SendSupportRequestRequest("I can't find the studio I was at.", "Account", "PlatformAdmin")));
+        string messages = $"/api/v1/feedback/{sent.GetProperty("id").GetGuid()}/messages";
+
+        JsonElement mine = await JsonOf(await client.GetAsync("/api/v1/feedback/mine?type=SupportRequest"));
+        mine.EnumerateArray().Should().ContainSingle().Which.GetProperty("studioName").GetString().Should().Be("TattooOS");
+        (await client.PostAsJsonAsync(messages, new PostFeedbackMessageRequest("It's in Porto."))).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await JsonOf(await client.GetAsync(messages))).GetArrayLength().Should().Be(1);
+        (await somebody.GetAsync(messages)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     [Theory]
     [InlineData("/api/v1/feedback-export")]
     [InlineData("/api/v1/supporters")]
@@ -105,7 +171,8 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
 
         HttpResponseMessage response = await client.GetAsync($"/api/v1/feedback/{report.Id}/messages");
 
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        // Not found, like a request that never was (17.1).
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await response.Content.ReadAsStringAsync()).Should().NotContain("Not yours");
     }
 
@@ -119,9 +186,27 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
             Slug = studioId.ToString("N")[..8],
             CountryCode = "PT",
             Currency = "EUR",
+            OwnerEmail = "owner@example.test",
         });
         await db.SaveChangesAsync();
     }
+
+    private static HttpClient Client(IHost host, Guid? studioId, string role)
+    {
+        HttpClient client = host.GetTestServer().CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", $"Bearer {BuildToken(studioId, Guid.NewGuid(), role)}");
+        return client;
+    }
+
+    private static async Task<JsonElement> JsonOf(HttpResponseMessage response)
+    {
+        string body = await response.Content.ReadAsStringAsync();
+        response.IsSuccessStatusCode.Should().BeTrue(body);
+        return JsonDocument.Parse(body).RootElement;
+    }
+
+    private static async Task<int> NewAnswersAsync(HttpClient client) =>
+        (await JsonOf(await client.GetAsync("/api/v1/support/requests/new-answers"))).GetProperty("count").GetInt32();
 
     private static ISubscriptionAccessService SubscriptionWith(Problem problem)
     {
@@ -163,6 +248,7 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(Substitute.For<IAppSettings>());
                     services.AddSingleton(Substitute.For<IR2Service>());
                     services.AddSingleton(SubscriptionWith(problem));
+                    services.AddSupportAssistant(new ConfigurationBuilder().Build());
 
                     services.AddDbContext<AppDbContext>(options => options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
@@ -195,6 +281,7 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
                     app.UseEndpoints(endpoints =>
                     {
                         endpoints.MapFeedbackEndpoints();
+                        endpoints.MapSupportAssistantEndpoints();
                         endpoints.MapPost(OtherRoute, () => Results.Ok()).RequireAuthorization("ClientAndAbove");
                     });
                 });
@@ -203,14 +290,14 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
         return await builder.StartAsync();
     }
 
-    private static string BuildToken(Guid tenantId, Guid userId, string role) =>
+    private static string BuildToken(Guid? tenantId, Guid userId, string role) =>
         new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
             issuer: "iss", audience: "aud",
             claims:
             [
                 new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
                 new Claim(ClaimTypes.Role, role),
-                new Claim("tenant_id", tenantId.ToString()),
+                .. tenantId is null ? Array.Empty<Claim>() : [new Claim("tenant_id", tenantId.Value.ToString())],
             ],
             expires: DateTime.UtcNow.AddMinutes(5),
             signingCredentials: new SigningCredentials(

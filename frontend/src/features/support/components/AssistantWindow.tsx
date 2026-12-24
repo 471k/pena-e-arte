@@ -19,7 +19,9 @@ import { useGetSupportConfigQuery } from "../supportApi";
 import { chatLeft, chatOf } from "../supportChatSlice";
 import { useWindowFocus } from "../useWindowFocus";
 import { useBelowHeader, usePageWaits } from "../useWindowPlace";
+import { requestDraft } from "../requestDraft";
 import { AssistantChat } from "./AssistantChat";
+import { GuestRequestForm } from "./GuestRequestForm";
 import { HelpHome } from "./HelpHome";
 
 /** How long the window waits to hear whether the assistant is on. Longer, and it is the articles. */
@@ -40,7 +42,8 @@ interface AssistantWindowProps {
 export function AssistantWindow({ onFeedback, onTour }: AssistantWindowProps): ReactElement {
   const { view, articleId, query } = useAssistantWindow();
   const role = useAppSelector((s) => s.auth.role);
-  const hasChat: boolean = useAppSelector((s) => chatOf(s.supportChat, ownerOf(s)).exchanges.length > 0);
+  const chat = useAppSelector((s) => chatOf(s.supportChat, ownerOf(s)));
+  const hasChat: boolean = chat.exchanges.length > 0;
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -63,7 +66,9 @@ export function AssistantWindow({ onFeedback, onTour }: AssistantWindowProps): R
   const isOpening: boolean = isHome && config.isLoading && !hasWaited;
   // Nothing about a visitor is kept before they accepted the notice, so no chat either.
   const canChat: boolean = isOn && (role !== null || acceptedNotice);
-  const isRequest: boolean = view === "person" && role !== null && role !== Role.Admin;
+  // Where a visitor has no form in the window, the contact page is their way to a person; the admin has the inbox.
+  const canWrite: boolean = role === null ? config.data?.guestRequestsEnabled === true : role !== Role.Admin;
+  const isRequest: boolean = canWrite && (view === "person" || view === "new-request");
   // Not over an article or a search that is open, as when a visitor accepts the notice while reading.
   const isChat: boolean = canChat && isHome;
 
@@ -107,9 +112,8 @@ export function AssistantWindow({ onFeedback, onTour }: AssistantWindowProps): R
   }
 
   function toPerson(): void {
-    if (role === null) goTo("/contact");
-    else if (role === Role.Admin) goTo("/platform/feedback");
-    else showInAssistant({ view: "person", articleId: null, query: "" });
+    if (canWrite) showInAssistant({ view: "new-request", articleId: null, query: "" });
+    else goTo(role === null ? "/contact" : "/platform/feedback");
   }
 
   function newChat(): void {
@@ -157,13 +161,13 @@ export function AssistantWindow({ onFeedback, onTour }: AssistantWindowProps): R
         </Button>
       </header>
 
-      {!isRequest && <PersonRow role={role} onLeave={handleLeave} canBrowse={isChat} />}
+      {!isRequest && <PersonRow role={role} canWrite={canWrite} onLeave={handleLeave} canBrowse={isChat} />}
 
       {isChat ? (
-        <AssistantChat isSheet={isSheet} goTo={goTo} showMe={showMe} toPerson={toPerson} newChat={newChat} />
+        <AssistantChat isSheet={isSheet} goTo={goTo} showMe={showMe} toPerson={toPerson} staysWithPerson={canWrite} newChat={newChat} />
       ) : (
         <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[16px] py-[16px]">
-          {isRequest ? <ContactSupportPanel />
+          {isRequest ? (role === null ? <GuestRequestForm /> : <ContactSupportPanel key={view} draft={requestDraft(chat)} startsWriting={view === "new-request"} />)
             : isOpening ? <HelpLoading />
               : <HelpHome notice={isOn && !canChat ? ACCEPT_THE_NOTICE : undefined} role={role} goTo={goTo} onFeedback={onFeedback} onTour={onTour} />}
         </div>
@@ -180,17 +184,17 @@ function overlaps(a: DOMRect | undefined, b: DOMRect): boolean {
 }
 
 /** Always there, above everything else (D6). In the chat the way to the articles stands beside it. */
-function PersonRow({ role, onLeave, canBrowse }: { role: Role | null; onLeave: () => void; canBrowse: boolean }): ReactElement {
+function PersonRow({ role, canWrite, onLeave, canBrowse }: { role: Role | null; canWrite: boolean; onLeave: () => void; canBrowse: boolean }): ReactElement {
   return (
     <div className="flex shrink-0 flex-wrap justify-between gap-x-[16px] border-b border-rule bg-muted px-[16px]">
-      {role === null ? (
-        <Link to="/contact" className={PERSON_LINK} onClick={onLeave}>Talk to a person</Link>
-      ) : role === Role.Admin ? (
-        <Link to="/platform/feedback" className={PERSON_LINK} onClick={onLeave}>Open the support requests</Link>
-      ) : (
+      {canWrite ? (
         <button type="button" className={PERSON_LINK} onClick={() => showInAssistant({ view: "person", articleId: null, query: "" })}>
           Talk to a person
         </button>
+      ) : role === Role.Admin ? (
+        <Link to="/platform/feedback" className={PERSON_LINK} onClick={onLeave}>Open the support requests</Link>
+      ) : (
+        <Link to="/contact" className={PERSON_LINK} onClick={onLeave}>Talk to a person</Link>
       )}
       {canBrowse && (
         <button type="button" className={PERSON_LINK} onClick={() => showInAssistant({ view: "articles", articleId: null, query: "" })}>
