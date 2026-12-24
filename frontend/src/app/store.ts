@@ -28,6 +28,8 @@ import { platformApi } from "@/features/platform/platformApi";
 import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { reviewsApi } from "@/features/reviews/reviewsApi";
 import { helpApi } from "@/features/help/helpApi";
+import { supportApi } from "@/features/support/supportApi";
+import supportChatReducer from "@/features/support/supportChatSlice";
 import { searchApi } from "@/features/search/searchApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { reportsApi } from "@/features/reports/reportsApi";
@@ -52,6 +54,7 @@ const appReducer = combineReducers({
   notifications: notificationsReducer,
   appVersion:    appVersionReducer,
   outbox:        outboxReducer,
+  supportChat:   supportChatReducer,
   [authApi.reducerPath]:           authApi.reducer,
   [studiosApi.reducerPath]:        studiosApi.reducer,
   [appointmentsApi.reducerPath]:   appointmentsApi.reducer,
@@ -76,6 +79,7 @@ const appReducer = combineReducers({
   [feedbackApi.reducerPath]:       feedbackApi.reducer,
   [reviewsApi.reducerPath]:        reviewsApi.reducer,
   [helpApi.reducerPath]:           helpApi.reducer,
+  [supportApi.reducerPath]:        supportApi.reducer,
   [searchApi.reducerPath]:         searchApi.reducer,
   [onboardingApi.reducerPath]:     onboardingApi.reducer,
   [reportsApi.reducerPath]:        reportsApi.reducer,
@@ -174,6 +178,7 @@ export const store = configureStore({
       feedbackApi.middleware,
       reviewsApi.middleware,
       helpApi.middleware,
+      supportApi.middleware,
       searchApi.middleware,
       onboardingApi.middleware,
       reportsApi.middleware,

@@ -15,6 +15,8 @@ import { loadHelpContent, resetHelpContentForTests } from "@/features/help/loadH
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/shared/components/ui/dropdown-menu";
 import { Role } from "@/shared/types/roles";
+import { supportApi } from "../supportApi";
+import supportChatReducer from "../supportChatSlice";
 import { AssistantHost } from "../components/AssistantHost";
 import { PublicAssistant } from "../components/PublicAssistant";
 import { closeAssistant, isAssistantOpen, openAssistant } from "../assistantWindow";
@@ -22,7 +24,10 @@ import { asSheet } from "./asSheet";
 
 let searches: unknown[] = [];
 let tourDone = true;
+// No answer: the window is the articles (AssistantChat.test.tsx has the chat).
 const server = setupServer(
+  http.get("http://localhost/api/v1/support/config", () => new HttpResponse(null, { status: 503 })),
+  http.get("http://localhost/api/v1/support/guest/config", () => new HttpResponse(null, { status: 503 })),
   http.post("http://localhost/api/v1/help/search-log", async ({ request }) => {
     searches.push(await request.json());
     return new HttpResponse(null, { status: 204 });
@@ -53,8 +58,10 @@ function makeStore(role: Role | null, impersonation: object | null = null) {
       [onboardingApi.reducerPath]: onboardingApi.reducer,
       [authApi.reducerPath]: authApi.reducer,
       [feedbackApi.reducerPath]: feedbackApi.reducer,
+      [supportApi.reducerPath]: supportApi.reducer,
+      supportChat: supportChatReducer,
     },
-    middleware: (gd) => gd().concat(helpApi.middleware, onboardingApi.middleware, authApi.middleware, feedbackApi.middleware),
+    middleware: (gd) => gd().concat(helpApi.middleware, onboardingApi.middleware, authApi.middleware, feedbackApi.middleware, supportApi.middleware),
     preloadedState: {
       auth: {
         user: role ? { id: "u1", email: "test@test.com" } : null, token: role ? "fake" : null, tenantId: role ? "t1" : null, role, impersonation,

@@ -213,7 +213,7 @@ export function PlanManagementPage() {
           <span className="font-semibold tracking-tight">Plans</span>
         </div>
         <Button asChild size="sm" className="gap-1.5">
-          <Link to="/platform/plans/new">
+          <Link to="/platform/plans/new" data-support-target="add-plan">
             <Plus className="h-4 w-4" />
             New plan
           </Link>

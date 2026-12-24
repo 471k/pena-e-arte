@@ -72,13 +72,14 @@ export function DeleteAccountSection() {
             variant="outline"
             size="sm"
             className="gap-1.5"
+            data-support-target="export-my-data"
             onClick={handleExport}
             disabled={exporting}
           >
             <Download className="h-3.5 w-3.5" />
             {exporting ? "Exporting…" : "Export my data"}
           </Button>
-          <Button variant="destructive" size="sm" onClick={() => setOpen(true)}>
+          <Button variant="destructive" size="sm" data-support-target="delete-my-account" onClick={() => setOpen(true)}>
             Delete my account
           </Button>
         </div>

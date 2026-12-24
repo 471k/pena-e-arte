@@ -9,6 +9,7 @@ keywords: ["artist list", "edit artist", "delete artist"]
 related: ["owner-become-artist"]
 manualIds: ["owner-artists", "owner-artist-detail"]
 status: published
+targets: ["add-artist"]
 ---
 
 ## Summary

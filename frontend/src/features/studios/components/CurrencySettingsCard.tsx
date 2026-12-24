@@ -31,7 +31,7 @@ export function CurrencySettingsCard() {
 
   if (isLoading) {
     return (
-      <Card data-tour="owner-studio-currency-card">
+      <Card data-tour="owner-studio-currency-card" data-support-target="studio-currency">
         <CardHeader>
           <CardTitle className="text-base">Currency</CardTitle>
         </CardHeader>
@@ -45,7 +45,7 @@ export function CurrencySettingsCard() {
 
   if (isError || !studio) {
     return (
-      <Card data-tour="owner-studio-currency-card">
+      <Card data-tour="owner-studio-currency-card" data-support-target="studio-currency">
         <CardHeader>
           <CardTitle className="text-base">Currency</CardTitle>
         </CardHeader>
@@ -80,7 +80,7 @@ export function CurrencySettingsCard() {
   }
 
   return (
-    <Card data-tour="owner-studio-currency-card">
+    <Card data-tour="owner-studio-currency-card" data-support-target="studio-currency">
       <CardHeader>
         <CardTitle className="text-base">Currency</CardTitle>
       </CardHeader>

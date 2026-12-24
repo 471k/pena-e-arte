@@ -39,7 +39,7 @@ export function DiscoverListingCard() {
   }
 
   return (
-    <Card data-testid="discover-listing-card">
+    <Card data-testid="discover-listing-card" data-support-target="discover-listing">
       <CardHeader>
         <CardTitle className="text-base">Discover listing</CardTitle>
       </CardHeader>

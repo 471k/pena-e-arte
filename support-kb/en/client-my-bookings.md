@@ -9,6 +9,7 @@ keywords: ["home", "my bookings", "my appointments", "upcoming", "past bookings"
 related: ["client-appointment-page", "client-book-appointment", "client-my-studios"]
 status: published
 suggested: true
+targets: ["book-appointment"]
 ---
 
 ## Summary

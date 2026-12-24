@@ -8,6 +8,7 @@ route: "/artists"
 keywords: ["owner artist", "I also tattoo", "myself as artist", "owner-operator", "dual role", "become an artist", "artist mode", "switch to artist", "phone"]
 related: ["owner-artists-list", "owner-solo-studio"]
 status: published
+targets: ["become-artist"]
 ---
 
 ## Summary

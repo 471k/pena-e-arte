@@ -7,6 +7,7 @@ audiences: ["admin"]
 route: "/platform/plans"
 keywords: ["plan catalogue", "pricing", "pok plans", "provision", "card plans"]
 status: published
+targets: ["add-plan"]
 ---
 
 ## Summary

@@ -76,7 +76,7 @@ function Host({
       openAssistant();
     }
     // An article outside this role's guides simply shows the window's home, as an unknown id always has.
-    const onArticle = (e: Event): void => openAssistant({ articleId: (e as CustomEvent<string>).detail });
+    const onArticle = (e: Event): void => openAssistant({ view: "articles", articleId: (e as CustomEvent<string>).detail });
     const onSearch = (e: Event): void => openAssistantSearch((e as CustomEvent<string>).detail);
     window.addEventListener("keydown", onKey);
     window.addEventListener(OPEN_HELP_ARTICLE_EVENT, onArticle);

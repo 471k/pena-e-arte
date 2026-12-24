@@ -10,6 +10,8 @@ import authReducer from "@/features/auth/authSlice";
 import { authApi } from "@/features/auth/authApi";
 import { feedbackApi } from "@/features/feedback/feedbackApi";
 import { helpApi } from "@/features/help/helpApi";
+import { supportApi } from "@/features/support/supportApi";
+import supportChatReducer from "@/features/support/supportChatSlice";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { messagingApi } from "@/features/messaging/messagingApi";
 import { HeaderActions } from "../HeaderActions";
@@ -41,6 +43,8 @@ const server = setupServer(
   http.post("http://localhost/api/v1/onboarding/tour-complete", () => new HttpResponse(null, { status: 204 })),
   http.get("http://localhost/api/v1/auth/my-studios", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/feedback/mine", () => HttpResponse.json([])),
+  http.get("http://localhost/api/v1/support/config", () =>
+    HttpResponse.json({ assistantEnabled: false, screenshotsEnabled: false, guestRequestsEnabled: false })),
   http.post("http://localhost/api/v1/help/search-log", () => new HttpResponse(null, { status: 204 })),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
@@ -57,13 +61,15 @@ function renderActions(props: { feedback?: boolean; messages?: boolean; role?: R
     reducer: {
       auth: authReducer,
       [helpApi.reducerPath]: helpApi.reducer,
+      [supportApi.reducerPath]: supportApi.reducer,
+      supportChat: supportChatReducer,
       [onboardingApi.reducerPath]: onboardingApi.reducer,
       [authApi.reducerPath]: authApi.reducer,
       [feedbackApi.reducerPath]: feedbackApi.reducer,
       [messagingApi.reducerPath]: messagingApi.reducer,
     },
     middleware: (gd) => gd().concat(
-      helpApi.middleware, onboardingApi.middleware, authApi.middleware, feedbackApi.middleware, messagingApi.middleware),
+      helpApi.middleware, supportApi.middleware, onboardingApi.middleware, authApi.middleware, feedbackApi.middleware, messagingApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u1", email: "o@test.com" }, token: "t", tenantId: "s1", role: props.role ?? Role.Owner, impersonation: props.impersonation ?? null } as any,

@@ -8,6 +8,7 @@ route: "/packages"
 keywords: ["package", "session package", "prepaid sessions", "multi-session bundle"]
 related: ["client-packages"]
 status: published
+targets: ["add-package"]
 ---
 
 ## Summary

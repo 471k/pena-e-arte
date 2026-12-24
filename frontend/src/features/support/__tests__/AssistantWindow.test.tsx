@@ -14,6 +14,8 @@ import { onboardingApi } from "@/features/help/onboardingApi";
 import { openHelpArticle, openHelpSearch } from "@/features/help/openHelpArticle";
 import * as helpText from "@/features/help/helpContent";
 import { resetHelpContentForTests } from "@/features/help/loadHelpContent";
+import { supportApi } from "../supportApi";
+import supportChatReducer from "../supportChatSlice";
 import { AssistantHost } from "../components/AssistantHost";
 import { closeAssistant } from "../assistantWindow";
 import { asSheet } from "./asSheet";
@@ -27,6 +29,9 @@ const server = setupServer(
   http.post("http://localhost/api/v1/onboarding/tour-complete", () => new HttpResponse(null, { status: 204 })),
   http.get("http://localhost/api/v1/auth/my-studios", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/feedback/mine", () => HttpResponse.json([])),
+  // The assistant is off here: this file is about the articles and the request. AssistantChat.test.tsx has the chat.
+  http.get("http://localhost/api/v1/support/config", () =>
+    HttpResponse.json({ assistantEnabled: false, screenshotsEnabled: false, guestRequestsEnabled: false })),
 );
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
@@ -44,8 +49,10 @@ function makeStore(role: Role) {
       [onboardingApi.reducerPath]: onboardingApi.reducer,
       [authApi.reducerPath]: authApi.reducer,
       [feedbackApi.reducerPath]: feedbackApi.reducer,
+      [supportApi.reducerPath]: supportApi.reducer,
+      supportChat: supportChatReducer,
     },
-    middleware: (gd) => gd().concat(helpApi.middleware, onboardingApi.middleware, authApi.middleware, feedbackApi.middleware),
+    middleware: (gd) => gd().concat(helpApi.middleware, onboardingApi.middleware, authApi.middleware, feedbackApi.middleware, supportApi.middleware),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       auth: { user: { id: "u1", email: "test@test.com" }, token: "fake", tenantId: "t1", role } as any,

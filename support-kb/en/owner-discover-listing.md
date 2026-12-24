@@ -8,6 +8,7 @@ route: "/studios/me?section=booking"
 keywords: ["discover listing", "unlist", "hide studio", "private studio", "not on discover", "studio map", "search engines", "google", "noindex", "visibility", "direct link only"]
 related: ["owner-publish-studio", "owner-embed", "owner-studio-profile"]
 status: published
+targets: ["discover-listing"]
 ---
 
 ## Summary

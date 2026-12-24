@@ -9,6 +9,7 @@ keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchan
 related: ["owner-card-money-flow", "owner-payments", "owner-payment-create"]
 status: published
 suggested: true
+targets: ["connect-pok"]
 ---
 
 ## Summary

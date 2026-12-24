@@ -1,7 +1,8 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CookieConsentBanner } from "@/shared/components/CookieConsentBanner";
+import { COOKIE_NOTICE_ACCEPTED_EVENT, hasAcceptedCookieNotice } from "@/shared/utils/cookieNotice";
 
 describe("CookieConsentBanner", () => {
   beforeEach(() => {
@@ -41,6 +42,21 @@ describe("CookieConsentBanner", () => {
     expect(screen.queryByRole("region", { name: /cookie consent/i })).not.toBeInTheDocument();
     expect(localStorage.getItem("cookie-consent")).toBe("accepted");
   });
+
+  it("tells the help window at once, which waits for a yes before a visitor may chat (SUPPORT-ASSISTANT 16.2)", async () => {
+    const heard = vi.fn();
+    window.addEventListener(COOKIE_NOTICE_ACCEPTED_EVENT, heard);
+    try {
+      render(<CookieConsentBanner />);
+      expect(hasAcceptedCookieNotice()).toBe(false);
+      await userEvent.click(screen.getByRole("button", { name: /got it/i }));
+      expect(heard).toHaveBeenCalledOnce();
+      expect(hasAcceptedCookieNotice()).toBe(true);
+    } finally {
+      window.removeEventListener(COOKIE_NOTICE_ACCEPTED_EVENT, heard);
+    }
+  });
+
   // OWNER-DASHBOARD 2.9: the bar never covers the end of a page. While it shows, it publishes its height (measured: it
   // wraps on a phone) as --cookie-bar-h, which the signed-in layouts' content areas pad by, and removes it once it goes.
   it("publishes its own height while it shows, and removes it when dismissed", async () => {

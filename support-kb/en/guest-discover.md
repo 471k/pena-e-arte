@@ -9,6 +9,7 @@ keywords: ["discover", "search", "find a studio", "find an artist", "near me", "
 related: ["guest-studio-portfolio", "guest-artist-portfolio", "guest-map", "guest-portfolio-feed"]
 status: published
 suggested: true
+targets: ["discover-search"]
 ---
 
 ## Summary

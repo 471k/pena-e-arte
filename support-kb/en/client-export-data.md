@@ -8,6 +8,7 @@ route: "/clients/me"
 keywords: ["export data", "download my data", "data portability", "gdpr", "my records"]
 related: ["client-delete-account"]
 status: published
+targets: ["export-my-data"]
 ---
 
 ## Summary

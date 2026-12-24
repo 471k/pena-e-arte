@@ -98,7 +98,7 @@ export function StudioPayModelCard() {
   }
 
   return (
-    <Card data-tour="owner-studio-pay-model-card" data-testid="studio-pay-model-card">
+    <Card data-tour="owner-studio-pay-model-card" data-support-target="pay-model" data-testid="studio-pay-model-card">
       <CardHeader>
         <CardTitle className="text-base">How artists get paid</CardTitle>
       </CardHeader>

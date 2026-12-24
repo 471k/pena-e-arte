@@ -9,6 +9,7 @@ keywords: ["working hours", "time off", "holiday", "vacation", "day off", "sick 
 related: ["artist-schedule", "artist-appointment-detail"]
 status: published
 suggested: true
+targets: ["working-hours", "time-off"]
 ---
 
 ## Summary

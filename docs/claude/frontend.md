@@ -721,6 +721,9 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
 - **In a test,** a page with the button has a dialog "Help" once it is open and a button "Open help" always. The window
   waits for its own code: `await screen.findByRole("dialog", { name: "Help" })`. `closeAssistant()` in `afterEach`, because
   its state is a module's. `asSheet(true)` makes it the phone's sheet.
+- **With the chat (16.2)** the dialog is called "TattooOS assistant" while the chat is shown, "Help" over an article or the
+  list. The window asks `support/config` first, so a test's store needs `supportApi` and `supportChat`, and msw an answer for
+  it; `assistantEnabled: false` gives the articles.
 
 ## Light, dark and Device (OWNER-DASHBOARD Step 3, 2026-12-21)
 

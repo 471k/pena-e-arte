@@ -162,7 +162,7 @@ export function ArtistScheduleEditor({ artistId, canEdit }: ArtistScheduleEditor
 
   return (
     <div className="space-y-4">
-      <Card>
+      <Card data-support-target="working-hours">
         <CardHeader>
           <CardTitle className="text-base">Working hours</CardTitle>
         </CardHeader>
@@ -205,7 +205,7 @@ export function ArtistScheduleEditor({ artistId, canEdit }: ArtistScheduleEditor
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-support-target="time-off">
         <CardHeader>
           <CardTitle className="text-base">Time off</CardTitle>
         </CardHeader>

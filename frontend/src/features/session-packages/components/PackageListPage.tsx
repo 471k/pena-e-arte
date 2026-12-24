@@ -49,7 +49,7 @@ function NewPackageDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="gap-1.5"><Plus className="h-3.5 w-3.5" />New package</Button>
+        <Button size="sm" className="gap-1.5" data-support-target="add-package"><Plus className="h-3.5 w-3.5" />New package</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader><DialogTitle>New package</DialogTitle></DialogHeader>
