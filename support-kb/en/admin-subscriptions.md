@@ -31,7 +31,7 @@ See every studio's subscription status across the platform in one list, so you c
 ## Tips
 
 - Every action here leaves a green receipt that stays until you dismiss it. It shows what changed, the time (UTC), and a link to its entry in the audit log. If an action fails, the message gives you the server's reason, and anything you typed is kept.
-- A studio paying by card through POK has no "Cancel Subscription" button yet: cancel it in POK's dashboard, and the studio moves to the Free plan on its own ("Re-sync with POK" applies it straight away).
+- A studio paying by card through POK has no "Cancel Subscription" button in this list. Cancel it on the studio's own page or in the Studios list (see "Cancel a studio's subscription"). Cancelled in POK's dashboard instead? The studio moves to the Free plan on its own, and "Re-sync with POK" applies it straight away.
 - A studio paying by card through POK keeps working while its payment is past due, because POK retries the card. If every retry fails, it moves to the Free plan.
 - TattooOS also checks POK every hour for anything it missed, so the list catches up on its own.
 - Step 1 lists any cash-billed studios it assumed pay their plan's monthly price — check those are right.

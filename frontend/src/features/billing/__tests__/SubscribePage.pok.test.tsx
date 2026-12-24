@@ -173,7 +173,7 @@ describe("SubscribePage in Pok mode", () => {
     renderPage();
 
     expect(await screen.findByText(/must be ALL or EUR/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /studio settings, money/i })).toHaveAttribute("href", "/studios/me?section=money");
+    expect(screen.getByRole("link", { name: /Studio Settings, Payments and artist pay/i })).toHaveAttribute("href", "/studios/me?section=money");
     expect(screen.queryByRole("button", { name: /continue to secure payment/i })).not.toBeInTheDocument();
   });
 
