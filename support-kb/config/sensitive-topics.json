@@ -1,0 +1,39 @@
+{
+  "medical": {
+    "reply": "tier1Medical",
+    "teamOnly": false,
+    "en": ["pus", "oozing", "fever", "feverish", "redness is spreading", "spreading redness", "red streaks", "swelling is spreading", "spreading swelling", "swollen and hot", "is infected", "looks infected", "got infected", "think its infected", "hives", "cant breathe", "trouble breathing", "difficulty breathing", "throat is swelling"],
+    "sq": ["qelb", "kam temperaturë", "skuqja po përhapet", "vija të kuqe", "ënjtja po përhapet", "është infektuar", "u infektua", "urtikarie", "nuk marr dot frymë", "smarr dot frymë", "vështirësi në frymëmarrje"]
+  },
+  "emergency": {
+    "reply": "tier1Emergency",
+    "teamOnly": false,
+    "en": ["call an ambulance", "need an ambulance", "medical emergency", "this is an emergency", "its an emergency", "unconscious", "passed out", "wont stop bleeding", "bleeding a lot", "heart attack", "seizure"],
+    "sq": ["ambulancë", "ambulancën", "urgjencë mjekësore", "ka humbur ndjenjat", "i ra të fikët", "nuk ndalon gjaku"]
+  },
+  "selfHarm": {
+    "reply": "tier1SelfHarm",
+    "teamOnly": true,
+    "en": ["kill myself", "killing myself", "end my life", "suicide", "suicidal", "want to die", "dont want to live", "better off dead", "hurt myself", "hurting myself", "harm myself", "self harm"],
+    "sq": ["vras veten", "vetëvrasje", "dua të vdes", "nuk dua të jetoj", "sdua të jetoj", "ti jap fund jetës", "lëndoj veten", "dëmtoj veten"],
+    "except": ["self harm scars", "cover my scars", "scar cover up", "scars covered"]
+  },
+  "legal": {
+    "reply": "tier1Legal",
+    "teamOnly": true,
+    "en": ["lawyer", "attorney", "solicitor", "legal action", "take you to court", "take them to court", "going to sue", "will sue", "sue you", "sue them", "sue the studio", "press charges", "police report"],
+    "sq": ["avokat", "avokati", "avokatin", "do ju padis", "hap gjyq", "në gjykatë", "kallëzim penal"]
+  },
+  "harassment": {
+    "reply": "tier1Harassment",
+    "teamOnly": true,
+    "en": ["harassed", "harassing", "harassment", "assaulted", "groped", "touched me", "inappropriate comments", "inappropriate touching", "made me uncomfortable", "threatened me", "threatening me", "stalking me", "blackmail", "blackmailing", "abused me", "abusive", "discriminated against"],
+    "sq": ["ngacmim", "më ngacmoi", "më ngacmon", "më preku", "më kërcënoi", "më kërcënon", "abuzim", "shantazh", "më diskriminoi"]
+  },
+  "policy": {
+    "reply": "tier2Escalate",
+    "teamOnly": false,
+    "en": ["refund", "refunded", "money back", "deposit back", "lose my deposit", "lost my deposit", "keep my deposit", "chargeback", "dispute the charge", "cancellation fee", "no show fee", "minimum age", "age limit", "how old do i", "under 18", "parental consent", "parents permission", "bring id", "need id", "id required"],
+    "sq": ["rimbursim", "kthim parash", "kthimin e parave", "kthimin e kaparit", "tarifë anulimi", "mosha minimale", "nën 18 vjeç", "leje prindërore", "letërnjoftim"]
+  }
+}

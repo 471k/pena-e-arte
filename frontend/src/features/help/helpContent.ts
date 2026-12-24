@@ -1,9 +1,9 @@
+// GENERATED from support-kb/ by frontend/scripts/kb/export-manual.ts. Don't edit it: change the source and run the script.
 import { HelpRole, type HelpArticle, type FaqItem } from "./help.types";
 
 const { Client, Artist, Owner, Admin } = HelpRole;
 
 export const HELP_ARTICLES: HelpArticle[] = [
-  // ── Everyone ────────────────────────────────────────────────────────────
   {
     id: "navigation-sidebar",
     roles: [Client, Artist, Owner, Admin],
@@ -66,7 +66,6 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The colours themselves don't change: Light and Dark are the same two looks Device already switches between.",
     ],
   },
-  // ── Client ──────────────────────────────────────────────────────────────
   {
     id: "client-book-appointment",
     roles: [Client],
@@ -460,7 +459,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Submit Intake Form\". If anything needs fixing, a box at the top lists every problem at once; click one to jump to that field. Your answers stay filled in.",
       "If you try to leave with answers entered, you're asked first. Answers are never saved as a draft, so leaving loses them.",
     ],
-    warnings: ["You must tick the consent checkbox before you can submit — it can't be skipped, since this form contains sensitive health information."],
+    warnings: [
+      "You must tick the consent checkbox before you can submit — it can't be skipped, since this form contains sensitive health information.",
+    ],
     relatedArticleIds: ["client-intake-list"],
   },
   {
@@ -490,7 +491,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Type your full legal name in the \"Digital signature\" box to sign.",
       "Click \"Sign Consent Form\".",
     ],
-    warnings: ["You can only sign one consent form per appointment — a PDF copy is generated and attached automatically once you sign. If the copy can't be made, the confirmation and the form's page say so; your signature and the agreed text are still saved.", "The exact wording you agreed to is saved with your signature, so a past consent always shows what you actually agreed to even if the studio later updates its consent text."],
+    warnings: [
+      "You can only sign one consent form per appointment — a PDF copy is generated and attached automatically once you sign. If the copy can't be made, the confirmation and the form's page say so; your signature and the agreed text are still saved.",
+      "The exact wording you agreed to is saved with your signature, so a past consent always shows what you actually agreed to even if the studio later updates its consent text.",
+    ],
     relatedArticleIds: ["client-consent-list"],
   },
   {
@@ -742,8 +746,6 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     relatedArticleIds: ["client-book-appointment"],
   },
-
-  // ── Artist ──────────────────────────────────────────────────────────────
   {
     id: "artist-today",
     roles: [Artist, Owner],
@@ -846,7 +848,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Only the artist assigned to the session, or the studio owner, can mark it as a no-show. On a colleague's session the button isn't shown; ask the owner, or have the session reassigned to you first.",
       "If the client only said they would pay the deposit in cash and never did, there's nothing to keep: marking a no-show records the cash deposit as not collected, the same as a cancellation would. The confirmation says so before you confirm.",
     ],
-    warnings: ["Cancelling an appointment, declining a request or marking a no-show cannot be undone."],
+    warnings: [
+      "Cancelling an appointment, declining a request or marking a no-show cannot be undone.",
+    ],
     relatedArticleIds: ["artist-send-manual-reminder", "artist-messaging"],
   },
   {
@@ -870,7 +874,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Once your plan's SMS for the month are used up, a reminder to a client goes by email instead (its subject ends with \"(SMS allowance used)\"). A Quick Reminder to a typed-in phone number has no email to fall back to, so it's marked Failed. Automatic 48h/24h reminders already go by email, so they just skip the text.",
       "A client can turn off reminder emails from your studio. Their reminder texts still go. If the text can't go because the SMS allowance is used up, the email isn't sent either, and the reminder shows \"Not sent: the client turned off reminder emails\".",
     ],
-    warnings: ["There's a daily limit on manual reminders per artist — if you hit it, wait until the next day or contact support."],
+    warnings: [
+      "There's a daily limit on manual reminders per artist — if you hit it, wait until the next day or contact support.",
+    ],
     relatedArticleIds: ["artist-appointment-detail", "artist-client-detail", "artist-schedule"],
   },
   {
@@ -901,7 +907,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "On the Profile tab, click \"Edit\" next to Body Map, tick the areas in the \"Front of body\" and \"Back of body\" lists (or click them on the figure), then \"Save\". Left and right are the client's own left and right.",
       "In the Forms tab, click an intake or consent form entry to open its full detail.",
     ],
-    tips: ["A \"Cross-Studio\" tab appears automatically if the client has shared tattoo history from other studios on the app.", "The Profile tab also has the team's notes about the client. See \"Team notes about a client\"."],
+    tips: [
+      "A \"Cross-Studio\" tab appears automatically if the client has shared tattoo history from other studios on the app.",
+      "The Profile tab also has the team's notes about the client. See \"Team notes about a client\".",
+    ],
     relatedArticleIds: ["artist-client-notes", "artist-send-manual-reminder"],
   },
   {
@@ -998,7 +1007,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Optionally add notes describing what changed in this revision.",
       "Click \"Upload Revision\" to submit it.",
     ],
-    tips: ["The button label shows progress (\"Getting upload URL…\", \"Uploading file…\", \"Saving revision…\") while it uploads."],
+    tips: [
+      "The button label shows progress (\"Getting upload URL…\", \"Uploading file…\", \"Saving revision…\") while it uploads.",
+    ],
   },
   {
     id: "artist-share-design",
@@ -1012,7 +1023,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Once the link generates, click the copy icon to copy it and send it to whoever needs to view the design.",
       "Click \"Revoke link\" if you want to disable it early.",
     ],
-    warnings: ["The share link expires automatically after 30 days; revoking it also cannot be undone — you'd need to generate a new link."],
+    warnings: [
+      "The share link expires automatically after 30 days; revoking it also cannot be undone — you'd need to generate a new link.",
+    ],
   },
   {
     id: "artist-intake-view",
@@ -1118,8 +1131,6 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     relatedArticleIds: ["artist-messaging"],
   },
-
-  // ── Owner ───────────────────────────────────────────────────────────────
   {
     id: "staff-quick-search",
     roles: [Artist, Owner, Admin],
@@ -1273,7 +1284,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "An artist's profile page has six tabs — Profile, Portfolio, Availability (their weekly working hours and time off), Bookings, Designs and Social. The tab you're on is kept in the page address, so refreshing or sharing the link brings you back to it.",
       "Adding or removing an artist's time off on the Availability tab first lists the booked sessions that fall inside those dates. It never moves or cancels them; open each one to deal with it.",
     ],
-    warnings: ["Deleting an artist cannot be undone from this screen."],
+    warnings: [
+      "Deleting an artist cannot be undone from this screen.",
+    ],
     relatedArticleIds: ["owner-become-artist"],
   },
   {
@@ -1403,11 +1416,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     roles: [Owner, Artist],
     title: "Add portfolio images and tag their category and style",
     route: "/artists",
-    keywords: [
-      "portfolio", "upload image", "tattoo style", "style tag", "discover filter",
-      "no portfolio work", "keyword search",
-      "fresh tattoo", "healed tattoo", "design", "portfolio category",
-    ],
+    keywords: ["portfolio", "upload image", "tattoo style", "style tag", "discover filter", "no portfolio work", "keyword search", "fresh tattoo", "healed tattoo", "design", "portfolio category"],
     summary: "Upload work to an artist's portfolio as a fresh tattoo, healed tattoo, or design, and tag each image with a tattoo style — both show up in the public Discover page's filters.",
     steps: [
       "Open an artist's profile and click the \"Portfolio\" tab.",
@@ -1520,15 +1529,15 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Scroll to the \"Erase client data\" section at the bottom of the page.",
       "Click \"Erase client data\", read the warning, type the client's full name to confirm, then click \"Erase client data\" in the dialog.",
     ],
+    tips: [
+      "A client can also request this themselves from their own profile — see the client-facing \"Delete my account\" article. Use this owner-initiated version only when the client can't or didn't do it themselves.",
+      "Changed your mind, or the request was a mistake? While the 30-day grace period is still running, the pending banner in the \"Erase client data\" section shows a \"Cancel erasure request\" button — this restores their profile, consent and intake forms, tattoo records, booking photos, messages, team notes and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so it has to go through an owner.",
+    ],
     warnings: [
       "Their profile, body map, consent and intake forms, tattoo records, booking photos, messages and team notes are permanently deleted after a 30-day grace period, and this cannot be undone. Their conversations leave everyone's list at once, both sides.",
       "If the client has their own login, it's disabled immediately.",
       "This only erases the targeted client's data — it never affects any other client.",
       "If the client belongs to more than one studio, this erases their data and login everywhere they're a client — not just at your studio.",
-    ],
-    tips: [
-      "A client can also request this themselves from their own profile — see the client-facing \"Delete my account\" article. Use this owner-initiated version only when the client can't or didn't do it themselves.",
-      "Changed your mind, or the request was a mistake? While the 30-day grace period is still running, the pending banner in the \"Erase client data\" section shows a \"Cancel erasure request\" button — this restores their profile, consent and intake forms, tattoo records, booking photos, messages, team notes and login. The client can't do this themselves (their login is disabled the moment erasure is requested), so it has to go through an owner.",
     ],
     relatedArticleIds: ["owner-clients-list", "owner-clients-reassign-artist", "owner-clients-archive"],
   },
@@ -1759,11 +1768,6 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "To check any payment, open POK Business → Transactions and click it: \"Paid Amount\" is what the client paid, \"Bank commission\" is POK's fee, and \"Total received\" is what reached your Balance.",
       "Your Balance is your money and can be paid out. In POK Business, add your bank account once under Accounts → Bank Accounts, then open \"Withdraw money\" (or \"Transfer to bank\" on the Dashboard), enter the amount, pick the account and click \"Transfer\". POK decides when transfers arrive and whether it charges for them.",
     ],
-    warnings: [
-      "Refunds are paid out of your POK Balance. An automatic withdrawal that empties the Balance can leave it negative when a refund lands afterwards.",
-      "For now, turn off automatic withdrawal in POK Business and move money to your bank by hand. That way there's always Balance left to cover a refund. We'll update this once POK confirms how refunds and automatic withdrawal work together.",
-      "POK refuses to refund a card payment more than 55 days old. TattooOS keeps card deposits inside that window: no card deposit is taken more than 50 days before its appointment, and a booking with a card deposit can't be moved more than 50 days past that payment. If a refund is still due on an older payment, TattooOS says so instead of trying: pay the client back another way (cash or bank transfer). For now such a booking can't be cancelled in TattooOS (cancelling says so and changes nothing); use Send feedback so it can be closed.",
-    ],
     tips: [
       "The client pays exactly the deposit shown, with no card surcharge. POK's card fee is paid by you, the studio, out of the deposit. TattooOS takes nothing, card or cash.",
       "On POK's test system the card fee was 2.5% of the amount charged plus a fixed 20 ALL (0.20 EUR) per charge — so a 1,234 ALL deposit reached the studio as 1,183.15 ALL. Your real rate is set by your contract with POK; every transaction's \"Bank commission\" shows what you paid.",
@@ -1775,6 +1779,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Refund from the payment's page in TattooOS (or by cancelling the appointment), not from POK Business: a refund made only in POK Business doesn't show in TattooOS.",
       "POK rounds each figure it shows separately, so \"Bank commission\" plus \"Total received\" can differ from \"Paid Amount\" by 0.01 (e.g. 21.13 + 23.88 for a 45.00 charge).",
       "TattooOS shows deposits and revenue at the amount the client paid, before POK's fee. For the amounts you actually received, use your POK Business dashboard.",
+    ],
+    warnings: [
+      "Refunds are paid out of your POK Balance. An automatic withdrawal that empties the Balance can leave it negative when a refund lands afterwards.",
+      "For now, turn off automatic withdrawal in POK Business and move money to your bank by hand. That way there's always Balance left to cover a refund. We'll update this once POK confirms how refunds and automatic withdrawal work together.",
+      "POK refuses to refund a card payment more than 55 days old. TattooOS keeps card deposits inside that window: no card deposit is taken more than 50 days before its appointment, and a booking with a card deposit can't be moved more than 50 days past that payment. If a refund is still due on an older payment, TattooOS says so instead of trying: pay the client back another way (cash or bank transfer). For now such a booking can't be cancelled in TattooOS (cancelling says so and changes nothing); use Send feedback so it can be closed.",
     ],
     relatedArticleIds: ["owner-payments", "owner-connect-pok", "owner-reports"],
   },
@@ -1875,7 +1884,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Once you've collected the cash from the client, click \"Confirm cash received\".",
       "The payment status updates to Paid.",
     ],
-    warnings: ["Only confirm once you have actually received the cash — this action records the payment as collected."],
+    warnings: [
+      "Only confirm once you have actually received the cash — this action records the payment as collected.",
+    ],
   },
   {
     id: "owner-studio-profile",
@@ -2230,11 +2241,6 @@ export const HELP_ARTICLES: HelpArticle[] = [
     relatedArticleIds: ["owner-billing"],
   },
   {
-    // TODO(Batch 3a, 2026-09-24): this article doesn't yet mention the yearly-cancellation
-    // refund rule (A9) — deliberately deferred per CLAUDE.md rule #7's spec-directed exception
-    // (Solo/Studio yearly aren't purchasable yet; refund terms need legal review before
-    // publication). See docs/claude/overnight-prompt-yearly-cancellation-refunds-2026-09-24.md
-    // §11. Add refund-formula copy here once A8's launch checklist clears.
     id: "owner-subscribe",
     roles: [Owner],
     title: "Choose or change your subscription plan",
@@ -2389,7 +2395,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "A notified client has 24 hours to book before their entry expires and the slot is offered to the next person in line, if it's still free.",
       "As an artist, you see only entries matching you specifically (or \"any artist\"); owners see the full studio-wide list.",
     ],
-    tips: ["Notification is entirely automatic — this page is for visibility, not for manually picking who gets notified."],
+    tips: [
+      "Notification is entirely automatic — this page is for visibility, not for manually picking who gets notified.",
+    ],
     relatedArticleIds: ["client-waitlist"],
   },
   {
@@ -2405,7 +2413,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Once you've collected the rent from the artist outside the app (cash, bank transfer, etc.), click \"Mark settled\" on that charge.",
       "An artist can see their own schedule and charge history on their My Earnings page.",
     ],
-    tips: ["This never charges anyone's card — it's a bookkeeping record only. You collect the rent yourself and mark it settled here."],
+    tips: [
+      "This never charges anyone's card — it's a bookkeeping record only. You collect the rent yourself and mark it settled here.",
+    ],
   },
   {
     id: "owner-gift-cards",
@@ -2483,7 +2493,6 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     relatedArticleIds: ["owner-messaging"],
   },
-  // ── Admin ──────────────────────────────────────────────────────────────
   {
     id: "admin-dashboard",
     roles: [Admin],
@@ -2570,14 +2579,15 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click \"Suspend Studio\" (or \"Reactivate Studio\" if already suspended).",
       "Read the confirmation message, then click \"Confirm\".",
     ],
+    tips: [
+      "After you confirm, a green receipt stays on the page until you dismiss it: the studio, its new state, the time (UTC), and a link to the entry in the audit log. If it fails, the message says why.",
+      "If POK isn't answering when you suspend a studio paying through POK, the studio is still suspended and the receipt says \"POK will be told again automatically\": TattooOS keeps trying for several hours and records it in the audit log. If it still can't, an error is logged for the team to cancel it in POK Business. Reactivating the studio meanwhile stops the retries.",
+      "Suspended studios don't get payment-reminder emails, and their revenue shows as \"paused\" on the dashboard.",
+    ],
     warnings: [
       "Suspending a studio immediately hides it from Discover and blocks logins for its owner and all its artists — this takes effect right away, though it can be undone anytime with \"Reactivate Studio\".",
       "A studio paying by card through POK: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund. After you reactivate the studio it's on the Free plan, and its owner subscribes again.",
     ],
-    tips: [
-      "After you confirm, a green receipt stays on the page until you dismiss it: the studio, its new state, the time (UTC), and a link to the entry in the audit log. If it fails, the message says why.",
-      "If POK isn't answering when you suspend a studio paying through POK, the studio is still suspended and the receipt says \"POK will be told again automatically\": TattooOS keeps trying for several hours and records it in the audit log. If it still can't, an error is logged for the team to cancel it in POK Business. Reactivating the studio meanwhile stops the retries.",
-      "Suspended studios don't get payment-reminder emails, and their revenue shows as \"paused\" on the dashboard."],
   },
   {
     id: "admin-impersonation",
@@ -2602,7 +2612,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Screen readers hear the time left only at 10, 5 and 1 minutes and when the session expires, not every second.",
       "Opened the studio in a second tab? That tab shows \"Reason: not available in this tab\"; the reason is still recorded on the session.",
     ],
-    warnings: ["Every session is recorded in the platform audit log with your own admin account as the actor, distinguishable from your normal admin actions — impersonation is not anonymous."],
+    warnings: [
+      "Every session is recorded in the platform audit log with your own admin account as the actor, distinguishable from your normal admin actions — impersonation is not anonymous.",
+    ],
     relatedArticleIds: ["admin-audit-log", "admin-studio-detail"],
   },
   {
@@ -2649,8 +2661,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Provisioning is safe to run again: plans already recorded here are skipped, and a plan POK already has is linked, not created twice. If it stops part-way, the plans already created are kept; fix the cause it shows and run it again.",
       "If POK's list of plans can't be read, the confirmation says so and nothing can be confirmed: provisioning would stop at that point too, so try again later.",
       "There's no archive button on purpose: archiving a POK plan nobody has subscribed to deletes it.",
-      "The catalogue holds Solo, Studio and Studio Plus, each monthly and yearly in ALL and EUR, as a standard plan and as a launch-offer plan (badged \"Launch offer\"). Founding plans created earlier stay listed as retired; no new ones are made. Card checkout uses them while billing runs on POK; the panel says whether it does, or that paid plans can't be bought in this environment."],
-    warnings: ["Deleting a plan is permanent and stops new studios from signing up to it — studios already subscribed keep their subscription unaffected."],
+      "The catalogue holds Solo, Studio and Studio Plus, each monthly and yearly in ALL and EUR, as a standard plan and as a launch-offer plan (badged \"Launch offer\"). Founding plans created earlier stay listed as retired; no new ones are made. Card checkout uses them while billing runs on POK; the panel says whether it does, or that paid plans can't be bought in this environment.",
+    ],
+    warnings: [
+      "Deleting a plan is permanent and stops new studios from signing up to it — studios already subscribed keep their subscription unaffected.",
+    ],
   },
   {
     id: "admin-plan-edit",
@@ -2857,8 +2872,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Generating, deactivating, reactivating or deleting a code leaves a green receipt at the top of the list until you dismiss it (a deleted code's receipt outlives its row), with a link to the entry in the audit log. If it fails, the message says why.",
       "Each studio can only have one active code at a time — generating a new one automatically deactivates its old one.",
-      "A studio that signs up with a referral code gets 44 days free instead of 14, so its trial end on the Studios and Subscriptions pages is 30 days later than usual. Only a code that is active and not expired when the studio registers counts."],
-    warnings: ["Deleting a code with zero redemptions cannot be undone. A code that has already been redeemed can't be deleted at all, only deactivated."],
+      "A studio that signs up with a referral code gets 44 days free instead of 14, so its trial end on the Studios and Subscriptions pages is 30 days later than usual. Only a code that is active and not expired when the studio registers counts.",
+    ],
+    warnings: [
+      "Deleting a code with zero redemptions cannot be undone. A code that has already been redeemed can't be deleted at all, only deactivated.",
+    ],
   },
   {
     id: "admin-reports",
@@ -2875,7 +2893,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Queuing a report leaves a green receipt with a link to its entry in the audit log. If queuing fails, the message gives the server's reason.",
-      "Reports contain no studio names or personal data — they're aggregated platform-wide. New reports also generate automatically on the 1st of every month."],
+      "Reports contain no studio names or personal data — they're aggregated platform-wide. New reports also generate automatically on the 1st of every month.",
+    ],
   },
   {
     id: "admin-feedback",
@@ -2907,7 +2926,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Review the top queries table to see what users look for most.",
       "Review the zero-result queries table — each of these is a documentation or UX gap worth fixing.",
     ],
-    tips: ["Data covers a rolling 30-day window and is aggregated across all studios."],
+    tips: [
+      "Data covers a rolling 30-day window and is aggregated across all studios.",
+    ],
   },
   {
     id: "admin-health",
@@ -2949,7 +2970,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "The live table lists each current visitor's role, studio (if applicable), approximate location, device, and current page.",
       "Scroll down for the historical trend chart, top countries, device/browser breakdown, top pages, and top networks (ISP) — use the 7d/30d/90d toggle above the chart to change the time window for all of them at once.",
     ],
-    tips: ["Country/city is approximate, resolved from IP address — it can be off by a city or two, especially on mobile networks.", "No visitor is ever identified by name, email, or IP address here — only role, rough location, network, and device.", "A visitor without a resolvable location (private network, GeoIP miss) still appears in the live table but won't show a dot on the map.", "A pulsing 'Live' badge in the header confirms the real-time feed is connected — if it says 'Reconnecting…' or 'Offline,' the numbers on screen may be stale; use the ↻ button next to it to refresh manually."],
+    tips: [
+      "Country/city is approximate, resolved from IP address — it can be off by a city or two, especially on mobile networks.",
+      "No visitor is ever identified by name, email, or IP address here — only role, rough location, network, and device.",
+      "A visitor without a resolvable location (private network, GeoIP miss) still appears in the live table but won't show a dot on the map.",
+      "A pulsing 'Live' badge in the header confirms the real-time feed is connected — if it says 'Reconnecting…' or 'Offline,' the numbers on screen may be stale; use the ↻ button next to it to refresh manually.",
+    ],
     relatedArticleIds: ["admin-audit-log"],
   },
   {
@@ -2968,7 +2994,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "The receipts on the admin pages link here, filtered to that action (and to the studio, when there is one).",
-      "Times are in UTC. The From and To dates are whole UTC days, both included, so To = 14 Nov covers all of 14 Nov.", "The filters and the page are in the page's address, so reloading, going back, or sending the link to another admin opens the same view. Only ids, dates and the named choices go in the address, never a name.", "Entries never store names, emails, or free text — only IDs, roles, and structural values, so this log is safe to reference without exposing personal data. The studio's name and a staff actor's name are looked up when you view the log, so they show the current name: someone renamed since appears under their new name. A client is never named here, only \"Client\" and an id. The name is the first name on the person's account, so \"No name on file\" means the account has none.", "An impersonation session's own actions show as actor role \"admin-impersonating\" — distinguishable from a normal admin action even though the actor id is the same real admin.", "Running a Data maintenance backfill on the Subscriptions page is recorded here too, as a platform-wide entry (target \"Platform\") named Platform.BilledAmountsBackfilled or Platform.RevenueLedgerBackfilled. Moving files to private storage is recorded as Platform.FilesMovedToPrivateStorage, with counts only; a Check isn't recorded. Re-running the owners' monthly summaries for a month is recorded the same way, as Platform.OwnerMonthlyReportsRerun, with the month and how many summaries were created or overwritten.", "Changing a feedback report's status or internal note is recorded as Feedback.StatusUpdated under that report's studio. The details say whether the internal note changed, never what it says. A deleted plan's entry keeps the plan's name, since the plan itself is gone."],
+      "Times are in UTC. The From and To dates are whole UTC days, both included, so To = 14 Nov covers all of 14 Nov.",
+      "The filters and the page are in the page's address, so reloading, going back, or sending the link to another admin opens the same view. Only ids, dates and the named choices go in the address, never a name.",
+      "Entries never store names, emails, or free text — only IDs, roles, and structural values, so this log is safe to reference without exposing personal data. The studio's name and a staff actor's name are looked up when you view the log, so they show the current name: someone renamed since appears under their new name. A client is never named here, only \"Client\" and an id. The name is the first name on the person's account, so \"No name on file\" means the account has none.",
+      "An impersonation session's own actions show as actor role \"admin-impersonating\" — distinguishable from a normal admin action even though the actor id is the same real admin.",
+      "Running a Data maintenance backfill on the Subscriptions page is recorded here too, as a platform-wide entry (target \"Platform\") named Platform.BilledAmountsBackfilled or Platform.RevenueLedgerBackfilled. Moving files to private storage is recorded as Platform.FilesMovedToPrivateStorage, with counts only; a Check isn't recorded. Re-running the owners' monthly summaries for a month is recorded the same way, as Platform.OwnerMonthlyReportsRerun, with the month and how many summaries were created or overwritten.",
+      "Changing a feedback report's status or internal note is recorded as Feedback.StatusUpdated under that report's studio. The details say whether the internal note changed, never what it says. A deleted plan's entry keeps the plan's name, since the plan itself is gone.",
+    ],
     relatedArticleIds: ["admin-impersonation"],
   },
   {
@@ -2995,7 +3027,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Optionally attach up to 3 screenshots or photos (JPEG, PNG or WebP) under \"Attachments\" — click the box to pick files.",
       "Click \"Send Feedback\".",
     ],
-    tips: ["Attachments upload as soon as you pick them — wait for each one to finish before submitting."],
+    tips: [
+      "Attachments upload as soon as you pick them — wait for each one to finish before submitting.",
+    ],
   },
   {
     id: "client-report-artist-studio",
@@ -3030,7 +3064,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "For a Standard-severity report (poor service, other), set its status to Open, Reviewing, Resolved, or Dismissed.",
       "A High-severity report (scam, sexual misconduct, unsafe hygiene, harassment, discrimination) shows as escalated instead — only TattooOS platform staff can close it, though you can still read it in full, including who filed it.",
     ],
-    tips: ["High-severity reports are locked to platform-only resolution deliberately — an owner resolving a serious report about their own artist would be a conflict of interest."],
+    tips: [
+      "High-severity reports are locked to platform-only resolution deliberately — an owner resolving a serious report about their own artist would be a conflict of interest.",
+    ],
   },
   {
     id: "artist-conduct-reports",
@@ -3044,7 +3080,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Click a report card to expand it and read the full description.",
       "If the client attached files, the card says so: \"The client attached N file(s). Only your studio owner and TattooOS staff can see them.\" They open through links that expire after a few minutes.",
     ],
-    tips: ["The reporting client's name, email, and account are never shown to you — only the studio owner and TattooOS platform staff can see who filed a report. Attachments are the same: like the reporter's name, they are shown only to the owner and TattooOS staff."],
+    tips: [
+      "The reporting client's name, email, and account are never shown to you — only the studio owner and TattooOS platform staff can see who filed a report. Attachments are the same: like the reporter's name, they are shown only to the owner and TattooOS staff.",
+    ],
   },
   {
     id: "admin-conduct-reports",

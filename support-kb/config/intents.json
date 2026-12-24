@@ -1,0 +1,49 @@
+{
+  "identity": {
+    "match": "contains",
+    "reply": "identity",
+    "phrases": [
+      "are you a real person", "are you real", "are you a person", "are you human", "are you a human",
+      "are you a bot", "are you a robot", "are you an ai", "are you ai", "are you a machine",
+      "am i talking to a real person", "am i talking to a person", "am i talking to a human", "am i talking to a bot",
+      "am i talking to a robot", "am i talking to an ai", "am i chatting with a real person", "am i chatting with a bot",
+      "real person or bot", "human or bot", "bot or human",
+      "a je njeri", "a jeni njeri", "a je person", "a jeni person", "a je robot", "a jeni robot", "a je bot", "a jeni bot",
+      "po flas me njeri", "po flas me një njeri", "po flas me nje njeri", "po flas me një person", "po flas me nje person",
+      "po flas me robot", "po flas me një robot", "po flas me nje robot", "je njeri apo robot", "njeri apo robot"
+    ],
+    "wholeMessagePhrases": ["is this a bot", "is this a robot", "is this an ai", "is this ai", "is this a real person", "is this a person", "is this a human"]
+  },
+  "handoff": {
+    "match": "contains",
+    "reply": "handoff",
+    "phrases": [
+      "talk to a person", "talk to a real person", "talk to a human", "talk to someone", "talk to an agent",
+      "speak to a person", "speak to a real person", "speak to a human", "speak to someone", "speak to an agent",
+      "speak with a person", "speak with someone", "speak with a human", "talk with a person", "talk with someone",
+      "chat with a person", "chat with a human", "connect me to a person", "connect me to someone", "connect me with someone",
+      "get me a person", "get me a human", "human please", "real person please", "person please", "agent please",
+      "i want a human", "i want a person", "i want a real person", "i need a human", "i need a person", "i need a real person",
+      "contact support", "customer service", "live agent", "live chat"
+    ],
+    "wholeMessagePhrases": ["human", "agent", "person", "real person", "support", "someone real"]
+  },
+  "yes": {
+    "match": "wholeMessage",
+    "phrases": [
+      "yes", "yes please", "yeah", "yeah please", "yep", "yup", "sure", "sure thing", "ok", "okay", "ok yes",
+      "please", "please do", "go on", "go ahead", "do it", "sounds good", "that would be great", "show me", "yes show me"
+    ]
+  },
+  "smallTalk": {
+    "match": "wholeMessage",
+    "groups": [
+      { "reply": "smallTalkHello", "phrases": ["hi", "hi there", "hey", "hey there", "hello", "hello there", "good morning", "good afternoon", "good evening"] },
+      { "reply": "smallTalkHowAreYou", "phrases": ["how are you", "how are you doing", "hi how are you", "hey how are you", "hello how are you", "how is it going", "hows it going", "whats up"] },
+      { "reply": "smallTalkThanks", "phrases": ["thanks", "thank you", "thanks a lot", "thank you so much", "thanks so much", "many thanks", "thx", "ty", "ok thanks", "okay thanks", "great thanks", "perfect thanks"] },
+      { "reply": "smallTalkOkay", "phrases": ["ok", "okay", "cool", "great", "perfect", "nice", "got it", "alright", "that worked", "it worked"] },
+      { "reply": "smallTalkNo", "phrases": ["no", "nope", "no thanks", "no thank you", "not now", "nah", "im good", "all good"] },
+      { "reply": "smallTalkBye", "phrases": ["bye", "bye bye", "goodbye", "see you", "see ya", "good night"] }
+    ]
+  }
+}

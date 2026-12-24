@@ -150,6 +150,14 @@ jobs:
         # lint errors` commit — the 6 pre-existing findings that made this gate
         # non-blocking are fixed.
 
+      - name: Help articles are valid, and the files made from them are current
+        working-directory: frontend
+        run: |
+          node scripts/kb/validate.ts
+          node scripts/kb/export-manual.ts --check
+        # support-kb/ is the one source of all Help text. Fix the article, run `node scripts/kb/export-manual.ts`
+        # in frontend/, and commit what it writes.
+
       - name: Typecheck + build
         working-directory: frontend
         run: pnpm build
@@ -431,8 +439,9 @@ jobs:
           # Paths whose changes are user-facing enough that Help should usually change with them.
           # Bias toward false positives (per PENA-107) — a reviewer overrides with [skip-help-sync].
           GATED='^(frontend/src/features/(payments|forms|billing|studios|clients)/|Pena_e_Arte\.Application/(Payments|ConsentForms|Billing|Clients)/|Pena_e_Arte\.Domain/Entities/(ConsentForm|ConsentTemplate|ClientProfile|Payment)\.cs)'
-          # The three Help surfaces that must stay aligned (rule 7).
-          HELP='^(frontend/src/features/help/helpContent\.ts|frontend/public/user-manual/index\.html|frontend/src/features/help/tours/)'
+          # Where Help is written (rule 7): the articles in support-kb/en/, which helpContent.ts is generated
+          # from, and the onboarding tours. A generated file alone proves nothing.
+          HELP='^(support-kb/en/|frontend/src/features/help/tours/)'
 
           if ! echo "$CHANGED" | grep -qE "$GATED"; then
             echo "No gated user-facing paths changed — nothing to check."
@@ -470,10 +479,11 @@ jobs:
             exit 0
           fi
 
-          echo "::error::A user-facing path changed but no Help surface (helpContent.ts /"
-          echo "::error::user-manual/index.html / tours) was updated (CLAUDE.md rule 7)."
+          echo "::error::A user-facing path changed but neither a Help article (support-kb/en/)"
+          echo "::error::nor an onboarding tour was updated (CLAUDE.md rule 7)."
           echo "Fix one of:"
-          echo "  1. update the relevant Help surface(s) in the same change, or"
+          echo "  1. update the article(s) in support-kb/en/ in the same change and run"
+          echo "     node scripts/kb/export-manual.ts in frontend/, or"
           echo "  2. if the change genuinely has no user-visible surface, add [skip-help-sync]"
           echo "     to the latest commit message with a one-line justification."
           exit 1

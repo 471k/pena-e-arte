@@ -1,0 +1,12 @@
+---
+id: faq-studio-read-only
+type: faq
+title: "Why does a banner say changes can't be saved right now?"
+audiences: ["artist", "client"]
+related: []
+status: published
+---
+
+## Answer
+
+The studio's subscription needs attention (for example, its plan was cancelled and the owner hasn't chosen a plan again yet), so for now the app won't save new bookings or edits. Only the studio owner can fix this; as an artist you don't need to do anything, and everything works again once they do. As a client, contact the studio directly if you need to book or change an appointment in the meantime.
