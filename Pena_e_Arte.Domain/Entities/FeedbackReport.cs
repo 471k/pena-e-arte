@@ -101,7 +101,8 @@ public class FeedbackReport
         SupportCategory category,
         SupportRoute routedTo,
         bool aboutStudioOwner,
-        Guid? conversationId) =>
+        Guid? conversationId,
+        IReadOnlyList<string>? attachmentUrls = null) =>
         new()
         {
             StudioId = studioId,
@@ -116,10 +117,11 @@ public class FeedbackReport
             AboutStudioOwner = aboutStudioOwner,
             SupportConversationId = conversationId,
             Source = conversationId is null ? SupportSource.Form : SupportSource.Assistant,
+            AttachmentUrls = attachmentUrls?.ToList() ?? [],
         };
 
     /// <summary>A support request from a visitor. It always goes to the TattooOS team.</summary>
-    public static FeedbackReport CreateFromGuest(string email, string body, Guid? conversationId) =>
+    public static FeedbackReport CreateFromGuest(string email, string body, Guid? conversationId, IReadOnlyList<string>? attachmentUrls = null) =>
         new()
         {
             SubmitterRole = GuestRole,
@@ -130,6 +132,7 @@ public class FeedbackReport
             GuestEmail = email.Trim(),
             SupportConversationId = conversationId,
             Source = SupportSource.Guest,
+            AttachmentUrls = attachmentUrls?.ToList() ?? [],
         };
 
     /// <summary>The first line of the text, cut where it gets too long.</summary>

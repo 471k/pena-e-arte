@@ -2,7 +2,8 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { collectErrors } from "./consoleErrors";
 
 // SUPPORT-ASSISTANT 16.1 (24 Dec 2026): the help window on a deployed site, for a visitor. Read-only: it opens, searches
-// and reads; nothing is sent. No studio is named here: the studio page is the first one Discover links to.
+// and reads; nothing is sent. No studio is named here: the studio page is the first one on Discover. A site with none there
+// (production, 24 Dec 2026) needs the end of a studio page's address in PLAYWRIGHT_STUDIO_SLUG.
 
 async function open(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Open help" }).click();
@@ -17,12 +18,18 @@ const isOnTop = (element: Locator): Promise<boolean> => element.evaluate((el) =>
   return hit !== null && (hit === el || el.contains(hit));
 });
 
-/** The address of the first studio on Discover, whatever is published there. */
 async function aStudioPage(page: Page): Promise<string> {
-  await page.goto("/discover");
-  const link = page.locator('a[href^="/s/"]').first();
-  await expect(link).toBeAttached();
-  return new URL((await link.getAttribute("href"))!, page.url()).pathname;
+  if (process.env.PLAYWRIGHT_STUDIO_SLUG) return `/s/${process.env.PLAYWRIGHT_STUDIO_SLUG}`;
+  const answer = await page.request.get("/api/v1/public/studios/nearby?lat=41.3275&lng=19.8187&radiusKm=20000");
+  const studios = (await answer.json()) as { slug: string }[];
+  expect(studios.length, "no studio on this site's Discover: set PLAYWRIGHT_STUDIO_SLUG").toBeGreaterThan(0);
+  return `/s/${studios[0].slug}`;
+}
+
+/** Whether a visitor writes in the window here, or is led to the contact page. */
+async function takesRequests(page: Page): Promise<boolean> {
+  const answer = await page.request.get("/api/v1/support/guest/config");
+  return ((await answer.json()) as { guestRequestsEnabled: boolean }).guestRequestsEnabled;
 }
 
 for (const name of ["Home", "Discover", "Pricing", "a studio page"] as const) {
@@ -33,13 +40,17 @@ for (const name of ["Home", "Discover", "Pricing", "a studio page"] as const) {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
     const help = await open(page);
-    await help.getByRole("searchbox", { name: "Search help" }).fill("deposit");
-    await help.getByRole("button", { name: /deposit/i }).first().click();
+    await help.getByRole("searchbox", { name: "Search help" }).fill("password");
+    await help.getByRole("button", { name: /password/i }).first().click();
     await expect(help.locator("[data-article-title]")).toBeVisible();
-    await help.getByRole("link", { name: "Talk to a person" }).click();
-
-    await expect(page).toHaveURL(/\/contact$/);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (await takesRequests(page)) {
+      await help.getByRole("button", { name: "Talk to a person" }).click();
+      await expect(page.getByRole("dialog", { name: "Talk to a person" }).getByLabel("Your email")).toBeVisible();
+    } else {
+      await help.getByRole("link", { name: "Talk to a person" }).click();
+      await expect(page).toHaveURL(/\/contact$/);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    }
     expect(errors).toEqual([]);
   });
 }

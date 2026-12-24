@@ -104,6 +104,16 @@ public class StoredObjectReferenceReaderTests
     }
 
     [Fact]
+    public async Task Source15_SupportScreenshot()
+    {
+        string key = $"support-screenshots/{Guid.NewGuid():N}.webp";
+        _db.SupportScreenshots.Add(SupportScreenshot.Create(Guid.NewGuid(), null, Url(key), DateTime.UtcNow));
+        await _db.SaveChangesAsync();
+
+        (await Read()).IsReferenced(key).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Source5_ConductReport_EveryAttachment()
     {
         string key = Key("conduct-reports/pending/s");

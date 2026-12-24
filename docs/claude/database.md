@@ -159,6 +159,12 @@ There is no tenant filter on this table. Read a person's own rows through `Suppo
 read the text of the chat behind a request: request, admin, reason, time. It goes with the request (cascade). No tenant filter:
 the reason and the admin are read by nobody in the app, and a request's sender and its studio's owner only ever get the times.
 
+**Pictures (17.3).** `support_screenshots` (migration `AddSupportScreenshots`): one row for each picture added in the Help window,
+owned by a user or by a visitor's session (`GuestSessionHash`), like a chat, so there is no tenant filter: read it only through
+`SupportScreenshots`. `UsedInChatAt` and `SentToPersonAt` say that it was used; each can happen once. The row is the only thing that
+knows where the file is, so the file goes first and the row after it. A message names its picture by id in `support_messages.ScreenshotKey`, without a
+foreign key.
+
 ---
 
 ## Stripe Columns Dropped (W9-COL, 2026-12-09)

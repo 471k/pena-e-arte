@@ -31,8 +31,8 @@ function open(chatId: string | null = null) {
     middleware: (gd) => gd().concat(supportApi.middleware),
     preloadedState: {
       supportChat: {
-        owner: "visitor", chatId, draft: "",
-        exchanges: chatId ? [{ key: "1", question: TEXT, route: null, answer: null, failure: "error" as const, helpful: null }] : [],
+        owner: "visitor", chatId, draft: "", pictureUrl: null,
+        exchanges: chatId ? [{ key: "1", question: TEXT, route: null, pictureUrl: null, answer: null, failure: "error" as const, helpful: null }] : [],
       },
     },
   });

@@ -1,13 +1,15 @@
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAppSelector } from "@/app/hooks";
 import { useGetMyStudiosQuery } from "@/features/auth/authApi";
+import { PictureEditorFor } from "@/features/support/components/AddPicture";
+import { RequestPictures } from "@/features/support/components/RequestPictures";
 import type { RequestDraft } from "@/features/support/requestDraft";
+import { useRequestPictures } from "@/features/support/useRequestPictures";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { Role } from "@/shared/types/roles";
-import { apiErrorBody } from "@/shared/utils/apiError";
 import { cn } from "@/shared/utils/cn";
 import { useSendSupportRequestMutation } from "../feedbackApi";
 import type { SendSupportRequest, SupportCategory, SupportReader, SupportRequestSent } from "../feedback.types";
@@ -44,6 +46,8 @@ type FormValues = z.output<typeof schema>;
 interface SupportRequestFormProps {
   /** Filled in from the chat with the assistant. */
   draft?: RequestDraft;
+  /** Pictures are switched on. */
+  takesPictures?: boolean;
   onSent: (sent: SupportRequestSent) => void;
 }
 
@@ -51,10 +55,12 @@ interface SupportRequestFormProps {
  * A request to a person, from someone who is signed in. The server decides who gets it (SupportRequestRouting); what is
  * said here about the reader follows the same rules as far as the browser can know them.
  */
-export function SupportRequestForm({ draft, onSent }: SupportRequestFormProps): ReactElement {
+export function SupportRequestForm({ draft, takesPictures = false, onSent }: SupportRequestFormProps): ReactElement {
   const role = useAppSelector((s) => s.auth.role);
   const currentStudioId = useAppSelector((s) => s.auth.tenantId);
-  const [send, { isLoading, isError }] = useSendSupportRequestMutation();
+  const [send] = useSendSupportRequestMutation();
+  const pictures = useRequestPictures(takesPictures, draft?.pictures ?? []);
+  const [hasFailed, setHasFailed] = useState<boolean>(false);
 
   const teamOnly: boolean = draft?.teamOnly ?? false;
   const mayPickStudio: boolean = !teamOnly && (role === Role.Client || role === Role.Artist);
@@ -63,7 +69,7 @@ export function SupportRequestForm({ draft, onSent }: SupportRequestFormProps): 
   const asksWho: boolean = mayPickStudio && (currentStudioId !== null || studios.length > 0);
   const asksWhich: boolean = currentStudioId === null && studios.length > 1;
 
-  const { register, handleSubmit, control, formState: { errors } } = useForm<FormInput, unknown, FormValues>({
+  const { register, handleSubmit, control, formState: { errors, isSubmitting } } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(asksWho ? schemaThatAsksWho : schema),
     defaultValues: { reader: draft?.toStudio ? "StudioOwner" : undefined, studioId: "", text: draft?.text ?? "", aboutStudioOwner: false },
   });
@@ -74,45 +80,36 @@ export function SupportRequestForm({ draft, onSent }: SupportRequestFormProps): 
     : READER_WORDS[toStudio ? "StudioOwner" : "PlatformAdmin"];
 
   async function onSubmit(values: FormValues): Promise<void> {
-    const request: SendSupportRequest = {
+    const request: Omit<SendSupportRequest, "conversationId" | "screenshotIds"> = {
       text: values.text,
       category: values.category,
       reader: toStudio ? "StudioOwner" : "PlatformAdmin",
       aboutStudioOwner: toStudio && values.aboutStudioOwner,
       studioId: toStudio && currentStudioId === null ? values.studioId || studios[0].studioId : null,
-      conversationId: draft?.conversationId ?? null,
     };
+    setHasFailed(false);
     try {
-      onSent(await sendOrWithoutChat(request));
+      onSent(await pictures.sendWith(draft?.conversationId ?? null, (conversationId, screenshotIds) =>
+        send({ ...request, conversationId, ...(screenshotIds.length > 0 && { screenshotIds }) }).unwrap()));
     } catch {
-      // Said above the button (isError).
-    }
-  }
-
-  /** Chats are deleted after 7 days, and one that is gone must not keep the request from being sent. */
-  async function sendOrWithoutChat(request: SendSupportRequest): Promise<SupportRequestSent> {
-    try {
-      return await send(request).unwrap();
-    } catch (error) {
-      if (request.conversationId === null || apiErrorBody(error)?.status !== 404) throw error;
-      return send({ ...request, conversationId: null }).unwrap();
+      setHasFailed(true);
     }
   }
 
   return (
-    <form noValidate className="space-y-4 pt-1" onSubmit={handleSubmit(onSubmit)}>
+    <form noValidate className={cn("space-y-4 pt-1", pictures.adder.isOver && "bg-accent")} onSubmit={handleSubmit(onSubmit)} {...pictures.adder.area}>
       {asksWho && (
         <fieldset aria-describedby={errors.reader && "support-reader-error"}>
           <legend className="text-sm font-medium">Who should read this?</legend>
-          <label className={CHOICE}><input type="radio" value="StudioOwner" disabled={isLoading} {...register("reader")} />My studio</label>
-          <label className={CHOICE}><input type="radio" value="PlatformAdmin" disabled={isLoading} {...register("reader")} />The TattooOS team</label>
+          <label className={CHOICE}><input type="radio" value="StudioOwner" disabled={isSubmitting} {...register("reader")} />My studio</label>
+          <label className={CHOICE}><input type="radio" value="PlatformAdmin" disabled={isSubmitting} {...register("reader")} />The TattooOS team</label>
           <FieldError id="support-reader" error={errors.reader?.message} />
         </fieldset>
       )}
 
       {toStudio && asksWhich && (
         <Field id="support-studio" label="Which studio?" error={undefined}>
-          <select id="support-studio" disabled={isLoading} className={SELECT} {...register("studioId")}>
+          <select id="support-studio" disabled={isSubmitting} className={SELECT} {...register("studioId")}>
             {studios.map((s) => <option key={s.studioId} value={s.studioId}>{s.name}</option>)}
           </select>
         </Field>
@@ -120,7 +117,7 @@ export function SupportRequestForm({ draft, onSent }: SupportRequestFormProps): 
 
       <Field id="support-category" label="What's it about?" error={errors.category?.message}>
         <select
-          disabled={isLoading} defaultValue="" {...register("category")}
+          disabled={isSubmitting} defaultValue="" {...register("category")}
           {...fieldProps("support-category", errors.category?.message)}
           className={cn(SELECT, errors.category && "border-destructive-text")}
         >
@@ -131,20 +128,23 @@ export function SupportRequestForm({ draft, onSent }: SupportRequestFormProps): 
 
       <Field id="support-body" label="Message" error={errors.text?.message}>
         <Textarea
-          rows={6} placeholder="What do you need help with?" disabled={isLoading} {...register("text")}
+          rows={6} placeholder="What do you need help with?" disabled={isSubmitting} {...register("text")}
           {...fieldProps("support-body", errors.text?.message)}
         />
       </Field>
 
+      {takesPictures && <RequestPictures state={pictures} disabled={isSubmitting} />}
+
       {toStudio && (
         <label className={CHOICE}>
-          <input type="checkbox" className="size-4 shrink-0" disabled={isLoading} {...register("aboutStudioOwner")} />
+          <input type="checkbox" className="size-4 shrink-0" disabled={isSubmitting} {...register("aboutStudioOwner")} />
           This is about the studio owner
         </label>
       )}
 
       <p className="text-sm text-muted-foreground" aria-live="polite">{readBy}</p>
-      <SendRow isLoading={isLoading} isError={isError} />
+      <SendRow isLoading={isSubmitting} isError={hasFailed} />
+      <PictureEditorFor adder={pictures.adder} onAdd={pictures.add} />
     </form>
   );
 }

@@ -17,10 +17,12 @@ interface ContactSupportPanelProps {
   draft?: RequestDraft;
   /** Straight to the form, also for someone who has a request already. */
   startsWriting?: boolean;
+  /** Pictures are switched on. */
+  takesPictures?: boolean;
 }
 
 /** The person's support requests: the one that matters now is open, the others are a list, and a new one can always be written. */
-export function ContactSupportPanel({ draft, startsWriting = false }: ContactSupportPanelProps): ReactElement {
+export function ContactSupportPanel({ draft, startsWriting = false, takesPictures = false }: ContactSupportPanelProps): ReactElement {
   const { data: reports, isLoading, isError, refetch } = useGetMyFeedbackReportsQuery({ type: "SupportRequest" });
   const [isWriting, setIsWriting] = useState<boolean>(startsWriting);
   const [sent, setSent] = useState<SupportRequestSent | null>(null);
@@ -51,7 +53,7 @@ export function ContactSupportPanel({ draft, startsWriting = false }: ContactSup
   const showsForm: boolean = isWriting || (!current && !sent);
   // Whoever has a request already and asks for another one starts with an empty text, not with what they sent.
   const isFirst: boolean = !sent && (startsWriting || reports.length === 0);
-  const formDraft: RequestDraft | undefined = draft && (isFirst ? draft : { ...draft, text: "" });
+  const formDraft: RequestDraft | undefined = draft && (isFirst ? draft : { ...draft, text: "", pictures: [] });
   const others: MyFeedbackReportResponse[] = reports.filter((r) => showsForm || r !== current);
 
   return (
@@ -63,7 +65,7 @@ export function ContactSupportPanel({ draft, startsWriting = false }: ContactSup
         </StatusMessage>
       )}
       {showsForm ? (
-        <SupportRequestForm draft={formDraft} onSent={(answer) => { setSent(answer); setCurrentId(answer.id); setIsWriting(false); }} />
+        <SupportRequestForm draft={formDraft} takesPictures={takesPictures} onSent={(answer) => { setSent(answer); setCurrentId(answer.id); setIsWriting(false); }} />
       ) : (
         <>
           {current && <SupportTicketThread key={current.id} report={current} isMine />}

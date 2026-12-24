@@ -1,10 +1,13 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.SupportAssistant;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
+using Pena_e_Arte.Tests.Shared;
+using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.SupportAssistant;
 
@@ -14,8 +17,21 @@ internal static class SupportAssistantTestData
     public static readonly EmbeddedSupportKb Kb = new();
     public static readonly SupportRules Rules = new(Kb);
 
-    public static SupportSettings Settings(bool enabled = true, bool guests = true, string? key = "test-key", string model = "claude-haiku-5-5") =>
-        new(Options.Create(new VirtualSupportOptions { Enabled = enabled, GuestEnabled = guests, ApiKey = key, Model = model }));
+    public static SupportSettings Settings(
+        bool enabled = true, bool guests = true, string? key = "test-key", string model = "claude-haiku-5-5", bool pictures = true) =>
+        new(Options.Create(new VirtualSupportOptions
+        {
+            Enabled = enabled,
+            GuestEnabled = guests,
+            ApiKey = key,
+            Model = model,
+            ScreenshotsEnabled = pictures,
+        }));
+
+    /// <summary>Pictures over a storage that holds these files.</summary>
+    public static SupportScreenshots Pictures(
+        IAppDbContext db, TimeProvider clock, ISupportSettings? settings = null, IR2Service? storage = null, ListLogger<SupportScreenshots>? log = null) =>
+        new(db, storage ?? FakeStorage.Create(), settings ?? Settings(), clock, log ?? new ListLogger<SupportScreenshots>());
 
     public static ICurrentUser User(Guid id, params string[] roles)
     {

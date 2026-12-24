@@ -12,7 +12,8 @@ namespace Pena_e_Arte.Application.SupportAssistant.Commands;
 
 /// <summary>One message to the assistant, and its answer.</summary>
 /// <param name="Guest">Null for a signed-in person.</param>
-public record SendSupportMessageCommand(Guid ConversationId, string Text, string? Route, SupportGuest? Guest)
+/// <param name="ScreenshotId">A picture that goes with the message.</param>
+public record SendSupportMessageCommand(Guid ConversationId, string Text, string? Route, SupportGuest? Guest, Guid? ScreenshotId = null)
     : IRequest<SupportMessageResponse>;
 
 /// <summary>
@@ -32,6 +33,7 @@ public class SendSupportMessageHandler(
     ISupportQuota quota,
     ISupportModelClient model,
     ISupportFigures figures,
+    SupportScreenshots screenshots,
     TimeProvider clock,
     ILogger<SendSupportMessageHandler> logger)
     : IRequestHandler<SendSupportMessageCommand, SupportMessageResponse>
@@ -52,16 +54,20 @@ public class SendSupportMessageHandler(
             .ToListAsync(ct);
         if (history.Count + 2 > SupportConversation.MaxMessages) throw new BusinessRuleViolationException(ChatIsFull);
 
+        // Looked at before anything is answered, whoever answers: a file that is no picture never stays with a message.
+        SupportScreenshot? screenshot = command.ScreenshotId is Guid id ? await screenshots.FindForChatAsync(id, caller, ct) : null;
+        SupportPicture? picture = screenshot is null ? null : await screenshots.OpenAsync(screenshot, ct);
+
         string text = command.Text.Trim();
         string? route = SupportPagePattern.Clean(command.Route);
         IReadOnlyList<SupportMatch> serious = rules.Serious(text);
-        Answer answer = FixedAnswer(text, serious, caller, history) ?? await FromArticlesAsync(text, route, caller, history, ct);
+        Answer answer = FixedAnswer(text, serious, caller, history) ?? await FromArticlesAsync(text, route, caller, history, picture, ct);
         if (answer.Reply is string reply && SupportReplies.CanOfferStudio(content, reply) && await CanTellStudioAsync(answer, caller, history, ct))
             answer = answer with { Blocks = SupportBlocks.FromText(SupportReplies.Text(content, reply, offerStudio: true)), OffersStudio = true };
 
         // From here on nothing stops half way: the answer may be paid for already, so it is stored and counted even if the
         // person has left the page.
-        return await SaveAsync(command.ConversationId, text, route, answer, history.Count, caller, askedAt);
+        return await SaveAsync(command.ConversationId, text, route, answer, history.Count, caller, screenshot, askedAt);
     }
 
     /// <summary>Steps 2 to 7: what words alone decide. Null for a question for the articles.</summary>
@@ -106,7 +112,7 @@ public class SendSupportMessageHandler(
 
     /// <summary>Steps 8 to 11.</summary>
     private async Task<Answer> FromArticlesAsync(
-        string text, string? route, SupportCaller caller, List<SupportMessage> history, CancellationToken ct)
+        string text, string? route, SupportCaller caller, List<SupportMessage> history, SupportPicture? picture, CancellationToken ct)
     {
         IReadOnlyList<SupportSection> sections = await retrieval.FindAsync(text, history, route, caller.Audiences, ct);
         if (sections.Count == 0) return Fixed(SupportReplies.NoAnswer, SupportOutcomes.NoAnswer, handoff: true);
@@ -116,13 +122,15 @@ public class SendSupportMessageHandler(
             : SupportQuotaPlace.None(SupportQuotaPlace.FullForEveryone);
         if (place.Full is not null) return Fixed(place.Full, SupportOutcomes.QuotaBlocked, handoff: true);
 
+        SupportPicture? shown = picture is { Bytes.Length: > 0 } && model.TakesPictures ? picture : null;
         long started = clock.GetTimestamp();
         SupportModelReply reply;
         try
         {
             reply = await model.AskAsync(
                 SupportPrompt.System(content),
-                SupportPrompt.User(sections, caller.IsAdmin ? [SupportAudiences.Admin] : caller.Audiences, route, history, text));
+                SupportPrompt.User(sections, caller.IsAdmin ? [SupportAudiences.Admin] : caller.Audiences, route, history, text, withPicture: shown is not null),
+                shown);
         }
         catch
         {
@@ -149,11 +157,12 @@ public class SendSupportMessageHandler(
             SupportOutcomes.Escalated => Fixed(SupportReplies.Escalate, SupportOutcomes.Escalated, handoff: true),
             _ => Fixed(SupportReplies.NoAnswer, SupportOutcomes.NoAnswer, handoff: true) with { Unusable = good is null },
         };
-        return answer with { Called = true, Tokens = reply.Tokens, LatencyMs = latency };
+        return answer with { Called = true, SawPicture = shown is not null, Tokens = reply.Tokens, LatencyMs = latency };
     }
 
     private async Task<SupportMessageResponse> SaveAsync(
-        Guid chatId, string text, string? route, Answer answer, int messagesBefore, SupportCaller caller, DateTime askedAt)
+        Guid chatId, string text, string? route, Answer answer, int messagesBefore, SupportCaller caller, SupportScreenshot? screenshot,
+        DateTime askedAt)
     {
         DateTime answeredAt = clock.GetUtcNow().UtcDateTime;
         SupportMessage question = new()
@@ -163,6 +172,7 @@ public class SendSupportMessageHandler(
             Sender = SupportMessage.FromPerson,
             Text = text,
             Route = route,
+            ScreenshotKey = screenshot?.Id.ToString(),
             CreatedAt = askedAt,
             ExpiresAt = askedAt + SupportConversation.KeepFor,
         };
@@ -189,15 +199,17 @@ public class SendSupportMessageHandler(
         // The money first: if the chat was deleted meanwhile, saving it fails, and the call was still paid for.
         await figures.AddAsync(DateOnly.FromDateTime(answeredAt), caller.MainAudience, FiguresOf(answer), CancellationToken.None);
         db.SupportMessages.AddRange(question, reply);
+        screenshot?.UseInChat(answeredAt);
         await db.SaveChangesAsync(CancellationToken.None);
 
         // Never the text, the articles or the kind of a serious message.
         logger.LogInformation(
             "Support message: {Outcome} (reply {Reply}) for {Audience}, tenant_id {tenant_id}, user_id {user_id}, visitor {VisitorSession}, " +
-            "model called {ModelCalled}, call failed {CallFailed}, answer unusable {AnswerUnusable}, tokens in {InputTokens} (cached {CachedTokens}) " +
+            "with a picture {HasPicture}, model called {ModelCalled}, saw it {SawPicture}, call failed {CallFailed}, answer unusable {AnswerUnusable}, " +
+            "tokens in {InputTokens} (cached {CachedTokens}) " +
             "out {OutputTokens}, {LatencyMs} ms, prompt {PromptVersion}",
             answer.Outcome, answer.Topics.Count > 0 ? "sensitive" : answer.Reply ?? "from articles", caller.MainAudience, caller.StudioId,
-            caller.UserId, caller.GuestSessionHash?[..12], answer.Called, answer.Failed, answer.Unusable, reply.InputTokens,
+            caller.UserId, caller.GuestSessionHash?[..12], screenshot is not null, answer.Called, answer.SawPicture, answer.Failed, answer.Unusable, reply.InputTokens,
             answer.Tokens.CacheRead, reply.OutputTokens, answer.LatencyMs, SupportPrompt.Version);
 
         return new SupportMessageResponse(
@@ -231,6 +243,7 @@ public class SendSupportMessageHandler(
         public string? SuggestedTarget { get; init; }
         public bool OffersStudio { get; init; }
         public bool Called { get; init; }
+        public bool SawPicture { get; init; }
         public bool Failed { get; init; }
         public bool Unusable { get; init; }
         public SupportTokens Tokens { get; init; } = SupportTokens.None;

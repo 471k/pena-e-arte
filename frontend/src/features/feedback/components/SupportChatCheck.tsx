@@ -60,6 +60,7 @@ export function SupportChatCheck({ requestId }: { requestId: string }): ReactEle
             <li key={i} className={cn("max-w-[85%] rounded-md px-3 py-2 text-sm", line.fromPerson ? "ml-auto border bg-background" : "bg-muted")}>
               <p className="text-[10px] text-muted-foreground">{line.fromPerson ? "They wrote" : "The assistant"} · {time(line.at)}</p>
               <p className="whitespace-pre-wrap break-words">{line.text}</p>
+              {line.hasPicture && <p className="text-xs text-muted-foreground">With a picture. It isn&apos;t shown here.</p>}
             </li>
           ))}
         </ol>

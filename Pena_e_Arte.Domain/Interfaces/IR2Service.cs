@@ -85,4 +85,8 @@ public interface IR2Service
     /// <summary>Downloads the object and measures it, or null when no object has that key. For proving a copy is
     /// the original before the original is deleted.</summary>
     Task<R2ObjectChecksum?> GetChecksumAsync(StorageBucket bucket, string objectKey, CancellationToken ct);
+
+    /// <summary>The object's first bytes, at most <paramref name="maxBytes"/> of them, or null when no object has that key.
+    /// For looking at what a browser uploaded.</summary>
+    Task<byte[]?> ReadStartAsync(StorageBucket bucket, string objectKey, int maxBytes, CancellationToken ct);
 }

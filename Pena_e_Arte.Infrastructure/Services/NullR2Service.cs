@@ -44,4 +44,7 @@ internal sealed class NullR2Service : IR2Service
 
     public Task<R2ObjectChecksum?> GetChecksumAsync(StorageBucket bucket, string objectKey, CancellationToken ct)
         => throw NotConfigured();
+
+    public Task<byte[]?> ReadStartAsync(StorageBucket bucket, string objectKey, int maxBytes, CancellationToken ct)
+        => throw NotConfigured();
 }

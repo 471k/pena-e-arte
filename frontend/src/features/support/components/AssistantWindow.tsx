@@ -68,6 +68,7 @@ export function AssistantWindow({ onFeedback, onTour }: AssistantWindowProps): R
   const canChat: boolean = isOn && (role !== null || acceptedNotice);
   // Where a visitor has no form in the window, the contact page is their way to a person; the admin has the inbox.
   const canWrite: boolean = role === null ? config.data?.guestRequestsEnabled === true : role !== Role.Admin;
+  const takesPictures: boolean = config.data?.screenshotsEnabled === true;
   const isRequest: boolean = canWrite && (view === "person" || view === "new-request");
   // Not over an article or a search that is open, as when a visitor accepts the notice while reading.
   const isChat: boolean = canChat && isHome;
@@ -164,10 +165,11 @@ export function AssistantWindow({ onFeedback, onTour }: AssistantWindowProps): R
       {!isRequest && <PersonRow role={role} canWrite={canWrite} onLeave={handleLeave} canBrowse={isChat} />}
 
       {isChat ? (
-        <AssistantChat isSheet={isSheet} goTo={goTo} showMe={showMe} toPerson={toPerson} staysWithPerson={canWrite} newChat={newChat} />
+        <AssistantChat isSheet={isSheet} goTo={goTo} showMe={showMe} toPerson={toPerson} staysWithPerson={canWrite} takesPictures={takesPictures} newChat={newChat} />
       ) : (
         <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[16px] py-[16px]">
-          {isRequest ? (role === null ? <GuestRequestForm /> : <ContactSupportPanel key={view} draft={requestDraft(chat)} startsWriting={view === "new-request"} />)
+          {isRequest ? (role === null ? <GuestRequestForm takesPictures={takesPictures} />
+            : <ContactSupportPanel key={view} draft={requestDraft(chat)} startsWriting={view === "new-request"} takesPictures={takesPictures} />)
             : isOpening ? <HelpLoading />
               : <HelpHome notice={isOn && !canChat ? ACCEPT_THE_NOTICE : undefined} role={role} goTo={goTo} onFeedback={onFeedback} onTour={onTour} />}
         </div>

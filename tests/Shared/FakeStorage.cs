@@ -37,6 +37,21 @@ public static class FakeStorage
         return r2;
     }
 
+    /// <summary>The same, holding these files (by key, whichever bucket): looking, copying and deleting work on them.</summary>
+    public static IR2Service CreateHolding(IDictionary<string, byte[]> files)
+    {
+        IR2Service r2 = Create();
+        r2.HeadAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(c => files.TryGetValue(c.ArgAt<string>(1), out byte[]? file) ? new R2ObjectStat(file.Length, "etag") : null);
+        r2.ReadStartAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(c => files.TryGetValue(c.ArgAt<string>(1), out byte[]? file) ? file[..Math.Min(file.Length, c.ArgAt<int>(2))] : null);
+        r2.CopyAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask).AndDoes(c => files[c.ArgAt<string>(2)] = files[c.ArgAt<string>(1)]);
+        r2.DeleteAsync(Arg.Any<StorageBucket>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask).AndDoes(c => files.Remove(c.ArgAt<string>(1)));
+        return r2;
+    }
+
     /// <summary>The real service over a fake S3, whose signed link names its bucket, key and lifetime.</summary>
     public static R2Service Real(string stillPublicFolders = "", params string[] legacyPublicUrls)
     {

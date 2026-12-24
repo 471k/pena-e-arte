@@ -16,6 +16,7 @@ public static class SupportAssistantRegistration
         services.AddSingleton<SupportRules>();
         services.AddScoped<SupportRetrieval>();
         services.AddScoped<SupportAvailability>();
+        services.AddScoped<SupportScreenshots>();
         services.AddScoped<SupportArticleSync>();
         services.AddScoped<ISupportArticleSearch, SupportArticleSearch>();
         services.AddScoped<ISupportQuota, SupportQuota>();

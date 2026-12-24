@@ -18,14 +18,36 @@ public class ClaudeSupportModelClientTests
     private readonly StubProvider _provider = new();
     private readonly HurriedClock _clock = new();
 
-    private Task<SupportModelReply> AskAsync(string model = "claude-haiku-5-5")
+    private Task<SupportModelReply> AskAsync(string model = "claude-haiku-5-5", SupportPicture? picture = null) =>
+        Client(model).AskAsync("the rules", "a private question", picture);
+
+    private ClaudeSupportModelClient Client(string model)
     {
         IHttpClientFactory http = Substitute.For<IHttpClientFactory>();
         http.CreateClient(ClaudeSupportModelClient.HttpClientName)
             .Returns(_ => new HttpClient(_provider, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan });
-        return new ClaudeSupportModelClient(http, Options.Create(new VirtualSupportOptions { ApiKey = Key, Model = model }), _clock, _log)
-            .AskAsync("the rules", "a private question");
+        return new ClaudeSupportModelClient(http, Options.Create(new VirtualSupportOptions { ApiKey = Key, Model = model }), _clock, _log);
     }
+
+    [Fact]
+    public async Task APicture_StandsBeforeTheWords_AndNeverInTheLog()
+    {
+        _provider.Answers(HttpStatusCode.OK, Good());
+
+        await AskAsync(picture: new SupportPicture("image/webp", [1, 2, 3]));
+
+        JsonElement content = JsonDocument.Parse(_provider.Requests[0].Body).RootElement.GetProperty("messages")[0].GetProperty("content");
+        content.GetArrayLength().Should().Be(2);
+        content[0].GetRawText().Should().Be("{\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/webp\",\"data\":\"AQID\"}}");
+        content[1].GetRawText().Should().Be("{\"type\":\"text\",\"text\":\"a private question\"}");
+        _log.Entries.Should().NotContain(e => e.Message.Contains("AQID"));
+    }
+
+    [Theory]
+    [InlineData("claude-haiku-5-5", true)]
+    [InlineData("claude-sonnet-5-6", true)]
+    [InlineData("something-else", false)]
+    public void OnlyAModelWeKnow_GetsPictures(string model, bool takes) => Client(model).TakesPictures.Should().Be(takes);
 
     private static string Good(string stop = "end_turn") => $$$"""
         {"content":[{"type":"thinking","thinking":""},{"type":"text","text":"{\"outcome\":\"answered\"}"}],"stop_reason":"{{{stop}}}",

@@ -33,6 +33,8 @@ public class SendSupportRequestTests
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
     private readonly MutableTimeProvider _clock = new(Now);
+    private readonly Dictionary<string, byte[]> _files = [];
+    private readonly IR2Service _storage;
     private readonly Guid _me = Guid.NewGuid();
     private readonly Guid _studioId = Guid.NewGuid();
     private string _role = "client";
@@ -41,6 +43,7 @@ public class SendSupportRequestTests
 
     public SendSupportRequestTests()
     {
+        _storage = FakeStorage.CreateHolding(_files);
         _current = _studioId;
         _appSettings.BaseUrl.Returns("https://app.example.test");
         AddStudio(_studioId, "Ink Soul", OwnerAddress);
@@ -296,6 +299,62 @@ public class SendSupportRequestTests
         (await MineAsync()).Should().HaveCount(2);
     }
 
+    // ── Pictures (17.3) ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task PicturesGoWithTheRequest_AsItsOwnCopies()
+    {
+        SupportScreenshot[] pictures = [AddPicture(_me), AddPicture(_me), AddPicture(_me)];
+        await SendAsync(Team, pictures: pictures.Select(p => p.Id).ToArray());
+
+        List<string> copies = _db.FeedbackReports.Single().AttachmentUrls;
+        copies.Should().HaveCount(3).And.OnlyContain(c => c.StartsWith("https://private.invalid/feedback/", StringComparison.Ordinal));
+        copies.Should().NotIntersectWith(pictures.Select(p => p.ImageUrl));
+        _db.SupportScreenshots.Should().OnlyContain(p => p.SentToPersonAt == Now);
+        (await MineAsync()).Single().AttachmentUrls.Should().HaveCount(3).And.OnlyContain(u => u.StartsWith("https://signed.test/private-bucket/feedback/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARequestWithAPictureThatIsntTheirs_IsNotSent()
+    {
+        SupportScreenshot theirs = AddPicture(Guid.NewGuid());
+        await FluentActions.Awaiting(() => SendAsync(Team, pictures: theirs.Id)).Should().ThrowAsync<NotFoundException>();
+        await FluentActions.Awaiting(() => SendAsVisitorAsync(Text, pictures: theirs.Id)).Should().ThrowAsync<NotFoundException>();
+        _db.FeedbackReports.Should().BeEmpty();
+        _files.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AVisitorsPicture_GoesWithTheirRequest()
+    {
+        string token = SupportCaller.NewSessionToken();
+        SupportScreenshot picture = AddPicture(null, SupportCaller.Visitor(new SupportGuest(token, null)).GuestSessionHash);
+        await SendAsVisitorAsync(Text, token: token, pictures: picture.Id);
+        _db.FeedbackReports.Single().AttachmentUrls.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void MoreThanThreePictures_AreTooMany()
+    {
+        Guid[] Ids(int count) => Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToArray();
+        SendSupportRequestCommand Signed(int count) => new(Text, "Other", Team, false, null, null, Ids(count));
+        SendGuestSupportRequestCommand Visitors(int count) => new(Text, VisitorAddress, true, null, new SupportGuest(null, null), Ids(count));
+        new SendSupportRequestValidator().Validate(Signed(3)).IsValid.Should().BeTrue();
+        new SendGuestSupportRequestValidator().Validate(Visitors(3)).IsValid.Should().BeTrue();
+        new SendSupportRequestValidator().Validate(Signed(4)).Errors.Should().ContainSingle().Which.ErrorMessage.Should().Be("You can send up to 3 pictures.");
+        new SendGuestSupportRequestValidator().Validate(Visitors(4)).Errors.Should().ContainSingle();
+    }
+
+    private SupportScreenshot AddPicture(Guid? owner, string? guestHash = null)
+    {
+        string key = $"support-screenshots/{Guid.NewGuid():N}.png";
+        _files[key] = TestPictures.Png(1200, 800);
+        SupportScreenshot row = SupportScreenshot.Create(owner, guestHash, FakeStorage.PrivateRef(key), Now);
+        _db.SupportScreenshots.Add(row);
+        _db.SaveChanges();
+        return row;
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────
 
     private void AddStudio(Guid id, string name, string ownerEmail)
@@ -331,17 +390,19 @@ public class SendSupportRequestTests
 
     private Task<SupportRequestSentResponse> SendAsync(
         string reader, string text = Text, string category = "Other", bool aboutOwner = false, Guid? studioId = null, Guid? conversationId = null,
-        ILogger<SendSupportRequestHandler>? log = null) =>
+        ILogger<SendSupportRequestHandler>? log = null, params Guid[] pictures) =>
         new SendSupportRequestHandler(
-                _db, Caller(_me, _role), Tenant(_current), Rules, _notifications, _appSettings, _clock, log ?? new ListLogger<SendSupportRequestHandler>())
-            .Handle(new SendSupportRequestCommand(text, category, reader, aboutOwner, studioId, conversationId), default);
+                _db, Caller(_me, _role), Tenant(_current), Rules, Pictures(_db, _clock, storage: _storage), _notifications, _appSettings, _clock,
+                log ?? new ListLogger<SendSupportRequestHandler>())
+            .Handle(new SendSupportRequestCommand(text, category, reader, aboutOwner, studioId, conversationId, pictures), default);
 
-    private Task<SupportRequestSentResponse> SendAsVisitorAsync(string text, bool on = true, ILogger<SendGuestSupportRequestHandler>? log = null) =>
+    private Task<SupportRequestSentResponse> SendAsVisitorAsync(
+        string text, bool on = true, ILogger<SendGuestSupportRequestHandler>? log = null, string? token = null, params Guid[] pictures) =>
         new SendGuestSupportRequestHandler(
                 // The assistant itself is off and has no key: a person answers these.
-                _db, Settings(enabled: false, guests: on, key: null), _notifications, _appSettings, _clock,
+                _db, Settings(enabled: false, guests: on, key: null), Pictures(_db, _clock, storage: _storage), _notifications, _appSettings, _clock,
                 log ?? new ListLogger<SendGuestSupportRequestHandler>())
-            .Handle(new SendGuestSupportRequestCommand(text, VisitorAddress, true, null, new SupportGuest(null, null)), default);
+            .Handle(new SendGuestSupportRequestCommand(text, VisitorAddress, true, null, new SupportGuest(token, null), pictures), default);
 
     private void FailEveryEmail() =>
         _notifications.SendEmailAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())

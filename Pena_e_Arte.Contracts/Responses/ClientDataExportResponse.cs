@@ -10,11 +10,13 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// opening after 15 minutes (RUN10).</param>
 /// <param name="AssistantChats">The person's own chats with the assistant that haven't been deleted yet (they go after 7
 /// days). They belong to no studio, so they stand beside the studios.</param>
+/// <param name="AssistantPictures">The pictures they added in the Help window that haven't been deleted yet (the same 7 days).</param>
 /// <param name="SupportRequests">The person's own support requests, whoever answers them.</param>
 public record ClientDataExportResponse(
     string Note,
     List<ClientDataExportStudioSection> Studios,
     List<ClientDataExportAssistantChat> AssistantChats,
+    List<ClientDataExportAssistantPicture> AssistantPictures,
     List<ClientDataExportSupportRequest> SupportRequests);
 
 /// <param name="SentTo">"TattooOS team", or the studio's name.</param>
@@ -33,6 +35,9 @@ public record ClientDataExportSupportRequest(
 public record ClientDataExportSupportReply(DateTime SentAt, string From, string Text);
 
 public record ClientDataExportAssistantChat(DateTime StartedAt, List<ClientDataExportAssistantMessage> Messages);
+
+/// <param name="Url">A time-limited signed read link, made for this export.</param>
+public record ClientDataExportAssistantPicture(DateTime AddedAt, string Url);
 
 /// <param name="From">"you" or "assistant".</param>
 public record ClientDataExportAssistantMessage(DateTime SentAt, string From, string Text);

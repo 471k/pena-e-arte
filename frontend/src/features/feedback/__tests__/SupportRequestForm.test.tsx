@@ -103,7 +103,7 @@ describe("SupportRequestForm", () => {
       captured.push(await request.json() as SendSupportRequest);
       return HttpResponse.json({ title: "Not found" }, { status: 404 });
     }, { once: true }));
-    const { user, onSent } = renderForm({ role: Role.Owner, draft: { text: TEXT, conversationId: "chat-1", teamOnly: false, toStudio: false } });
+    const { user, onSent } = renderForm({ role: Role.Owner, draft: { text: TEXT, conversationId: "chat-1", teamOnly: false, toStudio: false, pictures: [] } });
     expect(screen.getByLabelText("Message")).toHaveValue(TEXT);
     await user.selectOptions(screen.getByLabelText("What's it about?"), "Something else");
     await user.click(send());
@@ -147,7 +147,7 @@ describe("Who should read this?", () => {
   });
 
   it("starts with the studio picked when the assistant offered to let it know", async () => {
-    const { user } = renderForm({ draft: { text: TEXT, conversationId: "chat-1", teamOnly: false, toStudio: true } });
+    const { user } = renderForm({ draft: { text: TEXT, conversationId: "chat-1", teamOnly: false, toStudio: true, pictures: [] } });
     expect(mine()).toBeChecked();
     await user.selectOptions(screen.getByLabelText("What's it about?"), "A booking or my studio");
     await user.click(send());
@@ -155,7 +155,7 @@ describe("Who should read this?", () => {
   });
 
   it("isn't asked after a chat about something serious", () => {
-    renderForm({ draft: { text: TEXT, conversationId: "chat-1", teamOnly: true, toStudio: false } });
+    renderForm({ draft: { text: TEXT, conversationId: "chat-1", teamOnly: true, toStudio: false, pictures: [] } });
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.getByText(STUDIO_WONT)).toBeInTheDocument();
   });

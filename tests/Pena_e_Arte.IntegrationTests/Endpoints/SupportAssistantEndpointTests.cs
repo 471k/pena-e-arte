@@ -31,6 +31,7 @@ using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 using StackExchange.Redis;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
@@ -43,6 +44,7 @@ public class SupportAssistantEndpointTests(DatabaseFixture fixture, RedisFixture
     private const string SigningKeyValue = "support-assistant-endpoint-test-key-32-bytes!!";
     private const string Session = SupportAssistantEndpoints.SessionHeader;
     private readonly ISupportModelClient _model = Substitute.For<ISupportModelClient>();
+    private readonly Dictionary<string, byte[]> _files = [];
 
     private static readonly (HttpMethod Method, string Path)[] Routes =
     [
@@ -127,6 +129,54 @@ public class SupportAssistantEndpointTests(DatabaseFixture fixture, RedisFixture
         (await person.PostAsync("/api/v1/support/conversations", null)).StatusCode.Should().Be(HttpStatusCode.Created);
         (await ConfigAsync(visitor, "/api/v1/support/guest/config")).Should().BeFalse();
         (await visitor.PostAsync("/api/v1/support/guest/conversations", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    // SUPPORT-ASSISTANT 17.3: pictures don't wait for the assistant either.
+    [Theory]
+    [InlineData("true", "true", HttpStatusCode.OK, HttpStatusCode.OK)]
+    [InlineData("true", "false", HttpStatusCode.OK, HttpStatusCode.NotFound)]
+    [InlineData("false", "true", HttpStatusCode.NotFound, HttpStatusCode.NotFound)]
+    public async Task APicture_CanBeAddedWhilePicturesAreOn_AndByVisitorsWhereTheyAreOn(
+        string pictures, string guests, HttpStatusCode personGets, HttpStatusCode visitorGets)
+    {
+        using IHost host = await BuildHostAsync("false", guests, "", pictures);
+        using HttpClient person = Client(host, "client");
+        using HttpClient visitor = Client(host);
+        PresignSupportScreenshotRequest picture = new("image/webp", 1000);
+
+        (await person.PostAsJsonAsync("/api/v1/support/screenshots/presign", picture)).StatusCode.Should().Be(personGets);
+        (await visitor.PostAsJsonAsync("/api/v1/support/guest/screenshots/presign", picture)).StatusCode.Should().Be(visitorGets);
+        (await visitor.PostAsJsonAsync("/api/v1/support/screenshots/presign", picture)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        if (personGets == HttpStatusCode.OK)
+        {
+            (await person.PostAsJsonAsync("/api/v1/support/screenshots/presign", picture with { ContentType = "image/svg+xml" }))
+                .StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        }
+    }
+
+    [Fact]
+    public async Task AVisitorsPicture_GoesWithTheirMessageAndTheirRequest_AndOnlyTheirs()
+    {
+        using IHost host = await BuildHostAsync();
+        using HttpClient visitor = Client(host);
+        using HttpClient other = Client(host);
+        JsonElement upload = await JsonOf(await visitor.PostAsJsonAsync(
+            "/api/v1/support/guest/screenshots/presign", new PresignSupportScreenshotRequest("image/webp", 1000)));
+        Guid picture = upload.GetProperty("id").GetGuid();
+        _files[upload.GetProperty("uploadUrl").GetString()!["https://upload.test/".Length..]] = TestPictures.WebP(1200, 800);
+        string token = upload.GetProperty("sessionToken").GetString()!;
+        visitor.DefaultRequestHeaders.Add(Session, token);
+
+        JsonElement started = await JsonOf(await visitor.PostAsync("/api/v1/support/guest/conversations", null));
+        started.GetProperty("sessionToken").GetString().Should().Be(token, "the picture's session is the chat's too");
+        string path = $"/api/v1/support/guest/conversations/{started.GetProperty("id").GetGuid()}/messages";
+        SendGuestSupportRequestRequest request = new("Can a person help me?", "visitor@example.test", true, ScreenshotIds: [picture]);
+
+        (await other.PostAsJsonAsync("/api/v1/support/guest/requests", request)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await visitor.PostAsJsonAsync(path, new SendSupportMessageRequest("are you a real person?", null, picture))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await visitor.PostAsJsonAsync(path, new SendSupportMessageRequest("are you a real person?", null, picture))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await visitor.PostAsJsonAsync("/api/v1/support/guest/requests", request)).StatusCode.Should().Be(HttpStatusCode.Created);
+        _files.Keys.Should().ContainSingle(k => k.StartsWith("feedback/", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -243,13 +293,14 @@ public class SupportAssistantEndpointTests(DatabaseFixture fixture, RedisFixture
         return client;
     }
 
-    private async Task<IHost> BuildHostAsync(string enabled = "true", string guests = "true", string key = "test-key")
+    private async Task<IHost> BuildHostAsync(string enabled = "true", string guests = "true", string key = "test-key", string pictures = "true")
     {
         IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["VirtualSupport:Enabled"] = enabled,
             ["VirtualSupport:GuestEnabled"] = guests,
             ["VirtualSupport:ApiKey"] = key,
+            ["VirtualSupport:ScreenshotsEnabled"] = pictures,
         }).Build();
         IHostBuilder builder = new HostBuilder()
             .UseDefaultServiceProvider(options =>
@@ -276,6 +327,7 @@ public class SupportAssistantEndpointTests(DatabaseFixture fixture, RedisFixture
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
                     services.AddSupportAssistant(configuration);
                     services.AddSingleton(_model);
+                    services.AddSingleton(FakeStorage.CreateHolding(_files));
                     services.AddSingleton(Substitute.For<INotificationService>());
                     services.AddSingleton(Substitute.For<IAppSettings>());
 

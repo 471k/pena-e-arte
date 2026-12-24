@@ -35,6 +35,8 @@ public class SupportMessage
     public int InputTokens { get; init; }
     public int OutputTokens { get; init; }
     public int LatencyMs { get; init; }
+
+    /// <summary>The picture that came with it: the id of its <see cref="SupportScreenshot"/>, never the file's address.</summary>
     public string? ScreenshotKey { get; init; }
     public bool? Helpful { get; set; }
     public DateTime CreatedAt { get; init; }

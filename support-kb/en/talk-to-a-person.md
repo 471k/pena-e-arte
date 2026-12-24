@@ -5,7 +5,7 @@ title: "Get an answer from a person"
 topic: "Getting around"
 audiences: ["guest", "client", "artist", "owner"]
 keywords: ["talk to a person", "support", "contact support", "human", "real person", "help me", "customer service", "write to us", "request", "answer", "reply", "ticket", "email support"]
-related: ["artist-owner-send-feedback"]
+related: ["add-a-screenshot", "artist-owner-send-feedback"]
 status: published
 ---
 
@@ -27,6 +27,7 @@ Can't find it here? Write to a person. Depending on what you pick, your studio o
 
 - Is it about the studio's owner? Pick "My studio" and tick "This is about the studio owner". Then the TattooOS team reads it, and your studio doesn't see it.
 - Say what you were doing and what you saw instead. That saves a round of questions.
+- Easier to show than to say? "Add a screenshot" puts a picture with your request, once you've covered what's private in it.
 - Got something new to ask? Pick "Write a new request". Your other requests stay right under it.
 - A closed request stays there too. Write in it and it opens again.
 - This also works when your studio's subscription has ended or needs attention.

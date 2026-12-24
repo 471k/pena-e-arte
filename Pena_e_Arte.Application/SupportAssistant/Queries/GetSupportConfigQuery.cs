@@ -11,7 +11,7 @@ public class GetSupportConfigHandler(SupportAvailability availability, ISupportS
 {
     public async Task<SupportConfigResponse> Handle(GetSupportConfigQuery query, CancellationToken ct) => new(
         AssistantEnabled: await availability.StateAsync(query.IsGuest, ct) == SupportState.On,
-        ScreenshotsEnabled: settings.ScreenshotsEnabled,
+        ScreenshotsEnabled: settings.ScreenshotsEnabled && (!query.IsGuest || settings.GuestEnabled),
         // A person answers these, so they don't wait for the AI's key or its ceiling. Off, /contact is a visitor's way.
         GuestRequestsEnabled: settings.GuestEnabled);
 }

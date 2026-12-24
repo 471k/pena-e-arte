@@ -35,7 +35,8 @@ public record SupportChatAnswerFigures(
 
 public record SupportChatTextResponse(IReadOnlyList<SupportChatLine> Lines);
 
-public record SupportChatLine(DateTime At, bool FromPerson, string Text);
+/// <param name="HasPicture">A picture came with it. The picture itself isn't shown: it reaches a person only when it is sent with a request.</param>
+public record SupportChatLine(DateTime At, bool FromPerson, string Text, bool HasPicture);
 
 /// <param name="Days">The period, in UTC days, today included.</param>
 /// <param name="ChatsWithRequest">Chats that led to a request to a person.</param>

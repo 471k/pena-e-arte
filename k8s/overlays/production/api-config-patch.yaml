@@ -57,8 +57,9 @@ data:
   # articles and the way to a person, and nothing is sent to the AI provider.
   VirtualSupport__Enabled: "false"
   VirtualSupport__GuestEnabled: "false"
-  # Pictures in chats and requests: off until the step that builds them (run 17.3).
-  VirtualSupport__ScreenshotsEnabled: "false"
+  # Pictures in the Help window (17.3): on. The person covers and redraws one in the browser first. While the assistant is off
+  # a picture only goes to a person, with the request the sender ticked it for.
+  VirtualSupport__ScreenshotsEnabled: "true"
   # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.
   # Sized with staging's value and the Hangfire cap in code (DatabasePoolCaps) so every pod on the shared DO cluster,
   # deploy surge pods included, stays 13 under max_connections 151 (docs/claude/architecture.md, "Every connection

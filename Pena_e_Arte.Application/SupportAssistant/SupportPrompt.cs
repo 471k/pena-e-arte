@@ -9,7 +9,7 @@ namespace Pena_e_Arte.Application.SupportAssistant;
 /// </summary>
 public static class SupportPrompt
 {
-    public const string Version = "2026-12-24.1";
+    public const string Version = "2026-12-24.2";
 
     /// <summary>The model sees this many earlier messages.</summary>
     public const int HistoryMessages = 6;
@@ -56,7 +56,7 @@ public static class SupportPrompt
 
     public static string User(
         IReadOnlyList<SupportSection> sections, IReadOnlyList<string> audiences, string? route,
-        IReadOnlyList<SupportMessage> history, string message)
+        IReadOnlyList<SupportMessage> history, string message, bool withPicture = false)
     {
         StringBuilder text = new();
         text.Append("<sections>\n");
@@ -79,6 +79,7 @@ public static class SupportPrompt
             text.Append("</chat>\n");
         }
 
+        if (withPicture) text.Append("<picture>The user attached the picture above to the new message.</picture>\n");
         text.Append($"<message>{Escape(message)}</message>");
         return text.ToString();
     }

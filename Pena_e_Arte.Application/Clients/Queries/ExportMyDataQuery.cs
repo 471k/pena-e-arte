@@ -122,7 +122,7 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 conversationsByStudio[client.StudioId].ToList()));
         }
 
-        return new ClientDataExportResponse(FileNote, sections, await ReadAssistantChatsAsync(ct), await ReadSupportRequestsAsync(ct));
+        return new ClientDataExportResponse(FileNote, sections, await ReadAssistantChatsAsync(ct), await ReadAssistantPicturesAsync(ct), await ReadSupportRequestsAsync(ct));
     }
 
     /// <summary>The caller's support requests as a client (SUPPORT-ASSISTANT 17.1), newest first: by their own user id, in every
@@ -165,6 +165,15 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                     m.CreatedAt, m.Sender == SupportMessage.FromPerson ? "you" : "assistant", m.Text))
                 .ToList()))
             .ToList();
+    }
+
+    /// <summary>Every picture the caller added in the Help window that hasn't been deleted yet, sent or not.</summary>
+    private async Task<List<ClientDataExportAssistantPicture>> ReadAssistantPicturesAsync(CancellationToken ct)
+    {
+        Guid me = currentUser.UserId;
+        List<SupportScreenshot> pictures = await db.SupportScreenshots.AsNoTracking()
+            .Where(s => s.UserId == me).OrderBy(s => s.CreatedAt).ToListAsync(ct);
+        return pictures.Select(s => new ClientDataExportAssistantPicture(s.CreatedAt, r2.GetReadUrl(s.ImageUrl))).ToList();
     }
 
     /// <summary>The caller's conversations as a client, by studio (MESSAGES-REST P1): live rows only, messages oldest first.

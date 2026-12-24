@@ -1,4 +1,5 @@
 using FluentValidation;
+using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.SupportAssistant.Commands;
 using Pena_e_Arte.Domain.Entities;
 
@@ -23,6 +24,18 @@ public class StartSupportConversationValidator : AbstractValidator<StartSupportC
 {
     public StartSupportConversationValidator() =>
         RuleFor(x => x.Guest).SetValidator(new SupportGuestValidator()!).When(x => x.Guest is not null);
+}
+
+public class PresignSupportScreenshotValidator : AbstractValidator<PresignSupportScreenshotCommand>
+{
+    public PresignSupportScreenshotValidator()
+    {
+        RuleFor(x => x.Request.ContentType)
+            .Must(type => type is not null && SupportScreenshots.ExtensionsByContentType.ContainsKey(type))
+            .WithMessage(SupportScreenshots.NotAPicture);
+        RuleFor(x => x.Request.SizeBytes).MustBeAnAllowedFileSize();
+        RuleFor(x => x.Guest).SetValidator(new SupportGuestValidator()!).When(x => x.Guest is not null);
+    }
 }
 
 public class RateSupportMessageValidator : AbstractValidator<RateSupportMessageCommand>

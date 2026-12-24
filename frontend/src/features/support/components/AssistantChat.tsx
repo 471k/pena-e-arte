@@ -1,6 +1,6 @@
 import { useEffect, useRef, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowUp, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowUp, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { pagePattern } from "@/app/pagePattern";
 import { HelpRole } from "@/features/help/help.types";
@@ -10,12 +10,14 @@ import { Button } from "@/shared/components/ui/button";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { cn } from "@/shared/utils/cn";
 import { suggestQuestions } from "../articlesForPage";
-import { ask, askAgain, ownerOf } from "../askAssistant";
+import { ask, askAgain, askWithoutPicture, ownerOf } from "../askAssistant";
 import { isAssistantOpen, showInAssistant } from "../assistantWindow";
 import type { SupportAnswer } from "../support.types";
 import { useRateSupportAnswerMutation } from "../supportApi";
-import { chatOf, drafted, rated, type AskFailure, type Exchange } from "../supportChatSlice";
+import { chatOf, drafted, pictured, rated, type AskFailure, type Exchange } from "../supportChatSlice";
 import { readSupportSession } from "../supportSession";
+import { usePictureAdder } from "../usePictureAdder";
+import { AddPictureButton, PictureEditorFor, PictureProblem } from "./AddPicture";
 import { AnswerBlocks } from "./AnswerBlocks";
 
 const LONGEST_QUESTION = 2_000;
@@ -23,6 +25,7 @@ const FAILURE_WORDS: Record<AskFailure, string> = {
   offline: SUPPORT_REPLIES.offline,
   error: SUPPORT_REPLIES.error,
   full: "This chat is full. Start a new one to keep going.",
+  picture: "I can't use that picture. Send your question without it, or start over with another one.",
 };
 
 const PILL = "inline-flex min-h-[40px] items-center rounded-full border border-input px-[12px] py-[4px] text-left text-sm transition-colors hover:bg-muted "
@@ -41,11 +44,13 @@ interface AssistantChatProps extends AnswerActions {
   isSheet: boolean;
   /** `toPerson` stays in the window. */
   staysWithPerson: boolean;
+  /** Pictures are switched on. */
+  takesPictures: boolean;
   newChat: () => void;
 }
 
 /** The conversation, when the assistant is on. */
-export function AssistantChat({ isSheet, goTo, showMe, toPerson, staysWithPerson, newChat }: AssistantChatProps): ReactElement {
+export function AssistantChat({ isSheet, goTo, showMe, toPerson, staysWithPerson, takesPictures, newChat }: AssistantChatProps): ReactElement {
   const dispatch = useAppDispatch();
   const { pathname, search } = useLocation();
   const role = useAppSelector((s) => s.auth.role);
@@ -54,7 +59,8 @@ export function AssistantChat({ isSheet, goTo, showMe, toPerson, staysWithPerson
   const help = useHelpContent(true);
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const { exchanges, draft } = chat;
+  const { exchanges, draft, pictureUrl } = chat;
+  const adder = usePictureAdder(takesPictures);
 
   const isWaiting: boolean = exchanges.some((e) => !e.answer && !e.failure);
   const last: Exchange | undefined = exchanges.at(-1);
@@ -99,7 +105,7 @@ export function AssistantChat({ isSheet, goTo, showMe, toPerson, staysWithPerson
   }
 
   return (
-    <>
+    <div className={cn("flex min-h-0 flex-1 flex-col", adder.isOver && "bg-accent")} {...adder.area}>
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[16px] py-[16px]">
         {/* A log: what is added is read out, without taking the focus. */}
         <div role="log" aria-label="Chat with the assistant" className="space-y-[16px]">
@@ -113,6 +119,7 @@ export function AssistantChat({ isSheet, goTo, showMe, toPerson, staysWithPerson
               showMe={showMe}
               toPerson={toPerson}
               onAgain={() => void dispatch(askAgain(exchange.key)).then(follow)}
+              onWithoutPicture={() => void dispatch(askWithoutPicture(exchange.key)).then(follow)}
               onNewChat={newChat}
             />
           ))}
@@ -129,7 +136,21 @@ export function AssistantChat({ isSheet, goTo, showMe, toPerson, staysWithPerson
       </div>
 
       <form onSubmit={handleSubmit} className="shrink-0 border-t border-rule px-[12px] pt-[12px] pb-[8px]">
+        <p role="status" className="sr-only">{pictureUrl !== null ? "Picture added" : ""}</p>
+        {pictureUrl !== null && (
+          <div className="mb-[8px] flex items-center gap-[8px]">
+            <img src={pictureUrl} alt="The picture that goes with your question" className="h-[64px] max-w-[160px] rounded-md border border-input object-contain" />
+            <Button
+              type="button" variant="ghost" size="icon" className="size-[40px]" aria-label="Remove the picture" title="Remove the picture"
+              onClick={() => { dispatch(pictured({ owner, pictureUrl: null })); box.current?.focus(); }}
+            >
+              <X className="size-[16px]" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
+        <PictureProblem adder={adder} />
         <div className="flex items-end gap-[8px]">
+          {takesPictures && <AddPictureButton adder={adder} disabled={pictureUrl !== null} isSmall />}
           <Textarea
             ref={box}
             data-first-focus=""
@@ -148,7 +169,8 @@ export function AssistantChat({ isSheet, goTo, showMe, toPerson, staysWithPerson
         </div>
         <p className="mt-[6px] text-xs text-muted-foreground">AI can get things wrong. Chats are deleted after 7 days.</p>
       </form>
-    </>
+      <PictureEditorFor adder={adder} onAdd={(url) => dispatch(pictured({ owner, pictureUrl: url }))} />
+    </div>
   );
 }
 
@@ -156,16 +178,19 @@ interface ExchangeViewProps extends AnswerActions {
   exchange: Exchange;
   isLast: boolean;
   onAgain: () => void;
+  onWithoutPicture: () => void;
   onNewChat: () => void;
 }
 
-function ExchangeView({ exchange, isLast, goTo, showMe, toPerson, onAgain, onNewChat }: ExchangeViewProps): ReactElement {
-  const { question, answer, failure } = exchange;
+function ExchangeView({ exchange, isLast, goTo, showMe, toPerson, onAgain, onWithoutPicture, onNewChat }: ExchangeViewProps): ReactElement {
+  const { question, pictureUrl, answer, failure } = exchange;
   return (
     <div data-exchange="" className="space-y-[12px]">
       <p className="ml-auto w-fit max-w-[85%] rounded-md bg-primary px-[12px] py-[8px] text-sm whitespace-pre-wrap text-primary-foreground [overflow-wrap:anywhere]">
         <span className="sr-only">You: </span>{question}
       </p>
+      {/* A fixed height, so nothing moves when it appears. */}
+      {pictureUrl !== null && <img src={pictureUrl} alt="The picture you sent" className="ml-auto h-[128px] max-w-[85%] rounded-md border border-input object-contain" />}
       {answer ? (
         <AnswerView exchange={exchange} answer={answer} goTo={goTo} showMe={showMe} toPerson={toPerson} />
       ) : failure ? (
@@ -173,6 +198,8 @@ function ExchangeView({ exchange, isLast, goTo, showMe, toPerson, onAgain, onNew
           <p className="text-sm">{FAILURE_WORDS[failure]}</p>
           {isLast && (failure === "full" ? (
             <button type="button" className={PILL} onClick={onNewChat}>Start a new chat</button>
+          ) : failure === "picture" ? (
+            <button type="button" className={PILL} onClick={onWithoutPicture}>Send it without the picture</button>
           ) : (
             <div className="flex flex-wrap gap-[8px]">
               <button type="button" className={PILL} onClick={onAgain}>Try again</button>

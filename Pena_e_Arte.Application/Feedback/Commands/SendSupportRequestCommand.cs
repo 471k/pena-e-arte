@@ -17,8 +17,10 @@ namespace Pena_e_Arte.Application.Feedback.Commands;
 /// <param name="Reader">Who they picked, a <see cref="SupportRoute"/>. The server decides (<see cref="SupportRequestRouting"/>).</param>
 /// <param name="StudioId">Only from someone who is in no studio right now: which of theirs they mean.</param>
 /// <param name="ConversationId">The chat with the assistant it comes from.</param>
+/// <param name="ScreenshotIds">Pictures that go with it. The request gets copies of its own.</param>
 public record SendSupportRequestCommand(
-    string Text, string Category, string Reader, bool AboutStudioOwner, Guid? StudioId, Guid? ConversationId)
+    string Text, string Category, string Reader, bool AboutStudioOwner, Guid? StudioId, Guid? ConversationId,
+    IReadOnlyList<Guid>? ScreenshotIds = null)
     : IRequest<SupportRequestSentResponse>;
 
 public class SendSupportRequestHandler(
@@ -26,6 +28,7 @@ public class SendSupportRequestHandler(
     ICurrentUser user,
     ICurrentTenant tenant,
     SupportRules rules,
+    SupportScreenshots screenshots,
     INotificationService notifications,
     IAppSettings appSettings,
     TimeProvider clock,
@@ -48,11 +51,12 @@ public class SendSupportRequestHandler(
             isAboutTheOwner: command.AboutStudioOwner,
             isTheOwner: IsOwnerOf(studio));
 
+        List<string> pictures = await screenshots.CopyToRequestAsync(command.ScreenshotIds ?? [], SupportCaller.SignedIn(user, tenant), ct);
         FeedbackReport report = FeedbackReport.CreateFromAssistant(
             user.UserId, user.Role, studio?.Id, studio?.Name, command.Text,
-            Enum.Parse<SupportCategory>(command.Category, ignoreCase: true), route, command.AboutStudioOwner, command.ConversationId);
+            Enum.Parse<SupportCategory>(command.Category, ignoreCase: true), route, command.AboutStudioOwner, command.ConversationId, pictures);
         await SupportRequestNotifier.SaveAndTellReaderAsync(
-            db, notifications, appSettings, clock, report, studio?.OwnerEmail, logger, ct);
+            db, notifications, appSettings, clock, report, studio?.OwnerEmail, logger, ct, screenshots);
 
         return new SupportRequestSentResponse(report.Id, SupportReference.For(report.Id), report.RoutedTo.ToString());
     }

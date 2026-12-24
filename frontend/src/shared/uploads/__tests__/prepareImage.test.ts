@@ -124,6 +124,19 @@ describe("prepareImage", () => {
     expect((await prepareImage(picture("image/jpeg", 10, 10), COVER)).name).toBe("picture.jpg");
   });
 
+  it("paints covers solid black over the picture, rounded outwards, before it is written", async () => {
+    const context = { drawImage, fillRect, getImageData, fillStyle: "" };
+    const painted: unknown[][] = [];
+    fillRect.mockImplementation((...area: number[]) => { painted.push([context.fillStyle, ...area, drawImage.mock.calls.length, writes.length]); });
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(context as unknown as RenderingContext);
+
+    await prepareImage(picture("image/webp", 1000, 500), { ...COVER, covers: [{ x: 0.1003, y: 0.5, width: 0.2, height: 0.1009 }, { x: 0, y: 0, width: 1, height: 1 }] });
+
+    // 100.3 to 300.3 across and 250 to 300.45 down; drawn once by then, and nothing written yet.
+    expect(painted).toEqual([["#000000", 100, 250, 201, 51, 1, 0], ["#000000", 0, 0, 1000, 500, 1, 0]]);
+    expect(writes).toHaveLength(1);
+  });
+
   it("refuses a file the browser can't open", async () => {
     createBitmap.mockRejectedValue(new DOMException("The source image could not be decoded.", "InvalidStateError"));
     await expect(prepareImage(picture("image/png", 10, 10), LOGO)).rejects.toThrow(UNREADABLE_IMAGE_MESSAGE);

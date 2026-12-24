@@ -8,6 +8,10 @@ public record SupportConfigResponse(bool AssistantEnabled, bool ScreenshotsEnabl
 /// <param name="Greeting">The assistant's first message.</param>
 public record SupportConversationResponse(Guid Id, string? SessionToken, string Greeting);
 
+/// <summary>Where the browser uploads a picture to (PUT), and the id it is sent with.</summary>
+/// <param name="SessionToken">A visitor's token, like a chat's. Null for a signed-in person.</param>
+public record SupportScreenshotUploadResponse(Guid Id, string UploadUrl, string? SessionToken);
+
 /// <summary>A piece of text. <paramref name="Link"/> is a page of the app or an https address, checked on the server.</summary>
 public record SupportSpan(string Text, bool Bold, string? Link);
 
