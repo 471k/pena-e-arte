@@ -5017,6 +5017,324 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("subscription_revenue_events", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportArticle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Keywords")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<string>("Related")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<string>("Route")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("Targets")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("support_articles", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportArticleAudience", b =>
+                {
+                    b.Property<Guid>("ArticleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Audience")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.HasKey("ArticleId", "Audience");
+
+                    b.HasIndex("Audience");
+
+                    b.ToTable("support_article_audiences", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportArticleSection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("ArticleId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("BlocksJson")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<string>("BodyText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Heading")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("Keywords")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArticleId", "Order");
+
+                    b.HasIndex("Title", "Heading", "BodyText", "Keywords")
+                        .HasDatabaseName("ft_support_article_sections")
+                        .HasAnnotation("MySql:FullTextIndex", true);
+
+                    b.ToTable("support_article_sections", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportConversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Audiences")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("GuestSessionHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid?>("StudioId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("GuestSessionHash");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("support_conversations", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportDailyStat", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Audience")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("Answered")
+                        .HasColumnType("int");
+
+                    b.Property<long>("CacheReadTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CacheWriteTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Conversations")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(14, 6)
+                        .HasColumnType("decimal(14,6)");
+
+                    b.Property<int>("Escalated")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FailedCalls")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FixedReplies")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Helpful")
+                        .HasColumnType("int");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("ModelCalls")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NoAnswer")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NotHelpful")
+                        .HasColumnType("int");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("QuotaBlocked")
+                        .HasColumnType("int");
+
+                    b.HasKey("Date", "Audience");
+
+                    b.ToTable("support_daily_stats", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CitedSectionIds")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("Handoff")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool?>("Helpful")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LatencyMs")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PromptVersion")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Route")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("ScreenshotKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("Sender")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("SensitiveCategory")
+                        .HasMaxLength(80)
+                        .HasColumnType("varchar(80)");
+
+                    b.Property<string>("SuggestedRoute")
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("SuggestedTarget")
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("ConversationId", "Number");
+
+                    b.ToTable("support_messages", (string)null);
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportQuotaUsage", b =>
+                {
+                    b.Property<string>("PoolKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<string>("Period")
+                        .HasMaxLength(7)
+                        .HasColumnType("varchar(7)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("int");
+
+                    b.HasKey("PoolKey", "Period");
+
+                    b.ToTable("support_quota_usages", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.TattooRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6144,6 +6462,35 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasConstraintName("fk_subscription_revenue_events_subscriptions");
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportArticleAudience", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.SupportArticle", null)
+                        .WithMany("Audiences")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportArticleSection", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.SupportArticle", "Article")
+                        .WithMany("Sections")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportMessage", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.SupportConversation", null)
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.TattooRecord", b =>
                 {
                     b.HasOne("Pena_e_Arte.Domain.Entities.Artist", "Artist")
@@ -6265,6 +6612,18 @@ namespace Pena_e_Arte.Infrastructure.Migrations
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.Studio", b =>
                 {
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportArticle", b =>
+                {
+                    b.Navigation("Audiences");
+
+                    b.Navigation("Sections");
+                });
+
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportConversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

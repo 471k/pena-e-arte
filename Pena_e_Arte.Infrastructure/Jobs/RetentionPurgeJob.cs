@@ -456,6 +456,11 @@ public class RetentionPurgeJob(
 
         await db.SaveChangesAsync(ct);
 
+        // Their chats with the assistant went when they asked; this takes any that were still being written then.
+        await db.SupportConversations
+            .Where(c => c.UserId != null && userIdsToDelete.Contains(c.UserId.Value))
+            .ExecuteDeleteAsync(ct);
+
         foreach (Guid uid in userIdsToDelete)
             await identity.DeleteUserAsync(uid, ct);
 

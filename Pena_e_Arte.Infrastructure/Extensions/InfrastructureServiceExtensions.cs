@@ -22,6 +22,7 @@ using Pena_e_Arte.Infrastructure.Services.Marketing;
 using Pena_e_Arte.Infrastructure.Services.Social;
 using Pena_e_Arte.Infrastructure.Services.BookingDrafts;
 using Pena_e_Arte.Infrastructure.Services.Waitlists;
+using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
 using Resend;
 using StackExchange.Redis;
 using Twilio;
@@ -259,6 +260,7 @@ public static class InfrastructureServiceExtensions
         // D29 step 1: switches for the public pricing page, all off unless the Pricing section sets them.
         services.AddPricingPage(configuration);
         services.AddMessagingSettings(configuration);
+        services.AddSupportAssistant(configuration);
 
         services.AddScoped<IPortableProfileService, PortableProfileService>();
         services.AddScoped<IQrCodeService, QrCodeService>();

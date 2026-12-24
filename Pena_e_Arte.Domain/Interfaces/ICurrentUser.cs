@@ -4,6 +4,10 @@ public interface ICurrentUser
 {
     Guid UserId { get; }
     string Role { get; }
+
+    /// <summary>Every role the token carries. <see cref="Role"/> is only the first of them; a token has one role almost
+    /// always, and nothing but the assistant asks for all (SUPPORT-ASSISTANT D4).</summary>
+    IReadOnlyList<string> Roles => Role.Length == 0 ? [] : [Role];
     string? Email { get; }
     bool IsAuthenticated { get; }
 

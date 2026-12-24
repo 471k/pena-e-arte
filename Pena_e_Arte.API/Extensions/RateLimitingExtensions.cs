@@ -60,6 +60,10 @@ public static class RateLimitingExtensions
                     //   external-api   |    60    | 1 min   ← third-party integrations, per API key
                     //   support-write  |    10    | 1 hour  ← a new feedback report or support request, per user: each
                     //                                          support request sends one email. Replies aren't counted
+                    //   support-message|    10    | 1 min   ← the assistant: a chat, a message, a vote, per user
+                    //   support-guest  |    20    | 1 min   ← the same for visitors, per address: a studio's guests can
+                    //                                          share one. What an answer costs is limited by the day
+                    //                                          (SupportQuota), not here
 
                     AddRedisPolicy(opt, db, logger, "auth", permitLimit: 10, window: TimeSpan.FromMinutes(1));
                     AddRedisPolicy(opt, db, logger, "auth-provider", permitLimit: 30, window: TimeSpan.FromMinutes(1));
@@ -79,12 +83,16 @@ public static class RateLimitingExtensions
                     AddRedisPolicy(
                         opt, db, logger, "support-write", permitLimit: 10, window: TimeSpan.FromHours(1),
                         partitionKeySelector: AuthenticatedPartitionKey);
+                    AddRedisPolicy(
+                        opt, db, logger, "support-message", permitLimit: 10, window: TimeSpan.FromMinutes(1),
+                        partitionKeySelector: AuthenticatedPartitionKey);
+                    AddRedisPolicy(opt, db, logger, "support-guest", permitLimit: 20, window: TimeSpan.FromMinutes(1));
                 });
 
         return services;
     }
 
-    // Every "billing"/"auth-account"/"external-api"/"support-write" endpoint requires authentication, so partitioning by the
+    // Every "billing"/"auth-account"/"external-api"/"support-write"/"support-message" endpoint requires authentication, so partitioning by the
     // NameIdentifier claim (rather than IP) is both more precise and immune to many users/keys
     // sharing one office/NAT IP — for "external-api" this is the StudioApiKey's own id, so each
     // key gets its own bucket regardless of which IP the integration calls from. Reads the

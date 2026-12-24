@@ -15,6 +15,8 @@ COPY Pena_e_Arte.Application/ Pena_e_Arte.Application/
 COPY Pena_e_Arte.Infrastructure/ Pena_e_Arte.Infrastructure/
 COPY Pena_e_Arte.Contracts/ Pena_e_Arte.Contracts/
 COPY Pena_e_Arte.Domain/ Pena_e_Arte.Domain/
+# Embedded in Pena_e_Arte.Infrastructure; its build fails without them.
+COPY support-kb/ support-kb/
 
 RUN dotnet publish "Pena_e_Arte.API/Pena_e_Arte.API.csproj" \
     -c Release \

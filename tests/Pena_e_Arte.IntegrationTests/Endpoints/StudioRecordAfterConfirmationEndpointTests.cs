@@ -118,6 +118,7 @@ public class StudioRecordAfterConfirmationEndpointTests(DatabaseFixture fixture)
         "/api/v1/studios/me",
         "/api/v1/studios/{id:guid}/closures",
         "/api/v1/studios/{id:guid}/hours",
+        "/api/v1/support/config",
     ];
 
     [Fact]

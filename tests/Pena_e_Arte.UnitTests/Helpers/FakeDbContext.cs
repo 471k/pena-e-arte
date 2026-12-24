@@ -75,6 +75,12 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<TrafficDailyAggregate> TrafficDailyAggregates => Set<TrafficDailyAggregate>();
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<StudioBillingDetails> StudioBillingDetails => Set<StudioBillingDetails>();
+    public DbSet<SupportArticle> SupportArticles => Set<SupportArticle>();
+    public DbSet<SupportArticleSection> SupportArticleSections => Set<SupportArticleSection>();
+    public DbSet<SupportConversation> SupportConversations => Set<SupportConversation>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+    public DbSet<SupportQuotaUsage> SupportQuotaUsages => Set<SupportQuotaUsage>();
+    public DbSet<SupportDailyStat> SupportDailyStats => Set<SupportDailyStat>();
     public DbSet<FiscalInvoiceRecord> FiscalInvoiceRecords => Set<FiscalInvoiceRecord>();
     public DbSet<StudioCredentialRef> StudioCredentialRefs => Set<StudioCredentialRef>();
     public DbSet<ConductReport> ConductReports => Set<ConductReport>();
@@ -99,6 +105,11 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<SupportArticleAudience>().HasKey(a => new { a.ArticleId, a.Audience });
+        modelBuilder.Entity<SupportQuotaUsage>().HasKey(q => new { q.PoolKey, q.Period });
+        modelBuilder.Entity<SupportDailyStat>().HasKey(d => new { d.Date, d.Audience });
+        modelBuilder.Entity<SupportConversation>().HasMany(c => c.Messages).WithOne().HasForeignKey(m => m.ConversationId);
+
         modelBuilder.Entity<Waitlist>()
             .HasOne(w => w.Artist)
             .WithMany()

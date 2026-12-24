@@ -8,7 +8,15 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// </summary>
 /// <param name="Note">Said in the file itself, because it is read long after the page that made it: the links in it stop
 /// opening after 15 minutes (RUN10).</param>
-public record ClientDataExportResponse(string Note, List<ClientDataExportStudioSection> Studios);
+/// <param name="AssistantChats">The person's own chats with the assistant that haven't been deleted yet (they go after 7
+/// days). They belong to no studio, so they stand beside the studios.</param>
+public record ClientDataExportResponse(
+    string Note, List<ClientDataExportStudioSection> Studios, List<ClientDataExportAssistantChat> AssistantChats);
+
+public record ClientDataExportAssistantChat(DateTime StartedAt, List<ClientDataExportAssistantMessage> Messages);
+
+/// <param name="From">"you" or "assistant".</param>
+public record ClientDataExportAssistantMessage(DateTime SentAt, string From, string Text);
 
 public record ClientDataExportStudioSection(
     Guid StudioId,

@@ -173,6 +173,12 @@ internal static class ClientDataErasure
             }
         }
 
+        // Chats with the assistant go at once too: they live seven days at most and nobody needs one to undo an erasure. No
+        // tenant filter on them; a person's chats are theirs in every studio (SUPPORT-ASSISTANT, 24 Dec 2026).
+        if (client.UserId is Guid chatOwner)
+            db.SupportConversations.RemoveRange(
+                await db.SupportConversations.Include(c => c.Messages).Where(c => c.UserId == chatOwner).ToListAsync(ct));
+
         await db.SaveChangesAsync(ct);
 
         // Disable login immediately — the user asked to delete their account and must not keep

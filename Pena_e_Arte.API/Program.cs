@@ -17,6 +17,7 @@ using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Infrastructure.Persistence.Seed;
 using Pena_e_Arte.Infrastructure.Services.DataProtection;
 using Pena_e_Arte.Infrastructure.Services.Pok;
+using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -151,6 +152,10 @@ try
         await DataSeeder.ReconcileCoreTiersAsync(planDb, planLogger);
     }
 
+    // SUPPORT-ASSISTANT: the Help articles of this build, in every environment too. Whether the assistant answers is a
+    // setting; a failure here is logged and never stops the API.
+    await app.Services.StartSupportAssistantAsync();
+
     // DataSeeder upserts demo accounts with known passwords (Password123) and, on a
     // fresh database, whole fake studios/subscriptions/appointments — must never run
     // against a real production database. Opt-in via config, not IsDevelopment(), so
@@ -197,6 +202,12 @@ try
             "user-session-cleanup",
             j => j.RunAsync(CancellationToken.None),
             Cron.Daily(hour: 5, minute: 30));
+
+        // Chats with the assistant live seven days (Phi, 24 Dec 2026).
+        recurringJobs.AddOrUpdate<SupportChatCleanupJob>(
+            "support-chat-cleanup",
+            j => j.RunAsync(CancellationToken.None),
+            Cron.Daily(hour: 3, minute: 30)); // between instagram-sync (3am) and retention-purge (4am)
 
         // Saved booking drafts live seven days from their last save (S04, Phi's decision).
         recurringJobs.AddOrUpdate<BookingDraftExpiryJob>(
@@ -400,6 +411,7 @@ try
     app.MapFeedbackEndpoints();
     app.MapReviewEndpoints();
     app.MapHelpEndpoints();
+    app.MapSupportAssistantEndpoints();
     app.MapSearchEndpoints();
     app.MapReportEndpoints();
     app.MapConductReportEndpoints();

@@ -14,6 +14,9 @@ public class CurrentUserService(IHttpContextAccessor httpContextAccessor) : ICur
     public string Role =>
         httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
 
+    public IReadOnlyList<string> Roles =>
+        httpContextAccessor.HttpContext?.User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList() ?? [];
+
     public string? Email =>
         httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.Email);
 
