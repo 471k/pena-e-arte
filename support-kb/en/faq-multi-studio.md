@@ -9,4 +9,4 @@ status: published
 
 ## Answer
 
-Yes. Your account can belong to multiple studios at once. Use the My Studios page to switch which studio is currently active, or to leave one you no longer visit.
+Yes. Your account can belong to more than one studio at once. Head to the My Studios page to switch which studio is active right now, or to leave one you no longer visit.

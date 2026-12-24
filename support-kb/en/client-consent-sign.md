@@ -8,6 +8,7 @@ route: "/forms/consent/new"
 keywords: ["digital signature", "sign consent", "agreement"]
 related: ["client-consent-list"]
 status: published
+suggested: true
 ---
 
 ## Summary
@@ -18,7 +19,7 @@ Digitally sign the consent agreement for an upcoming appointment before your tat
 
 1. Read the consent agreement shown at the top of the page in full.
 2. Select the appointment you're signing consent for from the dropdown.
-3. Type your full legal name in the "Digital signature" box to sign.
+3. To sign, type your full legal name in the "Digital signature" box.
 4. Click "Sign Consent Form".
 
 ## Warnings

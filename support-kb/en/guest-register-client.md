@@ -8,6 +8,7 @@ route: "/client-register"
 keywords: ["sign up", "register", "create account", "client account", "google", "join"]
 related: ["guest-login", "guest-forgot-password", "guest-legal"]
 status: published
+suggested: true
 ---
 
 ## Summary

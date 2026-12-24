@@ -15,5 +15,5 @@ A read-only list of the most recent trust-sensitive actions taken on your studio
 
 ## Steps
 
-1. Go to Studio Settings and open "Recent activity".
-2. Each entry shows the action and when it happened.
+1. Head to Studio Settings and open "Recent activity".
+2. Each entry shows you the action and when it happened.

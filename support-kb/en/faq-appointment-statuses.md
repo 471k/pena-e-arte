@@ -10,4 +10,4 @@ status: published
 
 ## Answer
 
-Requested (Pending) means the booking request hasn't been confirmed yet. Confirmed means the studio accepted it. Completed means the session happened. Cancelled means it was called off. No-Show means the client didn't attend.
+Requested (Pending) means the booking request hasn't been confirmed yet. Confirmed means the studio accepted it. Completed means the session happened. Cancelled means it was called off. No-Show means the client didn't show up.

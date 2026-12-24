@@ -9,4 +9,4 @@ status: published
 
 ## Answer
 
-Open the studio (from the Studios list, Subscriptions list, or its detail page), click "Activate", pick the plan they paid for, and confirm. For the next month, do the same with "Record payment": it starts where the last month ended. This is only for cash or a bank transfer you received outside the app — card payments activate automatically.
+Open the studio (from the Studios list, Subscriptions list, or its detail page), click "Activate", pick the plan they paid for, and confirm. For the next month, do the same with "Record payment". It starts where the last month ended. This is only for cash or a bank transfer you received outside the app. Card payments activate automatically.

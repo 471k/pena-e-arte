@@ -8,6 +8,7 @@ route: "/register"
 keywords: ["register a studio", "sign up", "free trial", "new studio", "independent artist", "solo artist", "referral code", "nipt", "open a studio"]
 related: ["guest-pricing", "guest-login", "guest-legal"]
 status: published
+suggested: true
 ---
 
 ## Summary

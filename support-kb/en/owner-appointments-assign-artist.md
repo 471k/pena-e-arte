@@ -12,10 +12,10 @@ status: published
 
 ## Summary
 
-Pick which artist does the work for a client who let the studio choose.
+Did a client let the studio choose their artist? Here's how to pick who does the work.
 
 ## Steps
 
-1. Open the appointment from Schedule — look for the "Needs artist" badge.
-2. Use the Artist dropdown near the top of the appointment to pick an artist.
-3. The client is emailed once you've assigned one, and the appointment can now be confirmed.
+1. Open the appointment from Schedule. Look for the "Needs artist" badge.
+2. Pick an artist from the Artist dropdown near the top of the appointment.
+3. Once you've assigned one, the client gets an email, and the appointment can now be confirmed.

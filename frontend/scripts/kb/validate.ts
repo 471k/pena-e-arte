@@ -1,7 +1,7 @@
 // Checks everything in support-kb/:   node scripts/kb/validate.ts   (CI runs it; it writes nothing)
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FRONTEND, KB_ROOT, loadKb, readConfig, type Inline, type KbEntry, type Problem } from "./kb.ts";
+import { AUDIENCES, FRONTEND, KB_ROOT, loadKb, readConfig, type Inline, type KbEntry, type Problem } from "./kb.ts";
 import { MANUAL_PATH } from "./manual.ts";
 
 type Json = Record<string, unknown>;
@@ -161,6 +161,14 @@ export const linksIn = (entry: KbEntry): string[] =>
     .flat()
     .flatMap((part: Inline) => (part.kind === "link" ? [part.href] : []));
 
+/** What the Help window offers before anyone has typed: too few looks empty, too many is a list nobody reads. */
+export function suggestedProblems(entries: KbEntry[]): Problem[] {
+  return AUDIENCES.flatMap((audience) => {
+    const count = entries.filter((e) => e.suggested && e.status === "published" && e.audiences.includes(audience)).length;
+    return count >= 6 && count <= 10 ? [] : [{ file: "en/", message: `${count} suggested article(s) for "${audience}", should be 6 to 10` }];
+  });
+}
+
 export function validateAll(root: string = KB_ROOT): Problem[] {
   const { entries, problems } = loadKb(root);
   const articles = new Map(entries.filter((e) => e.type === "article").map((e) => [e.id, e]));
@@ -185,6 +193,7 @@ export function validateAll(root: string = KB_ROOT): Problem[] {
     }
     for (const target of entry.targets) if (!targets.has(target)) fail(`no element has data-support-target="${target}"`);
   }
+  problems.push(...suggestedProblems(entries));
   let configs: Configs;
   try {
     configs = readConfigs(root);

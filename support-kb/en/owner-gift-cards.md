@@ -16,4 +16,4 @@ Clients can't buy gift cards online yet, so Gift Cards isn't in your menu.
 
 ## Steps
 
-1. Nothing to set up for now. This article changes when online sales open.
+1. There's nothing to set up for now. This article will change when online sales open.

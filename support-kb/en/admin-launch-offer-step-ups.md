@@ -23,5 +23,5 @@ A read-only list of studios on a launch offer price that move to the standard pr
 ## Tips
 
 - No move happens before the first renewal at least 30 days after the notice. Dates are in Europe/Tirane, the offer's time zone.
-- This page has no actions. The hourly job sends the notices and schedules the moves; it stays off until the step-up is switched on.
-- If the saved card isn't charged at the move, the studio keeps its plan while the card is tried again on days 1, 3 and 7. After that it moves to the Free plan and the row reads "Not paid, on Free".
+- There are no actions on this page. The hourly job sends the notices and schedules the moves. It stays off until the step-up is switched on.
+- If the saved card isn't charged at the move, the studio keeps its plan while the card is tried again on days 1, 3 and 7. After that it moves to the Free plan and the row says "Not paid, on Free".

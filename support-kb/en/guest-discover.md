@@ -8,6 +8,7 @@ route: "/discover"
 keywords: ["discover", "search", "find a studio", "find an artist", "near me", "style", "city", "filter", "map", "photos"]
 related: ["guest-studio-portfolio", "guest-artist-portfolio", "guest-map", "guest-portfolio-feed"]
 status: published
+suggested: true
 ---
 
 ## Summary

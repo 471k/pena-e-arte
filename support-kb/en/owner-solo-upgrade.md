@@ -12,15 +12,15 @@ status: published
 
 ## Summary
 
-The Free plan allows exactly one artist seat — here's what happens when you try to add a second, and how to unlock more.
+The Free plan comes with exactly one artist seat. Here's what happens when you try to add a second, and how to get more.
 
 ## Steps
 
-1. Try to invite a second artist from the Artists page — on the Free plan, this is blocked automatically with a message explaining you're at your plan's limit.
-2. Go to Billing and choose a paid plan to raise (or remove) the artist-seat limit.
-3. Invite your second artist — no other setup needed.
+1. Try to invite a second artist from the Artists page. On the Free plan this is blocked automatically, and a message tells you that you're at your plan's limit.
+2. Go to Billing and pick a paid plan to raise (or remove) the artist-seat limit.
+3. Invite your second artist. There's no other setup to do.
 
 ## Tips
 
-- Upgrading off the Free plan also quietly stops describing your studio as "solo" — this is cosmetic only and doesn't change what you can already do.
-- Your studio's discoverability (published or not) is unaffected by which plan you're on.
+- When you upgrade from the Free plan, your studio also quietly stops being called "solo". That's cosmetic only, and it doesn't change what you can already do.
+- Whether your studio is published or not has nothing to do with the plan you're on.

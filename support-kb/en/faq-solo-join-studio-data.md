@@ -9,4 +9,4 @@ status: published
 
 ## Answer
 
-Nothing is deleted or moved. Your solo studio is closed and you lose owner access to it, but all its historical data stays exactly where it is. You start fresh as an artist at the new studio.
+Nothing is deleted or moved. Your solo studio is closed and you lose owner access to it, but all its past data stays exactly where it is. You start fresh as an artist at the new studio.

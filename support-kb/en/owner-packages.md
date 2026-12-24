@@ -16,8 +16,8 @@ Clients can't buy packages online yet, so Packages isn't in your menu.
 
 ## Steps
 
-1. Nothing to set up for now. This article changes when online sales open.
+1. There's nothing to set up for now. This article will change when online sales open.
 
 ## Tips
 
-- Packages you created earlier are kept.
+- We keep the packages you created earlier.

@@ -15,4 +15,4 @@ Gift cards can't be bought online yet.
 
 ## Steps
 
-1. To give someone a session, contact the studio: its phone and social links are on its page.
+1. Want to give someone a session? Contact the studio. Its phone and social links are on its page.

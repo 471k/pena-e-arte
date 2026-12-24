@@ -12,18 +12,18 @@ status: published
 
 ## Summary
 
-If another studio invites your independent artist account to join them, here's what accepting or declining actually does.
+Has another studio invited your independent artist account to join them? Here's what accepting or declining actually does.
 
 ## Steps
 
-1. Confirm your email first: invites only show once it is. If "Confirm your email" stands at the top of the page, click the link we emailed you, or "Send the link again".
-2. Look for the small mail icon with a badge count near the notification bell — it only appears when you have a pending invite.
-3. Click it to see which studio invited you, then "Accept" or "Decline".
-4. Accepting shows a confirmation dialog first — read it, since this can't be undone from within the invite.
-5. After accepting, you're signed back in automatically as an artist at the new studio.
+1. Confirm your email first, because invites only show once it's confirmed. If you see "Confirm your email" at the top of the page, click the link we emailed you, or "Send the link again".
+2. Look for the small mail icon with a badge count near the notification bell. It only shows up when you have a pending invite.
+3. Click it to see which studio invited you, then pick "Accept" or "Decline".
+4. If you accept, you'll see a confirmation dialog first. Read it, because this can't be undone from within the invite.
+5. After you accept, you're signed back in automatically as an artist at the new studio.
 
 ## Tips
 
 - Accepting permanently closes your current solo studio: you stop being its owner and lose access to it, but none of its data (appointments, clients, portfolio, payments) is deleted.
-- Declining has no side effects — your solo studio and account are completely unaffected, and the inviting studio can send a new invite later if they want to.
-- This only works if you're still the owner of an active solo studio when you accept — if that's changed since the invite was sent, you'll see an error instead.
+- Declining has no side effects. Your solo studio and account stay exactly as they are, and the studio that invited you can send a new invite later if they want to.
+- This only works if you still own an active solo studio when you accept. If that's changed since the invite was sent, you'll see an error instead.

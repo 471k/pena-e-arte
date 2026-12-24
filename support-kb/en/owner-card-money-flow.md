@@ -18,13 +18,13 @@ Card deposits go from the client's card straight to your own POK account — Tat
 
 1. The client pays: POK charges the client's card for the deposit straight away, and the amount reaches your Balance in POK Business, minus POK's card fee. There's nothing for you to capture.
 2. If the client cancels, TattooOS refunds what your cancellation policy gives back (all of it with enough notice) to the client's card through POK.
-3. To check any payment, open POK Business → Transactions and click it: "Paid Amount" is what the client paid, "Bank commission" is POK's fee, and "Total received" is what reached your Balance.
-4. Your Balance is your money and can be paid out. In POK Business, add your bank account once under Accounts → Bank Accounts, then open "Withdraw money" (or "Transfer to bank" on the Dashboard), enter the amount, pick the account and click "Transfer". POK decides when transfers arrive and whether it charges for them.
+3. Want to check a payment? Open POK Business → Transactions and click it: "Paid Amount" is what the client paid, "Bank commission" is POK's fee, and "Total received" is what reached your Balance.
+4. Your Balance is your money and can be paid out. In POK Business, add your bank account once under Accounts → Bank Accounts. Then open "Withdraw money" (or "Transfer to bank" on the Dashboard), enter the amount, pick the account and click "Transfer". POK decides when transfers arrive and whether it charges for them.
 
 ## Tips
 
 - The client pays exactly the deposit shown, with no card surcharge. POK's card fee is paid by you, the studio, out of the deposit. TattooOS takes nothing, card or cash.
-- On POK's test system the card fee was 2.5% of the amount charged plus a fixed 20 ALL (0.20 EUR) per charge — so a 1,234 ALL deposit reached the studio as 1,183.15 ALL. Your real rate is set by your contract with POK; every transaction's "Bank commission" shows what you paid.
+- On POK's test system the card fee was 2.5% of the amount charged plus a fixed 20 ALL (0.20 EUR) per charge — so a 1,234 ALL deposit reached the studio as 1,183.15 ALL. Your real rate is set by your contract with POK. Every transaction's "Bank commission" shows what you paid.
 - When you cancel the appointment, or the client cancels in time, the client gets the whole deposit back as a full refund, which costs you no POK fees (see below).
 - If a client cancels late, the part your policy doesn't keep is refunded, so you end up paying POK's fee only on the part you keep (see the partial-refund example below).
 - A full refund costs you no fees (as measured on POK's test system): POK gives its whole fee back, so you return exactly what you received (1,183.15 ALL in the example). The same is true when several refunds together add up to the whole deposit.
@@ -32,7 +32,7 @@ Card deposits go from the client's card straight to your own POK account — Tat
 - You can refund a payment several times — part now, more later — until the whole amount is back. The payment shows how much is already refunded and how much is left.
 - Refund from the payment's page in TattooOS (or by cancelling the appointment), not from POK Business: a refund made only in POK Business doesn't show in TattooOS.
 - POK rounds each figure it shows separately, so "Bank commission" plus "Total received" can differ from "Paid Amount" by 0.01 (e.g. 21.13 + 23.88 for a 45.00 charge).
-- TattooOS shows deposits and revenue at the amount the client paid, before POK's fee. For the amounts you actually received, use your POK Business dashboard.
+- TattooOS shows deposits and revenue at the amount the client paid, before POK's fee. To see what you actually received, use your POK Business dashboard.
 
 ## Warnings
 

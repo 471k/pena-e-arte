@@ -15,16 +15,16 @@ Instead of your integration repeatedly checking the API for new appointments, gi
 
 ## Steps
 
-1. Go to Studio Settings and open "Integrations". The "Developer — Webhooks" card is there.
-2. Enter the URL your tool should receive events at, then click "Save".
-3. Copy the signing secret shown once — use it to verify the X-Webhook-Signature header on each delivery, so you know the event really came from us.
-4. Click "Send test event" to confirm your URL is receiving deliveries correctly before relying on it.
-5. Check "Recent deliveries" any time to see whether recent events succeeded or failed, and why.
+1. Head to Studio Settings and open "Integrations". You'll find the "Developer — Webhooks" card there.
+2. Enter the URL where your tool should get events, then click "Save".
+3. Copy the signing secret (it's shown once). Use it to verify the X-Webhook-Signature header on each delivery, so you know the event really came from us.
+4. Before you rely on your URL, click "Send test event" to check that it's receiving deliveries correctly.
+5. Look at "Recent deliveries" any time to see whether recent events went through or failed, and why.
 
 ## Tips
 
-- We automatically retry a failed delivery several times with increasing delay — a brief outage on your end won't lose the event.
-- If an endpoint keeps failing, it's automatically disabled after repeated failures to stop wasting retries — re-saving the URL reactivates it.
-- Only one webhook URL per studio; saving a new one replaces the old one (and issues a new signing secret).
+- If a delivery fails, we automatically retry it several times, waiting longer each time. A short outage on your end won't lose the event.
+- If an endpoint keeps failing, it's automatically disabled after repeated failures, to stop wasting retries. Save the URL again to reactivate it.
+- There's only one webhook URL per studio. Saving a new one replaces the old one (and issues a new signing secret).
 - Same plan requirement as the API key above — only available on the Studio Plus plan.
-- On a plan without API access (the Free plan, for example), no webhook events are sent. Your URL and signing secret are kept, and events are sent again as soon as you move to a plan that includes API access. Events from the paused days are not sent later.
+- On a plan without API access (the Free plan, for example), no webhook events are sent. We keep your URL and signing secret, and events go out again as soon as you move to a plan that includes API access. Events from the paused days aren't sent later.

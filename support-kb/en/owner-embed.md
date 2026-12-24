@@ -11,16 +11,16 @@ status: published
 
 ## Summary
 
-Get a ready-made snippet of code to embed your studio's booking widget on your own website.
+Get a ready-made bit of code that puts your studio's booking widget on your own website.
 
 ## Steps
 
-1. Go to Studio Settings and open "Online booking". The "Booking widget" card is first.
-2. Click the copy icon to copy the embed code snippet.
-3. Paste it into your website's HTML where you want the booking widget to appear.
-4. Click "Open preview" to see what the widget looks like before embedding it.
+1. Head to Studio Settings and open "Online booking". The "Booking widget" card is the first one.
+2. Click the copy icon to copy the embed code.
+3. Paste it into your website's HTML where you want the booking widget to show up.
+4. Want to see what the widget looks like before you embed it? Click "Open preview".
 
 ## Tips
 
-- The widget shows a small "Powered by TattooOS" badge (the TattooOS logo, linking to TattooOS) at the bottom while Platform branding is on. Turning it off (on plans that allow it) removes the badge from the widget too. Its "Book an appointment" button opens your studio page on tattooos.co, which has no such badge, only TattooOS's logo at the top of the page.
-- "This didn't load." in the widget means that something went wrong on our side, or the visitor's connection dropped: they can click "Try again".
+- While Platform branding is on, the widget shows a small "Powered by TattooOS" badge at the bottom (the TattooOS logo, linking to TattooOS). Turn the branding off (on plans that allow it), and the badge disappears from the widget too. The widget's "Book an appointment" button opens your studio page on tattooos.co. That page has no such badge, only TattooOS's logo at the top.
+- If the widget says "This didn't load.", something went wrong on our side, or the visitor's connection dropped. They can click "Try again".

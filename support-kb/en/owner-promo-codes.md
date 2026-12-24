@@ -18,10 +18,10 @@ Promo codes let clients get a discount on their deposit at booking — either a 
 
 1. Go to Promo Codes to see all your codes.
 2. Click "New Code" to create one, or click an existing code to view, edit, or delete it.
-3. Enter the code exactly as clients should type it — it's not case-sensitive, and is stored uppercased.
+3. Enter the code exactly as clients should type it. It's not case-sensitive, and it's stored in capitals.
 4. Choose "Fixed amount" (a set amount in your studio's currency off) or "Percentage" (a % off the deposit).
-5. Optionally set an expiry date and a maximum number of redemptions.
-6. Leave "Active" checked if you want the code usable immediately.
+5. If you like, set an expiry date and a maximum number of redemptions.
+6. Leave "Active" checked if you want the code to work right away.
 
 ## Tips
 

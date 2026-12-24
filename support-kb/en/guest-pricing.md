@@ -8,6 +8,7 @@ route: "/pricing"
 keywords: ["price", "cost", "plans", "free plan", "trial", "launch offer", "how much", "subscription", "annual", "monthly"]
 related: ["guest-register-studio", "guest-legal"]
 status: published
+suggested: true
 ---
 
 ## Summary

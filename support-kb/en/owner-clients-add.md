@@ -8,16 +8,17 @@ route: "/clients/new"
 keywords: ["new client", "walk-in client", "assign artist", "preferred artist"]
 manualIds: ["owner-create-client"]
 status: published
+suggested: true
 ---
 
 ## Summary
 
-Add a new client record to your studio.
+Got a new client? Here's how to add a record for them in your studio.
 
 ## Steps
 
 1. Go to Clients and click "New Client".
-2. Enter the client's first and last name and email address.
-3. Select the Artist this client belongs to. (If you're an artist adding your own client, this step doesn't apply — it's assigned to you automatically.)
-4. Optionally enter a phone number — the country dropdown next to the field starts on your studio's country (change it if the client is from elsewhere; typing a country's first letters jumps to it), then type the number without the country code.
+2. Enter their first and last name and email address.
+3. Pick the Artist this client belongs to. (Are you an artist adding your own client? Then this step doesn't apply, because the client is assigned to you automatically.)
+4. Add a phone number if you like. The country dropdown next to the field starts on your studio's country. If the client is from somewhere else, change it (type a country's first letters to jump to it). Then type the number without the country code.
 5. Click "Create Client".

@@ -12,16 +12,16 @@ status: published
 
 ## Summary
 
-Review a client's medical/health intake information that they filled out before their appointment.
+Read the medical and health information a client filled out on their intake form before their appointment.
 
 ## Steps
 
-1. Open the client's profile and go to the Forms tab, or open Intake Forms from the menu.
-2. Click the intake form you want to review.
-3. Check the "Submitted" or "Draft" status at the top.
-4. Review the medical history section — personal info, health flags (allergies, blood conditions, etc.), and any attached file.
+1. Open the client's profile and go to the Forms tab, or head to Intake Forms in the menu.
+2. Click the intake form you want to read.
+3. Check the status at the top: "Submitted" or "Draft".
+4. Go through the medical history section. It has personal info, health flags (allergies, blood conditions, etc.), and any attached file.
 
 ## Tips
 
-- A form still shows as "Draft" if the client hasn't submitted it yet.
-- An artist sees the forms of clients assigned to them or who have a booking with them. The studio owner sees all.
+- "Draft" means the client hasn't submitted the form yet.
+- An artist sees the forms of clients who are assigned to them or have a booking with them. The studio owner sees them all.
