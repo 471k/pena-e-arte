@@ -49,6 +49,7 @@ public class RegisterSoloArtistHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     IAppSettings appSettings,
+    IAuthMailPace mailPace,
     ILogger<RegisterSoloArtistHandler> logger)
     : IRequestHandler<RegisterSoloArtistCommand>
 {
@@ -175,6 +176,8 @@ public class RegisterSoloArtistHandler(
             string confirmationUrl = $"{appSettings.BaseUrl}/verify-email?token={Uri.EscapeDataString(token)}&userId={userId}";
             string body = emailRenderer.RenderEmailVerification(confirmationUrl);
 
+            // Always sent; counted, so that "Send the link again" right after it says that it's on its way.
+            await mailPace.TryTakeAsync(AuthMailKinds.ConfirmEmail, req.Email, ct);
             await notifications.SendEmailAsync(
                 req.Email,
                 "Confirm your TattooOS account",

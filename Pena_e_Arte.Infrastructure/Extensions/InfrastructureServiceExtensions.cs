@@ -71,7 +71,8 @@ public static class InfrastructureServiceExtensions
             options.Password.RequireDigit = true;
             options.Password.RequiredLength = 8;
             options.Password.RequireNonAlphanumeric = false;
-            options.Lockout.MaxFailedAccessAttempts = 5;
+            // No lockout setting: wrong passwords are counted by ISignInPace, which slows them down and never locks an
+            // account. Identity's lockout is used only to close one for good (DisableLoginAsync).
         })
         .AddRoles<IdentityRole>()
         .AddEntityFrameworkStores<AppDbContext>()
@@ -211,6 +212,10 @@ public static class InfrastructureServiceExtensions
         services.AddScoped<IRequestSessionContext, RequestSessionContext>();
         // SESS2: ended sessions, checked on every request by the JWT bearer handler (Redis; fails open).
         services.AddSingleton<ISessionRevocationStore, RedisSessionRevocationStore>();
+        // Wrong passwords slow the next try down; account emails go to one address once a minute (Redis; both fail open).
+        services.AddSingleton<ISignInPace, RedisSignInPace>();
+        services.AddSingleton<IAuthMailPace, RedisAuthMailPace>();
+        services.AddSingleton<StandInPassword>();
         services.AddScoped<IIdentityService, IdentityService>();
         services.AddScoped<IRealtimeNotifier, RealtimeNotifier>();
         services.AddScoped<IJobScheduler, JobScheduler>();

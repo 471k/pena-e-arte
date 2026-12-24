@@ -42,6 +42,18 @@ describe("accountError: what a form says when the API didn't do it (ACCOUNT-PAGE
     expect(accountError(error, "Ours")).toEqual({ kind, text, refused: false });
   });
 
+  const tooSoon = { status: 429, data: { status: 429, code: "SIGN_IN_TOO_SOON", retryAfterSeconds: 120, message: "Too many wrong tries. Wait 2 minutes, then try again, or reset your password." } };
+
+  it("after wrong passwords it says how long to wait, in the API's words", () => {
+    expect(accountError(tooSoon, "Ours")).toEqual({ kind: "wait", text: tooSoon.data.message, refused: false });
+  });
+
+  it("there, 'reset your password' is a link where the page has one", () => {
+    const { container } = render(<>{accountError(tooSoon, "Ours", (words) => <a href="/forgot-password">{words}</a>).text}</>);
+    expect(container).toHaveTextContent(tooSoon.data.message);
+    expect(container.querySelector("a")).toHaveTextContent("reset your password");
+  });
+
   it("the page's words can hold a link", () => {
     const { container } = render(<>{accountError(refusal, <a href="/forgot-password">reset it</a>).text}</>);
     expect(container.querySelector("a")).toHaveAttribute("href", "/forgot-password");

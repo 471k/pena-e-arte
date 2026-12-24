@@ -13,6 +13,7 @@ public class ForgotPasswordHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     IAppSettings appSettings,
+    IAuthMailPace mailPace,
     ILogger<ForgotPasswordHandler> logger)
     : IRequestHandler<ForgotPasswordCommand>
 {
@@ -27,6 +28,9 @@ public class ForgotPasswordHandler(
         // The token is only ever delivered out-of-band, via email, to the account owner.
         if (!success || token is null) return;
 
+        // One went to this address a moment ago. Nothing is sent and the answer stays the same.
+        if (await mailPace.TryTakeAsync(AuthMailKinds.PasswordReset, email, ct) > TimeSpan.Zero) return;
+
         try
         {
             string resetUrl = $"{appSettings.BaseUrl}/reset-password" +
@@ -38,6 +42,7 @@ public class ForgotPasswordHandler(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to send password reset email");
+            await mailPace.GiveBackAsync(AuthMailKinds.PasswordReset, email, ct);
         }
     }
 }

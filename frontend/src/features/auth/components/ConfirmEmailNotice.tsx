@@ -10,6 +10,7 @@ import { usePublishedHeight } from "@/shared/hooks/usePublishedHeight";
 import { cn } from "@/shared/utils/cn";
 import { useResendVerificationEmailMutation } from "../authApi";
 import { CONFIRM_EMAIL_COPY as COPY } from "../confirmEmailCopy";
+import { tryAgainLater } from "../tryAgainLater";
 
 interface ConfirmEmailNoticeProps {
   /** What waits for the confirmation: a studio's bookings and forms, or requests to join a studio. */
@@ -36,7 +37,7 @@ type Check = "idle" | "checking" | "notYet" | "failed";
 function Notice({ about, layout, email }: ConfirmEmailNoticeProps & { email: string }) {
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
-  const [resend, { isLoading: sending, isSuccess: sent, isError: notSent }] = useResendVerificationEmailMutation();
+  const [resend, { isLoading: sending, isSuccess: sent, error: notSent }] = useResendVerificationEmailMutation();
   const [check, setCheck] = useState<Check>("idle");
   const box = useRef<HTMLDivElement>(null);
   usePublishedHeight(box, PAGE_NOTICE_HEIGHT_VAR, layout === "strip");
@@ -59,7 +60,7 @@ function Notice({ about, layout, email }: ConfirmEmailNoticeProps & { email: str
     : check === "failed" ? COPY.notChecked
       : check === "checking" ? null
         : sent ? COPY.sent
-          : notSent ? COPY.notSent
+          : notSent ? tryAgainLater(notSent) ?? COPY.notSent
             : null;
 
   return (

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -67,6 +68,8 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
             // E9 gap 6: an API key call while the plan has no API access. The key is kept; an upgrade brings it back.
             PlanNoApiAccessException => (StatusCodes.Status402PaymentRequired, ex.Message, PlanNoApiAccessException.Code),
             PlanLimitExceededException => (StatusCodes.Status403Forbidden, ex.Message, "PLAN_LIMIT_EXCEEDED"),
+            // Sign-in after wrong passwords, and an account email that just went out. Both say how long to wait (body and header).
+            TryAgainLaterException later => (StatusCodes.Status429TooManyRequests, ex.Message, later.ErrorCode),
             ManualReminderQuotaExceededException => (StatusCodes.Status429TooManyRequests, ex.Message, "MANUAL_REMINDER_QUOTA_EXCEEDED"),
             PasswordResetTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "RESET_TOKEN_INVALID"),
             ChangeEmailTokenInvalidException => (StatusCodes.Status422UnprocessableEntity, ex.Message, "CHANGE_EMAIL_TOKEN_INVALID"),
@@ -102,11 +105,14 @@ public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddlewa
 
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
+        if (ex is TryAgainLaterException { RetryAfterSeconds: int seconds })
+            context.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
 
         object body = ex switch
         {
             CardPaymentNotYetOpenException notYet => new { status = statusCode, message, code, cardPaymentOpensAt = notYet.CardPaymentOpensAtUtc },
             CardDepositDateLimitException limit => new { status = statusCode, message, code, latestStart = limit.LatestStartUtc },
+            TryAgainLaterException later => new { status = statusCode, message, code, retryAfterSeconds = later.RetryAfterSeconds },
             PokPaymentsInProgressException inProgress => new { status = statusCode, message, code, inProgressCount = inProgress.Count },
             PokDisconnectConfirmationRequiredException confirm => new
             {

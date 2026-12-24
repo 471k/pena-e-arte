@@ -17,6 +17,7 @@ public class RegisterUserHandlerTests
     private readonly IEmailRenderer _emailRenderer = Substitute.For<IEmailRenderer>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
+    private readonly IAuthMailPace _mailPace = Substitute.For<IAuthMailPace>();
     private readonly Guid _userId = Guid.NewGuid();
 
     public RegisterUserHandlerTests()
@@ -26,7 +27,7 @@ public class RegisterUserHandlerTests
     }
 
     private RegisterUserHandler CreateSut() => new(
-        _identity, _db, _emailRenderer, _notifications, _appSettings,
+        _identity, _db, _emailRenderer, _notifications, _appSettings, _mailPace,
         NullLogger<RegisterUserHandler>.Instance);
 
     private void IdentitySucceeds() =>

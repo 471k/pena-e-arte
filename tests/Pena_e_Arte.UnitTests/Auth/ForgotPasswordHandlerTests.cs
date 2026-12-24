@@ -13,6 +13,7 @@ public class ForgotPasswordHandlerTests
     private readonly IEmailRenderer _emailRenderer = Substitute.For<IEmailRenderer>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
+    private readonly IAuthMailPace _mailPace = Substitute.For<IAuthMailPace>();
 
     public ForgotPasswordHandlerTests()
     {
@@ -21,7 +22,7 @@ public class ForgotPasswordHandlerTests
     }
 
     private ForgotPasswordHandler CreateSut() => new(
-        _identity, _emailRenderer, _notifications, _appSettings,
+        _identity, _emailRenderer, _notifications, _appSettings, _mailPace,
         NullLogger<ForgotPasswordHandler>.Instance);
 
     [Fact]
@@ -65,5 +66,20 @@ public class ForgotPasswordHandlerTests
             new ForgotPasswordCommand(new ForgotPasswordRequest("user@example.com")), default);
 
         await act.Should().NotThrowAsync();
+        await _mailPace.Received(1).GiveBackAsync(AuthMailKinds.PasswordReset, "user@example.com", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_OneWentOutAMomentAgo_SendsNothingAndAnswersAsAlways()
+    {
+        _identity.GeneratePasswordResetTokenAsync("user@example.com").Returns((true, "secret-token", (string?)null));
+        _mailPace.TryTakeAsync(AuthMailKinds.PasswordReset, "user@example.com", Arg.Any<CancellationToken>())
+            .Returns(TimeSpan.FromSeconds(40));
+
+        Func<Task> act = () => CreateSut().Handle(
+            new ForgotPasswordCommand(new ForgotPasswordRequest("user@example.com")), default);
+
+        await act.Should().NotThrowAsync();
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
     }
 }

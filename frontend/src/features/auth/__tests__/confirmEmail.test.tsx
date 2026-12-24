@@ -30,6 +30,7 @@ function tokenFor(emailVerified: boolean, userId = "u1") {
 
 let resent = 0;
 let resendStatus = 204;
+let resendBody: object | null = null;
 let confirmed = false;
 let bookingsAsked = 0;
 let renewedAs = "u1";
@@ -37,7 +38,7 @@ let renewedAs = "u1";
 const server = setupServer(
   http.post("http://localhost/api/v1/auth/resend-verification", () => {
     resent += 1;
-    return new HttpResponse(null, { status: resendStatus });
+    return resendBody ? HttpResponse.json(resendBody, { status: resendStatus }) : new HttpResponse(null, { status: resendStatus });
   }),
   http.post("http://localhost/api/v1/auth/refresh", () =>
     HttpResponse.json({ accessToken: tokenFor(confirmed, renewedAs), refreshToken: "next", tokenType: "Bearer" })),
@@ -48,7 +49,7 @@ const server = setupServer(
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-beforeEach(() => { resent = 0; resendStatus = 204; confirmed = false; bookingsAsked = 0; renewedAs = "u1"; });
+beforeEach(() => { resent = 0; resendStatus = 204; resendBody = null; confirmed = false; bookingsAsked = 0; renewedAs = "u1"; });
 afterEach(() => { toast.dismiss(); server.resetHandlers(); localStorage.clear(); sessionStorage.clear(); cleanup(); });
 afterAll(() => server.close());
 
@@ -114,10 +115,19 @@ describe("ConfirmEmailNotice", () => {
   });
 
   it("says when it couldn't be sent, and lets them try again", async () => {
-    resendStatus = 429;
+    resendStatus = 500;
     const { user } = show(records);
     await user.click(sendAgain());
     expect(await screen.findByText("The link couldn't be sent. Try again in a few minutes.")).toBeInTheDocument();
+    expect(sendAgain()).toBeEnabled();
+  });
+
+  it("says that it's on its way when one was sent a moment ago", async () => {
+    resendStatus = 429;
+    resendBody = { status: 429, code: "MAIL_JUST_SENT", retryAfterSeconds: 25, message: "We sent it a moment ago. Check your inbox and spam, then try again in half a minute." };
+    const { user } = show(records);
+    await user.click(sendAgain());
+    expect(await screen.findByText(/^We sent it a moment ago\./)).toBeInTheDocument();
     expect(sendAgain()).toBeEnabled();
   });
 

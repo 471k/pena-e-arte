@@ -625,6 +625,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "If it says \"We couldn't confirm your email\", the link is too old. Sign in and click \"Send the link again\".",
     ],
     tips: [
+      "\"We sent it a moment ago\" means an email is already on its way. Look in your inbox and in spam; the message says when you can send another.",
       "A studio may have entered your bookings or forms before you had an account. They appear, without a new sign-in, once your email is confirmed.",
       "Setting a password from a link we emailed you confirms your email too, and so does signing in with Google.",
       "You can already book at a studio that has nothing for your email yet. If the page says \"Confirm your email first\", the studio does: confirm it, then send again. Everything you typed stays.",
@@ -645,6 +646,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "Changing your password signs out every other device. The one you change it on stays signed in.",
+      "After five wrong passwords in a row, here or on the sign-in page, you're asked to wait before the next try: half a minute at first, up to 15 minutes if it keeps happening. The message says how long. Your account is never locked.",
     ],
     relatedArticleIds: ["client-change-email", "client-signed-in-devices"],
   },
@@ -685,6 +687,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Your current email stays active until you confirm the new one, so you won't be locked out mid-change.",
       "A notice is sent to your old email when the change completes, in case it wasn't you.",
+      "\"We sent it a moment ago\" means the link is already on its way to that address. Look in the inbox and in spam before you ask for another; the message says when you can.",
+      "After five wrong passwords in a row you're asked to wait before the next try, as on the sign-in page: half a minute at first, up to 15 minutes if it keeps happening.",
     ],
     relatedArticleIds: ["client-change-password"],
   },
@@ -3224,7 +3228,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "faq-sign-in-refused",
     roles: [Client, Artist, Owner, Admin],
     question: "Why does it say \"Email or password is wrong\"?",
-    answer: "One of the two isn't right, and the page doesn't say which, so that nobody can find out who has an account here. Check both: look for a typo in the email, press the eye to see your password, and see whether Caps Lock is on. If you're not sure of the password, use \"reset your password\" in the message; your email goes with you. If you signed up with Google, use the Google button instead: that account has no password until you set one. If it says \"Too many tries\", wait a minute and try again.",
+    answer: "One of the two isn't right, and the page doesn't say which, so that nobody can find out who has an account here. Check both: look for a typo in the email, press the eye to see your password, and see whether Caps Lock is on. If you're not sure of the password, use \"reset your password\" in the message; your email goes with you. If you signed up with Google, use the Google button instead: that account has no password until you set one. After five wrong passwords in a row, it says how long to wait before the next try: half a minute at first, up to 15 minutes if it keeps happening. Wrong passwords never lock your account. A new password from \"Forgot password?\" or the Google button gets you in without waiting. If it says \"Too many tries\" without a time, wait a minute and try again.",
     relatedArticleIds: ["client-change-password"],
   },
   {

@@ -243,6 +243,7 @@ public class RegisterStudioOwnerEndpointTests(DatabaseFixture fixture)
                     services.AddScoped<ICurrentUser, CurrentUserService>();
                     services.AddSingleton<IRequestSessionContext>(new FakeRequestSession());
                     services.AddScoped<IIdentityService, IdentityService>();
+                    services.AddFreePace();
                     services.AddSingleton(TimeProvider.System);
                     services.AddSingleton(Substitute.For<IJobScheduler>());
                     services.AddSingleton(Substitute.For<ISessionRevocationStore>());

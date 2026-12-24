@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Pena_e_Arte.Domain.Interfaces;
@@ -29,9 +31,20 @@ public static class TestIdentity
         TimeProvider? time = null,
         ILogger<IdentityService>? logger = null,
         IJobScheduler? jobs = null,
-        ISessionRevocationStore? revocations = null) =>
+        ISessionRevocationStore? revocations = null,
+        ISignInPace? signInPace = null) =>
         new(users, config, fixture.CreateDbContext(Guid.Empty), device ?? new FakeRequestSession(),
             time ?? TimeProvider.System, logger ?? NullLogger<IdentityService>.Instance,
             jobs ?? NSubstitute.Substitute.For<IJobScheduler>(),
-            revocations ?? NSubstitute.Substitute.For<ISessionRevocationStore>());
+            revocations ?? NSubstitute.Substitute.For<ISessionRevocationStore>(),
+            signInPace ?? NSubstitute.Substitute.For<ISignInPace>(), new StandInPassword());
+
+    /// <summary>For a hand-built host with the real <see cref="IdentityService"/>: nobody has to wait (that needs Redis).</summary>
+    public static IServiceCollection AddFreePace(this IServiceCollection services)
+    {
+        services.TryAddSingleton(NSubstitute.Substitute.For<ISignInPace>());
+        services.TryAddSingleton(NSubstitute.Substitute.For<IAuthMailPace>());
+        services.TryAddSingleton<StandInPassword>();
+        return services;
+    }
 }

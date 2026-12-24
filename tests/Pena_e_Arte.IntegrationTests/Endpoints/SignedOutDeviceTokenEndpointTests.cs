@@ -460,6 +460,7 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
                     services.AddScoped<ICurrentUser, CurrentUserService>();
                     services.AddScoped<IRequestSessionContext, RequestSessionContext>();
                     services.AddScoped<IIdentityService, IdentityService>();
+                    services.AddFreePace();
                     services.AddSingleton(TimeProvider.System);
                     services.AddSingleton(Substitute.For<IUserAgentParser>());
                     services.AddSingleton(subscriptions);

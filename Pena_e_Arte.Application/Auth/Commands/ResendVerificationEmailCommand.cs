@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.Application.Auth.Commands;
@@ -11,6 +12,7 @@ public class ResendVerificationEmailHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     IAppSettings appSettings,
+    IAuthMailPace mailPace,
     ILogger<ResendVerificationEmailHandler> logger)
     : IRequestHandler<ResendVerificationEmailCommand>
 {
@@ -21,6 +23,9 @@ public class ResendVerificationEmailHandler(
 
         string? email = await identity.GetUserEmailAsync(command.UserId, ct);
         if (string.IsNullOrEmpty(email)) return;
+
+        TimeSpan wait = await mailPace.TryTakeAsync(AuthMailKinds.ConfirmEmail, email, ct);
+        if (wait > TimeSpan.Zero) throw new MailJustSentException(wait);
 
         try
         {
@@ -34,6 +39,7 @@ public class ResendVerificationEmailHandler(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to resend verification email for user {@UserId}", command.UserId);
+            await mailPace.GiveBackAsync(AuthMailKinds.ConfirmEmail, email, ct);
         }
     }
 }

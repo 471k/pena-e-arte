@@ -11,6 +11,7 @@ import { FieldHint } from "@/shared/components/ui/field-hint";
 import { PasswordInput } from "@/shared/components/ui/password-input";
 import { PasswordMatchIndicator } from "@/shared/components/ui/password-match-indicator";
 import { useChangePasswordMutation } from "../authApi";
+import { tryAgainLater } from "../tryAgainLater";
 
 const schema = z
   .object({
@@ -53,7 +54,7 @@ export function ChangePasswordPage() {
       newPassword:     values.newPassword,
     });
     if ("error" in result) {
-      toast.error("Failed to change password. Check your current password.");
+      toast.error(tryAgainLater(result.error) ?? "Failed to change password. Check your current password.");
     } else {
       toast.success("Password changed.");
       goBack();

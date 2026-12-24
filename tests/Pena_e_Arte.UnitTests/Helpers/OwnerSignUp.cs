@@ -33,7 +33,7 @@ public static class OwnerSignUp
 
         return new RegisterStudioOwnerHandler(
             db, identity, Substitute.For<IOAuthTokenValidator>(), jobs, sender, emailRenderer,
-            Substitute.For<INotificationService>(), appSettings, clock, logger);
+            Substitute.For<INotificationService>(), appSettings, Substitute.For<IAuthMailPace>(), clock, logger);
     }
 
     public static RegisterStudioOwnerCommand Command(RegisterStudioRequest studio) =>

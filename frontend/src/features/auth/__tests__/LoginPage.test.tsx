@@ -322,6 +322,27 @@ describe("LoginPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("after wrong passwords, says how long to wait and links to the reset page", async () => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/login", () =>
+        HttpResponse.json({
+          status: 429, code: "SIGN_IN_TOO_SOON", retryAfterSeconds: 120,
+          message: "Too many wrong tries. Wait 2 minutes, then try again, or reset your password.",
+        }, { status: 429 }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.type(screen.getByLabelText(/email/i), "ana@example.com");
+    await user.type(screen.getByLabelText("Password"), "Password1!");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByText(/Too many wrong tries\. Wait 2 minutes/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "reset your password" })).toHaveAttribute("href", "/forgot-password");
+    expect(screen.getByLabelText(/email/i)).toHaveValue("ana@example.com");
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  });
+
   it("shows rate-limit message on 429 response", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/login", () =>
