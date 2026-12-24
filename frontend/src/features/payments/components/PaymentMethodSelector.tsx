@@ -27,6 +27,7 @@ import { describeCardPaymentError } from "@/features/payments/cardPaymentError";
 import { useGetSavedPaymentMethodsQuery } from "@/features/saved-payment-methods/savedPaymentMethodsApi";
 import type { SavedPaymentMethodResponse } from "@/features/saved-payment-methods/savedPaymentMethod.types";
 import { RedeemGiftCardField } from "@/features/gift-cards/components/RedeemGiftCardField";
+import { apiErrorBody, isEmailNotConfirmed } from "@/shared/utils/apiError";
 
 type Tab = "card" | "cash" | "saved";
 
@@ -399,7 +400,9 @@ function SavedCardTab({
     if (!effectiveMethodId) return;
     const result = await payWithSavedCard({ appointmentId, savedPaymentMethodId: effectiveMethodId });
     if ("error" in result) {
-      onError("Could not start payment with this card. Please try again.");
+      onError(isEmailNotConfirmed(result.error)
+        ? apiErrorBody(result.error)?.message ?? ""
+        : "Could not start payment with this card. Please try again.");
       return;
     }
     if (result.data.status === "Captured" || result.data.status === "Paid") {

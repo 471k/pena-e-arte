@@ -32,6 +32,8 @@ import { extraErrorItem, rhfErrorItems } from "@/shared/utils/formErrorItems";
 import { usePresignedUpload } from "@/shared/hooks/usePresignedUpload";
 import { generateUuid } from "@/shared/utils/uuid";
 import { IntakeAttachmentField, INTAKE_ATTACHMENT_WAIT } from "./IntakeAttachmentField";
+import { ConfirmEmailFirst } from "@/features/auth/components/ConfirmEmailFirst";
+import { isEmailNotConfirmed } from "@/shared/utils/apiError";
 
 const DEFAULT_CONSENT_TEXT =
   "By submitting this form, you consent to sharing your medical history and " +
@@ -161,7 +163,7 @@ export function SubmitIntakeFormPage() {
   );
   const { data: activeTemplate } = useGetActiveConsentTemplateQuery({ kind: "IntakeFormConsent" });
   const { data: intakeTemplate } = useGetActiveIntakeFormTemplateQuery();
-  const [submitIntakeForm, { isLoading, isSuccess, isError, reset: resetMutation }] =
+  const [submitIntakeForm, { isLoading, isSuccess, isError, error: submitError, reset: resetMutation }] =
     useSubmitIntakeFormMutation();
 
   const fields: IntakeFormFieldDefinition[] = useMemo(() => {
@@ -418,7 +420,8 @@ export function SubmitIntakeFormPage() {
             )}
           </div>
 
-          {isError && (
+          <ConfirmEmailFirst error={submitError} />
+          {isError && !isEmailNotConfirmed(submitError) && (
             <p className="text-sm text-destructive-text text-center">
               Failed to submit. Please try again.
             </p>

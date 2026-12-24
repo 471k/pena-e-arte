@@ -127,4 +127,23 @@ public class GetMyStudioJoinInvitesHandlerTests
 
         result.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task Handle_CallersEmailIsNotConfirmed_ReturnsNothing()
+    {
+        await SeedStudio();
+        _db.StudioJoinInvites.Add(new StudioJoinInvite
+        {
+            StudioId = _studioId,
+            InvitedEmail = "jane@example.com",
+            FirstName = "Jane",
+            LastName = "Doe",
+            Status = StudioJoinInviteStatus.Pending,
+            ExpiresAt = DateTime.UtcNow.AddDays(1),
+        });
+        await _db.SaveChangesAsync();
+        GetMyStudioJoinInvitesHandler sut = new(_db, _currentUser with { EmailConfirmed = false });
+
+        (await sut.Handle(new GetMyStudioJoinInvitesQuery(), default)).Should().BeEmpty();
+    }
 }

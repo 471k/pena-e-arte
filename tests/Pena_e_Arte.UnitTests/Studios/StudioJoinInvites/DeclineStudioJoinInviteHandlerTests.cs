@@ -69,4 +69,16 @@ public class DeclineStudioJoinInviteHandlerTests
 
         await act.Should().ThrowAsync<NotFoundException>();
     }
+
+    [Fact]
+    public async Task Handle_CallersEmailIsNotConfirmed_AsksToConfirm_AndTheInviteStaysPending()
+    {
+        Guid inviteId = await SeedPendingInvite();
+        DeclineStudioJoinInviteHandler sut = new(_db, _currentUser with { EmailConfirmed = false });
+
+        Func<Task> act = () => sut.Handle(new DeclineStudioJoinInviteCommand(inviteId), default);
+
+        await act.Should().ThrowAsync<EmailNotConfirmedException>();
+        _db.StudioJoinInvites.Single(i => i.Id == inviteId).Status.Should().Be(StudioJoinInviteStatus.Pending);
+    }
 }

@@ -2,6 +2,22 @@ using Pena_e_Arte.Domain.Enums;
 
 namespace Pena_e_Arte.Domain.Interfaces;
 
+/// <summary>
+/// What <see cref="IIdentityService.LoginWithVerifiedEmailAsync"/> did. <c>ConfirmedNow</c>: the account's email was not
+/// confirmed before this sign-in. <c>PasswordRemoved</c>: it had a password, which no longer works.
+/// </summary>
+public sealed record VerifiedEmailSignIn(
+    bool Success,
+    string? AccessToken,
+    string? RefreshToken,
+    string? Error,
+    Guid UserId,
+    bool ConfirmedNow,
+    bool PasswordRemoved)
+{
+    public static VerifiedEmailSignIn Refused(string error) => new(false, null, null, error, Guid.Empty, false, false);
+}
+
 public interface IIdentityService
 {
     /// <summary>
@@ -35,8 +51,10 @@ public interface IIdentityService
     /// token itself (missing user, malformed, or expired) rather than the new
     /// password failing policy — ASP.NET Core Identity's token provider does not
     /// distinguish "expired" from "malformed", so both surface the same flag.
+    /// The token reached the person by email, so a successful reset also confirms the email. <paramref name="UserId"/> is
+    /// the account then, and null after a failure.
     /// </summary>
-    Task<(bool Success, string[] Errors, bool TokenInvalid)> ResetPasswordAsync(string email, string token, string newPassword);
+    Task<(bool Success, string[] Errors, bool TokenInvalid, Guid? UserId)> ResetPasswordAsync(string email, string token, string newPassword);
     /// <summary>
     /// PB3: renews one device's session and returns a new token for it (the old one stops working). A token that
     /// was already replaced ends the session, except in the moments after a renewal (a second tab).
@@ -65,6 +83,8 @@ public interface IIdentityService
     /// </summary>
     Task<bool> IsCallerSessionEndedAsync(Guid userId, CancellationToken ct);
     Task<string> GenerateEmailConfirmationTokenAsync(Guid userId);
+    /// <summary>Confirms the email with the emailed token. An email that is confirmed already answers success, whatever the
+    /// token: nothing changes, and an older link (a guest's welcome email has two) must not end in an error.</summary>
     Task<(bool Success, string[] Errors)> ConfirmEmailAsync(Guid userId, string token, CancellationToken ct);
     Task<bool> IsEmailConfirmedAsync(Guid userId, CancellationToken ct);
     Task<string?> GetUserEmailAsync(Guid userId, CancellationToken ct);
@@ -100,10 +120,13 @@ public interface IIdentityService
 
     /// <summary>
     /// Issues a JWT for a user identified only by their verified email address.
-    /// The caller is responsible for having already validated the OAuth ID token.
+    /// The caller is responsible for having already validated the OAuth ID token, and that the provider confirmed the email.
     /// Returns an error if no account exists with that email.
+    /// The first such sign-in to an account whose email was not confirmed confirms it, removes the password (set by
+    /// someone who had not shown that the address is theirs), makes older emailed links stop working and ends every other
+    /// session, before the new session starts.
     /// </summary>
-    Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginWithVerifiedEmailAsync(string email);
+    Task<VerifiedEmailSignIn> LoginWithVerifiedEmailAsync(string email);
 
     /// <summary>
     /// Creates an Identity user without a password (OAuth-only account).

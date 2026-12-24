@@ -18,7 +18,7 @@ public class SwitchStudioHandlerTests
     private readonly FakeCurrentUser _currentUser = FakeCurrentUser.Client();
 
     private SwitchStudioHandler CreateSut() => new(
-        _db, _identity, _currentUser, NullLogger<SwitchStudioHandler>.Instance);
+        _db, _identity, _currentUser, ConfirmedAccounts.Linker(_db, _identity), NullLogger<SwitchStudioHandler>.Instance);
 
     private void IdentityIssuesTokens() =>
         _identity.IssueTokensForTenantAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -77,6 +77,7 @@ public class SwitchStudioHandlerTests
         _db.Clients.Add(template);
         await _db.SaveChangesAsync();
         IdentityIssuesTokens();
+        _identity.HasClientAccount(_currentUser.UserId, "ana@example.com", confirmed: false, homeStudioId);
 
         SwitchStudioResponse response = await CreateSut().Handle(
             new SwitchStudioCommand(new SwitchStudioRequest(targetStudioId)), default);
@@ -91,7 +92,7 @@ public class SwitchStudioHandlerTests
     }
 
     [Fact]
-    public async Task Handle_UserHasNoClientRowAnywhere_CreatesClientRowFromCurrentUserEmail()
+    public async Task Handle_UserHasNoClientRowAnywhere_CreatesClientRowFromTheAccountsEmail()
     {
         // A studio-less registrant (see RegisterUserHandler) has zero Client rows
         // anywhere — this is their first-ever studio membership, seeded from the
@@ -102,7 +103,9 @@ public class SwitchStudioHandlerTests
         IdentityIssuesTokens();
 
         FakeCurrentUser currentUser = new(Guid.NewGuid(), "client", "ana@example.com");
-        SwitchStudioHandler sut = new(_db, _identity, currentUser, NullLogger<SwitchStudioHandler>.Instance);
+        _identity.HasClientAccount(currentUser.UserId, "ana@example.com", confirmed: false);
+        SwitchStudioHandler sut = new(
+            _db, _identity, currentUser, ConfirmedAccounts.Linker(_db, _identity), NullLogger<SwitchStudioHandler>.Instance);
 
         SwitchStudioResponse response = await sut.Handle(
             new SwitchStudioCommand(new SwitchStudioRequest(targetStudioId)), default);
@@ -123,7 +126,8 @@ public class SwitchStudioHandlerTests
         IdentityIssuesTokens();
 
         FakeCurrentUser currentUser = new(Guid.NewGuid(), "client", null);
-        SwitchStudioHandler sut = new(_db, _identity, currentUser, NullLogger<SwitchStudioHandler>.Instance);
+        SwitchStudioHandler sut = new(
+            _db, _identity, currentUser, ConfirmedAccounts.Linker(_db, _identity), NullLogger<SwitchStudioHandler>.Instance);
 
         Func<Task> act = () => sut.Handle(
             new SwitchStudioCommand(new SwitchStudioRequest(targetStudioId)), default);
@@ -151,6 +155,80 @@ public class SwitchStudioHandlerTests
 
         await _identity.Received(1).EnsureTenantClaimAsync(_currentUser.UserId, studioId, Arg.Any<CancellationToken>());
         await _identity.Received(1).IssueTokensForTenantAsync(_currentUser.UserId, studioId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_TheStudioHasARecordForTheAccountsEmail_Confirmed_LinksIt_AndKeepsWhatTheStudioWrote()
+    {
+        (Guid studioId, Client record) = await StudioWithRecordAsync(confirmed: true);
+
+        SwitchStudioResponse response = await CreateSut().Handle(
+            new SwitchStudioCommand(new SwitchStudioRequest(studioId)), default);
+
+        response.IsNewMembership.Should().BeFalse();
+        _db.Clients.Should().ContainSingle().Which.UserId.Should().Be(_currentUser.UserId);
+        record.FirstName.Should().Be("Anna");
+        record.Phone.Should().Be("555-9999");
+        await _identity.Received(1).IssueTokensForTenantAsync(_currentUser.UserId, studioId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_TheStudioHasARecordForTheAccountsEmail_NotConfirmed_AsksToConfirm_AndWritesNothing()
+    {
+        (Guid studioId, Client record) = await StudioWithRecordAsync(confirmed: false);
+
+        Func<Task> act = () => CreateSut().Handle(new SwitchStudioCommand(new SwitchStudioRequest(studioId)), default);
+
+        await act.Should().ThrowAsync<EmailNotConfirmedException>();
+        await NothingWrittenAsync(record, expectedUserId: null);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_TheRecordIsDeletedOrSomeoneElses_SaysSo_AndWritesNothing(bool deleted)
+    {
+        (Guid studioId, Client record) = await StudioWithRecordAsync(confirmed: true);
+        Guid? someoneElse = deleted ? null : Guid.NewGuid();
+        record.UserId = someoneElse;
+        record.DeletedAt = deleted ? new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc) : null;
+        await _db.SaveChangesAsync();
+
+        Func<Task> act = () => CreateSut().Handle(new SwitchStudioCommand(new SwitchStudioRequest(studioId)), default);
+
+        await act.Should().ThrowAsync<ConflictException>()
+            .WithMessage("This studio already uses your email for another client. Ask the studio to sort it out.");
+        await NothingWrittenAsync(record, expectedUserId: someoneElse);
+    }
+
+    private async Task<(Guid StudioId, Client Record)> StudioWithRecordAsync(bool confirmed)
+    {
+        Guid studioId = Guid.NewGuid();
+        _db.Studios.Add(new Studio { Id = studioId });
+        Client record = new()
+        {
+            StudioId = studioId,
+            FirstName = "Anna",
+            LastName = "R.",
+            Email = "ana@example.com",
+            Phone = "555-9999",
+        };
+        _db.Clients.Add(record);
+        await _db.SaveChangesAsync();
+        IdentityIssuesTokens();
+        _identity.HasClientAccount(_currentUser.UserId, "ana@example.com", confirmed);
+        // The linker reads the studios after the claim was added, as the real service would.
+        _identity.When(i => i.EnsureTenantClaimAsync(_currentUser.UserId, studioId, Arg.Any<CancellationToken>()))
+            .Do(_ => _identity.GetTenantIdsAsync(_currentUser.UserId, Arg.Any<CancellationToken>()).Returns([studioId]));
+        return (studioId, record);
+    }
+
+    private async Task NothingWrittenAsync(Client record, Guid? expectedUserId)
+    {
+        _db.Clients.Should().ContainSingle();
+        record.UserId.Should().Be(expectedUserId);
+        await _identity.DidNotReceiveWithAnyArgs().EnsureTenantClaimAsync(default, default, default);
+        await _identity.DidNotReceiveWithAnyArgs().IssueTokensForTenantAsync(default, default, default);
     }
 
     [Fact]

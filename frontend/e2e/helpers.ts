@@ -13,7 +13,9 @@ export const PAYMENT_ID = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
 // The decodeToken() utility reads the MS role claim key from the JWT payload.
 export const MS_ROLE_CLAIM = "http://schemas.microsoft.com/ws/2008/06/identity/claims/role";
 
-export function makeJwt(role: string, sub: string, email: string, tenantId: string = STUDIO_ID): string {
+export function makeJwt(
+  role: string, sub: string, email: string, tenantId: string = STUDIO_ID, more: Record<string, string> = {},
+): string {
   const header  = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64");
   const payload = Buffer.from(
     JSON.stringify({
@@ -23,6 +25,7 @@ export function makeJwt(role: string, sub: string, email: string, tenantId: stri
       tenant_id: tenantId,
       [MS_ROLE_CLAIM]: role,
       exp: Math.floor(Date.now() / 1000) + 3600,
+      ...more,
     }),
   ).toString("base64");
   return `${header}.${payload}.fakesig`;

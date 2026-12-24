@@ -29,6 +29,7 @@ public class BookingDraftIntegrationTests(DatabaseFixture fixture)
         public string? Email => null;
         public bool IsAuthenticated => true;
         public bool IsImpersonating => false;
+        public bool EmailConfirmed => true;
     }
 
     private static ICurrentTenant Tenant(Guid studioId)

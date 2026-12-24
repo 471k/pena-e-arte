@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 
@@ -642,6 +643,155 @@ public class IdentityServiceTests(DatabaseFixture fixture)
     }
 
     private static string UniqueEmail() => $"user-{Guid.NewGuid():N}@test.com";
+
+    // ── Whose account an address is ─────────────────────────────────────────────
+
+    [Fact]
+    public async Task AnAddressThatOnlyLooksTheSame_IsNotThisAccounts()
+    {
+        UserManager<IdentityUser> um = await BuildUserManagerAsync();
+        IdentityService sut = CreateSut(um);
+        (string email, Guid userId) = await CreateAndFetchUserAsync(sut, um, UniqueEmail());
+        (_, Guid otherId) = await CreateAndFetchUserAsync(sut, um, UniqueEmail());
+        string lookalike = email.Replace("@test.com", "@tèst.com", StringComparison.Ordinal);
+        (await um.FindByEmailAsync(lookalike)).Should().NotBeNull("the database's own comparison ignores the accent");
+
+        (await sut.LoginAsync(lookalike, "Password1!")).Success.Should().BeFalse();
+        (await sut.GeneratePasswordResetTokenAsync(lookalike)).Token.Should().BeNull();
+        (_, string? reset, _) = await sut.GeneratePasswordResetTokenAsync(email);
+        (await sut.ResetPasswordAsync(lookalike, reset!, "Another2!")).TokenInvalid.Should().BeTrue();
+        (await sut.LoginWithVerifiedEmailAsync(lookalike)).Success.Should().BeFalse();
+        (await sut.GetUserIdByEmailAsync(lookalike, default)).Should().BeNull();
+
+        (await sut.GenerateChangeEmailTokenAsync(otherId, "Password1!", lookalike, default)).EmailTaken
+            .Should().BeTrue("an address that looks like an account's isn't free");
+        (await sut.GetUserIdByEmailAsync(email.ToUpperInvariant(), default)).Should().Be(userId);
+        (await sut.LoginAsync(email.ToUpperInvariant(), "Password1!")).Success.Should().BeTrue();
+    }
+
+    // ── What confirms an email ──────────────────────────────────────────────────
+
+    private const string OldPassword = "Password1!";
+    private const string NewPassword = "Another2!";
+
+    /// <summary>An account made with a password and not confirmed, signed in on one device, with every kind of link open.</summary>
+    private sealed record Unconfirmed(
+        string Email, Guid UserId, string RefreshToken, string ConfirmToken, string ResetToken, string NewEmail, string ChangeEmailToken);
+
+    private static async Task<Unconfirmed> UnconfirmedAccountAsync(IdentityService sut, UserManager<IdentityUser> um)
+    {
+        (string email, Guid userId) = await CreateAndFetchUserAsync(sut, um, UniqueEmail());
+        (_, _, string? refresh, _) = await sut.LoginAsync(email, OldPassword);
+        string newEmail = UniqueEmail();
+        (_, string? change, _, _) = await sut.GenerateChangeEmailTokenAsync(userId, OldPassword, newEmail, default);
+        (_, string? reset, _) = await sut.GeneratePasswordResetTokenAsync(email);
+        return new Unconfirmed(
+            email, userId, refresh!, await sut.GenerateEmailConfirmationTokenAsync(userId), reset!, newEmail, change!);
+    }
+
+    [Fact]
+    public async Task LoginWithVerifiedEmailAsync_FirstTimeOnAnUnconfirmedAccount_StartsItAfresh()
+    {
+        UserManager<IdentityUser> um = await BuildUserManagerAsync();
+        IdentityService sut = CreateSut(um);
+        Unconfirmed before = await UnconfirmedAccountAsync(sut, um);
+
+        VerifiedEmailSignIn signIn = await sut.LoginWithVerifiedEmailAsync(before.Email);
+
+        signIn.Should().BeEquivalentTo(new { Success = true, before.UserId, ConfirmedNow = true, PasswordRemoved = true });
+        (await sut.IsEmailConfirmedAsync(before.UserId, default)).Should().BeTrue();
+        (await sut.LoginAsync(before.Email, OldPassword)).Success.Should().BeFalse("the password set before went");
+        (await sut.RefreshTokenAsync(before.RefreshToken)).Success.Should().BeFalse("the older session ended");
+        (await sut.ResetPasswordAsync(before.Email, before.ResetToken, NewPassword)).TokenInvalid.Should().BeTrue();
+        (await sut.ConfirmChangeEmailAsync(before.UserId, before.NewEmail, before.ChangeEmailToken, default)).TokenInvalid.Should().BeTrue();
+        (await sut.RefreshTokenAsync(signIn.RefreshToken!)).Success.Should().BeTrue("the new session works");
+        (await um.FindByIdAsync(before.UserId.ToString()))!.Email.Should().Be(before.Email);
+    }
+
+    [Fact]
+    public async Task LoginWithVerifiedEmailAsync_AgainOrOnAConfirmedAccount_LeavesPasswordAndSessionsAlone()
+    {
+        UserManager<IdentityUser> um = await BuildUserManagerAsync();
+        IdentityService sut = CreateSut(um);
+        Unconfirmed account = await UnconfirmedAccountAsync(sut, um);
+        (await sut.ConfirmEmailAsync(account.UserId, account.ConfirmToken, default)).Success.Should().BeTrue();
+
+        VerifiedEmailSignIn signIn = await sut.LoginWithVerifiedEmailAsync(account.Email);
+
+        signIn.Should().BeEquivalentTo(new { Success = true, ConfirmedNow = false, PasswordRemoved = false });
+        (await sut.LoginAsync(account.Email, OldPassword)).Success.Should().BeTrue();
+        (await sut.RefreshTokenAsync(account.RefreshToken)).Success.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoginWithVerifiedEmailAsync_UnconfirmedWithoutAPassword_ConfirmsAndEndsTheOldLinks()
+    {
+        UserManager<IdentityUser> um = await BuildUserManagerAsync();
+        IdentityService sut = CreateSut(um);
+        Unconfirmed account = await UnconfirmedAccountAsync(sut, um);
+        IdentityUser user = (await um.FindByIdAsync(account.UserId.ToString()))!;
+        await um.RemovePasswordAsync(user);
+        string reset = await um.GeneratePasswordResetTokenAsync(user);
+
+        VerifiedEmailSignIn signIn = await sut.LoginWithVerifiedEmailAsync(account.Email);
+
+        signIn.Should().BeEquivalentTo(new { Success = true, ConfirmedNow = true, PasswordRemoved = false });
+        (await sut.ResetPasswordAsync(account.Email, reset, NewPassword)).TokenInvalid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ResetPasswordAsync_WithTheEmailedLink_ConfirmsTheEmail()
+    {
+        UserManager<IdentityUser> um = await BuildUserManagerAsync();
+        IdentityService sut = CreateSut(um);
+        Unconfirmed account = await UnconfirmedAccountAsync(sut, um);
+
+        (bool success, _, _, Guid? confirmed) = await sut.ResetPasswordAsync(account.Email, account.ResetToken, NewPassword);
+
+        success.Should().BeTrue();
+        confirmed.Should().Be(account.UserId);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        (await db.Users.SingleAsync(u => u.Id == account.UserId.ToString())).EmailConfirmed.Should().BeTrue();
+        (await sut.LoginAsync(account.Email, NewPassword)).Success.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("not-a-real-token", NewPassword)]
+    [InlineData(null, "123")] // the right link, a password the rules refuse
+    public async Task ResetPasswordAsync_Refused_ConfirmsNothing(string? token, string password)
+    {
+        UserManager<IdentityUser> um = await BuildUserManagerAsync();
+        IdentityService sut = CreateSut(um);
+        Unconfirmed account = await UnconfirmedAccountAsync(sut, um);
+
+        (await sut.ResetPasswordAsync(account.Email, token ?? account.ResetToken, password)).Success.Should().BeFalse();
+        // Something else saves the same account in the same request: the refused confirmation must not ride along.
+        await um.UpdateAsync((await um.FindByIdAsync(account.UserId.ToString()))!);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        (await db.Users.SingleAsync(u => u.Id == account.UserId.ToString())).EmailConfirmed.Should().BeFalse();
+    }
+
+    // A guest's welcome email holds both links: "confirm your email" and "set your password".
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheWelcomeEmailsTwoLinks_BothWork_InEitherOrder(bool confirmFirst)
+    {
+        UserManager<IdentityUser> um = await BuildUserManagerAsync();
+        IdentityService sut = CreateSut(um);
+        Unconfirmed guest = await UnconfirmedAccountAsync(sut, um);
+
+        if (confirmFirst)
+            (await sut.ConfirmEmailAsync(guest.UserId, guest.ConfirmToken, default)).Success.Should().BeTrue();
+        (await sut.ResetPasswordAsync(guest.Email, guest.ResetToken, NewPassword)).Success.Should().BeTrue();
+        if (!confirmFirst)
+            (await sut.ConfirmEmailAsync(guest.UserId, guest.ConfirmToken, default)).Success.Should().BeTrue();
+
+        (await sut.IsEmailConfirmedAsync(guest.UserId, default)).Should().BeTrue();
+        (await sut.LoginAsync(guest.Email, NewPassword)).Success.Should().BeTrue();
+    }
 
     // ── GetStudioOwnerUserIdAsync (DEC06 owner fallback) ────────────────────────
 

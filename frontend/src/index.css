@@ -670,7 +670,7 @@ html:has([data-theme="public-ink"]) {
    signedInPageHeight.test.ts holds the rule; docs/claude/frontend.md explains it. */
 [data-app-shell] {
   --shell-top: 3.5rem; /* the layouts' h-14 header */
-  --page-min-h: calc(100dvh - 3.5rem - var(--cookie-bar-h, 0px));
+  --page-min-h: calc(100dvh - 3.5rem - var(--cookie-bar-h, 0px) - var(--page-notice-h, 0px));
 }
 #root:has(> [data-app-shell]) {
   display: flex;

@@ -18,7 +18,8 @@ public class RegisterOAuthUserCommandTests
     private readonly FakeDbContext _db = FakeDbContext.Create();
     private readonly Guid _userId = Guid.NewGuid();
 
-    private RegisterOAuthUserHandler CreateSut() => new(_validator, _identity, _db, NullLogger<RegisterOAuthUserHandler>.Instance);
+    private RegisterOAuthUserHandler CreateSut() => new(
+        _validator, _identity, _db, ConfirmedAccounts.Linker(_db, _identity), NullLogger<RegisterOAuthUserHandler>.Instance);
 
     private static RegisterOAuthUserCommand Command(Guid? studioId = null, string provider = "google") =>
         new(new RegisterOAuthUserRequest(provider, "google-token", "client", studioId));
@@ -85,12 +86,13 @@ public class RegisterOAuthUserCommandTests
         await _db.SaveChangesAsync();
         ValidatorReturns("client@example.com");
         IdentitySucceeds();
+        _identity.HasClientAccount(_userId, "client@example.com", confirmed: true, studioId);
 
         await CreateSut().Handle(
             new RegisterOAuthUserCommand(new RegisterOAuthUserRequest("google", "google-token", "client", studioId)),
             default);
 
-        _db.Clients.Single(c => c.Id == preCreated.Id).UserId.Should().Be(_userId);
+        _db.Clients.Should().ContainSingle().Which.UserId.Should().Be(_userId);
     }
 
     [Fact]

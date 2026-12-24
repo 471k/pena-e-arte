@@ -3,8 +3,10 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Pena_e_Arte.Application.Auth.Commands;
+using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.UnitTests.Helpers;
 
 namespace Pena_e_Arte.UnitTests.Auth;
 
@@ -16,7 +18,25 @@ public class ConfirmChangeEmailHandlerTests
     private readonly ILogger<ConfirmChangeEmailHandler> _logger = Substitute.For<ILogger<ConfirmChangeEmailHandler>>();
     private readonly Guid _userId = Guid.NewGuid();
 
-    private ConfirmChangeEmailHandler CreateSut() => new(_identity, _emailRenderer, _notifications, _logger);
+    private readonly FakeDbContext _db = FakeDbContext.Create();
+
+    private ConfirmChangeEmailHandler CreateSut() => new(
+        _identity, _emailRenderer, _notifications, ConfirmedAccounts.Linker(_db, _identity), _logger);
+
+    [Fact]
+    public async Task Handle_ValidToken_LinksTheRecordAStudioKeepsUnderTheNewEmail()
+    {
+        Client record = new() { StudioId = Guid.NewGuid(), FirstName = "Ana", LastName = "Hoxha", Email = "new@test.com" };
+        _db.Clients.Add(record);
+        await _db.SaveChangesAsync();
+        _identity.HasClientAccount(_userId, "new@test.com", confirmed: true, record.StudioId);
+        _identity.ConfirmChangeEmailAsync(_userId, "new@test.com", "token", Arg.Any<CancellationToken>())
+                 .Returns((true, Array.Empty<string>(), false, false));
+
+        await CreateSut().Handle(new ConfirmChangeEmailCommand(_userId, "new@test.com", "token"), default);
+
+        record.UserId.Should().Be(_userId);
+    }
 
     [Fact]
     public async Task Handle_ValidToken_DoesNotThrow()

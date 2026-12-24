@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   CalendarDays, Palette, FileText, ScrollText, User, Building2, MessageCircle,
   ListOrdered, ListChecks, Package as PackageIcon, CreditCard, Layers,
@@ -17,6 +17,7 @@ import { useNavShell } from "@/shared/hooks/useNavShell";
 import { withoutNavHrefs } from "@/shared/utils/navSections";
 import type { NavSection } from "@/shared/types/navItem";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { ConfirmEmailNotice } from "@/features/auth/components/ConfirmEmailNotice";
 import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
@@ -88,6 +89,7 @@ const PACKAGES_HREF = "/packages/buy";
 export function ClientLayout() {
   const dispatch  = useAppDispatch();
   const navigate  = useNavigate();
+  const { pathname } = useLocation();
   const tenantId  = useAppSelector((s) => s.auth.tenantId);
   const { data: capabilities } = useGetPaymentCapabilitiesQuery(undefined, { skip: !tenantId });
   const savedCardsAvailable = capabilities?.savedCardsAvailable === true;
@@ -138,6 +140,8 @@ export function ClientLayout() {
       <div className="flex flex-1 min-h-0">
         <AppSidebar sections={sections} revealTourId={revealTourId} />
         <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 pb-[var(--cookie-bar-h,0px)] focus:outline-none">
+          {/* The booking page shows the same notice inside its own column. */}
+          {pathname !== "/book" && <ConfirmEmailNotice about="records" layout="strip" />}
           <Outlet />
         </div>
       </div>

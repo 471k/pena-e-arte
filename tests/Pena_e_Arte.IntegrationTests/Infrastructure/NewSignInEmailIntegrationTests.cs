@@ -245,7 +245,9 @@ public class NewSignInEmailIntegrationTests(DatabaseFixture fixture)
     public async Task AGoogleOrAppleSignIn_IsASignInToo()
     {
         Rig r = await BuildAsync();
-        (string email, _) = await NewUserAsync(r, "owner");
+        (string email, Guid userId) = await NewUserAsync(r, "owner");
+        // Confirmed, as an owner's email is by then: the first provider sign-in to one that isn't also ends its sessions.
+        await r.Identity.ConfirmEmailAsync(userId, await r.Identity.GenerateEmailConfirmationTokenAsync(userId), default);
         await SignInAsync(r, email, "Chrome on Windows");
         await RunQueuedAsync(r);
 
@@ -253,9 +255,9 @@ public class NewSignInEmailIntegrationTests(DatabaseFixture fixture)
         // ids, and half the runs would call the Google sign-in the account's first.
         r.Clock.UtcNow = r.Clock.UtcNow.AddSeconds(1);
         r.Device.DeviceLabel = "Chrome Mobile on Android";
-        (bool ok, _, _, _) = await r.Identity.LoginWithVerifiedEmailAsync(email);
+        VerifiedEmailSignIn signIn = await r.Identity.LoginWithVerifiedEmailAsync(email);
 
-        ok.Should().BeTrue();
+        signIn.Success.Should().BeTrue();
         (await RunQueuedAsync(r)).Should().Equal(NewSignInEmailOutcome.Sent);
         r.Sent.Should().ContainSingle();
     }

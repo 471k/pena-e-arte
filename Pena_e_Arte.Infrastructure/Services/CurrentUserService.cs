@@ -20,6 +20,9 @@ public class CurrentUserService(IHttpContextAccessor httpContextAccessor) : ICur
     public bool IsAuthenticated =>
         httpContextAccessor.HttpContext?.User.Identity?.IsAuthenticated ?? false;
 
+    public bool EmailConfirmed =>
+        httpContextAccessor.HttpContext?.User.FindFirstValue("email_verified") == "true";
+
     public bool IsImpersonating =>
         httpContextAccessor.HttpContext?.User.FindFirst("imp") is not null;
 }

@@ -28,8 +28,7 @@ public class PurchasePackageHandler(
     {
         GiftCardAndPackageSalesGuard.EnsureOnSale(paymentProvider);
 
-        Client client = await db.FindClientForUserAsync(currentUser, ct)
-            ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
+        Client client = await db.RequireClientForUserAsync(currentUser, ct);
 
         Package package = await db.Packages
             .FirstOrDefaultAsync(p => p.Id == command.Request.PackageId && p.IsActive, ct)

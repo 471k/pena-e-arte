@@ -16,15 +16,18 @@ import {
   useAddSavedPaymentMethodMutation,
   useDeleteSavedPaymentMethodMutation,
 } from "../savedPaymentMethodsApi";
+import { useAppDispatch } from "@/app/hooks";
+import { toastIfEmailNotConfirmed } from "@/features/auth/confirmEmailToast";
 import type { SavedPaymentMethodResponse } from "../savedPaymentMethod.types";
 
 function CardRow({ method }: { method: SavedPaymentMethodResponse }) {
+  const dispatch = useAppDispatch();
   const [deleteMethod, { isLoading }] = useDeleteSavedPaymentMethodMutation();
 
   async function handleDelete() {
     const result = await deleteMethod(method.id);
     if ("error" in result) {
-      toast.error("Failed to remove card. Please try again.");
+      if (!toastIfEmailNotConfirmed(dispatch, result.error)) toast.error("Failed to remove card. Please try again.");
     } else {
       toast.success("Card removed.");
     }
@@ -78,6 +81,7 @@ export function SavedPaymentMethodsPage() {
 
   const { data: methods, isLoading, isError, refetch } = useGetSavedPaymentMethodsQuery(undefined, { skip: !hasStudio });
   const { data: capabilities, isLoading: isLoadingCapabilities } = useGetPaymentCapabilitiesQuery(undefined, { skip: !hasStudio });
+  const dispatch = useAppDispatch();
   const [addMethod, { isLoading: isAdding }] = useAddSavedPaymentMethodMutation();
   const [formKey, setFormKey] = useState(0);
   // Counsel 5.10: POK's form sends data to third parties as soon as it loads, so it loads only after the click. It then
@@ -140,7 +144,7 @@ export function SavedPaymentMethodsPage() {
         : "Card saved.");
       // Remounts AddCardForm so it resets to a fresh, empty state for the next card.
       setFormKey((k) => k + 1);
-    } else {
+    } else if (!toastIfEmailNotConfirmed(dispatch, result.error)) {
       toast.error("Failed to save card. Please try again.");
     }
   }

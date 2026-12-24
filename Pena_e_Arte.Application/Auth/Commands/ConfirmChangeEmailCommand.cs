@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 
@@ -11,6 +12,7 @@ public class ConfirmChangeEmailHandler(
     IIdentityService identity,
     IEmailRenderer emailRenderer,
     INotificationService notifications,
+    ClientRecordLinker linker,
     ILogger<ConfirmChangeEmailHandler> logger)
     : IRequestHandler<ConfirmChangeEmailCommand>
 {
@@ -30,6 +32,8 @@ public class ConfirmChangeEmailHandler(
             throw new BusinessRuleViolationException(
                 errors.Length > 0 ? string.Join("; ", errors) : "Could not change email.");
         }
+
+        await linker.TryLinkAsync(command.UserId, ct);
 
         if (!string.IsNullOrEmpty(oldEmail))
         {

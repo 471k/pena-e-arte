@@ -213,6 +213,16 @@ public class RegisterStudioOwnerHandlerTests
     }
 
     [Fact]
+    public async Task EmailTheProviderHasNotConfirmed_Refused_NothingWritten()
+    {
+        _oauth.ValidateGoogleTokenAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new OAuthUserInfo(Email, "google-1", null, EmailVerified: false));
+
+        await ShouldRefuse<BusinessRuleViolationException>(
+            WithGoogle(), "Google hasn't confirmed this email address. Go back and use a password instead.");
+    }
+
+    [Fact]
     public async Task OAuthEmailDiffersOnlyInCase_Accepted()
     {
         _oauth.ValidateGoogleTokenAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())

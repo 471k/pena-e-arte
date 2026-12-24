@@ -85,7 +85,7 @@ public class RegisterUserHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ClientRoleWithExistingClientRecord_LinksUserId()
+    public async Task Handle_TheStudioHasARecordForThatEmail_LeavesItUnlinked_MakesNoSecondOne_AndSendsTheConfirmation()
     {
         Guid studioId = Guid.NewGuid();
         Client preCreated = new()
@@ -103,7 +103,34 @@ public class RegisterUserHandlerTests
             new RegisterUserCommand(new RegisterUserRequest("client@example.com", "Password1!", "client", studioId)),
             default);
 
-        _db.Clients.Single(c => c.Id == preCreated.Id).UserId.Should().Be(_userId);
+        _db.Clients.Should().ContainSingle().Which.UserId.Should().BeNull();
+        await _notifications.Received(1).SendEmailAsync(
+            "client@example.com", "Confirm your TattooOS account", Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    // (StudioId, Email) is unique over deleted records too, so a second one would fail the whole sign-up.
+    [Fact]
+    public async Task Handle_TheStudioDeletedARecordWithThatEmail_MakesNoSecondOne()
+    {
+        Guid studioId = Guid.NewGuid();
+        _db.Clients.Add(new Client
+        {
+            StudioId = studioId,
+            FirstName = "Pre",
+            LastName = "Created",
+            Email = "client@example.com",
+            DeletedAt = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+        });
+        await _db.SaveChangesAsync();
+        IdentitySucceeds();
+
+        await CreateSut().Handle(
+            new RegisterUserCommand(new RegisterUserRequest("client@example.com", "Password1!", "client", studioId)),
+            default);
+
+        Client only = _db.Clients.Should().ContainSingle().Subject;
+        only.UserId.Should().BeNull();
+        only.DeletedAt.Should().NotBeNull();
     }
 
     [Fact]

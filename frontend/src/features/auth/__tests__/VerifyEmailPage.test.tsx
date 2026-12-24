@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { configureStore } from "@reduxjs/toolkit";
@@ -7,6 +8,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import authReducer from "@/features/auth/authSlice";
+import uiReducer from "@/features/ui/uiSlice";
 import { authApi } from "@/features/auth/authApi";
 import { VerifyEmailPage } from "@/features/auth/components/VerifyEmailPage";
 
@@ -39,6 +41,7 @@ function makeStore(preloaded?: { token: string; refreshToken: string | null }) {
   return configureStore({
     reducer: {
       auth:                  authReducer,
+      ui:                    uiReducer,
       [authApi.reducerPath]: authApi.reducer,
     },
     middleware: (gd) => gd().concat(authApi.middleware),
@@ -65,6 +68,7 @@ function renderAt(path: string, store = makeStore()) {
         <Routes>
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/login" element={<div data-testid="login-page" />} />
+          <Route path="/my-appointments" element={<div data-testid="home" />} />
         </Routes>
       </MemoryRouter>
     </Provider>,
@@ -141,10 +145,11 @@ describe("VerifyEmailPage", () => {
 
     await screen.findByRole("heading", { name: "Email confirmed" });
 
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(store.getState().auth.user?.emailVerified).toBe(true);
+    await waitFor(() => expect(store.getState().auth.user?.emailVerified).toBe(true));
     expect(store.getState().auth.refreshToken).toBe("new-refresh-token");
+    // Already signed in: on to their own first page, not to the sign-in page.
+    await userEvent.setup().click(screen.getByRole("link", { name: "Go on" }));
+    expect(screen.getByTestId("home")).toBeInTheDocument();
   });
 
   it("does not attempt a refresh when there is no active session", async () => {
@@ -161,5 +166,6 @@ describe("VerifyEmailPage", () => {
 
     await screen.findByRole("heading", { name: "Email confirmed" });
     expect(refreshCalled).toBe(false);
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   });
 });

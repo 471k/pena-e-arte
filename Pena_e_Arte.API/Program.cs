@@ -9,6 +9,7 @@ using Pena_e_Arte.API.Extensions;
 using Pena_e_Arte.Application.Platform.Health;
 using Pena_e_Arte.API.Middleware;
 using Pena_e_Arte.Application.Common.Behaviors;
+using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Infrastructure.Persistence;
@@ -42,6 +43,7 @@ try
     builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
     // Last, so it wraps only the handler: one open connection for requests marked IHoldsOneConnection.
     builder.Services.AddTransient(typeof(IPipelineBehavior<,>), typeof(OneConnectionBehavior<,>));
+    builder.Services.AddScoped<ClientRecordLinker>();
     // PB5: the admin Health page's Core tile runs the registered health checks (database, Redis, Vault) in process.
     builder.Services.AddScoped<ICoreHealthChecks, CoreHealthChecks>();
 

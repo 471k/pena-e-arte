@@ -28,6 +28,7 @@ import { quickSearchShortcut } from "@/features/search/quickSearchItems";
 import type { NavEntry, NavItem, NavSection } from "@/shared/types/navItem";
 import { buildArtistSections } from "@/layouts/artistNavSections";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
+import { ConfirmEmailNotice } from "@/features/auth/components/ConfirmEmailNotice";
 import { signOut } from "@/features/auth/signOut";
 import { useSignalR } from "@/shared/hooks/useSignalR";
 import { ReconnectingNotice } from "@/shared/components/ReconnectingNotice";
@@ -329,6 +330,8 @@ export function OwnerLayout() {
       <div className="flex flex-1 min-h-0">
         <AppSidebar sections={navSections} revealTourId={revealTourId} search={navSearch} />
         <div id={MAIN_CONTENT_ID} tabIndex={-1} className="flex-1 min-w-0 pb-[var(--cookie-bar-h,0px)] focus:outline-none">
+          {/* A solo studio's owner can be asked to join another studio, by a request sent to their address. */}
+          {studio?.isSolo && <ConfirmEmailNotice about="joinRequests" layout="strip" />}
           {/* Staff screens show lek next to euro for Albanian EUR studios (spec Q3, 2026-10-26). */}
           <MoneyStudioContext.Provider value={moneyStudio}>
             <Outlet />

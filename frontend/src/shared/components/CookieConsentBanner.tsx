@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Cookie } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
+import { usePublishedHeight } from "@/shared/hooks/usePublishedHeight";
 
 const STORAGE_KEY = "cookie-consent";
 
@@ -23,20 +24,8 @@ export function CookieConsentBanner() {
   // OWNER-DASHBOARD 2.9: while the bar shows it publishes its height as --cookie-bar-h on <html>, and each signed-in
   // layout's content area pads its bottom by it (MAIN_CONTENT_ID), so the end of every page scrolls clear of the bar.
   // The padding sits inside the layout's flex-1 area, not on <body>: a short page stays short (no scrollbar), and only
-  // content that reaches the bar's height gets pushed. Measured, because the bar wraps on a phone or at 200% text.
-  useEffect(() => {
-    const bar = barRef.current;
-    if (!visible || !bar) return;
-    const root = document.documentElement;
-    const apply = () => { root.style.setProperty(COOKIE_BAR_HEIGHT_VAR, `${bar.offsetHeight}px`); };
-    apply();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
-    observer?.observe(bar);
-    return () => {
-      observer?.disconnect();
-      root.style.removeProperty(COOKIE_BAR_HEIGHT_VAR);
-    };
-  }, [visible]);
+  // content that reaches the bar's height gets pushed.
+  usePublishedHeight(barRef, COOKIE_BAR_HEIGHT_VAR, visible);
 
   function accept() {
     try {

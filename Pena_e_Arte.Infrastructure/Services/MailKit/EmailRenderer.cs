@@ -328,8 +328,28 @@ public class EmailRenderer : IEmailRenderer
             Confirm Email
           </a>
           <p style="color:#6b7280;font-size:12px;margin-top:24px">
-            If you did not create an account, you can ignore this email.
+            If you didn't create an account, don't press the button. Until the address is confirmed, nobody can see anything a studio keeps under it.
           </p>
+        </body>
+        </html>
+        """;
+
+    // TODO(marketing): the words.
+    public string RenderPasswordRemoved(string provider, string forgotPasswordUrl) =>
+        $"""
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8"><title>You signed in with {System.Net.WebUtility.HtmlEncode(provider)} for the first time</title></head>
+        <body style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:24px">
+          <h1 style="color:#19161D">Your email is confirmed</h1>
+          <p>You signed in to TattooOS with {System.Net.WebUtility.HtmlEncode(provider)} for the first time, and that confirmed your email address.</p>
+          <p>Your account had a password from before. We removed it, because nobody had confirmed this address when it was set,
+          and we signed out every other device. You can go on signing in with {System.Net.WebUtility.HtmlEncode(provider)}.</p>
+          <p>To have a password again, use "Forgot password":</p>
+          <a href="{System.Net.WebUtility.HtmlEncode(forgotPasswordUrl)}" target="_top"
+             style="display:inline-block;background:#863BFF;color:#F5F1E8;padding:12px 24px;border-radius:6px;text-decoration:none">
+            Set a password
+          </a>
         </body>
         </html>
         """;

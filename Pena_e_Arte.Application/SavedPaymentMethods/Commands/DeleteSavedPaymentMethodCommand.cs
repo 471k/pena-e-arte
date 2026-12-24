@@ -18,8 +18,7 @@ public class DeleteSavedPaymentMethodHandler(IAppDbContext db, ICurrentUser curr
 {
     public async Task Handle(DeleteSavedPaymentMethodCommand command, CancellationToken ct)
     {
-        Client client = await db.FindClientForUserAsync(currentUser, ct)
-            ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
+        Client client = await db.RequireClientForUserAsync(currentUser, ct);
 
         // 404-not-403 ownership pattern (matches CancelAppointmentHandler and friends) — a
         // saved method belonging to another client is reported the same as one that doesn't

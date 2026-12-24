@@ -340,7 +340,7 @@ ol.steps li { margin: 6px 0; }
           <li><a href="#client-profile" data-nav-link>My Profile &amp; body map</a></li>
           <li><a href="#client-deposit" data-nav-link>Pay a deposit</a></li>
           <li><a href="#client-saved-payment-methods" data-nav-link>Payment methods</a></li>
-          <li><a href="#client-verify-email" data-nav-link>Verify email</a></li>
+          <li><a href="#client-verify-email" data-nav-link>Confirm your email</a></li>
           <li><a href="#client-change-password" data-nav-link>Change password</a></li>
           <li><a href="#client-change-email" data-nav-link>Change email</a></li>
           <li><a href="#client-signed-in-devices" data-nav-link>Signed-in devices</a></li>
@@ -1136,6 +1136,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>Tip:</strong> If the Google button doesn't appear and you see &ldquo;Google's button didn't load&rdquo;, your browser or an ad blocker may be blocking Google. Sign in with your email and password instead, or allow Google's sign-in for this site.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> If you sign in with Google and see &ldquo;No TattooOS account uses this Google email yet&rdquo;, choose what to create under the message. <span class="step-title">Client account</span> makes one with the same Google email straight away and signs you in; <span class="step-title">Studio</span> opens <a href="#guest-register-studio">Register a studio</a>. Nothing is created until you choose. Have an account already? Sign in with the email you used before.</div>
 <div class="callout callout-tip"><strong>Tip:</strong> &ldquo;Email or password is wrong&rdquo; never says which of the two, so that nobody can find out who has an account here. Check both (the eye shows the password, and the page tells you when Caps Lock is on), use <span class="step-title">reset your password</span> in the message, or use the Google button if you signed up with Google.</div>
+<div class="callout callout-tip"><strong>Tip:</strong> if you have a password but never confirmed your email, the first time you use the Google button confirms it, removes that password and signs your other devices out. We email you about it; <a href="#guest-forgot-password">Forgot password?</a> gives you a new password.</div>
 <div class="callout callout-warn"><strong>Warning:</strong> after too many tries in a row the page says so. Wait a minute, then try again.</div>
 <div class="crosslinks">See also: <a href="#guest-forgot-password">Forgot password</a>, <a href="#guest-register-client">Client sign up</a></div>
 </section>
@@ -1293,6 +1294,7 @@ ol.steps li { margin: 6px 0; }
 <div class="callout callout-tip"><strong>No online booking yet:</strong> a studio where nobody can be booked shows this instead of the form, with its phone number and social links.</div>
 <div class="callout callout-tip"><strong>Lek prices:</strong> at studios in Albania that price in euros, prices and deposits also show the amount in lek (≈), at the Bank of Albania's latest official rate. The lek amount is fixed when you pay.</div>
 <div class="callout callout-tip"><strong>Paying the deposit:</strong> if the studio takes a deposit, you can pay it right after you submit. On the Card tab, the <span class="step-title">Amount to pay</span> is shown above the payment box, which opens when you click <span class="step-title">Pay by card</span>. You can also pay later with <span class="step-title">Pay deposit</span> on the booking under My Bookings.</div>
+<div class="callout callout-tip"><strong>&ldquo;Confirm your email&rdquo; above the form:</strong> click the link we emailed you, or <span class="step-title">Send the link again</span>. Only if the studio already has something under your email do you need to do this before you can send a request. See <a href="#client-verify-email">Confirm your email</a>.</div>
 <div class="callout callout-tip"><strong>Guest checkout — what happens after you submit:</strong> your request goes to the studio straight away, and you'll receive two emails: "Booking request received" with the date and length of your request (plus a text message if you gave a phone number), and "Set your password to manage your booking" with a link to set your password and a link to confirm your email. The booking stays a request until the studio confirms it. Set your password, then sign in to see the booking under My Bookings and manage it. Lost the email or never got it? Use "Forgot password" on the login page with the same email address any time — no separate resend needed.</div>
 <div class="callout callout-warn"><strong>Guest checkout — one account per email:</strong> if the email you enter already has an account on the platform, no booking is made and it's never attached to that account. The page looks the same, but the email that arrives asks you to sign in. For a client account it also has a <span class="step-title">Continue your booking request</span> link that brings back what you typed (see <a href="#client-booking-draft">Come back to a booking request you started</a>).</div>
 <div class="callout callout-tip"><strong>Let the studio choose:</strong> if you don't have an artist preference, toggle this on instead of picking one. You won't know who your artist is until the studio assigns one — you'll get an email the moment they do, and the appointment still needs the studio's confirmation either way.</div>
@@ -1311,6 +1313,7 @@ ol.steps li { margin: 6px 0; }
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✗</td></tr><tr><td>Client</td><td>✓ (own bookings)</td></tr><tr><td>Artist</td><td>✗</td></tr><tr><td>Owner</td><td>✗</td></tr><tr><td>Admin</td><td>✗</td></tr></table>
 <p>The client's home screen at <code>/my-appointments</code>, where you land when you sign in, and the first item in the menu. It lists every booking at your active studio, upcoming first, then past, each with its date and time (studio time), artist and length, status, any deposit to pay, and <span class="step-title">Reschedule</span>, <span class="step-title">Cancel appointment</span> and <span class="step-title">View appointment details</span>. <span class="step-title">Book an appointment</span> is one click away. With no bookings yet, the page says so and offers booking as its main button. Your <span class="step-title">Refer a friend</span> card is here too.</p>
+<div class="callout callout-tip"><strong>Bookings missing?</strong> If &ldquo;Confirm your email&rdquo; stands at the top of the page, do that first: bookings a studio entered for you appear <a href="#client-verify-email">once your email is confirmed</a>.</div>
 <div class="callout callout-tip"><strong>After booking:</strong> to add reference images to a booking you've already made, open <span class="step-title">View appointment details</span> and use <span class="step-title">Add reference images</span> under <span class="step-title">Your design</span>. About two days before a confirmed appointment that still has something for you to do (a form, a reference image, a deposit to pay by card), your studio may email you a reminder with a link to each thing, once per appointment.</div>
 <div class="crosslinks">See also: <a href="#client-appointment-page">Your appointment page</a>, <a href="#client-book">Book an appointment</a>, <a href="#client-my-studios">My Studios</a></div>
 </section>
@@ -1331,7 +1334,7 @@ ol.steps li { margin: 6px 0; }
 <li><span class="step-title">Need to change or cancel?</span>: open it for Reschedule and Cancel appointment, which work exactly as in My Bookings.</li>
 </ol>
 <div class="callout callout-tip"><strong>The checklist:</strong> your studio chooses, per service, what to ask for: deposit paid, intake form, consent form, reference image. If it asks for nothing, there's no checklist. It never stops the booking: the studio can still confirm it, and anything outstanding can be done with them at the studio. My Bookings shows how many things are left ("2 things to do before your appointment").</div>
-<div class="callout callout-tip"><strong>The reminder email:</strong> about two days before a confirmed appointment, if something on the checklist is still open and you can do it here, your studio may email you a reminder that lists each thing with its link. You get it once per appointment. A cash deposit you'll pay at the studio doesn't trigger it. The links ask you to sign in; if you booked without an account, create one with the same email address and your appointment will be there.</div>
+<div class="callout callout-tip"><strong>The reminder email:</strong> about two days before a confirmed appointment, if something on the checklist is still open and you can do it here, your studio may email you a reminder that lists each thing with its link. You get it once per appointment. A cash deposit you'll pay at the studio doesn't trigger it. The links ask you to sign in; if you booked without an account, create one with the same email address, confirm it, and your appointment will be there.</div>
 <div class="callout callout-tip"><strong>Good to know:</strong> a cash deposit stays on the list until the studio confirms it received the money. An appointment holds up to 6 reference images, counting the ones added when booking; at 6 the page says so and offers no more, and a cancelled, completed or past appointment can't take new ones. If the studio hasn't entered its full address, the page says so. If messaging isn't available for your studio, its phone number and Instagram are shown instead. After a completed session, the page shows your studio's aftercare instructions, with a line saying what actually went out: sent to your email (and a short text message, if your studio uses them), or that the email couldn't be sent, in which case the instructions are here instead. "Sent" means the studio's message was handed over for sending; the page can't tell whether it reached your inbox.</div>
 <div class="crosslinks">See also: <a href="#client-book">Book an appointment</a>, <a href="#client-deposit">Pay a deposit</a>, <a href="#client-intake-submit">Submit intake form</a>, <a href="#client-consent-sign">Sign consent form</a></div>
 </section>
@@ -1755,26 +1758,36 @@ ol.steps li { margin: 6px 0; }
 </section>
 
 <section id="client-verify-email" data-role="client">
-<h2><span class="role-badge role-client">Client</span> Verify email</h2>
+<h2><span class="role-badge role-client">Client</span> Confirm your email</h2>
 <table class="access-table"><tr><th>Role</th><th>Access</th></tr>
 <tr><td>Guest</td><td>✓ (link works signed-out)</td></tr><tr><td>Client</td><td>✓</td></tr><tr><td>Artist</td><td>✓</td></tr><tr><td>Owner</td><td>✓</td></tr><tr><td>Admin</td><td>✓</td></tr></table>
-<p>At <code>/verify-email</code>, confirms your address using the token from your welcome email. Some flows verify server-side and just redirect you to sign in with a success banner instead.</p>
+<p>The link in the email &ldquo;Confirm your TattooOS account&rdquo; opens <code>/verify-email</code>, which confirms your address by itself. Bookings and forms a studio already has for that address then appear in your account. Until it's confirmed, a notice stands at the top of every page, and above the form on the booking page. The owner of a solo studio sees it too: requests to join a studio appear once their email is confirmed.</p>
 <figure class="wireframe">
-<svg viewBox="0 0 760 480" role="img" aria-label="Verify email wireframe">
-<rect x="280" y="180" width="200" height="130" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
-<text x="380" y="220" font-size="24" text-anchor="middle">✓</text>
-<text x="380" y="250" font-size="11" font-weight="700" text-anchor="middle">Email confirmed!</text>
-<rect x="300" y="266" width="160" height="24" rx="4" fill="#7c3aed"/><text x="345" y="282" font-size="9" fill="#fff">Sign in</text>
+<svg viewBox="0 0 760 480" role="img" aria-label="Confirm your email wireframe: the notice above a page, and the page the link opens">
+<rect width="760" height="40" fill="currentColor" fill-opacity="0.06"/><text x="16" y="25" font-size="10" font-weight="700">Your studio</text>
+<rect y="40" width="760" height="96" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="24" y="66" font-size="11" font-weight="700">Confirm your email.</text><text x="138" y="66" font-size="11">We sent a link to <!--email_off-->ana@example.com<!--/email_off-->. If a studio already has bookings or forms</text>
+<text x="24" y="82" font-size="11">for you, they appear here once it's confirmed.</text>
+<rect x="24" y="96" width="140" height="28" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="94" y="114" font-size="10" text-anchor="middle">Send the link again</text>
+<rect x="174" y="96" width="140" height="28" rx="4" fill="none" stroke="currentColor" stroke-opacity="0.4"/><text x="244" y="114" font-size="10" text-anchor="middle">I've confirmed it</text>
+<text x="24" y="170" font-size="13" font-weight="700">My bookings</text>
+<rect x="24" y="184" width="712" height="60" rx="6" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<rect x="230" y="290" width="300" height="150" rx="8" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.15"/>
+<text x="254" y="326" font-size="15" font-weight="700">Email confirmed</text>
+<text x="254" y="348" font-size="10" fill-opacity="0.7">Everything studios keep for you is in your account now.</text>
+<rect x="254" y="370" width="252" height="32" rx="4" fill="#7c3aed"/><text x="380" y="390" font-size="11" text-anchor="middle" fill="#fff">Go on</text>
 </svg>
 </figure>
-<figcaption>Verify email — success, loading, and error states</figcaption>
+<figcaption>Confirm your email — the notice until it's done, and the page the link opens</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
-<li>Click the verification link from your email — the token verifies automatically on load.</li>
-<li>On success, click <span class="step-title">Sign in</span> to continue.</li>
-<li>If the link expired, request a new one from Book's verification reminder banner.</li>
+<li>Open the email and click the link in it. The page confirms your address by itself.</li>
+<li>On &ldquo;Email confirmed&rdquo;, click <span class="step-title">Go on</span>, or <span class="step-title">Sign in</span> if you aren't signed in on that device.</li>
+<li>No email, or the link is too old? Click <span class="step-title">Send the link again</span> in the notice.</li>
+<li>Confirmed it on another device? Click <span class="step-title">I've confirmed it</span> and this page catches up.</li>
 </ol>
-<div class="crosslinks">See also: <a href="#client-book">Book an appointment</a></div>
+<div class="callout callout-tip"><strong>Good to know:</strong> setting a password from a link we emailed you confirms your email too, and so does signing in with Google. You can already book at a studio that has nothing for your email. If the page says &ldquo;Confirm your email first&rdquo;, the studio does: confirm it, then send again. Everything you typed stays.</div>
+<div class="crosslinks">See also: <a href="#client-book">Book an appointment</a>, <a href="#client-my-bookings">My bookings</a></div>
 </section>
 
 <section id="client-change-password" data-role="client">
@@ -2942,6 +2955,7 @@ ol.steps li { margin: 6px 0; }
 <figcaption>Studio join invites — the mail icon only appears when you have a pending invite</figcaption>
 <h3>Steps</h3>
 <ol class="steps">
+<li>Confirm your email first: invites only show once it is. If &ldquo;Confirm your email&rdquo; stands at the top of the page, click the link we emailed you, or <span class="step-title">Send the link again</span>.</li>
 <li>Click the mail icon to see which studio invited you.</li>
 <li>Click <span class="step-title">Accept</span> or <span class="step-title">Decline</span>.</li>
 <li>Accepting shows a confirmation dialog first, explaining that this closes your current solo studio — read it, since it can't be undone from within the invite.</li>

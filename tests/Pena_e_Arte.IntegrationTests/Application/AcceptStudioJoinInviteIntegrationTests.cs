@@ -175,6 +175,40 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task AnInviteToAnAddressThatOnlyLooksTheSame_IsNotTheirs()
+    {
+        string email = UniqueEmail();
+        StudioJoinInvite invite = new()
+        {
+            StudioId = Guid.NewGuid(),
+            InvitedEmail = email.Replace("@test.com", "@tèst.com", StringComparison.Ordinal),
+            FirstName = "Jane",
+            LastName = "Doe",
+            Status = StudioJoinInviteStatus.Pending,
+            ExpiresAt = DateTime.UtcNow.AddDays(14),
+        };
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        db.Studios.Add(new Studio { Id = invite.StudioId, Name = "Ink Collective", Slug = $"ink-{Guid.NewGuid():N}" });
+        db.StudioJoinInvites.Add(invite);
+        await db.SaveChangesAsync();
+        (await db.StudioJoinInvites.IgnoreQueryFilters().AnyAsync(i => i.InvitedEmail == email))
+            .Should().BeTrue("the database's own comparison ignores the accent");
+
+        StubCurrentUser currentUser = new(Guid.NewGuid(), "owner", email);
+        IIdentityService identity = NSubstitute.Substitute.For<IIdentityService>();
+        AcceptStudioJoinInviteHandler accept = new(
+            db, currentUser, identity, NSubstitute.Substitute.For<IPlanLimitService>(), NullLogger<AcceptStudioJoinInviteHandler>.Instance);
+        DeclineStudioJoinInviteHandler decline = new(db, currentUser);
+
+        (await new GetMyStudioJoinInvitesHandler(db, currentUser).Handle(new GetMyStudioJoinInvitesQuery(), default)).Should().BeEmpty();
+        await FluentActions.Invoking(() => accept.Handle(new AcceptStudioJoinInviteCommand(invite.Id), default))
+            .Should().ThrowAsync<NotFoundException>();
+        await FluentActions.Invoking(() => decline.Handle(new DeclineStudioJoinInviteCommand(invite.Id), default))
+            .Should().ThrowAsync<NotFoundException>();
+        invite.Status.Should().Be(StudioJoinInviteStatus.Pending);
+    }
+
+    [Fact]
     public async Task AcceptInvite_CalledTwice_SecondCallThrowsNotFoundException()
     {
         Guid oldStudioId = Guid.NewGuid();
@@ -245,6 +279,7 @@ public class AcceptStudioJoinInviteIntegrationTests(DatabaseFixture fixture)
     {
         public bool IsAuthenticated => true;
         public bool IsImpersonating => false;
+        public bool EmailConfirmed => true;
     }
 
     private sealed class StubCurrentTenant(Guid studioId) : ICurrentTenant

@@ -37,8 +37,7 @@ public class PayDepositWithSavedCardHandler(
         Appointment appointment = await CreateDepositPaymentHandler.ResolveOwnAppointmentAsync(
             db, currentUser, req.AppointmentId, ct);
 
-        Client client = await db.FindClientForUserAsync(currentUser, ct)
-            ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
+        Client client = await db.RequireClientForUserAsync(currentUser, ct);
 
         // 404-not-403 ownership pattern — a saved method belonging to another client, or at a
         // different studio, is reported the same as one that doesn't exist.

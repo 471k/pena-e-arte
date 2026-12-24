@@ -381,6 +381,7 @@ public class CreateAppointmentHandlerTests
     {
         _user.Role.Returns("client");
         _user.UserId.Returns(Guid.NewGuid());
+        _user.EmailConfirmed.Returns(true);
 
         Func<Task> act = () => CreateSut().Handle(new CreateAppointmentCommand(ValidRequest()), default);
 

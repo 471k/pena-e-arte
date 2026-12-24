@@ -28,8 +28,7 @@ public class GetOrCreateMyReferralCodeHandler(IAppDbContext db, ICurrentUser cur
 
     public async Task<ClientReferralCodeResponse> Handle(GetOrCreateMyReferralCodeCommand command, CancellationToken ct)
     {
-        Client client = await db.FindClientForUserAsync(currentUser, ct)
-            ?? throw new NotFoundException(nameof(Client), currentUser.UserId);
+        Client client = await db.RequireClientForUserAsync(currentUser, ct);
 
         Studio studio = await db.Studios.FirstAsync(s => s.Id == client.StudioId, ct);
 

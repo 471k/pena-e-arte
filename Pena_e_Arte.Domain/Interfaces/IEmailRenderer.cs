@@ -97,6 +97,10 @@ public interface IEmailRenderer
 
     string RenderEmailVerification(string confirmationUrl);
 
+    /// <summary>After the first Google or Apple sign-in to an account whose email nobody had confirmed: the old password was
+    /// removed, and how to set a new one.</summary>
+    string RenderPasswordRemoved(string provider, string forgotPasswordUrl);
+
     /// <summary>
     /// isRejoiningArtist: true when the recipient already has working login credentials (a
     /// previously-removed artist reused for a new studio) — the copy tells them they can sign
