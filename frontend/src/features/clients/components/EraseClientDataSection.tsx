@@ -63,7 +63,7 @@ export function EraseClientDataSection({
         <Card className="border-destructive/40">
           <CardContent className="flex items-start gap-2 p-4">
             <ShieldAlert className="h-4 w-4 shrink-0 text-destructive mt-0.5" />
-            <div className="space-y-2 flex-1">
+            <div className="min-w-0 flex-1 space-y-2">
               <p className="text-xs text-muted-foreground">
                 Data erasure requested on {formatDate(erasureRequestedAt)}. This client&apos;s
                 profile, forms, tattoo records, booking photos, messages and team notes are being permanently deleted.
@@ -71,7 +71,8 @@ export function EraseClientDataSection({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs"
+                wrapLabel
+                className="min-h-7 py-1 text-xs"
                 onClick={() => setCancelConfirmOpen(true)}
               >
                 Cancel erasure request
@@ -134,7 +135,7 @@ export function EraseClientDataSection({
           disabled immediately. Data is permanently deleted after a 30-day grace period. This
           cannot be undone.
         </p>
-        <Button variant="destructive" size="sm" onClick={() => setOpen(true)}>
+        <Button variant="destructive" size="sm" wrapLabel onClick={() => setOpen(true)}>
           Erase client data
         </Button>
       </CardContent>

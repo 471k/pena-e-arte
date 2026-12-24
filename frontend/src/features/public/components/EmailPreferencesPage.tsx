@@ -93,7 +93,7 @@ export function EmailPreferencesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="@container min-h-screen bg-background flex flex-col">
       <PublicPageHeader />
       <div className="flex-1 flex items-start justify-center px-4 py-12">
         <div className="w-full max-w-md">

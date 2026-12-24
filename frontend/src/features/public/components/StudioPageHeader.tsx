@@ -25,6 +25,11 @@ function current(to: string, pathname: string): "page" | "true" | undefined {
  * The header of the six pages for studios. The logo stands on the same line as the page's h1 (CONTAINER). One row at
  * every width from 320px; from 700px there is room for the trial button, and below that the page's own is on the first
  * screen. The row and the links may wrap, for 200% text (WCAG 1.4.10). Not pinned on a short window, like the others.
+ *
+ * Not pinned where it wraps either (23 Dec 2026): on a small phone at 200% text it and the cookie notice covered the whole
+ * page. Text size is what a media query can't see, so this asks the page root, which must be a size container
+ * (`@container`, StudioContentLayout). Measured in Chromium with the micro mark: the row needs 18rem signed out and just
+ * over 17rem signed in, so one width does for both.
  */
 export function StudioPageHeader() {
   const token = useAppSelector((s) => s.auth.token);
@@ -34,7 +39,7 @@ export function StudioPageHeader() {
 
   return (
     <header
-      className="sticky short-viewport:relative top-0 z-[100] border-b border-rule bg-background/95 backdrop-blur-sm"
+      className="sticky short-viewport:relative @max-[18rem]:relative top-0 z-[100] border-b border-rule bg-background/95 backdrop-blur-sm"
       aria-label="Site header"
     >
       <div className={cn(CONTAINER, "flex flex-wrap items-center justify-between gap-y-1 py-1.5 min-[900px]:py-2.5")}>

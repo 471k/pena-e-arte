@@ -89,7 +89,7 @@ export function BookingDraftResumePage() {
 
   // Signed-in visitors get the app shell from AppLayout; signed-out ones get the public header.
   return role ? content : (
-    <div className="min-h-page bg-background flex flex-col">
+    <div className="@container min-h-page bg-background flex flex-col">
       <PublicPageHeader />
       {content}
     </div>

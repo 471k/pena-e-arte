@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from "@/app/hooks";
 import { getRoleRedirectPath }           from "@/app/router";
 import { signOut }                       from "@/features/auth/signOut";
 import type { Role }                     from "@/shared/types/roles";
+import { cn }                            from "@/shared/utils/cn";
 import { TattooOSLogo, type TattooOSLogoSurface } from "@/shared/components/TattooOSLogo";
 
 // ── Brand mark ─────────────────────────────────────────────────────────────────
@@ -17,6 +18,8 @@ import { TattooOSLogo, type TattooOSLogoSurface } from "@/shared/components/Tatt
  * 44px links) needs 448px (22 Dec 2026). Static class strings so Tailwind generates them.
  * "29rem" is ClientPageHeader's (23 Dec 2026) and asks the page's root, a size container, so it also gives way for large
  * text: the lockup is an image and keeps its 141px while the links beside it grow.
+ * Measured again on 23 Dec 2026: with "For studios" as a bordered button, one row with the small lockup needs 448px on
+ * Discover and 472px on the portfolio pages' header, so from 390 and 416px up to there those two are two rows.
  */
 const BRAND_SWAP = {
   360: { full: "inline-flex max-[359px]:hidden", micro: "hidden max-[359px]:inline-flex" },
@@ -200,6 +203,12 @@ export function AuthenticatedNav({ user, role }: AuthenticatedNavProps) {
 // zoom (320x256) it and the quick-book bar left a
 // 114px band, shorter than a 138px portfolio tile, so a focused tile could never be fully visible (WCAG 2.4.11).
 // The quick-book bar stays pinned: it is the booking path.
+//
+// Not pinned where it wraps either (23 Dec 2026): on a small phone at 200% text it and the cookie notice covered the
+// whole page. Text size is what a media query can't see, so this asks the page root, which must be a size container
+// (`@container`; src/app/__tests__/headerContainers.test.ts holds every page to it). Measured in Chromium: with the micro mark the
+// row needs just under 22rem signed out. Signed in it is only the menu's button and "Discover": 14rem covers every
+// width at which those wrap at 200% text, and is no window at 100%.
 
 interface PublicPageHeaderProps {
   /** Passed to BrandMark: "dark" on an ink page (PublicContentLayout's theme="public-ink"). */
@@ -213,7 +222,10 @@ export function PublicPageHeader({ brandSurface = "auto" }: PublicPageHeaderProp
 
   return (
     <header
-      className="sticky short-viewport:relative top-0 z-[100] border-b bg-background/95 backdrop-blur-sm"
+      className={cn(
+        "sticky short-viewport:relative top-0 z-[100] border-b bg-background/95 backdrop-blur-sm",
+        token ? "@max-[14rem]:relative" : "@max-[22rem]:relative",
+      )}
       aria-label="Site header"
     >
       {/* flex-wrap on the row and the nav (LP3): at 200% text on a 320px screen the links ran 233px past the

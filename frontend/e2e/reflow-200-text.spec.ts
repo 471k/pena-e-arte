@@ -193,14 +193,61 @@ for (const path of ["/", "/discover", "/pricing", "/features", "/s/tinta-alma"])
   });
 }
 
-// LP2 (2026-12-04): the pricing page at 320px. The paid cards sit side by side from lg and must stack below it,
-// with nothing scrolling sideways, in a fixture catalogue shaped like W2's (Free + three paid plans, ALL).
+// LP2 (2026-12-04): a fixture catalogue shaped like W2's (Free + three paid plans, ALL).
 const PRICING_PLANS = [
   { name: "Free", prices: [{ interval: "Monthly", price: 0 }], yearlyMonthsFree: null, maxArtists: 1, maxAppointmentsPerMonth: 20, maxNotificationsPerMonth: 40, maxStorageGb: 1 },
   { name: "Solo", prices: [{ interval: "Monthly", price: 2000 }, { interval: "Yearly", price: 20000 }], yearlyMonthsFree: 2, maxArtists: 1, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 150, maxStorageGb: 5 },
   { name: "Studio", prices: [{ interval: "Monthly", price: 4500 }, { interval: "Yearly", price: 45000 }], yearlyMonthsFree: 2, maxArtists: 5, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 600, maxStorageGb: 20 },
   { name: "Studio Plus", prices: [{ interval: "Monthly", price: 9000 }, { interval: "Yearly", price: 90000 }], yearlyMonthsFree: 2, maxArtists: null, maxAppointmentsPerMonth: null, maxNotificationsPerMonth: 2000, maxStorageGb: 100 },
 ].map((p) => ({ currency: "ALL", allowBrandingRemoval: p.name !== "Solo" && p.name !== "Free", allowMarketingCampaigns: p.name !== "Solo" && p.name !== "Free", allowApiAccess: p.name === "Studio Plus", maxLocations: null, ...p }));
+
+// HEADER-PINNED-200 (23 Dec 2026): how much of a phone's window is left for the page between the pinned header and the
+// cookie notice. At 200% text the wrapped header and the notice covered all of it; now the header lets go where it wraps.
+for (const path of ["/", "/features", "/pricing", "/faq", "/discover", "/privacy"]) {
+  for (const [width, height] of [[320, 568], [390, 664]] as const) {
+    test(`${path} at ${width}x${height}: the header and the cookie notice leave room for the page, at 100% and 200% text`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await mockApiFallback(page);
+      await mockHomeRows(page, 3);
+      await page.route("**/api/v1/public/plans", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PRICING_PLANS) }));
+      await page.goto(path);
+      const notice = page.getByRole("region", { name: "Cookie consent" });
+      await expect(notice).toBeVisible();
+      await page.waitForLoadState("networkidle");
+
+      // The size of the text changes on the open page: the header must notice that too, not only a new window.
+      const room = async (size: string) => {
+        await page.evaluate(async (value) => {
+          document.documentElement.style.fontSize = value;
+          window.scrollTo(0, (document.documentElement.scrollHeight - window.innerHeight) / 2);
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        }, size);
+        return page.evaluate(() => {
+          const header = document.querySelector("header")!.getBoundingClientRect();
+          const bar = document.querySelector("[aria-label='Cookie consent']")?.getBoundingClientRect();
+          return { scrolled: window.scrollY, height: header.height, header: Math.round(header.bottom), free: (bar?.top ?? window.innerHeight) - Math.max(0, header.bottom) };
+        });
+      };
+      const check = async (state: string) => {
+        const normal = await room("100%");
+        // Far enough that a header which let go would be out of sight (the closed FAQ page is only a little over a window long).
+        expect(normal.scrolled).toBeGreaterThan(normal.height);
+        expect(normal.free, `100% text, notice ${state}`).toBeGreaterThanOrEqual(200);
+        if (width === 390) expect(normal.header, `100% text, notice ${state}: still pinned`).toBeGreaterThan(40);
+        expect((await room("200%")).free, `200% text, notice ${state}`).toBeGreaterThanOrEqual(96);
+      };
+      await check("open");
+      await room("100%");
+      await notice.getByRole("button", { name: "Got it" }).click();
+      await expect(notice).toBeHidden();
+      await check("closed");
+    });
+  }
+}
+
+// LP2 (2026-12-04): the pricing page at 320px. The paid cards sit side by side from lg and must stack below it,
+// with nothing scrolling sideways, in the fixture catalogue above.
 
 for (const period of ["Monthly", "Annual"] as const) {
   test(`/pricing at 320px (${period}): the cards stack and nothing scrolls sideways`, async ({ page }) => {

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { STUDIO_ID, OWNER_TOKEN, makeJwt, mockApiFallback, loginAs } from "./helpers";
+import { ARTIST_ID, ARTIST_TOKEN, CLIENT_ID, STUDIO_ID, OWNER_TOKEN, makeJwt, mockApiFallback, loginAs } from "./helpers";
 
 // Slice 6c moved page-level layout to the package's page breakpoints (420/800/1100). These two pin the bands where
 // behaviour visibly changed: a side column now joins at 1100, not 1024 (so a 1024-1099px window gets the stacked
@@ -56,6 +56,53 @@ async function as(page: Page, token: string, w: number) {
   await loginAs(page, token, "x@example.com", /^(?!.*\/login).+/);
 }
 
+
+// CLIENT-PAGE-320 (23 Dec 2026): a client's page was 68px wider than a 320px window: its own row ("Clients", "Send Reminder",
+// "Edit Profile") couldn't wrap, and neither could a long email, a long name or the tabs. Long words on purpose.
+const LONG = "maximilianoalessandro.bertolinifontana@example-long-domain.com";
+const CLIENT = {
+  id: CLIENT_ID, studioId: STUDIO_ID, firstName: "Maximilianoalessandro", lastName: "Bertolinifontana", email: LONG, phone: "+355691234567",
+  createdAt: "2026-11-01T10:00:00Z", userId: "user-id-client", artistId: ARTIST_ID, artistName: "Rafaela Costa", erasureRequestedAt: null, archivedAt: null,
+};
+for (const [role, token] of [["owner", OWNER_TOKEN], ["artist", ARTIST_TOKEN]] as const) {
+  test(`${role}: a client's page fits a phone, at 100% and 200% text, and its own row lets go of the top where it wraps`, async ({ page }) => {
+    const artist = { id: ARTIST_ID, studioId: STUDIO_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [], isActive: true };
+    await as(page, token, 1280);
+    await page.route("**/api/v1/artists", (r) => r.fulfill(json([artist])));
+    await page.route(`**/api/v1/clients/${CLIENT_ID}`, (r) => r.fulfill(json(CLIENT)));
+    await page.route(`**/api/v1/clients/${CLIENT_ID}/profile`, (r) => r.fulfill(json({
+      id: "p1", clientId: CLIENT_ID, dateOfBirth: "1990-04-12", allergies: "Latex", medicalNotes: "Blood thinners, see the letter.", bodyMapLocations: ["left-forearm"],
+    })));
+    await page.route("**/api/v1/clients/user-id-client/portable-profile", (r) => r.fulfill(json({ tattooHistory: [] })));
+    await page.route(new RegExp(`/clients/${CLIENT_ID}/notes`), (r) => r.fulfill(json([
+      { id: "n1", authorName: "Rafaela Costa", body: "Prefers mornings. https://example-long-domain.com/an-address-that-has-no-break-in-it-at-all", createdAt: "2026-12-01T10:00:00Z", editedAt: null, canEdit: true, canDelete: true },
+    ])));
+    await page.goto(`/clients/${CLIENT_ID}`);
+    const row = page.locator("header", { has: page.getByRole("button", { name: "Send Reminder" }) });
+    await expect(page.getByText("Prefers mornings.")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Cross-Studio" })).toBeVisible();
+    expect(await row.evaluate((el) => getComputedStyle(el).position), "one row on a computer: pinned").toBe("sticky");
+
+    const wrong: string[] = [];
+    for (const width of [320, 360, 390]) {
+      for (const size of ["100%", "200%"]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.evaluate((value) => { document.documentElement.style.fontSize = value; }, size);
+        const past = await page.evaluate(() => {
+          const vw = document.documentElement.clientWidth;
+          const out = [...document.querySelectorAll("main *, header *")]
+            .filter((el) => !el.closest(".sr-only") && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > vw + 0.5)
+            .map((el) => `${el.tagName} "${(el.textContent ?? "").trim().slice(0, 30)}"`);
+          return document.documentElement.scrollWidth > vw ? [...out, "the page scrolls sideways"] : out;
+        });
+        if (past.length > 0) wrong.push(`${width}px at ${size}: ${past.slice(0, 4).join(", ")}`);
+        const at = await row.evaluate((el) => `${getComputedStyle(el).position} ${getComputedStyle(el).top}`);
+        if (at !== "relative 0px") wrong.push(`${width}px at ${size}: the row is ${at}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+}
 
 test("AdminStudioDetail: Actions stack under the details below 1100, and sit beside them from 1100", async ({ page }) => {
   for (const [width, beside] of [[1099, false], [1100, true]] as const) {

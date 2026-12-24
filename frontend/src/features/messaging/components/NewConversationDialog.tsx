@@ -26,7 +26,6 @@ interface NewConversationDialogProps {
 export function NewConversationDialog({ open, onOpenChange, onConversationSelected }: NewConversationDialogProps) {
   const touch = useCoarsePointer();
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const openerRef = useRef<Element | null>(null);
   const picked = useRef(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -34,18 +33,15 @@ export function NewConversationDialog({ open, onOpenChange, onConversationSelect
         aria-describedby={undefined}
         // On a touch screen the cursor in the search field would raise the keyboard over the list.
         onOpenAutoFocus={(e) => {
-          openerRef.current = document.activeElement;
           picked.current = false;
           if (!touch) return;
           e.preventDefault();
           titleRef.current?.focus();
         }}
-        // Radix gives the focus back to a DialogTrigger; this dialog has none, and it would be lost. After picking a
-        // name the conversation takes it (ConversationThread), except on a touch screen wide enough for both.
+        // The focus goes back to the button (useReturnFocus). After picking a name the conversation takes it
+        // (ConversationThread), except on a touch screen wide enough for both.
         onCloseAutoFocus={(e) => {
-          e.preventDefault();
-          if (picked.current && !touch) return;
-          if (document.activeElement === document.body && openerRef.current instanceof HTMLElement) openerRef.current.focus();
+          if (picked.current && !touch) e.preventDefault();
         }}
       >
         <DialogHeader>
