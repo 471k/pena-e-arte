@@ -122,6 +122,89 @@ describe("merge-previous-assets", () => {
     expect(assets(next)).toEqual(["index-b.js", "index-c1.js", "index-c2.js", "index-d.js", "same.js"]);
   });
 
+  // OLD-BUILD-FILES-IDENTICAL (23 Dec 2026): five quick deploys on 22 Dec, most of them of the API only, used up the three
+  // places and pushed out files that open pages still asked for.
+  describe("a build with the page files of an earlier one takes that build's place", () => {
+    const files = { a: { "index-a.js": "A", "same.js": "S" }, b: { "index-b.js": "B", "same.js": "S" }, c: { "index-c.js": "C", "same.js": "S" } };
+    const entry = (commit: string, build: keyof typeof files): HistoryEntry => ({ commit, builtAt: "x", files: Object.keys(files[build]) });
+
+    it("the newest one's: the two before it stay", () => {
+      const live = image("live", { ...files.a, ...files.b, ...files.c }, [entry("a000000000", "a"), entry("b000000000", "b"), entry("c000000000", "c")]);
+      const d = dist("d", files.c);
+
+      const result = merge(d, live, "d000000000");
+
+      expect(assets(d)).toEqual(["index-a.js", "index-b.js", "index-c.js", "same.js"]);
+      expect(result.history.map((e) => e.commit)).toEqual(["a000000000", "b000000000", "d000000000"]);
+      expect(result.parent).toBe("c000000000");
+      expect(summary(result)).toBe("Carried 2 old files from c0000000 (builds: a0000000, b0000000). Same page files as c0000000: that build's place is reused.");
+    });
+
+    it("an older one's, after a revert (A, B, A): B's files stay, and A counts once", () => {
+      const live = image("live", { ...files.a, ...files.b, ...files.c }, [entry("c000000000", "c"), entry("a000000000", "a"), entry("b000000000", "b")]);
+      const d = dist("a2", files.a);
+
+      const result = merge(d, live, "a200000000");
+
+      expect(assets(d)).toEqual(["index-a.js", "index-b.js", "index-c.js", "same.js"]);
+      expect(result.history.map((e) => e.commit)).toEqual(["c000000000", "b000000000", "a200000000"]);
+      expect(summary(result)).toContain("Same page files as a0000000: that build's place is reused.");
+    });
+
+    it("one other name is another build: the oldest goes, as before", () => {
+      const live = image("live", { ...files.a, ...files.b, ...files.c }, [entry("a000000000", "a"), entry("b000000000", "b"), entry("c000000000", "c")]);
+      const d = dist("d", { "index-c.js": "C", "same2.js": "S2" });
+
+      const result = merge(d, live, "d000000000");
+
+      expect(assets(d)).toEqual(["index-b.js", "index-c.js", "same.js", "same2.js"]);
+      expect(result.history.map((e) => e.commit)).toEqual(["b000000000", "c000000000", "d000000000"]);
+      expect(result.sameFilesAs).toBeNull();
+      expect(summary(result)).not.toContain("Same page files");
+    });
+
+    it("a file more or a file less is another build too", () => {
+      const live = image("live", files.a, [entry("a000000000", "a")]);
+
+      expect(merge(dist("more", { ...files.a, "extra.js": "E" }), live, "b000000000").history).toHaveLength(2);
+      expect(merge(dist("less", { "same.js": "S" }), live, "b000000000").history).toHaveLength(2);
+    });
+
+    it("the same commit built again with other names keeps both sets, whatever the others hold", () => {
+      const live = image("live", { ...files.a, ...files.b }, [entry("a000000000", "a"), entry("b000000000", "b")]);
+      const d = dist("b2", { "index-b2.js": "B2" });
+
+      const result = merge(d, live, "b000000000");
+
+      expect(assets(d)).toEqual(["index-a.js", "index-b.js", "index-b2.js", "same.js"]);
+      expect(result.history.map((e) => e.commit)).toEqual(["a000000000", "b000000000"]);
+      expect(result.history[1].files).toEqual(["index-b.js", "index-b2.js", "same.js"]);
+      expect(result.sameFilesAs).toBeNull();
+    });
+
+    it("a history that already holds three equal builds becomes one, and the next change keeps the last of it", () => {
+      const live = image("live", files.a, [entry("a100000000", "a"), entry("a200000000", "a"), entry("a300000000", "a")]);
+      const again = dist("a4", files.a);
+
+      const result = merge(again, live, "a400000000");
+
+      expect(assets(again)).toEqual(["index-a.js", "same.js"]);
+      expect(result.history.map((e) => e.commit)).toEqual(["a400000000"]);
+      expect(summary(result)).toBe("Carried 0 old files from a3000000 (builds: none older). Same page files as a3000000: that build's place is reused.");
+
+      const next = dist("b", files.b);
+      merge(next, asImage("imgA4", again, result.history), "b000000000");
+      expect(assets(next)).toEqual(["index-a.js", "index-b.js", "same.js"]);
+    });
+
+    it("an empty history: nothing to take the place of", () => {
+      const result = merge(dist("a", files.a), join(root, "empty"), "a000000000");
+
+      expect(result.sameFilesAs).toBeNull();
+      expect(result.history.map((e) => e.commit)).toEqual(["a000000000"]);
+    });
+  });
+
   it("the first build ever, built again: its own two sets, still one build", () => {
     const live = image("live", { "index-a1.js": "A1" }, [{ commit: "a000000000", builtAt: "x", files: ["index-a1.js", "gone.js"] }]);
     const d = dist("a2", { "index-a2.js": "A2" });
