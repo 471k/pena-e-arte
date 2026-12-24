@@ -128,6 +128,14 @@ public interface IAppDbContext
     // RUN17: the studio's business details for the tax invoice (tenant-filtered; the personal number is encrypted)
     DbSet<StudioBillingDetails> StudioBillingDetails { get; }
 
+    // SUPPORT-ASSISTANT: articles, chats and figures (no tenant filter; a chat is read by its owner, see SupportChats.Of)
+    DbSet<SupportArticle> SupportArticles { get; }
+    DbSet<SupportArticleSection> SupportArticleSections { get; }
+    DbSet<SupportConversation> SupportConversations { get; }
+    DbSet<SupportMessage> SupportMessages { get; }
+    DbSet<SupportQuotaUsage> SupportQuotaUsages { get; }
+    DbSet<SupportDailyStat> SupportDailyStats { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

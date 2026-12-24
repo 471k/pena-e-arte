@@ -120,7 +120,24 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 conversationsByStudio[client.StudioId].ToList()));
         }
 
-        return new ClientDataExportResponse(FileNote, sections);
+        return new ClientDataExportResponse(FileNote, sections, await ReadAssistantChatsAsync(ct));
+    }
+
+    /// <summary>The caller's chats with the assistant (SUPPORT-ASSISTANT): by their own user id, no studio involved.</summary>
+    private async Task<List<ClientDataExportAssistantChat>> ReadAssistantChatsAsync(CancellationToken ct)
+    {
+        Guid me = currentUser.UserId;
+        List<SupportConversation> chats = await db.SupportConversations.AsNoTracking()
+            .Include(c => c.Messages)
+            .Where(c => c.UserId == me)
+            .OrderBy(c => c.CreatedAt)
+            .ToListAsync(ct);
+        return chats
+            .Select(c => new ClientDataExportAssistantChat(c.CreatedAt, c.Messages.OrderBy(m => m.Number)
+                .Select(m => new ClientDataExportAssistantMessage(
+                    m.CreatedAt, m.Sender == SupportMessage.FromPerson ? "you" : "assistant", m.Text))
+                .ToList()))
+            .ToList();
     }
 
     /// <summary>The caller's conversations as a client, by studio (MESSAGES-REST P1): live rows only, messages oldest first.

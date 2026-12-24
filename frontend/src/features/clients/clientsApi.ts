@@ -103,6 +103,13 @@ export interface ClientDataExportResponse {
   /** A sentence for the reader of the file: its links stop opening after 15 minutes. */
   note:    string;
   studios: ClientDataExportStudioSection[];
+  /** The person's own chats with the assistant that haven't been deleted yet; they belong to no studio. */
+  assistantChats: ClientDataExportAssistantChat[];
+}
+
+export interface ClientDataExportAssistantChat {
+  startedAt: string;
+  messages:  { sentAt: string; from: "you" | "assistant"; text: string }[];
 }
 
 export interface ClientProfileResponse {

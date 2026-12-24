@@ -52,6 +52,13 @@ data:
   # Photos in messages (MESSAGES-REST, 22 Dec 2026): OFF until the Privacy Policy names photos in messages. Only Phi turns it
   # on, after that. "false", or no value, hides the photo button and refuses new photos.
   Messaging__PhotosEnabled: "false"
+  # The assistant in the Help window (SUPPORT-ASSISTANT, 24 Dec 2026): OFF. Only Phi turns it on, both lines together, after
+  # Legal's answer and with its own key (GitHub secret VIRTUAL_SUPPORT_API_KEY). Off, or without a key, the window shows the
+  # articles and the way to a person, and nothing is sent to the AI provider.
+  VirtualSupport__Enabled: "false"
+  VirtualSupport__GuestEnabled: "false"
+  # Pictures in chats and requests: off until the step that builds them (run 17.3).
+  VirtualSupport__ScreenshotsEnabled: "false"
   # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.
   # Sized with staging's value and the Hangfire cap in code (DatabasePoolCaps) so every pod on the shared DO cluster,
   # deploy surge pods included, stays 13 under max_connections 151 (docs/claude/architecture.md, "Every connection

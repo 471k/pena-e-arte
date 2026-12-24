@@ -145,6 +145,16 @@ public class AppDbContext(
     // --- RUN17: fiscal invoices to issue (platform scope, AdminOnly; no tenant filter, like the payments it records) ---
     public DbSet<FiscalInvoiceRecord> FiscalInvoiceRecords => Set<FiscalInvoiceRecord>();
 
+    // --- SUPPORT-ASSISTANT: the assistant's articles, chats and figures (no tenant filter: articles are product text, a
+    //     visitor's chat has no studio, and a person's chat is theirs in every studio. Every chat is read by its owner's
+    //     UserId or session hash, see SupportChats.Of; the figures hold counts only) ---
+    public DbSet<SupportArticle> SupportArticles => Set<SupportArticle>();
+    public DbSet<SupportArticleSection> SupportArticleSections => Set<SupportArticleSection>();
+    public DbSet<SupportConversation> SupportConversations => Set<SupportConversation>();
+    public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+    public DbSet<SupportQuotaUsage> SupportQuotaUsages => Set<SupportQuotaUsage>();
+    public DbSet<SupportDailyStat> SupportDailyStats => Set<SupportDailyStat>();
+
     // --- ASP.NET Core Data Protection key ring (no tenant filter — shared by every API replica;
     //     see DataProtectionExtensions) ---
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

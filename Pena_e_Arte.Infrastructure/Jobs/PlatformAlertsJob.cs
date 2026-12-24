@@ -2,6 +2,7 @@ using Hangfire;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Platform.Commands;
+using Pena_e_Arte.Application.SupportAssistant.Commands;
 
 namespace Pena_e_Arte.Infrastructure.Jobs;
 
@@ -29,5 +30,8 @@ public class PlatformAlertsJob(ISender sender, ILogger<PlatformAlertsJob> logger
                 run.NewInvoiceItems, run.InvoiceDaily);
         if (run.CashUnpaid)
             logger.LogInformation("Platform alerts: unpaid cash plans announced");
+
+        // SUPPORT-ASSISTANT (P18): the assistant's cost this month. Its own command: another recipient, another subject.
+        await sender.Send(new CheckSupportCostCommand(), ct);
     }
 }

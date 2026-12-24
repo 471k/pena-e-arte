@@ -72,6 +72,12 @@ data:
   # Photos in messages (MESSAGES-REST, 22 Dec 2026): on here, off in production (see its overlay). "false", or no value, hides
   # the photo button and refuses new photos; photos already sent still open.
   Messaging__PhotosEnabled: "true"
+  # The assistant in the Help window (SUPPORT-ASSISTANT, 24 Dec 2026): on here for signed-in people and visitors, off in
+  # production (see its overlay). Without the GitHub secret STAGING_VIRTUAL_SUPPORT_API_KEY it stays off here too.
+  VirtualSupport__Enabled: "true"
+  VirtualSupport__GuestEnabled: "true"
+  # Pictures in chats and requests: off until the step that builds them (run 17.3).
+  VirtualSupport__ScreenshotsEnabled: "false"
   # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.
   # Staging shares production's DO cluster (max_connections 151), so this is sized with production's value and the
   # Hangfire cap in code (DatabasePoolCaps); docs/claude/architecture.md, "Every connection pool has a real cap";

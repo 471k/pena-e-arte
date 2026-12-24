@@ -51,6 +51,18 @@
     <EmbeddedResource Include="Services\MailKit\Templates\*.html" />
   </ItemGroup>
 
+  <!-- SUPPORT-ASSISTANT: the Help articles and the assistant's fixed replies travel inside the API, so its answers always
+       belong to the version that is running. The glob matches nothing, without a word, when the folder is missing (for
+       example in a Docker build without its COPY line), so the target below turns that into a failed build. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\support-kb\**\*" Exclude="..\support-kb\eval\**"
+                      LogicalName="support-kb/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="RequireSupportKb" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)../support-kb/config/replies.json')"
+           Text="support-kb/ is missing from the build context, so the API would ship without articles." />
+  </Target>
+
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
