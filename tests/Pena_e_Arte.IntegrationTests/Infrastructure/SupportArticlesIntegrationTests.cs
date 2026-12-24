@@ -16,6 +16,9 @@ namespace Pena_e_Arte.IntegrationTests.Infrastructure;
 public class SupportArticlesIntegrationTests(DatabaseFixture fixture) : IAsyncLifetime
 {
     private static readonly IReadOnlyList<(string Path, string Text)> Files = EmbeddedSupportKb.ReadArticles();
+    /// <summary>The ones people get: a draft is stored too, but nobody finds it.</summary>
+    private static readonly IReadOnlyList<SupportArticleFile> PublishedFiles =
+        [.. Files.Select(f => SupportArticleFile.Parse(f.Path, f.Text)).Where(a => a.Status == SupportArticle.Published)];
     private static readonly EmbeddedSupportKb Kb = new();
     private readonly ListLogger<SupportArticleSync> _log = new();
 
@@ -29,8 +32,8 @@ public class SupportArticlesIntegrationTests(DatabaseFixture fixture) : IAsyncLi
         return await new SupportArticleSync(db, TimeProvider.System, _log).RunAsync(files, default);
     }
 
-    private static string Article(string id, string body, string audience = "client") =>
-        $"---\nid: {id}\ntype: article\ntitle: \"Title of {id}\"\naudiences: [\"{audience}\"]\nkeywords: []\nstatus: published\n---\n\n## Summary\n\n{body}\n";
+    private static string Article(string id, string body, string audience = "client", string status = SupportArticle.Published) =>
+        $"---\nid: {id}\ntype: article\ntitle: \"Title of {id}\"\naudiences: [\"{audience}\"]\nkeywords: []\nstatus: {status}\n---\n\n## Summary\n\n{body}\n";
 
     [Fact]
     public async Task TwoInstancesAtOnce_LeaveOneCorrectCopy()
@@ -44,8 +47,8 @@ public class SupportArticlesIntegrationTests(DatabaseFixture fixture) : IAsyncLi
         results.Where(r => r is not null).Sum(r => r!.Added).Should().Be(Files.Count);
         again.Should().Be(new SupportSyncResult(Files.Count, 0, 0, 0));
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        (await db.SupportArticles.CountAsync(a => a.Status == SupportArticle.Published)).Should().Be(Files.Count).And.BePositive();
-        int sections = Files.Select(f => SupportArticleFile.Parse(f.Path, f.Text)).Sum(a => a.Sections.Count);
+        (await db.SupportArticles.CountAsync(a => a.Status == SupportArticle.Published)).Should().Be(PublishedFiles.Count).And.BePositive();
+        int sections = PublishedFiles.Sum(a => a.Sections.Count);
         (await db.SupportArticleSections.CountAsync(s => s.Article.Status == SupportArticle.Published)).Should().Be(sections);
     }
 
@@ -55,7 +58,7 @@ public class SupportArticlesIntegrationTests(DatabaseFixture fixture) : IAsyncLi
         (await SyncAsync([])).Should().BeNull();
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
-        (await db.SupportArticles.CountAsync(a => a.Status == SupportArticle.Published)).Should().Be(Files.Count);
+        (await db.SupportArticles.CountAsync(a => a.Status == SupportArticle.Published)).Should().Be(PublishedFiles.Count);
         _log.Entries.Should().Contain(e => e.Level == LogLevel.Error);
     }
 
@@ -78,6 +81,19 @@ public class SupportArticlesIntegrationTests(DatabaseFixture fixture) : IAsyncLi
         (await SyncAsync(Files))!.Archived.Should().Be(1);
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         (await new SupportArticleSearch(db).ByIdsAsync([found.Id], SupportAudiences.All, default)).Should().BeEmpty("archived, by id too");
+    }
+
+    [Fact]
+    public async Task ADraft_IsStored_ButNobodyFindsIt()
+    {
+        await SyncAsync([.. Files, ("en/zz-draft.md", Article("zz-draft", "Axolotls sing here.", status: "draft"))]);
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        List<Guid> sections = await db.SupportArticleSections.Where(s => s.Article.Slug == "zz-draft").Select(s => s.Id).ToListAsync();
+        sections.Should().NotBeEmpty();
+        (await SearchAsync("axolotls", SupportAudiences.All)).Should().BeEmpty();
+        (await new SupportArticleSearch(db).ByIdsAsync(sections, SupportAudiences.All, default)).Should().BeEmpty("by id too");
+        await SyncAsync(Files);
     }
 
     [Fact]
