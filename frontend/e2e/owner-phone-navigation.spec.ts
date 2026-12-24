@@ -163,8 +163,10 @@ test("owner at 768px and 200% text: the header folds and the tour's Owner/Artist
   await signInAsDualRoleOwner(page, { tour: true });
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/dashboard");
-  await expect(page.locator("header").first().getByRole("button", { name: /^More/ })).toBeVisible();
   await expectTourReachesTheDrawerSwitch(page);
+  // Folded, the header's own switch isn't rendered at all; at this width and 100% text it is there and visible. Asked now,
+  // when GET /artists/me has answered, and with hidden elements too: the open drawer hides the header from roles.
+  await expect(page.locator("header").first().getByRole("tablist", { ...SWITCH, includeHidden: true })).toHaveCount(0);
 });
 
 for (const width of [390, 320]) {
