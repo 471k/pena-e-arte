@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
-using System.Threading.RateLimiting;
 using FluentAssertions;
 using FluentValidation;
 using MediatR;
@@ -268,8 +267,8 @@ public class RegisterStudioOwnerEndpointTests(DatabaseFixture fixture)
                     services.AddValidatorsFromAssembly(applicationAssembly);
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
-                    // The real "auth" policy needs Redis; AuthEndpointsRateLimitingTests checks the route carries it.
-                    services.AddRateLimiter(o => o.AddPolicy("auth", _ => RateLimitPartition.GetNoLimiter("test")));
+                    // The real limits need Redis; AuthEndpointsRateLimitingTests checks which one each route carries.
+                    services.AddRateLimiter(o => o.AddAuthPoliciesWithoutLimit());
                 });
                 webBuilder.Configure(app =>
                 {

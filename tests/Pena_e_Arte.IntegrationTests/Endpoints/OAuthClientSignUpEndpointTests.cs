@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
-using System.Threading.RateLimiting;
 using FluentAssertions;
 using FluentValidation;
 using MediatR;
@@ -272,8 +271,8 @@ public class OAuthClientSignUpEndpointTests(DatabaseFixture fixture)
                     services.AddValidatorsFromAssembly(applicationAssembly);
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
-                    // The real "auth" policy needs Redis; AuthEndpointsRateLimitingTests checks the route carries it.
-                    services.AddRateLimiter(o => o.AddPolicy("auth", _ => RateLimitPartition.GetNoLimiter("test")));
+                    // The real limits need Redis; AuthEndpointsRateLimitingTests checks which one each route carries.
+                    services.AddRateLimiter(o => o.AddAuthPoliciesWithoutLimit());
                     // The app's own JWT bearer setup: a client without a studio has no tenant claim, and must still get in.
                     services.AddApiAuthentication(context.Configuration);
                     services.AddApiAuthorization();

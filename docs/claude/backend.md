@@ -252,6 +252,15 @@ await realtime.NotifyStudioAsync(studioId, "AppointmentCreated", response, ct);
 
 ---
 
+## Rate Limits On Auth Endpoints
+
+A new endpoint under `/api/v1/auth` gets one of the four policies in `RateLimitingExtensions` and a line in
+`AuthEndpointsRateLimitingTests`, which fails without it: `auth` when it checks something typed or a token from an email, or
+makes an account; `auth-provider` for a token a provider signed; `auth-session` for renewing a session; `auth-account` for a
+signed-in person's own account. "None" only with a reason.
+
+---
+
 ## Error Handling
 
 Use `ExceptionMiddleware` globally. Never try/catch in handlers unless

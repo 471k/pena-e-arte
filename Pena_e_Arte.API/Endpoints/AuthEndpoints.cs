@@ -15,27 +15,33 @@ public static class AuthEndpoints
     {
         RouteGroupBuilder group = app.MapGroup("/api/v1/auth");
 
+        // Which limit an endpoint gets, by what it does (the numbers: RateLimitingExtensions):
+        //   auth           something typed or a token from an email is checked, or an account is made
+        //   auth-provider  a token signed by Google or Apple is checked
+        //   auth-session   a session is renewed; every open tab of a whole studio does so from one address
+        //   auth-account   a signed-in person changes their own account; counted per person
+        // AuthEndpointsRateLimitingTests names every endpoint with its limit, or as having none on purpose.
         group.MapPost("/login", Login).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/register", Register).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/register/solo-artist", RegisterSoloArtist).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/register/studio-owner", RegisterStudioOwner).AllowAnonymous().RequireRateLimiting("auth");
-        group.MapPost("/oauth/login", OAuthLogin).AllowAnonymous().RequireRateLimiting("auth");
-        group.MapPost("/oauth/register", OAuthRegister).AllowAnonymous().RequireRateLimiting("auth");
+        group.MapPost("/oauth/login", OAuthLogin).AllowAnonymous().RequireRateLimiting("auth-provider");
+        group.MapPost("/oauth/register", OAuthRegister).AllowAnonymous().RequireRateLimiting("auth-provider");
         group.MapPost("/forgot-password", ForgotPassword).AllowAnonymous().RequireRateLimiting("auth");
         group.MapPost("/reset-password", ResetPassword).AllowAnonymous().RequireRateLimiting("auth");
-        group.MapPost("/refresh", Refresh).AllowAnonymous().RequireRateLimiting("auth");
-        group.MapPatch("/change-password", ChangePassword).RequireAuthorization("ClientAndAbove");
+        group.MapPost("/refresh", Refresh).AllowAnonymous().RequireRateLimiting("auth-session");
+        group.MapPatch("/change-password", ChangePassword).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
 
         // PB3: signed-in devices. Every role; each handler works on the caller's own sessions only.
         group.MapPost("/sign-out", SignOut).RequireAuthorization("ClientAndAbove");
         group.MapGet("/sessions", GetMySessions).RequireAuthorization("ClientAndAbove");
-        group.MapDelete("/sessions/{id:guid}", RevokeMySession).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth");
-        group.MapPost("/sessions/revoke-others", RevokeOtherSessions).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth");
-        group.MapPost("/change-email", RequestChangeEmail).RequireAuthorization("ClientAndAbove");
-        group.MapGet("/confirm-change-email", ConfirmChangeEmail).AllowAnonymous();
+        group.MapDelete("/sessions/{id:guid}", RevokeMySession).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
+        group.MapPost("/sessions/revoke-others", RevokeOtherSessions).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
+        group.MapPost("/change-email", RequestChangeEmail).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
+        group.MapGet("/confirm-change-email", ConfirmChangeEmail).AllowAnonymous().RequireRateLimiting("auth");
         group.MapGet("/verify-email", VerifyEmail).AllowAnonymous().RequireRateLimiting("auth");
-        group.MapPost("/resend-verification", ResendVerification).RequireAuthorization("ClientAndAbove");
-        group.MapPost("/switch-studio", SwitchStudio).RequireAuthorization("ClientOnly").RequireRateLimiting("auth");
+        group.MapPost("/resend-verification", ResendVerification).RequireAuthorization("ClientAndAbove").RequireRateLimiting("auth-account");
+        group.MapPost("/switch-studio", SwitchStudio).RequireAuthorization("ClientOnly").RequireRateLimiting("auth-account");
         group.MapGet("/my-studios", GetMyStudios).RequireAuthorization("ClientOnly");
         group.MapDelete("/my-studios/{studioId:guid}", LeaveStudio).RequireAuthorization("ClientOnly");
         group.MapGet("/my-studios/{studioId:guid}/notification-preferences",

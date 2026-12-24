@@ -39,8 +39,15 @@ public static class RateLimitingExtensions
 
                     //   Policy name    | Requests | Window
                     // ─────────────────────────────────────
-                    //   auth           |    10    | 1 min   ← login, register, oauth, forgot-password,
-                    //                                          reset-password, refresh, verify-email
+                    //   auth           |    10    | 1 min   ← login, register (all three), forgot-password,
+                    //                                          reset-password, verify-email, confirm-change-email
+                    //   auth-provider  |    30    | 1 min   ← oauth/login, oauth/register: every token is signed
+                    //                                          by Google or Apple
+                    //   auth-session   |   120    | 1 min   ← refresh: a renewal token has 256 random bits. Per
+                    //                                          address with room for a whole studio, since the
+                    //                                          session's id is in the body, which isn't read here
+                    //   auth-account   |    20    | 1 min   ← a signed-in person's own account (switch-studio,
+                    //                                          devices, password, email), per user
                     //   public-write   |    30    | 1 min   ← review submit, artist view tracking
                     //   public-booking |    20    | 5 min   ← guest booking submit + presign — up to
                     //                                          6 images × 2 categories = 12 presign
@@ -53,6 +60,11 @@ public static class RateLimitingExtensions
                     //   external-api   |    60    | 1 min   ← third-party integrations, per API key
 
                     AddRedisPolicy(opt, db, logger, "auth", permitLimit: 10, window: TimeSpan.FromMinutes(1));
+                    AddRedisPolicy(opt, db, logger, "auth-provider", permitLimit: 30, window: TimeSpan.FromMinutes(1));
+                    AddRedisPolicy(opt, db, logger, "auth-session", permitLimit: 120, window: TimeSpan.FromMinutes(1));
+                    AddRedisPolicy(
+                        opt, db, logger, "auth-account", permitLimit: 20, window: TimeSpan.FromMinutes(1),
+                        partitionKeySelector: AuthenticatedPartitionKey);
                     AddRedisPolicy(opt, db, logger, "public-write", permitLimit: 30, window: TimeSpan.FromMinutes(1));
                     AddRedisPolicy(opt, db, logger, "public-booking", permitLimit: 20, window: TimeSpan.FromMinutes(5));
                     AddRedisPolicy(opt, db, logger, "public-read", permitLimit: 120, window: TimeSpan.FromMinutes(1));
@@ -67,7 +79,7 @@ public static class RateLimitingExtensions
         return services;
     }
 
-    // Every "billing"/"external-api" endpoint requires authentication, so partitioning by the
+    // Every "billing"/"auth-account"/"external-api" endpoint requires authentication, so partitioning by the
     // NameIdentifier claim (rather than IP) is both more precise and immune to many users/keys
     // sharing one office/NAT IP — for "external-api" this is the StudioApiKey's own id, so each
     // key gets its own bucket regardless of which IP the integration calls from. Reads the
