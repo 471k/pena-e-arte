@@ -2,6 +2,7 @@
 id: owner-monthly-summary
 type: article
 title: "Your monthly summary"
+topic: "Reports and tools"
 audiences: ["owner"]
 route: "/reports"
 keywords: ["monthly summary", "monthly report", "monthly email", "deposits kept", "no-show", "after hours", "booked while closed", "reminders sent", "value"]

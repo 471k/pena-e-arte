@@ -2,6 +2,7 @@
 id: owner-developer-api
 type: article
 title: "Connect your own tools with the API"
+topic: "Reports and tools"
 audiences: ["owner"]
 keywords: ["api", "api key", "developer", "integration", "webhook", "export automatically", "accounting software", "zapier"]
 related: ["owner-billing", "owner-developer-webhooks"]

@@ -2,10 +2,12 @@
 id: owner-studio-setup
 type: article
 title: "Finish setting up your studio"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/dashboard"
 keywords: ["setup", "set up", "checklist", "studio setup", "finish setting up", "getting started", "opening hours", "default hours", "keep these hours", "review", "to do", "pay model", "how artists get paid", "services", "add your services", "session length", "portfolio photos", "add photos", "cover photo", "studio description", "logo", "public page", "booking page", "share", "copy link", "instagram bio", "qr code", "hide for now", "show setup", "no book button", "clients can't book", "working hours", "contact", "phone number"]
 related: ["owner-dashboard", "owner-artists-add", "owner-public-page", "owner-studio-profile", "owner-artist-pay-model"]
+manualIds: ["owner-setup-checklist"]
 status: published
 ---
 

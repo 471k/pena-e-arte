@@ -2,6 +2,7 @@
 id: artist-today
 type: article
 title: "Start your day with Today"
+topic: "Booking and appointments"
 audiences: ["artist", "owner"]
 route: "/today"
 keywords: ["today", "today's sessions", "prepare", "preparation", "session preparation", "consent", "intake", "reference image", "deposit", "brief", "ready", "now", "in progress", "next session", "now-line"]

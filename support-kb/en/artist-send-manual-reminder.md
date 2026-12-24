@@ -2,6 +2,7 @@
 id: artist-send-manual-reminder
 type: article
 title: "Send a manual reminder"
+topic: "Booking and appointments"
 audiences: ["artist", "owner"]
 route: "/schedule"
 keywords: ["reminder", "sms", "text message", "quick reminder", "send reminder", "notify client"]

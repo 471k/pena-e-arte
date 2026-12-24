@@ -2,6 +2,7 @@
 id: admin-conduct-reports
 type: article
 title: "Resolve conduct reports"
+topic: "Support"
 audiences: ["admin"]
 route: "/platform/conduct-reports"
 keywords: ["conduct reports", "trust and safety", "moderation", "misconduct"]

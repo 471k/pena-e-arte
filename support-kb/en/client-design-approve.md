@@ -2,10 +2,12 @@
 id: client-design-approve
 type: article
 title: "Approve a design or request changes"
+topic: "Designs"
 audiences: ["client"]
 route: "/designs"
 keywords: ["approve", "request changes", "reject design", "design revision"]
 related: ["client-designs"]
+manualIds: ["client-design-detail"]
 status: published
 ---
 

@@ -2,6 +2,7 @@
 id: admin-extend-trial
 type: article
 title: "Extend a studio's trial"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 keywords: ["grant extension", "more trial days"]
 status: published

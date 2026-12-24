@@ -2,6 +2,7 @@
 id: admin-live-traffic
 type: article
 title: "See who's on the site right now"
+topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/traffic"
 keywords: ["live traffic", "visitors", "analytics", "site traffic", "geography", "country", "real-time", "map", "ISP", "network"]

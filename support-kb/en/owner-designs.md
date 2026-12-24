@@ -2,9 +2,11 @@
 id: owner-designs
 type: article
 title: "Review and manage all studio designs"
+topic: "Designs"
 audiences: ["owner"]
 route: "/designs"
 keywords: ["all designs", "design tracking"]
+manualIds: ["owner-design-detail"]
 status: published
 ---
 

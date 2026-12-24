@@ -2,6 +2,7 @@
 id: artist-client-detail
 type: article
 title: "View a client's profile and tattoo history"
+topic: "Clients"
 audiences: ["artist"]
 route: "/clients"
 keywords: ["client profile", "medical notes", "cross-studio"]

@@ -181,7 +181,7 @@ describe("AppointmentCard", () => {
   standard (see `architecture.md`'s "Industry-Standard Benchmark Set") without
   explicitly flagging the gap
 - No shipping a user-facing change without updating the articles in `support-kb/en/`, the
-  standalone manual, and any affected onboarding-tour step in the same change
+  generated manual, and any affected onboarding-tour step in the same change
 
 ---
 

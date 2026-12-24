@@ -2,6 +2,7 @@
 id: owner-card-money-flow
 type: article
 title: "Where card deposit money goes (POK fees, refunds, payouts)"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/payments"
 keywords: ["pok fee", "card fee", "commission", "bank commission", "net amount", "frozen balance", "where is my money", "payout", "withdraw", "transfer to bank", "automatic withdrawal", "auto withdraw", "turn off automatic withdrawal", "recurring transfer", "negative balance", "refund cost", "fees", "total received"]

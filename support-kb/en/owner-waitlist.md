@@ -2,6 +2,7 @@
 id: owner-waitlist
 type: article
 title: "Waitlist"
+topic: "Booking and appointments"
 audiences: ["artist", "owner"]
 route: "/waitlist"
 keywords: ["waitlist", "notify me", "slot opened", "auto notify", "waiting list", "24 hours", "claim window"]

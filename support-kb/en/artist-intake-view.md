@@ -2,9 +2,11 @@
 id: artist-intake-view
 type: article
 title: "Review a client's intake form"
-audiences: ["artist"]
+topic: "Forms"
+audiences: ["artist", "owner"]
 route: "/forms/intake"
 keywords: ["review medical history", "health flags"]
+manualIds: ["owner-intake-list", "owner-intake-detail"]
 status: published
 ---
 
@@ -22,4 +24,4 @@ Review a client's medical/health intake information that they filled out before 
 ## Tips
 
 - A form still shows as "Draft" if the client hasn't submitted it yet.
-- You see the forms of clients assigned to you or who have a booking with you. The studio owner sees all.
+- An artist sees the forms of clients assigned to them or who have a booking with them. The studio owner sees all.

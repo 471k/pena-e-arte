@@ -2,6 +2,7 @@
 id: artist-appointment-detail
 type: article
 title: "Open an appointment's details"
+topic: "Booking and appointments"
 audiences: ["artist"]
 route: "/schedule"
 keywords: ["confirm", "reschedule", "cancel", "decline", "decline request", "no-show", "complete appointment", "reference images", "new reference image", "client added images"]

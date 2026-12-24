@@ -1,7 +1,8 @@
 // Checks everything in support-kb/:   node scripts/kb/validate.ts   (CI runs it; it writes nothing)
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FRONTEND, KB_ROOT, loadKb, readConfig, type Problem } from "./kb.ts";
+import { FRONTEND, KB_ROOT, loadKb, readConfig, type Inline, type KbEntry, type Problem } from "./kb.ts";
+import { MANUAL_PATH } from "./manual.ts";
 
 type Json = Record<string, unknown>;
 
@@ -154,10 +155,18 @@ export function targetNames(folder: string = join(FRONTEND, "src")): Set<string>
   return names;
 }
 
+/** Every link in an entry's text. */
+export const linksIn = (entry: KbEntry): string[] =>
+  [entry.summary, ...entry.steps, ...(entry.tips ?? []), ...(entry.warnings ?? []), entry.answer]
+    .flat()
+    .flatMap((part: Inline) => (part.kind === "link" ? [part.href] : []));
+
 export function validateAll(root: string = KB_ROOT): Problem[] {
   const { entries, problems } = loadKb(root);
   const articles = new Map(entries.filter((e) => e.type === "article").map((e) => [e.id, e]));
   const targets = targetNames();
+  const inManual = new Set(entries.filter((e) => e.status === "published").map((e) => e.id));
+  const oldIds = new Set<string>();
   for (const entry of entries) {
     const fail = (message: string): void => void problems.push({ file: `en/${entry.id}.md`, message });
     for (const id of entry.related ?? []) {
@@ -165,6 +174,14 @@ export function validateAll(root: string = KB_ROOT): Problem[] {
       if (!related) fail(`related article "${id}" doesn't exist`);
       else if (entry.status === "published" && related.status !== "published") fail(`related article "${id}" is a draft`);
       if (id === entry.id) fail("names itself as related");
+    }
+    for (const id of entry.manualIds) {
+      if (inManual.has(id) || oldIds.has(id)) fail(`manualIds: "${id}" is already an address in the manual`);
+      oldIds.add(id);
+    }
+    for (const href of linksIn(entry)) {
+      const [path, id] = href.split("#");
+      if (path === MANUAL_PATH && id && !inManual.has(id)) fail(`links to "#${id}", which isn't in the manual`);
     }
     for (const target of entry.targets) if (!targets.has(target)) fail(`no element has data-support-target="${target}"`);
   }

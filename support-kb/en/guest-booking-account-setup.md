@@ -2,6 +2,7 @@
 id: guest-booking-account-setup
 type: article
 title: "After you book as a guest"
+topic: "Booking and appointments"
 audiences: ["client"]
 route: "/book"
 keywords: ["guest checkout", "no account", "set password", "password reset", "verify email", "manage booking", "forgot password", "guest booking"]

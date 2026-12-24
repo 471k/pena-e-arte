@@ -2,6 +2,7 @@
 id: owner-packages
 type: article
 title: "Packages"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/packages"
 keywords: ["package", "session package", "prepaid sessions", "multi-session bundle"]

@@ -2,6 +2,7 @@
 id: owner-solo-upgrade
 type: article
 title: "Grow beyond one artist"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/billing"
 keywords: ["invite second artist", "quota", "max artists", "upgrade plan", "one artist limit"]

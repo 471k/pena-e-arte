@@ -2,6 +2,7 @@
 id: artist-availability
 type: article
 title: "Set your working hours and time off"
+topic: "Booking and appointments"
 audiences: ["artist"]
 route: "/schedule/availability"
 keywords: ["working hours", "time off", "holiday", "vacation", "day off", "sick leave", "availability", "unavailable"]

@@ -2,6 +2,7 @@
 id: client-referrals
 type: article
 title: "Refer a friend"
+topic: "Your account"
 audiences: ["client"]
 route: "/my-appointments"
 keywords: ["refer a friend", "referral code", "referral credit", "invite a friend", "discount", "share code"]

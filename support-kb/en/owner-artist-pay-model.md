@@ -2,6 +2,7 @@
 id: owner-artist-pay-model
 type: article
 title: "Set how artists get paid"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/studios/me?section=money"
 keywords: ["commission", "booth rent", "pay model", "artist pay", "split", "how artists get paid", "flat fee", "salary", "salaried", "percentage", "my earnings"]

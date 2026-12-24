@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<!-- {{NOTICE}} -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TattooOS — User Manual</title>
+<style>
+:root {
+  --bg:          #0a0a0f;
+  --bg-card:     #111118;
+  --bg-sidebar:  #0d0d14;
+  --border:      rgba(255,255,255,.08);
+  --text:        #f4f4f5;
+  --text-muted:  rgba(244,244,245,.55);
+  --accent:      #7c3aed;
+  --green:       #22c55e;
+  --amber:       #f59e0b;
+  --red:         #ef4444;
+  --blue:        #3b82f6;
+  --radius:      8px;
+  --sidebar-w:   270px;
+  --topbar-h:    52px;
+  --role-guest:  #94a3b8;
+  --role-client: #3b82f6;
+  --role-artist: #a855f7;
+  --role-owner:  #22c55e;
+  --role-admin: #f59e0b;
+  --popover:     #17171f;
+  --link:        #a78bfa;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg:         #f8fafc;
+    --bg-card:    #ffffff;
+    --bg-sidebar: #f1f5f9;
+    --border:     rgba(0,0,0,.1);
+    --text:       #0f172a;
+    --text-muted: rgba(15,23,42,.55);
+    --popover:    #ffffff;
+    --link:       #6d28d9;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#0a0a0f; --bg-card:#111118; --bg-sidebar:#0d0d14; --border:rgba(255,255,255,.08);
+  --text:#f4f4f5; --text-muted:rgba(244,244,245,.55); --popover:#17171f; --link:#a78bfa;
+}
+:root[data-theme="light"] {
+  --bg:#f8fafc; --bg-card:#ffffff; --bg-sidebar:#f1f5f9; --border:rgba(0,0,0,.1);
+  --text:#0f172a; --text-muted:rgba(15,23,42,.55); --popover:#ffffff; --link:#6d28d9;
+}
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+a { color: inherit; }
+.skip-link {
+  position:absolute; left:-999px; top:0; background:var(--accent); color:#fff;
+  padding:8px 14px; z-index:1000; border-radius:0 0 6px 0;
+}
+.skip-link:focus { left:0; }
+
+/* ── Topbar ─────────────────────────────────────────────────── */
+#topbar {
+  position: sticky; top:0; z-index:50; height: var(--topbar-h);
+  display:flex; align-items:center; gap:12px; padding:0 16px;
+  background: var(--bg-sidebar); border-bottom:1px solid var(--border);
+}
+#topbar .brand { display:flex; align-items:center; gap:8px; font-weight:600; }
+#topbar .brand svg { width:20px; height:20px; }
+/* Brand master 1.0.0 micro mark: the dark-surface file by default (this manual is dark unless the
+   system or the theme toggle says light), the light-surface file otherwise. */
+#topbar .brand .brand-mark { width:20px; height:20px; display:block; }
+#topbar .brand .brand-mark-on-light { display:none; }
+@media (prefers-color-scheme: light) {
+  #topbar .brand .brand-mark-on-light { display:block; }
+  #topbar .brand .brand-mark-on-dark { display:none; }
+}
+:root[data-theme="dark"] #topbar .brand .brand-mark-on-light { display:none; }
+:root[data-theme="dark"] #topbar .brand .brand-mark-on-dark { display:block; }
+:root[data-theme="light"] #topbar .brand .brand-mark-on-light { display:block; }
+:root[data-theme="light"] #topbar .brand .brand-mark-on-dark { display:none; }
+#topbar .spacer { flex:1; }
+.icon-btn {
+  background:none; border:1px solid var(--border); color:var(--text); border-radius:6px;
+  padding:6px 10px; cursor:pointer; font-size:12px; display:flex; align-items:center; gap:6px;
+}
+.icon-btn:hover { background: rgba(124,58,237,.12); }
+kbd {
+  font-family: monospace; background:rgba(127,127,127,.15); border:1px solid var(--border);
+  border-radius:4px; padding:1px 5px; font-size:11px;
+}
+
+/* ── App shell ──────────────────────────────────────────────── */
+#app-shell { display:flex; min-height: calc(100vh - var(--topbar-h)); }
+#sidebar {
+  width: var(--sidebar-w); flex-shrink:0; background: var(--bg-sidebar);
+  border-right:1px solid var(--border); overflow-y:auto;
+  height: calc(100vh - var(--topbar-h)); position:sticky; top: var(--topbar-h);
+  padding: 10px;
+}
+#main-content { flex:1; min-width:0; padding: 24px 32px 80px; max-width: 900px; }
+
+/* ── Role tabs ──────────────────────────────────────────────── */
+.role-tabs { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px; }
+.role-tab {
+  flex:1 1 auto; min-width:56px; font-size:11px; font-weight:600; text-align:center;
+  padding:6px 4px; border-radius:6px; border:1px solid var(--border); background:transparent;
+  color: var(--text-muted); cursor:pointer;
+}
+.role-tab[aria-selected="true"] { color:#fff; border-color:transparent; }
+.role-tab[data-role="guest"][aria-selected="true"]  { background: var(--role-guest); }
+.role-tab[data-role="client"][aria-selected="true"] { background: var(--role-client); }
+.role-tab[data-role="artist"][aria-selected="true"] { background: var(--role-artist); }
+.role-tab[data-role="owner"][aria-selected="true"]  { background: var(--role-owner); }
+.role-tab[data-role="admin"][aria-selected="true"] { background: var(--role-admin); }
+.role-tab[data-role="reference"][aria-selected="true"] { background:#64748b; }
+
+.intro-link {
+  display:block; padding:8px 10px; margin-bottom:8px; border-radius:6px; font-weight:600;
+  font-size:13px; border:1px dashed var(--border);
+}
+.intro-link:hover { background: rgba(124,58,237,.1); }
+
+.role-nav-group { display:none; }
+.role-nav-group.active { display:block; }
+
+.nav-section { margin-bottom:4px; }
+.nav-section-toggle {
+  width:100%; text-align:left; background:none; border:none; color:var(--text);
+  font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em;
+  padding:8px 6px; cursor:pointer; display:flex; align-items:center; justify-content:space-between;
+  opacity:.7;
+}
+.nav-section-toggle:hover { opacity:1; }
+.nav-section-toggle .chev { transition: transform .15s; font-size:10px; }
+.nav-section-toggle[aria-expanded="false"] .chev { transform: rotate(-90deg); }
+.nav-section-list {
+  list-style:none; margin:0; padding:0 0 4px 6px; overflow:hidden;
+  max-height: 800px; transition: max-height .2s ease;
+}
+.nav-section-list.collapsed { max-height:0; visibility:hidden; }
+.nav-section-list li { margin:0; }
+.nav-section-list a {
+  display:block; padding:6px 8px; font-size:12.5px; text-decoration:none; color:var(--text-muted);
+  border-radius:5px; border-left:2px solid transparent;
+}
+.nav-section-list a:hover { color:var(--text); background: rgba(127,127,127,.08); }
+.nav-section-list a.current {
+  color:var(--text); background: rgba(124,58,237,.14); border-left-color: var(--accent); font-weight:600;
+}
+
+/* ── Sections & content ─────────────────────────────────────── */
+section[id] { padding-top: 8px; margin-bottom:56px; scroll-margin-top: calc(var(--topbar-h) + 12px); }
+section[id]:first-of-type { margin-top:0; }
+h1 { font-size:26px; margin:0 0 8px; }
+h2 { font-size:20px; margin: 0 0 4px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+h3 { font-size:15px; margin:20px 0 8px; }
+p { margin: 8px 0; }
+.lede { color:var(--text-muted); font-size:15px; }
+
+.role-badge {
+  display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:999px; color:#fff; vertical-align:middle;
+}
+.role-badge.role-guest  { background: var(--role-guest); }
+.role-badge.role-client { background: var(--role-client); }
+.role-badge.role-artist { background: var(--role-artist); }
+.role-badge.role-owner  { background: var(--role-owner); }
+.role-badge.role-admin { background: var(--role-admin); }
+
+ol.steps { padding-left: 20px; }
+ol.steps li { margin: 6px 0; }
+.step-title { font-weight:600; }
+
+.callout {
+  border-left:3px solid; border-radius: 0 6px 6px 0; padding:10px 14px; margin:14px 0; font-size:13px;
+  background: rgba(127,127,127,.06);
+}
+.callout-tip  { border-color: var(--blue); }
+.callout-warn { border-color: var(--red); }
+
+.callout ul { margin:4px 0 0; padding-left:18px; }
+.callout li { margin:4px 0; }
+.also-for { color:var(--text-muted); font-size:12.5px; margin:2px 0 8px; }
+/* Older addresses that lead to the article they stand in. */
+.anchor { display:block; height:0; scroll-margin-top: calc(var(--topbar-h) + 12px); }
+.part-title { font-size:13px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--text-muted); border-bottom:1px solid var(--border); padding-bottom:6px; margin:0 0 24px; }
+h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
+
+.crosslinks { font-size:12.5px; color:var(--text-muted); margin-top:10px; }
+.crosslinks a { color: var(--link); text-decoration:none; }
+.crosslinks a:hover { text-decoration:underline; }
+
+.print-btn {
+  float:right; background:none; border:1px solid var(--border); border-radius:6px;
+  font-size:11px; padding:3px 8px; cursor:pointer; color:var(--text-muted);
+}
+
+/* ── Search modal ───────────────────────────────────────────── */
+#search-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:500; display:none;
+  align-items:flex-start; justify-content:center; padding-top:12vh;
+}
+#search-overlay.open { display:flex; }
+#search-modal {
+  width:min(560px, 92vw); background:var(--popover); border:1px solid var(--border);
+  border-radius:10px; overflow:hidden; box-shadow:0 10px 40px rgba(0,0,0,.4);
+}
+#search-input {
+  width:100%; border:none; background:transparent; color:var(--text); font-size:15px;
+  padding:14px 16px; outline:none; border-bottom:1px solid var(--border);
+}
+#search-results { max-height:50vh; overflow-y:auto; }
+#search-results button {
+  display:block; width:100%; text-align:left; background:none; border:none; color:var(--text);
+  padding:10px 16px; cursor:pointer; font-size:13px; border-bottom:1px solid var(--border);
+}
+#search-results button:hover, #search-results button:focus-visible { background: rgba(124,58,237,.15); }
+#search-results .muted { color:var(--text-muted); font-size:11px; }
+#search-empty { padding:16px; color:var(--text-muted); font-size:13px; }
+
+/* ── Print ──────────────────────────────────────────────────── */
+@media print {
+  #topbar, #sidebar, .print-btn, #search-overlay { display:none !important; }
+  #main-content { max-width:100%; padding:0; }
+  body.printing-single section[id] { display:none; }
+  body.printing-single section[id].print-target { display:block; }
+  a { text-decoration:none; color:#000; }
+}
+
+@media (max-width: 860px) {
+  #app-shell { flex-direction:column; }
+  #sidebar { position:static; width:100%; height:auto; max-height:340px; }
+  #main-content { padding:16px; max-width:100%; }
+}
+</style>
+</head>
+<body>
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<header id="topbar">
+  <div class="brand">
+    <img class="brand-mark brand-mark-on-dark" src="/brand/after-hours/1.0.0/marks/cartridge-micro-on-dark.svg" width="128" height="128" alt="" draggable="false">
+    <img class="brand-mark brand-mark-on-light" src="/brand/after-hours/1.0.0/marks/cartridge-micro-on-light.svg" width="128" height="128" alt="" draggable="false">
+    TattooOS — User Manual
+  </div>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="theme-toggle" aria-label="Toggle light/dark theme">🌓 Theme</button>
+  <button class="icon-btn" id="search-open-btn" aria-label="Search manual"> Search <kbd>Ctrl</kbd>+<kbd>K</kbd></button>
+</header>
+
+<div id="app-shell">
+  <nav id="sidebar" aria-label="Manual navigation">
+    <a href="#intro" class="intro-link" data-nav-link>📘 Introduction</a>
+
+{{MENU}}  </nav>
+
+  <main id="main-content">
+
+{{CONTENT}}</main>
+</div>
+
+<div id="search-overlay" aria-hidden="true">
+  <div id="search-modal" role="dialog" aria-label="Search manual" aria-modal="true">
+    <input id="search-input" type="text" placeholder="Search screens, steps, topics…" autocomplete="off" />
+    <div id="search-results"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── Theme ─────────────────────────────────────────────────── */
+  var root = document.documentElement;
+  var savedTheme = null;
+  try { savedTheme = localStorage.getItem("manualTheme"); } catch (e) {}
+  if (savedTheme) root.setAttribute("data-theme", savedTheme);
+  document.getElementById("theme-toggle").addEventListener("click", function () {
+    var current = root.getAttribute("data-theme");
+    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var isDarkNow = current ? current === "dark" : prefersDark;
+    var next = isDarkNow ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("manualTheme", next); } catch (e) {}
+  });
+
+  /* ── Role tabs ─────────────────────────────────────────────── */
+  var roleTabs = Array.prototype.slice.call(document.querySelectorAll(".role-tab"));
+  var roleGroups = Array.prototype.slice.call(document.querySelectorAll(".role-nav-group"));
+
+  function setActiveRole(role) {
+    roleTabs.forEach(function (t) { t.setAttribute("aria-selected", t.getAttribute("data-role") === role ? "true" : "false"); });
+    roleGroups.forEach(function (g) { g.classList.toggle("active", g.getAttribute("data-role") === role); });
+  }
+  roleTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () { setActiveRole(tab.getAttribute("data-role")); });
+  });
+
+  /* ── Collapsible nav sub-groups ────────────────────────────── */
+  Array.prototype.slice.call(document.querySelectorAll(".nav-section-toggle")).forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var expanded = btn.getAttribute("aria-expanded") === "true";
+      btn.setAttribute("aria-expanded", expanded ? "false" : "true");
+      var list = btn.nextElementSibling;
+      if (list) list.classList.toggle("collapsed", expanded);
+    });
+  });
+
+  /* ── Hash routing / smooth scroll ──────────────────────────── */
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll("[data-nav-link]"));
+
+  function highlightLink(id) {
+    navLinks.forEach(function (a) {
+      var current = a.getAttribute("href") === "#" + id;
+      a.classList.toggle("current", current);
+      if (!current) return;
+      var list = a.closest(".nav-section-list");
+      if (!list || !list.classList.contains("collapsed")) return;
+      list.classList.remove("collapsed");
+      list.previousElementSibling.setAttribute("aria-expanded", "true");
+    });
+  }
+
+  /* An article for several kinds of people stands in the menu of each: keep the open menu when it has the article. */
+  function showMenuFor(section) {
+    var role = section.getAttribute("data-role");
+    if (!role || role === "intro") return;
+    var open = document.querySelector(".role-nav-group.active");
+    if (open && open.querySelector('a[href="#' + section.id + '"]')) return;
+    setActiveRole(role);
+  }
+
+  function goToSection(id, push) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    /* An older address, or a question: the section it stands in is the one the menu shows. */
+    var section = el.closest("section[id]");
+    if (section) {
+      showMenuFor(section);
+      highlightLink(section.id);
+    }
+    try { localStorage.setItem("lastSection", "#" + id); } catch (e) {}
+    if (push && history.pushState) history.pushState(null, "", "#" + id);
+  }
+
+  navLinks.forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      var href = a.getAttribute("href");
+      if (href && href.charAt(0) === "#") {
+        e.preventDefault();
+        goToSection(href.slice(1), true);
+      }
+    });
+  });
+
+  /* ── On load: hash or remembered section ──────────────────── */
+  window.addEventListener("load", function () {
+    var hash = window.location.hash ? window.location.hash.slice(1) : null;
+    if (!hash) {
+      try { hash = (localStorage.getItem("lastSection") || "").replace(/^#/, "") || null; } catch (e) {}
+    }
+    if (hash && document.getElementById(hash)) {
+      setTimeout(function () { goToSection(hash, false); }, 30);
+    }
+  });
+
+  /* ── IntersectionObserver: active-section tracking ─────────── */
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section[id]"));
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      var best = null;
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          if (!best || entry.intersectionRatio > best.intersectionRatio) best = entry;
+        }
+      });
+      if (best) {
+        var id = best.target.id;
+        showMenuFor(best.target);
+        highlightLink(id);
+        try { localStorage.setItem("lastSection", "#" + id); } catch (e) {}
+      }
+    }, { rootMargin: "-15% 0px -70% 0px", threshold: [0, 0.25, 0.5, 0.75, 1] });
+    sections.forEach(function (s) { io.observe(s); });
+  }
+
+  /* ── Print-this-section (buttons injected into each section's h2) ── */
+  sections.forEach(function (section) {
+    var heading = section.querySelector("h1, h2");
+    if (!heading) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "print-btn";
+    btn.textContent = "🖨 Print";
+    btn.setAttribute("aria-label", "Print this section");
+    btn.addEventListener("click", function () {
+      section.classList.add("print-target");
+      document.body.classList.add("printing-single");
+      window.print();
+    });
+    heading.appendChild(btn);
+  });
+  window.addEventListener("afterprint", function () {
+    document.body.classList.remove("printing-single");
+    Array.prototype.slice.call(document.querySelectorAll(".print-target")).forEach(function (s) {
+      s.classList.remove("print-target");
+    });
+  });
+
+  /* ── Search ─────────────────────────────────────────────────── */
+  var searchIndex = [];
+  function buildSearchIndex() {
+    var nodes = document.querySelectorAll("#main-content section h2, #main-content h3[id]");
+    searchIndex = Array.prototype.map.call(nodes, function (node) {
+      var section = node.closest("section[id]");
+      var heading = node.cloneNode(true);
+      Array.prototype.slice.call(heading.querySelectorAll(".role-badge, .print-btn")).forEach(function (n) { n.remove(); });
+      var text = heading.textContent.replace(/\s+/g, " ").trim();
+      var about = node.id ? node.parentNode : section;
+      return {
+        text: text,
+        words: about.textContent.replace(/\s+/g, " ").toLowerCase(),
+        id: node.id || section.id,
+      };
+    });
+  }
+  buildSearchIndex();
+
+  var overlay = document.getElementById("search-overlay");
+  var input = document.getElementById("search-input");
+  var results = document.getElementById("search-results");
+  var selIndex = -1;
+
+  function openSearch() {
+    overlay.classList.add("open");
+    overlay.setAttribute("aria-hidden", "false");
+    input.value = "";
+    renderResults("");
+    setTimeout(function () { input.focus(); }, 10);
+  }
+  function closeSearch() {
+    overlay.classList.remove("open");
+    overlay.setAttribute("aria-hidden", "true");
+  }
+  function renderResults(query) {
+    results.innerHTML = "";
+    selIndex = -1;
+    var q = query.trim().toLowerCase();
+    var matches = !q ? searchIndex.slice(0, 20) : searchIndex.filter(function (item) {
+      return item.words.indexOf(q) !== -1;
+    }).sort(function (a, b) {
+      return (b.text.toLowerCase().indexOf(q) !== -1) - (a.text.toLowerCase().indexOf(q) !== -1);
+    }).slice(0, 30);
+    if (matches.length === 0) {
+      var empty = document.createElement("div");
+      empty.id = "search-empty";
+      empty.textContent = "No matching sections.";
+      results.appendChild(empty);
+      return;
+    }
+    matches.forEach(function (item) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = item.text;
+      btn.addEventListener("click", function () {
+        closeSearch();
+        goToSection(item.id, true);
+      });
+      results.appendChild(btn);
+    });
+  }
+  input.addEventListener("input", function () { renderResults(input.value); });
+  document.getElementById("search-open-btn").addEventListener("click", openSearch);
+  overlay.addEventListener("click", function (e) { if (e.target === overlay) closeSearch(); });
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      openSearch();
+    } else if (e.key === "Escape") {
+      closeSearch();
+    }
+  });
+
+})();
+</script>
+
+</body>
+</html>

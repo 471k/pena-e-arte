@@ -2,9 +2,11 @@
 id: owner-deposit-rule-create
 type: article
 title: "Create a new deposit rule"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/deposit-rules/new"
 keywords: ["new deposit rule", "percentage deposit", "cancellation policy", "notice window", "late cancellation refund"]
+manualIds: ["owner-create-deposit-rule"]
 status: published
 ---
 

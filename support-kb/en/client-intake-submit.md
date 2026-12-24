@@ -2,6 +2,7 @@
 id: client-intake-submit
 type: article
 title: "Fill out an intake form"
+topic: "Forms"
 audiences: ["client"]
 route: "/forms/intake/new"
 keywords: ["medical history", "health form", "allergies", "custom intake fields", "attach photo", "upload file"]

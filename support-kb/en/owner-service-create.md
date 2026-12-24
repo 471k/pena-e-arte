@@ -2,6 +2,7 @@
 id: owner-service-create
 type: article
 title: "Create a new service"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/services/new"
 keywords: ["new service", "service duration", "service deposit", "service price"]

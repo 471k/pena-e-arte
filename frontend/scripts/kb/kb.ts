@@ -11,15 +11,27 @@ export const KB_ROOT = join(REPO_ROOT, "support-kb");
 export const AUDIENCES = ["guest", "client", "artist", "owner", "admin"] as const;
 export type Audience = (typeof AUDIENCES)[number];
 
+/** The headings articles stand under in the manual's menu, in this order. */
+export const TOPICS = [
+  "Getting around", "Look around", "Prices and terms", "Your account", "Booking and appointments", "Designs", "Forms", "Clients",
+  "Payments and deposits", "Messages and notifications", "Your studio and team", "Your public page", "Plan and billing",
+  "Reports and tools", "Studios and subscriptions", "Watching the platform", "Support",
+] as const;
+export type Topic = (typeof TOPICS)[number];
+
 export interface KbEntry {
   id: string;
   type: "article" | "faq";
   title: string;
+  /** Every article has one; a FAQ has none. */
+  topic?: Topic;
   audiences: Audience[];
   route?: string;
   keywords: string[];
   /** Ids of articles to read next. Left out when there are none. */
   related?: string[];
+  /** Addresses in the manual (#…) that people may still have, and that lead here. */
+  manualIds: string[];
   status: "published" | "draft";
   /** Offered before anyone has typed. */
   suggested: boolean;
@@ -44,7 +56,7 @@ export interface Problem {
 }
 
 const REQUIRED_KEYS = ["id", "type", "title", "audiences", "status"] as const;
-const OPTIONAL_KEYS = ["route", "keywords", "related", "suggested", "targets"] as const;
+const OPTIONAL_KEYS = ["topic", "route", "keywords", "related", "manualIds", "suggested", "targets"] as const;
 const KNOWN_KEYS: readonly string[] = [...REQUIRED_KEYS, ...OPTIONAL_KEYS];
 
 // ── Inline text ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -197,6 +209,12 @@ export function parseEntry(file: string, source: string): { entry: KbEntry | nul
   const route = front.has("route") ? text("route") : undefined;
   if (route !== undefined && !/^\/(?!\/)\S*$/.test(route)) fail(`route "${route}" isn't a page of the app`);
   if (type === "article" && !front.has("keywords")) fail('missing key "keywords"');
+  const topic = front.has("topic") ? text("topic") : undefined;
+  if (type === "article" && topic === undefined) fail('missing key "topic"');
+  if (type === "faq" && topic !== undefined) fail("a faq has no topic");
+  if (topic !== undefined && !(TOPICS as readonly string[]).includes(topic)) fail(`unknown topic "${topic}"`);
+  const manualIds = list("manualIds");
+  for (const id of manualIds) if (!/^[a-z][a-z0-9-]*$/.test(id)) fail(`manualIds: "${id}" isn't an address in the manual`);
   const suggested = front.get("suggested") ?? false;
   if (typeof suggested !== "boolean") fail('"suggested" must be true or false');
 
@@ -255,10 +273,11 @@ export function parseEntry(file: string, source: string): { entry: KbEntry | nul
   if (problems.length > 0) return { entry: null, problems };
   return {
     entry: {
-      id: text("id"), type: type as KbEntry["type"], title: text("title"), audiences: audiences as Audience[],
+      id: text("id"), type: type as KbEntry["type"], title: text("title"),
+      ...(topic === undefined ? {} : { topic: topic as Topic }), audiences: audiences as Audience[],
       ...(route === undefined ? {} : { route }),
       keywords: list("keywords"),
-      ...(front.has("related") ? { related: list("related") } : {}),
+      ...(front.has("related") ? { related: list("related") } : {}), manualIds,
       status: status as KbEntry["status"], suggested: suggested as boolean, targets: list("targets"),
       summary, steps: steps ?? [], ...(tips ? { tips } : {}), ...(warnings ? { warnings } : {}), answer,
     },
@@ -277,10 +296,12 @@ export function formatEntry(entry: KbEntry): string {
     `id: ${entry.id}`,
     `type: ${entry.type}`,
     `title: ${JSON.stringify(entry.title)}`,
+    ...(entry.topic === undefined ? [] : [`topic: ${JSON.stringify(entry.topic)}`]),
     `audiences: ${list(entry.audiences)}`,
     ...(entry.route === undefined ? [] : [`route: ${JSON.stringify(entry.route)}`]),
     ...(entry.type === "article" || entry.keywords.length ? [`keywords: ${list(entry.keywords)}`] : []),
     ...(entry.related === undefined ? [] : [`related: ${list(entry.related)}`]),
+    ...(entry.manualIds.length ? [`manualIds: ${list(entry.manualIds)}`] : []),
     `status: ${entry.status}`,
     ...(entry.suggested ? ["suggested: true"] : []),
     ...(entry.targets.length ? [`targets: ${list(entry.targets)}`] : []),

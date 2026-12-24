@@ -2,6 +2,7 @@
 id: admin-studios
 type: article
 title: "Oversee all studios"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/studios"
 keywords: ["studio list", "manage studios", "pages", "next page"]

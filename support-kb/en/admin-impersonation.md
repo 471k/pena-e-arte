@@ -2,6 +2,7 @@
 id: admin-impersonation
 type: article
 title: "Impersonate a studio for support"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/studios"
 keywords: ["impersonate", "view as", "support session", "troubleshoot", "sudo", "act as owner"]

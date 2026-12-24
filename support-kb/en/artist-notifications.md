@@ -2,6 +2,7 @@
 id: artist-notifications
 type: article
 title: "Check your notifications"
+topic: "Messages and notifications"
 audiences: ["artist"]
 keywords: ["bell icon", "alerts", "unread"]
 status: published

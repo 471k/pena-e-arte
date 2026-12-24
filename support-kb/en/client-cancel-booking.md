@@ -2,6 +2,7 @@
 id: client-cancel-booking
 type: article
 title: "Cancel an appointment"
+topic: "Booking and appointments"
 audiences: ["client"]
 route: "/my-appointments"
 keywords: ["cancel appointment", "cancel booking", "refund", "forfeit deposit", "notice window"]

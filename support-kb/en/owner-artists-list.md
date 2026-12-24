@@ -2,10 +2,12 @@
 id: owner-artists-list
 type: article
 title: "Manage your artists"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/artists"
 keywords: ["artist list", "edit artist", "delete artist"]
 related: ["owner-become-artist"]
+manualIds: ["owner-artists", "owner-artist-detail"]
 status: published
 ---
 

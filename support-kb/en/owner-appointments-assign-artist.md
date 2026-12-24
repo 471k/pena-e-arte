@@ -2,9 +2,11 @@
 id: owner-appointments-assign-artist
 type: article
 title: "Assign an artist to a studio-choice booking"
+topic: "Booking and appointments"
 audiences: ["owner"]
 route: "/schedule"
 keywords: ["assign artist", "needs artist", "unassigned booking"]
+manualIds: ["owner-appointment-detail"]
 status: published
 ---
 

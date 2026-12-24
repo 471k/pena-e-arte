@@ -2,6 +2,7 @@
 id: owner-discover-listing
 type: article
 title: "Take your studio off Discover (or put it back)"
+topic: "Your public page"
 audiences: ["owner"]
 route: "/studios/me?section=booking"
 keywords: ["discover listing", "unlist", "hide studio", "private studio", "not on discover", "studio map", "search engines", "google", "noindex", "visibility", "direct link only"]

@@ -2,6 +2,7 @@
 id: owner-artist-portfolio
 type: article
 title: "Add portfolio images and tag their category and style"
+topic: "Designs"
 audiences: ["owner", "artist"]
 route: "/artists"
 keywords: ["portfolio", "upload image", "tattoo style", "style tag", "discover filter", "no portfolio work", "keyword search", "fresh tattoo", "healed tattoo", "design", "portfolio category"]

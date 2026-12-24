@@ -2,6 +2,7 @@
 id: artist-earnings
 type: article
 title: "My Earnings"
+topic: "Payments and deposits"
 audiences: ["artist", "owner"]
 route: "/earnings"
 keywords: ["earnings", "payout", "commission", "how much did I make", "revenue", "session split", "my cut", "my share", "booth rent", "flat fee", "lek", "euro"]

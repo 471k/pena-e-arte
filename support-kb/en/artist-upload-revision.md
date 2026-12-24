@@ -2,6 +2,7 @@
 id: artist-upload-revision
 type: article
 title: "Upload a revised design"
+topic: "Designs"
 audiences: ["artist"]
 route: "/designs"
 keywords: ["upload artwork", "revision", "new version"]

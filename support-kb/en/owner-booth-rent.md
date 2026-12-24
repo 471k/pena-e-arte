@@ -2,6 +2,7 @@
 id: owner-booth-rent
 type: article
 title: "Booth rent"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/booth-rent"
 keywords: ["booth rent", "rent schedule", "artist rent", "commission", "settle rent", "bookkeeping"]

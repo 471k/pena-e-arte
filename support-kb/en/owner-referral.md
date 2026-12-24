@@ -2,6 +2,7 @@
 id: owner-referral
 type: article
 title: "Get your referral code"
+topic: "Plan and billing"
 audiences: ["owner"]
 keywords: ["invite a studio", "referral link", "free month", "44 days", "longer trial", "trial with a referral code"]
 related: ["owner-billing"]

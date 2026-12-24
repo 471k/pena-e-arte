@@ -2,6 +2,7 @@
 id: admin-referrals
 type: article
 title: "Manage platform referral codes"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/referrals"
 keywords: ["referral code", "generate code"]

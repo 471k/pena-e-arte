@@ -2,6 +2,7 @@
 id: client-delete-account
 type: article
 title: "Delete my account"
+topic: "Your account"
 audiences: ["client"]
 route: "/clients/me"
 keywords: ["delete account", "erase data", "right to erasure", "gdpr", "remove my data"]

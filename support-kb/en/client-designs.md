@@ -2,6 +2,7 @@
 id: client-designs
 type: article
 title: "View your tattoo designs"
+topic: "Designs"
 audiences: ["client"]
 route: "/designs"
 keywords: ["design drafts", "artwork", "review design"]

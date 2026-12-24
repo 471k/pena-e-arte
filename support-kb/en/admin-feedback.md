@@ -2,6 +2,7 @@
 id: admin-feedback
 type: article
 title: "Read feedback submitted by owners"
+topic: "Support"
 audiences: ["admin"]
 route: "/platform/feedback"
 keywords: ["bug reports", "feature requests", "inbox", "support requests", "triage", "needs action"]

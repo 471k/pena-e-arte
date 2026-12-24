@@ -2,6 +2,7 @@
 id: owner-audit-log
 type: article
 title: "Recent studio activity"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/studios/me?section=activity"
 keywords: ["recent activity", "audit", "who did what"]

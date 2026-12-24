@@ -2,6 +2,7 @@
 id: owner-become-artist
 type: article
 title: "Enable your own artist profile"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/artists"
 keywords: ["owner artist", "I also tattoo", "myself as artist", "owner-operator", "dual role", "become an artist", "artist mode", "switch to artist", "phone"]

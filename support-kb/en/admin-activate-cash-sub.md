@@ -2,6 +2,7 @@
 id: admin-activate-cash-sub
 type: article
 title: "Activate a subscription paid in cash or by bank transfer"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 keywords: ["cash payment", "record payment", "next month", "renewal", "paid until", "bank transfer", "manual activation", "tax invoice", "cash invoice", "invoice details", "nipt", "personal number", "100,000"]
 status: published

@@ -2,6 +2,7 @@
 id: owner-gift-cards
 type: article
 title: "Gift cards"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/gift-cards"
 keywords: ["gift card", "gift certificate", "gift card balance", "void gift card"]

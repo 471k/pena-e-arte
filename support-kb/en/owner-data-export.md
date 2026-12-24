@@ -2,6 +2,7 @@
 id: owner-data-export
 type: article
 title: "Take your data with you"
+topic: "Plan and billing"
 audiences: ["owner"]
 keywords: ["export", "export csv", "download my data", "take my data", "data portability", "leave", "leaving", "switch", "move to another system", "backup", "copy of my data", "cancel", "csv", "spreadsheet"]
 related: ["owner-clients-list", "owner-schedule", "owner-payments", "owner-reports", "owner-billing"]
@@ -14,9 +15,9 @@ Download your studio's clients, appointments and payments as CSV files, which op
 
 ## Steps
 
-1. Clients: go to Clients and click "Export CSV". The file lists every client, archived ones included: first name, last name, email, phone, assigned artist, the date they were added, and whether they agreed to marketing.
-2. Appointments: go to Schedule and click "Export CSV". The file lists every appointment of every artist, whichever week is on screen: start, end, length in minutes, artist, client, status, deposit status, deposit amount, currency, and the cancellation reason if there is one.
-3. Payments: go to Payments, set the dates, search or status if you want only part, and click "Export CSV". Or go to Reports and click "Export CSV" for all of them. The file has one row per paid or refunded payment: when it was paid, client, artist, appointment date, amount, retained amount (the amount less refunds), currency, status, method and provider.
+1. Clients: go to Clients and click "**Export CSV**". The file lists every client, archived ones included: first name, last name, email, phone, assigned artist, the date they were added, and whether they agreed to marketing.
+2. Appointments: go to Schedule and click "**Export CSV**". The file lists every appointment of every artist, whichever week is on screen: start, end, length in minutes, artist, client, status, deposit status, deposit amount, currency, and the cancellation reason if there is one.
+3. Payments: go to Payments, set the dates, search or status if you want only part, and click "**Export CSV**". Or go to Reports and click "**Export CSV**" for all of them. The file has one row per paid or refunded payment: when it was paid, client, artist, appointment date, amount, retained amount (the amount less refunds), currency, status, method and provider.
 4. Each file downloads to your device. Dates and times in the files are in your studio's time zone.
 
 ## Tips

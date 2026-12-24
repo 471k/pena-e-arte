@@ -2,6 +2,7 @@
 id: owner-saved-replies
 type: article
 title: "Saved replies"
+topic: "Messages and notifications"
 audiences: ["owner"]
 route: "/messages"
 keywords: ["saved replies", "quick reply", "template", "canned", "canned response", "snippet", "standard text", "save as reply"]

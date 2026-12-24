@@ -2,6 +2,7 @@
 id: owner-solo-studio
 type: article
 title: "Understand your solo studio and the Free plan"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/dashboard"
 keywords: ["solo", "independent artist", "solo studio", "free plan", "no NIPT", "no business registration", "sign up as artist"]

@@ -61,13 +61,13 @@ splits, automated notifications.
    built for. See `docs/claude/architecture.md`'s "Industry-Standard Benchmark" note
    for the concrete comparison set and how to verify against it.
 
-7. **Keep Help in sync — every time.** Every feature added or changed must update,
-   in the same change: the in-app Help Menu content
-   (`frontend/src/features/help/helpContent.ts`), the standalone user manual
-   (`frontend/public/user-manual/index.html`), and any onboarding-tour step it
-   affects (`frontend/src/features/help/tours/*.ts`). A feature is not done until
-   Help describes it correctly. See `docs/claude/architecture.md`'s "In-App Help
-   Menu" section for why these three surfaces exist and must stay aligned.
+7. **Keep the help articles in sync, every time.** Every feature added or changed
+   updates, in the same change, the articles it affects in `support-kb/en/` and any
+   onboarding-tour step, regenerates the user manual with
+   `node scripts/kb/export-manual.ts`, and passes `node scripts/kb/validate.ts`.
+   The manual is never edited by hand. Article text and new assistant replies
+   follow `support-kb/config/voice.md`. A feature isn't done until the help
+   articles describe it correctly.
 
 ---
 
@@ -89,8 +89,9 @@ dotnet ef database update --project Pena_e_Arte.Infrastructure
 - Skip writing a test for business logic in the Application layer
 - Use `var` for non-obvious types in C# — be explicit
 - Use `any` in TypeScript — always type explicitly
-- Ship a user-facing feature/change without updating `helpContent.ts`, the
-  standalone manual, and any affected onboarding-tour step in the same change
+- Ship a user-facing feature or change without updating the affected articles in
+  `support-kb/en/`, the generated manual and any affected onboarding-tour step in
+  the same change
 - Introduce a backend pattern or a frontend UI/UX pattern that falls behind the
   current standard for this SaaS category without flagging the gap explicitly
   (silently shipping a substandard pattern is worse than flagging it and moving on)

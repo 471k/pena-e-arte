@@ -2,6 +2,7 @@
 id: owner-client-notes
 type: article
 title: "Team notes about a client"
+topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
 keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client"]

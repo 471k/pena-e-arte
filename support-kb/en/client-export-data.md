@@ -2,6 +2,7 @@
 id: client-export-data
 type: article
 title: "Export my data"
+topic: "Your account"
 audiences: ["client"]
 route: "/clients/me"
 keywords: ["export data", "download my data", "data portability", "gdpr", "my records"]

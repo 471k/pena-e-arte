@@ -2,6 +2,7 @@
 id: owner-schedule
 type: article
 title: "View the studio-wide schedule"
+topic: "Booking and appointments"
 audiences: ["owner"]
 route: "/schedule"
 keywords: ["studio calendar", "all appointments", "export csv", "download appointments", "filter by artist", "one artist", "whose schedule", "unassigned"]

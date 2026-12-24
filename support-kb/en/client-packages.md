@@ -2,6 +2,7 @@
 id: client-packages
 type: article
 title: "Packages"
+topic: "Payments and deposits"
 audiences: ["client"]
 route: "/packages/buy"
 keywords: ["package", "session package", "prepaid sessions", "use a package"]

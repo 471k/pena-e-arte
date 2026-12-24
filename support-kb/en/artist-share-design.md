@@ -2,6 +2,7 @@
 id: artist-share-design
 type: article
 title: "Share a design link with a client"
+topic: "Designs"
 audiences: ["artist", "owner"]
 keywords: ["share link", "public link", "revoke link"]
 status: published

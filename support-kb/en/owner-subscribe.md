@@ -2,6 +2,7 @@
 id: owner-subscribe
 type: article
 title: "Choose or change your subscription plan"
+topic: "Plan and billing"
 audiences: ["owner"]
 route: "/billing/subscribe"
 keywords: ["upgrade plan", "checkout", "monthly yearly", "pok", "secure payment page", "pay by card", "currency", "launch offer", "discount", "tax invoice", "nipt", "personal number", "business details"]

@@ -2,6 +2,7 @@
 id: client-booking-draft
 type: article
 title: "Come back to a booking request you started"
+topic: "Booking and appointments"
 audiences: ["client"]
 route: "/book"
 keywords: ["draft", "saved booking", "unfinished booking", "resume booking", "continue later", "start over", "lost my booking", "came back", "health", "safety notes", "continue your booking request", "booking attempt", "already have an account", "email link"]

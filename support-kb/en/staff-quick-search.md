@@ -2,9 +2,11 @@
 id: staff-quick-search
 type: article
 title: "Find a client, appointment or page with quick search"
+topic: "Getting around"
 audiences: ["artist", "owner", "admin"]
 keywords: ["search", "quick search", "find", "ctrl k", "cmd k", "command k", "shortcut", "look up client", "jump to page", "command palette", "see all", "more results", "all matches"]
 related: ["owner-dashboard", "artist-today"]
+manualIds: ["artist-quick-search", "owner-quick-search", "admin-quick-search"]
 status: published
 ---
 

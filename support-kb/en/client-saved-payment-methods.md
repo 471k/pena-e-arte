@@ -2,6 +2,7 @@
 id: client-saved-payment-methods
 type: article
 title: "Manage saved payment methods"
+topic: "Payments and deposits"
 audiences: ["client"]
 route: "/clients/me/payment-methods"
 keywords: ["saved card", "payment method", "card on file", "remove card", "add card"]

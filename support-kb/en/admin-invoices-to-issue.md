@@ -2,6 +2,7 @@
 id: admin-invoices-to-issue
 type: article
 title: "Issue the fiscal invoices (Invoices to issue)"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/invoices"
 keywords: ["fiscal invoice", "e-invoice", "tax invoice", "selfcare", "nivf", "nslf", "corrective invoice", "72 hours", "invoices to issue", "nipt", "personal number", "lek", "cash invoice", "bank transfer"]

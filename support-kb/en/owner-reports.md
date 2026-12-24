@@ -2,6 +2,7 @@
 id: owner-reports
 type: article
 title: "Revenue reports"
+topic: "Reports and tools"
 audiences: ["owner"]
 route: "/reports"
 keywords: ["revenue", "trend", "per artist", "earnings", "analytics", "export csv", "download revenue"]

@@ -2,6 +2,7 @@
 id: admin-notifications
 type: article
 title: "Platform alerts"
+topic: "Watching the platform"
 audiences: ["admin"]
 route: "/notifications"
 keywords: ["new studio", "registration alert", "notification bell", "email log", "platform alerts", "reminder", "first paying studio", "paying studios", "Resend", "email limit", "invoice reminder", "invoices to issue", "unpaid plan", "cash plan"]

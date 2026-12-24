@@ -2,6 +2,7 @@
 id: client-waitlist
 type: article
 title: "Join a waitlist"
+topic: "Booking and appointments"
 audiences: ["client"]
 route: "/waitlist/mine"
 keywords: ["waitlist", "notify me", "no slots available", "join waitlist", "slot opened up", "book this slot", "claim", "waitlist email", "24 hours"]

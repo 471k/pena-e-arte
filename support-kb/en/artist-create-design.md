@@ -2,6 +2,7 @@
 id: artist-create-design
 type: article
 title: "Create a new design for a client"
+topic: "Designs"
 audiences: ["artist"]
 route: "/designs/new"
 keywords: ["new design", "start design"]

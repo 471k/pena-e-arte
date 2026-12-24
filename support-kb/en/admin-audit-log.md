@@ -2,6 +2,7 @@
 id: admin-audit-log
 type: article
 title: "Review the platform audit log"
+topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/audit-log"
 keywords: ["audit log", "admin actions", "compliance", "who did what"]

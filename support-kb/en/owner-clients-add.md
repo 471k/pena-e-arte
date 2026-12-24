@@ -2,9 +2,11 @@
 id: owner-clients-add
 type: article
 title: "Add a client manually"
+topic: "Clients"
 audiences: ["owner"]
 route: "/clients/new"
 keywords: ["new client", "walk-in client", "assign artist", "preferred artist"]
+manualIds: ["owner-create-client"]
 status: published
 ---
 

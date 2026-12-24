@@ -2,6 +2,7 @@
 id: owner-clients-erase-data
 type: article
 title: "Erase a client's data on their behalf"
+topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
 keywords: ["delete client data", "erase data", "right to erasure", "gdpr", "remove client data", "cancel erasure", "undo erasure"]

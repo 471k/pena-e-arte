@@ -2,6 +2,7 @@
 id: client-my-studios
 type: article
 title: "Switch between studios you're a client at"
+topic: "Your account"
 audiences: ["client"]
 route: "/my-studios"
 keywords: ["multiple studios", "switch studio", "leave studio", "active studio", "notification settings", "reminder emails", "turn off reminders", "stop reminder emails", "unsubscribe", "email preferences", "news and offers", "marketing emails", "preference link"]

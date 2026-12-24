@@ -2,6 +2,7 @@
 id: owner-clients-reassign-artist
 type: article
 title: "Reassign a client to a different artist"
+topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
 keywords: ["reassign artist", "change artist", "unassign client"]

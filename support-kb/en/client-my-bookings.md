@@ -2,6 +2,7 @@
 id: client-my-bookings
 type: article
 title: "My bookings: your home page"
+topic: "Booking and appointments"
 audiences: ["client"]
 route: "/my-appointments"
 keywords: ["home", "my bookings", "my appointments", "upcoming", "past bookings", "where are my bookings", "start page", "landing page"]

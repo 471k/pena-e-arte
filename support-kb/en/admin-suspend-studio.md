@@ -2,6 +2,7 @@
 id: admin-suspend-studio
 type: article
 title: "Suspend or unsuspend a studio"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 keywords: ["suspend", "lock out", "reactivate studio"]
 status: published
