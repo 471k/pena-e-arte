@@ -27,7 +27,7 @@ public class ResetPasswordHandlerTests
         await _db.SaveChangesAsync();
         _identity.HasClientAccount(userId, "ana@test.com", confirmed: true, record.StudioId);
         _identity.ResetPasswordAsync("ana@test.com", "tok", "NewPass1!")
-                 .Returns((true, Array.Empty<string>(), false));
+                 .Returns((true, Array.Empty<string>(), false, userId));
 
         await CreateSut().Handle(
             new ResetPasswordCommand(new ResetPasswordRequest("ana@test.com", "tok", "NewPass1!")), default);
@@ -39,7 +39,7 @@ public class ResetPasswordHandlerTests
     public async Task Handle_ValidReset_DoesNotThrow()
     {
         _identity.ResetPasswordAsync("owner@test.com", "tok", "NewPass1!")
-                 .Returns((true, Array.Empty<string>(), false));
+                 .Returns((true, Array.Empty<string>(), false, Guid.NewGuid()));
 
         Func<Task> act = () => CreateSut().Handle(
             new ResetPasswordCommand(new ResetPasswordRequest("owner@test.com", "tok", "NewPass1!")), default);
@@ -51,7 +51,7 @@ public class ResetPasswordHandlerTests
     public async Task Handle_TokenInvalid_ThrowsPasswordResetTokenInvalidException()
     {
         _identity.ResetPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
-                 .Returns((false, new[] { "Invalid token." }, true));
+                 .Returns((false, new[] { "Invalid token." }, true, null));
 
         Func<Task> act = () => CreateSut().Handle(
             new ResetPasswordCommand(new ResetPasswordRequest("owner@test.com", "expired-tok", "NewPass1!")), default);
@@ -63,7 +63,7 @@ public class ResetPasswordHandlerTests
     public async Task Handle_PasswordPolicyFailure_ThrowsBusinessRuleViolationException()
     {
         _identity.ResetPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
-                 .Returns((false, new[] { "Passwords must have at least one digit." }, false));
+                 .Returns((false, new[] { "Passwords must have at least one digit." }, false, null));
 
         Func<Task> act = () => CreateSut().Handle(
             new ResetPasswordCommand(new ResetPasswordRequest("owner@test.com", "tok", "weakpassword")), default);

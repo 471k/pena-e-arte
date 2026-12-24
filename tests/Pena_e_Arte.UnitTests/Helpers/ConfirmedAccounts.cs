@@ -17,7 +17,6 @@ internal static class ConfirmedAccounts
         this IIdentityService identity, Guid userId, string email, bool confirmed, params Guid[] studioIds)
     {
         identity.GetUserEmailAsync(userId, Arg.Any<CancellationToken>()).Returns(email);
-        identity.GetUserIdByEmailAsync(email, Arg.Any<CancellationToken>()).Returns(userId);
         identity.IsEmailConfirmedAsync(userId, Arg.Any<CancellationToken>()).Returns(confirmed);
         identity.GetUserRolesAsync(userId, Arg.Any<CancellationToken>()).Returns(["client"]);
         identity.GetTenantIdsAsync(userId, Arg.Any<CancellationToken>()).Returns(studioIds);

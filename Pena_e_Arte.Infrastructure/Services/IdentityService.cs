@@ -122,12 +122,12 @@ public class IdentityService(
         return (true, token, null);
     }
 
-    public async Task<(bool Success, string[] Errors, bool TokenInvalid)> ResetPasswordAsync(
+    public async Task<(bool Success, string[] Errors, bool TokenInvalid, Guid? UserId)> ResetPasswordAsync(
         string email, string token, string newPassword)
     {
         IdentityUser? user = await FindAccountAsync(email);
         if (user is null)
-            return (false, ["Invalid reset request."], true);
+            return (false, ["Invalid reset request."], true, null);
 
         // The token came by email, so whoever uses it reads that address. Set before the call, so the new password and the
         // confirmation are saved by one statement; put back when the call refuses, which saves nothing.
@@ -138,13 +138,14 @@ public class IdentityService(
         if (result.Succeeded)
         {
             // PB3: a reset password means "someone else may have had my account": every device signs in again.
-            await RevokeSessionsAsync(Guid.Parse(user.Id), exceptSessionId: null);
+            Guid userId = Guid.Parse(user.Id);
+            await RevokeSessionsAsync(userId, exceptSessionId: null);
             await RemoveLegacyRefreshTokenAsync(user);
-            return (true, [], false);
+            return (true, [], false, userId);
         }
 
         bool tokenInvalid = result.Errors.Any(e => e.Code == "InvalidToken");
-        return (false, result.Errors.Select(e => e.Description).ToArray(), tokenInvalid);
+        return (false, result.Errors.Select(e => e.Description).ToArray(), tokenInvalid, null);
     }
 
     // ── PB3: one session per signed-in device ────────────────────────────────────────────────────────────────────────
@@ -557,8 +558,7 @@ public class IdentityService(
         user.EmailConfirmed = true;
         EnsureSaved(await userManager.UpdateAsync(user), user);
         logger.LogInformation(
-            "User {UserId} confirmed the email by a provider's sign-in (password removed: {PasswordRemoved}, sessions ended: {SessionCount})",
-            user.Id, hadPassword, ended);
+            "User {UserId} confirmed the email by a provider's sign-in (sessions ended: {SessionCount})", user.Id, ended);
         return hadPassword;
     }
 

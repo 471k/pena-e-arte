@@ -15,14 +15,14 @@ public class ResetPasswordHandler(IIdentityService identity, ClientRecordLinker 
     public async Task Handle(ResetPasswordCommand command, CancellationToken ct)
     {
         ResetPasswordRequest req = command.Request;
-        (bool success, string[] errors, bool tokenInvalid) =
+        (bool success, string[] errors, bool tokenInvalid, Guid? userId) =
             await identity.ResetPasswordAsync(req.Email, req.Token, req.NewPassword);
 
         if (success)
         {
             // The link came by email, so using it confirmed the address too.
-            if (await identity.GetUserIdByEmailAsync(req.Email, ct) is Guid userId)
-                await linker.TryLinkAsync(userId, ct);
+            if (userId is Guid confirmed)
+                await linker.TryLinkAsync(confirmed, ct);
             return;
         }
 

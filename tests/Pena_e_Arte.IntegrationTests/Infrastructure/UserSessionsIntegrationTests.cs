@@ -406,7 +406,7 @@ public class UserSessionsIntegrationTests(DatabaseFixture fixture)
         string legacy = await GiveLegacyTokenAsync(r, userId, DateTimeOffset.UtcNow);
         (_, string? resetToken, _) = await r.Identity.GeneratePasswordResetTokenAsync(email);
 
-        (bool reset, string[] errors, _) = await r.Identity.ResetPasswordAsync(email, resetToken!, "NewPassword2!");
+        (bool reset, string[] errors, _, _) = await r.Identity.ResetPasswordAsync(email, resetToken!, "NewPassword2!");
 
         reset.Should().BeTrue(string.Join("; ", errors));
         (await CanRenewAsync(r, refreshA)).Should().BeFalse();

@@ -746,7 +746,10 @@ public class IdentityServiceTests(DatabaseFixture fixture)
         IdentityService sut = CreateSut(um);
         Unconfirmed account = await UnconfirmedAccountAsync(sut, um);
 
-        (await sut.ResetPasswordAsync(account.Email, account.ResetToken, NewPassword)).Success.Should().BeTrue();
+        (bool success, _, _, Guid? confirmed) = await sut.ResetPasswordAsync(account.Email, account.ResetToken, NewPassword);
+
+        success.Should().BeTrue();
+        confirmed.Should().Be(account.UserId);
 
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
         (await db.Users.SingleAsync(u => u.Id == account.UserId.ToString())).EmailConfirmed.Should().BeTrue();
