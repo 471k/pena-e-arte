@@ -28,7 +28,7 @@ const line = (text: string, link: string | null = null) => ({ text, bold: false,
 const answer = (more: Partial<SupportAnswer> = {}): SupportAnswer => ({
   id: "m1", outcome: "answered", reply: null, blocks: [{ kind: "paragraph", items: [[line("Open the list and pick New Client.")]] }],
   sources: [{ articleId: "owner-clients-add", title: "Add a client manually" }], suggestedRoute: null, suggestedTarget: null, handoff: false, teamOnly: false,
-  createdAt: "2026-12-24T12:00:00Z", ...more,
+  offersStudio: false, createdAt: "2026-12-24T12:00:00Z", ...more,
 });
 const fixed = (reply: string, text: string, more: Partial<SupportAnswer> = {}): SupportAnswer =>
   answer({ outcome: "fixed-reply", reply, sources: [], blocks: [{ kind: "paragraph", items: [[line(text)]] }], ...more });

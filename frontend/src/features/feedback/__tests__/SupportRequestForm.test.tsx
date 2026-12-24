@@ -14,9 +14,6 @@ import { feedbackApi } from "../feedbackApi";
 import type { SendSupportRequest, SupportRequestSent } from "../feedback.types";
 import { SupportRequestForm } from "../components/SupportRequestForm";
 
-const switches = vi.hoisted(() => ({ STUDIO_REQUESTS: false }));
-vi.mock("@/features/support/studioRequests", () => switches);
-
 const REQUESTS = "http://localhost/api/v1/support/requests";
 const SENT: SupportRequestSent = { id: "fb-new", reference: "SR-1A2B3C4D", routedTo: "PlatformAdmin" };
 const TEXT = "I can't find the billing page.";
@@ -33,7 +30,7 @@ const server = setupServer(
 );
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
-beforeEach(() => { captured = []; switches.STUDIO_REQUESTS = false; });
+beforeEach(() => { captured = []; });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -57,16 +54,17 @@ const fill = async (user: ReturnType<typeof userEvent.setup>, category = "How th
 };
 const studio = (studioId: string, name: string) => ({ studioId, name, slug: name, city: "Porto", coverImageUrl: null, isStudioActive: true });
 
+// An owner isn't asked who should read it; that question has its own tests below.
 describe("SupportRequestForm", () => {
   it("asks what it's about and for the message, and says who reads it", () => {
-    renderForm();
+    renderForm({ role: Role.Owner });
     expect(screen.getByLabelText("What's it about?")).toHaveValue("");
     expect(screen.getByLabelText("Message")).toHaveValue("");
     expect(screen.getByText(TEAM_READS)).toBeInTheDocument();
   });
 
   it("shows a validation error for a message under 10 characters, and one for no topic", async () => {
-    const { user, onSent } = renderForm();
+    const { user, onSent } = renderForm({ role: Role.Owner });
     await user.type(screen.getByLabelText("Message"), "   short    ");
     await user.click(send());
 
@@ -78,7 +76,7 @@ describe("SupportRequestForm", () => {
   });
 
   it("sends to the team and hands on what the server says", async () => {
-    const { user, onSent } = renderForm();
+    const { user, onSent } = renderForm({ role: Role.Owner });
     await fill(user);
     await user.click(send());
 
@@ -90,7 +88,7 @@ describe("SupportRequestForm", () => {
 
   it("keeps what they wrote when it doesn't go through, and can be sent again", async () => {
     server.use(http.post(REQUESTS, () => new HttpResponse(null, { status: 500 }), { once: true }));
-    const { user, onSent } = renderForm();
+    const { user, onSent } = renderForm({ role: Role.Owner });
     await fill(user);
     await user.click(send());
 
@@ -105,7 +103,7 @@ describe("SupportRequestForm", () => {
       captured.push(await request.json() as SendSupportRequest);
       return HttpResponse.json({ title: "Not found" }, { status: 404 });
     }, { once: true }));
-    const { user, onSent } = renderForm({ draft: { text: TEXT, conversationId: "chat-1", teamOnly: false } });
+    const { user, onSent } = renderForm({ role: Role.Owner, draft: { text: TEXT, conversationId: "chat-1", teamOnly: false, toStudio: false } });
     expect(screen.getByLabelText("Message")).toHaveValue(TEXT);
     await user.selectOptions(screen.getByLabelText("What's it about?"), "Something else");
     await user.click(send());
@@ -116,11 +114,11 @@ describe("SupportRequestForm", () => {
 });
 
 describe("Who should read this?", () => {
-  beforeEach(() => { switches.STUDIO_REQUESTS = true; });
   const mine = () => screen.getByRole("radio", { name: "My studio" });
 
   it("has to be answered, and the line under it follows the choice", async () => {
     const { user } = renderForm();
+    expect(screen.queryByText(TEAM_READS)).not.toBeInTheDocument();
     await fill(user);
     await user.click(send());
     expect(await screen.findByText("Pick who should read this.")).toBeInTheDocument();
@@ -148,8 +146,16 @@ describe("Who should read this?", () => {
     await waitFor(() => expect(captured[0]).toMatchObject({ reader: "PlatformAdmin", aboutStudioOwner: false }));
   });
 
+  it("starts with the studio picked when the assistant offered to let it know", async () => {
+    const { user } = renderForm({ draft: { text: TEXT, conversationId: "chat-1", teamOnly: false, toStudio: true } });
+    expect(mine()).toBeChecked();
+    await user.selectOptions(screen.getByLabelText("What's it about?"), "A booking or my studio");
+    await user.click(send());
+    await waitFor(() => expect(captured[0]).toMatchObject({ reader: "StudioOwner", conversationId: "chat-1" }));
+  });
+
   it("isn't asked after a chat about something serious", () => {
-    renderForm({ draft: { text: TEXT, conversationId: "chat-1", teamOnly: true } });
+    renderForm({ draft: { text: TEXT, conversationId: "chat-1", teamOnly: true, toStudio: false } });
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.getByText(STUDIO_WONT)).toBeInTheDocument();
   });
@@ -180,9 +186,4 @@ describe("Who should read this?", () => {
     await user.click(send());
     await waitFor(() => expect(captured[0]).toMatchObject({ studioId: "s1" }));
   });
-});
-
-it("until the owner has their page, nobody is asked", () => {
-  renderForm();
-  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
 });

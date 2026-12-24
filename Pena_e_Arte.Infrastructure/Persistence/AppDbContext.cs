@@ -155,6 +155,7 @@ public class AppDbContext(
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<SupportQuotaUsage> SupportQuotaUsages => Set<SupportQuotaUsage>();
     public DbSet<SupportDailyStat> SupportDailyStats => Set<SupportDailyStat>();
+    public DbSet<SupportAdminAccessLog> SupportAdminAccessLogs => Set<SupportAdminAccessLog>();
 
     // --- ASP.NET Core Data Protection key ring (no tenant filter — shared by every API replica;
     //     see DataProtectionExtensions) ---

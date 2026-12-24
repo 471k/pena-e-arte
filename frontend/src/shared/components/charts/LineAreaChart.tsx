@@ -45,7 +45,8 @@ export function LineAreaChart<T>({ data, valueOf, labelOf, ariaLabel }: LineArea
           <g key={i}>
             <circle cx={x} cy={y} r={3} style={{ fill: "var(--color-primary)" }} />
             {label && (
-              <text x={x} y={H - 4} textAnchor="middle" fontSize={9} fill="currentColor" fillOpacity={0.5}>
+              // The last point sits at the edge: a centred label there is cut off.
+              <text x={x} y={H - 4} textAnchor={n > 1 && i === n - 1 ? "end" : "middle"} fontSize={9} fill="currentColor" fillOpacity={0.5}>
                 {label}
               </text>
             )}

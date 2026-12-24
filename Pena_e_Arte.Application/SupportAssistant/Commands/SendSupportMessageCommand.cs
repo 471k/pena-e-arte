@@ -56,6 +56,8 @@ public class SendSupportMessageHandler(
         string? route = SupportPagePattern.Clean(command.Route);
         IReadOnlyList<SupportMatch> serious = rules.Serious(text);
         Answer answer = FixedAnswer(text, serious, caller, history) ?? await FromArticlesAsync(text, route, caller, history, ct);
+        if (answer.Reply is string reply && SupportReplies.CanOfferStudio(content, reply) && await CanTellStudioAsync(answer, caller, history, ct))
+            answer = answer with { Blocks = SupportBlocks.FromText(SupportReplies.Text(content, reply, offerStudio: true)), OffersStudio = true };
 
         // From here on nothing stops half way: the answer may be paid for already, so it is stored and counted even if the
         // person has left the page.
@@ -90,6 +92,16 @@ public class SendSupportMessageHandler(
         return caller.IsOnlyClientOrGuest && rules.Policy(text) is SupportMatch policy
             ? Fixed(policy.Reply, SupportOutcomes.Escalated, handoff: true) with { Topics = [policy.Topic] }
             : null;
+    }
+
+    /// <summary>"Want me to let your studio know as well?" is asked only where a yes really reaches the studio: a client who is in
+    /// one, with an owner who can be written to, and nothing said in the chat that keeps a request away from the studio.</summary>
+    private async Task<bool> CanTellStudioAsync(Answer answer, SupportCaller caller, List<SupportMessage> history, CancellationToken ct)
+    {
+        if (caller.StudioId is not Guid studioId || !caller.IsOnlyClientOrGuest) return false;
+        IEnumerable<string> topics = history.Where(m => m.SensitiveCategory is not null).SelectMany(m => m.SensitiveCategory!.Split(','));
+        if (answer.Topics.Concat(topics).Any(rules.IsTeamOnlyTopic)) return false;
+        return await db.Studios.AnyAsync(s => s.Id == studioId && s.OwnerEmail != "", ct);
     }
 
     /// <summary>Steps 8 to 11.</summary>
@@ -191,7 +203,8 @@ public class SendSupportMessageHandler(
         return new SupportMessageResponse(
             reply.Id, answer.Outcome, answer.Reply, answer.Blocks,
             answer.Cited.DistinctBy(s => s.ArticleId).Select(s => new SupportSourceResponse(s.Slug, s.Title)).ToList(),
-            answer.SuggestedRoute, answer.SuggestedTarget, answer.Handoff, answer.Topics.Any(rules.IsTeamOnlyTopic), reply.CreatedAt);
+            answer.SuggestedRoute, answer.SuggestedTarget, answer.Handoff, answer.Topics.Any(rules.IsTeamOnlyTopic), answer.OffersStudio,
+            reply.CreatedAt);
     }
 
     private SupportFigureChange FiguresOf(Answer answer) => new()
@@ -216,6 +229,7 @@ public class SendSupportMessageHandler(
         public IReadOnlyList<SupportSection> Cited { get; init; } = [];
         public string? SuggestedRoute { get; init; }
         public string? SuggestedTarget { get; init; }
+        public bool OffersStudio { get; init; }
         public bool Called { get; init; }
         public bool Failed { get; init; }
         public bool Unusable { get; init; }

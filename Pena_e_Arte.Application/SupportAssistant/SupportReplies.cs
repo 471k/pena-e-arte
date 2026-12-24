@@ -12,6 +12,10 @@ public static class SupportReplies
     public const string Escalate = "tier2Escalate";
     private const string StudioOffer = "studioOffer";
 
+    /// <summary>Whether the reply has a place for the question about telling the studio.</summary>
+    public static bool CanOfferStudio(ISupportContent content, string name) =>
+        content.Replies[name].Contains("{StudioOffer}", StringComparison.Ordinal);
+
     /// <param name="offerStudio">Whether {StudioOffer} becomes the question about telling the studio.</param>
     public static string Text(ISupportContent content, string name, bool offerStudio = false) =>
         content.Replies[name]

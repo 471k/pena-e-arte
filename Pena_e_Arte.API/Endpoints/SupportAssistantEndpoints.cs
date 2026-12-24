@@ -33,6 +33,13 @@ public static class SupportAssistantEndpoints
         signedIn.MapPost("/requests/{id:guid}/read", MarkRequestRead);
         signedIn.MapGet("/requests/new-answers", GetNewAnswers);
 
+        // The owner's page: requests sent to their studio. Under /support, so a studio with a billing problem reaches it too.
+        RouteGroupBuilder owner = app.MapGroup("/api/v1/support/studio-requests").RequireAuthorization("OwnerOnly");
+        owner.MapGet("", GetStudioRequests);
+        owner.MapPatch("/{id:guid}/status", UpdateStudioRequestStatus);
+
+        app.MapGet("/api/v1/platform/support-figures", GetFigures).RequireAuthorization("AdminOnly");
+
         RouteGroupBuilder visitor = app.MapGroup("/api/v1/support/guest").AllowAnonymous();
         visitor.MapGet("/config", GetGuestConfig).RequireRateLimiting("public-read");
         visitor.MapPost("/conversations", StartGuestConversation).RequireRateLimiting("support-guest");
@@ -40,6 +47,21 @@ public static class SupportAssistantEndpoints
         visitor.MapPost("/messages/{id:guid}/feedback", RateGuestMessage).RequireRateLimiting("support-guest");
         visitor.MapPost("/requests", SendGuestRequest).RequireRateLimiting("support-guest-write");
     }
+
+    private static async Task<IResult> GetStudioRequests(
+        ISender mediator, CancellationToken ct, string? status = null, DateOnly? from = null, DateOnly? to = null,
+        int page = 1, int pageSize = GetStudioSupportRequestsQuery.DefaultPageSize) =>
+        Results.Ok(await mediator.Send(new GetStudioSupportRequestsQuery(status, from, to, page, pageSize), ct));
+
+    private static async Task<IResult> UpdateStudioRequestStatus(
+        Guid id, UpdateStudioSupportRequestStatusRequest request, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new UpdateStudioSupportRequestStatusCommand(id, request.Status), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetFigures(ISender mediator, CancellationToken ct, int days = 7) =>
+        Results.Ok(await mediator.Send(new GetSupportFiguresQuery(days), ct));
 
     private static async Task<IResult> SendRequest(SendSupportRequestRequest request, ISender mediator, CancellationToken ct) =>
         Results.Created((string?)null, await mediator.Send(new SendSupportRequestCommand(

@@ -134,3 +134,15 @@ public class SupportDailyStatConfiguration : IEntityTypeConfiguration<SupportDai
         builder.Property(s => s.CostUsd).HasPrecision(14, 6);
     }
 }
+
+public class SupportAdminAccessLogConfiguration : IEntityTypeConfiguration<SupportAdminAccessLog>
+{
+    public void Configure(EntityTypeBuilder<SupportAdminAccessLog> builder)
+    {
+        builder.ToTable("support_admin_access_logs");
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Reason).HasMaxLength(SupportAdminAccessLog.MaxReasonLength).IsRequired();
+        // No HasQueryFilter: a child of FeedbackReport, which has none. Read through the request it belongs to.
+        builder.HasOne<FeedbackReport>().WithMany(r => r.ChatReads).HasForeignKey(l => l.FeedbackReportId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

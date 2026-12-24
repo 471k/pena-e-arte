@@ -15,24 +15,31 @@ import type { FeedbackReportResponse } from "@/features/feedback/feedback.types"
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
+/** What a report without anything special has. */
+const PLAIN = {
+  guestEmail: null, category: "Other", source: "Form", routedTo: "PlatformAdmin", aboutStudioOwner: false, assignedToUserId: null,
+  hasChat: false, chatReadAt: [],
+} satisfies Partial<FeedbackReportResponse>;
+const ADMINS = [{ id: "u1", name: "Admin One" }, { id: "u2", name: "Admin Two" }];
+
 const REPORTS: FeedbackReportResponse[] = [
   {
-    id: "fb-1", type: "BugReport", title: "Broken button", body: "The submit button does nothing on Safari.",
+    ...PLAIN, id: "fb-1", type: "BugReport", title: "Broken button", body: "The submit button does nothing on Safari.",
     status: "Open", studioName: "Studio A", submitterRole: "artist",
     adminNote: null, createdAt: "2026-07-01T00:00:00.000Z", resolvedAt: null,
   },
   {
-    id: "fb-3", type: "SupportRequest", title: "Cannot export clients", body: "Export gives an empty file.",
+    ...PLAIN, id: "fb-3", type: "SupportRequest", title: "Cannot export clients", body: "Export gives an empty file.",
     status: "Reviewing", studioName: "Studio C", submitterRole: "owner",
     adminNote: null, createdAt: "2026-06-20T00:00:00.000Z", resolvedAt: null,
   },
   {
-    id: "fb-4", type: "SupportRequest", title: "Login loop fixed", body: "Was looping, now fine.",
+    ...PLAIN, id: "fb-4", type: "SupportRequest", title: "Login loop fixed", body: "Was looping, now fine.",
     status: "Resolved", studioName: "Studio D", submitterRole: "artist",
     adminNote: null, createdAt: "2026-06-25T00:00:00.000Z", resolvedAt: "2026-06-26T00:00:00.000Z",
   },
   {
-    id: "fb-2", type: "FeatureRequest", title: "Add dark mode", body: "It would be great to have a dark theme.",
+    ...PLAIN, id: "fb-2", type: "FeatureRequest", title: "Add dark mode", body: "It would be great to have a dark theme.",
     status: "Resolved", studioName: "Studio B", submitterRole: "owner",
     adminNote: "Shipped in v2", createdAt: "2026-06-28T00:00:00.000Z", resolvedAt: "2026-06-29T00:00:00.000Z",
   },
@@ -49,6 +56,7 @@ const server = setupServer(
     HttpResponse.json({ ...REPORTS[0], id: params.id as string, status: "Reviewing" }),
   ),
   http.get("http://localhost/api/v1/feedback/:id/messages", () => HttpResponse.json([])),
+  http.get("http://localhost/api/v1/platform/feedback/assignees", () => HttpResponse.json(ADMINS)),
 );
 
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
@@ -229,6 +237,138 @@ describe("FeedbackInboxPage", () => {
     expect(within(receipt).getByRole("link", { name: /view in the audit log/i }))
       .toHaveAttribute("href", "/platform/audit-log?action=Feedback.StatusUpdated");
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  describe("SUPPORT-ASSISTANT 17.2: who reads a request, who takes care of it, and the chat behind it", () => {
+    const chat = { ...REPORTS[1], source: "Assistant", hasChat: true } satisfies FeedbackReportResponse;
+    const list = (...reports: FeedbackReportResponse[]) =>
+      server.use(http.get("http://localhost/api/v1/platform/feedback", ({ request }) => {
+        lastUrl = new URL(request.url);
+        return HttpResponse.json(reports);
+      }));
+    const open = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
+      const toggle = await screen.findByRole("button", { name, expanded: false });
+      await user.click(toggle);
+      return within(toggle.parentElement!);
+    };
+
+    it("starts with what the TattooOS team reads, and the three lists narrow it down", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await screen.findByText("Broken button");
+      expect(lastUrl?.searchParams.get("reader")).toBe("PlatformAdmin");
+      expect(screen.getByLabelText("Read by")).toHaveValue("PlatformAdmin");
+
+      await user.selectOptions(screen.getByLabelText("Read by"), "Anyone");
+      await waitFor(() => expect(lastUrl?.searchParams.has("reader")).toBe(false));
+      await user.selectOptions(screen.getByLabelText("Sent with"), "Visitor");
+      await waitFor(() => expect(lastUrl?.searchParams.get("source")).toBe("Guest"));
+      await user.selectOptions(screen.getByLabelText("Assigned to"), "Me (Admin One)");
+      await waitFor(() => expect(lastUrl?.searchParams.get("assignee")).toBe("u1"));
+      await user.selectOptions(screen.getByLabelText("Assigned to"), "Nobody");
+      await waitFor(() => expect(lastUrl?.searchParams.get("assignee")).toBe("none"));
+      expect(screen.getByTestId("location-search")).toHaveTextContent("?reader=any&source=Guest&assignee=none");
+    });
+
+    it("with nothing under the lists it says so, not that everything is done", async () => {
+      list();
+      renderPage("/platform/feedback?source=Guest");
+      expect(await screen.findByText("Nothing matches these filters.")).toBeInTheDocument();
+    });
+
+    it("product feedback has no such lists and asks for everything", async () => {
+      renderPage("/platform/feedback?view=feedback&source=Guest&assignee=u1");
+      await screen.findByText("Add dark mode");
+      expect(screen.queryByLabelText("Read by")).not.toBeInTheDocument();
+      expect([...lastUrl!.searchParams.keys()]).toEqual([]);
+    });
+
+    it("a visitor's request shows the address each reply goes to", async () => {
+      const user = userEvent.setup();
+      list({ ...REPORTS[1], source: "Guest", guestEmail: "visitor@example.com", category: "Account" });
+      renderPage();
+      const card = await open(user, /cannot export clients/i);
+      expect(card.getByText("visitor@example.com")).toBeInTheDocument();
+      expect(card.getByText(/no account, so each reply you send goes to this email address/i)).toBeInTheDocument();
+      expect(card.getByText("Their account or signing in")).toBeInTheDocument();
+    });
+
+    it("a visitor has no studio: the card names none, and the receipt names the request", async () => {
+      const user = userEvent.setup();
+      list({ ...REPORTS[1], id: "3a2b3c4d-0000-4000-8000-000000000000", source: "Guest", guestEmail: "visitor@example.com", studioName: "TattooOS", submitterRole: "visitor" });
+      renderPage();
+      const card = await open(user, /cannot export clients/i);
+      expect(card.getByText(/^visitor · 20 Jun 2026 · SR-3A2B3C4D$/)).toBeInTheDocument();
+      await user.click(card.getByRole("button", { name: "Resolved" }));
+      expect(await screen.findByText(/^SR-3A2B3C4D is now Resolved\.$/)).toBeInTheDocument();
+    });
+
+    it("assigning sends the admin's id and leaves a receipt without a name", async () => {
+      const user = userEvent.setup();
+      const sent: unknown[] = [];
+      server.use(http.patch("http://localhost/api/v1/platform/feedback/fb-3/assignee", async ({ request }) => {
+        sent.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }));
+      renderPage();
+      const card = await open(user, /cannot export clients/i);
+      await waitFor(() => expect(card.getByRole("option", { name: "Admin Two" })).toBeInTheDocument());
+      await user.selectOptions(card.getByLabelText("Assigned to"), "Admin Two");
+
+      const receipt = (await screen.findByText(/is assigned\.$/)).closest("[role='status']") as HTMLElement;
+      expect(sent).toEqual([{ userId: "u2" }]);
+      expect(receipt).not.toHaveTextContent("Admin Two");
+      expect(within(receipt).getByRole("link", { name: /view in the audit log/i })).toHaveAttribute("href", "/platform/audit-log?action=Feedback.Assigned");
+    });
+
+    it("shows a chat's figures without a word of it, and its text only for a reason", async () => {
+      const user = userEvent.setup();
+      const reasons: unknown[] = [];
+      list(chat);
+      server.use(
+        http.get("http://localhost/api/v1/platform/feedback/fb-3/chat", () => HttpResponse.json({
+          startedAt: "2026-06-20T09:00:00Z", deletedAt: "2026-06-27T09:00:00Z",
+          answers: [{ askedAt: "2026-06-20T09:01:00Z", outcome: "no-answer", articles: ["owner-reports"], inputTokens: 3100, outputTokens: 40, latencyMs: 1840, helpful: null }],
+        })),
+        http.post("http://localhost/api/v1/platform/feedback/fb-3/chat/read", async ({ request }) => {
+          reasons.push(await request.json());
+          return HttpResponse.json({ lines: [
+            { at: "2026-06-20T09:01:00Z", fromPerson: true, text: "why is my export empty" },
+            { at: "2026-06-20T09:01:02Z", fromPerson: false, text: "I'm not sure about that one." },
+          ] });
+        }),
+      );
+      renderPage();
+      const card = await open(user, /cannot export clients/i);
+      expect(await card.findByText("owner-reports")).toBeInTheDocument();
+      expect(card.getByText("No answer")).toBeInTheDocument();
+      expect(card.getByText("3100 / 40")).toBeInTheDocument();
+      expect(card.getByText("1.8 s")).toBeInTheDocument();
+      expect(screen.queryByText("why is my export empty")).not.toBeInTheDocument();
+
+      await user.click(card.getByRole("button", { name: "Read the chat" }));
+      const dialog = within(await screen.findByRole("dialog", { name: "Read this chat?" }));
+      await user.type(dialog.getByLabelText("Why do you need to read it?"), "because");
+      await user.click(dialog.getByRole("button", { name: "Read the chat" }));
+      expect(await dialog.findByText("Say why in at least 10 characters.")).toBeInTheDocument();
+      expect(reasons).toEqual([]);
+
+      await user.type(dialog.getByLabelText("Why do you need to read it?"), " they asked me to");
+      await user.click(dialog.getByRole("button", { name: "Read the chat" }));
+      expect(await screen.findByText("why is my export empty")).toBeInTheDocument();
+      expect(reasons).toEqual([{ reason: "because they asked me to" }]);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("says when the chat is gone, and asks for nothing where there was none", async () => {
+      const user = userEvent.setup();
+      list(chat);
+      server.use(http.get("http://localhost/api/v1/platform/feedback/fb-3/chat", () => HttpResponse.json({ title: "Not found" }, { status: 404 })));
+      renderPage();
+      const card = await open(user, /cannot export clients/i);
+      expect(await card.findByText(/chats are deleted after 7 days, so it may be gone/i)).toBeInTheDocument();
+      expect(card.queryByRole("button", { name: "Read the chat" })).not.toBeInTheDocument();
+    });
   });
 
   it("shows an empty state when there is no feedback", async () => {

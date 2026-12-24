@@ -592,7 +592,7 @@ Frontend:    VerifiedSocialBadge (shared/components/) — same badge variant as
 | 54 | Account pages (2026-12-23) | No entity, no endpoint. `features/auth/components/account/`: `AccountPageLayout` (the shell of sign-in, client sign-up, the password pages and the two email-link pages, `public-ink`), `AccountField`, `AccountChoices`, `accountCopy.ts` (words and the title per `?redirect=`), `accountError.tsx` (what to say for each kind of failure). Shared: `StatusMessage`, `safeRedirect`, `GuestAuthHeader` and `SiteFooter variant="account"` (also `/register`) | The existing `/auth/*` endpoints, unchanged | Platform-wide (signed out) |
 | 55 | Confirmed emails and studio records (2026-12-23) | `Client.UserId`, `AspNetUsers.EmailConfirmed`; no migration. `ClientRecordLinker` (the one place that puts an account on a studio's record), `EmailNotConfirmedException` (422, `EMAIL_NOT_CONFIRMED`), `ICurrentUser.EmailConfirmed` (the token's `email_verified`). Frontend: `ConfirmEmailNotice`, `ConfirmEmailFirst`, `confirmEmailToast.ts`, `app/refetchOnConfirmedEmail.ts` | `/auth/verify-email`, `/auth/reset-password`, `/auth/confirm-change-email`, `/auth/oauth/login`, `/auth/switch-studio`, `/auth/join-invites*` | Per account, over its own studios (approved usage #29) |
 | 56 | The pace of sign-in and account emails (2026-12-23) | No entity. `SignInPaceRules` (Domain: the numbers), `ISignInPace`, `IAuthMailPace`, `TryAgainLaterException` (429; `SIGN_IN_TOO_SOON`, `MAIL_JUST_SENT`), `StandInPassword`; migration `ClientLinksFollowConfirmedEmail` (data only). Frontend: `features/auth/tryAgainLater.ts`, used by `accountError`, `ConfirmEmailNotice`, change password and change email. | Redis (`signin:n:*`, `signin:w:*`, `authmail:*`; hashed keys, two Lua scripts) | Platform-wide: an account belongs to no single studio |
-| 57 | Support assistant (SUPPORT-ASSISTANT, 2026-12-24; it replaces rows 25 "In-App Help Menu" and 28 "Support Escalation") | **Help text:** no entity, `support-kb/`. **The assistant:** `SupportArticle` + `SupportArticleAudience` + `SupportArticleSection` (a copy of `support-kb/`, FULLTEXT), `SupportConversation` + `SupportMessage` (7 days), `SupportQuotaUsage`, `SupportDailyStat`; migration `AddSupportAssistant`. **Requests to a person:** `FeedbackReport` (type `SupportRequest`; migrations `AddSupportEmailTimes`, `ExtendSupportRequests`) + `FeedbackMessage` (cascade delete). Application `SupportAssistant/` (what a message is: `SupportRules`; which sections: `SupportRetrieval`, `SupportQuestion`, `SupportRelevance`, `SupportVocabulary`; what the model is told: `SupportPrompt`; what may be shown: `SupportAnswerCheck`) and `Feedback/` (who reads a request: `SupportRequestRouting`); Infrastructure `Services/SupportAssistant/` (embedded files, sync, search, counting, the provider), `SupportReplyEmailJob`; frontend `features/support/` (button, window, chat), `features/help/` (text, tours), `features/feedback/` (request form and thread) | `/api/v1/support/*` (`ClientAndAbove`), `/api/v1/support/guest/*` (anonymous, see AllowAnonymous Exceptions), `/api/v1/feedback/*`, `SupportHub`. `VirtualSupport__*` in the overlays: on in staging, OFF in production until Phi turns it on | A chat belongs to one person or one visitor session, never to a studio. A request: its sender, the studio's owner when it was sent to the studio, and the admin (`FeedbackReport.IsAccessibleBy`); neither has a tenant filter |
+| 57 | Support assistant (SUPPORT-ASSISTANT, 2026-12-24; it replaces rows 25 "In-App Help Menu" and 28 "Support Escalation") | **Help text:** no entity, `support-kb/`. **The assistant:** `SupportArticle` + `SupportArticleAudience` + `SupportArticleSection` (a copy of `support-kb/`, FULLTEXT), `SupportConversation` + `SupportMessage` (7 days), `SupportQuotaUsage`, `SupportDailyStat`, `SupportAdminAccessLog`; migrations `AddSupportAssistant`, `AddSupportAdminAccessLog`. **Requests to a person:** `FeedbackReport` (type `SupportRequest`; migrations `AddSupportEmailTimes`, `ExtendSupportRequests`) + `FeedbackMessage` (cascade delete). Application `SupportAssistant/` (what a message is: `SupportRules`; which sections: `SupportRetrieval`, `SupportQuestion`, `SupportRelevance`, `SupportVocabulary`; what the model is told: `SupportPrompt`; what may be shown: `SupportAnswerCheck`) and `Feedback/` (who reads a request: `SupportRequestRouting`); Infrastructure `Services/SupportAssistant/` (embedded files, sync, search, counting, the provider), `SupportReplyEmailJob`; frontend `features/support/` (button, window, chat), `features/help/` (text, tours), `features/feedback/` (request form and thread) | `/api/v1/support/*` (`ClientAndAbove`), `/api/v1/support/guest/*` (anonymous, see AllowAnonymous Exceptions), `/api/v1/feedback/*`, `SupportHub`. `VirtualSupport__*` in the overlays: on in staging, OFF in production until Phi turns it on | A chat belongs to one person or one visitor session, never to a studio. A request: its sender, the studio's owner when it was sent to the studio, and the admin (`FeedbackReport.IsAccessibleBy`); neither has a tenant filter |
 
 ### Client Self-Service Cancel/Reschedule + Owner Revenue Reporting + Structured Audit Log — 2026-07-21
 
@@ -840,8 +840,8 @@ admin-facing ticket inbox, just one-shot until now.
   from. It works with the assistant off. `POST /api/v1/support/guest/requests` is the visitor's, behind `GuestEnabled`.
   `POST /api/v1/feedback` still takes a `SupportRequest`, for pages loaded before; the form doesn't use it any more.
 - The answer to the sender says who got it (`routedTo`). The window shows that, never what was picked.
-- **`STUDIO_REQUESTS`** (`features/support/studioRequests.ts`) keeps "My studio" out of the form until the owner has the page
-  to read them on (17.2).
+- After a reply that offers to let the studio know (`offersStudio`: only a client whose studio has an owner's address, and only
+  in a chat without anything for the team alone), the form starts with "My studio" picked.
 - **A new answer:** `RequesterReadAt` is set when the requester has the thread on their screen in a visible tab
   (`SupportTicketThread isMine`). Until then `GET /api/v1/support/requests/new-answers` counts it, and the Help button has a
   dot that opens the request.
@@ -849,6 +849,25 @@ admin-facing ticket inbox, just one-shot until now.
 - **How long:** a closed request goes 24 months after it was closed (`Retention:ClosedSupportRequests`, days), one that an
   erased person sent as a client goes with the rest of their data. Files first, then the row. The self-service export has a
   client's own requests, their messages and pictures, never the admin's note.
+
+**The owner's page and the admin's tools (SUPPORT-ASSISTANT 17.2, 2026-12-24).**
+
+- **Owner:** `/support-requests` (Manage studio) lists what was sent to the studio: `GET /api/v1/support/studio-requests`,
+  `PATCH …/{id}/status` with Reviewing or Resolved only (`OwnerOnly`; `StudioSupportRequests.SentToStudio` is the scope, and an
+  admin without a studio gets 404). A status change keeps the admin's note. Neither the page's data nor the menu's count is asked for while a
+  TattooOS admin views the studio: `ImpersonationAllowList` has no support route (D13).
+- **Admin, inbox:** `GET /api/v1/platform/feedback` also takes `source`, `reader` and `assignee` (an admin's id or `none`). The
+  page starts at `reader=PlatformAdmin`, and so does the menu's count. `PATCH …/{id}/assignee` takes an admin's id or nothing.
+- **Admin, the chat behind a request (D11):** `GET …/{id}/chat` has figures only: times, outcomes, article ids, tokens, thumbs. It
+  doesn't say that a message was a serious one. The text is `POST …/{id}/chat/read` with a reason of 10 to 500 characters.
+  `ReadSupportChatHandler` saves `SupportAdminAccessLog` first and reads after it, so there is no reading without a trace. The
+  sender, the studio's owner (a studio request) and the self-service export get the times, never the reason or the admin.
+- **Admin, Support figures:** `GET /api/v1/platform/support-figures?days=7|30|90`, from `SupportDailyStat` (UTC days), so the
+  figures outlive the chats. The questions without an answer come from the chats of the last 7 days, through
+  `SupportQuestionMask`: email addresses, links, @accounts and numbers of five digits or more are out. A name in words can't be
+  told from other words and stays.
+- Every status, assignment and reading is in the audit log, without the reason. An owner's own log shows them only for requests
+  sent to their studio.
 
 ### Feedback attachments — 2026-07-25
 

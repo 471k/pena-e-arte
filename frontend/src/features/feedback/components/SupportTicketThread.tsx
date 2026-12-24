@@ -11,20 +11,12 @@ import {
   useMarkSupportRequestReadMutation,
   usePostFeedbackMessageMutation,
 } from "../feedbackApi";
-import {
-  FEEDBACK_TYPE, supportReference, type MyFeedbackReportResponse, type FeedbackStatus,
-} from "../feedback.types";
+import { FEEDBACK_TYPE, supportReference, type MyFeedbackReportResponse } from "../feedback.types";
+import { STATUS_BADGE, formatDay } from "../requestLabels";
 import { useSupportHub } from "../useSupportHub";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { StoredFileLink } from "@/shared/components/StoredFileLink";
 import { ImageWithFallback } from "@/shared/components/ImageWithFallback";
-
-const STATUS_BADGE: Record<FeedbackStatus, string> = {
-  Open:      "bg-blue-500/15 text-info-text",
-  Reviewing: "bg-amber-500/10 text-warning-text",
-  Resolved:  "bg-green-500/10 text-success-text",
-  Dismissed: "bg-muted text-muted-foreground",
-};
 
 function fmt(date: string): string {
   return new Date(date).toLocaleString("en-GB", {
@@ -42,7 +34,6 @@ interface SupportTicketThreadProps {
 export function SupportTicketThread({ report, canReply = true, isMine = false }: SupportTicketThreadProps) {
   const [reply, setReply] = useState("");
   const currentUserId = useAppSelector((s) => s.auth.user?.id);
-  const currentRole   = useAppSelector((s) => s.auth.role);
   const { data: messages, isLoading } = useGetFeedbackMessagesQuery(report.id);
   const [postMessage, { isLoading: isSending }] = usePostFeedbackMessageMutation();
 
@@ -59,9 +50,8 @@ export function SupportTicketThread({ report, canReply = true, isMine = false }:
     markRead(report.id).unwrap().catch(() => { markedAnswer.current = undefined; });
   }, [isMine, isVisible, newestAnswer, markRead, report.id]);
 
-  // Mirrors PostFeedbackMessageHandler's own reopen condition — only a studio-side reply
-  // (not admin) on an already-closed ticket can change the report row.
-  const mayReopen = currentRole !== "admin" && (report.status === "Resolved" || report.status === "Dismissed");
+  // Mirrors PostFeedbackMessageHandler's own reopen condition: only the requester's reply in a closed request opens it again.
+  const mayReopen = isMine && (report.status === "Resolved" || report.status === "Dismissed");
 
   async function handleSend() {
     const body = reply.trim();
@@ -88,9 +78,14 @@ export function SupportTicketThread({ report, canReply = true, isMine = false }:
         </span>
       </div>
 
-      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+      {report.chatReadAt?.map((at) => (
+        <p key={at} className="text-xs text-muted-foreground">A TattooOS admin read this chat on {formatDay(at)}.</p>
+      ))}
+
+      {/* Focusable, so the keyboard can scroll it (axe: scrollable-region-focusable). */}
+      <div role="group" aria-label="Messages" tabIndex={0} className="space-y-2 max-h-64 overflow-y-auto pr-1 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
         <div className="rounded-md bg-muted/50 px-3 py-2 text-sm space-y-2">
-          <p className="whitespace-pre-wrap">{report.body}</p>
+          <p className="whitespace-pre-wrap break-words">{report.body}</p>
           {!!report.attachmentUrls?.length && (
             <div className="flex flex-wrap gap-2">
               {/* Images only: the feedback picker takes images only since VID1, so no video can be attached. */}
@@ -124,7 +119,7 @@ export function SupportTicketThread({ report, canReply = true, isMine = false }:
                 : "bg-muted",
             )}
           >
-            <p className="whitespace-pre-wrap">{m.body}</p>
+            <p className="whitespace-pre-wrap break-words">{m.body}</p>
             <p className={cn(
               "text-[10px] mt-1",
               m.authorUserId === currentUserId ? "text-primary-foreground/70" : "text-muted-foreground",

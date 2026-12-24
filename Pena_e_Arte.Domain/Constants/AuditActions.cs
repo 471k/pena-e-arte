@@ -108,6 +108,13 @@ public static class AuditActions
     /// note changed, never its text: that note is the field behind the AdminNote leak (#371), and its words
     /// must not be copied into a second, longer-lived place.</summary>
     public const string FeedbackStatusUpdated = "Feedback.StatusUpdated";
+
+    /// <summary>SUPPORT-ASSISTANT 17.2: an admin gave a report to an admin, or to nobody again. Metadata: the account id.</summary>
+    public const string FeedbackAssigned = "Feedback.Assigned";
+
+    /// <summary>SUPPORT-ASSISTANT 17.2 (D11): an admin read the text of the chat behind a support request. No metadata: the
+    /// reason is free text and stays on SupportAdminAccessLog.</summary>
+    public const string SupportChatRead = "Support.ChatRead";
     public const string AppointmentCancelled = "Appointment.Cancelled";
     public const string AppointmentRescheduled = "Appointment.Rescheduled";
     public const string AppointmentArtistAssigned = "Appointment.ArtistAssigned";

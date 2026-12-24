@@ -32,6 +32,7 @@ public class GetMyFeedbackReportsHandler(IAppDbContext db, ICurrentUser user, IC
             // The same condition as SupportRequestReads.HasNewAnswer, which can't be called inside a projection.
             r.Type == FeedbackType.SupportRequest
                 && r.Messages.Any(m => m.AuthorUserId != me && (r.RequesterReadAt == null || m.CreatedAt > r.RequesterReadAt)),
+            r.ChatReads.OrderBy(l => l.ReadAt).Select(l => l.ReadAt).ToList(),
             r.AttachmentUrls);
 
     public async Task<List<MyFeedbackReportResponse>> Handle(GetMyFeedbackReportsQuery query, CancellationToken ct)

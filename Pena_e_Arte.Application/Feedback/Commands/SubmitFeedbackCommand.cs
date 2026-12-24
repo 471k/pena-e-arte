@@ -71,5 +71,6 @@ public class SubmitFeedbackHandler(
         r.ResolvedAt,
         r.RoutedTo.ToString(),
         HasNewAnswer: false,
+        ChatReadAt: [],
         r2.GetReadUrls(r.AttachmentUrls));
 }

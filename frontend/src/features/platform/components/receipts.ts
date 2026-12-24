@@ -101,6 +101,7 @@ export const AUDIT_ACTIONS = {
   supportSessionStarted:    "ImpersonationSession.Started",
   supportSessionEnded:      "ImpersonationSession.Ended",
   feedbackStatusUpdated:    "Feedback.StatusUpdated",
+  feedbackAssigned:         "Feedback.Assigned",
   conductReportStatusUpdated: "ConductReport.StatusUpdated",
 } as const;
 

@@ -5058,6 +5058,33 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("subscription_revenue_events", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportAdminAccessLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AdminUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("FeedbackReportId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("ReadAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeedbackReportId");
+
+                    b.ToTable("support_admin_access_logs", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportArticle", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6503,6 +6530,15 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                         .HasConstraintName("fk_subscription_revenue_events_subscriptions");
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportAdminAccessLog", b =>
+                {
+                    b.HasOne("Pena_e_Arte.Domain.Entities.FeedbackReport", null)
+                        .WithMany("ChatReads")
+                        .HasForeignKey("FeedbackReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportArticleAudience", b =>
                 {
                     b.HasOne("Pena_e_Arte.Domain.Entities.SupportArticle", null)
@@ -6630,6 +6666,8 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.FeedbackReport", b =>
                 {
+                    b.Navigation("ChatReads");
+
                     b.Navigation("Messages");
                 });
 

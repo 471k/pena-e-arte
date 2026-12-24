@@ -8,6 +8,7 @@ namespace Pena_e_Arte.Contracts.Responses;
 /// </summary>
 /// <param name="RoutedTo">Who reads it: "PlatformAdmin" (the TattooOS team) or "StudioOwner".</param>
 /// <param name="HasNewAnswer">Someone answered since the submitter last opened it. Always false in the POST response.</param>
+/// <param name="ChatReadAt">When a TattooOS admin read the chat it came from. Why is the admin's to know, not here.</param>
 public record MyFeedbackReportResponse(
     Guid Id,
     string Type,
@@ -20,4 +21,5 @@ public record MyFeedbackReportResponse(
     DateTime? ResolvedAt,
     string RoutedTo,
     bool HasNewAnswer,
+    IReadOnlyList<DateTime> ChatReadAt,
     IReadOnlyList<string>? AttachmentUrls = null);

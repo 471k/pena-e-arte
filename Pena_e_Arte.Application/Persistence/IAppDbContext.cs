@@ -135,6 +135,7 @@ public interface IAppDbContext
     DbSet<SupportMessage> SupportMessages { get; }
     DbSet<SupportQuotaUsage> SupportQuotaUsages { get; }
     DbSet<SupportDailyStat> SupportDailyStats { get; }
+    DbSet<SupportAdminAccessLog> SupportAdminAccessLogs { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

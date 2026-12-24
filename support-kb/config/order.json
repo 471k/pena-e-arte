@@ -150,6 +150,7 @@
     "admin-referrals",
     "admin-reports",
     "admin-feedback",
+    "admin-support-figures",
     "admin-help-insights",
     "admin-health",
     "admin-live-traffic",
@@ -157,6 +158,7 @@
     "owner-audit-log",
     "artist-owner-send-feedback",
     "client-report-artist-studio",
+    "owner-support-requests",
     "owner-conduct-reports",
     "artist-conduct-reports",
     "admin-conduct-reports"

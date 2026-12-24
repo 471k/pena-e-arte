@@ -22,6 +22,8 @@ export type FeedbackStatus = (typeof FEEDBACK_STATUS)[keyof typeof FEEDBACK_STAT
 /** Who reads a support request: the TattooOS team, or the studio's owner. */
 export type SupportReader = "PlatformAdmin" | "StudioOwner";
 export type SupportCategory = "Studio" | "Platform" | "Account" | "Other";
+/** How it was sent: the form alone, from a chat with the assistant, or by a visitor. */
+export type SupportSource = "Form" | "Assistant" | "Guest";
 
 export interface SendSupportRequest {
   text:             string;
@@ -57,11 +59,80 @@ export interface MyFeedbackReportResponse {
   routedTo?:       SupportReader;
   /** Someone answered since they last opened it. */
   hasNewAnswer?:   boolean;
+  /** When a TattooOS admin read the chat it came from. */
+  chatReadAt?:     string[];
 }
 
-/** A report as the platform admin sees it (platform/feedback): adds the internal note. */
+/** A report as the platform admin sees it (platform/feedback): adds the internal note, and a visitor's email address. */
 export interface FeedbackReportResponse extends MyFeedbackReportResponse {
-  adminNote: string | null;
+  adminNote:        string | null;
+  guestEmail:       string | null;
+  category:         SupportCategory;
+  source:           SupportSource;
+  routedTo:         SupportReader;
+  aboutStudioOwner: boolean;
+  /** The admin who takes care of it. */
+  assignedToUserId: string | null;
+  /** The chat it came from is still there (seven days). */
+  hasChat:          boolean;
+  chatReadAt:       string[];
+}
+
+/** The inbox's filters (GET platform/feedback). */
+export interface FeedbackReportFilters {
+  type?:     string;
+  status?:   string;
+  source?:   SupportSource;
+  reader?:   SupportReader;
+  /** An admin's id, or "none". */
+  assignee?: string;
+}
+
+export interface PlatformAdmin {
+  id:   string;
+  name: string;
+}
+
+/** What the chat behind a request looked like, without a word of it. */
+export interface SupportChatFigures {
+  startedAt: string;
+  deletedAt: string;
+  answers: {
+    askedAt:      string;
+    outcome:      string;
+    articles:     string[];
+    inputTokens:  number;
+    outputTokens: number;
+    latencyMs:    number;
+    helpful:      boolean | null;
+  }[];
+}
+
+export interface SupportChatText {
+  lines: { at: string; fromPerson: boolean; text: string }[];
+}
+
+/** A request as the studio's owner sees it (support/studio-requests). */
+export interface StudioSupportRequest extends MyFeedbackReportResponse {
+  /** From the studio's own client or artist record; null when there is none any more. */
+  submitterName: string | null;
+  clientId:      string | null;
+  category:      SupportCategory;
+}
+
+export interface StudioSupportRequestPage {
+  items:      StudioSupportRequest[];
+  totalCount: number;
+  page:       number;
+  pageSize:   number;
+}
+
+export interface StudioSupportRequestFilters {
+  status?:   string;
+  from?:     string;
+  to?:       string;
+  page?:     number;
+  pageSize?: number;
 }
 
 export interface SubmitFeedbackRequest {

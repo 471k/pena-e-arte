@@ -44,5 +44,7 @@ export interface SupportAnswer {
   handoff: boolean;
   /** A request about this goes to the TattooOS team, never to the studio. */
   teamOnly: boolean;
+  /** The reply asks whether to let the studio know. */
+  offersStudio: boolean;
   createdAt: string;
 }

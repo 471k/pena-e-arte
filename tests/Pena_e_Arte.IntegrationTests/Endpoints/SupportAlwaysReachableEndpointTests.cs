@@ -105,6 +105,66 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
         (await NewAnswersAsync(client)).Should().Be(0);
     }
 
+    // SUPPORT-ASSISTANT 17.2: the page the owner reads them on.
+    [Fact]
+    public async Task TheOwnersPage_WorksInASuspendedStudio_AndOnlyForThatOwner()
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedStudioAsync(studioId);
+        using IHost host = await BuildHostAsync(Problem.Suspended);
+        using HttpClient client = Client(host, studioId, "client");
+        using HttpClient owner = Client(host, studioId, "owner");
+        Guid id = (await JsonOf(await client.PostAsJsonAsync("/api/v1/support/requests",
+            new SendSupportRequestRequest("Is my appointment still on?", "Studio", "StudioOwner")))).GetProperty("id").GetGuid();
+        const string list = "/api/v1/support/studio-requests";
+        string status = $"{list}/{id}/status";
+        UpdateStudioSupportRequestStatusRequest resolved = new("Resolved");
+
+        (await JsonOf(await owner.GetAsync($"{list}?status=Open"))).GetProperty("items").EnumerateArray().Should().ContainSingle()
+            .Which.GetProperty("id").GetGuid().Should().Be(id);
+        (await owner.PatchAsJsonAsync(status, new UpdateStudioSupportRequestStatusRequest("Dismissed"))).StatusCode
+            .Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await owner.PatchAsJsonAsync(status, resolved)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await JsonOf(await owner.GetAsync($"{list}?status=Open"))).GetProperty("totalCount").GetInt32().Should().Be(0);
+
+        using HttpClient otherOwner = Client(host, Guid.NewGuid(), "owner");
+        (await otherOwner.PatchAsJsonAsync(status, resolved)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using HttpClient admin = Client(host, null, "admin");
+        (await admin.GetAsync(list)).StatusCode.Should().Be(HttpStatusCode.NotFound, "an admin has no studio here");
+        foreach (string role in new[] { "client", "artist" })
+        {
+            using HttpClient someone = Client(host, studioId, role);
+            (await someone.GetAsync(list)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await someone.PatchAsJsonAsync(status, resolved)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+    }
+
+    [Fact]
+    public async Task TheAdminsTools_AreForTheAdminOnly()
+    {
+        Guid studioId = Guid.NewGuid();
+        using IHost host = await BuildHostAsync(Problem.Suspended);
+        string report = $"/api/v1/platform/feedback/{Guid.NewGuid()}";
+        async Task<HttpStatusCode[]> Ask(HttpClient client) =>
+        [
+            (await client.GetAsync("/api/v1/platform/feedback/assignees")).StatusCode,
+            (await client.GetAsync("/api/v1/platform/support-figures?days=30")).StatusCode,
+            (await client.GetAsync($"{report}/chat")).StatusCode,
+            (await client.PostAsJsonAsync($"{report}/chat/read", new ReadSupportChatRequest("They asked me to look."))).StatusCode,
+            (await client.PatchAsJsonAsync($"{report}/assignee", new AssignFeedbackRequest(null))).StatusCode,
+        ];
+
+        foreach (string role in new[] { "client", "artist", "owner" })
+        {
+            using HttpClient someone = Client(host, studioId, role);
+            (await Ask(someone)).Should().OnlyContain(s => s == HttpStatusCode.Forbidden);
+        }
+        using HttpClient nobody = host.GetTestServer().CreateClient();
+        (await Ask(nobody)).Should().OnlyContain(s => s == HttpStatusCode.Unauthorized);
+        using HttpClient admin = Client(host, null, "admin");
+        (await Ask(admin)).Should().Equal(HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.NotFound);
+    }
+
     [Fact]
     public async Task AReportAboutHarassment_NeverReachesTheStudiosOwner()
     {
