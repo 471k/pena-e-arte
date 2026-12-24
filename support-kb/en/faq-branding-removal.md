@@ -9,4 +9,4 @@ status: published
 
 ## Answer
 
-Yes, from Studio Settings, under "Online booking" → "Platform branding" — though on some plans this may require upgrading first. One switch covers your clients' emails, consent forms, receipts, the signed-in booking page and the booking widget on your own website. Your studio and artist pages on tattooos.co don't have that line at all; as part of TattooOS's own site they keep its logo at the top.
+Yes, in Studio Settings, under "Online booking" → "Platform branding". On some plans you may need to upgrade first. One switch covers your clients' emails, consent forms, receipts, the signed-in booking page and the booking widget on your own website. Your studio and artist pages on tattooos.co don't have that line at all. They're part of TattooOS's own site, so they keep its logo at the top.

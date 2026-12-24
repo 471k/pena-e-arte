@@ -7,6 +7,7 @@ audiences: ["artist"]
 keywords: ["my portfolio", "edit profile", "hourly rate", "specializations", "slug", "public profile", "social accounts"]
 related: ["owner-artist-portfolio", "artist-availability", "owner-social-verification"]
 status: published
+suggested: true
 ---
 
 ## Summary

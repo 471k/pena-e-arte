@@ -8,6 +8,7 @@ route: "/forgot-password"
 keywords: ["forgot password", "reset password", "new password", "reset link", "can't sign in"]
 related: ["guest-login"]
 status: published
+suggested: true
 ---
 
 ## Summary

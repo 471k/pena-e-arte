@@ -9,4 +9,4 @@ status: published
 
 ## Answer
 
-The studio's subscription needs attention (for example, its plan was cancelled and the owner hasn't chosen a plan again yet), so for now the app won't save new bookings or edits. Only the studio owner can fix this; as an artist you don't need to do anything, and everything works again once they do. As a client, contact the studio directly if you need to book or change an appointment in the meantime.
+The studio's subscription needs attention (for example, its plan was cancelled and the owner hasn't chosen a plan again yet), so for now the app won't save new bookings or edits. Only the studio owner can fix this. If you're an artist, you don't need to do anything, and everything works again once they've fixed it. If you're a client and you need to book or change an appointment in the meantime, contact the studio directly.

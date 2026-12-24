@@ -12,7 +12,7 @@ status: published
 
 ## Summary
 
-Packages (several sessions paid ahead) can't be bought online yet.
+You can't buy packages (several sessions paid ahead) online yet.
 
 ## Steps
 
@@ -20,4 +20,4 @@ Packages (several sessions paid ahead) can't be bought online yet.
 
 ## Tips
 
-- If you already have a package with sessions left, choose it under "Use a package" when you book. That booking needs no deposit.
+- Already have a package with sessions left? Pick it under "Use a package" when you book. That booking needs no deposit.

@@ -15,7 +15,7 @@ Track what each artist owes for booth rent — a bookkeeping record only, not an
 
 ## Steps
 
-1. Go to Booth Rent and click "New schedule" to set a fixed rent amount, weekly or monthly, for an artist.
+1. Head to Booth Rent and click "New schedule" to set a fixed rent amount, weekly or monthly, for an artist.
 2. Every day, any schedule that's come due gets a new charge row automatically, and the schedule's next charge date advances. Charge dates are calendar dates, not times, so they show the same day wherever you or the artist view them from.
 3. Once you've collected the rent from the artist outside the app (cash, bank transfer, etc.), click "Mark settled" on that charge.
 4. An artist can see their own schedule and charge history on their My Earnings page.

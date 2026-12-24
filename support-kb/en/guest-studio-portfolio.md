@@ -7,6 +7,7 @@ audiences: ["guest"]
 keywords: ["studio page", "opening hours", "services", "prices", "book", "reviews", "directions", "phone number", "no online booking yet"]
 related: ["guest-artist-portfolio", "guest-discover"]
 status: published
+suggested: true
 ---
 
 ## Summary

@@ -11,15 +11,15 @@ status: published
 
 ## Summary
 
-Upload a new version of artwork to an existing design for the client to review.
+Got a new version of the artwork? Upload it to the existing design for the client to review.
 
 ## Steps
 
-1. From a design's page, click "Upload Revision".
-2. Click the upload area and choose an image file (JPEG, PNG, or WebP only, files up to 25 MB).
-3. Optionally add notes describing what changed in this revision.
-4. Click "Upload Revision" to submit it.
+1. On the design's page, click "Upload Revision".
+2. Click the upload area and pick an image file (JPEG, PNG, or WebP only, files up to 25 MB).
+3. If you like, add notes about what changed in this revision.
+4. Click "Upload Revision" to send it in.
 
 ## Tips
 
-- The button label shows progress ("Getting upload URL…", "Uploading file…", "Saving revision…") while it uploads.
+- While it uploads, the button tells you how far along it is ("Getting upload URL…", "Uploading file…", "Saving revision…").

@@ -10,15 +10,15 @@ status: published
 
 ## Summary
 
-Get a scannable QR code that links directly to your studio's booking page, for business cards, storefronts, or social media.
+Get a QR code that takes people straight to your studio's booking page. Use it on business cards, storefronts, or social media.
 
 ## Steps
 
-1. Go to Studio Settings and open "Online booking". The "Marketing QR code" card is there.
-2. Click "Download PNG" or "Download SVG" to save the QR code image.
-3. Optionally copy the plain link shown above the QR code to share directly.
+1. Head to Studio Settings and open "Online booking". You'll find the "Marketing QR code" card there.
+2. Click "Download PNG" or "Download SVG" to save the QR code as an image.
+3. Rather share a link? Copy the plain one above the QR code.
 4. New studio? The "Share your booking page" step on your dashboard has the same link and QR code.
 
 ## Tips
 
-- The link and the QR code use your studio's public address on tattooos.co — that's the address to share and print. The page also opens under the app's own address, but tattooos.co is the one search engines and link previews use.
+- The link and the QR code use your studio's public address on tattooos.co. That's the address to share and print. The page also opens under the app's own address, but tattooos.co is the one search engines and link previews use.

@@ -9,4 +9,4 @@ status: published
 
 ## Answer
 
-By email and, when a phone number is on file, by SMS. Owners can review every notification sent to their clients from the Notifications page.
+By email, and by SMS too when there's a phone number on file. Owners can check every notification sent to their clients on the Notifications page.

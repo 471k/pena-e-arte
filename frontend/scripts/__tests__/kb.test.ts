@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { formatEntry, KB_ROOT, loadKb, parseEntry, parseInline, plain, type KbEntry } from "../kb/kb.ts";
-import { containsPhrase, neverSay, readConfigs, validateAll, validateConfigs, type Configs } from "../kb/validate.ts";
+import { containsPhrase, neverSay, readConfigs, suggestedProblems, validateAll, validateConfigs, type Configs } from "../kb/validate.ts";
 import { helpContentFile, staleFiles } from "../kb/export-manual.ts";
 
 const text = (value: string) => [{ kind: "text" as const, text: value }];
@@ -146,6 +146,19 @@ describe("the whole folder", () => {
 
   it("finds a missing config file", () => {
     expect(changed((folder) => rmSync(join(folder, "config", "synonyms.json"))).join()).toMatch(/config\/: .*synonyms\.json/);
+  });
+});
+
+describe("suggested articles", () => {
+  const some = (count: number, change: Partial<KbEntry> = {}): KbEntry[] =>
+    Array.from({ length: count }, (_, i) => ({ ...ARTICLE, id: `a-${i}`, audiences: ["guest", "client", "artist", "owner", "admin"], suggested: true, ...change }));
+
+  it.each([[5, 5], [6, 0], [10, 0], [11, 5]])("%i for each audience give %i problems", (count, problems) => {
+    expect(suggestedProblems(some(count))).toHaveLength(problems);
+  });
+
+  it("counts only published ones", () => {
+    expect(suggestedProblems([...some(5), ...some(1, { status: "draft" })])).toHaveLength(5);
   });
 });
 

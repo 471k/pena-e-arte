@@ -10,15 +10,15 @@ status: published
 
 ## Summary
 
-Generate a link so someone without an app account can view a specific design revision.
+Create a link so someone without an app account can look at a specific design revision.
 
 ## Steps
 
-1. Open a design and find the revision you want to share.
-2. Click the "Share" button on that revision.
-3. Once the link generates, click the copy icon to copy it and send it to whoever needs to view the design.
-4. Click "Revoke link" if you want to disable it early.
+1. Open the design and find the revision you want to share.
+2. Click "Share" on that revision.
+3. Once the link is ready, click the copy icon and send the link to whoever needs to see the design.
+4. Want to switch the link off early? Click "Revoke link".
 
 ## Warnings
 
-- The share link expires automatically after 30 days; revoking it also cannot be undone — you'd need to generate a new link.
+- The share link expires on its own after 30 days. Revoking it can't be undone either, so you'd need to create a new link.

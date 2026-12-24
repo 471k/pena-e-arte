@@ -9,4 +9,4 @@ status: published
 
 ## Answer
 
-The menu is the vertical bar on the left (on a phone, the three-line button at the top left). Click the panel button at the top left of the page (next to the TattooOS name), or press Ctrl+B (Cmd+B on a Mac), to shrink it to icons; do the same to bring it back. Related pages are grouped into categories you can expand and fold.
+The menu is the bar down the left side (on a phone, it's the three-line button at the top left). To shrink it to icons, click the panel button at the top left of the page (next to the TattooOS name), or press Ctrl+B (Cmd+B on a Mac). Do the same to bring it back. Related pages are grouped into categories you can open and fold.

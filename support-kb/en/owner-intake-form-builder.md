@@ -11,17 +11,17 @@ status: published
 
 ## Summary
 
-Replace the default single medical-history textarea with your own set of intake-form fields — text, long text, dropdown, checkbox, or date.
+Swap the default single medical-history text box for your own set of intake-form fields: text, long text, dropdown, checkbox, or date.
 
 ## Steps
 
-1. Go to Intake Form to see your current fields (starts with one blank field if you've never configured one).
-2. Edit each field's label, choose its type, and mark it Required if clients must fill it in.
-3. For a Dropdown field, list its options one per line.
-4. Click "Add field" for more (up to 20 total), or the trash icon to remove one.
+1. Go to Intake Form to see your current fields. If you've never set any up, it starts with one blank field.
+2. Edit each field's label, pick its type, and mark it Required if clients must fill it in.
+3. Using a Dropdown field? List its options one per line.
+4. Need more fields? Click "Add field" (up to 20 total). To remove one, click its trash icon.
 5. Leave "Active" checked to use these fields, then click "Save Intake Form".
 
 ## Tips
 
-- Leaving this inactive (or never configuring it) keeps the default single "Medical history & notes" textarea for clients — nothing breaks if you skip this entirely.
-- Editing your fields changes what every future submitter sees immediately — there's no version history, so a past client's already-submitted answers aren't affected, but you also can't see what fields a client saw before you last edited them.
+- If you leave this inactive (or never set it up), clients keep the default single "Medical history & notes" text box. Nothing breaks if you skip this entirely.
+- When you edit your fields, everyone who fills in the form from then on sees the change right away. There's no version history. The answers a past client already submitted aren't affected, but you also can't see what fields a client saw before you last edited them.

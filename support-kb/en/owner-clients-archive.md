@@ -16,9 +16,9 @@ Archiving removes a client from your active list without deleting anything — t
 
 ## Steps
 
-1. On the Clients list, click the ⋮ menu on a client's row and choose "Archive", or open their profile and click "Archive" near the bottom.
-2. Confirm in the dialog — this is reversible, so there's no typed confirmation.
-3. Turn on "Show archived" on the Clients list to see archived clients (shown de-emphasized) and restore them with the same ⋮ menu or the "Restore" button on their profile.
+1. On the Clients list, click the ⋮ menu on the client's row and choose "Archive". Or open their profile and click "Archive" near the bottom.
+2. Confirm in the dialog. This is reversible, so there's no confirmation to type.
+3. To see archived clients, turn on "Show archived" on the Clients list (they're shown toned down). Restore them with the same ⋮ menu, or with the "Restore" button on their profile.
 
 ## Tips
 

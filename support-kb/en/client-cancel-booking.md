@@ -8,6 +8,7 @@ route: "/my-appointments"
 keywords: ["cancel appointment", "cancel booking", "refund", "forfeit deposit", "notice window"]
 related: ["client-reschedule-booking", "client-appointment-page"]
 status: published
+suggested: true
 ---
 
 ## Summary

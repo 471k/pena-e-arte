@@ -6,6 +6,7 @@ topic: "Studios and subscriptions"
 audiences: ["admin"]
 keywords: ["suspend", "lock out", "reactivate studio"]
 status: published
+suggested: true
 ---
 
 ## Summary
@@ -14,17 +15,17 @@ Temporarily lock a studio out of the platform without deleting anything, or rest
 
 ## Steps
 
-1. Go to the studio's detail page (or its row in the Studios list).
-2. Click "Suspend Studio" (or "Reactivate Studio" if already suspended).
+1. Open the studio's detail page (or find its row in the Studios list).
+2. Click "Suspend Studio" (or "Reactivate Studio" if it's already suspended).
 3. Read the confirmation message, then click "Confirm".
 
 ## Tips
 
-- After you confirm, a green receipt stays on the page until you dismiss it: the studio, its new state, the time (UTC), and a link to the entry in the audit log. If it fails, the message says why.
-- If POK isn't answering when you suspend a studio paying through POK, the studio is still suspended and the receipt says "POK will be told again automatically": TattooOS keeps trying for several hours and records it in the audit log. If it still can't, an error is logged for the team to cancel it in POK Business. Reactivating the studio meanwhile stops the retries.
+- After you confirm, a green receipt stays on the page until you dismiss it. It shows the studio, its new state, the time (UTC), and a link to the entry in the audit log. If it fails, the message tells you why.
+- If POK isn't answering when you suspend a studio paying through POK, the studio is still suspended. The receipt says "POK will be told again automatically": TattooOS keeps trying for several hours and records it in the audit log. If it still can't, an error is logged for the team to cancel it in POK Business. If you reactivate the studio meanwhile, the retries stop.
 - Suspended studios don't get payment-reminder emails, and their revenue shows as "paused" on the dashboard.
 
 ## Warnings
 
-- Suspending a studio immediately hides it from Discover and blocks logins for its owner and all its artists — this takes effect right away, though it can be undone anytime with "Reactivate Studio".
+- Suspending a studio immediately hides it from Discover and blocks logins for its owner and all its artists. It takes effect right away, but it can be undone anytime with "Reactivate Studio".
 - A studio paying by card through POK: POK can't pause a card plan, so suspending cancels it on POK straight away, with no refund. After you reactivate the studio it's on the Free plan, and its owner subscribes again.

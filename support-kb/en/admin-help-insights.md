@@ -11,14 +11,14 @@ status: published
 
 ## Summary
 
-See what studio users searched for in the in-app Help menu, including which searches returned no results — the clearest signal of missing or confusing documentation.
+See what studio users searched for in the in-app Help menu, including which searches returned no results. Those are the clearest signal of missing or confusing documentation.
 
 ## Steps
 
 1. Open Help Insights from the platform nav.
-2. Review the top queries table to see what users look for most.
-3. Review the zero-result queries table — each of these is a documentation or UX gap worth fixing.
+2. Check the top queries table to see what users look for most.
+3. Then check the zero-result queries table. Each of these is a documentation or UX gap worth fixing.
 
 ## Tips
 
-- Data covers a rolling 30-day window and is aggregated across all studios.
+- The data covers a rolling 30-day window, and it's aggregated across all studios.

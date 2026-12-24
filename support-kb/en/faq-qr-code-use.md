@@ -9,4 +9,4 @@ status: published
 
 ## Answer
 
-It's a scannable code that links straight to your studio's public booking page — handy for business cards, your storefront, or social media. Download it as a PNG or SVG from Studio Settings, under "Online booking".
+It's a code people scan to go straight to your studio's public booking page. It's handy for business cards, your storefront, or social media. Download it as a PNG or SVG from Studio Settings, under "Online booking".

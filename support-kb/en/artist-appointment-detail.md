@@ -8,6 +8,7 @@ route: "/schedule"
 keywords: ["confirm", "reschedule", "cancel", "decline", "decline request", "no-show", "complete appointment", "reference images", "new reference image", "client added images"]
 related: ["artist-send-manual-reminder", "artist-messaging"]
 status: published
+suggested: true
 ---
 
 ## Summary

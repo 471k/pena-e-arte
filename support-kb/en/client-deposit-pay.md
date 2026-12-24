@@ -9,6 +9,7 @@ keywords: ["pay deposit", "checkout", "card payment", "pay by card", "saved card
 related: ["client-saved-payment-methods"]
 manualIds: ["client-deposit"]
 status: published
+suggested: true
 ---
 
 ## Summary

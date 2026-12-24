@@ -7,6 +7,7 @@ audiences: ["owner"]
 route: "/billing/subscribe"
 keywords: ["upgrade plan", "checkout", "monthly yearly", "pok", "secure payment page", "pay by card", "currency", "launch offer", "discount", "tax invoice", "nipt", "personal number", "business details"]
 status: published
+suggested: true
 ---
 
 ## Summary
