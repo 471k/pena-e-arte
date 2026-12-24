@@ -1,0 +1,26 @@
+---
+id: guest-booking-account-setup
+type: article
+title: "After you book as a guest"
+audiences: ["client"]
+route: "/book"
+keywords: ["guest checkout", "no account", "set password", "password reset", "verify email", "manage booking", "forgot password", "guest booking"]
+related: ["client-book-appointment"]
+status: published
+---
+
+## Summary
+
+What happens right after you book without an account, and how to set a password so you can manage the booking afterward.
+
+## Steps
+
+1. Right after you submit a guest booking, check the email address you entered. You'll get two emails: "Booking request received" with the date and length of your request (plus a text message if you gave a phone number), and "Set your password to manage your booking" with two links: one to set your password, one to confirm your email.
+2. Click the "set your password" link to finish setting up your account, then sign in.
+3. Once signed in, your booking appears under "My Bookings" on this page — from there you can cancel, reschedule, or message the studio like any other client.
+4. Didn't get the email, or lost it? Use "Forgot password?" on the sign-in page with the same email address any time — it works even if you never opened the original email.
+
+## Tips
+
+- If that email address already has an account on the platform, no booking is made and it's never attached to that account. The page looks the same, but the email that arrives asks you to sign in. For a client account it also has a "Continue your booking request" link that brings back what you typed (see "Come back to a booking request you started").
+- Your request reaches the studio as soon as you submit it. It's a request until the studio confirms it, and you'll get an email when they do. Setting a password is only needed to manage the booking afterward, not to send the request.

@@ -406,7 +406,8 @@ The first script carries the shell (the store, the four layouts, the guards, the
   build that found no previous image, reaches the reload above. Local and `ci.yml` builds carry nothing.
 - **Testing:** Vite's dev server never fires `vite:preloadError` and has no chunks, so `e2e/pages-on-demand.spec.ts` builds the
   app and serves that. A vitest test that mounts `routes` waits for the page (`findBy…`).
-- **Help text loads on demand too (HELP-TEXT-ON-DEMAND, 2026-12-21).** `helpContent.ts` (about 88 KB gzipped) is read
+- **Help text loads on demand too (HELP-TEXT-ON-DEMAND, 2026-12-21).** `helpContent.ts` (about 88 KB gzipped; generated from
+  `support-kb/`, see `architecture.md`, "In-App Help Menu") is read
   through `features/help/loadHelpContent.ts`: `useHelpContent(wanted)` in a component, `loadHelpContent()` elsewhere. Never
   import `helpContent.ts` statically from eager code. Help starts the load when it opens, the quick search when its box
   first gets focus; meanwhile Help shows "Loading help…" (`role="status"`) and the quick search "Searching…", and a failed

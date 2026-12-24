@@ -1,0 +1,24 @@
+---
+id: owner-clients-archive
+type: article
+title: "Archive or restore a client"
+audiences: ["owner"]
+route: "/clients"
+keywords: ["archive client", "delete client", "remove client from list", "restore client", "hide client"]
+related: ["owner-clients-list", "owner-clients-erase-data"]
+status: published
+---
+
+## Summary
+
+Archiving removes a client from your active list without deleting anything — their appointments, payments, and consent records stay exactly as they are, and you can restore them any time. Use Erase client data instead if you need to permanently delete their information.
+
+## Steps
+
+1. On the Clients list, click the ⋮ menu on a client's row and choose "Archive", or open their profile and click "Archive" near the bottom.
+2. Confirm in the dialog — this is reversible, so there's no typed confirmation.
+3. Turn on "Show archived" on the Clients list to see archived clients (shown de-emphasized) and restore them with the same ⋮ menu or the "Restore" button on their profile.
+
+## Tips
+
+- Archived clients don't appear in the default list or count, but their appointments, payments, and consent forms are untouched and stay searchable from anywhere else in the app.

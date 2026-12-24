@@ -180,7 +180,7 @@ describe("AppointmentCard", () => {
 - No shipping a pattern that falls behind this category's current industry
   standard (see `architecture.md`'s "Industry-Standard Benchmark Set") without
   explicitly flagging the gap
-- No shipping a user-facing change without updating `helpContent.ts`, the
+- No shipping a user-facing change without updating the articles in `support-kb/en/`, the
   standalone manual, and any affected onboarding-tour step in the same change
 
 ---
