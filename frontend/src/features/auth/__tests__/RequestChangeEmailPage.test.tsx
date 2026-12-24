@@ -94,6 +94,23 @@ describe("RequestChangeEmailPage", () => {
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith("That email is already in use."));
   });
 
+  it.each([
+    ["SIGN_IN_TOO_SOON", "Too many wrong tries. Wait 2 minutes, then try again, or reset your password."],
+    ["MAIL_JUST_SENT", "We sent it a moment ago. Check your inbox and spam, then try again in half a minute."],
+  ])("says how long to wait on %s", async (code, message) => {
+    server.use(
+      http.post("http://localhost/api/v1/auth/change-email", () => HttpResponse.json({ status: 429, code, message }, { status: 429 })),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(screen.getByLabelText(/current password/i), "Password1!");
+    await user.type(screen.getByLabelText(/new email address/i), "new@test.com");
+    await user.click(screen.getByRole("button", { name: /send confirmation link/i }));
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+  });
+
   it("shows a generic error when the current password is wrong", async () => {
     server.use(
       http.post("http://localhost/api/v1/auth/change-email", () =>

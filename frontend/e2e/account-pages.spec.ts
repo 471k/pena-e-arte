@@ -43,6 +43,12 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://accounts.google.com/gsi/client**", (route) => route.fulfill({ status: 200, contentType: "application/javascript", body: GOOGLE }));
 });
 
+/** After several wrong passwords in a row: the longest wait. */
+const TOO_SOON = {
+  status: 429, code: "SIGN_IN_TOO_SOON", retryAfterSeconds: 900,
+  message: "Too many wrong tries. Wait 15 minutes, then try again, or reset your password.",
+};
+
 const answer = (page: Page, path: string, status: number, body: object = {}) =>
   page.route(`**/api/v1/auth/${path}`, (route) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }));
 
@@ -135,8 +141,13 @@ for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     expect(await places()).toEqual(fields);
     expect(await choices(), "what is under Google's button doesn't jump either").toBe(below);
 
-    for (const [status, words] of [[422, "Email or password is wrong"], [429, "Too many tries"], [500, "Something went wrong on our side"]] as const) {
-      await answer(page, "login", status);
+    for (const [status, words, body] of [
+      [422, "Email or password is wrong", {}],
+      [429, "Too many tries", {}],
+      [429, "Too many wrong tries. Wait 15 minutes", TOO_SOON],
+      [500, "Something went wrong on our side", {}],
+    ] as const) {
+      await answer(page, "login", status, body);
       await signIn(page);
       const message = page.locator("#sign-in-message");
       await expect(message).toContainText(words);
@@ -178,6 +189,7 @@ test("the typed email follows to the reset page, in the field and not in the add
 const STATES: ReadonlyArray<readonly [name: string, path: string, reach: (page: Page) => Promise<void>]> = [
   ["wrong password", "/login", async (page) => { await answer(page, "login", 422); await signIn(page); await expect(page.getByRole("alert")).toBeVisible(); }],
   ["too many tries", "/login", async (page) => { await answer(page, "login", 429); await signIn(page); await expect(page.getByText("Too many tries.")).toBeVisible(); }],
+  ["too many wrong passwords", "/login", async (page) => { await answer(page, "login", 429, TOO_SOON); await signIn(page); await expect(page.getByRole("link", { name: "reset your password" })).toBeVisible(); }],
   ["our fault", "/login", async (page) => { await answer(page, "login", 500); await signIn(page); await expect(page.getByRole("alert")).toBeVisible(); }],
   ["no connection", "/login", async (page) => {
     await page.route("**/api/v1/auth/login", (route) => route.abort());

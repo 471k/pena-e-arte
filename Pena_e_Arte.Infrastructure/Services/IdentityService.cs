@@ -26,7 +26,9 @@ public class IdentityService(
     TimeProvider time,
     ILogger<IdentityService> logger,
     IJobScheduler jobs,
-    ISessionRevocationStore revocations) : IIdentityService
+    ISessionRevocationStore revocations,
+    ISignInPace signInPace,
+    StandInPassword standInPassword) : IIdentityService
 {
     public async Task<(bool Success, Guid UserId, string[] Errors)> CreateUserAsync(
         string email, string password, string role, Guid? studioId, string? firstName = null)
@@ -63,19 +65,57 @@ public class IdentityService(
     public async Task<(bool Success, string? AccessToken, string? RefreshToken, string? Error)> LoginAsync(
         string email, string password)
     {
+        SignInPaceAnswer pace = await StartPasswordTryAsync(email, default);
         IdentityUser? user = await FindAccountAsync(email);
-        if (user is null) return (false, null, null, "Invalid credentials.");
+        bool right = await IsAccountPasswordAsync(user, password);
+        await EndPasswordTryAsync(email, user, pace, right, default);
+        if (!right) return (false, null, null, "Invalid credentials.");
+
+        // PB3: a sign-in starts a session for this device and leaves the user's other devices signed in.
+        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user!, signIn: true);
+        return (true, accessToken, refreshToken, null);
+    }
+
+    /// <summary>
+    /// Whether this is the account's password. The hasher runs exactly once in every case, also when there is no account,
+    /// it has no password or it is closed, so the time an answer takes says nothing about which it was.
+    /// </summary>
+    private async Task<bool> IsAccountPasswordAsync(IdentityUser? user, string password)
+    {
+        string standIn = standInPassword.Hash(userManager.PasswordHasher);
 
         // A locked-out account (e.g. after account erasure) can never log in. CheckPasswordAsync
         // alone does NOT enforce lockout, so this check is required.
-        if (await userManager.IsLockedOutAsync(user)) return (false, null, null, "Invalid credentials.");
+        if (user?.PasswordHash is not null && !await userManager.IsLockedOutAsync(user))
+            return await userManager.CheckPasswordAsync(user, password);
 
-        bool valid = await userManager.CheckPasswordAsync(user, password);
-        if (!valid) return (false, null, null, "Invalid credentials.");
+        userManager.PasswordHasher.VerifyHashedPassword(user ?? new IdentityUser(), standIn, password);
+        return false;
+    }
 
-        // PB3: a sign-in starts a session for this device and leaves the user's other devices signed in.
-        (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true);
-        return (true, accessToken, refreshToken, null);
+    /// <summary>Counts a try at a password before it is looked at, and stops it while a wait is running.</summary>
+    private async Task<SignInPaceAnswer> StartPasswordTryAsync(string email, CancellationToken ct)
+    {
+        SignInPaceAnswer pace = await signInPace.TryAsync(email, requestSession.IpPrefix, ct);
+        return pace.Refused ? throw new SignInTooSoonException(pace.Wait) : pace;
+    }
+
+    /// <summary>A right password starts the count again. A wrong one that started a wait says how long it is.</summary>
+    private async Task EndPasswordTryAsync(
+        string email, IdentityUser? user, SignInPaceAnswer pace, bool right, CancellationToken ct)
+    {
+        if (right)
+        {
+            await signInPace.ClearAsync(email, requestSession.IpPrefix, ct);
+            return;
+        }
+
+        if (pace.Wait == TimeSpan.Zero) return;
+        if (pace.Wait >= SignInPaceRules.LoggedFrom)
+            logger.LogWarning(
+                "Wrong password {Tries} times in a row for account {UserId} (counted per {Scope}); the next try waits {WaitSeconds} s",
+                pace.Tries, user?.Id ?? "none", pace.Scope, (int)pace.Wait.TotalSeconds);
+        throw new SignInTooSoonException(pace.Wait);
     }
 
     public async Task DisableLoginAsync(Guid userId, CancellationToken ct)
@@ -141,6 +181,7 @@ public class IdentityService(
             Guid userId = Guid.Parse(user.Id);
             await RevokeSessionsAsync(userId, exceptSessionId: null);
             await RemoveLegacyRefreshTokenAsync(user);
+            await signInPace.ClearAsync(email, requestSession.IpPrefix, default);
             return (true, [], false, userId);
         }
 
@@ -423,7 +464,10 @@ public class IdentityService(
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return (false, ["User not found."]);
 
+        SignInPaceAnswer pace = await StartPasswordTryAsync(user.Email!, ct);
         IdentityResult result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        bool right = !result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch));
+        await EndPasswordTryAsync(user.Email!, user, pace, right, ct);
         if (!result.Succeeded)
             return (false, result.Errors.Select(e => e.Description).ToArray());
 
@@ -535,6 +579,7 @@ public class IdentityService(
 
         bool confirmedNow = !user.EmailConfirmed;
         bool passwordRemoved = confirmedNow && await ConfirmByProviderAsync(user);
+        await signInPace.ClearAsync(email, requestSession.IpPrefix, default);
 
         (string accessToken, string refreshToken) = await StartSessionAndIssueTokensAsync(user, signIn: true);
         return new VerifiedEmailSignIn(
@@ -676,7 +721,9 @@ public class IdentityService(
         IdentityUser? user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null) return (false, null, ["User not found."], false);
 
+        SignInPaceAnswer pace = await StartPasswordTryAsync(user.Email!, ct);
         bool passwordValid = await userManager.CheckPasswordAsync(user, currentPassword);
+        await EndPasswordTryAsync(user.Email!, user, pace, passwordValid, ct);
         if (!passwordValid) return (false, null, ["Incorrect password."], false);
 
         if (string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase))

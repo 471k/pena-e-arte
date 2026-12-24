@@ -18,6 +18,7 @@ public class RegisterSoloArtistHandlerTests
     private readonly IEmailRenderer _emailRenderer = Substitute.For<IEmailRenderer>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
+    private readonly IAuthMailPace _mailPace = Substitute.For<IAuthMailPace>();
     private readonly Guid _userId = Guid.NewGuid();
 
     public RegisterSoloArtistHandlerTests()
@@ -29,7 +30,7 @@ public class RegisterSoloArtistHandlerTests
     }
 
     private RegisterSoloArtistHandler CreateSut() => new(
-        _db, _identity, _emailRenderer, _notifications, _appSettings,
+        _db, _identity, _emailRenderer, _notifications, _appSettings, _mailPace,
         NullLogger<RegisterSoloArtistHandler>.Instance);
 
     private void IdentitySucceeds() =>
@@ -220,7 +221,7 @@ public class RegisterSoloArtistHandlerTests
     {
         FakeDbContext dbWithoutPlan = FakeDbContext.Create();
         RegisterSoloArtistHandler sut = new(
-            dbWithoutPlan, _identity, _emailRenderer, _notifications, _appSettings,
+            dbWithoutPlan, _identity, _emailRenderer, _notifications, _appSettings, _mailPace,
             NullLogger<RegisterSoloArtistHandler>.Instance);
         IdentitySucceeds();
 

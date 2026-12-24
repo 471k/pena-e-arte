@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Pena_e_Arte.Application.Auth.Commands;
+using Pena_e_Arte.Domain.Exceptions;
 using Pena_e_Arte.Domain.Interfaces;
 
 namespace Pena_e_Arte.UnitTests.Auth;
@@ -12,6 +13,7 @@ public class ResendVerificationEmailHandlerTests
     private readonly IEmailRenderer _renderer = Substitute.For<IEmailRenderer>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
+    private readonly IAuthMailPace _mailPace = Substitute.For<IAuthMailPace>();
     private readonly Guid _userId = Guid.NewGuid();
 
     public ResendVerificationEmailHandlerTests()
@@ -26,7 +28,7 @@ public class ResendVerificationEmailHandlerTests
     }
 
     private ResendVerificationEmailHandler CreateSut() =>
-        new(_identity, _renderer, _notifications, _appSettings, NullLogger<ResendVerificationEmailHandler>.Instance);
+        new(_identity, _renderer, _notifications, _appSettings, _mailPace, NullLogger<ResendVerificationEmailHandler>.Instance);
 
     [Fact]
     public async Task Handle_UnconfirmedEmail_SendsEmail()
@@ -66,5 +68,18 @@ public class ResendVerificationEmailHandlerTests
         Func<Task> act = () => CreateSut().Handle(new ResendVerificationEmailCommand(_userId), default);
 
         await act.Should().NotThrowAsync();
+        await _mailPace.Received(1).GiveBackAsync(AuthMailKinds.ConfirmEmail, "user@test.com", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_OneWentOutAMomentAgo_SaysWhenToTryAgain()
+    {
+        _mailPace.TryTakeAsync(AuthMailKinds.ConfirmEmail, "user@test.com", Arg.Any<CancellationToken>())
+            .Returns(TimeSpan.FromSeconds(41.2));
+
+        Func<Task> act = () => CreateSut().Handle(new ResendVerificationEmailCommand(_userId), default);
+
+        (await act.Should().ThrowAsync<MailJustSentException>()).Which.RetryAfterSeconds.Should().Be(42);
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
     }
 }

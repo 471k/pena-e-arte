@@ -25,6 +25,7 @@ public class RequestChangeEmailHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     IAppSettings appSettings,
+    IAuthMailPace mailPace,
     ILogger<RequestChangeEmailHandler> logger)
     : IRequestHandler<RequestChangeEmailCommand>
 {
@@ -42,6 +43,9 @@ public class RequestChangeEmailHandler(
                 errors.Length > 0 ? string.Join("; ", errors) : "Could not start email change.");
         }
 
+        TimeSpan wait = await mailPace.TryTakeAsync(AuthMailKinds.ChangeEmail, command.NewEmail, ct);
+        if (wait > TimeSpan.Zero) throw new MailJustSentException(wait);
+
         try
         {
             string confirmUrl = $"{appSettings.BaseUrl}/confirm-change-email" +
@@ -57,6 +61,7 @@ public class RequestChangeEmailHandler(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to send change-email confirmation for user {@UserId}", command.UserId);
+            await mailPace.GiveBackAsync(AuthMailKinds.ChangeEmail, command.NewEmail, ct);
             throw new ServiceUnavailableException("Could not send the confirmation email. Please try again.");
         }
     }

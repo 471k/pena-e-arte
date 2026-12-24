@@ -29,6 +29,7 @@ public class RegisterStudioOwnerHandler(
     IEmailRenderer emailRenderer,
     INotificationService notifications,
     IAppSettings appSettings,
+    IAuthMailPace mailPace,
     TimeProvider clock,
     ILogger<RegisterStudioOwnerHandler> logger)
     : IRequestHandler<RegisterStudioOwnerCommand, StudioResponse>
@@ -153,6 +154,8 @@ public class RegisterStudioOwnerHandler(
             string confirmationUrl = $"{appSettings.BaseUrl}/verify-email?token={Uri.EscapeDataString(token)}&userId={userId}";
             string body = emailRenderer.RenderEmailVerification(confirmationUrl);
 
+            // Always sent; counted, so that "Send the link again" right after it says that it's on its way.
+            await mailPace.TryTakeAsync(AuthMailKinds.ConfirmEmail, email, ct);
             await notifications.SendEmailAsync(email, "Confirm your TattooOS account", body, ct);
         }
         catch (Exception ex)

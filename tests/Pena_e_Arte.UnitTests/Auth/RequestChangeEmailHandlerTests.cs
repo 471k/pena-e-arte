@@ -14,6 +14,7 @@ public class RequestChangeEmailHandlerTests
     private readonly IEmailRenderer _emailRenderer = Substitute.For<IEmailRenderer>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
+    private readonly IAuthMailPace _mailPace = Substitute.For<IAuthMailPace>();
     private readonly ILogger<RequestChangeEmailHandler> _logger = Substitute.For<ILogger<RequestChangeEmailHandler>>();
     private readonly Guid _userId = Guid.NewGuid();
 
@@ -23,7 +24,7 @@ public class RequestChangeEmailHandlerTests
     }
 
     private RequestChangeEmailHandler CreateSut() =>
-        new(_identity, _emailRenderer, _notifications, _appSettings, _logger);
+        new(_identity, _emailRenderer, _notifications, _appSettings, _mailPace, _logger);
 
     [Fact]
     public async Task Handle_ValidRequest_SendsConfirmationToNewEmail()
@@ -35,6 +36,21 @@ public class RequestChangeEmailHandlerTests
 
         await _notifications.Received(1).SendEmailAsync(
             "new@test.com", Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_OneWentToTheNewAddressAMomentAgo_SaysWhenToTryAgain()
+    {
+        _identity.GenerateChangeEmailTokenAsync(_userId, "Password1!", "new@test.com", Arg.Any<CancellationToken>())
+                 .Returns((true, "the-token", Array.Empty<string>(), false));
+        _mailPace.TryTakeAsync(AuthMailKinds.ChangeEmail, "new@test.com", Arg.Any<CancellationToken>())
+            .Returns(TimeSpan.FromMinutes(12));
+
+        Func<Task> act = () => CreateSut().Handle(
+            new RequestChangeEmailCommand(_userId, "Password1!", "new@test.com"), default);
+
+        await act.Should().ThrowAsync<MailJustSentException>().WithMessage("*in 12 minutes.");
+        await _notifications.DidNotReceiveWithAnyArgs().SendEmailAsync(default!, default!, default!, default);
     }
 
     [Fact]

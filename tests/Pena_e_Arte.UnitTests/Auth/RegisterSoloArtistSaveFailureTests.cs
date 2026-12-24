@@ -38,7 +38,7 @@ public class RegisterSoloArtistSaveFailureTests
     }
 
     private Task Register(CancellationToken ct = default) =>
-        new RegisterSoloArtistHandler(_db, _identity, _emailRenderer, _notifications, _appSettings, _logger)
+        new RegisterSoloArtistHandler(_db, _identity, _emailRenderer, _notifications, _appSettings, Substitute.For<IAuthMailPace>(), _logger)
             .Handle(new RegisterSoloArtistCommand(new RegisterSoloArtistRequest(Email, "Password1!", "Jane", "Doe")), ct);
 
     [Fact]

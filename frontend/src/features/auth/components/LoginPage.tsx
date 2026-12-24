@@ -158,7 +158,7 @@ export function LoginPage() {
           Email or password is wrong. Check both, or <ResetLink control={control}>reset your password</ResetLink>.
           {" "}Signed up with Google? Use the Google button.
         </>
-      ))
+      ), (words) => <ResetLink control={control}>{words}</ResetLink>)
     : null;
   const refused = failure?.refused ? MESSAGE_ID : undefined;
 

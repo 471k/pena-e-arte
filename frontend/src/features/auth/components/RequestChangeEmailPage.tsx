@@ -9,6 +9,7 @@ import { Label }    from "@/shared/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { PasswordInput } from "@/shared/components/ui/password-input";
 import { useRequestChangeEmailMutation } from "../authApi";
+import { tryAgainLater } from "../tryAgainLater";
 
 const schema = z.object({
   currentPassword: z.string().min(1, "Required"),
@@ -34,7 +35,7 @@ export function RequestChangeEmailPage() {
       const message =
         err && "status" in err && err.status === 409
           ? "That email is already in use."
-          : "Failed to start email change. Check your current password.";
+          : tryAgainLater(err) ?? "Failed to start email change. Check your current password.";
       toast.error(message);
     } else {
       toast.success("Check your new inbox for a confirmation link.");

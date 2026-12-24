@@ -212,6 +212,21 @@ public class TenantMiddleware
 
 A `GET` a client may read must be in one of the two lists in `StudioRecordAfterConfirmationEndpointTests`.
 
+## Passwords And Account Emails: How Often
+
+- **Every check of a typed password goes through `IdentityService.StartPasswordTryAsync` / `EndPasswordTryAsync`** (sign-in,
+  change password, change email). `ISignInPace` counts the try *before* the password is looked at; the numbers are in
+  `SignInPaceRules` (Domain). Wrong passwords never lock an account: `LockoutEnd` means "closed by erasure" only, and
+  `AccessFailedCount` isn't used.
+- **Every refused sign-in does the same work**: no account, no password on it and a closed account check the typed password
+  against `StandInPassword`. A new reason to refuse has to do so too, and answers "Invalid credentials.".
+- **An email anyone can ask for by typing an address goes through `IAuthMailPace`** (one a minute and five an hour per kind
+  and recipient). `GiveBackAsync` when it couldn't be sent. A signed-out caller is never told (`ForgotPasswordHandler`); a
+  signed-in one gets `MailJustSentException`.
+- "Not yet" is a `TryAgainLaterException`: 429 with `code`, `retryAfterSeconds` and `Retry-After`. The app shows its sentence
+  (`tryAgainLater`), and the general "Too many tries" for every other 429.
+- Both use Redis and go ahead without it. Their keys hold a hash, never the address.
+
 ---
 
 ## SignalR Hubs

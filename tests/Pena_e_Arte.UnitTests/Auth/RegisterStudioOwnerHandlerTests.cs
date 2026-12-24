@@ -31,6 +31,7 @@ public class RegisterStudioOwnerHandlerTests
     private readonly IEmailRenderer _emailRenderer = Substitute.For<IEmailRenderer>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
+    private readonly IAuthMailPace _mailPace = Substitute.For<IAuthMailPace>();
     private readonly ListLogger<RegisterStudioOwnerHandler> _logger = new();
     private readonly Guid _userId = Guid.NewGuid();
     private FakeDbContext _db = FakeDbContext.Create();
@@ -53,7 +54,7 @@ public class RegisterStudioOwnerHandlerTests
 
     private Task<StudioResponse> Register(RegisterStudioOwnerRequest request, CancellationToken ct = default) =>
         new RegisterStudioOwnerHandler(
-            _db, _identity, _oauth, _jobs, _sender, _emailRenderer, _notifications, _appSettings,
+            _db, _identity, _oauth, _jobs, _sender, _emailRenderer, _notifications, _appSettings, _mailPace,
             new FixedTimeProvider(Now), _logger).Handle(new RegisterStudioOwnerCommand(request), ct);
 
     private static RegisterStudioRequest Studio() => new(

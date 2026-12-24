@@ -19,6 +19,7 @@ public static class HandlerStandIns
     {
         services.TryAddScoped<ClientRecordLinker>();
         services.TryAddSingleton(TimeProvider.System);
+        services.AddFreePace();
 
         Assembly application = typeof(IAppDbContext).Assembly;
         Assembly[] ours = [application, typeof(ICurrentUser).Assembly, .. alsoFrom];
