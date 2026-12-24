@@ -484,10 +484,10 @@ public class SignedOutDeviceTokenEndpointTests(DatabaseFixture fixture)
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(PlanLimitBehavior<,>));
                     services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLogBehavior<,>));
 
-                    // The real "auth" policy needs Redis; this test is about sessions, so it is a no-op here.
+                    // The real limits need Redis; this test is about sessions, so it is a no-op here.
                     services.AddRateLimiter(o =>
                     {
-                        o.AddPolicy("auth", _ => RateLimitPartition.GetNoLimiter("test"));
+                        o.AddAuthPoliciesWithoutLimit();
                         o.AddPolicy("billing", _ => RateLimitPartition.GetNoLimiter("test"));
                     });
 

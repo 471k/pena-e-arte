@@ -11,8 +11,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
-using NSubstitute;
-using NSubstitute.Core;
 using Pena_e_Arte.API.Extensions;
 using StackExchange.Redis;
 
@@ -80,9 +78,7 @@ public class BillingRateLimitingTests
 
     private static async Task<IHost> BuildHost()
     {
-        IDatabase fakeDb = FakeCountingRedis();
-        IConnectionMultiplexer redis = Substitute.For<IConnectionMultiplexer>();
-        redis.GetDatabase(Arg.Any<int>(), Arg.Any<object>()).ReturnsForAnyArgs(fakeDb);
+        IConnectionMultiplexer redis = CountingRedis.Create();
 
         IHostBuilder builder = new HostBuilder()
             .ConfigureWebHost(webBuilder =>
@@ -138,30 +134,4 @@ public class BillingRateLimitingTests
             signingCredentials: new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
                 SecurityAlgorithms.HmacSha256)));
-
-    private static IDatabase FakeCountingRedis()
-    {
-        Dictionary<string, long> counts = [];
-
-        RedisResult Increment(CallInfo callInfo)
-        {
-            RedisKey[] keys = callInfo.ArgAt<RedisKey[]>(1);
-            string key = keys[0].ToString()!;
-            long count = counts.TryGetValue(key, out long existing) ? existing + 1 : 1;
-            counts[key] = count;
-            RedisResult[] resultArray = [RedisResult.Create(count), RedisResult.Create(60L)];
-            return RedisResult.Create(resultArray, ResultType.Array);
-        }
-
-        IDatabase db = Substitute.For<IDatabase>();
-        // Only the async path reaches Redis (AttemptAcquireCore declines without calling it, see
-        // RateLimiterAsyncOnlyTests); the sync mock stays so a regression fails that test, not this one.
-        db.ScriptEvaluate(
-                Arg.Any<string>(), Arg.Any<RedisKey[]>(), Arg.Any<RedisValue[]>(), Arg.Any<CommandFlags>())
-            .Returns(Increment);
-        db.ScriptEvaluateAsync(
-                Arg.Any<string>(), Arg.Any<RedisKey[]>(), Arg.Any<RedisValue[]>(), Arg.Any<CommandFlags>())
-            .Returns(callInfo => Task.FromResult(Increment(callInfo)));
-        return db;
-    }
 }
