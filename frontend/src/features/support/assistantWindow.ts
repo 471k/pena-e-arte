@@ -7,8 +7,9 @@ import { useSyncExternalStore } from "react";
  */
 export interface AssistantWindowState {
   open: boolean;
-  view: "home" | "person";
-  /** The article that is open, on the "home" view. */
+  /** "home" is the chat when the assistant is on, and the articles when it isn't. */
+  view: "home" | "articles" | "person";
+  /** The article that is open. */
   articleId: string | null;
   query: string;
   /** Counts up whenever something asks for the window, so it takes the focus once for each time. */
@@ -53,7 +54,7 @@ export function openAssistant(place?: Place): void {
  */
 export function openAssistantSearch(text: string): void {
   noteSearch(text);
-  openAssistant({ query: text });
+  openAssistant({ view: "articles", query: text });
 }
 
 /** Moves within the window. */

@@ -9,6 +9,7 @@ keywords: ["deposit percentage", "fixed deposit"]
 related: ["owner-deposit-rule-create"]
 manualIds: ["owner-deposit-rule-detail"]
 status: published
+targets: ["add-deposit-rule"]
 ---
 
 ## Summary

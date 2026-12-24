@@ -8,6 +8,7 @@ route: "/services"
 keywords: ["service catalog", "services", "session duration", "service deposit", "new tattoo session", "touch-up", "consultation", "booking service"]
 related: ["owner-service-create", "owner-deposit-rules", "client-book-appointment"]
 status: published
+targets: ["add-service"]
 ---
 
 ## Summary

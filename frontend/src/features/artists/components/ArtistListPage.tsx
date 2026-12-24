@@ -288,7 +288,7 @@ export function ArtistListPage() {
             </span>
           )}
           {canManage && (isLoading || hasArtists || !!search) && (
-            <SubscriptionGatedButton size="sm" onClick={() => navigate("/artists/new")} className="gap-1.5">
+            <SubscriptionGatedButton size="sm" onClick={() => navigate("/artists/new")} className="gap-1.5" data-support-target="add-artist">
               <Plus className="h-3.5 w-3.5" />
               New Artist
             </SubscriptionGatedButton>
@@ -319,6 +319,7 @@ export function ArtistListPage() {
               size="sm"
               variant="outline"
               data-tour="owner-become-artist-cta"
+              data-support-target="become-artist"
               onClick={() => setBecomeArtistOpen(true)}
             >
               Enable my artist profile
@@ -355,6 +356,7 @@ export function ArtistListPage() {
                 size="sm"
                 onClick={() => navigate("/artists/new")}
                 className="gap-1.5 mt-1"
+                data-support-target="add-artist"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New Artist

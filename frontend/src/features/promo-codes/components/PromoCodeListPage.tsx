@@ -25,7 +25,7 @@ export function PromoCodeListPage() {
               {promoCodes.length} code{promoCodes.length !== 1 ? "s" : ""}
             </span>
           )}
-          <Button size="sm" onClick={() => navigate("/promo-codes/new")} className="gap-1.5">
+          <Button size="sm" onClick={() => navigate("/promo-codes/new")} className="gap-1.5" data-support-target="add-promo-code">
             <Plus className="h-3.5 w-3.5" />
             New Code
           </Button>

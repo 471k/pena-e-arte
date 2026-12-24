@@ -358,7 +358,7 @@ export function DiscoverPage(): ReactElement {
 
         {/* The search, and the location beside it from page-md (800px), under it and full width on a phone. */}
         <div className="flex flex-col gap-3 page-md:flex-row page-md:items-start">
-          <form role="search" aria-label="Search studios" onSubmit={handleSearchSubmit} className="min-w-0 page-md:flex-1">
+          <form role="search" aria-label="Search studios" data-support-target="discover-search" onSubmit={handleSearchSubmit} className="min-w-0 page-md:flex-1">
             <SearchField
               text={searchText}
               onTextChange={setSearchText}

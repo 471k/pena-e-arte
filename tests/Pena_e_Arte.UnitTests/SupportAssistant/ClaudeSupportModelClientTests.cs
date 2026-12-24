@@ -16,13 +16,14 @@ public class ClaudeSupportModelClientTests
     private const string Key = "sk-test-never-logged";
     private readonly ListLogger<ClaudeSupportModelClient> _log = new();
     private readonly StubProvider _provider = new();
+    private readonly HurriedClock _clock = new();
 
     private Task<SupportModelReply> AskAsync(string model = "claude-haiku-5-5")
     {
         IHttpClientFactory http = Substitute.For<IHttpClientFactory>();
         http.CreateClient(ClaudeSupportModelClient.HttpClientName)
             .Returns(_ => new HttpClient(_provider, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan });
-        return new ClaudeSupportModelClient(http, Options.Create(new VirtualSupportOptions { ApiKey = Key, Model = model }), new HurriedClock(), _log)
+        return new ClaudeSupportModelClient(http, Options.Create(new VirtualSupportOptions { ApiKey = Key, Model = model }), _clock, _log)
             .AskAsync("the rules", "a private question");
     }
 
@@ -125,6 +126,7 @@ public class ClaudeSupportModelClientTests
     public async Task AProviderThatNeverAnswers_IsLeftAfterTheLimit()
     {
         _provider.NeverAnswers = true;
+        _clock.HurriesTheLimitToo = true;
         (await AskAsync()).Should().Be(SupportModelReply.Failed);
     }
 
@@ -160,10 +162,15 @@ public class ClaudeSupportModelClientTests
         }
     }
 
-    /// <summary>A hundred times faster than a real clock: ten seconds pass in a tenth of one.</summary>
+    /// <summary>A hundred times faster than a real clock, so no test waits before the retry. The ten seconds for an answer stay
+    /// ten, or a busy computer would miss a tenth of one; only the test about them hurries them.</summary>
     private sealed class HurriedClock : TimeProvider
     {
+        public bool HurriesTheLimitToo { get; set; }
+
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-            base.CreateTimer(callback, state, dueTime == Timeout.InfiniteTimeSpan ? dueTime : dueTime / 100, period);
+            base.CreateTimer(callback, state, dueTime == ClaudeSupportModelClient.Timeout && !HurriesTheLimitToo ? dueTime : Hurried(dueTime), period);
+
+        private static TimeSpan Hurried(TimeSpan time) => time == Timeout.InfiniteTimeSpan ? time : time / 100;
     }
 }

@@ -8,6 +8,7 @@ route: "/clients/me"
 keywords: ["delete account", "erase data", "right to erasure", "gdpr", "remove my data"]
 related: ["client-profile", "client-export-data"]
 status: published
+targets: ["delete-my-account"]
 ---
 
 ## Summary

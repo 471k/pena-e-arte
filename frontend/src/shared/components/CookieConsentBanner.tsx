@@ -2,12 +2,12 @@ import { useRef, useState } from "react";
 import { Cookie } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { usePublishedHeight } from "@/shared/hooks/usePublishedHeight";
+import { COOKIE_NOTICE_ACCEPTED_EVENT, COOKIE_NOTICE_KEY } from "@/shared/utils/cookieNotice";
 
-const STORAGE_KEY = "cookie-consent";
-
+/** Whether to leave the bar away. What may only happen after a yes asks hasAcceptedCookieNotice (cookieNotice.ts) instead. */
 function hasConsented(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === "accepted";
+    return localStorage.getItem(COOKIE_NOTICE_KEY) === "accepted";
   } catch {
     return true; // localStorage unavailable — don't block rendering on a banner we can't persist
   }
@@ -29,11 +29,12 @@ export function CookieConsentBanner() {
 
   function accept() {
     try {
-      localStorage.setItem(STORAGE_KEY, "accepted");
+      localStorage.setItem(COOKIE_NOTICE_KEY, "accepted");
     } catch {
       // ignore — banner will simply reappear next visit
     }
     setVisible(false);
+    window.dispatchEvent(new Event(COOKIE_NOTICE_ACCEPTED_EVENT));
   }
 
   if (!visible) return null;

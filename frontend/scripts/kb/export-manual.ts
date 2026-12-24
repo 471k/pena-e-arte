@@ -58,13 +58,13 @@ ${objects("faq")}];
 }
 
 /** The replies the browser needs without the server. The rest stay there. */
-const REPLIES_IN_THE_BROWSER = ["offline"] as const;
+const REPLIES_IN_THE_BROWSER = ["greeting", "error", "offline"] as const;
 
 export function supportRepliesFile(replies: Record<string, string>): string {
   const lines = REPLIES_IN_THE_BROWSER.map((key) => {
     const text = replies[key];
     if (!text) throw new Error(`support-kb/config/replies.json has no "${key}"`);
-    return `  ${key}: ${quote(text)},\n`;
+    return `  ${key}: ${quote(text.replaceAll("{ProductName}", "TattooOS"))},\n`;
   });
   return `// ${NOTICE}
 export const SUPPORT_REPLIES = {

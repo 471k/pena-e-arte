@@ -115,7 +115,7 @@ test("the first script carries the help button, not its window", () => {
   const chunkOf = (name: string) => chunks.find((chunk) =>
     chunk.moduleIds.some((id) => id.replaceAll("\\", "/").endsWith(`/src/features/support/components/${name}.tsx`)));
   expect(first.has(chunkOf("AssistantHost")!.fileName)).toBe(true);
-  for (const name of ["AssistantWindow", "HelpHome"]) {
+  for (const name of ["AssistantWindow", "HelpHome", "AssistantChat", "AnswerBlocks"]) {
     expect(chunkOf(name), `${name} is in the build`).toBeDefined();
     expect(first.has(chunkOf(name)!.fileName), `${name} is imported statically`).toBe(false);
   }

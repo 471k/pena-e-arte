@@ -171,6 +171,11 @@ body:has([data-help-button]) {
     height: var(--help-room, 0px);
   }
 }
+/* "Show me" in the help window (showOnPage.ts): the control it means, for a moment. */
+[data-support-shown] {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 4px;
+}
 /* The help window over the whole screen, with the page waiting behind it. The same as HELP_SHEET_QUERY (helpLayout.ts). */
 /* The block form: the short one splits its value at commas and would keep only the first condition. */
 @custom-variant help-sheet {

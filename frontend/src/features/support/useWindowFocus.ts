@@ -6,6 +6,9 @@ import { HELP_BUTTON_ATTR } from "./helpLayout";
 /** How long a menu or a dialog that opened the window may take to close. Theirs is a 150 ms animation. */
 const HAND_OVER_MS = 600;
 
+/** The question's box, or the search. */
+const FIRST_FIELD = '[data-first-focus], input[type="search"]';
+
 const isLost = (): boolean => !document.activeElement || document.activeElement === document.body;
 
 /** The open article's title, or the window's own. */
@@ -20,9 +23,10 @@ function focusHeading(box: HTMLElement): void {
  * - When the focused thing goes (an article was picked, a request was sent), the focus goes to the new heading.
  * - Closing gives it back to where it was, or to the round button when that is gone.
  *
- * @param isSheet On a phone the window itself takes the focus, not the search box, so the keyboard doesn't cover the half of it.
+ * @param isSheet On a phone the window itself takes the focus, not its first field, so the keyboard doesn't cover the half of it.
+ * @param isReady False while it isn't known yet what the window shows. The first field takes the focus when it comes.
  */
-export function useWindowFocus(box: RefObject<HTMLElement | null>, isSheet: boolean): void {
+export function useWindowFocus(box: RefObject<HTMLElement | null>, isSheet: boolean, isReady: boolean): void {
   const { focusRequest } = useAssistantWindow();
   const cameFrom = useRef<HTMLElement | null>(null);
 
@@ -31,7 +35,7 @@ export function useWindowFocus(box: RefObject<HTMLElement | null>, isSheet: bool
     if (!element || !takeFocusRequest()) return;
     const enter = (): void => {
       if (!element.contains(document.activeElement)) cameFrom.current = openerOf(document.activeElement) ?? cameFrom.current;
-      (isSheet ? element : element.querySelector<HTMLElement>('input[type="search"]') ?? element).focus();
+      (isSheet ? element : element.querySelector<HTMLElement>(FIRST_FIELD) ?? element).focus();
     };
     enter();
 
@@ -52,6 +56,12 @@ export function useWindowFocus(box: RefObject<HTMLElement | null>, isSheet: bool
     return stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each request; turning the phone is none
   }, [focusRequest]);
+
+  useEffect(() => {
+    const element = box.current;
+    if (isReady && !isSheet && element && document.activeElement === element) element.querySelector<HTMLElement>(FIRST_FIELD)?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it is known; turning the phone is no reason
+  }, [isReady]);
 
   useEffect(() => {
     const element = box.current;

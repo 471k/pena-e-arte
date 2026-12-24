@@ -13,7 +13,7 @@ import { searchHelp } from "@/features/help/helpSearch";
 import { HelpRole, type FaqItem, type HelpArticle, type HelpSearchResult } from "@/features/help/help.types";
 import { useHelpContent } from "@/features/help/loadHelpContent";
 import { Role } from "@/shared/types/roles";
-import { suggestArticles } from "../articlesForPage";
+import { suggestArticles, type OpenPage } from "../articlesForPage";
 import { noteSearch, showInAssistant, useAssistantWindow } from "../assistantWindow";
 
 const SEARCH_LOG_DEBOUNCE_MS = 800;
@@ -23,6 +23,8 @@ const NO_FAQS: FaqItem[] = [];
 const showArticle = (id: string | null): void => showInAssistant({ articleId: id, query: "" });
 
 interface HelpHomeProps {
+  /** One line above everything. */
+  notice?: string;
   /** Null for a visitor. */
   role: Role | null;
   goTo: (path: string) => void;
@@ -30,10 +32,10 @@ interface HelpHomeProps {
   onTour?: () => void;
 }
 
-/** The window without the assistant: search, the articles for this page, then all of them. */
-export function HelpHome({ role, goTo, onFeedback, onTour }: HelpHomeProps): ReactElement {
+/** The articles: search, the ones for this page, then all of them. While the assistant is off it is all the window shows. */
+export function HelpHome({ notice, role, goTo, onFeedback, onTour }: HelpHomeProps): ReactElement {
   const { articleId, query } = useAssistantWindow();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [showAllRoles, setShowAllRoles] = useState(false);
   const [logHelpSearch] = useLogHelpSearchMutation();
 
@@ -64,6 +66,7 @@ export function HelpHome({ role, goTo, onFeedback, onTour }: HelpHomeProps): Rea
 
   return (
     <div className="space-y-[16px]">
+      {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
       <HelpSearchInput value={query} onChange={(value) => showInAssistant({ query: value })} />
 
       {help.status === "error" ? (
@@ -82,7 +85,7 @@ export function HelpHome({ role, goTo, onFeedback, onTour }: HelpHomeProps): Rea
         />
       ) : (
         <>
-          <Suggestions articles={articles} pathname={pathname} />
+          <Suggestions articles={articles} page={{ pathname, search }} />
           {role === Role.Admin && <AllRolesSwitch checked={showAllRoles} onChange={setShowAllRoles} />}
           <Tabs defaultValue="articles">
             <TabsList className="h-auto min-h-10">
@@ -104,8 +107,8 @@ export function HelpHome({ role, goTo, onFeedback, onTour }: HelpHomeProps): Rea
   );
 }
 
-function Suggestions({ articles, pathname }: { articles: HelpArticle[]; pathname: string }): ReactElement | null {
-  const { forThisPage, articles: suggested } = suggestArticles(articles, pathname);
+function Suggestions({ articles, page }: { articles: HelpArticle[]; page: OpenPage }): ReactElement | null {
+  const { forThisPage, articles: suggested } = suggestArticles(articles, page);
   if (suggested.length === 0) return null;
   return (
     <section aria-labelledby="help-suggestions" className="space-y-[8px]">
