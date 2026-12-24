@@ -57,7 +57,8 @@ public class GetPlatformSubscriptionsHandler(IAppDbContext db, TimeProvider cloc
             s.Subscription?.DunningExcludedManually ?? false,
             s.Subscription is null ? null : PokSubscriptionStates.BilledBy(s.Subscription, PokPlanOf(s.Subscription, pokPlans)),
             PokIds.PrefixOrNull(s.Subscription?.PokSubscriptionId),
-            s.Subscription is null ? null : PokSubscriptionStates.Describe(s.Subscription, PokPlanOf(s.Subscription, pokPlans), now))).ToList();
+            s.Subscription is null ? null : PokSubscriptionStates.Describe(s.Subscription, PokPlanOf(s.Subscription, pokPlans), now),
+            s.Subscription?.PlanId)).ToList();
     }
 
     private static Domain.Entities.PokSubscriptionPlan? PokPlanOf(

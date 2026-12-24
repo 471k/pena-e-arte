@@ -1,6 +1,9 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Pena_e_Arte.Application.Billing.Commands;
+using Pena_e_Arte.Application.Common;
+using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -19,6 +22,19 @@ public class ActivateSubscriptionManuallyHandlerTests
 
     private ActivateSubscriptionManuallyHandler CreateSut() =>
         new(_db, BillingDetailsTestData.Protector(), new FixedTimeProvider(Now), NullLogger<ActivateSubscriptionManuallyHandler>.Instance);
+
+    /// <summary>Activates as the form does: with the period end it read a moment ago.</summary>
+    private async Task<SubscriptionResponse> ActivateAsync(Guid planId, string method = "Cash") =>
+        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(
+            _studioId, planId, null, PaymentMethod: method, ExpectedPeriodEnd: await PeriodEndAsync()), default);
+
+    private async Task<DateTime?> PeriodEndAsync()
+    {
+        DateTime? end = await _db.Subscriptions.AsNoTracking().Where(s => s.StudioId == _studioId)
+            .Select(s => (DateTime?)s.CurrentPeriodEnd).SingleOrDefaultAsync();
+        _db.ChangeTracker.Clear();
+        return end;
+    }
 
     private async Task<Guid> SeedPlan(decimal monthlyPrice = 49m)
     {
@@ -87,8 +103,7 @@ public class ActivateSubscriptionManuallyHandlerTests
             BilledCurrency = "eur",
         });
 
-        SubscriptionResponse result = await CreateSut()
-            .Handle(new ActivateSubscriptionManuallyCommand(_studioId, planId, null, PaymentMethod: "Cash"), default);
+        SubscriptionResponse result = await ActivateAsync(planId);
 
         result.CancelAtPeriodEnd.Should().BeFalse();
         Subscription stored = _db.Subscriptions.Single(s => s.StudioId == _studioId);
@@ -112,7 +127,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         });
         Guid newPlanId = await SeedPlan(monthlyPrice: 79m);
 
-        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, newPlanId, null, PaymentMethod: "Cash"), default);
+        await ActivateAsync(newPlanId);
 
         Subscription stored = _db.Subscriptions.Single(s => s.StudioId == _studioId);
         stored.PlanId.Should().Be(newPlanId);
@@ -204,7 +219,7 @@ public class ActivateSubscriptionManuallyHandlerTests
         await _db.SaveChangesAsync();
         Guid newPlanId = await SeedPlan(monthlyPrice: 79m);
 
-        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, newPlanId, null, PaymentMethod: "Cash"), default);
+        await ActivateAsync(newPlanId);
 
         SubscriptionRevenueEvent added = _db.SubscriptionRevenueEvents.Single(e => e.Source != "seed");
         added.Type.Should().Be(RevenueEventType.Reactivation);
@@ -228,11 +243,205 @@ public class ActivateSubscriptionManuallyHandlerTests
         });
         Guid newPlanId = await SeedPlan(monthlyPrice: 79m);
 
-        await CreateSut().Handle(new ActivateSubscriptionManuallyCommand(_studioId, newPlanId, null, PaymentMethod: "Cash"), default);
+        await ActivateAsync(newPlanId);
 
         SubscriptionRevenueEvent ledgerEvent = _db.SubscriptionRevenueEvents.Single();
         ledgerEvent.Type.Should().Be(RevenueEventType.Expansion);
         ledgerEvent.MrrBefore.Should().Be(29m);
         ledgerEvent.MrrAfter.Should().Be(79m);
+    }
+
+    // ── CASH-PLANS: the next month, and where a payment can't be recorded ─────
+
+    private static Subscription CashPlan(Guid planId, DateTime periodEnd, decimal amount = 49m) => new()
+    {
+        PlanId = planId,
+        Status = SubscriptionStatus.Active,
+        BillingInterval = BillingInterval.Monthly,
+        CurrentPeriodEnd = periodEnd,
+        BilledUnitAmount = amount,
+        BilledQuantity = 1,
+        BilledCurrency = "eur",
+    };
+
+    [Theory]
+    [InlineData(7, "2031-04-12")]   // a week early: no day lost
+    [InlineData(0, "2031-04-05")]
+    [InlineData(-3, "2031-04-02")]  // 3 days late: no day given away
+    [InlineData(-40, "2031-04-05")] // that month is over: it starts with the payment
+    public async Task Handle_TheNextMonthOfACashPlan_StartsWhereTheLastOneEnded(int endsInDays, string paidThrough)
+    {
+        Guid planId = await SeedPlan();
+        await SeedStudio(CashPlan(planId, Now.UtcDateTime.AddDays(endsInDays)));
+        ActivateSubscriptionManuallyCommand command = new(
+            _studioId, planId, null, PaymentMethod: "BankTransfer", ExpectedPeriodEnd: await PeriodEndAsync());
+
+        SubscriptionResponse result = await CreateSut().Handle(command, default);
+
+        result.Renewal.Should().BeTrue();
+        result.CurrentPeriodEnd.ToString("yyyy-MM-dd").Should().Be(paidThrough);
+        (await PeriodEndAsync()).Should().Be(result.CurrentPeriodEnd);
+        AuditMetadataBuilder.Build(command).Should().Contain("\"renewal\":true").And.Contain(paidThrough);
+    }
+
+    [Fact]
+    public async Task Handle_TheNextMonthAtTheSamePrice_HasItsLedgerRow_ThatMovesNoFigure()
+    {
+        Guid planId = await SeedPlan();
+        await SeedStudio();
+        await ActivateAsync(planId);
+        _db.ChangeTracker.Clear();
+
+        await ActivateAsync(planId, "BankTransfer");
+
+        List<SubscriptionRevenueEvent> ledger = await _db.SubscriptionRevenueEvents.AsNoTracking().ToListAsync();
+        ledger.Should().HaveCount(2, "each payment has its own tax invoice");
+        SubscriptionRevenueEvent renewal = ledger.Single(e => e.MrrBefore > 0m);
+        renewal.Should().BeEquivalentTo(new
+        {
+            Type = RevenueEventType.Expansion,
+            MrrBefore = 49m,
+            MrrAfter = 49m,
+            PaymentMethod = ManualPaymentMethod.BankTransfer,
+            Source = nameof(ActivateSubscriptionManuallyHandler),
+        });
+        MrrMovementTotals month = RevenueLedgerRules.MovementsFor(ledger);
+        month.New.Should().Be(49m);
+        month.Expansion.Should().Be(0m);
+        month.Net.Should().Be(49m);
+        RevenueLedgerRules.MrrAt(ledger, Now.UtcDateTime.AddDays(1)).Should().Be(49m);
+    }
+
+    [Theory]
+    [InlineData(SubscriptionStatus.Active)]   // on Free
+    [InlineData(SubscriptionStatus.Trialing)]
+    public async Task Handle_FromFreeOrATrial_StartsNow(SubscriptionStatus status)
+    {
+        Guid planId = await SeedPlan();
+        Subscription current = CashPlan(Guid.NewGuid(), Now.UtcDateTime.AddYears(50), amount: 0m);
+        current.Status = status;
+        current.TrialExpiresAt = status == SubscriptionStatus.Trialing ? Now.UtcDateTime.AddDays(5) : null;
+        await SeedStudio(current);
+
+        SubscriptionResponse result = await ActivateAsync(planId);
+
+        result.Renewal.Should().BeFalse();
+        result.TrialExpiresAt.Should().BeNull();
+        result.CurrentPeriodEnd.Should().Be(Now.UtcDateTime.AddMonths(1));
+        _db.SubscriptionRevenueEvents.Single().MrrAfter.Should().Be(49m);
+    }
+
+    [Fact]
+    public async Task Handle_ToAnotherPlan_StartsNow_AndTheDaysLeftAreLost()
+    {
+        Guid oldPlanId = await SeedPlan(29m);
+        await SeedStudio(CashPlan(oldPlanId, Now.UtcDateTime.AddDays(12), 29m));
+        Guid newPlanId = await SeedPlan(79m);
+
+        SubscriptionResponse result = await ActivateAsync(newPlanId);
+
+        result.Renewal.Should().BeFalse();
+        result.CurrentPeriodEnd.Should().Be(Now.UtcDateTime.AddMonths(1));
+    }
+
+    public enum Sent { AnotherEnd, Nothing, AnEndWhenThereIsNoRow }
+
+    [Theory]
+    [InlineData(Sent.AnotherEnd)]
+    [InlineData(Sent.Nothing)] // also a page from before this change
+    [InlineData(Sent.AnEndWhenThereIsNoRow)]
+    public async Task Handle_ThePlanChangedMeanwhile_RecordsNothing(Sent sent)
+    {
+        Guid planId = await SeedPlan();
+        DateTime end = Now.UtcDateTime.AddDays(7);
+        await SeedStudio(sent == Sent.AnEndWhenThereIsNoRow ? null : CashPlan(planId, end));
+        DateTime? expected = sent switch { Sent.Nothing => null, Sent.AnotherEnd => end.AddMonths(-1), _ => end };
+
+        Func<Task> act = () => CreateSut().Handle(new ActivateSubscriptionManuallyCommand(
+            _studioId, planId, null, PaymentMethod: "Cash", ExpectedPeriodEnd: expected), default);
+
+        (await act.Should().ThrowAsync<ConflictException>())
+            .WithMessage("This studio's plan changed while the form was open. Check it, then try again.");
+        _db.ChangeTracker.Clear();
+        _db.SubscriptionRevenueEvents.Should().BeEmpty();
+        (await PeriodEndAsync()).Should().Be(sent == Sent.AnEndWhenThereIsNoRow ? null : end);
+    }
+
+    private async Task<Guid> SeedPokPlan(Guid planId, decimal amount, string currency)
+    {
+        PokSubscriptionPlan pokPlan = new()
+        {
+            PlanId = planId,
+            BillingInterval = BillingInterval.Monthly,
+            Amount = amount,
+            Currency = currency,
+            PokMerchantId = "merchant-test",
+        };
+        _db.PokSubscriptionPlans.Add(pokPlan);
+        await _db.SaveChangesAsync();
+        return pokPlan.Id;
+    }
+
+    [Theory]
+    [InlineData(SubscriptionStatus.Active, false)]
+    [InlineData(SubscriptionStatus.Active, true)] // cancelling
+    [InlineData(SubscriptionStatus.PastDue, false)]
+    public async Task Handle_AStudioThatPaysByCard_IsRefused(SubscriptionStatus status, bool cancelling)
+    {
+        Guid planId = await SeedPlan();
+        Subscription card = CashPlan(planId, Now.UtcDateTime.AddDays(7), 4900m);
+        card.Status = status;
+        card.CancelAtPeriodEnd = cancelling;
+        card.BilledCurrency = "all";
+        card.PokSubscriptionId = "pok-sub-test";
+        card.PokSubscriptionPlanId = await SeedPokPlan(planId, 4900m, "ALL");
+        await SeedStudio(card);
+
+        Func<Task> act = () => ActivateAsync(planId);
+
+        (await act.Should().ThrowAsync<BusinessRuleViolationException>())
+            .WithMessage("This studio pays by card through POK. Cancel that plan first, then record the payment.");
+    }
+
+    [Fact]
+    public async Task Handle_AnOpenUnpaidCardCheckout_DoesNotStopIt()
+    {
+        Guid planId = await SeedPlan();
+        Subscription cash = CashPlan(planId, Now.UtcDateTime.AddDays(7));
+        cash.PokSubscriptionId = "pok-checkout-test";
+        cash.PokSubscriptionPlanId = await SeedPokPlan(planId, 4900m, "ALL");
+        await SeedStudio(cash);
+
+        (await ActivateAsync(planId)).Renewal.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(PokPeriodEndChargeStatus.Scheduled, true)]
+    [InlineData(PokPeriodEndChargeStatus.Retrying, true)]
+    [InlineData(PokPeriodEndChargeStatus.Failed, false)]
+    [InlineData(PokPeriodEndChargeStatus.Superseded, false)]
+    public async Task Handle_WhileTheSavedCardIsBeingCharged_IsRefused_AndAllowedAfterwards(PokPeriodEndChargeStatus status, bool refused)
+    {
+        // The plan is kept past its end for that charge; closing it moves the studio to Free, a month just paid included.
+        Guid planId = await SeedPlan();
+        await SeedStudio(CashPlan(planId, Now.UtcDateTime.AddHours(-2)));
+        Guid subscriptionId = _db.Subscriptions.AsNoTracking().Single(s => s.StudioId == _studioId).Id;
+        _db.PokPeriodEndCharges.Add(new PokPeriodEndCharge
+        {
+            SubscriptionId = subscriptionId,
+            StudioId = _studioId,
+            Status = status,
+            DueAt = Now.UtcDateTime.AddHours(-2),
+        });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+
+        Func<Task> act = () => ActivateAsync(planId);
+
+        if (refused)
+            (await act.Should().ThrowAsync<BusinessRuleViolationException>())
+                .WithMessage("This studio's saved card is being charged for its next plan. Record the payment once that has ended.");
+        else
+            await act.Should().NotThrowAsync();
     }
 }

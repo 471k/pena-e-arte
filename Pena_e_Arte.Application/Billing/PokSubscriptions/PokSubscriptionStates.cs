@@ -18,6 +18,9 @@ public static class PokSubscriptionStates
     public const string PastDue = "past_due";
     public const string Cancelling = "cancelling";
 
+    /// <summary><see cref="BilledBy"/> for a plan paid outside the app, in cash or by bank transfer.</summary>
+    public const string PaidByHand = "Cash";
+
     /// <param name="plan">The row's stored POK plan row (<see cref="Subscription.PokSubscriptionPlanId"/>), or null.</param>
     public static string? Describe(Subscription subscription, PokSubscriptionPlan? plan, DateTime now)
     {
@@ -47,7 +50,7 @@ public static class PokSubscriptionStates
             return null;
         if (IsBilledOnStoredPlan(subscription, plan))
             return "Pok";
-        return subscription.BilledUnitAmount > 0 ? "Cash" : null;
+        return subscription.BilledUnitAmount > 0 ? PaidByHand : null;
     }
 
     /// <summary>

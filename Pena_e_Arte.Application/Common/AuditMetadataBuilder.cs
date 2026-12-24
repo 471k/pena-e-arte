@@ -33,6 +33,9 @@ public static class AuditMetadataBuilder
             ["planId"] = c.PlanId,
             // RUN17: whether the admin entered invoice details, never the details themselves.
             ["billingDetailsEntered"] = c.BillingDetails is not null,
+            // CASH-PLANS: the next month of the same plan, or a new start; and through when the studio has paid.
+            ["renewal"] = c.RecordedRenewal,
+            ["paidThrough"] = c.RecordedPeriodEnd,
         },
         // RUN17: the kind of buyer id only, never the id, name or address (rule #3).
         Billing.BillingDetails.UpdateMyBillingDetailsCommand c => new Dictionary<string, object?>

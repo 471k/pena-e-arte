@@ -86,6 +86,9 @@ export interface AdminStudioListItem {
   subscriptionTrialExpiresAt: string | null;
   currentPeriodEnd:           string | null;
   cancelAtPeriodEnd:          boolean;
+  /** Who bills the plan now, as on the Subscriptions page (see PlatformSubscriptionResponse). */
+  billedBy?:                  "Pok" | "Cash" | null;
+  planId?:                    string | null;
 }
 
 /** One page of the admin studio list. `page` is the page actually served (clamped, or the focused studio's). */
@@ -133,6 +136,7 @@ export interface PlatformSubscriptionResponse {
   billedBy?:              "Pok" | "Cash" | null;
   pokSubscriptionPrefix?: string | null;
   pokState?:              "pending" | "active" | "past_due" | "cancelling" | null;
+  planId?:                string | null;
 }
 
 // W1 S3: the admin's POK re-sync answer.

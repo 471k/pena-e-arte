@@ -97,11 +97,13 @@ public static class RevenueEventRecorder
     /// truth for "ever billed", not Status, which can look identical for a fresh row and a
     /// churned-then-reactivating one at the moment of activation.
     /// <para><paramref name="occurredAt"/> is the caller's own "now" (its TimeProvider), as every other row gets: the
-    /// ledger orders rows by it, so a row on another clock could sort before the churn it follows.</para></summary>
+    /// ledger orders rows by it, so a row on another clock could sort before the churn it follows.</para>
+    /// <para><paramref name="recordWhenUnchanged"/>: a payment recorded by hand has its row even when the price stays the
+    /// same, because its tax invoice is made from it. It is an Expansion of zero, so no figure moves.</para></summary>
     public static async Task RecordActivationAsync(
         IAppDbContext db, Subscription subscription, MrrAmount before, MrrAmount after,
         string source, DateTime occurredAt, CancellationToken ct, bool knownNew = false,
-        ManualPaymentMethod? paymentMethod = null)
+        ManualPaymentMethod? paymentMethod = null, bool recordWhenUnchanged = false)
     {
         RevenueEventType type;
         if (before.Amount > 0m)
@@ -115,7 +117,8 @@ public static class RevenueEventRecorder
             type = everBilled ? RevenueEventType.Reactivation : RevenueEventType.New;
         }
 
-        Record(db, subscription, before, after, type, source, stripeEventId: null, occurredAt, paymentMethod: paymentMethod);
+        Record(db, subscription, before, after, type, source, stripeEventId: null, occurredAt,
+            recordWhenUnchanged: recordWhenUnchanged, paymentMethod: paymentMethod);
     }
 
     /// <summary>The Type of the most recent ledger row for a subscription (OccurredAt, then

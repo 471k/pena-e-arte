@@ -122,7 +122,7 @@ test("(e) a paid plan needs how the studio paid, and the business details are as
   await page.goto(`/platform/studios/${studioId}`);
   await dismissTour();
 
-  // Out of the trial first: Activate is offered only once the studio's subscription has ended.
+  // Out of the trial first, so this activation starts from a subscription that has ended.
   await page.getByRole("button", { name: "Cancel Subscription", exact: true }).click();
   await page.getByRole("button", { name: "Cancel subscription", exact: true }).click();
   const activate = page.getByRole("button", { name: "Activate", exact: true });

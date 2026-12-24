@@ -215,11 +215,14 @@ public class PlatformStudioEndpointTests(DatabaseFixture fixture)
 
         AdminStudioListItemResponse row = (await GetList($"search={p}&status=Active")).Items.Single();
         row.PlanName.Should().Be(planName);
+        row.PlanId.Should().NotBeNull();
         row.CurrentPeriodEnd.Should().NotBeNull();
         AdminStudioListItemResponse noSubRow = (await GetList($"search={p}&status=NoSubscription")).Items.Single();
         noSubRow.SubscriptionStatus.Should().Be("NoSubscription");
         noSubRow.PlanName.Should().BeNull();
         noSubRow.CurrentPeriodEnd.Should().BeNull();
+        noSubRow.PlanId.Should().BeNull();
+        noSubRow.BilledBy.Should().BeNull();
     }
 
     [Fact]
@@ -285,6 +288,41 @@ public class PlatformStudioEndpointTests(DatabaseFixture fixture)
         HttpResponseMessage response = await client.SendAsync(SearchRequest(queryString, BuildToken("admin")));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    // CASH-PLANS: which button a row offers depends on who bills the plan. The POK plan row is read in the page's own query.
+    [Fact]
+    public async Task List_SaysWhoBillsEachStudio()
+    {
+        string p = Prefix();
+        Guid cash = await SeedStudio($"{p} cash", true, SubscriptionStatus.Active, $"Plan{p}");
+        Guid card = await SeedStudio($"{p} card", true, SubscriptionStatus.Active, $"Plan{p}");
+        await SeedStudio($"{p} trial", true, SubscriptionStatus.Trialing);
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty))
+        {
+            foreach (Subscription s in await db.Subscriptions.Where(s => s.StudioId == cash || s.StudioId == card).ToListAsync())
+            {
+                s.BilledUnitAmount = 20m;
+                s.BilledCurrency = "eur";
+                if (s.StudioId == cash) continue;
+                PokSubscriptionPlan pokPlan = new()
+                {
+                    PlanId = s.PlanId!.Value,
+                    PokMerchantId = $"m-{p}",
+                    PokPlanId = $"pok-{p}",
+                    Currency = "EUR",
+                    Amount = 20m,
+                };
+                db.PokSubscriptionPlans.Add(pokPlan);
+                s.PokSubscriptionId = $"sub-{p}";
+                s.PokMerchantId = $"m-{p}";
+                s.PokSubscriptionPlanId = pokPlan.Id;
+            }
+            await db.SaveChangesAsync();
+        }
+
+        (await GetList($"search={p}&sort=name")).Items.Select(i => (i.Name, i.BilledBy)).Should().Equal(
+            ($"{p} card", "Pok"), ($"{p} cash", "Cash"), ($"{p} trial", null));
     }
 
     [Fact]

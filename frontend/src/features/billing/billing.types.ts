@@ -18,6 +18,8 @@ export interface SubscriptionResponse {
   currentPeriodEnd:       string;
   gracePeriodEnd:         string;
   cancelAtPeriodEnd:      boolean;
+  // CASH-PLANS: only in the answer to the admin's manual activation: it recorded the next month of the same plan.
+  renewal?:               boolean | null;
   // W1 S2: who runs card checkout: "Pok", or "None" where paid plans can't be bought (W9). The currency the studio
   // pays in by card (null = its currency isn't ALL or EUR) and its POK subscription state (null = none, "pending" =
   // started but not active yet).

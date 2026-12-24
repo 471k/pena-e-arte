@@ -197,6 +197,38 @@ public class GetAdminStudioListHandlerTests
         without.SubscriptionTrialExpiresAt.Should().BeNull();
         without.CurrentPeriodEnd.Should().BeNull();
         without.CancelAtPeriodEnd.Should().BeFalse();
+        without.PlanId.Should().BeNull();
+        without.BilledBy.Should().BeNull();
+    }
+
+    // CASH-PLANS: "Record payment" stands on a row that pays by hand, "Activate" on Free and a trial, neither on a card plan.
+    [Fact]
+    public async Task Row_SaysWhichPlanItIsOnAndWhoBillsIt()
+    {
+        Plan solo = new() { Name = "Solo" };
+        Plan free = new() { Name = "Free" };
+        PokSubscriptionPlan pokPlan = new() { PlanId = solo.Id, PokMerchantId = "merchant-1", PokPlanId = "pok-plan-1", Currency = "EUR", Amount = 20m };
+        _db.Plans.AddRange(solo, free);
+        _db.PokSubscriptionPlans.Add(pokPlan);
+        Seed("cash", true, SubscriptionStatus.Active, solo, change: s => s.BilledUnitAmount = 20m);
+        Seed("card", true, SubscriptionStatus.Active, solo, change: s =>
+        {
+            s.BilledUnitAmount = 20m;
+            s.BilledCurrency = "eur";
+            s.PokSubscriptionId = "pok-1";
+            s.PokMerchantId = "merchant-1";
+            s.PokSubscriptionPlanId = pokPlan.Id;
+        });
+        Seed("free", true, SubscriptionStatus.Active, free, change: s => s.BilledUnitAmount = 0m);
+        Seed("trial", true, SubscriptionStatus.Trialing);
+        await _db.SaveChangesAsync();
+
+        List<AdminStudioListItemResponse> items = (await List(new GetAdminStudioListQuery(Sort: "name"))).Items;
+
+        items.Select(i => (i.Name, i.BilledBy, i.PlanId)).Should().BeEquivalentTo(new (string, string?, Guid?)[]
+        {
+            ("cash", "Cash", solo.Id), ("card", "Pok", solo.Id), ("free", null, free.Id), ("trial", null, null),
+        });
     }
 
     // ── Validator ──────────────────────────────────────────────────────────────
@@ -257,7 +289,7 @@ public class GetAdminStudioListHandlerTests
 
     private Studio Seed(
         string name, bool isActive, SubscriptionStatus? status = null, Plan? plan = null,
-        string? slug = null, bool cancelAtPeriodEnd = false)
+        string? slug = null, bool cancelAtPeriodEnd = false, Action<Subscription>? change = null)
     {
         Studio studio = new()
         {
@@ -271,7 +303,7 @@ public class GetAdminStudioListHandlerTests
         _db.Studios.Add(studio);
         if (status is SubscriptionStatus s)
         {
-            _db.Subscriptions.Add(new Subscription
+            Subscription subscription = new()
             {
                 StudioId = studio.Id,
                 PlanId = plan?.Id,
@@ -280,7 +312,9 @@ public class GetAdminStudioListHandlerTests
                 CancelAtPeriodEnd = cancelAtPeriodEnd,
                 CurrentPeriodEnd = DateTime.UtcNow.AddDays(20),
                 GracePeriodEnd = DateTime.UtcNow.AddDays(30),
-            });
+            };
+            change?.Invoke(subscription);
+            _db.Subscriptions.Add(subscription);
         }
         return studio;
     }

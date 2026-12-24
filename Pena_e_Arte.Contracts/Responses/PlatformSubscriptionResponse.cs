@@ -17,4 +17,6 @@ public record PlatformSubscriptionResponse(
     // POK subscription by 8-character prefix with the local POK state (pending, active, past_due, cancelling).
     string? BilledBy = null,
     string? PokSubscriptionPrefix = null,
-    string? PokState = null);
+    string? PokState = null,
+    // CASH-PLANS: the plan the studio is on, so "Record payment" starts with it chosen.
+    Guid? PlanId = null);

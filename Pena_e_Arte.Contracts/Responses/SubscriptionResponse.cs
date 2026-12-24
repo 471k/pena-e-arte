@@ -56,4 +56,7 @@ public record SubscriptionResponse(
     // moment (UTC) it keeps the plan. PokChargeNextTryAt: when the card is tried again (null when it is not).
     string? PokChargeHold = null,
     DateTime? PokPlanKeptUntil = null,
-    DateTime? PokChargeNextTryAt = null);
+    DateTime? PokChargeNextTryAt = null,
+    // CASH-PLANS: set only by the admin's manual activation: true when it recorded the next month of the plan the studio
+    // was already on, false when it started a new one. CurrentPeriodEnd is the day paid through either way.
+    bool? Renewal = null);

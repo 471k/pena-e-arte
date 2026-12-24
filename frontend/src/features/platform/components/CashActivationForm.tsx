@@ -12,7 +12,8 @@ import { useGetEurAllRateQuery } from "@/features/public/publicApi";
 import { isUsableRate } from "@/shared/hooks/useEurAllRate";
 import type { ManualPaymentMethod } from "../platform.types";
 import { activationNextStep, CASH_CAP_LEK, exceedsCashCap, formatLek } from "../invoicesToIssue";
-import { CASH_ACTIVATABLE, type SubscriptionKnowledge } from "./subscriptionKnowledge";
+import { manualPaymentPeriod } from "../manualPaymentPeriod";
+import { NO_PLAN, type CurrentPlan, type SubscriptionKnowledge } from "./subscriptionKnowledge";
 import { ConsequenceReview, ReviewAlert } from "./ConsequenceReview";
 import { ActionReceiptNotice } from "./ActionReceipt";
 import { AUDIT_ACTIONS } from "./receipts";
@@ -29,6 +30,8 @@ export interface ActivationReceipt {
   at:         string;
   /** RUN18 add-on: how the studio paid (null for a free plan). Cash: the invoice is due now. */
   paymentMethod?: ManualPaymentMethod | null;
+  /** CASH-PLANS: through when the studio has paid, when this was the next month of the plan it was already on. */
+  renewedThrough?: string | null;
 }
 
 const PAYMENT_METHODS: { value: ManualPaymentMethod; label: string; hint: string }[] = [
@@ -41,7 +44,9 @@ export function ActivationReceiptNotice({ receipt, onDismiss }: { receipt: Activ
   return (
     <ActionReceiptNotice
       receipt={{
-        summary:  `Subscription activated for ${receipt.studioName}: now ${receipt.status} on ${receipt.planName}.`,
+        summary:  receipt.renewedThrough
+          ? `Payment recorded for ${receipt.studioName}: ${receipt.planName} is paid through ${formatUtc(receipt.renewedThrough)}.`
+          : `Subscription activated for ${receipt.studioName}: now ${receipt.status} on ${receipt.planName}.`,
         action:   AUDIT_ACTIONS.subscriptionActivated,
         studioId: receipt.studioId,
         at:       receipt.at,
@@ -59,10 +64,7 @@ interface CashActivationFormProps {
   /** Element ids stay unique per row: e.g. "detail" or the studio id. */
   idSuffix:         string;
   notePlaceholder?: string;
-  heading?:         string;
-  /** The subscription status before activating, for the consequence ("NoSubscription" when there is none). */
-  status?:          string;
-  /** The subscription as the page now knows it, used to decide whether a retry is still meaningful. */
+  /** The subscription as the page now knows it: what the form starts from, and whether a retry is still meaningful. */
   knowledge:        SubscriptionKnowledge;
   /** True while the subscription is being re-read (the query's isFetching): old data must not decide a retry. */
   checking:         boolean;
@@ -74,15 +76,22 @@ interface CashActivationFormProps {
 
 /**
  * Manual activation for a studio that paid outside the app, in cash or by bank transfer (D04; RUN18 add-on: the
- * method is recorded, because a cash payment is invoiced at once and a transfer within 72 hours). A failure keeps the chosen plan and the note, shows the reason inline and moves
- * focus to it, then re-reads the subscription: if the studio is no longer activatable (the first attempt may
- * have gone through), the retry is withheld rather than sent a second time.
+ * method is recorded, because a cash payment is invoiced at once and a transfer within 72 hours). CASH-PLANS (23 Dec
+ * 2026): it also records the next month of a cash plan. A failure keeps the chosen plan and the note, shows the reason
+ * inline and moves focus to it, then re-reads the subscription and compares its period end with the one this form
+ * opened with: when that moved, the payment may have been recorded after all, so the retry is withheld rather than
+ * sent a second time. The status can't tell: a cash plan is Active before and after.
  */
 export function CashActivationForm({
-  studioId, studioName, plans, idSuffix, notePlaceholder = "e.g. Paid at the desk on 17 Dec", heading = "Activate (cash or bank transfer)",
-  status, knowledge, checking, onRecheck, onClose, onActivated,
+  studioId, studioName, plans, idSuffix, notePlaceholder = "e.g. Paid at the desk on 17 Dec",
+  knowledge, checking, onRecheck, onClose, onActivated,
 }: CashActivationFormProps) {
-  const [planId, setPlanId]   = useState("");
+  // The plan as it was when the form opened: the dates below are counted from it, and its period end goes with the
+  // request. A change behind the open form must not turn one payment into two.
+  const [current]             = useState<CurrentPlan>(() => (knowledge.kind === "known" ? knowledge.plan : NO_PLAN));
+  const onCashPlan            = current.billedBy === "Cash";
+  const [planId, setPlanId]   = useState(() =>
+    (onCashPlan && plans.some((p) => p.id === current.planId) ? current.planId ?? "" : ""));
   const [note, setNote]       = useState("");
   const [paymentMethod, setPaymentMethod] = useState<ManualPaymentMethod | null>(null);
   const [failure, setFailure] = useState<{ message: string; attempt: number } | null>(null);
@@ -99,8 +108,10 @@ export function CashActivationForm({
   const settled             = failure !== null && !checking;
   const rechecking          = failure !== null && (checking || knowledge.kind === "loading");
   const recheckFailed       = settled && knowledge.kind === "failed";
-  const stillActivatable    = settled && knowledge.kind === "known" && CASH_ACTIVATABLE.has(knowledge.status);
-  const noLongerActivatable = settled && knowledge.kind === "known" && !CASH_ACTIVATABLE.has(knowledge.status);
+  const now                 = settled && knowledge.kind === "known" ? knowledge.plan : null;
+  const unchanged           = now !== null && now.periodEnd === current.periodEnd && now.status === current.status;
+  const changed             = now !== null && !unchanged;
+  const recordedAfterAll    = changed && now.status === "Active" && now.planId === planId;
 
   async function submit() {
     if (!planId) return;
@@ -112,6 +123,7 @@ export function CashActivationForm({
       const methodToSend = needsDetails ? paymentMethod ?? undefined : undefined;
       const result = await activate({
         studioId, planId, note: note || undefined, billingDetails: billingDetailsToSend, paymentMethod: methodToSend,
+        expectedPeriodEnd: current.periodEnd,
       }).unwrap();
       onActivated({
         studioId,
@@ -120,11 +132,12 @@ export function CashActivationForm({
         status:   result.status,
         at:       new Date().toISOString(),
         paymentMethod: methodToSend ?? null,
+        renewedThrough: result.renewal ? result.currentPeriodEnd : null,
       });
       onClose();
     } catch (err) {
       setFailure((prev) => ({
-        message: extractErrorMessage(err, "The subscription wasn't activated."),
+        message: extractErrorMessage(err, onCashPlan ? "The payment wasn't recorded." : "The subscription wasn't activated."),
         attempt: (prev?.attempt ?? 0) + 1,
       }));
       onRecheck();
@@ -132,11 +145,14 @@ export function CashActivationForm({
   }
 
   // What ActivateSubscriptionManuallyHandler does: Active on the chosen plan, Monthly, the plan's monthly price in the
-  // platform currency, paid through one month from now, trial cleared, and an activation row in the revenue ledger.
+  // platform currency, the month from manualPaymentPeriod, trial cleared, and a row in the revenue ledger.
   const plan         = plans.find((p) => p.id === planId);
   const monthlyPrice = plan?.prices.find((p) => p.interval === "Monthly" && p.isActive)?.price ?? 0;
-  const paidThrough  = new Date();
-  paidThrough.setUTCMonth(paidThrough.getUTCMonth() + 1);
+  const paidAt     = new Date();
+  const month        = manualPaymentPeriod(current, { id: planId, isPaid: monthlyPrice > 0 }, paidAt);
+  const paidThrough  = formatUtc(month.end);
+  const lastMonthEnd = current.periodEnd === null ? "" : formatUtc(current.periodEnd);
+  const price        = `at ${formatCurrency(monthlyPrice, PLATFORM_CURRENCY)} a month`;
 
   // A free plan needs no invoice. A paid one needs the saved details, or complete ones typed here.
   const needsDetails     = plan !== undefined && monthlyPrice > 0;
@@ -158,10 +174,22 @@ export function CashActivationForm({
   const happens = !plan
     ? ["Choose a plan to see what activating will do."]
     : [
-        `${studioName} is on ${plan.name} from now, at ${formatCurrency(monthlyPrice, PLATFORM_CURRENCY)} a month, paid through ${formatUtc(paidThrough)}.`,
-        status === "Trialing" || status === "GracePeriod"
-          ? "Its trial ends, and the studio has full access straight away."
-          : "The studio has full access straight away.",
+        ...(month.renewal
+          ? [
+              `${studioName} stays on ${plan.name}, ${price}.`,
+              month.start === paidAt // manualPaymentPeriod starts with the payment itself
+                ? `Paid through ${paidThrough}, one month from now: the month after ${lastMonthEnd} is over already.`
+                : `Paid through ${paidThrough}, one month after ${lastMonthEnd}.`,
+            ]
+          : [
+              `${studioName} is on ${plan.name} from now, ${price}, paid through ${paidThrough}.`,
+              ...(onCashPlan && current.periodEnd !== null && new Date(current.periodEnd) > paidAt
+                ? [`Starts now. The days left on ${current.planName ?? "the current plan"} (until ${lastMonthEnd}) are lost.`]
+                : []),
+              current.status === "Trialing" || current.status === "GracePeriod"
+                ? "Its trial ends, and the studio has full access straight away."
+                : "The studio has full access straight away.",
+            ]),
         "Nothing is charged: this records a payment the studio has already made.",
         ...(methodLine ? [methodLine] : []),
       ];
@@ -169,13 +197,15 @@ export function CashActivationForm({
   const alert = failure ? (
     // Keyed by attempt so each new failure remounts the alert and takes focus again.
     <ReviewAlert key={failure.attempt}>
-      <p className="font-medium">Activation failed: {failure.message}</p>
+      <p className="font-medium">{onCashPlan ? "Recording failed" : "Activation failed"}: {failure.message}</p>
       <p>
         {rechecking && "Checking the studio's current status before you retry…"}
         {recheckFailed && "The current status couldn't be checked, so retrying is paused. Reload the page to check again."}
-        {noLongerActivatable && knowledge.kind === "known"
-          && `The studio's subscription is now ${knowledge.status}, so there is nothing to activate. The earlier attempt may have gone through: check the audit log.`}
-        {stillActivatable && "Your plan and note are kept. The studio still needs activating, so you can try again."}
+        {recordedAfterAll && now.periodEnd !== null
+          && `The payment was recorded after all: paid through ${formatUtc(now.periodEnd)}. Close this form; there is nothing left to do.`}
+        {changed && !recordedAfterAll
+          && `The studio's plan changed meanwhile: it's now ${now.status}${now.planName ? ` on ${now.planName}` : ""}. Close this form and check it before you record anything.`}
+        {unchanged && "Nothing was recorded, and your plan and note are kept. You can try again."}
       </p>
     </ReviewAlert>
   ) : null;
@@ -183,14 +213,14 @@ export function CashActivationForm({
   return (
     <ConsequenceReview
       id={`activate-${idSuffix}`}
-      title={heading}
+      title={onCashPlan ? "Record payment (cash or bank transfer)" : "Activate (cash or bank transfer)"}
       studioName={studioName}
       happens={happens}
       permanent={["It's recorded as revenue. Cancelling later records the loss as churn; it doesn't remove this."]}
       alert={alert}
-      confirmLabel={failure ? "Try again" : "Activate subscription"}
+      confirmLabel={failure ? "Try again" : month.renewal ? "Record payment" : "Activate subscription"}
       busy={isLoading}
-      confirmDisabled={!planId || rechecking || recheckFailed || noLongerActivatable || (needsDetails && billingDetails === undefined)}
+      confirmDisabled={!planId || rechecking || recheckFailed || changed || (needsDetails && billingDetails === undefined)}
       onConfirm={() => void submit()}
       onBack={onClose}
     >

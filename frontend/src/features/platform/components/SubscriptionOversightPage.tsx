@@ -34,7 +34,7 @@ import { AUDIT_ACTIONS, makeReceipt, useReportReceipt } from "./receipts";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { CancelSubscriptionReview } from "./CancelSubscriptionReview";
 import { ExtendTrialReview } from "./ExtendTrialReview";
-import { CASH_ACTIVATABLE, TRIAL_EXTENDABLE } from "./subscriptionKnowledge";
+import { TRIAL_EXTENDABLE, knownPlan, paymentAction, planOf } from "./subscriptionKnowledge";
 import type { PlatformSubscriptionResponse } from "@/features/platform/platform.types";
 import { BILLED_BY_LABELS, POK_STATE_LABELS, describeResync } from "./pokSubscriptionLabels";
 
@@ -113,7 +113,8 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
 
   const effectiveStatus = sub.isSuspended ? "Suspended" : sub.status;
   const statusClass     = STATUS_CLASSES[effectiveStatus] ?? STATUS_CLASSES.NoSubscription;
-  const canActivate      = CASH_ACTIVATABLE.has(sub.status);
+  const plan             = planOf(sub);
+  const payment          = paymentAction(plan);
   // W1 S3: a POK-billed studio is cancelled in POK's dashboard until S4 (the server refuses here too).
   const isPokBilled      = sub.billedBy === "Pok";
   const canCancel        = CANCELLABLE.has(sub.status) && !isPokBilled;
@@ -134,7 +135,8 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
 
   const periodText = (() => {
     if (sub.status === "Active" && sub.cancelAtPeriodEnd) return `Cancels: ${fmt(sub.currentPeriodEnd)}`;
-    if (sub.status === "Active")       return `Renews: ${fmt(sub.currentPeriodEnd)}`;
+    if (sub.status === "Active")
+      return `${sub.billedBy === "Cash" ? "Paid until" : "Renews"}: ${fmt(sub.currentPeriodEnd)}`;
     if (sub.status === "GracePeriod")  return `Grace ends: ${fmt(sub.currentPeriodEnd)}`;
     if (sub.status === "PastDue") {
       const overdueSuffix = overdueDays !== null ? ` · ${overdueDays} day${overdueDays === 1 ? "" : "s"} overdue` : "";
@@ -270,16 +272,16 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
                 {trialExpired ? "Grant Extension (+7 days)" : "Extend Trial (+7 days)"}
               </Button>
             )}
-            {canActivate && !activating && !extending && !confirming && (
+            {payment && !activating && !extending && !confirming && (
               <Button
                 size="sm"
-                variant={effectiveStatus === "Cancelled" ? "outline" : "default"}
+                variant={effectiveStatus === "Cancelled" || sub.status === "Active" || sub.status === "Trialing" ? "outline" : "default"}
                 className="h-7 text-xs gap-1"
                 onClick={() => setActivating(true)}
-                aria-label={`Activate subscription for ${sub.studioName}`}
+                aria-label={payment === "Record payment" ? `Record payment for ${sub.studioName}` : `Activate subscription for ${sub.studioName}`}
               >
                 <Banknote className="h-3.5 w-3.5" />
-                Activate
+                {payment}
               </Button>
             )}
             {canCancel && !confirming && !extending && !activating && (
@@ -346,8 +348,7 @@ function SubscriptionRow({ sub, checking, onRecheck }: SubscriptionRowProps) {
             plans={plans}
             idSuffix={sub.studioId}
             notePlaceholder="e.g. Cash paid in person on 2026-06-11"
-            status={sub.status}
-            knowledge={{ kind: "known", status: sub.status }}
+            knowledge={knownPlan(plan)}
             checking={checking}
             onRecheck={onRecheck}
             onClose={() => setActivating(false)}

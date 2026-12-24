@@ -27,6 +27,7 @@ using Pena_e_Arte.API.Middleware;
 using Pena_e_Arte.Application.Billing.Commands;
 using Pena_e_Arte.Application.Common.Behaviors;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Application.Platform.Revenue;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Constants;
@@ -175,6 +176,87 @@ public class InvoicesToIssueEndpointTests(DatabaseFixture fixture)
         second.Items.Should().HaveCount(6);
         second.Items.Select(i => i.Kind).Should().BeEquivalentTo(["Charge", "Charge", "Charge", "Refund", "Refund", "ManualActivation"]);
         forSix.Should().Be(forOne, "the list must not read once per row");
+    }
+
+    // ---- CASH-PLANS: payments recorded by hand, as the admin's form sends them ----
+
+    /// <summary>What the admin's page reads, kept as the text it came in: the form sends the period end back unchanged.</summary>
+    private static async Task<string?> PeriodEndShownAsync(HttpClient client, string admin, Guid studioId)
+    {
+        HttpResponseMessage response = await client.SendAsync(
+            Request(HttpMethod.Get, $"/api/v1/platform/subscriptions?studioId={studioId}", admin));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return body.RootElement.EnumerateArray().Single().GetProperty("currentPeriodEnd").GetString();
+    }
+
+    private static Task<HttpResponseMessage> RecordPaymentAsync(
+        HttpClient client, string admin, Guid studioId, Guid planId, string method, string? expectedPeriodEnd) =>
+        client.SendAsync(Request(HttpMethod.Post, $"/api/v1/platform/studios/{studioId}/subscription/activate", admin,
+            new { planId, paymentMethod = method, expectedPeriodEnd }));
+
+    [Fact]
+    public async Task PaymentsRecordedByHand_EachHasItsInvoice_TwoAtOnceRecordOneMonth_AndNoFigureMoves()
+    {
+        (Guid studioId, Guid subscriptionId) = await SeedStudioAsync(personalNumber: false); // on a plan that costs nothing
+        Guid planId;
+        await using (AppDbContext seed = fixture.CreateDbContext(Guid.Empty))
+        {
+            Plan plan = new() { Name = $"Paid {Guid.NewGuid():N}"[..20] };
+            plan.Prices.Add(new PlanPrice { Interval = BillingInterval.Monthly, Price = 49m });
+            seed.Plans.Add(plan);
+            await seed.SaveChangesAsync();
+            planId = plan.Id;
+        }
+
+        using IHost host = await BuildHost();
+        using HttpClient client = host.GetTestServer().CreateClient();
+        string admin = BuildToken("admin", null);
+
+        // The first month, paid in cash.
+        string? shown = await PeriodEndShownAsync(client, admin, studioId);
+        HttpResponseMessage first = await RecordPaymentAsync(client, admin, studioId, planId, "Cash", shown);
+        first.StatusCode.Should().Be(HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
+        SubscriptionResponse started = (await first.Content.ReadFromJsonAsync<SubscriptionResponse>())!;
+        started.Renewal.Should().BeFalse();
+
+        // The next one by transfer, sent twice at the same moment with the same date.
+        shown = await PeriodEndShownAsync(client, admin, studioId);
+        HttpResponseMessage[] both = await Task.WhenAll(
+            RecordPaymentAsync(client, admin, studioId, planId, "BankTransfer", shown),
+            RecordPaymentAsync(client, admin, studioId, planId, "BankTransfer", shown));
+        both.Select(r => r.StatusCode).Should().BeEquivalentTo([HttpStatusCode.OK, HttpStatusCode.Conflict]);
+        SubscriptionResponse renewed =
+            (await both.Single(r => r.IsSuccessStatusCode).Content.ReadFromJsonAsync<SubscriptionResponse>())!;
+        renewed.Renewal.Should().BeTrue();
+        renewed.CurrentPeriodEnd.Should().BeCloseTo(started.CurrentPeriodEnd.AddMonths(1), TimeSpan.FromMilliseconds(1));
+
+        // And a third, straight after it: the same amounts within seconds, and still a payment of its own.
+        HttpResponseMessage third = await RecordPaymentAsync(
+            client, admin, studioId, planId, "BankTransfer", await PeriodEndShownAsync(client, admin, studioId));
+        third.StatusCode.Should().Be(HttpStatusCode.OK, await third.Content.ReadAsStringAsync());
+
+        List<InvoiceToIssueResponse> items = (await ListAsync(client, admin, MonthOf(DateTime.UtcNow))).Items
+            .Where(i => i.StudioId == studioId).OrderBy(i => i.PeriodStart).ToList();
+        items.Should().HaveCount(3);
+        items.Should().OnlyContain(i => i.Kind == "ManualActivation" && i.Amount == 49m);
+        items[0].DueBy.Should().Be(items[0].ReceivedAt, "cash is invoiced at once");
+        items[1].DueBy.Should().Be(items[1].ReceivedAt.AddHours(72));
+        items[1].PeriodStart.Should().BeCloseTo(started.CurrentPeriodEnd, TimeSpan.FromMilliseconds(1), "the invoice names the month that was paid for");
+        items[2].PeriodStart.Should().BeCloseTo(renewed.CurrentPeriodEnd, TimeSpan.FromMilliseconds(1));
+
+        await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
+        List<SubscriptionRevenueEvent> ledger = await db.SubscriptionRevenueEvents.AsNoTracking()
+            .Where(e => e.SubscriptionId == subscriptionId).ToListAsync();
+        MrrMovementTotals movements = RevenueLedgerRules.MovementsFor(ledger);
+        movements.Net.Should().Be(49m);
+        movements.New.Should().Be(49m, "only the first month is new revenue");
+        movements.Expansion.Should().Be(0m);
+
+        List<string?> audit = await db.AuditLogEntries.IgnoreQueryFilters().AsNoTracking()
+            .Where(e => e.StudioId == studioId && e.Action == AuditActions.SubscriptionActivatedManually)
+            .OrderBy(e => e.CreatedAt).Select(e => e.Metadata).ToListAsync();
+        audit.Select(m => JsonDocument.Parse(m!).RootElement.GetProperty("renewal").GetBoolean()).Should().Equal(false, true, true);
     }
 
     // ---- seeding ----
