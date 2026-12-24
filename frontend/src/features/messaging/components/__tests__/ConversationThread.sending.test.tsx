@@ -52,7 +52,7 @@ const server = setupServer(
     return how === "lost" ? HttpResponse.error() : HttpResponse.json(message, { status: 201 });
   }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => { stored = []; held = []; gone = false; });
 afterEach(() => { server.resetHandlers(); cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 afterAll(() => server.close());

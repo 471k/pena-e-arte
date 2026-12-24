@@ -19,13 +19,13 @@ import { Role } from "@/shared/types/roles";
 const PRESIGN = "http://localhost/api/v1/appointments/mine/appt-001/attachments/presign";
 const ATTACH = "http://localhost/api/v1/appointments/mine/appt-001/attachments";
 
-let presignBodies: unknown[] = [];
+let presignBodies: { contentType: string; sizeBytes: number }[] = [];
 let attachBodies: unknown[] = [];
 let uploads = 0;
 
 const server = setupServer(
   http.post(PRESIGN, async ({ request }) => {
-    presignBodies.push(await request.json());
+    presignBodies.push(await request.json() as (typeof presignBodies)[number]);
     const n = presignBodies.length;
     return HttpResponse.json({ uploadUrl: `https://upload.test/key-${n}`, publicUrl: `https://cdn.test/key-${n}.png` });
   }),
@@ -38,7 +38,7 @@ const server = setupServer(
 );
 
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
   URL.createObjectURL = vi.fn(() => "blob:preview");
   URL.revokeObjectURL = vi.fn();
 });
@@ -70,8 +70,8 @@ function renderBlock(existingCount = 0) {
   );
 }
 
-function png(name: string): File {
-  return new File(["x"], name, { type: "image/png" });
+function png(name: string, bytes = 1): File {
+  return new File(["x".repeat(bytes)], name, { type: "image/png" });
 }
 
 async function pick(...files: File[]) {
@@ -124,14 +124,16 @@ describe("AddReferenceImages", () => {
 
   it("an image removed before confirming is never attached", async () => {
     renderBlock();
-    await pick(png("a.png"), png("b.png"));
+    await pick(png("a.png"), png("b.png", 2));
     await screen.findByText("2 images ready. Nothing is added until you press the button.");
+    // The two are sent at the same time, so either may be the first the server answers.
+    const b = presignBodies.findIndex((body) => body.sizeBytes === 2) + 1;
 
     await userEvent.click(screen.getAllByRole("button", { name: "Remove image" })[0]);
     await userEvent.click(addButton());
 
     await screen.findByRole("status");
-    expect(attachBodies).toEqual([{ urls: ["https://cdn.test/key-2.png"] }]);
+    expect(attachBodies).toEqual([{ urls: [`https://cdn.test/key-${b}.png`] }]);
   });
 
   it("removing every image takes the button away again", async () => {

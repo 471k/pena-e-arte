@@ -101,7 +101,7 @@ const server = setupServer(
 );
 
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
   // jsdom has no object URLs; the studios API turns the QR blob into one.
   if (!URL.createObjectURL) Object.defineProperty(URL, "createObjectURL", { value: () => "blob:qr", configurable: true });
 });

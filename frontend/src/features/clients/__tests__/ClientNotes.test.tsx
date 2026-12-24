@@ -52,7 +52,7 @@ const server = setupServer(
   })),
   http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json({ id: "t1", name: "Demo Studio", timezone: "Europe/Tirane" })),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => { notes = [note("n2"), note("n1")]; status = 200; writes = []; refuse = null; });
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());

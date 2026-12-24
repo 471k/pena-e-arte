@@ -45,7 +45,7 @@ const server = setupServer(
   }),
   http.post("http://localhost/api/v1/conversations/conv-1/read", () => { reads += 1; return new HttpResponse(null, { status: 204 }); }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterAll(() => server.close());
 
 // A box 400px high in which every message is 50px, below 40px of "older messages": enough layout for the scroll rules.
@@ -179,6 +179,7 @@ describe("ConversationThread: where it stands", () => {
     expect(box().scrollTop).toBe(TOP + 23 * ROW);
     seen.show(isEnd, true);
     expect(screen.queryByRole("button", { name: /new message/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(reads).toBe(2)); // so the last one doesn't arrive in the next test
   });
 });
 

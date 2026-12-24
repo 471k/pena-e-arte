@@ -26,7 +26,7 @@ const server = setupServer(
   http.put("https://upload.test/:key", () => { puts++; return new HttpResponse(null, { status: 200 }); }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); presignBodies = []; puts = 0; });
 afterAll(() => server.close());
 

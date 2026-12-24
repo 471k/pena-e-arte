@@ -59,7 +59,7 @@ const server = setupServer(
   }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => {
   photosEnabled = true; stored = []; reads = 0; sent = []; uploads = []; uploadUrlStatus = 200; storageWorks = true;
   prepareImage.mockImplementation((file: File) => (file.name === "broken.jpg"

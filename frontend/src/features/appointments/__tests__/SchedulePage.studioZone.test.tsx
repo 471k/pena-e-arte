@@ -60,7 +60,7 @@ vi.stubEnv("TZ", "America/New_York");
 
 beforeAll(() => {
   expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe("America/New_York");
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
 });
 beforeEach(() => { requested = []; appointments = []; });
 afterEach(() => { server.resetHandlers(); cleanup(); vi.useRealTimers(); });

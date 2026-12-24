@@ -49,7 +49,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/clients/client-1/notes", () => HttpResponse.json([])),
   http.get("http://localhost/api/v1/studios/me", () => HttpResponse.json({ id: "t1", name: "Demo Studio", timezone: "Europe/Tirane" })),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => { answer = FULL; asked = []; answerMay = undefined; });
 afterEach(() => { server.resetHandlers(); cleanup(); vi.unstubAllGlobals(); });
 afterAll(() => server.close());
@@ -153,6 +153,7 @@ describe("beside the conversation", () => {
     await waitFor(() => expect(field).not.toBeInTheDocument());
     await router.navigate("/messages?conversation=c1");
     expect(await screen.findByRole("textbox", { name: "New team note" })).not.toHaveFocus();
+    await waitFor(() => expect(asked).toEqual(["c1", "c1"])); // so the second one doesn't arrive in the next test
   });
 
   it.each([

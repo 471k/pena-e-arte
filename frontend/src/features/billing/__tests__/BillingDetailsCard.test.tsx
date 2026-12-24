@@ -33,7 +33,7 @@ const server = setupServer(
     return HttpResponse.json(current);
   }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); current = EMPTY; saved = null; });
 afterAll(() => server.close());
 

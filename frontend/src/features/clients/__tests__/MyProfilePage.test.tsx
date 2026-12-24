@@ -67,7 +67,7 @@ const server = setupServer(
   ),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 
@@ -410,7 +410,7 @@ describe("MyProfilePage — the header name follows a saved name edit", () => {
 
   it("does not touch the session for an owner account that also has a client profile", async () => {
     capturePatch();
-    // No /auth/refresh handler: onUnhandledRequest is "error", so any refresh call would fail the test.
+    // No /auth/refresh handler: onUnhandledFrame is "error", so any refresh call would fail the test.
     const store = renderPageWithSession("owner");
 
     await saveNewFirstName("Anita");

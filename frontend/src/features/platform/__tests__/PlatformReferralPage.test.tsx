@@ -69,7 +69,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/platform/studios/options", () => HttpResponse.json(STUDIOS)),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); vi.unstubAllGlobals(); cleanup(); });
 afterAll(() => server.close());
 
@@ -78,9 +78,9 @@ afterAll(() => server.close());
 function stubClipboard() {
   const writeText = vi.fn().mockResolvedValue(undefined);
   const mockNavigator = new Proxy(globalThis.navigator, {
-    get(target, prop, receiver) {
+    get(target, prop) {
       if (prop === "clipboard") return { writeText };
-      return Reflect.get(target, prop, receiver);
+      return Reflect.get(target, prop, target); // jsdom's getters refuse to run on the Proxy itself
     },
   });
   vi.stubGlobal("navigator", mockNavigator);

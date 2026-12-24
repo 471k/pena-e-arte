@@ -38,7 +38,7 @@ const server = setupServer(
   }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterAll(() => server.close());
 
 let stopListening: (() => void) | undefined;
@@ -148,6 +148,7 @@ describe("AppUpdateBar — the version check", () => {
     }));
     expect(store.getState().auth.token).toBe("access-token");
     expect(store.getState().auth.tenantId).toBe("studio-0001");
+    const sent = vi.spyOn(globalThis, "fetch");
     render(<Provider store={store}><AppUpdateBar /></Provider>);
 
     await checksSettled(store, 1);
@@ -157,7 +158,9 @@ describe("AppUpdateBar — the version check", () => {
     expect(request.method).toBe("GET");
     expect(request.headers.get("Authorization")).toBeNull();
     expect(request.headers.get("X-Tenant-Id")).toBeNull();
-    expect(request.cache).toBe("no-store");
+    // Read from what the app sent: the request msw hands to a handler doesn't carry the cache mode.
+    expect(new Request(...sent.mock.calls[0]).cache).toBe("no-store");
+    sent.mockRestore();
   });
 
   it("does not check at all, and shows nothing, when no commit is baked in (local dev)", async () => {

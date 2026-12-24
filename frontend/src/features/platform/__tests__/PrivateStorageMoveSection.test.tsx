@@ -15,7 +15,7 @@ import type { StorageMoveResponse } from "@/features/platform/platform.types";
 const URL = "http://localhost/api/v1/platform/storage/move-to-private";
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 

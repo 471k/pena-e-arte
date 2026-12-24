@@ -18,7 +18,7 @@ const CASH_STUDIO_ID = "5b0f6a3e-1111-4222-8333-444455556666";
 
 const server = setupServer();
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 

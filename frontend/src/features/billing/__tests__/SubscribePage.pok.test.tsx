@@ -58,7 +58,7 @@ const server = setupServer(
 );
 
 const realLocation = window.location;
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => {
   checkoutBody = null;
   Object.defineProperty(window, "location", {

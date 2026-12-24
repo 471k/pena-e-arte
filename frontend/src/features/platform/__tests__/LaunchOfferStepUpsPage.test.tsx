@@ -35,7 +35,7 @@ const PAGE: LaunchOfferStepUpsResponse = {
 
 const server = setupServer(http.get(ENDPOINT, () => HttpResponse.json(PAGE)));
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 

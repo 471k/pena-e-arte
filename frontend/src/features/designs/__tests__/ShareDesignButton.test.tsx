@@ -38,7 +38,7 @@ const server = setupServer(
   ),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); vi.unstubAllGlobals(); cleanup(); });
 afterAll(() => server.close());
 
@@ -52,9 +52,9 @@ function stubClipboard() {
   // Inherit all real navigator properties via Proxy so the rest of the page
   // (MemoryRouter, etc.) still works.
   const mockNavigator = new Proxy(globalThis.navigator, {
-    get(target, prop, receiver) {
+    get(target, prop) {
       if (prop === "clipboard") return { writeText };
-      return Reflect.get(target, prop, receiver);
+      return Reflect.get(target, prop, target); // jsdom's getters refuse to run on the Proxy itself
     },
   });
   vi.stubGlobal("navigator", mockNavigator);

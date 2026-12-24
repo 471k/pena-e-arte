@@ -48,7 +48,7 @@ const server = setupServer(
   }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => { resent = 0; resendStatus = 204; resendBody = null; confirmed = false; bookingsAsked = 0; renewedAs = "u1"; });
 afterEach(() => { toast.dismiss(); server.resetHandlers(); localStorage.clear(); sessionStorage.clear(); cleanup(); });
 afterAll(() => server.close());

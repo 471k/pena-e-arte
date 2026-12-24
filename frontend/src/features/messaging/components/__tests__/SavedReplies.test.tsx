@@ -52,7 +52,7 @@ const server = setupServer(
     return new HttpResponse(null, { status: 204 });
   }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => { replies = [AFTERCARE, PRICES]; sent = []; refusal = null; });
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());

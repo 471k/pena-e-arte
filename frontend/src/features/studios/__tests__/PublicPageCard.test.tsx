@@ -58,7 +58,7 @@ const server = setupServer(
 
 const revoked = vi.fn();
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" });
+  server.listen({ onUnhandledFrame: "error" });
   let n = 0;
   Object.defineProperty(URL, "createObjectURL", { value: () => `blob:picked-${++n}`, configurable: true });
   Object.defineProperty(URL, "revokeObjectURL", { value: (url: string) => revoked(url), configurable: true });

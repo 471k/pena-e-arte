@@ -34,7 +34,7 @@ const server = setupServer(
   }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   server.resetHandlers();
   signOutAuth = [];
@@ -60,7 +60,7 @@ function makeStore(token: string | null, refreshToken: string | null, impersonat
 const served = () => vi.waitFor(() => expect(signOutAuth).toHaveLength(1));
 
 describe("signOut", () => {
-  it("forgets the tokens on this device before the server has answered", () => {
+  it("forgets the tokens on this device before the server has answered", async () => {
     localStorage.setItem("auth_token", FRESH);
     localStorage.setItem("auth_refresh_token", "rt-1");
     const store = makeStore(FRESH, "rt-1");
@@ -70,6 +70,7 @@ describe("signOut", () => {
     expect(store.getState().auth.token).toBeNull();
     expect(store.getState().auth.refreshToken).toBeNull();
     expect(localStorage.getItem("auth_refresh_token")).toBeNull();
+    await served(); // so the request doesn't arrive in the next test
   });
 
   it("tells the server, with the token this device had", async () => {
