@@ -91,6 +91,10 @@ public class HealthNotesNeverInNotificationsTests(DatabaseFixture fixture)
         ["Pena_e_Arte.Infrastructure/Jobs/UnpaidCashPlanSteps.cs"] = "studio billing email to the owner: plan, dates and what the Free plan stops",
         ["Pena_e_Arte.Application/Reports/OwnerMonthly/OwnerMonthlyReportGenerator.cs"] = "monthly summary to the owner: three counts, an amount and the studio name only",
         ["Pena_e_Arte.Application/ConductReports/ConductReportNotifier.cs"] = "conduct-report alert: category and studio name only",
+        ["Pena_e_Arte.Application/Feedback/SupportRequestNotifier.cs"] =
+            "new support request, to the team: the reference, the sender's role and the studio name; never the text",
+        ["Pena_e_Arte.Infrastructure/Jobs/SupportReplyEmailJob.cs"] =
+            "a reply on a support request, to the other side: the reference, role and studio name, and a link; never the text",
         ["Pena_e_Arte.Application/Contact/Commands/SubmitContactRequestCommand.cs"] = "public contact form: the sender's own message to the platform",
         ["Pena_e_Arte.Application/Studios/Commands/SendStudioRegisteredNotificationCommand.cs"] = "admin notice of a new studio",
         ["Pena_e_Arte.Application/Platform/Commands/CheckPlatformAlertsCommand.cs"] =

@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Pena_e_Arte.Application.Feedback.Commands;
 using Pena_e_Arte.Contracts.Requests;
@@ -25,7 +26,9 @@ public class SubmitFeedbackHandlerTests
         _user.Role.Returns("artist");
     }
 
-    private SubmitFeedbackHandler CreateSut() => new(_db, _tenant, _user, FakeStorage.Create());
+    private SubmitFeedbackHandler CreateSut() => new(
+        _db, _tenant, _user, FakeStorage.Create(), Substitute.For<INotificationService>(), Substitute.For<IAppSettings>(),
+        TimeProvider.System, NullLogger<SubmitFeedbackHandler>.Instance);
 
     [Fact]
     public async Task Handle_ValidRequest_CreatesAndPersistsReport()

@@ -1,0 +1,219 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Json;
+using System.Reflection;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using FluentAssertions;
+using FluentValidation;
+using MediatR;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
+using NSubstitute;
+using Pena_e_Arte.API.Endpoints;
+using Pena_e_Arte.API.Extensions;
+using Pena_e_Arte.API.Middleware;
+using Pena_e_Arte.Application.Common.Behaviors;
+using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Contracts.Requests;
+using Pena_e_Arte.Domain.Entities;
+using Pena_e_Arte.Domain.Enums;
+using Pena_e_Arte.Domain.Interfaces;
+using Pena_e_Arte.Infrastructure.Persistence;
+using Pena_e_Arte.Infrastructure.Services;
+using Pena_e_Arte.IntegrationTests.Infrastructure;
+
+namespace Pena_e_Arte.IntegrationTests.Endpoints;
+
+/// <summary>
+/// Phi, 24 Dec 2026: everyone can always reach support, and people with a billing problem need it most. Through the real
+/// pipeline: a studio the subscription check turns away can still send, list, read and answer its support requests, and
+/// is still turned away everywhere else.
+/// </summary>
+[Collection("Database")]
+public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
+{
+    private const string SigningKeyValue = "support-always-reachable-test-key-32-bytes!!";
+    private const string OtherRoute = "/api/v1/other";
+
+    public enum Problem { Suspended, Expired, PastDue, NoSubscription, ReadOnlyGrace }
+
+    [Theory]
+    [InlineData(Problem.Suspended)]
+    [InlineData(Problem.Expired)]
+    [InlineData(Problem.PastDue)]
+    [InlineData(Problem.NoSubscription)]
+    [InlineData(Problem.ReadOnlyGrace)]
+    public async Task AStudioWithAProblem_CanSendListReadAndAnswer_AndIsStillRefusedElsewhere(Problem problem)
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedStudioAsync(studioId);
+        using IHost host = await BuildHostAsync(problem);
+        using HttpClient client = host.GetTestServer().CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", $"Bearer {BuildToken(studioId, Guid.NewGuid(), "owner")}");
+
+        HttpResponseMessage sent = await client.PostAsJsonAsync("/api/v1/feedback",
+            new SubmitFeedbackRequest("SupportRequest", "Billing", "We can't get in, please help us."));
+        sent.StatusCode.Should().Be(HttpStatusCode.Created);
+        Guid id = JsonDocument.Parse(await sent.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        (await client.GetAsync("/api/v1/feedback/mine")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsJsonAsync($"/api/v1/feedback/{id}/messages", new PostFeedbackMessageRequest("One more thing")))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+        (await client.GetAsync($"/api/v1/feedback/{id}/messages")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        HttpStatusCode elsewhere = (await client.PostAsync(OtherRoute, null)).StatusCode;
+        elsewhere.Should().Be(problem == Problem.Suspended ? HttpStatusCode.Forbidden : HttpStatusCode.PaymentRequired);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/feedback-export")]
+    [InlineData("/api/v1/supporters")]
+    public async Task ARouteThatOnlyStartsWithTheSameLetters_IsStillRefused(string path)
+    {
+        Guid studioId = Guid.NewGuid();
+        using IHost host = await BuildHostAsync(Problem.Expired);
+        using HttpClient client = host.GetTestServer().CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", $"Bearer {BuildToken(studioId, Guid.NewGuid(), "owner")}");
+
+        (await client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.PaymentRequired);
+    }
+
+    [Fact]
+    public async Task SomeoneElsesRequest_StaysClosed_InASuspendedStudioToo()
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedStudioAsync(studioId);
+        FeedbackReport report = FeedbackReport.Create(
+            studioId, Guid.NewGuid(), "owner", "Studio", FeedbackType.SupportRequest, "Theirs", "Not yours to read.");
+        await using (AppDbContext db = fixture.CreateDbContext(studioId))
+        {
+            db.FeedbackReports.Add(report);
+            await db.SaveChangesAsync();
+        }
+        using IHost host = await BuildHostAsync(Problem.Suspended);
+        using HttpClient client = host.GetTestServer().CreateClient();
+        client.DefaultRequestHeaders.Add("Authorization", $"Bearer {BuildToken(studioId, Guid.NewGuid(), "artist")}");
+
+        HttpResponseMessage response = await client.GetAsync($"/api/v1/feedback/{report.Id}/messages");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await response.Content.ReadAsStringAsync()).Should().NotContain("Not yours");
+    }
+
+    private async Task SeedStudioAsync(Guid studioId)
+    {
+        await using AppDbContext db = fixture.CreateDbContext(studioId);
+        db.Studios.Add(new Studio
+        {
+            Id = studioId,
+            Name = "Support",
+            Slug = studioId.ToString("N")[..8],
+            CountryCode = "PT",
+            Currency = "EUR",
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private static ISubscriptionAccessService SubscriptionWith(Problem problem)
+    {
+        ISubscriptionAccessService subscriptions = Substitute.For<ISubscriptionAccessService>();
+        subscriptions.IsStudioActiveAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(problem != Problem.Suspended);
+        SubscriptionSnapshot? snapshot = problem switch
+        {
+            Problem.Expired => new SubscriptionSnapshot(SubscriptionStatus.Cancelled, null, DateTime.MinValue),
+            Problem.PastDue => new SubscriptionSnapshot(SubscriptionStatus.PastDue, null, DateTime.MinValue),
+            Problem.ReadOnlyGrace => new SubscriptionSnapshot(SubscriptionStatus.GracePeriod, null, DateTime.MaxValue),
+            _ => null,
+        };
+        subscriptions.GetSnapshotAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(snapshot);
+        return subscriptions;
+    }
+
+    private async Task<IHost> BuildHostAsync(Problem problem)
+    {
+        IHostBuilder builder = new HostBuilder()
+            .UseDefaultServiceProvider(options =>
+            {
+                options.ValidateOnBuild = false;
+                options.ValidateScopes = false;
+            })
+            .ConfigureWebHost(webBuilder =>
+            {
+                webBuilder.UseTestServer();
+                webBuilder.ConfigureServices(services =>
+                {
+                    services.AddRouting();
+                    services.AddHttpContextAccessor();
+                    services.AddSingleton(TimeProvider.System);
+                    services.AddScoped<ICurrentTenant, CurrentTenantService>();
+                    services.AddScoped<ICurrentUser, CurrentUserService>();
+                    services.AddSingleton(Substitute.For<IIdentityService>());
+                    services.AddSingleton(Substitute.For<IRealtimeNotifier>());
+                    services.AddSingleton(Substitute.For<IJobScheduler>());
+                    services.AddSingleton(Substitute.For<INotificationService>());
+                    services.AddSingleton(Substitute.For<IAppSettings>());
+                    services.AddSingleton(Substitute.For<IR2Service>());
+                    services.AddSingleton(SubscriptionWith(problem));
+
+                    services.AddDbContext<AppDbContext>(options => options.UseTestMySql(fixture.ConnectionString));
+                    services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+                    Assembly applicationAssembly = typeof(ValidationBehavior<,>).Assembly;
+                    services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(applicationAssembly));
+                    services.AddValidatorsFromAssembly(applicationAssembly);
+                    services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+
+                    services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                        .AddJwtBearer(o =>
+                        {
+                            o.TokenValidationParameters = new TokenValidationParameters
+                            {
+                                ValidIssuer = "iss",
+                                ValidAudience = "aud",
+                                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
+                                ClockSkew = TimeSpan.Zero,
+                            };
+                        });
+                    services.AddApiAuthorization();
+                });
+                webBuilder.Configure(app =>
+                {
+                    app.UseMiddleware<ExceptionMiddleware>();
+                    app.UseRouting();
+                    app.UseAuthentication();
+                    app.UseMiddleware<TenantMiddleware>();
+                    app.UseAuthorization();
+                    app.UseEndpoints(endpoints =>
+                    {
+                        endpoints.MapFeedbackEndpoints();
+                        endpoints.MapPost(OtherRoute, () => Results.Ok()).RequireAuthorization("ClientAndAbove");
+                    });
+                });
+            });
+
+        return await builder.StartAsync();
+    }
+
+    private static string BuildToken(Guid tenantId, Guid userId, string role) =>
+        new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+            issuer: "iss", audience: "aud",
+            claims:
+            [
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                new Claim(ClaimTypes.Role, role),
+                new Claim("tenant_id", tenantId.ToString()),
+            ],
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKeyValue)),
+                SecurityAlgorithms.HmacSha256)));
+}

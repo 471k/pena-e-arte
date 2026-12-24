@@ -113,4 +113,10 @@ public class JobScheduler(IBackgroundJobClient backgroundJobs, IConnectionMultip
 
     public void EnqueueNewSignInEmail(Guid sessionId) =>
         backgroundJobs.Enqueue<NewSignInEmailJob>(j => j.ExecuteAsync(sessionId, default));
+
+    public void EnqueueSupportReplyEmail(Guid feedbackMessageId) =>
+        backgroundJobs.Enqueue<SupportReplyEmailJob>(j => j.SendAsync(feedbackMessageId, default));
+
+    public void ScheduleSupportReplyEmail(Guid feedbackMessageId, DateTimeOffset enqueueAt) =>
+        backgroundJobs.Schedule<SupportReplyEmailJob>(j => j.SendAsync(feedbackMessageId, default), enqueueAt);
 }

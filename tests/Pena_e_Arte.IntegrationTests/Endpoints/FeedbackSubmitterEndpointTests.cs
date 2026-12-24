@@ -177,6 +177,9 @@ public class FeedbackSubmitterEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(jobs);
                     services.AddSingleton(r2);
                     services.AddSingleton(subscriptions);
+                    services.AddSingleton(Substitute.For<INotificationService>());
+                    services.AddSingleton(Substitute.For<IAppSettings>());
+                    services.AddSingleton(TimeProvider.System);
 
                     services.AddDbContext<AppDbContext>(options =>
                         options.UseTestMySql(fixture.ConnectionString));

@@ -72,4 +72,11 @@ public interface IJobScheduler
     /// <summary>SIG1: the "New sign-in to your TattooOS account" email for one new session (owners and platform admins).
     /// The session id only; the job decides whether the device is new and never runs twice for one session.</summary>
     void EnqueueNewSignInEmail(Guid sessionId);
+
+    /// <summary>Emails the other side of a support request that a reply is waiting. The message id only; the job decides
+    /// who that is and keeps to one email for each request and direction in 10 minutes.</summary>
+    void EnqueueSupportReplyEmail(Guid feedbackMessageId);
+
+    /// <summary>The same job, later: for a reply written inside those 10 minutes.</summary>
+    void ScheduleSupportReplyEmail(Guid feedbackMessageId, DateTimeOffset enqueueAt);
 }

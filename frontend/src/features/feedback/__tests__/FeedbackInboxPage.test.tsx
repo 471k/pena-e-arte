@@ -113,6 +113,17 @@ describe("FeedbackInboxPage", () => {
       .toBeLessThan(titles.findIndex((t) => t.includes("Broken button")));
   });
 
+  it("a support request's card carries the reference its email names; a bug report's card doesn't", async () => {
+    server.use(http.get("http://localhost/api/v1/platform/feedback", () => HttpResponse.json([
+      { ...REPORTS[1], id: "1a2b3c4d-0000-0000-0000-000000000000" },
+      { ...REPORTS[0], id: "9f8e7d6c-0000-0000-0000-000000000000" },
+    ])));
+    renderPage();
+
+    expect(await screen.findByText(/Studio C · owner · .* · SR-1A2B3C4D/)).toBeInTheDocument();
+    expect(screen.getByText(/Studio A · artist/)).not.toHaveTextContent("SR-");
+  });
+
   it("product feedback is its own view, newest first, with every status, and the view is in the URL", async () => {
     const user = userEvent.setup();
     renderPage();

@@ -2888,7 +2888,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "\"Support triage\" (the default) holds support requests and bug reports. It opens on \"Needs action\" (Open or Reviewing), oldest first, like a support queue; pick another status to see resolved or dismissed ones.",
       "\"Product feedback\" holds feature requests and general feedback, newest first, every status.",
       "Within a view, narrow by type and status. The view and filters are in the page's address, so a reload or a shared link opens the same list.",
-      "Click a feedback card to expand it and read the full message.",
+      "Each new support request also sends an email to the support address, and so does a requester's reply (at most one email per request in 10 minutes). The email names the request, for example SR-1A2B3C4D; the same name stands on its card here.",
+      "Click a feedback card to expand it, read the full message and answer. Your answer to a support request shows in the sender's Help, and an email tells them a reply is waiting, without repeating it.",
       "Optionally write an internal note (only visible to you, not the sender).",
       "Click a status button to mark it Open, Reviewing, Resolved, or Dismissed.",
       "Changing a report's status leaves a green receipt at the top of the list, with a link to the audit log. The receipt never shows your internal note. If it fails, your note and choice stay as they were and the message says why.",
@@ -3265,6 +3266,12 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: "Where did the menu go, or how do I make it smaller?",
     answer: "The menu is the vertical bar on the left (on a phone, the three-line button at the top left). Click the panel button at the top left of the page (next to the TattooOS name), or press Ctrl+B (Cmd+B on a Mac), to shrink it to icons; do the same to bring it back. Related pages are grouped into categories you can expand and fold.",
     relatedArticleIds: ["navigation-sidebar"],
+  },
+  {
+    id: "faq-contact-support",
+    roles: [Client, Artist, Owner],
+    question: "How do I reach TattooOS support?",
+    answer: "Open Help (the question mark, or \"More\" when the top bar is narrow), choose \"Contact Support\" and write what you need. The TattooOS team answers there, and an email tells you when a reply is waiting. The email names your request (it starts with SR-) but never repeats what was written. This also works when your studio's subscription has ended or needs attention. A closed request stays under \"Your earlier requests\"; write in it and it opens again.",
   },
   {
     id: "faq-page-not-found",

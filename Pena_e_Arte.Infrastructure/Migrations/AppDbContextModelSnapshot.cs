@@ -2115,6 +2115,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<DateTime?>("RequesterEmailedAt")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime?>("ResolvedAt")
                         .HasColumnType("datetime(6)");
 
@@ -2138,6 +2141,9 @@ namespace Pena_e_Arte.Infrastructure.Migrations
 
                     b.Property<Guid>("SubmitterUserId")
                         .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("SupportEmailedAt")
+                        .HasColumnType("datetime(6)");
 
                     b.Property<string>("Title")
                         .IsRequired()

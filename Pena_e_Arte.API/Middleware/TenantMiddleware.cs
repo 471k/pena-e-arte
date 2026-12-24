@@ -20,6 +20,10 @@ public class TenantMiddleware(RequestDelegate next)
         "/metrics",
         "/hangfire",
         "/hubs",
+        // Support is for everyone, whatever the studio's plan or status: people with a billing problem need it most
+        // (Phi, 24 Dec 2026). The admin's inbox is /api/v1/platform/feedback, which these don't cover.
+        "/api/v1/support",
+        "/api/v1/feedback",
     ];
 
     private static readonly HashSet<string> WriteMethods =

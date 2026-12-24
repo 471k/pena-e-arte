@@ -17,10 +17,11 @@ public class PostFeedbackMessageHandlerTests
     private readonly ICurrentUser _user = Substitute.For<ICurrentUser>();
     private readonly ICurrentTenant _tenant = Substitute.For<ICurrentTenant>();
     private readonly IRealtimeNotifier _realtime = Substitute.For<IRealtimeNotifier>();
+    private readonly IJobScheduler _jobs = Substitute.For<IJobScheduler>();
     private readonly Guid _ownerUserId = Guid.NewGuid();
     private readonly Guid _studioId = Guid.NewGuid();
 
-    private PostFeedbackMessageHandler CreateSut() => new(_db, _user, _tenant, _realtime);
+    private PostFeedbackMessageHandler CreateSut() => new(_db, _user, _tenant, _realtime, _jobs);
 
     private FeedbackReport SeedReport(FeedbackStatus status = FeedbackStatus.Open)
     {
@@ -136,6 +137,39 @@ public class PostFeedbackMessageHandlerTests
             new PostFeedbackMessageCommand(report.Id, new PostFeedbackMessageRequest("Closing this out")), default);
 
         report.Status.Should().Be(FeedbackStatus.Resolved);
+    }
+
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("admin")]
+    public async Task Handle_ReplyOnASupportRequest_QueuesTheEmailForExactlyThatMessage(string role)
+    {
+        FeedbackReport report = SeedReport();
+        await _db.SaveChangesAsync();
+        _user.UserId.Returns(role == "admin" ? Guid.NewGuid() : _ownerUserId);
+        _user.Role.Returns(role);
+        _tenant.StudioId.Returns(_studioId);
+
+        FeedbackMessageResponse result = await CreateSut().Handle(
+            new PostFeedbackMessageCommand(report.Id, new PostFeedbackMessageRequest("A reply")), default);
+
+        _jobs.Received(1).EnqueueSupportReplyEmail(result.Id);
+    }
+
+    [Fact]
+    public async Task Handle_ReplyOnABugReport_QueuesNoEmail()
+    {
+        FeedbackReport report = FeedbackReport.Create(
+            _studioId, _ownerUserId, "owner", "Ink Soul", FeedbackType.BugReport, "Title", "Body of the bug report.");
+        _db.FeedbackReports.Add(report);
+        await _db.SaveChangesAsync();
+        _user.UserId.Returns(Guid.NewGuid());
+        _user.Role.Returns("admin");
+
+        await CreateSut().Handle(
+            new PostFeedbackMessageCommand(report.Id, new PostFeedbackMessageRequest("Thanks, fixed")), default);
+
+        _jobs.DidNotReceive().EnqueueSupportReplyEmail(Arg.Any<Guid>());
     }
 
     [Fact]
