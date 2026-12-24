@@ -87,10 +87,10 @@ test("owner at 390px: Search is the first row of the navigation drawer, and the 
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAsOwner(page);
 
-  // The header keeps every control inline at 100% text (mobile-header.spec.ts): the search did not go there.
+  // The header keeps its few controls (mobile-header.spec.ts): the search did not go there.
   const header = page.locator("header").first();
   await expect(header.getByRole("button", { name: /search/i })).toHaveCount(0);
-  await expect(header.getByRole("button", { name: "Open help menu" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "User menu" })).toBeVisible();
 
   await page.getByRole("button", { name: "Open navigation menu" }).click();
   const drawer = page.getByRole("dialog");

@@ -424,7 +424,7 @@ async function paintedBackground(page: Page, selector: string): Promise<string> 
 
 test.describe("After Hours palette — scoped to authenticated layouts", () => {
 
-  test("themed screen and its portalled overlays (select, help sheet) render the scoped palette and pass axe", async ({ page }) => {
+  test("themed screen and its portalled overlays (select, help window) render the scoped palette and pass axe", async ({ page }) => {
     await mockApiFallback(page);
     await mockAuthLogin(page, CLIENT_TOKEN);
     await page.route("**/api/v1/artists*", async (route) => {
@@ -469,8 +469,8 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);
 
-    // Help sheet: a Radix Dialog, also portalled to <body>.
-    await page.getByRole("button", { name: "Open help menu" }).click();
+    // The help window: also a child of <body>.
+    await page.getByRole("button", { name: "Open help" }).click();
     const sheet = page.getByRole("dialog", { name: "Help" });
     await expect(sheet).toBeVisible();
     // Let the slide-in finish so axe reads settled colours, not a mid-animation frame.

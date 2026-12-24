@@ -16,8 +16,10 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+const SUPPORT_EMAIL: string = import.meta.env.VITE_CONTACT_EMAIL ?? "support@tattooos.co";
+
 export function SupportRequestForm() {
-  const [submitFeedback, { isLoading }] = useSubmitFeedbackMutation();
+  const [submitFeedback, { isLoading, isError }] = useSubmitFeedbackMutation();
 
   const {
     register,
@@ -35,14 +37,14 @@ export function SupportRequestForm() {
       toast.success("Support request sent. We'll reply here and let you know by email.");
       reset();
     } catch {
-      toast.error("Failed to send. Please try again.");
+      // Said above the button (isError), where it stays while they try again. What they wrote stays too.
     }
   }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-1">
       <p className="text-sm text-muted-foreground">
-        Can't find what you need in Guides or FAQ? Send us a message. We'll reply here and let you know by email.
+        The TattooOS team reads this and answers here and by email.
       </p>
 
       <div className="space-y-1.5">
@@ -69,6 +71,13 @@ export function SupportRequestForm() {
         />
         {errors.body && <p className="text-xs text-destructive-text">{errors.body.message}</p>}
       </div>
+
+      {isError && (
+        <p role="alert" className="text-sm text-destructive-text">
+          That didn't go through. Try again, or write to{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="underline underline-offset-2">{SUPPORT_EMAIL}</a>.
+        </p>
+      )}
 
       <Button type="submit" size="sm" disabled={isLoading} className="w-full">
         {isLoading && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}

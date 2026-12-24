@@ -3,7 +3,7 @@ import * as React from "react";
 type FocusHandler = ((event: Event) => void) | undefined;
 
 /** The element to go back to: the opener itself or, for an item of a menu that is gone by then, the button that opened the menu. */
-function openerOf(element: Element | null): HTMLElement | null {
+export function openerOf(element: Element | null): HTMLElement | null {
   if (!(element instanceof HTMLElement) || element === document.body) return null;
   const labelledBy = element.closest('[role="menu"]')?.getAttribute("aria-labelledby");
   return (labelledBy ? document.getElementById(labelledBy) : null) ?? element;

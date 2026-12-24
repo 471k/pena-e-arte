@@ -12,7 +12,7 @@ export function BookingWidget({ children }: BookingWidgetProps) {
     <div className="flex flex-col min-h-page">
       <div className="flex-1">{children}</div>
       {studio?.showPlatformBranding && (
-        <footer className="py-3 text-center text-xs text-muted-foreground border-t">
+        <footer className="help-room py-3 text-center text-xs text-muted-foreground border-t">
           <a
             href="https://app.tattooos.co"
             target="_blank"

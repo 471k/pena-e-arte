@@ -39,8 +39,7 @@ public static class SupportRequestEmails
         string subject = $"You have a reply to your support request {SupportReference.For(requestId)}";
         return new SupportRequestEmail(
             subject,
-            Wrap(subject, "To read it and write back, sign in, open Help and choose \u201CContact Support\u201D.",
-                baseUrl, "Open TattooOS"));
+            Wrap(subject, "To read it and write back, sign in and open your request.", $"{baseUrl}/?chat=request", "Open your request"));
     }
 
     private static string Wrap(string heading, string text, string url, string linkText) =>

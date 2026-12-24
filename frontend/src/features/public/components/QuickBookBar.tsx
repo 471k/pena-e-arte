@@ -1,5 +1,7 @@
+import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/shared/components/ui/button";
+import { PAGE_BAR_HEIGHT_VAR, usePublishedHeight } from "@/shared/hooks/usePublishedHeight";
 import { BOOK_BUTTON } from "./studio-page/linkStyles";
 
 /**
@@ -18,10 +20,16 @@ import { BOOK_BUTTON } from "./studio-page/linkStyles";
  * It goes at the width where the header lets go (ClientPageHeader): at 200% text on a small phone the two left 6px of
  * the page. The box under the page's top then shows the same button (StudioPhoneBox, ArtistBookingCard), so there is
  * always exactly one.
+ *
+ * It publishes its own height as --page-bar-h, 0 while it isn't shown: the help button stands on top of it (index.css).
  */
 export function QuickBookBar({ to, label }: { to: string; label: string }) {
+  const bar = useRef<HTMLDivElement>(null);
+  usePublishedHeight(bar, PAGE_BAR_HEIGHT_VAR, true);
+
   return (
     <div
+      ref={bar}
       role="region"
       aria-label="Quick book bar"
       className="sticky bottom-[var(--cookie-bar-h,0px)] z-[90] border-t border-rule bg-background/95 px-5 py-3 backdrop-blur-sm

@@ -148,7 +148,35 @@
 
 /* A page root: fills what the signed-in shell leaves (--page-min-h), or the whole window where there is no shell. */
 @utility min-h-page {
-  min-height: var(--page-min-h, 100vh);
+  min-height: calc(var(--page-min-h, 100vh) - var(--shell-help-room, 0px));
+}
+
+/* THE HELP BUTTON (SUPPORT-ASSISTANT 16.1, features/support). It stands in the corner above the cookie notice and a page's
+   own bottom bar, and the end of the page leaves room for it, so the last control can always be scrolled clear: its 56px
+   and the 16px below it. Both only while the button is there. */
+body {
+  --help-bottom: calc(16px + env(safe-area-inset-bottom, 0px) + var(--cookie-bar-h, 0px) + var(--page-bar-h, 0px));
+  --toast-bottom: calc(24px + var(--cookie-bar-h, 0px) + var(--page-bar-h, 0px));
+}
+body:has([data-help-button]) {
+  --help-room: 72px;
+  --toast-bottom: calc(var(--help-bottom) + 68px);
+}
+/* On what ends the page: the signed-in content area, a public page's footer. */
+@utility help-room {
+  &::after {
+    content: "";
+    display: block;
+    flex-shrink: 0;
+    height: var(--help-room, 0px);
+  }
+}
+/* The help window over the whole screen, with the page waiting behind it. The same as HELP_SHEET_QUERY (helpLayout.ts). */
+/* The block form: the short one splits its value at commas and would keep only the first condition. */
+@custom-variant help-sheet {
+  @media (width < 40rem), (max-height: 30rem) {
+    @slot;
+  }
 }
 
 /* OWNER-DASHBOARD 3.2: `dark:` follows the Theme choice in the account menu, as the dark token sets below do.
@@ -670,6 +698,7 @@ html:has([data-theme="public-ink"]) {
    signedInPageHeight.test.ts holds the rule; docs/claude/frontend.md explains it. */
 [data-app-shell] {
   --shell-top: 3.5rem; /* the layouts' h-14 header */
+  --shell-help-room: var(--help-room, 0px); /* the content area's own end, so a short page still fits the window */
   --page-min-h: calc(100dvh - 3.5rem - var(--cookie-bar-h, 0px) - var(--page-notice-h, 0px));
 }
 #root:has(> [data-app-shell]) {

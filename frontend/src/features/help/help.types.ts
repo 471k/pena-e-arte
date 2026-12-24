@@ -13,6 +13,8 @@ export interface HelpArticle {
   title: string;
   route?: string;
   keywords: string[];
+  /** One of the first articles to offer this role, on a page that has none of its own. */
+  suggested?: boolean;
   summary: string;
   steps: string[];
   tips?: string[];

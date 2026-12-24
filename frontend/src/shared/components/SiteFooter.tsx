@@ -29,7 +29,7 @@ export function SiteFooter({ variant = "default" }: SiteFooterProps = {}) {
   if (variant !== "default") {
     const links = variant === "studio" ? STUDIO_LINKS : POLICY_LINKS;
     return (
-      <footer className="border-t border-rule bg-background text-muted-foreground" aria-label="Site footer">
+      <footer className="help-room border-t border-rule bg-background text-muted-foreground" aria-label="Site footer">
         <div className={`${CONTAINER} flex flex-wrap items-center justify-between gap-x-8 gap-y-2 py-6`}>
           <nav aria-label="Site links" className="flex min-w-0 flex-wrap items-center gap-x-6">
             {links.map((link) => (
@@ -51,7 +51,7 @@ export function SiteFooter({ variant = "default" }: SiteFooterProps = {}) {
 
   return (
     <footer
-      className="border-t border-border/40 bg-background/95 px-4 py-6 text-center text-xs text-muted-foreground"
+      className="help-room border-t border-border/40 bg-background/95 px-4 py-6 text-center text-xs text-muted-foreground"
       aria-label="Site footer"
     >
       <nav

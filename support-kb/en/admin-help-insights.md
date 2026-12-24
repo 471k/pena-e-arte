@@ -11,7 +11,7 @@ status: published
 
 ## Summary
 
-See what studio users searched for in the in-app Help menu, including which searches returned no results. Those are the clearest signal of missing or confusing documentation.
+See what studio users searched for in Help, including which searches returned no results. Those are the clearest signal of missing or confusing documentation.
 
 ## Steps
 

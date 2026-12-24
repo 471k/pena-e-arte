@@ -39,7 +39,7 @@
      below 640px  owner 413, artist 413, client 377   (micro mark: 292 / 292 / 256)
      640px and up owner 706, artist 528, client 472   (micro mark: 585 / 407 / 351)
    Where the header is narrower than that, the micro mark shows instead, so the small lockup never
-   pushes a control into "More". A container query measures the header's CONTENT box (the layouts
+   pushes a control off the header. A container query measures the header's CONTENT box (the layouts
    mark the header `@container`), so each threshold is the need, rounded up for a few pixels of
    slack (416 / 384 / 712), minus the header's padding (px-4 = 32px below 640, sm:px-6 = 48px above).
    Thresholds are px on purpose: the lockup is an image and does not grow with text size; at larger

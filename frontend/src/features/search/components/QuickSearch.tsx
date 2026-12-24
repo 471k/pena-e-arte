@@ -55,7 +55,7 @@ interface QuickSearchProps {
  * nothing.
  */
 export function QuickSearch({ open, onOpenChange, sections, scope }: QuickSearchProps) {
-  // Opening a Help article hands over to the Help sheet, which takes focus itself.
+  // Opening a Help article hands over to the help window, which takes focus itself.
   const skipFocusReturn = useRef(false);
 
   return (

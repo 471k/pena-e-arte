@@ -204,7 +204,7 @@ describe("UserMenu", () => {
     ]);
   });
 
-  it("Help and guides opens the Help panel; Send feedback opens the layout's dialog", async () => {
+  it("Help and guides opens the help window; Send feedback opens the layout's dialog", async () => {
     const openHelp = vi.fn();
     const onFeedback = vi.fn();
     const user = userEvent.setup();

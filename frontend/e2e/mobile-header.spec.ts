@@ -56,12 +56,12 @@ for (const width of [375, 320]) {
 }
 
 // S05's last tail: 200% text on a 390px phone overflowed every role's header (owner and artist 280px, client 208,
-// admin 119, measured 23 Nov). Below its rem threshold (useHeaderFold) the header folds feedback, help and messages
-// into one "More" menu and drops the wordmark; the notification bell and the account menu stay. The text size is set
-// before the app loads, as a user's own browser setting would be.
+// admin 119, measured 23 Nov). Below its rem threshold (useHeaderFold) the header drops the wordmark. Since 24 Dec 2026
+// help has its own button in the corner, so there is no "More" menu any more: messages, the notification bell and the
+// account menu stay side by side. The text size is set before the app loads, as a user's own browser setting would be.
 for (const textSize of ["100%", "200%"] as const) {
   for (const role of ROLES) {
-    test(`${role.name} at 390px and ${textSize} text: no sideways scroll, and the header folds only when it must`, async ({ page }) => {
+    test(`${role.name} at 390px and ${textSize} text: no sideways scroll, and every control stays in the header`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 800 });
       await page.addInitScript((size) => {
         document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = size; });
@@ -78,18 +78,9 @@ for (const textSize of ["100%", "200%"] as const) {
       const header = page.locator("header").first();
       await expect(header).toBeVisible();
 
-      // Admin has only Help to fold, and a one-item menu saves nothing, so it never shows "More".
-      const folds = textSize === "200%" && role.name !== "admin";
-      const more = header.getByRole("button", { name: /^More/ });
-      const help = header.getByRole("button", { name: "Open help menu" });
-      if (folds) {
-        await expect(more).toBeVisible();
-        await expect(help).toHaveCount(0);
-      } else {
-        await expect(help).toBeVisible();
-        await expect(more).toHaveCount(0);
-      }
-      // The bell and the account menu never fold.
+      await expect(header.getByRole("button", { name: /^More/ })).toHaveCount(0);
+      if (role.name !== "admin") await expect(header.getByRole("link", { name: /^View messages/ })).toBeVisible();
+      await expect(header.getByRole("button", { name: /notifications/i })).toBeVisible();
       await expect(header.getByRole("button", { name: "User menu" })).toBeVisible();
 
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
@@ -98,14 +89,9 @@ for (const textSize of ["100%", "200%"] as const) {
         ...Array.from(document.querySelector("header")!.querySelectorAll("*")).map((el) => el.getBoundingClientRect().right)));
       expect(headerRight, "a header control sits past the viewport edge").toBeLessThanOrEqual(390);
 
-      if (folds) {
-        // What folded is still one tap away.
-        await more.click();
-        await expect(page.getByRole("menuitem", { name: "Help" })).toBeVisible();
-        await expect(page.getByRole("menuitem", { name: /^Messages/ })).toBeVisible();
-        await page.getByRole("menuitem", { name: "Help" }).click();
-        await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();
-      }
+      // Help is one tap away, outside the header.
+      await page.getByRole("button", { name: "Open help" }).click();
+      await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();
     });
   }
 }

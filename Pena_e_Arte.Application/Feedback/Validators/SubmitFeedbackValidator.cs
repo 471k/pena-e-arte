@@ -26,7 +26,7 @@ public class SubmitFeedbackValidator : AbstractValidator<SubmitFeedbackCommand>
             .Must(v => Enum.TryParse<FeedbackType>(v, ignoreCase: true, out _))
             .WithMessage("Type must be BugReport, FeatureRequest, General, or SupportRequest.");
 
-        // Clients can only reach this endpoint via the Help menu's Contact Support flow —
+        // Clients can only reach this endpoint via the help window's "Talk to a person" —
         // Bug Report / Feature Request / General stay restricted to studio staff.
         RuleFor(x => x.Request.Type)
             .Must(v => !string.Equals(currentUser.Role, "client", StringComparison.OrdinalIgnoreCase)

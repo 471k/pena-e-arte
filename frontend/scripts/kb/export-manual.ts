@@ -28,6 +28,7 @@ function fields(entry: KbEntry): [string, string][] {
     ["title", quote(entry.title)],
     ...(entry.route === undefined ? [] : [["route", quote(entry.route)] as [string, string]]),
     ["keywords", inOneLine(entry.keywords)],
+    ...(entry.suggested ? [["suggested", "true"] as [string, string]] : []),
     ["summary", quote(plain(entry.summary))],
     ["steps", oneBelowTheOther(texts(entry.steps))],
     ...(entry.tips ? [["tips", oneBelowTheOther(texts(entry.tips))] as [string, string]] : []),

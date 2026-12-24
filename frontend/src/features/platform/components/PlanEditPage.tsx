@@ -4,6 +4,7 @@ import { useNavigate, useParams, useBlocker, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AUDIT_ACTIONS, makeReceipt, type ActionReceipt } from "./receipts";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
+import { PAGE_BAR_HEIGHT_VAR, usePublishedHeight } from "@/shared/hooks/usePublishedHeight";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowLeft, Loader2 } from "lucide-react";
@@ -240,6 +241,8 @@ export function PlanEditPage() {
   // Load the form once per plan, not on every refetch of the plans list, so a refetch with changed
   // content can't replace an edit in progress (A07a cleanup, finding 2). onSubmit resets after a save.
   const formLoadedFor = useRef<string | null>(null);
+  const mobileBar = useRef<HTMLDivElement>(null);
+  usePublishedHeight(mobileBar, PAGE_BAR_HEIGHT_VAR, !(isEditMode && isLoading) && !notFound);
   useEffect(() => {
     if (plan && formLoadedFor.current !== plan.id) {
       formLoadedFor.current = plan.id;
@@ -543,12 +546,14 @@ export function PlanEditPage() {
       </main>
 
       {/* Sticky mobile footer — desktop uses the header actions instead. It sits on top of the cookie notice while that
-          shows (--cookie-bar-h, CookieConsentBanner), which otherwise covered Cancel and Save on a phone. */}
-      <div className="page-md:hidden fixed bottom-[var(--cookie-bar-h,0px)] inset-x-0 z-10 flex gap-2 border-t bg-background px-4 py-3">
-        <Button type="button" variant="ghost" className="flex-1" onClick={() => navigate("/platform/plans")}>
+          shows (--cookie-bar-h, CookieConsentBanner), which otherwise covered Cancel and Save on a phone. The help button
+          sits on top of this one (--page-bar-h). */}
+      <div ref={mobileBar} className="page-md:hidden fixed bottom-[var(--cookie-bar-h,0px)] inset-x-0 z-10 flex gap-2 border-t bg-background px-4 py-3">
+        {/* px-2: at 200% text both still fit beside each other at 320px. */}
+        <Button type="button" variant="ghost" className="flex-1 px-2" onClick={() => navigate("/platform/plans")}>
           Cancel
         </Button>
-        <Button type="submit" form="plan-edit-form" className="flex-1 gap-1.5" disabled={saving}>
+        <Button type="submit" form="plan-edit-form" className="flex-1 gap-1.5 px-2" disabled={saving}>
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           Save
         </Button>

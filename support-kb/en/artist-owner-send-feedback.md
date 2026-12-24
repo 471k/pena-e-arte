@@ -14,7 +14,7 @@ Report a bug, request a feature, or share general feedback with the team, with a
 
 ## Steps
 
-1. Open your account menu (your name or initial, top right) and choose "Send feedback", or open Help (the question mark, or "More" when the top bar is narrow): "Send feedback" is its last item.
+1. Open your account menu (your name or initial, top right) and choose "Send feedback", or open Help (the round button at the bottom right): "Send feedback" is its last item.
 2. Pick a Type (Bug Report, Feature Request, or General), then add a Title and Description.
 3. Got screenshots or photos to add? Attach up to 3 (JPEG, PNG or WebP) under "Attachments". Click the box to pick files.
 4. Click "Send Feedback".
