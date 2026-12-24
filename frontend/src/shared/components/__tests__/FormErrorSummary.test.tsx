@@ -5,7 +5,7 @@ import { FormErrorSummary } from "@/shared/components/FormErrorSummary";
 
 const items = [
   { fieldId: "email", label: "Email", message: "Enter a valid email" },
-  { fieldId: "images-AreaPhoto", label: "Area photo", message: "A photo of the area is required." },
+  { fieldId: "images-AreaPhoto", label: "Photo of the area", message: "A photo of the area is required." },
 ];
 
 function Form({ attempt, list = items }: { attempt: number; list?: typeof items }) {
@@ -14,7 +14,7 @@ function Form({ attempt, list = items }: { attempt: number; list?: typeof items 
       <FormErrorSummary items={list} attempt={attempt} />
       <label htmlFor="email">Email</label>
       <input id="email" />
-      <input id="images-AreaPhoto" type="file" className="sr-only" aria-label="Area photo" />
+      <input id="images-AreaPhoto" type="file" className="sr-only" aria-label="Photo of the area" />
     </form>
   );
 }
@@ -33,10 +33,15 @@ describe("FormErrorSummary (S04)", () => {
     expect(summary).toHaveFocus();
   });
 
+  it("after a question it writes no colon", () => {
+    render(<Form attempt={1} list={[{ fieldId: "email", label: "What would you like done?", message: "Tell us what you'd like done." }]} />);
+    expect(screen.getByRole("link", { name: "What would you like done? Tell us what you'd like done." })).toBeInTheDocument();
+  });
+
   it("each link moves focus to its own field, including errors kept outside the form library", async () => {
     const user = userEvent.setup();
     render(<Form attempt={1} />);
-    await user.click(screen.getByRole("link", { name: /area photo/i }));
+    await user.click(screen.getByRole("link", { name: /photo of the area/i }));
     expect(document.getElementById("images-AreaPhoto")).toHaveFocus();
     await user.click(screen.getByRole("link", { name: /email/i }));
     expect(screen.getByLabelText("Email", { selector: "#email" })).toHaveFocus();

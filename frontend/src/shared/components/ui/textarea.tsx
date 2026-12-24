@@ -14,6 +14,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
           "disabled:cursor-not-allowed disabled:opacity-50",
           // Error state by construction: a field marked aria-invalid looks invalid (slice 6a).
           "aria-invalid:border-destructive-text aria-invalid:focus-visible:ring-destructive-text",
+          "in-data-client-page:text-base",
           className
         )}
         ref={ref}

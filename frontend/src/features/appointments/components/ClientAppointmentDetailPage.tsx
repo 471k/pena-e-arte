@@ -370,7 +370,7 @@ function Design({ appt, canAddImages }: { appt: AppointmentResponse; canAddImage
               )}
             </dl>
           )}
-          <AppointmentImageGallery label="Area photo" imageAlt="Area photo" urls={areaPhotoUrls} />
+          <AppointmentImageGallery label="Photo of the area" imageAlt="Photo of the area" urls={areaPhotoUrls} />
           <AppointmentImageGallery label="Reference images" imageAlt="Reference image" urls={referenceUrls} />
         </>
       )}

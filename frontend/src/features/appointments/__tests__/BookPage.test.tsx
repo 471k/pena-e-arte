@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from "vitest";
 import { studioWallInstant } from "@/shared/utils/studioDay";
 import { render, screen, cleanup, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -74,6 +74,9 @@ const ARTIST: ArtistResponse = {
   createdAt: "2024-01-01T00:00:00Z",
   updatedAt: "2024-01-01T00:00:00Z",
 };
+
+// Two artists, so the form asks who. With one it does not: "a studio with one artist" below.
+const SECOND_ARTIST: ArtistResponse = { ...ARTIST, id: "a-002", firstName: "Marco", lastName: "Artista", email: "marco.artista@studio.test" };
 
 const MY_CLIENT: ClientResponse = {
   id: "c-001", studioId: "s-001",
@@ -162,6 +165,14 @@ const CREATED_APPT: AppointmentResponse = {
   notes: null, createdAt: "2024-01-01T00:00:00Z",
 };
 
+/** The part of the public studio that the page reads. */
+function publicStudio(slug: string, showBookingCta: boolean): Record<string, unknown> {
+  return {
+    studioId: "s-001", name: "Test Studio", slug, city: "Tirana", timezone: "Europe/Tirane", currency: "EUR", countryCode: "AL",
+    phoneNumber: "+355691234567", socialLinks: [], artists: [], showBookingCta,
+  };
+}
+
 // ── MSW server ─────────────────────────────────────────────────────────────────
 
 // The presigned upload URL must be resolvable by MSW (i.e., absolute localhost URL).
@@ -174,7 +185,9 @@ const server = setupServer(
   http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json({
     cardPaymentsAvailable: true, pokEnvironment: "staging", currency: "EUR", cardUnavailableReason: null, savedCardsAvailable: false,
   })),
-  http.get("http://localhost/api/v1/artists",                 () => HttpResponse.json([ARTIST])),
+  http.get("http://localhost/api/v1/artists",                 () => HttpResponse.json([ARTIST, SECOND_ARTIST])),
+  // BookPage asks whether anyone at the client's studio can be booked.
+  http.get("http://localhost/api/v1/public/studios/:slug",    ({ params }) => HttpResponse.json(publicStudio(String(params.slug), true))),
   http.get("http://localhost/api/v1/clients/me",              () => HttpResponse.json(MY_CLIENT)),
   http.get("http://localhost/api/v1/clients",                 () => HttpResponse.json([MY_CLIENT, STAFF_CLIENT])),
   http.get("http://localhost/api/v1/deposit-rules",           () => HttpResponse.json([ACTIVE_RULE, INACTIVE_RULE])),
@@ -366,7 +379,7 @@ describe("BookPage", () => {
 
   it("renders descriptive subtitle about the request flow", () => {
     renderBookPage();
-    expect(screen.getByText(/the studio will confirm within 24 hours/i)).toBeInTheDocument();
+    expect(screen.getByText("Send a request, and the studio replies within 24 hours.")).toBeInTheDocument();
   });
 
   it("renders a back navigation link", () => {
@@ -377,6 +390,16 @@ describe("BookPage", () => {
   it("links to the client's bookings, which moved to their home (C01)", () => {
     renderBookPage();
     expect(screen.getByRole("link", { name: "See my bookings" })).toHaveAttribute("href", "/my-appointments");
+  });
+
+  it("where nobody can be booked it says so instead of showing the form", async () => {
+    server.use(http.get("http://localhost/api/v1/public/studios/:slug", ({ params }) =>
+      HttpResponse.json(publicStudio(String(params.slug), false))));
+    renderBookPage();
+    expect(await screen.findByRole("heading", { name: "No online booking yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Call +355691234567" })).toHaveAttribute("href", "tel:+355691234567");
+    expect(screen.queryByRole("button", { name: /send request/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/replies within 24 hours/)).not.toBeInTheDocument();
   });
 });
 
@@ -400,7 +423,7 @@ describe("BookAppointmentForm", () => {
     expect(await screen.findByText("Luna Artista")).toBeInTheDocument();
   });
 
-  it("renders the Date & Time field", () => {
+  it("renders the date and time field", () => {
     renderForm();
     expect(screen.getByLabelText(/date.*time/i)).toBeInTheDocument();
   });
@@ -440,20 +463,20 @@ describe("BookAppointmentForm", () => {
   it("Notes hint sends health details to the intake question, and says notes are emailed", () => {
     renderForm();
     // Option B (5 Dec 2026): a note reaches the studio's and artist's emails, so health details belong in the
-    // intake's "Anything else I should know?" (never emailed). The hint is the field's accessible description.
+    // intake's "Anything your artist should know?" (never emailed). The hint is the field's accessible description.
     const notes = screen.getByLabelText(/^notes$/i);
-    expect(notes).toHaveAccessibleDescription(/health details.*anything else i should know\?.*emailed to the studio and your artist/i);
+    expect(notes).toHaveAccessibleDescription(/health details.*anything your artist should know\?.*emailed to the studio and your artist/i);
   });
 
-  it("renders the 'Request Appointment' submit button", () => {
+  it("renders the 'Send request' submit button", () => {
     renderForm();
-    expect(screen.getByRole("button", { name: /request appointment/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /send request/i })).toBeInTheDocument();
   });
 
   it("helper text below button explains 24-hour confirmation", async () => {
     renderForm();
     await screen.findByText("Luna Artista");
-    expect(screen.getByText(/artist will confirm.*24 hours/i)).toBeInTheDocument();
+    expect(screen.getByText("The studio replies within 24 hours.")).toBeInTheDocument();
   });
 
   it("required fields have required asterisk in their label", async () => {
@@ -548,7 +571,7 @@ describe("BookAppointmentForm", () => {
     const user = userEvent.setup();
     renderForm();
     await screen.findByText("Luna Artista");
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
     const errorP = await screen.findByText("Select an artist", { selector: "p" });
     expect(errorP).toBeInTheDocument();
   });
@@ -604,7 +627,7 @@ describe("BookAppointmentForm", () => {
     );
 
     await screen.findByText(/slot already booked/i);
-    expect(screen.getByRole("button", { name: /request appointment/i }))
+    expect(screen.getByRole("button", { name: /send request/i }))
       .toBeDisabled();
   });
 
@@ -621,7 +644,7 @@ describe("BookAppointmentForm", () => {
     await user.type(screen.getByLabelText(/date.*time/i), formatted);
     await fillTattooDescription(user);
 
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
     expect(await screen.findByText("Appointment requested!")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /book another/i })).toBeInTheDocument();
   });
@@ -643,7 +666,7 @@ describe("BookAppointmentForm", () => {
     await user.type(screen.getByLabelText(/date.*time/i), futureDate.toISOString().slice(0, 16));
     await fillTattooDescription(user);
 
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
     expect(await screen.findByText(/secure your slot with a deposit/i)).toBeInTheDocument();
     expect(screen.getByText("€50")).toBeInTheDocument();
   });
@@ -662,7 +685,7 @@ describe("BookAppointmentForm", () => {
     await user.click(await screen.findByRole("option", { name: "Luna Artista" }));
     await user.type(screen.getByLabelText(/date.*time/i), new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16));
     await fillTattooDescription(user);
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
     await screen.findByText(/secure your slot/i);
     await user.click(screen.getByText(/sort the deposit out later/i));
     expect(await screen.findByText("The studio will contact you about the deposit. The artist will confirm soon.")).toBeInTheDocument();
@@ -677,10 +700,10 @@ describe("BookAppointmentForm", () => {
     await user.click(await screen.findByRole("option", { name: "Luna Artista" }));
     await user.type(screen.getByLabelText(/date.*time/i), new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16));
     await fillTattooDescription(user);
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
     await screen.findByText("Appointment requested!");
     await user.click(screen.getByRole("button", { name: /book another/i }));
-    expect(screen.getByRole("button", { name: /request appointment/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /send request/i })).toBeInTheDocument();
   });
 
   // ── Let the studio choose ───────────────────────────────────────────────────
@@ -713,7 +736,7 @@ describe("BookAppointmentForm", () => {
       new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16),
     );
     await fillTattooDescription(user);
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
 
     await screen.findByText("Appointment requested!");
     expect(capturedBody).toMatchObject({ artistId: null });
@@ -739,7 +762,7 @@ describe("BookAppointmentForm", () => {
     await fillTattooDescription(user);
     await user.click(screen.getByLabelText(/style \(optional\)/i));
     await user.click(await screen.findByRole("option", { name: "Japanese" }));
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
 
     await screen.findByText("Appointment requested!");
     expect(capturedBody).toMatchObject({ style: "japanese" });
@@ -763,7 +786,7 @@ describe("BookAppointmentForm", () => {
       new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16),
     );
     await fillTattooDescription(user);
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
 
     await screen.findByText("Appointment requested!");
     expect(capturedBody).toMatchObject({ style: null });
@@ -786,13 +809,13 @@ describe("BookAppointmentForm", () => {
     const user = userEvent.setup();
     renderForm();
     await screen.findByText("Luna Artista");
-    expect(await screen.findByText(/studio time, Asia\/Tokyo/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Times are the studio's/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("switch", { name: /let the studio choose my artist/i }));
     await user.type(screen.getByLabelText(/date.*time/i), "2030-03-05T22:00");
     await fillTattooDescription(user);
     await waitFor(() => expect(checkedDates).toContain("2030-03-05T13:00:00.000Z"), { timeout: 3000 });
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
 
     await screen.findByText("Appointment requested!");
     expect(capturedBody).toMatchObject({ date: "2030-03-05T13:00:00.000Z" });
@@ -807,7 +830,7 @@ describe("BookAppointmentForm", () => {
     await user.click(screen.getByRole("switch", { name: /let the studio choose my artist/i }));
     fireEvent.change(screen.getByLabelText(/date.*time/i), { target: { value: "2020-01-01T10:00" } });
     await fillTattooDescription(user);
-    fireEvent.submit(screen.getByRole("button", { name: /request appointment/i }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: /send request/i }).closest("form")!);
     expect(await screen.findByText("Appointment must be in the future")).toBeInTheDocument();
   });
 
@@ -871,7 +894,7 @@ describe("BookAppointmentForm", () => {
       new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16),
     );
     await fillTattooDescription(user);
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
 
     expect(await screen.findByText("The studio will assign an artist and confirm soon.")).toBeInTheDocument();
   });
@@ -879,7 +902,7 @@ describe("BookAppointmentForm", () => {
 
 // ── BookAppointmentForm — reference images ─────────────────────────────────────
 
-// Two CategorizedImagesField instances now render (Area photo, then Reference images) —
+// Two CategorizedImagesField instances now render (Photo of the area, then Reference images) —
 // this block exercises the Reference one specifically, matching its original intent.
 function getImageFileInput() {
   return document.querySelectorAll<HTMLInputElement>("input[type=file]")[1]!;
@@ -893,7 +916,7 @@ function makePng(name = "ref.png") {
 // test that submits the form needs it filled, whether via this helper or inline.
 async function fillTattooDescription(user: ReturnType<typeof userEvent.setup>) {
   await user.type(
-    screen.getByLabelText(/what are you looking to get done/i),
+    screen.getByLabelText(/what would you like done/i),
     "A small rose on the forearm",
   );
 }
@@ -912,24 +935,24 @@ async function fillMinimalValidForm(user: ReturnType<typeof userEvent.setup>) {
 // ── C02: one sectioned page with a final review (not a wizard) ────────────────
 
 describe("BookAppointmentForm — C02 sections and review", () => {
-  const review = () => screen.getByRole("region", { name: "3. Review your request" });
+  const review = () => screen.getByRole("region", { name: "3. Check and send" });
 
   it("is one page in three sections ending in a review, with no step navigation", async () => {
     renderForm();
     await screen.findByText("Luna Artista");
     expect(screen.getByRole("heading", { level: 2, name: "1. Session" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "2. Idea & references" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "3. Review your request" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "2. Idea and photos" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "3. Check and send" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(continue|next)$/i })).toBeNull();
     // Every field is mounted at once, so nothing entered can be lost by moving between sections.
-    expect(screen.getByLabelText(/what are you looking to get done/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/what would you like done/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/date.*time/i)).toBeInTheDocument();
   });
 
   it("says a request is not a confirmed appointment", async () => {
     renderForm();
     await screen.findByText("Luna Artista");
-    expect(screen.getByTestId("review-request")).toHaveTextContent("A request, not a confirmed appointment");
+    expect(screen.getByTestId("review-request")).toHaveTextContent("This is a request, not a confirmed appointment. The studio replies by email.");
   });
 
   it("reflects what was entered, in the studio's own time", async () => {
@@ -950,14 +973,14 @@ describe("BookAppointmentForm — C02 sections and review", () => {
     await fillTattooDescription(user);
     expect(screen.queryByRole("button", { name: "Back to review" })).toBeNull();
 
-    await user.click(within(review()).getByRole("button", { name: "Change idea & references" }));
-    expect(screen.getByRole("heading", { name: "2. Idea & references" })).toHaveFocus();
-    expect(screen.getByLabelText(/what are you looking to get done/i)).toHaveValue("A small rose on the forearm");
+    await user.click(within(review()).getByRole("button", { name: "Change idea and photos" }));
+    expect(screen.getByRole("heading", { name: "2. Idea and photos" })).toHaveFocus();
+    expect(screen.getByLabelText(/what would you like done/i)).toHaveValue("A small rose on the forearm");
     // Only the section opened from the review offers the way back.
     expect(screen.getAllByRole("button", { name: "Back to review" })).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: "Back to review" }));
-    expect(screen.getByRole("heading", { name: "3. Review your request" })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "3. Check and send" })).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Back to review" })).toBeNull();
     expect(within(review()).getByText("A small rose on the forearm")).toBeInTheDocument();
   });
@@ -985,7 +1008,7 @@ describe("BookAppointmentForm — C02 sections and review", () => {
     await screen.findByText("Luna Artista");
     await user.click(screen.getByRole("switch", { name: /let the studio choose my artist/i }));
     await waitFor(() => expect(screen.getByTestId("review-deposit")).toHaveTextContent("once the studio assigns one"));
-    expect(screen.getByTestId("review-request")).toHaveTextContent("The studio assigns an artist, then confirms it.");
+    expect(screen.getByTestId("review-request")).toHaveTextContent("This is a request, not a confirmed appointment. The studio picks an artist and replies by email.");
   });
 
   it("with a percentage rule and a chosen artist, estimates from that artist's rate", async () => {
@@ -1078,10 +1101,10 @@ describe("BookAppointmentForm — reference images", () => {
 
     // Wait for the upload to finish — the button relabels once no image is "uploading".
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /request appointment/i })).not.toBeDisabled();
+      expect(screen.getByRole("button", { name: /send request/i })).not.toBeDisabled();
     });
 
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
 
     await screen.findByText("Appointment requested!");
     expect(capturedBody).toEqual(
@@ -1101,7 +1124,7 @@ describe("BookAppointmentForm — reference images", () => {
     renderForm();
     await fillMinimalValidForm(user);
 
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
 
     await screen.findByText("Appointment requested!");
     expect(capturedBody).not.toBeNull();
@@ -1776,11 +1799,11 @@ describe("BookAppointmentForm — flash catalog booking", () => {
     renderFormWithFlashDesign({ flashDesignId: "d-001", flashDesignTitle: "Rose", flashDesignImageUrl: null });
     await user.click(await screen.findByRole("combobox", { name: /select artist/i }));
     await user.click(await screen.findByRole("option", { name: /luna artista/i }));
-    fireEvent.change(screen.getByLabelText(/date & time/i), { target: { value: "2099-01-01T10:00" } });
+    fireEvent.change(screen.getByLabelText(/date and time/i), { target: { value: "2099-01-01T10:00" } });
     await user.click(screen.getByRole("combobox", { name: /session length/i }));
     await user.click(await screen.findByRole("option", { name: "1 hour" }));
-    fireEvent.change(screen.getByLabelText(/what are you looking to get done/i), { target: { value: "A small rose" } });
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    fireEvent.change(screen.getByLabelText(/what would you like done/i), { target: { value: "A small rose" } });
+    await user.click(screen.getByRole("button", { name: /send request/i }));
 
     await waitFor(() => expect(catalogRequestBody).toBeDefined());
     expect(normalCreateWasCalled).toBe(false);
@@ -1881,7 +1904,7 @@ describe("BookAppointmentForm — C04: a service, not a duration", () => {
     const user = userEvent.setup();
     renderForm(Role.Client);
     await screen.findByRole("combobox", { name: /service/i });
-    await user.click(screen.getByRole("button", { name: /request appointment/i }));
+    await user.click(screen.getByRole("button", { name: /send request/i }));
     const summary = await screen.findByRole("alert", { name: /things? to fix/i });
     expect(within(summary).getByRole("link", { name: /service/i })).toHaveAttribute("href", "#serviceId");
   });
@@ -1980,7 +2003,7 @@ describe("BookAppointmentForm — S11: a booking link's artist and service", () 
       }),
       http.get("http://localhost/api/v1/artists", () => {
         if (!onLinkedStudio) listsAskedTooEarly = true;
-        return HttpResponse.json([ARTIST]);
+        return HttpResponse.json([ARTIST, SECOND_ARTIST]);
       }),
     );
     renderAt(LINK);
@@ -2019,17 +2042,76 @@ describe("BookAppointmentForm — S11: a booking link's artist and service", () 
     expect(screen.getByRole("switch", { name: /let the studio choose my artist/i })).toBeChecked();
   });
 
-  it.each([
-    ["a waitlist claim", { waitlistClaim: { token: "tok", artistId: null, slotStart: null, durationMinutes: 60 } }],
-    ["a flash design", { flashDesignId: "f-1", flashDesignTitle: "Swallow" }],
-  ])("%s keeps its own form", async (_name, state) => {
+  it("a waitlist claim keeps its own form", async () => {
     withLinkedStudio();
-    renderAt(LINK, state);
+    renderAt(LINK, { waitlistClaim: { token: "tok", artistId: null, slotStart: null, durationMinutes: 60 } });
     await formReady();
     expect(service()).toHaveTextContent("Something else");
     await screen.findByText(/Test Studio · Europe\/Tirane/); // the public studio, and so the link's artist, has loaded
     expect(service()).toHaveTextContent("Something else");
     expect(screen.queryByRole("combobox", { name: "Select artist" })?.textContent ?? "").not.toContain("Luna");
+  });
+
+  it("a flash design takes the link's artist, whose design it is, and leaves the service to the person", async () => {
+    withLinkedStudio();
+    renderAt(LINK.replace("&service=svc-1", ""), { flashDesignId: "f-1", flashDesignTitle: "Swallow" });
+    await formReady();
+    await waitFor(() => expect(artist()).toHaveTextContent("Luna Artista"));
+    expect(service()).toHaveTextContent("Something else");
+  });
+});
+
+// ── STUDIO-ARTIST-BOOK: a studio with one artist ──────────────────────────────
+describe("BookAppointmentForm — a studio with one artist", () => {
+  const slotsAskedFor: (string | null)[] = [];
+  beforeEach(() => {
+    slotsAskedFor.length = 0;
+    server.use(
+      http.get("http://localhost/api/v1/artists", () => HttpResponse.json([ARTIST])),
+      http.get("http://localhost/api/v1/appointments/available-slots", ({ request }) => {
+        slotsAskedFor.push(new URL(request.url).searchParams.get("artistId"));
+        return HttpResponse.json({ from: "2026-01-01", to: "2026-01-07", durationMinutes: 60, stepMinutes: 60, days: [], nextAvailable: null });
+      }),
+    );
+  });
+  const reviewed = (label: string) => screen.getByText(label, { selector: "dt" }).nextElementSibling;
+
+  it("chooses them, asks for open times at once, and shows neither the artist field nor the studio's choice", async () => {
+    let saves = 0;
+    server.use(http.put("http://localhost/api/v1/booking-drafts/mine", () => { saves += 1; return new HttpResponse(null, { status: 500 }); }));
+    renderForm();
+    await waitFor(() => expect(reviewed("Artist")).toHaveTextContent("Luna Artista"));
+    await waitFor(() => expect(slotsAskedFor).toContain("a-001"));
+    expect(screen.queryByRole("combobox", { name: "Select artist" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: /let the studio choose/i })).not.toBeInTheDocument();
+    expect(screen.getByText("When, and for how long.")).toBeInTheDocument();
+    // Nobody typed anything: no question before leaving, and no draft (the autosave waits 1.5 s).
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 1800));
+    expect(saves).toBe(0);
+  });
+
+  it("an artist kept in a draft who has left since: the question comes back", async () => {
+    server.use(http.get("http://localhost/api/v1/booking-drafts/mine", () => HttpResponse.json({
+      payload: JSON.stringify({
+        form: { artistId: "a-left", bookAnyArtist: false, scheduledAt: "", durationMinutes: 60, serviceId: null, promoCode: "", notes: "Draft note" },
+        intake: { tattooDescription: "A rose", style: "", referralSource: "", referralSourceOther: "" }, desiredPlacement: [], referralCode: "",
+      }),
+      images: [], savedAt: "2026-11-20T10:00:00Z", expiresAt: "2026-11-27T10:00:00Z",
+    })));
+    renderForm();
+    await userEvent.setup().click(await screen.findByRole("button", { name: /resume it/i }));
+    expect(await screen.findByDisplayValue("Draft note")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Select artist" })).toBeInTheDocument();
+    expect(reviewed("Artist")).toHaveTextContent("Not chosen yet");
+  });
+
+  it("staff still read \"Who, what and when.\": they choose the client", async () => {
+    renderForm(Role.Owner);
+    await waitFor(() => expect(reviewed("Artist")).toHaveTextContent("Luna Artista"));
+    expect(screen.getByText("Who, what and when.")).toBeInTheDocument();
   });
 });
 
@@ -2061,12 +2143,12 @@ describe("Saved booking drafts (S04): everything but the safety notes", () => {
     renderForm(Role.Client);
 
     const notice = await screen.findByRole("region", { name: /unfinished booking request/i });
-    expect(notice).toHaveTextContent(/except your answer to "anything else i should know\?", because it can hold health details/i);
+    expect(notice).toHaveTextContent(/except your answer to "anything your artist should know\?", because it can hold health details/i);
     await user.click(within(notice).getByRole("button", { name: /resume it/i }));
 
     expect(await screen.findByDisplayValue("A rose on the forearm")).toBeInTheDocument();
     expect(screen.getByLabelText("Notes")).toHaveValue("Bring the sketch");
-    expect(screen.getByLabelText("Anything else I should know?")).toHaveValue("");
+    expect(screen.getByLabelText("Anything your artist should know? (optional)")).toHaveValue("");
     expect(screen.queryByRole("region", { name: /unfinished booking request/i })).not.toBeInTheDocument();
   });
 
@@ -2102,8 +2184,8 @@ describe("Saved booking drafts (S04): everything but the safety notes", () => {
     renderForm(Role.Client);
     await waitFor(() => expect(screen.queryByText(/checking for a booking you started earlier/i)).not.toBeInTheDocument());
 
-    await user.type(await screen.findByLabelText(/what are you looking to get done/i), "A peony");
-    await user.type(screen.getByLabelText("Anything else I should know?"), "Allergic to latex");
+    await user.type(await screen.findByLabelText(/what would you like done/i), "A peony");
+    await user.type(screen.getByLabelText("Anything your artist should know? (optional)"), "Allergic to latex");
 
     await waitFor(() => expect(saved).toContain("A peony"), { timeout: 5000 });
     expect(holdsKey(saved!, "safetyNotes")).toBe(false);
@@ -2141,14 +2223,14 @@ describe("Saved booking drafts (S04): everything but the safety notes", () => {
     const alert = (await screen.findByText(/couldn't check for a booking you started earlier/i)).closest("[role='alert']");
     expect(alert).toHaveTextContent(/you can still book from scratch/i);
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/what are you looking to get done/i)).toBeEnabled();
+    expect(screen.getByLabelText(/what would you like done/i)).toBeEnabled();
   });
 
   it("staff booking forms keep no drafts", async () => {
     let asked = 0;
     server.use(http.get("http://localhost/api/v1/booking-drafts/mine", () => { asked += 1; return new HttpResponse(null, { status: 204 }); }));
     renderForm(Role.Owner);
-    await screen.findByLabelText(/what are you looking to get done/i);
+    await screen.findByLabelText(/what would you like done/i);
     expect(asked).toBe(0);
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { Button }   from "@/shared/components/ui/button";
 import { Input }    from "@/shared/components/ui/input";
 import { ToggleSwitch } from "@/shared/components/ui/toggle-switch";
@@ -50,8 +50,11 @@ import {
 } from "@/features/appointments/components/BookingSections";
 import { useBookingSections } from "@/features/appointments/components/useBookingSections";
 import { formatStudioTime } from "@/shared/utils/formatInStudioTimezone";
-import { bodyZoneLabel } from "@/features/clients/components/BodyMap";
-import { TattooIntakeFields } from "@/features/appointments/components/TattooIntakeFields";
+import { bodyZonesInWords } from "@/features/clients/components/BodyMap";
+import { FlashDesignNotice } from "@/features/appointments/components/FlashDesignNotice";
+import type { FlashDesignHandoff } from "@/features/appointments/flashDesignHandoff";
+import { sessionDescription, studioTimesHint, useOnlyArtist } from "@/features/appointments/onlyArtist";
+import { ReferralSourceField, SafetyNotesField, TattooIdeaFields } from "@/features/appointments/components/TattooIntakeFields";
 import { validateTattooIntake, type TattooIntakeValues } from "@/features/appointments/components/tattooIntakeValidation";
 import { CategorizedImagesField } from "@/features/appointments/components/CategorizedImagesField";
 import { DesiredPlacementField } from "@/features/appointments/components/DesiredPlacementField";
@@ -59,6 +62,8 @@ import { SlotAvailabilityIndicator } from "@/features/appointments/components/Sl
 import { AppointmentAttachmentCategory } from "@/features/appointments/appointment.types";
 import { claimHandoffDefaults, claimHandoffScheduledAt, type WaitlistClaimHandoff } from "@/features/waitlist/waitlistClaim";
 import { WaitlistClaimNotice } from "@/features/waitlist/components/WaitlistClaimNotice";
+import { GuestBookingHeading, GuestBookingSent, HaveTheseReady } from "./GuestBookingIntro";
+import { GUEST_COLUMNS } from "./guestBookingLayout";
 
 const VALID_DURATIONS = [30, 45, 60, 90, 120, 180, 240, 300, 360, 480] as const;
 // Mirrors GetPresignedGuestUploadUrlValidator's accepted content types. The size limit it also checks is
@@ -145,20 +150,37 @@ function clip(text: string, max = 160): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
+/** Both kinds of photo are needed here, so one of them alone still counts as missing. */
+function photosInReview(area: number, reference: number): { value: string; missing?: boolean } {
+  if (area + reference === 0) return { value: "None added yet", missing: true };
+  const ofArea = area === 0 ? "no photo of the area yet" : area === 1 ? "1 photo of the area" : `${area} photos of the area`;
+  const ofIdea = reference === 0 ? "no reference image yet" : reference === 1 ? "1 reference image" : `${reference} reference images`;
+  return { value: `${ofArea}, ${ofIdea}`, missing: area === 0 || reference === 0 };
+}
+
 interface GuestBookAppointmentFormProps {
   slug: string;
   /** C09: set when the visit came from a waitlist claim page (BookPage reads it from router state). */
   waitlistClaim?: WaitlistClaimHandoff | null;
   /** The artist and service the booking link chose (S11). */
   link?: BookingLinkChoice;
+  /** The flash design whose "Book this design" opened the page. It goes along in the request's words. */
+  flashDesign?: FlashDesignHandoff | null;
 }
 
 const NO_LINK: BookingLinkChoice = { artistSlug: null, serviceId: null };
 
+// Two fields side by side where both get at least 17.5rem, else under each other: a phone, or large text.
+const PAIR = "grid grid-cols-[repeat(auto-fit,minmax(min(17.5rem,100%),1fr))] items-start gap-x-4 gap-y-6";
+const ERROR = "text-destructive-text";
+/** Where a session length stands that nobody is asked for: as high as the field it replaces. */
+const LENGTH_TEXT = "flex min-h-12 items-center text-muted-foreground";
+
 /** Unauthenticated booking form for a visitor with no account yet (Decision #1 — true guest
  *  checkout). Identity fields (name/email/phone/marketing opt-in) are guest-only; the booking-
- *  content fields below are shared with the authenticated BookAppointmentForm (Decision #8). */
-export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO_LINK }: GuestBookAppointmentFormProps) {
+ *  content fields below are shared with the authenticated BookAppointmentForm (Decision #8). It is the whole of the page
+ *  under the back link (GuestBookPage): the line under the heading names the artist who is chosen here. */
+export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO_LINK, flashDesign = null }: GuestBookAppointmentFormProps) {
   const { data: artists, isLoading: loadingArtists } = useGetPublicBookingArtistsQuery(slug);
   const { data: depositRule } = useGetPublicDepositRuleQuery(slug);
   const { data: services } = useGetPublicServicesQuery(slug);
@@ -183,8 +205,9 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
   });
   const anyImageUploading = areaPhotos.uploading || referenceImages.uploading;
 
+  const openingDescription = flashDesign ? `Flash design: "${flashDesign.title}".` : "";
   const [intake, setIntake] = useState<TattooIntakeValues>({
-    tattooDescription: "", style: "", referralSource: "", referralSourceOther: "", safetyNotes: "",
+    tattooDescription: openingDescription, style: "", referralSource: "", referralSourceOther: "", safetyNotes: "",
   });
   const [tattooDescriptionError, setTattooDescriptionError] = useState<string | null>(null);
   // C04: "Something else (choose a session length)" picked on purpose; a waitlist claim carries its own length.
@@ -230,6 +253,13 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
     offeredServiceIds: (services ?? []).map((s) => s.id),
     chooseArtist:  (id) => { if (!getValues("artistId") && !getValues("bookAnyArtist")) setValue("artistId", id); },
     chooseService: (id) => { if (!getValues("serviceId") && !customLength) setValue("serviceId", id); },
+  });
+
+  const artistSettled = useOnlyArtist({
+    offeredArtistIds: artists?.map((a) => a.artistId),
+    artistId:         watchedArtistId,
+    bookAnyArtist:    watchedBookAnyArtist,
+    chooseArtist:     (id) => setValue("artistId", id),
   });
 
   const selectedArtist = useMemo(
@@ -306,41 +336,37 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
   const reviewGroups = buildReviewGroups();
 
   function buildReviewGroups(): ReviewGroup[] {
+    const notChosen = { value: "Not chosen yet", missing: true };
     const session: ReviewGroup = { section: "guest-session", title: "Session", rows: [
       { label: "Studio", value: publicStudio ? `${publicStudio.name}${studioTz ? ` · ${studioTz}` : ""}` : "…" },
-      { label: "Artist", value: watchedBookAnyArtist ? "The studio assigns one" : selectedArtist?.name ?? "Not chosen yet" },
+      { label: "Artist", ...(watchedBookAnyArtist ? { value: "The studio assigns one" } : selectedArtist ? { value: selectedArtist.name } : notChosen) },
     ] };
     if ((services ?? []).length > 0) {
-      session.rows.push({ label: "Service", value: selectedService?.name ?? (customLength ? "Something else" : "Not chosen yet") });
+      session.rows.push({ label: "Service", ...(selectedService ? { value: selectedService.name } : customLength ? { value: "Something else" } : notChosen) });
     }
     session.rows.push(
       { label: "Session length", value: serviceUnchosen
         ? "Set by the service you choose"
         : describeSessionLength(watchedDuration, selectedService?.name ?? null) },
-      { label: "Date & time", value: pickedIso
-        ? `${formatStudioTime(pickedIso, REVIEW_TIME_FORMAT, zone)}${studioTz ? ` (studio time, ${studioTz})` : ""}`
-        : "Not chosen yet" },
+      { label: "Date and time", ...(pickedIso
+        ? { value: `${formatStudioTime(pickedIso, REVIEW_TIME_FORMAT, zone)}${studioTz ? ` (studio time, ${studioTz})` : ""}` }
+        : notChosen) },
     );
 
-    const imageCount = (n: number, one: string, many: string) => (n === 0 ? null : `${n} ${n === 1 ? one : many}`);
-    const images = [
-      imageCount(areaPhotos.images.length, "area photo", "area photos"),
-      imageCount(referenceImages.images.length, "reference image", "reference images"),
-    ].filter((c): c is string => c !== null);
-    const idea: ReviewGroup = { section: "guest-idea", title: "Idea & references", rows: [
-      { label: "Your idea", value: intake.tattooDescription.trim() ? clip(intake.tattooDescription.trim()) : "Not written yet" },
-      { label: "Placement", value: desiredPlacement.length > 0
-        ? desiredPlacement.map((id) => bodyZoneLabel(id) ?? id).join(", ")
-        : "None marked" },
-      { label: "Images", value: images.length > 0 ? images.join(", ") : "None added" },
+    const idea: ReviewGroup = { section: "guest-idea", title: "Idea and photos", rows: [
+      { label: "Your idea", ...(intake.tattooDescription.trim()
+        ? { value: clip(intake.tattooDescription.trim()) }
+        : { value: "Not written yet", missing: true }) },
+      { label: "Where", value: bodyZonesInWords(desiredPlacement) || "None chosen" },
+      { label: "Photos", ...photosInReview(areaPhotos.images.length, referenceImages.images.length) },
     ] };
     if (watchedNotes?.trim()) idea.rows.push({ label: "Notes", value: clip(watchedNotes.trim()) });
 
-    const name = [watchedFirst, watchedLast].map((v) => v?.trim()).filter(Boolean).join(" ");
+    const typed = (value: string | undefined) => (value?.trim() ? { value: value.trim() } : { value: "Not filled in yet", missing: true });
     const contact: ReviewGroup = { section: "guest-contact", title: "Contact", rows: [
-      { label: "Name", value: name || "Not filled in yet" },
-      { label: "Email", value: watchedEmail?.trim() || "Not filled in yet" },
-      { label: "Phone", value: watchedPhone?.trim() || "Not filled in yet" },
+      { label: "Name", ...typed([watchedFirst, watchedLast].map((v) => v?.trim()).filter(Boolean).join(" ")) },
+      { label: "Email", ...typed(watchedEmail) },
+      { label: "Phone", ...typed(watchedPhone) },
       { label: "News and updates", value: watchedOptIn ? "Yes, sign me up" : "No" },
     ] };
     const codes = [
@@ -358,13 +384,13 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
     ...rhfErrorItems(errors, [{ name: "artistId", label: "Artist" }]),
     ...extraErrorItem("serviceId", "Service", serviceChoiceError),
     ...rhfErrorItems(errors, [
-      { name: "scheduledAt", label: "Date & time" },
-      { name: "durationMinutes", label: "Duration" },
+      { name: "scheduledAt", label: "Date and time" },
+      { name: "durationMinutes", label: "Session length" },
     ]),
-    ...extraErrorItem("tattooDescription", "What you're looking to get done", tattooDescriptionError),
-    ...extraErrorItem("referralSourceOther", "Where you heard about us", referralSourceOtherError),
-    ...extraErrorItem(`images-${AppointmentAttachmentCategory.AreaPhoto}`, "Area photo", areaPhotoError),
+    ...extraErrorItem("tattooDescription", "What would you like done?", tattooDescriptionError),
+    ...extraErrorItem(`images-${AppointmentAttachmentCategory.AreaPhoto}`, "Photo of the area", areaPhotoError),
     ...extraErrorItem(`images-${AppointmentAttachmentCategory.Reference}`, "Reference images", referenceImageError),
+    ...extraErrorItem("referralSourceOther", "How did you hear about the studio?", referralSourceOtherError),
     ...rhfErrorItems(errors, [
       { name: "firstName", label: "First name" },
       { name: "lastName", label: "Last name" },
@@ -372,7 +398,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
       { name: "phone", label: "Phone" },
     ]),
   ];
-  const hasEntered = isDirty || intake.tattooDescription !== "" || intake.style !== "" || intake.referralSource !== ""
+  const hasEntered = isDirty || intake.tattooDescription !== openingDescription || intake.style !== "" || intake.referralSource !== ""
     || intake.safetyNotes !== "" || desiredPlacement.length > 0 || referralCode !== ""
     || areaPhotos.images.length > 0 || referenceImages.images.length > 0;
 
@@ -477,44 +503,42 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
     // screen can't claim "Appointment requested!" as a certainty. The follow-up email
     // disambiguates: a booking-confirmation + set-password email for a genuinely new guest, or
     // a "log in to book" notice if the email already had an account.
-    return (
-      <div className="text-center space-y-3 py-6">
-        <CheckCircle2 className="h-8 w-8 mx-auto text-green-500" aria-hidden="true" />
-        <p className="text-sm font-medium">Check your email</p>
-        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-          We&apos;ve sent an email with next steps. If this is your first booking with us,
-          it confirms your request and helps you set up your account. If you already have an
-          account, it explains how to log in and book from there — you can also use
-          &ldquo;Forgot password&rdquo; any time with this email address.
-        </p>
-      </div>
-    );
+    return <GuestBookingSent />;
   }
 
+  const at = publicStudio ? `${publicStudio.name}, ${publicStudio.city}` : null;
+  const lead = at && `${!watchedBookAnyArtist && selectedArtist ? `With ${selectedArtist.name} at` : "At"} ${at}. Send a request, and the studio replies within 24 hours.`;
+
   return (
+    <>
+    <GuestBookingHeading lead={lead ?? undefined} />
+    <div className={GUEST_COLUMNS}>
+    {publicStudio && (
+      <HaveTheseReady studio={publicStudio} className="page-lg:sticky page-lg:top-[5.5rem] page-lg:col-start-2 page-lg:row-start-1" />
+    )}
     <form
+      aria-label="Booking request"
       onSubmit={(e) => { setAttempt((n) => n + 1); void handleSubmit(onSubmit, () => { validateExtras(); })(e); }}
-      className="space-y-5"
+      className="min-w-0 space-y-5 page-lg:col-start-1 page-lg:row-start-1 page-lg:max-w-[47.5rem]"
       noValidate
     >
       <UnsavedChangesGuard when={hasEntered && !submitting} />
       <FormErrorSummary items={errorItems} attempt={attempt} />
-      {/* text-muted-foreground/75 ≈ 4.7:1 on the dark theme's #09090b background — passes WCAG
-          AA (measured 2026-09-05 while adding axe-core e2e coverage; /60 measured 3.38:1). */}
-      <p className="text-xs text-muted-foreground">* Required</p>
+      <p className="text-muted-foreground">Fields marked * are needed.</p>
 
       {waitlistClaim && <WaitlistClaimNotice handoff={waitlistClaim} />}
+      {flashDesign && <FlashDesignNotice design={flashDesign} />}
 
       <BookingSection
         id="guest-session"
         number={1}
         title="Session"
-        description="Who, what and when."
+        description={sessionDescription({ asksWho: !artistSettled, hasServices: (services ?? []).length > 0 })}
         showBack={sections.changing === "guest-session"}
         onBack={sections.backToReview}
       >
-      {/* Artist selector */}
-      {!watchedBookAnyArtist && (
+      {/* A studio with one artist asks nothing here: that artist is chosen (useOnlyArtist). */}
+      {!artistSettled && !watchedBookAnyArtist && (
         <div className="space-y-1.5">
           <FieldLabel htmlFor="artistId" required>Artist</FieldLabel>
           <Controller
@@ -525,7 +549,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
                 <SelectTrigger id="artistId" className={cn(errors.artistId && "border-destructive-text")}>
                   <SelectValue placeholder={loadingArtists ? "Loading artists…" : "Choose an artist"} />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent touchItems>
                   {(artists ?? []).map((a) => (
                     <SelectItem key={a.artistId} value={a.artistId}>{a.name}</SelectItem>
                   ))}
@@ -533,25 +557,26 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
               </Select>
             )}
           />
-          {errors.artistId && <p className="text-xs text-destructive-text" role="alert">{errors.artistId.message}</p>}
+          {errors.artistId && <p className={ERROR} role="alert">{errors.artistId.message}</p>}
         </div>
       )}
 
-      <div className="flex items-center justify-between rounded-md border border-border/40
-                      bg-muted/20 px-3 py-2">
-        <p className="text-xs font-medium">Let the studio choose my artist</p>
-        <Controller
-          control={control}
-          name="bookAnyArtist"
-          render={({ field }) => (
-            <ToggleSwitch
-              checked={field.value}
-              onChange={() => field.onChange(!field.value)}
-              aria-label="Let the studio choose my artist"
-            />
-          )}
-        />
-      </div>
+      {!artistSettled && (
+        <div className="flex min-h-12 items-center justify-between gap-3 rounded-md border border-rule bg-card px-4 py-2">
+          <p className="font-medium">Let the studio choose my artist</p>
+          <Controller
+            control={control}
+            name="bookAnyArtist"
+            render={({ field }) => (
+              <ToggleSwitch
+                checked={field.value}
+                onChange={() => field.onChange(!field.value)}
+                aria-label="Let the studio choose my artist"
+              />
+            )}
+          />
+        </div>
+      )}
 
       {/* Service — picking one locks the session length (and, when the service has its own DepositAmount, replaces
           the deposit estimate below) to what the studio configured; matches CreateAppointmentCommand's server-side
@@ -562,6 +587,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
           choice={{ serviceId: watchedServiceId ?? null, custom: customLength }}
           requireChoice
           error={serviceChoiceError}
+          touchItems
           onChange={(choice) => {
             setValue("serviceId", choice.serviceId, { shouldDirty: true });
             setCustomLength(choice.custom);
@@ -570,7 +596,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
         />
       )}
 
-      {/* Open times (C03) — fills Date & Time below, which stays for typing a time by hand */}
+      {/* Open times (C03) — fills "Date and time" below, which stays for typing a time by hand */}
       <SlotPicker
         id="guest-slots"
         zone={zone}
@@ -588,40 +614,31 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
         takenIso={takenIso !== null && takenIso === pickedIso ? takenIso : null}
       />
 
-      {/* Date & duration */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5 col-span-2 sm:col-span-1">
-          <FieldLabel htmlFor="scheduledAt" required>
-            Date &amp; Time {studioTz && <span className="font-normal text-muted-foreground">(studio time, {studioTz})</span>}
-          </FieldLabel>
+      {/* Date and length. The hint is long, so the two fields line up at the top, not at the bottom. */}
+      <div className={PAIR}>
+        <div className="min-w-0 space-y-1.5">
+          <FieldLabel htmlFor="scheduledAt" required>Date and time</FieldLabel>
           <Input
             id="scheduledAt"
             type="datetime-local"
             min={studioTz ? toStudioInputValue(new Date(), studioTz) : undefined}
-            aria-describedby="scheduledAt-note"
+            aria-describedby="scheduledAt-hint scheduledAt-note"
             {...register("scheduledAt")}
             className={cn(errors.scheduledAt && "border-destructive-text")}
           />
+          <p id="scheduledAt-hint" className="text-muted-foreground">{studioTimesHint(publicStudio?.city)}</p>
           <StudioDateTimeNote id="scheduledAt-note" zone={zone} value={watchedDate ?? ""} />
-          {errors.scheduledAt && (
-            <p className="text-xs text-destructive-text" role="alert">{errors.scheduledAt.message}</p>
-          )}
+          {errors.scheduledAt && <p className={ERROR} role="alert">{errors.scheduledAt.message}</p>}
         </div>
-        <div className="space-y-1.5 col-span-2 sm:col-span-1">
+        <div className="min-w-0 space-y-1.5">
           <FieldLabel htmlFor="durationMinutes" required={!selectedService && !serviceUnchosen}>Session length</FieldLabel>
           {/* C04: a consequence of the service, not a question; asked only for "something else". */}
           {selectedService ? (
-            <div
-              id="durationMinutes"
-              className="flex min-h-9 items-center rounded-md border border-input bg-muted/40
-                         px-3 py-1.5 text-sm text-muted-foreground"
-            >
+            <div id="durationMinutes" className={cn(LENGTH_TEXT, "rounded-md border border-rule bg-card px-3 py-1.5")}>
               {describeSessionLength(selectedService.durationMinutes, selectedService.name)}
             </div>
           ) : serviceUnchosen ? (
-            <p id="durationMinutes" className="flex min-h-9 items-center text-sm text-muted-foreground">
-              Set by the service you choose.
-            </p>
+            <p id="durationMinutes" className={LENGTH_TEXT}>Set by the service you choose.</p>
           ) : (
             <Controller
               control={control}
@@ -631,7 +648,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
                   <SelectTrigger id="durationMinutes" className={cn(errors.durationMinutes && "border-destructive-text")}>
                     <SelectValue placeholder="Select duration" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent touchItems>
                     {DURATION_OPTIONS.map(({ value, label }) => (
                       <SelectItem key={value} value={String(value)}>{label}</SelectItem>
                     ))}
@@ -640,9 +657,7 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
               )}
             />
           )}
-          {errors.durationMinutes && (
-            <p className="text-xs text-destructive-text" role="alert">{errors.durationMinutes.message}</p>
-          )}
+          {errors.durationMinutes && <p className={ERROR} role="alert">{errors.durationMinutes.message}</p>}
         </div>
       </div>
 
@@ -660,52 +675,50 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
       <BookingSection
         id="guest-idea"
         number={2}
-        title="Idea & references"
-        description="What you'd like done, where, and photos that show it."
+        title="Idea and photos"
+        description="What you'd like, where, and photos that show it."
         showBack={sections.changing === "guest-idea"}
         onBack={sections.backToReview}
       >
-      {/* Tattoo description, referral source, safety notes */}
-      <TattooIntakeFields
-        value={intake}
-        onChange={setIntake}
-        tattooDescriptionError={tattooDescriptionError ?? undefined}
-        referralSourceOtherError={referralSourceOtherError ?? undefined}
-      />
+      <TattooIdeaFields value={intake} onChange={setIntake} descriptionError={tattooDescriptionError ?? undefined} touchItems />
 
       <DesiredPlacementField locations={desiredPlacement} onChange={setDesiredPlacement} />
 
       {/* Both required for guest checkout (Decision #6) — unlike the existing authenticated
           form, which keeps both optional (Part 6d note). */}
-      <CategorizedImagesField
-        category={AppointmentAttachmentCategory.AreaPhoto}
-        label="Area photo"
-        purpose="So your artist can see the skin, the size and the placement before your session."
-        helperText={`Click to add a photo of the area — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_IMAGES})`}
-        required
-        max={MAX_IMAGES}
-        images={areaPhotos.images}
-        error={areaPhotos.error ?? areaPhotoError}
-        onPick={(files) => void areaPhotos.pick(files)}
-        onRetry={(id) => void areaPhotos.retry(id)}
-        onRemove={areaPhotos.remove}
-        disabled={submitting}
-      />
-      <CategorizedImagesField
-        category={AppointmentAttachmentCategory.Reference}
-        label="Reference images"
-        purpose="The style or idea you have in mind, so your artist can plan the design."
-        helperText={`Click to add photos — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (up to ${MAX_IMAGES})`}
-        required
-        max={MAX_IMAGES}
-        images={referenceImages.images}
-        error={referenceImages.error ?? referenceImageError}
-        onPick={(files) => void referenceImages.pick(files)}
-        onRetry={(id) => void referenceImages.retry(id)}
-        onRemove={referenceImages.remove}
-        disabled={submitting}
-      />
+      <div className={PAIR}>
+        <CategorizedImagesField
+          category={AppointmentAttachmentCategory.AreaPhoto}
+          label="Photo of the area"
+          purpose="So your artist can see the skin, the size and the placement before your session."
+          helperText={`JPEG, PNG or WebP, ${UPLOAD_SIZE_HINT}, up to ${MAX_IMAGES}`}
+          required
+          max={MAX_IMAGES}
+          images={areaPhotos.images}
+          error={areaPhotos.error ?? areaPhotoError}
+          onPick={(files) => void areaPhotos.pick(files)}
+          onRetry={(id) => void areaPhotos.retry(id)}
+          onRemove={areaPhotos.remove}
+          disabled={submitting}
+        />
+        <CategorizedImagesField
+          category={AppointmentAttachmentCategory.Reference}
+          label="Reference images"
+          purpose="The style or idea you have in mind, so your artist can plan the design."
+          helperText={`JPEG, PNG or WebP, ${UPLOAD_SIZE_HINT}, up to ${MAX_IMAGES}`}
+          required
+          max={MAX_IMAGES}
+          images={referenceImages.images}
+          error={referenceImages.error ?? referenceImageError}
+          onPick={(files) => void referenceImages.pick(files)}
+          onRetry={(id) => void referenceImages.retry(id)}
+          onRemove={referenceImages.remove}
+          disabled={submitting}
+        />
+      </div>
 
+      <SafetyNotesField value={intake} onChange={setIntake} />
+      <ReferralSourceField value={intake} onChange={setIntake} otherError={referralSourceOtherError ?? undefined} touchItems />
       </BookingSection>
 
       <BookingSection
@@ -716,63 +729,52 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
         showBack={sections.changing === "guest-contact"}
         onBack={sections.backToReview}
       >
-      {/* Identity */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
+      <div className={PAIR}>
+        <div className="min-w-0 space-y-1.5">
           <FieldLabel htmlFor="firstName" required>First name</FieldLabel>
-          <Input id="firstName" {...register("firstName")}
+          <Input id="firstName" autoComplete="given-name" {...register("firstName")}
                  className={cn(errors.firstName && "border-destructive-text")} />
-          {errors.firstName && <p className="text-xs text-destructive-text" role="alert">{errors.firstName.message}</p>}
+          {errors.firstName && <p className={ERROR} role="alert">{errors.firstName.message}</p>}
         </div>
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <FieldLabel htmlFor="lastName" required>Last name</FieldLabel>
-          <Input id="lastName" {...register("lastName")}
+          <Input id="lastName" autoComplete="family-name" {...register("lastName")}
                  className={cn(errors.lastName && "border-destructive-text")} />
-          {errors.lastName && <p className="text-xs text-destructive-text" role="alert">{errors.lastName.message}</p>}
+          {errors.lastName && <p className={ERROR} role="alert">{errors.lastName.message}</p>}
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <FieldLabel htmlFor="email" required>Email</FieldLabel>
+          <Input id="email" type="email" autoComplete="email" {...register("email")}
+                 className={cn(errors.email && "border-destructive-text")} />
+          {errors.email && <p className={ERROR} role="alert">{errors.email.message}</p>}
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <FieldLabel htmlFor="phone" required>Phone</FieldLabel>
+          <Controller
+            control={control}
+            name="phone"
+            render={({ field }) => (
+              <PhoneInput
+                id="phone"
+                autoComplete="tel-national"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                defaultCountry={asPhoneCountry(publicStudio?.countryCode)}
+                aria-invalid={!!errors.phone}
+                touchItems
+              />
+            )}
+          />
+          {errors.phone && <p className={ERROR} role="alert">{errors.phone.message}</p>}
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <FieldLabel htmlFor="email" required>Email</FieldLabel>
-        <Input id="email" type="email" {...register("email")}
-               className={cn(errors.email && "border-destructive-text")} />
-        {errors.email && <p className="text-xs text-destructive-text" role="alert">{errors.email.message}</p>}
-      </div>
-
-      <div className="flex items-center justify-between rounded-md border border-border/40
-                      bg-muted/20 px-3 py-2">
-        <p className="text-xs font-medium">Sign up for news and updates</p>
-        <Controller
-          control={control}
-          name="marketingOptIn"
-          render={({ field }) => (
-            <ToggleSwitch
-              checked={field.value}
-              onChange={() => field.onChange(!field.value)}
-              aria-label="Sign up for news and updates"
-            />
-          )}
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <FieldLabel htmlFor="phone" required>Phone</FieldLabel>
-        <Controller
-          control={control}
-          name="phone"
-          render={({ field }) => (
-            <PhoneInput
-              id="phone"
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              defaultCountry={asPhoneCountry(publicStudio?.countryCode)}
-              aria-invalid={!!errors.phone}
-            />
-          )}
-        />
-        {errors.phone && <p className="text-xs text-destructive-text" role="alert">{errors.phone.message}</p>}
-      </div>
+      {/* Consent: off until the visitor ticks it. */}
+      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+        <input type="checkbox" {...register("marketingOptIn")} className="h-5 w-5 shrink-0 accent-primary" />
+        Sign up for news and updates
+      </label>
 
       {/* C02: optional promotion and referral fields behind a disclosure; the referral code stays distinct from
           "how did you hear about us" in the idea section. */}
@@ -813,15 +815,14 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
           />
         }
         request={watchedBookAnyArtist
-          ? "A request, not a confirmed appointment. The studio assigns an artist, then confirms it. We'll email you the next steps."
-          : "A request, not a confirmed appointment, until it's confirmed. We'll email you the next steps."}
+          ? "This is a request, not a confirmed appointment. The studio picks an artist and replies by email."
+          : "This is a request, not a confirmed appointment. The studio replies by email."}
       >
       {/* A refusal from the server shows beside the button that sent the request, not at the top of the page. */}
       {submitError && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-md border border-destructive/30
-                     bg-destructive/5 px-3 py-3 text-sm text-destructive-text"
+          className="flex items-center gap-2 rounded-md border border-destructive-text bg-destructive/5 px-4 py-3 text-destructive-text"
         >
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           {submitError}
@@ -829,23 +830,24 @@ export function GuestBookAppointmentForm({ slug, waitlistClaim = null, link = NO
       )}
       <Button
         type="submit"
-        className="w-full font-medium"
+        className="h-12 w-full text-base font-semibold"
         disabled={submitting || slotStatus?.available === false || anyImageUploading}
       >
         {submitting ? (
-          <><Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />Booking…</>
+          <><Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />Sending…</>
         ) : anyImageUploading ? (
           <><Loader2 className="h-4 w-4 animate-spin mr-2" aria-hidden="true" />Uploading images…</>
         ) : (
-          "Request Appointment"
+          "Send request"
         )}
       </Button>
 
-      {/* text-muted-foreground/75 — see the "* Required" note above for the measured ratio. */}
-      <p className="text-center text-[11px] text-muted-foreground">
-        No account needed — we&apos;ll set one up for you and email you a link to manage this booking.
+      <p className="text-muted-foreground">
+        No account needed. We&apos;ll set one up for you and email you a link to manage this booking.
       </p>
       </BookingReview>
     </form>
+    </div>
+    </>
   );
 }

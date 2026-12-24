@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { APPT_ID, CLIENT_ID, STUDIO_ID, ARTIST_ID, CLIENT_TOKEN, mockApiFallback, mockStudioZone, loginAs } from "./helpers";
+import { APPT_ID, CLIENT_ID, STUDIO_ID, ARTIST_ID, CLIENT_TOKEN, mockApiFallback, mockStudioZone, loginAs, SECOND_ARTIST } from "./helpers";
 
 // Slice 6d, in a real browser: where a client lands (C01), whether the error summary's "Service" link really moves
 // focus to the service picker (C04), whether Space opens the file chooser from the upload button (C06), and whether
@@ -14,7 +14,7 @@ async function signInAsClient(page: Page, opts: { services?: boolean; bookings?:
   await mockStudioZone(page);
   await page.route("**/api/v1/appointments/mine", (route) => route.fulfill(json(opts.bookings ?? [])));
   await page.route("**/api/v1/artists", (route) => route.fulfill(json([
-    { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", specializations: [], isActive: true },
+    { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", specializations: [], isActive: true }, SECOND_ARTIST,
   ])));
   if (opts.services) {
     await page.route("**/api/v1/services", (route) => route.fulfill(json([{
@@ -47,7 +47,7 @@ test("C04: with services, nothing is assumed, and the error summary's Service li
   await expect(picker).toHaveText(/Choose a service/);
   await expect(page.getByText("Choose a service to see open times.")).toBeVisible();
 
-  await page.getByRole("button", { name: /request appointment/i }).click();
+  await page.getByRole("button", { name: /send request/i }).click();
   const summary = page.getByRole("alert").filter({ hasText: /things? to fix/i });
   await summary.getByRole("link", { name: /service/i }).click();
   await expect(picker).toBeFocused();
@@ -72,7 +72,7 @@ test("C06: Space on the upload button activates it and opens the file input, as 
   });
   const clicks = () => page.evaluate(() => (window as unknown as { fileInputClicks: number }).fileInputClicks);
 
-  const upload = page.getByRole("button", { name: "Area photo" });
+  const upload = page.getByRole("button", { name: "Add photos: Photo of the area" });
   await upload.focus();
   await expect(upload).toBeFocused();
   await page.keyboard.press("Space");

@@ -139,6 +139,14 @@ export const PUBLIC_STUDIO_FIXTURE = {
   countryCode: "AL",
 } as const;
 
+/** A second artist for the signed-in booking form (`GET /artists`): with only one it doesn't ask who (STUDIO-ARTIST-BOOK). */
+export const SECOND_ARTIST = { id: "a2a2a2a2-0000-4000-8000-000000000002", firstName: "Luan", lastName: "Hoxha", email: "luan@tinta-alma.com", specializations: [], isActive: true };
+
+/** Who can be booked, as the signed-out form asks for them (`GET /public/studios/tinta-alma/booking/artists`). */
+export const PUBLIC_BOOKING_ARTISTS_FIXTURE = PUBLIC_STUDIO_FIXTURE.artists.map(({ artistId, name, specializations }) => ({
+  artistId, name, specializations, avatarUrl: null, hourlyRate: null,
+}));
+
 export const PUBLIC_SERVICES_FIXTURE = [
   { id: "svc-small", name: "Small tattoo", description: "Up to 5 cm, one colour.", durationMinutes: 60, price: 80, depositAmount: 20 },
   { id: "svc-sleeve", name: "Full sleeve session", description: null, durationMinutes: 360, price: 450, depositAmount: null },

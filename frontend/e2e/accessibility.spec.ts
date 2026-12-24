@@ -5,6 +5,7 @@ import {
   STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID, PAYMENT_ID,
   CLIENT_TOKEN, OWNER_TOKEN,
   answerOutsideRequests, mockAuthLogin, mockApiFallback, mockStudioZone, mockPublicStudio, PUBLIC_STUDIO_FIXTURE, loginAs,
+  PUBLIC_BOOKING_ARTISTS_FIXTURE, SECOND_ARTIST,
 } from "./helpers";
 
 // WCAG 2.1 AA automated coverage (CLAUDE.md non-negotiable rule 6 — matches current
@@ -92,15 +93,10 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
   });
 
   test("public guest booking flow has no violations", async ({ page }) => {
-    await page.route("**/api/v1/public/studios/*/booking/artists", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", specializations: ["fineline"], hourlyRate: 80, avatarUrl: null },
-        ]),
-      });
-    });
+    await mockApiFallback(page);
+    await mockPublicStudio(page);
+    await page.route("**/api/v1/public/studios/*/booking/artists", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(PUBLIC_BOOKING_ARTISTS_FIXTURE) }));
     await page.route("**/api/v1/public/studios/*/booking/deposit-rule", async (route) => {
       await route.fulfill({
         status: 200,
@@ -299,7 +295,7 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify([
-          { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] },
+          { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] }, SECOND_ARTIST,
         ]),
       });
     });
@@ -359,14 +355,14 @@ test.describe("Accessibility (WCAG 2.1 AA) — critical surfaces", () => {
     const dateStr =
       `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}` +
       `T${pad(future.getHours())}:${pad(future.getMinutes())}`;
-    await page.getByLabel("Date & Time").fill(dateStr);
+    await page.getByLabel("Date and time").fill(dateStr);
 
     await page.getByLabel("Session length").click();
     await page.getByRole("option", { name: "2 hours" }).waitFor({ state: "visible", timeout: 5_000 });
     await page.getByRole("option", { name: "2 hours" }).click();
 
-    await page.getByLabel("What are you looking to get done?").fill("A small rose");
-    await page.getByRole("button", { name: "Request Appointment" }).click();
+    await page.getByLabel("What would you like done?").fill("A small rose");
+    await page.getByRole("button", { name: "Send request" }).click();
 
     // Card tab renders its "unavailable" text (capabilities mocked false above) instead
     // of mounting a real Stripe Elements iframe, so this scans real rendered content
@@ -436,7 +432,7 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify([
-          { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] },
+          { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] }, SECOND_ARTIST,
         ]),
       });
     });
@@ -525,7 +521,7 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify([
-          { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] },
+          { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] }, SECOND_ARTIST,
         ]),
       });
     });
@@ -548,15 +544,15 @@ test.describe("After Hours palette — scoped to authenticated layouts", () => {
     await page.getByRole("option", { name: "Rafaela Costa" }).click();
     const future = new Date(Date.now() + 7 * 86_400_000);
     const pad = (n: number) => String(n).padStart(2, "0");
-    await page.getByLabel("Date & Time").fill(
+    await page.getByLabel("Date and time").fill(
       `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}` +
       `T${pad(future.getHours())}:${pad(future.getMinutes())}`,
     );
     await page.getByLabel("Session length").click();
     await page.getByRole("option", { name: "2 hours" }).waitFor({ state: "visible", timeout: 5_000 });
     await page.getByRole("option", { name: "2 hours" }).click();
-    await page.getByLabel("What are you looking to get done?").fill("A small rose");
-    await page.getByRole("button", { name: "Request Appointment" }).click();
+    await page.getByLabel("What would you like done?").fill("A small rose");
+    await page.getByRole("button", { name: "Send request" }).click();
     const inside = await settledToast(/./);
     // The toaster mounts beside the router, NOT inside the themed layout — the scoped
     // colours reach it only through index.css's `body:has(...) [data-sonner-toaster]` hook.
@@ -839,16 +835,14 @@ test.describe("Public pages inside PublicThemeScope (tokens, brand accents)", ()
       await page.route("**/api/v1/public/studios/tinta-alma/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
       await page.route("**/api/v1/public/artists/rafaela-costa", (route) => route.fulfill(body(ARTIST_FIXTURE)));
       await page.route("**/api/v1/public/artists/rafaela-costa/reviews", (route) => route.fulfill(body(REVIEWS_FIXTURE)));
-      await page.route("**/api/v1/public/studios/*/booking/artists", (route) => route.fulfill(body([
-        { id: ARTIST_FIXTURE.artistId, firstName: "Rafaela", lastName: "Costa", specializations: ["fineline"], hourlyRate: 80, avatarUrl: null },
-      ])));
+      await page.route("**/api/v1/public/studios/*/booking/artists", (route) => route.fulfill(body(PUBLIC_BOOKING_ARTISTS_FIXTURE)));
       await page.goto(path);
       // Sign-in and client sign-up have an h1 since 8 Dec 2026 (A11Y2); the form stays in the list as a fallback.
       await expect(page.locator("h1, [role='tablist'], form").first()).toBeVisible();
       await page.waitForLoadState("networkidle");
-      // The ink variant of the scope: /discover (REDESIGN-INK D1), the account pages (ACCOUNT-PAGES) and a studio's and an
-      // artist's page (STUDIO-ARTIST-BOOK). The rest stay "public".
-      const ink = ["/discover", "/login", "/client-register", "/s/tinta-alma", "/artist/rafaela-costa"];
+      // The ink variant of the scope: /discover (REDESIGN-INK D1), the account pages (ACCOUNT-PAGES), a studio's and an
+      // artist's page and the signed-out booking form (STUDIO-ARTIST-BOOK). The rest stay "public".
+      const ink = ["/discover", "/login", "/client-register", "/s/tinta-alma", "/artist/rafaela-costa", "/book?studio=tinta-alma"];
       const theme: string = ink.includes(path) ? "public-ink" : "public";
       await expect(page.locator(`[data-theme="${theme}"]`)).toHaveCount(1);
       await expect(page.locator('[data-theme="after-hours"]')).toHaveCount(0);

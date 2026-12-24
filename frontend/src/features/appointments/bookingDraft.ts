@@ -2,7 +2,7 @@ import type { TattooIntakeValues } from "./components/tattooIntakeValidation";
 
 /**
  * Saved booking drafts (S04): what a signed-in client's booking form keeps between visits, at one studio, for seven
- * days from the last change. Phi's decision: everything EXCEPT the safety notes ("Anything else I should know?",
+ * days from the last change. Phi's decision: everything EXCEPT the safety notes ("Anything your artist should know?",
  * which invites medical details). That field is never written to the draft in any form, not even as an empty
  * string, so the payload is built field by field and never by spreading the intake values. The server refuses a
  * payload that still carries the key (SaveMyBookingDraftHandler).

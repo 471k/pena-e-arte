@@ -8,7 +8,7 @@ export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 export const FILE_TOO_LARGE_MESSAGE = `This file is too large. Files can be up to ${MAX_UPLOAD_MB} MB.`;
 
 /** For the helper text beside an upload control. */
-export const UPLOAD_SIZE_HINT = `up to ${MAX_UPLOAD_MB} MB each`;
+export const UPLOAD_SIZE_HINT = `${MAX_UPLOAD_MB} MB each`;
 
 export function isTooLarge(file: { size: number }): boolean {
   return file.size > MAX_UPLOAD_BYTES;

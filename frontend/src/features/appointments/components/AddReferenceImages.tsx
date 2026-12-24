@@ -98,7 +98,8 @@ export function AddReferenceImages({ appointmentId, existingCount }: { appointme
             category={AppointmentAttachmentCategory.Reference}
             label="Add reference images"
             purpose="Show your artist what you have in mind. The studio is told when you add images."
-            helperText={`Click to choose images — JPEG, PNG, or WebP, ${UPLOAD_SIZE_HINT} (${room} more at most)`}
+            action="Choose images"
+            helperText={`JPEG, PNG or WebP, ${UPLOAD_SIZE_HINT}, ${room} more at most`}
             required={false}
             max={room}
             images={images}

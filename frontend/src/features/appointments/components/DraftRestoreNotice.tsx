@@ -31,7 +31,7 @@ export function DraftRestoreNotice({ state }: { state: DraftNoticeState }) {
         You started a booking request here on {state.savedAtLabel}.
       </p>
       <p className="text-xs text-muted-foreground">
-        Everything you entered was kept except your answer to &quot;Anything else I should know?&quot;, because it can
+        Everything you entered was kept except your answer to &quot;Anything your artist should know?&quot;, because it can
         hold health details. You&apos;d add it again.
       </p>
       <div className="flex flex-wrap gap-2">

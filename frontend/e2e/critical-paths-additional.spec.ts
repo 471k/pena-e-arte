@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import {
   STUDIO_ID, ARTIST_ID, CLIENT_ID, APPT_ID,
-  CLIENT_TOKEN, mockAuthLogin, mockApiFallback, mockStudioZone, loginAs,
+  CLIENT_TOKEN, mockAuthLogin, mockApiFallback, mockStudioZone, loginAs, SECOND_ARTIST,
 } from "./helpers";
 
 // Two currently-uncovered high-value flows, added per the 2026-09-05 e2e staleness review
@@ -19,7 +19,7 @@ test.describe("Deposit payment — cash", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify([
-          { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] },
+          { id: ARTIST_ID, firstName: "Rafaela", lastName: "Costa", email: "rafaela@tinta-alma.com", specializations: [] }, SECOND_ARTIST,
         ]),
       });
     });
@@ -83,14 +83,14 @@ test.describe("Deposit payment — cash", () => {
     const dateStr =
       `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}` +
       `T${pad(future.getHours())}:${pad(future.getMinutes())}`;
-    await page.getByLabel("Date & Time").fill(dateStr);
+    await page.getByLabel("Date and time").fill(dateStr);
 
     await page.getByLabel("Session length").click();
     await page.getByRole("option", { name: "2 hours" }).waitFor({ state: "visible", timeout: 5_000 });
     await page.getByRole("option", { name: "2 hours" }).click();
 
-    await page.getByLabel("What are you looking to get done?").fill("A small rose");
-    await page.getByRole("button", { name: "Request Appointment" }).click();
+    await page.getByLabel("What would you like done?").fill("A small rose");
+    await page.getByRole("button", { name: "Send request" }).click();
 
     await expect(page.getByText(/Secure your slot with a deposit/)).toBeVisible({ timeout: 10_000 });
 

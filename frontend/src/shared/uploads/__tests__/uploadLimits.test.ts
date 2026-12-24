@@ -10,7 +10,7 @@ describe("upload size limit", () => {
 
   it("says the same sentence the server answers with", () => {
     expect(FILE_TOO_LARGE_MESSAGE).toBe("This file is too large. Files can be up to 25 MB.");
-    expect(UPLOAD_SIZE_HINT).toBe("up to 25 MB each");
+    expect(UPLOAD_SIZE_HINT).toBe("25 MB each");
   });
 
   it("allows a file of exactly the limit and refuses one byte more", () => {
