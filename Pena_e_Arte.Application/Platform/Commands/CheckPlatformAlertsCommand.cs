@@ -2,9 +2,11 @@ using System.Net;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Pena_e_Arte.Application.Billing;
 using Pena_e_Arte.Application.Notifications.Queries;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Invoices;
+using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
@@ -25,6 +27,10 @@ namespace Pena_e_Arte.Application.Platform.Commands;
 /// <see cref="FiscalInvoiceRecord.DueNoticeSentAt"/>), and once a Tirana day from <see cref="InvoiceDailyHourTirane"/>:00 a
 /// line with the items overdue or due within 24 hours. Studio names, counts and times only: never a buyer's name, NIPT,
 /// personal number or address. A test studio's items are not needed by default, so they never remind.</item>
+/// <item><b>Unpaid cash plans</b> (CASH-PLANS, 23 Dec 2026): at most once a Tirana day, from
+/// <see cref="InvoiceDailyHourTirane"/>:00, when a plan paid in cash or by bank transfer became unpaid since the last one,
+/// or moves to Free tomorrow, or its first email to the owner couldn't be sent (every day while that lasts, because its
+/// seven days don't start before). Studio names, plans and dates only.</item>
 /// </list>
 /// "Sent" is the admin notice row itself (<see cref="NotificationLog"/>, RecipientType Admin, its <see cref="Kind"/>):
 /// the row the bell shows is also the record that the reminder went out, so no table was added. It is written whether
@@ -35,7 +41,7 @@ public record CheckPlatformAlertsCommand : IRequest<PlatformAlertsRun>;
 /// <summary>What one run sent, for the job's log line and the tests.</summary>
 public record PlatformAlertsRun(
     bool FirstPaying, bool TenPaying, bool SendVolume, int PayingStudios, int SentToday,
-    int NewInvoiceItems = 0, bool InvoiceDaily = false);
+    int NewInvoiceItems = 0, bool InvoiceDaily = false, bool CashUnpaid = false);
 
 /// <summary>
 /// Studios that are never counted as paying (Phase 11): Phi's own test studio, which has had a real, succeeded charge
@@ -70,8 +76,9 @@ public class CheckPlatformAlertsHandler(
     public const string SendVolumeKind = "platform-alert-volume-70";
     public const string InvoiceNewKind = "platform-alert-invoice-new";
     public const string InvoiceDailyKind = "platform-alert-invoices-daily";
+    public const string CashUnpaidKind = "platform-alert-cash-unpaid";
 
-    /// <summary>The daily invoice line waits until 08:00 in Tirana, not the first minutes after midnight.</summary>
+    /// <summary>The daily lines (invoices, unpaid cash plans) wait until 08:00 in Tirana, not the first minutes after midnight.</summary>
     public const int InvoiceDailyHourTirane = 8;
     public const string InvoiceAction = "Issue each on SelfCare within 72 hours of the payment, then record its NIVF on Invoices to issue.";
 
@@ -134,9 +141,74 @@ public class CheckPlatformAlertsHandler(
         }
 
         (int newInvoiceItems, bool invoiceDaily) = await RemindInvoicesAsync(now, ct);
+        bool cashUnpaid = await RemindUnpaidCashPlansAsync(now, ct);
 
-        return new PlatformAlertsRun(firstPaying, tenPaying, sendVolume, payers.Count, sentToday, newInvoiceItems, invoiceDaily);
+        return new PlatformAlertsRun(
+            firstPaying, tenPaying, sendVolume, payers.Count, sentToday, newInvoiceItems, invoiceDaily, cashUnpaid);
     }
+
+    /// <summary>CASH-PLANS: tells the admin before a studio loses its plan. Returns whether the alert went.</summary>
+    private async Task<bool> RemindUnpaidCashPlansAsync(DateTime now, CancellationToken ct)
+    {
+        if (InvoiceDeadlines.ToTirane(now).Hour < InvoiceDailyHourTirane
+            || await AlreadySentAsync(CashUnpaidKind, InvoiceDeadlines.TiraneDayStartUtc(now), ct))
+            return false;
+
+        // Subscription and Studio carry no tenant filter.
+        List<Subscription> unpaid = (await db.Subscriptions.AsNoTracking()
+                .WhereUnpaidCashPlanMovesToFree(db, now)
+                .Include(s => s.Studio)
+                .Include(s => s.Plan)
+                .OrderBy(s => s.CurrentPeriodEnd)
+                .ToListAsync(ct))
+            .Where(s => !PlatformTestStudios.IsTest(s.StudioId))
+            .ToList();
+        if (unpaid.Count == 0)
+            return false;
+
+        // IgnoreQueryFilters approved: usage #62 (platform-wide reads for the admin reminders). See architecture.md.
+        DateTime? lastAlert = await db.NotificationLogs.IgnoreQueryFilters()
+            .Where(n => n.RecipientType == NotificationRecipientType.Admin && n.Kind == CashUnpaidKind)
+            .MaxAsync(n => n.SentAt, ct);
+
+        // The owner's first email failed and hasn't gone out since.
+        List<Guid> untold = unpaid.Where(s => UnpaidCashPlan.NoticeAcceptedAt(s, now) is null).Select(s => s.StudioId).ToList();
+        DateTime oldestEnd = unpaid[0].CurrentPeriodEnd;
+        HashSet<Guid> emailFailed = untold.Count == 0
+            ? []
+            : (await db.NotificationLogs.IgnoreQueryFilters()
+                .Where(n => n.DeletedAt == null && untold.Contains(n.StudioId) && n.Kind == NotificationKinds.CashPlanEnded
+                            && !n.IsSuccess && n.SentAt >= oldestEnd)
+                .Select(n => n.StudioId).Distinct().ToListAsync(ct)).ToHashSet();
+
+        DateOnly tomorrow = InvoiceDeadlines.TiraneDate(now).AddDays(1);
+        List<Subscription> named = unpaid
+            .Where(s => lastAlert is null || s.CurrentPeriodEnd > lastAlert
+                || InvoiceDeadlines.TiraneDate(UnpaidCashPlan.MovesToFreeOn(s, now)) <= tomorrow
+                || emailFailed.Contains(s.StudioId))
+            .ToList();
+        if (named.Count == 0)
+            return false;
+
+        string subject = named.Count == 1
+            ? $"Unpaid plan: {StudioName(named[0].Studio.Name)}"
+            : $"{named.Count} unpaid plans (cash or bank transfer)";
+        List<string> lines = named.Select(s => UnpaidLine(s, emailFailed.Contains(s.StudioId), now)).ToList();
+        await SendAsync(CashUnpaidKind, named.Count == 1 ? named[0].StudioId : Guid.Empty, recipientId: null, subject, lines, now, ct);
+        return true;
+    }
+
+    private static string UnpaidLine(Subscription subscription, bool emailFailed, DateTime now)
+    {
+        string plan = subscription.Plan?.Name ?? "a paid plan";
+        string what = $"{StudioName(subscription.Studio.Name)}: the month paid on {plan} ended on {TiraneDay(subscription.CurrentPeriodEnd)}. ";
+        return what + (emailFailed
+            ? $"The email to the owner couldn't be sent, so it stays on {plan} until one goes out. Contact the owner, and record the payment if there is one."
+            : $"Record the payment, or it moves to Free on {TiraneDay(UnpaidCashPlan.MovesToFreeOn(subscription, now))}.");
+    }
+
+    private static string TiraneDay(DateTime utc) =>
+        InvoiceDeadlines.ToTirane(utc).ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>RUN17 (D5): the invoice reminders. Returns how many items were announced and whether the daily line went.</summary>
     private async Task<(int NewItems, bool Daily)> RemindInvoicesAsync(DateTime now, CancellationToken ct)
@@ -196,8 +268,9 @@ public class CheckPlatformAlertsHandler(
         return (fresh.Count, daily);
     }
 
-    private static string StudioLabel(InvoiceItem item) =>
-        string.IsNullOrWhiteSpace(item.StudioName) ? "a studio" : item.StudioName;
+    private static string StudioLabel(InvoiceItem item) => StudioName(item.StudioName);
+
+    private static string StudioName(string? name) => string.IsNullOrWhiteSpace(name) ? "a studio" : name;
 
     /// <summary>RUN18 add-on (D2): a manual activation says how it was paid; a cash one says its invoice is due now.</summary>
     internal static string KindLabel(InvoiceItem item) => item.Kind switch

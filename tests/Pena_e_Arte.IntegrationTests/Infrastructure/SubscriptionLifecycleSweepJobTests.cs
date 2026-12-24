@@ -44,6 +44,11 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
 
     private DateTime Day(int n) => _day10.AddDays(n - 10);
 
+    // Rule 6 (UnpaidCashPlanSweepTests), with nothing to do.
+    private const string NoUnpaidCashPlan =
+        "0 unpaid cash plan(s) and 0 excluded, due now 0 first email(s), 0 reminder(s), 0 move(s) to Free " +
+        "(0 email(s) sent, 0 failed, 0 moved); ";
+
     public async Task InitializeAsync()
     {
         await using AppDbContext db = fixture.CreateDbContext(Guid.Empty);
@@ -194,7 +199,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             "0 trial(s) past end (active studio 0, inactive 0), " +
             "0 grace period(s) past end (active studio 0, inactive 0), " +
             "1 trialing with no trial end, left alone (active studio 1, inactive 0), " +
-            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), 0 trial(s) due a 48-hour warning (0 sent); nothing to change");
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), 0 trial(s) due a 48-hour warning (0 sent), " + NoUnpaidCashPlan + "nothing to change");
     }
 
     // ── Report-only (the default) ──────────────────────────────────────────────
@@ -228,7 +233,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             "1 trialing with no trial end, left alone (active studio 0, inactive 1), " +
             "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), " +
             // trialFuture ends exactly 48 hours after Day(10): due its 48-hour warning, which report-only does not send.
-            "1 trial(s) due a 48-hour warning (0 sent); " +
+            "1 trial(s) due a 48-hour warning (0 sent), " + NoUnpaidCashPlan +
             "nothing changed (report-only)");
     }
 
@@ -269,7 +274,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
             "0 trial(s) past end (active studio 0, inactive 0), " +
             "0 grace period(s) past end (active studio 0, inactive 0), " +
             "0 trialing with no trial end, left alone (active studio 0, inactive 0), " +
-            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), 0 trial(s) due a 48-hour warning (0 sent); nothing to change");
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), 0 trial(s) due a 48-hour warning (0 sent), " + NoUnpaidCashPlan + "nothing to change");
     }
 
     // ── W5: a cancelled cash/transfer plan moves to Free at its period end ─────
@@ -318,9 +323,10 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         await using AppDbContext verify = fixture.CreateDbContext(Guid.Empty);
         (await verify.SubscriptionRevenueEvents.CountAsync(e => e.StudioId == studioId)).Should().Be(1);
         _sweepLogger.Messages(LogLevel.Information).Last().Should().EndWith(
-            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), 0 trial(s) due a 48-hour warning (0 sent); nothing to change");
+            "0 cancelled cash plan(s) past period end (active studio 0, inactive 0), 0 trial(s) due a 48-hour warning (0 sent), " + NoUnpaidCashPlan + "nothing to change");
     }
 
+    // Rule 4 leaves them alone. The one nobody cancelled is rule 6's (UnpaidCashPlanSweepTests): it stays seven days.
     [Fact]
     public async Task Apply_CashPlansTheRuleDoesNotCover_AreLeftAlone()
     {
@@ -377,7 +383,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         sub.CancelAtPeriodEnd.Should().BeTrue();
         sub.BilledUnitAmount.Should().Be(59m);
         _sweepLogger.Messages(LogLevel.Information).Should().ContainSingle().Which.Should().EndWith(
-            "1 cancelled cash plan(s) past period end (active studio 0, inactive 1), 0 trial(s) due a 48-hour warning (0 sent); nothing changed (report-only)");
+            "1 cancelled cash plan(s) past period end (active studio 0, inactive 1), 0 trial(s) due a 48-hour warning (0 sent), " + NoUnpaidCashPlan + "nothing changed (report-only)");
     }
 
     // ── Fix 1 (10 Dec 2026): one grace-period end, one churn row, whichever writer wins ───────────────────────
@@ -579,7 +585,7 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         WarningEmailsSent().Should().BeEmpty();
         (await LoadAsync(studioId)).TrialWarningSentFor.Should().BeNull();
         _sweepLogger.Messages(LogLevel.Information).Should().ContainSingle()
-            .Which.Should().EndWith("1 trial(s) due a 48-hour warning (0 sent); nothing changed (report-only)");
+            .Which.Should().EndWith("1 trial(s) due a 48-hour warning (0 sent), " + NoUnpaidCashPlan + "nothing changed (report-only)");
     }
 
     // Two pods: two sweeps and the scheduled job at the same moment send one warning between them.
@@ -655,6 +661,8 @@ public class SubscriptionLifecycleSweepJobTests(DatabaseFixture fixture) : IAsyn
         TestClock clock = new(at);
         SubscriptionLifecycleSweepJob sweep = new(db, clock,
             Options.Create(new SubscriptionLifecycleSweepOptions { Mode = mode }), CreateWarningJob(db, clock),
+            new UnpaidCashPlanSteps(db, _notifications, Substitute.For<IPlanLimitService>(), BillingModes.None(), clock,
+                NullLogger<UnpaidCashPlanSteps>.Instance),
             _sweepLogger);
         await sweep.RunAsync();
     }

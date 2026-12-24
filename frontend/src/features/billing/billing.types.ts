@@ -60,6 +60,12 @@ export interface SubscriptionResponse {
   pokChargeHold?:               "charging" | "retrying" | null;
   pokPlanKeptUntil?:            string | null;
   pokChargeNextTryAt?:          string | null;
+  /**
+   * CASH-PLANS: a month paid in cash or by bank transfer that ended with no payment recorded: when it ended, and the day
+   * the studio moves to Free if none is (UTC ISO). Both null otherwise. See unpaidCashMonth.
+   */
+  cashUnpaidSince?:             string | null;
+  cashMovesToFreeOn?:           string | null;
 }
 
 // W1 S3: "past_due" = a renewal failed and POK is retrying (the studio keeps working); "cancelling" = cancelled on

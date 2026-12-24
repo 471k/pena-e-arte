@@ -20,6 +20,11 @@ public static class AuditActions
     public const string SubscriptionActivatedManually = "Subscription.ActivatedManually";
     public const string SubscriptionDunningExclusionChanged = "Subscription.DunningExclusionChanged";
 
+    /// <summary>CASH-PLANS: a plan paid in cash or by bank transfer moved to Free seven days after the owner was told its
+    /// month had ended. Written by the hourly sweep (actor Guid.Empty, role "billing-job"). Metadata: the plan it left and
+    /// the end of the last paid month.</summary>
+    public const string SubscriptionMovedToFreeUnpaid = "Subscription.MovedToFreeUnpaid";
+
     /// <summary>RUN17 (D1): the owner saved the studio's business details for the tax invoice. Metadata: the kind of buyer
     /// id only ("Nipt" or "PersonalNumber"), never the id, the name or the address.</summary>
     public const string StudioBillingDetailsUpdated = "Studio.BillingDetailsUpdated";

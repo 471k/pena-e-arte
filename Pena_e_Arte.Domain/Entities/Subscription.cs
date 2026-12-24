@@ -60,8 +60,23 @@ public class Subscription
     /// Free and whenever POK reports the subscription active. Null when unknown or not past due.</summary>
     public DateTime? PokNextRetryAt { get; set; }
 
-    /// <summary>Admin-set opt-out of the automated dunning email schedule for this studio.
-    /// Does not affect the TenantMiddleware PastDue request block — only the reminder emails.</summary>
+    /// <summary>CASH-PLANS: the period end the owner was told about when a month paid in cash or by bank transfer ended
+    /// with no payment recorded (SubscriptionLifecycleSweepJob, rule 6). A payment moves <see cref="CurrentPeriodEnd"/>,
+    /// so this and the next two stop meaning anything by themselves and are never cleared. Null when never told.</summary>
+    public DateTime? CashNoticeFor { get; set; }
+
+    /// <summary>When that first email was accepted: the seven days before the move to Free start here. Empty while
+    /// <see cref="CashNoticeFor"/> is set: the email is being sent.</summary>
+    public DateTime? CashNoticeAt { get; set; }
+
+    /// <summary>The period end the second email (day 3) was sent for. While the first email is being sent
+    /// (<see cref="CashNoticeAt"/> empty) it holds when that started, so a run that died there is picked up an hour
+    /// later.</summary>
+    public DateTime? CashReminderFor { get; set; }
+
+    /// <summary>Admin-set opt-out of the automated dunning email schedule for this studio. For a card plan only the
+    /// reminder emails stop. For a plan paid in cash or by bank transfer it also stops the move to Free, so the studio
+    /// stays on its plan (CASH-PLANS, Phi, 23 Dec 2026).</summary>
     public bool DunningExcludedManually { get; set; }
 
     /// <summary>What this subscription is actually billed, snapshotted from the POK plan (or the

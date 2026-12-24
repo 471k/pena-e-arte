@@ -12,6 +12,10 @@ public static class NotificationKinds
     /// "reminders sent" (those are the appointment reminders a studio's plan pays for).</summary>
     public const string ReadinessReminder = "ReadinessReminder";
 
+    /// <summary>CASH-PLANS: the first email about an unpaid month. The admin alert reads a failed one, because the seven
+    /// days only start once it was accepted.</summary>
+    public const string CashPlanEnded = "CashPlanEnded";
+
     /// <summary>The kind for an SMS-allowance fallback email (<c>SmsFallback.Path</c>): reminders stay reminders.</summary>
     public static string? ForPath(string path) => path is "AppointmentReminder" or "ManualReminder" ? Reminder : null;
 }

@@ -47,6 +47,7 @@ import { ExtendTrialReview } from "./ExtendTrialReview";
 import { RecentRefundsList } from "./RefundInvestigation";
 import { TRIAL_EXTENDABLE, knowSubscriptionStatus, paymentAction, planOf } from "./subscriptionKnowledge";
 import { describeLoadError } from "./describeLoadError";
+import { unpaidCashLine } from "./unpaidCashLine";
 
 const STATUS_CLASSES: Record<string, string> = {
   Active:         "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300",
@@ -151,6 +152,7 @@ export function AdminStudioDetailPage() {
   const trialDate    = sub?.trialExpiresAt ?? studio?.trialExpiresAt ?? "";
   const trialExpired = trialDate ? new Date(trialDate) < new Date() : false;
   const showsRenews  = Boolean(sub?.currentPeriodEnd && sub.status === "Active" && !isSuspended);
+  const unpaidLine   = sub && !isSuspended ? unpaidCashLine(sub) : null;
   const showsTrial   = Boolean(
     trialDate && (subStatus === "Trialing" || subStatus === "GracePeriod" || subStatus === "NoSubscription"),
   );
@@ -328,6 +330,12 @@ export function AdminStudioDetailPage() {
                         <p>{fmt(sub!.currentPeriodEnd)}</p>
                       </div>
                     )}
+                    {unpaidLine && (
+                      <div>
+                        <span className="text-muted-foreground">Next month</span>
+                        <p className="font-medium text-warning-text" data-testid="unpaid-cash">{unpaidLine}</p>
+                      </div>
+                    )}
                     {showsTrial && !showsRenews && <div />}
                     {showsTrial && (
                       <div>
@@ -342,7 +350,7 @@ export function AdminStudioDetailPage() {
                         </p>
                       </div>
                     )}
-                    {!showsTrial && showsRenews && <div />}
+                    {!showsTrial && showsRenews && !unpaidLine && <div />}
                   </div>
                 )}
 

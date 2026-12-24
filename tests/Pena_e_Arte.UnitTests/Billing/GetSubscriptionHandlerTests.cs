@@ -103,4 +103,58 @@ public class GetSubscriptionHandlerTests
         await _db.SaveChangesAsync();
         return sub.Id;
     }
+
+    // ── CASH-PLANS: the month paid by hand is over ─────────────────────────────
+
+    private static readonly DateTimeOffset CashNow = new(2027, 1, 20, 12, 0, 0, TimeSpan.Zero);
+
+    private async Task<SubscriptionResponse> CashPlanAsync(DateTime paidUntil, DateTime? toldAt = null, bool excluded = false)
+    {
+        _db.Studios.Add(new Studio { Id = _studioId, Name = "Test", Slug = "test", IsActive = true });
+        _db.Subscriptions.Add(new Subscription
+        {
+            StudioId = _studioId,
+            Status = SubscriptionStatus.Active,
+            BilledUnitAmount = 20m,
+            CurrentPeriodEnd = paidUntil,
+            CashNoticeFor = toldAt is null ? null : paidUntil,
+            CashNoticeAt = toldAt,
+            DunningExcludedManually = excluded,
+        });
+        await _db.SaveChangesAsync();
+        return await new GetSubscriptionHandler(
+                _db, _tenant, Substitute.For<IBillingProviderSettings>(), new FixedTimeProvider(CashNow))
+            .Handle(new GetSubscriptionQuery(), default);
+    }
+
+    [Fact]
+    public async Task Handle_CashPlanPastItsEnd_SaysSinceWhenAndUntilWhen()
+    {
+        DateTime end = CashNow.UtcDateTime.AddDays(-2);
+
+        SubscriptionResponse told = await CashPlanAsync(end, toldAt: CashNow.UtcDateTime.AddDays(-1));
+
+        told.CashUnpaidSince.Should().Be(end);
+        told.CashMovesToFreeOn.Should().Be(CashNow.UtcDateTime.AddDays(6), "seven days after the first email");
+        told.Status.Should().Be("Active", "the studio keeps everything meanwhile");
+    }
+
+    [Fact]
+    public async Task Handle_CashPlanPastItsEnd_BeforeTheFirstEmail_HasSevenDaysFromNow()
+    {
+        SubscriptionResponse untold = await CashPlanAsync(CashNow.UtcDateTime.AddDays(-60));
+
+        untold.CashMovesToFreeOn.Should().Be(CashNow.UtcDateTime.AddDays(7));
+    }
+
+    [Theory]
+    [InlineData(1, false)]  // paid until tomorrow
+    [InlineData(-1, true)]  // unpaid, but excluded: it stays, so nothing is said
+    public async Task Handle_CashPlanPaidOrExcluded_SaysNothing(int endsInDays, bool excluded)
+    {
+        SubscriptionResponse response = await CashPlanAsync(CashNow.UtcDateTime.AddDays(endsInDays), excluded: excluded);
+
+        response.CashUnpaidSince.Should().BeNull();
+        response.CashMovesToFreeOn.Should().BeNull();
+    }
 }

@@ -6,7 +6,8 @@ import { AlertTriangle, CalendarX2, RotateCw, Zap } from "lucide-react";
 import { Button } from "@/shared/components/ui/button";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { cn } from "@/shared/utils/cn";
-import { useGetSubscriptionQuery } from "@/features/billing/billingApi";
+import { useGetPlansQuery, useGetSubscriptionQuery } from "@/features/billing/billingApi";
+import { unpaidCashMonth, type UnpaidCashMonth } from "@/features/billing/unpaidCashPlan";
 import { useGetAppointmentsQuery, useGetOwnerExceptionsQuery } from "@/features/appointments/appointmentsApi";
 import { useGetArtistsQuery } from "@/features/artists/artistsApi";
 import type { SubscriptionResponse } from "@/features/billing/billing.types";
@@ -52,8 +53,21 @@ interface BannerConfig {
 
 // Must match SubscriptionStatus JSON output from backend
 // eslint-disable-next-line react-refresh/only-export-components
-export function bannerConfig(sub: SubscriptionResponse): BannerConfig | null {
+export function bannerConfig(
+  sub: SubscriptionResponse, unpaidMonth: UnpaidCashMonth | null = null, planName: string | null = null,
+): BannerConfig | null {
   switch (sub.status) {
+    case "Active":
+      // CASH-PLANS: paid in cash or by bank transfer, and the month is over. Nothing is blocked meanwhile.
+      return unpaidMonth && {
+        bg:   "border-warning-text/30 bg-warning-text/10 text-warning-text",
+        icon: <AlertTriangle className="h-4 w-4 shrink-0" />,
+        text: planName
+          ? `Your ${planName} month has ended. Pay by ${unpaidMonth.payBy} to keep it.`
+          : `Your paid month has ended. Pay by ${unpaidMonth.payBy} to keep your plan.`,
+        cta:  "Open billing",
+        href: "/billing",
+      };
     case "Trialing":
       return {
         bg:   "border-info-text/30 bg-info-text/10 text-info-text",
@@ -91,13 +105,17 @@ export function bannerConfig(sub: SubscriptionResponse): BannerConfig | null {
   }
 }
 
-function SubscriptionBanner({ sub }: { sub: SubscriptionResponse }) {
+function SubscriptionBanner({ sub, timeZone }: { sub: SubscriptionResponse; timeZone: string | null }) {
   const navigate = useNavigate();
-  const cfg = bannerConfig(sub);
+  const unpaidMonth = unpaidCashMonth(sub, timeZone);
+  // Only this one banner names the plan.
+  const { data: plans } = useGetPlansQuery(undefined, { skip: unpaidMonth === null });
+  const cfg = bannerConfig(sub, unpaidMonth, plans?.find((p) => p.id === sub.planId)?.name);
   if (!cfg) return null;
 
   return (
-    <div className={cn("flex items-center gap-3 rounded-lg border px-4 py-3 text-sm", cfg.bg)}>
+    // Wraps only where the text and the button no longer fit side by side: 200% text on a phone.
+    <div className={cn("flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm", cfg.bg)}>
       {cfg.icon}
       <span className="flex-1">{cfg.text}</span>
       <Button wrapLabel
@@ -221,7 +239,7 @@ export function DashboardPage() {
 
         {/* Kept, in this order, above the day. `empty:hidden` so no gap is left when none of them has anything to say. */}
         <div className="space-y-4 empty:hidden">
-          {sub && <SubscriptionBanner sub={sub} />}
+          {sub && <SubscriptionBanner sub={sub} timeZone={zone.status === "ready" ? zone.timeZone : null} />}
           {/* W4 (R8): over a capped plan's monthly bookings, the requests were kept; nudge to upgrade. */}
           <OwnerBookingCapCallout />
           {/* Includes "Add your services" (C04): one source with the server, which replaced 6d's separate notice. */}

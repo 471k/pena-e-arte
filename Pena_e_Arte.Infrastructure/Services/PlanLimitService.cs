@@ -67,25 +67,28 @@ public class PlanLimitService(
     /// <summary>PlanName of the trial snapshot (FU10). The card's heading comes from IsTrial, not this text.</summary>
     public const string TrialPlanName = "Trial";
 
-    public async Task<PlanUsageSnapshot?> GetUsageSnapshotAsync(CancellationToken ct = default)
+    public Task<PlanUsageSnapshot?> GetUsageSnapshotAsync(CancellationToken ct = default) =>
+        GetStudioUsageSnapshotAsync(tenant.StudioId, ct);
+
+    public async Task<PlanUsageSnapshot?> GetStudioUsageSnapshotAsync(Guid studioId, CancellationToken ct = default)
     {
         Subscription? subscription = await db.Subscriptions
             .AsNoTracking()
             .Include(s => s.Plan)
-            .FirstOrDefaultAsync(s => s.StudioId == tenant.StudioId, ct);
+            .FirstOrDefaultAsync(s => s.StudioId == studioId, ct);
         if (subscription is null) return null;
 
         // FU10: no plan yet (a trial). SMS uses the trial allowance, the same one ISmsAllowance applies; nothing else
         // is capped without a plan (EnsureWithinLimitAsync returns early), so those maxes are null (unlimited).
         Plan? plan = subscription.Plan;
 
-        double artists = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Artists, ct);
-        double appointments = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.AppointmentsPerMonth, ct);
+        double artists = await GetCurrentUsageAsync(studioId, QuotaType.Artists, ct);
+        double appointments = await GetCurrentUsageAsync(studioId, QuotaType.AppointmentsPerMonth, ct);
         // W3: the same count ISmsAllowance decides on (successful SMS since the UTC month start; during a trial, since
         // the trial started: RUN8 Phase 9).
-        double sms = await smsAllowance.CountSentInPeriodAsync(tenant.StudioId, ct);
-        long storageBytes = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.StorageBytes, ct);
-        double locations = await GetCurrentUsageAsync(tenant.StudioId, QuotaType.Locations, ct);
+        double sms = await smsAllowance.CountSentInPeriodAsync(studioId, ct);
+        long storageBytes = await GetCurrentUsageAsync(studioId, QuotaType.StorageBytes, ct);
+        double locations = await GetCurrentUsageAsync(studioId, QuotaType.Locations, ct);
 
         // PB7: a display figure. Nothing compares it with the plan's limit: EnsureWithinLimitAsync above checks
         // whole bytes against whole bytes. So a figure rounded up to the cap ("2.0 / 2 GB") never blocks an

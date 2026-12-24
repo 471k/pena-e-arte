@@ -32,14 +32,21 @@ namespace Pena_e_Arte.Infrastructure.Jobs;
 ///    that end (TrialWarningSentFor differs): the owner's warning email, through TrialExpiryWarningJob.WarnAsync,
 ///    which claims it so the scheduled job and this sweep never both send. This is what gives an extended trial its
 ///    warning for the new end. Changes no status.
+/// 6. CASH-PLANS (23 Dec 2026, Phi): a cash/transfer paid plan nobody cancelled whose CurrentPeriodEnd passed with no
+///    payment recorded (UnpaidCashPlan says which: not on POK, not Free, studio active, no saved-card charge open, not
+///    "Exclude From Dunning"): an email to the owner, a second one three days later, and to the Free plan with a churn
+///    row seven days after the first was accepted. Only from 08:00 and before 20:00 in Tirana. Each step claims its row,
+///    so two runs never do it twice, and a payment recorded in between wins (UnpaidCashPlanSteps). Access never stops
+///    during those days: Status stays Active.
 /// Every other status is untouched.
 /// W9 (9 Dec 2026): the Stripe-mode outcomes (trial to GracePeriod, grace to Cancelled) are gone; the rules above are
 /// the same in Pok and None mode.
 ///
 /// **Report-only by default** (SubscriptionLifecycleSweepOptions): it writes nothing and logs one line of counts.
-/// Apply makes the moves, sends the due trial warnings, and logs one line per moved or warned studio plus the same
-/// summary. A second run on the same data
-/// finds nothing past its date and says so, because each move changes the status the query selects on.
+/// Apply makes the moves, sends the due trial warnings and unpaid-plan emails, and logs one line per moved, warned or
+/// emailed studio plus the same summary. A second run on the same data
+/// finds nothing past its date and says so, because each move changes the status the query selects on; an unpaid plan
+/// stays in the summary's count until it is paid or moved.
 ///
 /// Subscription and Studio carry no tenant query filter (AppDbContext lists none for them), so this reads across
 /// studios the way TrialExpiryJob and GracePeriodEndJob already do, with no IgnoreQueryFilters().
@@ -55,6 +62,7 @@ public class SubscriptionLifecycleSweepJob(
     TimeProvider clock,
     IOptions<SubscriptionLifecycleSweepOptions> options,
     TrialExpiryWarningJob trialWarnings,
+    UnpaidCashPlanSteps cashPlans,
     ILogger<SubscriptionLifecycleSweepJob> logger)
 {
     public async Task RunAsync(CancellationToken ct = default)
@@ -155,15 +163,22 @@ public class SubscriptionLifecycleSweepJob(
         // Rule 5, after the moves are saved (a trial that just moved to Free has no end left to warn about).
         (int warningsDue, int warningsSent) = await WarnTrialsEndingSoonAsync(apply, now, ct);
 
+        // Rule 6, last: rule 4's rows are on Free by now.
+        UnpaidCashCount cashUnpaid = await HandleUnpaidCashPlansAsync(apply, now, ct);
+        churnRecorded += cashUnpaid.Moved;
+
         bool nothingToMove = trialPast.Total == 0 && gracePast.Total == 0 && cashCancelPast.Total == 0
-            && warningsDue == 0;
+            && warningsDue == 0 && cashUnpaid.Due == 0;
         logger.LogInformation(
             "SubscriptionLifecycleSweepJob ({Mode}) scanned {Scanned} subscription(s): " +
             "{TrialPast} trial(s) past end (active studio {TrialPastActive}, inactive {TrialPastInactive}), " +
             "{GracePast} grace period(s) past end (active studio {GracePastActive}, inactive {GracePastInactive}), " +
             "{NullTrialEnd} trialing with no trial end, left alone (active studio {NullTrialEndActive}, inactive {NullTrialEndInactive}), " +
             "{CashCancelPast} cancelled cash plan(s) past period end (active studio {CashCancelPastActive}, inactive {CashCancelPastInactive}), " +
-            "{WarningsDue} trial(s) due a 48-hour warning ({WarningsSent} sent); " +
+            "{WarningsDue} trial(s) due a 48-hour warning ({WarningsSent} sent), " +
+            "{CashUnpaid} unpaid cash plan(s) and {CashExcluded} excluded, " +
+            "due now {CashFirstDue} first email(s), {CashReminderDue} reminder(s), {CashMoveDue} move(s) to Free " +
+            "({CashEmailsSent} email(s) sent, {CashEmailsFailed} failed, {CashMoved} moved); " +
             "{Result}",
             apply ? "apply" : "report-only", scanned,
             trialPast.Total, trialPast.Active, trialPast.Inactive,
@@ -171,6 +186,9 @@ public class SubscriptionLifecycleSweepJob(
             nullTrialEnd.Total, nullTrialEnd.Active, nullTrialEnd.Inactive,
             cashCancelPast.Total, cashCancelPast.Active, cashCancelPast.Inactive,
             warningsDue, warningsSent,
+            cashUnpaid.Unpaid, cashUnpaid.Excluded,
+            cashUnpaid.FirstEmailDue, cashUnpaid.ReminderDue, cashUnpaid.MoveDue,
+            cashUnpaid.EmailsSent, cashUnpaid.EmailsFailed, cashUnpaid.Moved,
             nothingToMove ? "nothing to change"
                 : apply ? $"moved, {churnRecorded} churn row(s) recorded"
                 : "nothing changed (report-only)");
@@ -206,6 +224,56 @@ public class SubscriptionLifecycleSweepJob(
         return (due.Count, sent);
     }
 
+    /// <summary>Rule 6. Every run counts the unpaid plans; what is due now depends on the hour in Tirana. Report-only
+    /// stops there. Apply runs each due step through its own claim.</summary>
+    private async Task<UnpaidCashCount> HandleUnpaidCashPlansAsync(bool apply, DateTime now, CancellationToken ct)
+    {
+        UnpaidCashCount count = new();
+        // A step under the row lock must see the row as it is then, not a copy an earlier rule left in memory.
+        db.ChangeTracker.Clear();
+        List<Subscription> unpaid = await db.Subscriptions.AsNoTracking()
+            .WhereUnpaidCashPlan(db, now)
+            .Include(s => s.Studio)
+            .Include(s => s.Plan)
+            .OrderBy(s => s.CurrentPeriodEnd)
+            .ToListAsync(ct);
+
+        foreach (Subscription subscription in unpaid)
+        {
+            if (subscription.DunningExcludedManually)
+            {
+                count.Excluded++;
+                continue;
+            }
+
+            count.Unpaid++;
+            UnpaidCashStep step = UnpaidCashPlan.StepDue(subscription, now);
+            if (step == UnpaidCashStep.None) continue;
+            count.AddDue(step);
+            if (!apply) continue;
+
+            UnpaidCashPlanSteps.StepOutcome outcome = await cashPlans.RunAsync(subscription, step, ct);
+            count.Add(outcome);
+            logger.LogInformation("SubscriptionLifecycleSweepJob {StudioId}: unpaid cash plan, {Step}: {Outcome}",
+                subscription.StudioId,
+                step switch
+                {
+                    UnpaidCashStep.FirstEmail => "first email",
+                    UnpaidCashStep.Reminder => "reminder",
+                    _ => "seven days are over",
+                },
+                outcome switch
+                {
+                    UnpaidCashPlanSteps.StepOutcome.EmailSent => "sent",
+                    UnpaidCashPlanSteps.StepOutcome.EmailFailed => "failed, tried again next hour",
+                    UnpaidCashPlanSteps.StepOutcome.MovedToFree => "moved to Free, churn recorded",
+                    _ => "nothing to do, paid or done by another run meanwhile",
+                });
+        }
+
+        return count;
+    }
+
     private bool ResolveApplyMode()
     {
         string? mode = options.Value.Mode;
@@ -218,6 +286,33 @@ public class SubscriptionLifecycleSweepJob(
     }
 
     private sealed record SweepRow(Subscription Subscription, bool StudioIsActive);
+
+    private sealed class UnpaidCashCount
+    {
+        public int Unpaid { get; set; }
+        public int Excluded { get; set; }
+        public int FirstEmailDue { get; private set; }
+        public int ReminderDue { get; private set; }
+        public int MoveDue { get; private set; }
+        public int EmailsSent { get; private set; }
+        public int EmailsFailed { get; private set; }
+        public int Moved { get; private set; }
+        public int Due => FirstEmailDue + ReminderDue + MoveDue;
+
+        public void AddDue(UnpaidCashStep step)
+        {
+            if (step == UnpaidCashStep.FirstEmail) FirstEmailDue++;
+            else if (step == UnpaidCashStep.Reminder) ReminderDue++;
+            else MoveDue++;
+        }
+
+        public void Add(UnpaidCashPlanSteps.StepOutcome outcome)
+        {
+            if (outcome == UnpaidCashPlanSteps.StepOutcome.EmailSent) EmailsSent++;
+            else if (outcome == UnpaidCashPlanSteps.StepOutcome.EmailFailed) EmailsFailed++;
+            else if (outcome == UnpaidCashPlanSteps.StepOutcome.MovedToFree) Moved++;
+        }
+    }
 
     private sealed class SplitCount
     {

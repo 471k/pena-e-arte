@@ -57,6 +57,9 @@ public interface IPlanLimitService
     /// </summary>
     Task<PlanUsageSnapshot?> GetUsageSnapshotAsync(CancellationToken ct = default);
 
+    /// <summary>The same snapshot for an explicit studio, for a job that has no current tenant.</summary>
+    Task<PlanUsageSnapshot?> GetStudioUsageSnapshotAsync(Guid studioId, CancellationToken ct = default);
+
     /// <summary>
     /// Invalidates the cached usage count for one dimension immediately — call this after a
     /// quota-checked command's write succeeds so the very next check reflects reality instead

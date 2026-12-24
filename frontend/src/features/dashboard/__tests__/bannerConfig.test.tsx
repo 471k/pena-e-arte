@@ -82,6 +82,17 @@ describe("bannerConfig", () => {
     expect(cfg!.href).toBe("/billing/subscribe");
   });
 
+  it("Active with an unpaid cash month → warning banner that names the plan and the day, pointing to /billing", () => {
+    const month = { endedOn: "19 Jan 2027", payBy: "27 Jan 2027" };
+    const cfg = bannerConfig(sub("Active"), month, "Solo")!;
+    expect(cfg.text).toBe("Your Solo month has ended. Pay by 27 Jan 2027 to keep it.");
+    expect(cfg.bg).toBe("border-warning-text/30 bg-warning-text/10 text-warning-text");
+    expect(cfg.icon).toBeTruthy();
+    expect([cfg.cta, cfg.href]).toEqual(["Open billing", "/billing"]);
+    // Until the plan's name has loaded.
+    expect(bannerConfig(sub("Active"), month)!.text).toBe("Your paid month has ended. Pay by 27 Jan 2027 to keep your plan.");
+  });
+
   it("each visible banner carries a non-null icon", () => {
     for (const status of ["Trialing", "GracePeriod", "PastDue", "Cancelled"] as const) {
       const cfg = bannerConfig(sub(status));
