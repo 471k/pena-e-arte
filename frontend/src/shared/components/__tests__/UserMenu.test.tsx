@@ -31,7 +31,7 @@ const server = setupServer(
   ])),
   http.get("http://localhost/api/v1/artists/me", () => HttpResponse.json({ id: "artist-7" })),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); subscription = SUB; });
 afterAll(() => server.close());
 

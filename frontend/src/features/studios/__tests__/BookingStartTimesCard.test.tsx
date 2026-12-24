@@ -25,7 +25,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json({ status: "Active" })),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); saved = null; document.body.style.pointerEvents = ""; });
 afterAll(() => server.close());
 

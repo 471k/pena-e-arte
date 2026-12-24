@@ -81,7 +81,7 @@ function renderAt(path: string): void {
   render(<Provider store={store}><MemoryRouter initialEntries={[path]}><DiscoverPage /><Address onRender={(address) => { search = address; }} /></MemoryRouter></Provider>);
 }
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => { mapAsked = 0; });
 afterEach(() => { cleanup(); server.resetHandlers(); vi.clearAllMocks(); });
 afterAll(() => server.close());

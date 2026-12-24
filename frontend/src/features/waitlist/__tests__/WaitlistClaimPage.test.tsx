@@ -31,7 +31,7 @@ const OFFER: WaitlistClaimResponse = {
 
 let lastBody: unknown = null;
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { cleanup(); server.resetHandlers(); lastBody = null; });
 afterAll(() => server.close());
 

@@ -37,7 +37,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/payments/capabilities", () => HttpResponse.json(capabilities(false))),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
 afterEach(() => { cleanup(); server.resetHandlers(); lastPut = null; });
 afterAll(() => server.close());
 

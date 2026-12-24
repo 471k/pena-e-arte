@@ -23,7 +23,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/payments/appointment/:id", () => HttpResponse.json(null)),
   http.get("http://localhost/api/v1/client-referrals/*", () => HttpResponse.json(null)),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 

@@ -45,7 +45,7 @@ const server = setupServer(
   http.get(VERSION, () => HttpResponse.text('{"commit":"abcdef1234567890","build":"0123456789abcdef"}')),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 

@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -36,7 +36,7 @@ const server = setupServer(
   }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   server.resetHandlers();
   cleanup();
@@ -208,8 +208,9 @@ describe("PaymentResultPage (C08)", () => {
     expect(document.title).toBe("Payment — TattooOS");
   });
 
-  it("the first paint, before the request is in flight, says it is checking and never 'couldn't check'", () => {
-    server.use(http.post(CONFIRM_URL, async () => { await delay("infinite"); return HttpResponse.json(next); }));
+  it("the first paint, before the request is in flight, says it is checking and never 'couldn't check'", async () => {
+    let asked = 0;
+    server.use(http.post(CONFIRM_URL, async () => { asked += 1; await delay("infinite"); return HttpResponse.json(next); }));
     const firstCommit: string[] = [];
     renderAt(`?status=paid&payment=${PAYMENT}`, Role.Client, firstCommit);
 
@@ -221,6 +222,7 @@ describe("PaymentResultPage (C08)", () => {
     expect(firstCommit[0]).not.toMatch(/received|charged/i);
     expect(pageText()).toMatch(/checking your payment/i);
     expect(pageText()).not.toMatch(/couldn't check/i);
+    await waitFor(() => expect(asked).toBe(1)); // so the request doesn't arrive in the next test
   });
 
   it("Refresh asks the server again and shows the new answer", async () => {

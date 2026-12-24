@@ -44,7 +44,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/billing/subscription", () => HttpResponse.json({ status: "Active" })),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); body = DEFAULT_TERMS; status = 200; saved = null; reads = 0; });
 afterAll(() => server.close());
 
@@ -123,7 +123,7 @@ describe("StudioPayModelCard", () => {
     renderCard();
     await user.type(await screen.findByLabelText(/Artist's share/), "62.5");
     await user.click(screen.getByRole("button", { name: "Save artist pay" }));
-    expect(await screen.findByTestId("pay-model-state")).toHaveAttribute("data-state", "Reviewed");
+    await waitFor(() => expect(screen.getByTestId("pay-model-state")).toHaveAttribute("data-state", "Reviewed"));
     expect(saved).toEqual({ arrangement: "Commission", commissionRate: 62.5, flatFeePerSession: null });
   });
 

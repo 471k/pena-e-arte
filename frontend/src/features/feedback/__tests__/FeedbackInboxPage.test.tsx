@@ -51,7 +51,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/feedback/:id/messages", () => HttpResponse.json([])),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

@@ -31,7 +31,7 @@ const server = setupServer(
     HttpResponse.json({ arrangement: "Commission", commissionRate: 50, flatFeePerSession: null, reviewedAt: "2026-11-01T10:00:00Z", currency: "ALL" })),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   server.resetHandlers(); cleanup(); saved = null; artistStatus = 200; reads = 0;
   artistTerms = { artistId: "art-1", arrangement: null, commissionRate: null, flatFeePerSession: null };

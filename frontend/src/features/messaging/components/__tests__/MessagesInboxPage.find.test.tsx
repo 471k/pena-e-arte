@@ -63,7 +63,7 @@ const server = setupServer(
   change("close", (c) => { c.isClosed = true; }),
   change("reopen", (c) => { c.isClosed = false; }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 // A fixed clock (clock-flake class): a result's date gets the year when it isn't this year's, so "1 Dec" would read
 // "1 Dec 2026" from 1 Jan 2027. Found by the clock sweep (.github/workflows/clock-sweep.yml).
 beforeEach(() => {

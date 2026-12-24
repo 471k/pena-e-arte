@@ -93,7 +93,7 @@ const server = setupServer(
 
 Object.defineProperty(window, "location", { value: { href: "", assign: vi.fn() }, writable: true });
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   server.resetHandlers(); cleanup(); vi.clearAllMocks();
   subscription = POK_ACTIVE; quote = UPGRADE_QUOTE; changeBody = null; checkoutBody = null; quoteParams.length = 0;

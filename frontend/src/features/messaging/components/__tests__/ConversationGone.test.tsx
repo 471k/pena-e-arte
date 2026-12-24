@@ -34,7 +34,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/conversations/:id/messages", () => (deleted ? notFound() : HttpResponse.json([]))),
   http.post("http://localhost/api/v1/conversations/:id/messages", notFound),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => { conversations = [conv("c1", "Ana Hoxha"), conv("c2", "Besa Koçi")]; deleted = false; });
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
@@ -75,7 +75,8 @@ describe("a conversation that no longer exists", () => {
     conversations = [conv("c2", "Besa Koçi")];
     await user.click(screen.getByRole("button", { name: "Send message" }));
 
-    expect(await screen.findByText(GONE)).toBeInTheDocument();
+    // The thread says it first, then the page in its place: the first one found may be gone by the next line.
+    await waitFor(() => expect(screen.getByText(GONE)).toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText("Ana Hoxha")).not.toBeInTheDocument());
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: "Back to all messages" })).toHaveFocus());

@@ -104,7 +104,7 @@ const server = setupServer(
   http.get("http://localhost/api/v1/platform/traffic/breakdown", () => HttpResponse.json(BREAKDOWN)),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => { server.resetHandlers(); cleanup(); });
 afterAll(() => server.close());
 

@@ -22,7 +22,7 @@ const server = setupServer(
     return HttpResponse.json(stored.slice(Math.max(0, until - Number(params.get("take"))), until));
   }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 beforeEach(() => { asked = []; });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());

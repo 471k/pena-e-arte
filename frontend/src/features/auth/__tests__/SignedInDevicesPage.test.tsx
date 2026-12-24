@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -42,7 +42,7 @@ const server = setupServer(
   }),
 );
 
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   server.resetHandlers();
   cleanup();
@@ -105,7 +105,8 @@ describe("SignedInDevicesPage", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("Safari on iOS was signed out.");
     expect(deleted).toEqual(["s-phone"]);
-    expect(within(await list()).getAllByRole("listitem")).toHaveLength(2);
+    // The message comes with the answer; the list is loaded again after it.
+    await waitFor(async () => expect(within(await list()).getAllByRole("listitem")).toHaveLength(2));
     expect(screen.queryByText("Safari on iOS")).toBeNull();
   });
 
@@ -131,7 +132,7 @@ describe("SignedInDevicesPage", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("2 other devices were signed out.");
     expect(revokeOthersCalls).toBe(1);
-    expect(within(await list()).getAllByRole("listitem")).toHaveLength(1);
+    await waitFor(async () => expect(within(await list()).getAllByRole("listitem")).toHaveLength(1));
     expect(screen.queryByRole("button", { name: "Sign out of all other devices" })).toBeNull();
   });
 
