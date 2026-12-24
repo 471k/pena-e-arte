@@ -2,8 +2,11 @@
 id: navigation-sidebar
 type: article
 title: "Find your way around: the sidebar"
+topic: "Getting around"
 audiences: ["client", "artist", "owner", "admin"]
 keywords: ["navigation", "menu", "sidebar", "side menu", "left menu", "nav", "keyboard", "skip to content", "tab key", "collapse", "expand", "categories", "groups", "sections", "icon rail", "hamburger", "mobile menu", "ctrl b", "where is", "can't find", "which studio", "studio name", "current studio", "greyed out", "disabled button", "why can't i click"]
+related: ["choose-light-or-dark"]
+manualIds: ["sidebar-navigation"]
 status: published
 ---
 

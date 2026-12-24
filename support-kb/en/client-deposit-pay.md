@@ -2,10 +2,12 @@
 id: client-deposit-pay
 type: article
 title: "Pay a deposit (card or cash)"
+topic: "Payments and deposits"
 audiences: ["client"]
 route: "/pay/:paymentId"
 keywords: ["pay deposit", "checkout", "card payment", "pay by card", "saved card", "3-D Secure", "bank code", "cancel payment", "lek", "exchange rate", "euro"]
 related: ["client-saved-payment-methods"]
+manualIds: ["client-deposit"]
 status: published
 ---
 

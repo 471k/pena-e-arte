@@ -2,6 +2,7 @@
 id: owner-campaigns
 type: article
 title: "Marketing email campaigns"
+topic: "Your public page"
 audiences: ["owner"]
 route: "/campaigns"
 keywords: ["marketing", "campaign", "email blast", "newsletter", "promo email", "no recent visit", "unsubscribe", "campaign email limit", "monthly limit", "emails left", "campaign not sent"]

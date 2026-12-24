@@ -2,10 +2,12 @@
 id: client-intake-list
 type: article
 title: "Find your submitted intake forms"
+topic: "Forms"
 audiences: ["client"]
 route: "/forms/intake"
 keywords: ["intake history", "draft form", "submitted"]
 related: ["client-intake-submit"]
+manualIds: ["client-intake-detail"]
 status: published
 ---
 

@@ -2,6 +2,7 @@
 id: client-change-email
 type: article
 title: "Change your email address"
+topic: "Your account"
 audiences: ["client", "artist", "owner", "admin"]
 route: "/account/change-email"
 keywords: ["email", "change email", "account security", "sign-in email"]

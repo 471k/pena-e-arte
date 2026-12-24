@@ -2,6 +2,7 @@
 id: admin-plans
 type: article
 title: "Manage subscription plans"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/plans"
 keywords: ["plan catalogue", "pricing", "pok plans", "provision", "card plans"]

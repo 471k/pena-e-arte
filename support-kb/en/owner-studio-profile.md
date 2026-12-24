@@ -2,6 +2,7 @@
 id: owner-studio-profile
 type: article
 title: "Edit your studio profile"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/studios/me"
 keywords: ["studio settings", "studio name", "address", "street address", "nipt", "tax id", "business id", "timezone", "hours", "opening hours", "studio hours", "booking start times", "slot interval", "time slots", "currency", "country", "lek", "euro", "skipped nipt", "add nipt later", "pin on map", "keyboard map"]

@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FRONTEND, loadKb, plain, readConfig, type Audience, type Inline, type KbEntry } from "./kb.ts";
+import { MANUAL_PATH, manualFile } from "./manual.ts";
 
 const NOTICE = "GENERATED from support-kb/ by frontend/scripts/kb/export-manual.ts. Don't edit it: change the source and run the script.";
 
@@ -79,10 +80,11 @@ export function generate(): Map<string, string> {
   return new Map([
     ["src/features/help/helpContent.ts", helpContentFile(entries)],
     ["src/features/help/supportReplies.generated.ts", supportRepliesFile(JSON.parse(readConfig("replies.json")) as Record<string, string>)],
+    [`public${MANUAL_PATH}`, manualFile(entries, NOTICE)],
   ]);
 }
 
-function read(path: string): string | null {
+function readCommitted(path: string): string | null {
   try {
     return readFileSync(join(FRONTEND, path), "utf8").replaceAll("\r\n", "\n");
   } catch {
@@ -91,7 +93,8 @@ function read(path: string): string | null {
 }
 
 /** The generated files that aren't what they should be. */
-export const staleFiles = (): string[] => [...generate()].filter(([path, text]) => read(path) !== text).map(([path]) => path);
+export const staleFiles = (read: (path: string) => string | null = readCommitted): string[] =>
+  [...generate()].filter(([path, text]) => read(path) !== text).map(([path]) => path);
 
 if (import.meta.main) {
   if (process.argv.includes("--check")) {
@@ -103,7 +106,7 @@ if (import.meta.main) {
     process.stdout.write("The generated Help files match support-kb/.\n");
   } else {
     for (const [path, text] of generate()) {
-      if (read(path) === text) continue;
+      if (readCommitted(path) === text) continue;
       writeFileSync(join(FRONTEND, path), text);
       process.stdout.write(`written: ${path}\n`);
     }

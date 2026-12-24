@@ -2,6 +2,7 @@
 id: admin-studio-detail
 type: article
 title: "Open a single studio's detail"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/studios"
 keywords: ["studio detail", "owner info"]

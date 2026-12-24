@@ -2,6 +2,7 @@
 id: owner-dashboard
 type: article
 title: "Understand your dashboard"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/dashboard"
 keywords: ["home screen", "overview", "stats", "needs you", "to do", "unassigned", "waiting for confirmation", "unpaid deposit", "cash to confirm", "not ready", "preparation", "timeline", "by artist", "no show", "cancelled", "this week", "today", "needle", "requested", "no artist yet", "revenue today", "deposits due", "requests waiting", "booked this week", "numbers", "empty"]

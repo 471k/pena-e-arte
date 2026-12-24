@@ -2,10 +2,12 @@
 id: client-book-appointment
 type: article
 title: "Book an appointment"
+topic: "Booking and appointments"
 audiences: ["client"]
 route: "/book"
 keywords: ["booking", "request", "artist", "schedule a tattoo", "new appointment", "reference images", "area photo", "photo of the area", "upload photo", "let studio choose", "any artist", "studio picks artist", "tattoo description", "style", "tattoo style", "referral source", "how did you hear", "desired placement", "where on your body", "body map", "guest", "no account", "sign up", "promo code", "discount code", "service", "service catalog", "notes", "booking notes", "health details"]
 related: ["client-cancel-booking", "client-messaging", "guest-booking-account-setup", "client-waitlist", "client-packages", "client-appointment-page", "client-find-a-studio", "client-studio-page"]
+manualIds: ["client-book"]
 status: published
 ---
 

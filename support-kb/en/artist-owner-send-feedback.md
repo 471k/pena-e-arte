@@ -2,6 +2,7 @@
 id: artist-owner-send-feedback
 type: article
 title: "Send feedback"
+topic: "Messages and notifications"
 audiences: ["artist", "owner"]
 keywords: ["feedback", "bug report", "feature request", "report a bug", "attachment", "screenshot", "photo"]
 status: published

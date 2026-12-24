@@ -2,6 +2,7 @@
 id: owner-branding
 type: article
 title: "Turn off \"Powered by TattooOS\" branding"
+topic: "Your public page"
 audiences: ["owner"]
 keywords: ["remove branding", "white label"]
 status: published

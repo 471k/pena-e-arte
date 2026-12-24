@@ -2,9 +2,11 @@
 id: artist-consent-view
 type: article
 title: "Review a client's signed consent form"
-audiences: ["artist"]
+topic: "Forms"
+audiences: ["artist", "owner"]
 route: "/forms/consent"
 keywords: ["review signature", "consent document", "missing pdf", "no pdf copy"]
+manualIds: ["owner-consent-list", "owner-consent-detail"]
 status: published
 ---
 
@@ -22,5 +24,5 @@ Review a client's signed consent form for an appointment, including their signat
 
 ## Tips
 
-- You see the forms of clients assigned to you or who have a booking with you. The studio owner sees all.
+- An artist sees the forms of clients assigned to them or who have a booking with them. The studio owner sees all.
 - If the "Consent document" row says "No PDF copy was created for this form", the PDF couldn't be made when the client signed. The signature and the agreed text on the page are the signed record and are still valid. Print the page if you need a copy on file, and report it through Send feedback with the form ID so the PDF can be looked into.

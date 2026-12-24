@@ -2,6 +2,7 @@
 id: client-profile
 type: article
 title: "Update your profile and body map"
+topic: "Your account"
 audiences: ["client"]
 route: "/clients/me"
 keywords: ["body map", "tattoo history", "sharing", "contact info", "phone number", "edit name", "change phone"]

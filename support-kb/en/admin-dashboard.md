@@ -2,6 +2,7 @@
 id: admin-dashboard
 type: article
 title: "Read the platform dashboard"
+topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform"
 keywords: ["platform overview", "mrr", "kpi"]

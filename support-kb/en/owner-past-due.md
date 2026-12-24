@@ -2,6 +2,7 @@
 id: owner-past-due
 type: article
 title: "What happens if a payment fails"
+topic: "Plan and billing"
 audiences: ["owner"]
 route: "/dashboard"
 keywords: ["past due", "payment failed", "overdue", "declined card", "dunning", "billing reminder", "retry payment", "pok"]

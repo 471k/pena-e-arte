@@ -2,6 +2,7 @@
 id: artist-conduct-reports
 type: article
 title: "See reports filed about you"
+topic: "Your studio and team"
 audiences: ["artist"]
 route: "/conduct-reports"
 keywords: ["conduct reports", "reported", "complaint about me"]

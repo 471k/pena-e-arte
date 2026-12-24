@@ -2,6 +2,7 @@
 id: artist-schedule
 type: article
 title: "View and manage your schedule"
+topic: "Booking and appointments"
 audiences: ["artist"]
 route: "/schedule"
 keywords: ["calendar", "weekly schedule", "appointments"]

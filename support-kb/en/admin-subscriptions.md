@@ -2,6 +2,7 @@
 id: admin-subscriptions
 type: article
 title: "Oversee all subscriptions"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/subscriptions"
 keywords: ["billing oversight", "subscription status", "dunning", "past due reminders", "exclude from dunning", "unpaid", "cash", "bank transfer", "record payment", "pok", "billed by", "re-sync", "resync"]

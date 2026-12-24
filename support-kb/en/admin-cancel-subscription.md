@@ -2,6 +2,7 @@
 id: admin-cancel-subscription
 type: article
 title: "Cancel a studio's subscription"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 keywords: ["cancel subscription", "refund", "yearly refund", "full refund", "no refund", "override", "end subscription"]
 status: published

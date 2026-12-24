@@ -2,6 +2,7 @@
 id: owner-public-page
 type: article
 title: "Make your studio page ready"
+topic: "Your public page"
 audiences: ["owner"]
 route: "/studios/me?section=public-page"
 keywords: ["public page", "studio page", "booking page", "next open time", "no online booking", "logo", "cover photo", "banner", "header image", "description", "about", "upload logo", "remove logo", "replace photo", "view your page", "portfolio photos", "artist photos", "from price", "closed dates"]

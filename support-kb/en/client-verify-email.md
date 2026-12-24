@@ -2,6 +2,7 @@
 id: client-verify-email
 type: article
 title: "Confirm your email address"
+topic: "Your account"
 audiences: ["client"]
 route: "/verify-email"
 keywords: ["email verification", "confirm email", "verify email", "not confirmed yet", "send the link again", "bookings missing"]

@@ -2,10 +2,12 @@
 id: owner-deposit-rules
 type: article
 title: "Set up deposit rules"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/deposit-rules"
 keywords: ["deposit percentage", "fixed deposit"]
 related: ["owner-deposit-rule-create"]
+manualIds: ["owner-deposit-rule-detail"]
 status: published
 ---
 

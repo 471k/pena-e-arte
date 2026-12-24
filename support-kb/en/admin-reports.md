@@ -2,6 +2,7 @@
 id: admin-reports
 type: article
 title: "Read monthly industry reports"
+topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/reports"
 keywords: ["analytics", "plan usage report"]

@@ -2,6 +2,7 @@
 id: owner-clients-archive
 type: article
 title: "Archive or restore a client"
+topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
 keywords: ["archive client", "delete client", "remove client from list", "restore client", "hide client"]

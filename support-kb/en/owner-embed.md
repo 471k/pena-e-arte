@@ -2,6 +2,7 @@
 id: owner-embed
 type: article
 title: "Get your booking widget embed code"
+topic: "Your public page"
 audiences: ["owner"]
 keywords: ["embed code", "website widget"]
 related: ["owner-branding"]

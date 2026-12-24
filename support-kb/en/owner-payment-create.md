@@ -2,10 +2,12 @@
 id: owner-payment-create
 type: article
 title: "Create a payment request manually"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/payments/new"
 keywords: ["new payment", "record payment", "checkout link"]
 related: ["owner-connect-pok"]
+manualIds: ["owner-create-payment"]
 status: published
 ---
 

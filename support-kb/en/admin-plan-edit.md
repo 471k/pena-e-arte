@@ -2,6 +2,7 @@
 id: admin-plan-edit
 type: article
 title: "Create or edit a plan"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/plans/new"
 keywords: ["plan price", "usage limits", "feature flags"]

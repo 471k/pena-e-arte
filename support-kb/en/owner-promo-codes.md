@@ -2,9 +2,11 @@
 id: owner-promo-codes
 type: article
 title: "Create and manage promo codes"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/promo-codes"
 keywords: ["discount code", "promo code", "coupon", "deposit discount", "marketing offer"]
+manualIds: ["owner-create-promo-code", "owner-promo-code-detail"]
 status: published
 ---
 

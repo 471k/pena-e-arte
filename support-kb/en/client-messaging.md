@@ -2,6 +2,7 @@
 id: client-messaging
 type: article
 title: "Message your artist or the studio"
+topic: "Messages and notifications"
 audiences: ["client"]
 route: "/messages"
 keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "contact studio", "inbox", "text artist", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "not sent", "try again"]

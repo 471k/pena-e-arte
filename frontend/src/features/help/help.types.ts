@@ -1,4 +1,5 @@
 export const HelpRole = {
+  Guest:  "guest",
   Client: "client",
   Artist: "artist",
   Owner:  "owner",

@@ -2,6 +2,7 @@
 id: client-reschedule-booking
 type: article
 title: "Reschedule an appointment"
+topic: "Booking and appointments"
 audiences: ["client"]
 route: "/my-appointments"
 keywords: ["reschedule appointment", "change date", "move appointment", "notice window"]

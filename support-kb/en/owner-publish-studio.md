@@ -2,6 +2,7 @@
 id: owner-publish-studio
 type: article
 title: "Publish your studio on the Map and in Discover"
+topic: "Your public page"
 audiences: ["owner"]
 route: "/studios/me?section=profile"
 keywords: ["publish", "unpublished", "not on map", "studio map", "discover", "isPublished", "visibility", "location"]

@@ -2,6 +2,7 @@
 id: admin-failed-refunds
 type: article
 title: "Pay refunds owed, and follow up failed ones"
+topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform"
 keywords: ["failed refund", "refund failed", "stripe refund", "refund not received", "refunds to pay", "mark as paid", "bank transfer", "refund owed", "pok refund"]

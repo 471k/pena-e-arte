@@ -2,6 +2,7 @@
 id: owner-services
 type: article
 title: "Manage your service catalog"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/services"
 keywords: ["service catalog", "services", "session duration", "service deposit", "new tattoo session", "touch-up", "consultation", "booking service"]

@@ -2,6 +2,7 @@
 id: admin-health
 type: article
 title: "Check production health"
+topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/health"
 keywords: ["health", "status", "uptime", "outage", "vault", "sealed", "hangfire", "background jobs", "failed jobs", "webhooks", "email failures", "sms failures", "grafana", "is production down"]

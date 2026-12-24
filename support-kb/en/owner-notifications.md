@@ -2,10 +2,12 @@
 id: owner-notifications
 type: article
 title: "Review sent notifications"
+topic: "Messages and notifications"
 audiences: ["owner"]
 route: "/notifications"
 keywords: ["email log", "sms log", "delivery status", "notification preferences", "turn off notifications", "hold ended", "monthly summary email", "get ready reminder", "readiness reminder", "remind clients to get ready", "48 hours"]
 related: ["owner-payments", "owner-monthly-summary"]
+manualIds: ["owner-notifications-log", "owner-notifications-prefs"]
 status: published
 ---
 

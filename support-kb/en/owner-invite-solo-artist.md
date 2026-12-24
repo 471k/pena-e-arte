@@ -2,6 +2,7 @@
 id: owner-invite-solo-artist
 type: article
 title: "Invite an independent artist to join your studio"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/artists/new"
 keywords: ["invite existing account", "already belongs to an existing account", "send a request to join", "recruit solo artist"]

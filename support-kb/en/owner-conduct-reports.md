@@ -2,6 +2,7 @@
 id: owner-conduct-reports
 type: article
 title: "Review conduct reports"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/conduct-reports"
 keywords: ["conduct reports", "client conduct", "trust and safety", "complaint", "misconduct", "escalated"]

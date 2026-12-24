@@ -2,6 +2,7 @@
 id: owner-unsettled-payments
 type: article
 title: "Card payments not settled yet"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/payments"
 keywords: ["not settled", "unsettled", "reconciliation", "daily check", "on hold", "held deposit", "waiting for payment", "card provider", "last checked", "check overdue", "disagrees", "stuck payment"]

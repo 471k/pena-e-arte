@@ -8,12 +8,12 @@ import { helpContentFile, staleFiles } from "../kb/export-manual.ts";
 
 const text = (value: string) => [{ kind: "text" as const, text: value }];
 const ARTICLE: KbEntry = {
-  id: "book-it", type: "article", title: 'Book "it"', audiences: ["client"], route: "/book", keywords: ["book"],
-  related: ["other"], status: "published", suggested: false, targets: [],
+  id: "book-it", type: "article", title: 'Book "it"', topic: "Designs", audiences: ["client"], route: "/book", keywords: ["book"],
+  related: ["other"], manualIds: [], status: "published", suggested: false, targets: [],
   summary: text("Short."), steps: [text("First."), text("Second.")], tips: [text("A tip.")], answer: [],
 };
 const FAQ: KbEntry = {
-  id: "faq-why", type: "faq", title: "Why?", audiences: ["client", "owner"], keywords: [], status: "published",
+  id: "faq-why", type: "faq", title: "Why?", audiences: ["client", "owner"], keywords: [], manualIds: [], status: "published",
   suggested: false, targets: [], summary: [], steps: [], answer: text("Because."),
 };
 const messages = (source: string): string[] => parseEntry("en/x.md", source).problems.map((p) => p.message);
@@ -34,7 +34,7 @@ describe("support-kb as it is", () => {
 
 describe("an entry's file", () => {
   it("reads back exactly what was written", () => {
-    for (const entry of [ARTICLE, FAQ, { ...ARTICLE, warnings: [text("Careful.")], suggested: true, targets: ["pay"] }]) {
+    for (const entry of [ARTICLE, FAQ, { ...ARTICLE, warnings: [text("Careful.")], suggested: true, targets: ["pay"], manualIds: ["old-id"] }]) {
       const { entry: back, problems } = parseEntry("en/x.md", formatEntry(entry));
       expect(problems).toEqual([]);
       expect(back).toEqual(entry);
@@ -84,6 +84,9 @@ describe("an entry's file", () => {
     ["an unknown status", "status: published", "status: live", 'status "live" isn\'t published or draft'],
     ["text without quotes", "status: published", "route: Not Quoted", 'the value of "route" isn\'t valid: put text in "quotes"'],
     ["a route to another site", '"/book"', '"https://a.test"', 'route "https://a.test" isn\'t a page of the app'],
+    ["an unknown topic", '"Designs"', '"Sketches"', 'unknown topic "Sketches"'],
+    ["an article without a topic", 'topic: "Designs"\n', "", 'missing key "topic"'],
+    ["an old address that isn't one", "status: published", 'manualIds: ["Not This"]\nstatus: published', 'manualIds: "Not This" isn\'t an address in the manual'],
     ["an unknown section", "## Tips", "## Hints", 'unknown section "Hints"'],
     ["a missing section", "## Summary\n\nShort.\n\n", "", 'missing section "Summary"'],
     ["a wrong number", "2. Second.", "3. Second.", '"Steps", line 2 must start with "2. "'],

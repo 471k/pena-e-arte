@@ -2,6 +2,7 @@
 id: owner-qr-code
 type: article
 title: "Download your studio's QR code"
+topic: "Your public page"
 audiences: ["owner"]
 keywords: ["qr code", "print marketing"]
 status: published

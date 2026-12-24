@@ -4,6 +4,7 @@ type: faq
 title: "What do the different design statuses mean?"
 audiences: ["client", "artist", "owner"]
 related: ["client-design-approve", "artist-designs"]
+manualIds: ["ref-design-statuses"]
 status: published
 ---
 

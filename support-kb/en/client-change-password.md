@@ -2,6 +2,7 @@
 id: client-change-password
 type: article
 title: "Change your password"
+topic: "Your account"
 audiences: ["client", "artist", "owner", "admin"]
 route: "/account/change-password"
 keywords: ["password", "account security"]

@@ -2,6 +2,7 @@
 id: owner-accept-join-invite
 type: article
 title: "Accept or decline a studio-join invite"
+topic: "Your studio and team"
 audiences: ["owner", "artist"]
 route: "/dashboard"
 keywords: ["join invite", "studio invite", "accept invite", "decline invite", "dissolve solo studio", "join another studio"]

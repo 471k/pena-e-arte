@@ -2,10 +2,12 @@
 id: client-consent-list
 type: article
 title: "Find your signed consent forms"
+topic: "Forms"
 audiences: ["client"]
 route: "/forms/consent"
 keywords: ["consent history", "signed", "pending consent"]
 related: ["client-consent-sign"]
+manualIds: ["client-consent-detail"]
 status: published
 ---
 

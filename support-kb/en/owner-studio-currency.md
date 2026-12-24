@@ -2,6 +2,7 @@
 id: owner-studio-currency
 type: article
 title: "Your studio's currency"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/studios/me?section=money"
 keywords: ["currency", "lek", "ALL", "euro", "EUR", "change currency", "locked currency", "card not available"]

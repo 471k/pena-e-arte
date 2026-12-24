@@ -2,6 +2,7 @@
 id: client-gift-cards
 type: article
 title: "Gift cards"
+topic: "Payments and deposits"
 audiences: ["client"]
 keywords: ["gift card", "gift certificate", "buy gift card", "redeem gift card", "gift card code"]
 related: ["owner-gift-cards"]

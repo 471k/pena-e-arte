@@ -2,6 +2,7 @@
 id: owner-connect-pok
 type: article
 title: "Connect your POK account for card deposits"
+topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/studios/me?section=money"
 keywords: ["pok", "connect pok", "card payments", "keyId", "keySecret", "merchant id", "payment provider", "api key", "e-payments", "lost key secret", "card deposits not switched on", "disconnect pok", "remove pok", "unlink pok", "stop card deposits", "automatic withdrawal", "auto withdraw", "withdraw"]

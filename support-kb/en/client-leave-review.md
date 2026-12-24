@@ -2,6 +2,7 @@
 id: client-leave-review
 type: article
 title: "Leave a review"
+topic: "Look around"
 audiences: ["client"]
 keywords: ["review", "rate", "rating", "star rating", "feedback", "leave a review"]
 related: ["client-book-appointment", "client-studio-page"]

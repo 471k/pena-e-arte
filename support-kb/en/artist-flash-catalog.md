@@ -2,6 +2,7 @@
 id: artist-flash-catalog
 type: article
 title: "Offer flash designs for instant booking"
+topic: "Designs"
 audiences: ["artist", "owner"]
 route: "/designs"
 keywords: ["flash catalog", "reusable design", "walk-in flash", "pre-made design"]

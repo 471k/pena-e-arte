@@ -32,8 +32,9 @@ describe("Help: Choose light or dark (3.6)", () => {
 
   it("the manual describes it too", () => {
     const manual = readFileSync(resolve(__dirname, "../../../../public/user-manual/index.html"), "utf8");
-    const section = /<h3 id="choose-light-or-dark">[\s\S]*?(?=<h3)/.exec(manual)?.[0] ?? "";
-    expect(manual).toMatch(/<span class="step-title">Theme<\/span> \(see <a href="#choose-light-or-dark">/);
+    const section = /<section id="choose-light-or-dark"[\s\S]*?<\/section>/.exec(manual)?.[0] ?? "";
+    // The article about the menu, which describes the account menu, leads to it.
+    expect(/<section id="navigation-sidebar"[\s\S]*?<\/section>/.exec(manual)?.[0]).toMatch(/Theme[\s\S]*<a href="#choose-light-or-dark">/);
     expect(section).toMatch(/Theme/);
     expect(section).toMatch(/Device/);
     expect(section).toMatch(/this device and in this browser only/);

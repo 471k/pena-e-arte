@@ -2,6 +2,7 @@
 id: choose-light-or-dark
 type: article
 title: "Choose light or dark"
+topic: "Getting around"
 audiences: ["client", "artist", "owner", "admin"]
 keywords: ["dark mode", "light mode", "theme", "appearance", "night", "dark", "light", "colours", "colors", "device setting", "system setting", "contrast"]
 status: published

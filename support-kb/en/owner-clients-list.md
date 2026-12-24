@@ -2,10 +2,12 @@
 id: owner-clients-list
 type: article
 title: "Manage your clients"
+topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
 keywords: ["client list", "client search", "search by phone", "export csv", "download client list"]
 related: ["owner-clients-archive"]
+manualIds: ["owner-clients", "owner-client-detail"]
 status: published
 ---
 

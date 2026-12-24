@@ -2,10 +2,12 @@
 id: artist-designs
 type: article
 title: "View designs assigned to you"
+topic: "Designs"
 audiences: ["artist"]
 route: "/designs"
 keywords: ["design projects", "changes requested"]
 related: ["artist-create-design", "artist-upload-revision", "artist-flash-catalog"]
+manualIds: ["artist-design-detail"]
 status: published
 ---
 

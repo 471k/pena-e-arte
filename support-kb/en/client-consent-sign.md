@@ -2,6 +2,7 @@
 id: client-consent-sign
 type: article
 title: "Sign a consent form"
+topic: "Forms"
 audiences: ["client"]
 route: "/forms/consent/new"
 keywords: ["digital signature", "sign consent", "agreement"]

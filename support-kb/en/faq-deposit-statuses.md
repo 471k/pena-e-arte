@@ -4,6 +4,7 @@ type: faq
 title: "What do the different deposit statuses mean?"
 audiences: ["owner", "artist", "client"]
 related: ["owner-payments"]
+manualIds: ["ref-deposit-statuses"]
 status: published
 ---
 

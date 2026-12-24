@@ -2,6 +2,7 @@
 id: admin-help-insights
 type: article
 title: "Review Help search insights"
+topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/help-insights"
 keywords: ["help search analytics", "zero-result queries", "missing documentation"]

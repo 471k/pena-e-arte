@@ -2,6 +2,7 @@
 id: client-signed-in-devices
 type: article
 title: "See and sign out your devices"
+topic: "Your account"
 audiences: ["client", "artist", "owner", "admin"]
 route: "/account/devices"
 keywords: ["devices", "sessions", "signed in", "sign out everywhere", "log out other devices", "account security", "new sign-in email", "sign-in alert"]

@@ -2,9 +2,11 @@
 id: owner-artists-add
 type: article
 title: "Add an artist to your studio"
+topic: "Your studio and team"
 audiences: ["owner"]
 route: "/artists/new"
 keywords: ["new artist", "hire artist", "hourly rate", "invite", "set password", "resend invite", "working hours", "availability"]
+manualIds: ["owner-create-artist"]
 status: published
 ---
 

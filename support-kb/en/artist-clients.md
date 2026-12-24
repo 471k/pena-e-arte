@@ -2,6 +2,7 @@
 id: artist-clients
 type: article
 title: "Find a client you're working with"
+topic: "Clients"
 audiences: ["artist"]
 route: "/clients"
 keywords: ["client search", "client list", "search by phone"]

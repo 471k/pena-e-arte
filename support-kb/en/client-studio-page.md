@@ -2,6 +2,7 @@
 id: client-studio-page
 type: article
 title: "What's on a studio's page"
+topic: "Look around"
 audiences: ["client"]
 keywords: ["studio page", "studio profile", "services", "price", "from price", "price on request", "deposit", "opening hours", "open now", "open until", "closed", "holiday", "closure", "next open time", "first free time", "questions", "contact", "no online booking", "directions", "address", "map", "call", "share", "copy link", "how booking works", "artists", "portfolio", "page didn't load"]
 related: ["client-book-appointment", "client-leave-review"]
