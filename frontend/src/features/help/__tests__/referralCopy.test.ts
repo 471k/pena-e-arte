@@ -27,7 +27,7 @@ describe("Help and manual: no 'free month' referral promise (RUN8 REF2)", () => 
     expect(article.summary).toBe("Share your link with other studios. A studio that signs up with your code gets 44 days free instead of 14.");
     expect(article.steps.join(" ")).not.toMatch(/rewards earned/i);
     expect(article.tips!.join(" ")).toContain(
-      "The launch offer ends on 7 January, before your trial does. To get the launch price, choose a plan by then. Choosing a plan ends your trial.",
+      "The launch offer ends on 25 January, before your trial does. To get the launch price, choose a plan by then. Choosing a plan ends your trial.",
     );
     expect(FAQ_ITEMS.find((f) => f.id === "faq-referral-reward")!.answer).toBe(
       "Right now the reward goes to the studio you invite: 44 days free instead of 14. There's no reward for the studio that shares the code.",

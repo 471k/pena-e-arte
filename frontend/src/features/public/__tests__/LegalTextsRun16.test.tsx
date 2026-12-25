@@ -30,7 +30,8 @@ function renderPage(ui: ReactElement) {
 const TERMS: ReadonlyArray<[string, string]> = [
   ["2.1", "A new studio gets a 14-day trial with all features and no card (longer if you joined with a referral code; the sign-up page says how long). When the trial ends without a paid plan, your studio moves to the Free plan: nothing is charged, your data stays, and the Free plan’s limits apply. You can choose a paid plan at any time. If a renewal payment fails, our payment partner tries again on days 1, 3 and 7 while you keep your plan; if it still fails, your studio moves to the Free plan. If we suspend a studio’s account (clause 15), we tell you before we delete any data held for it."],
   ["2.2", "Paid plans renew automatically each month or year, by the card you subscribed with through our payment partner (POK), or against our invoice if you pay by bank transfer. If a card renewal fails, clause 5 applies."],
-  ["3.1", "Launch offer. Studios that subscribe by 7 January 2027 pay 80% less than the prices above (Solo 400, Studio 900, Studio Plus 1,800 ALL a month; yearly ten times the monthly offer price). A monthly plan keeps the offer price until we move it to the standard price: we tell you by email at least 30 days before, and the change applies from your first renewal after that. A yearly plan keeps the offer price for the year you paid; its renewal is at the standard price, with the same notice. You can cancel or change plan before the change applies."],
+  // The date, and only the date, differs from the signed pack: it said 7 January (LAUNCH-OFFER-END, Legal, 24 Dec 2026).
+  ["3.1", "Launch offer. Studios that subscribe by 25 January 2027 pay 80% less than the prices above (Solo 400, Studio 900, Studio Plus 1,800 ALL a month; yearly ten times the monthly offer price). A monthly plan keeps the offer price until we move it to the standard price: we tell you by email at least 30 days before, and the change applies from your first renewal after that. A yearly plan keeps the offer price for the year you paid; its renewal is at the standard price, with the same notice. You can cancel or change plan before the change applies."],
   ["3.5", "the monthly price in force when that year was bought or renewed (for a plan bought at an offer price, the offer’s monthly price)"],
   ["4", "8A. First paid month back"],
   ["4", "Despite clause 9, if TattooOS isn’t right for your studio, cancel in the app during your first paid month (for a yearly plan, within 30 days of the first payment) and we refund that first payment in full. This applies once per studio. Your plan ends on the day you cancel, and the refund is paid as set out in clause 8(f)."],
@@ -79,6 +80,7 @@ describe("RUN16: counsel's signed texts, published word for word", () => {
     expect(terms).not.toContain("7-day read-only period");
     expect(terms).not.toContain("once that option is available to you");
     expect(terms).not.toContain("the account becomes read-only and may be suspended");
+    expect(terms).not.toContain("7 January 2027");
     cleanup();
     const privacy = renderPage(<PrivacyPolicyPage />);
     expect(privacy).not.toContain("The health notes you enter are not included in our emails or text messages.");

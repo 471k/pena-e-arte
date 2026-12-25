@@ -80,13 +80,14 @@ data:
   # which the server writes itself, were switched on 14 Dec 2026; the rest on 15 Dec 2026, with this empty list.
   CloudflareR2__PrivateBucketName: "pena-e-arte-prod-private"
   CloudflareR2__StillPublicFolders: ""
-  # Launch offer (W1 S5a): 80% off every paid plan for studios that subscribe before this instant. Set on Phi's go
-  # of 8 Dec 2026: production started billing through POK on 8 Dec 2026 (Europe/Tirane), so the offer ends at 00:00
-  # Europe/Tirane on 8 Jan 2027, one month later (LaunchOfferEnd.FromLaunchDay; the pages name 7 January as the
-  # last day). A UTC instant ending in "Z": anything else stops the API at start-up (LaunchOfferStartupCheck).
-  # LaunchOfferProductionSettingTests checks this value against the rule. No value = no offer; a subscription
-  # started during the offer keeps its price after this instant (the price is the POK plan's, not this setting's).
-  LaunchOffer__EndsAtUtc: "2027-01-07T23:00:00Z"
+  # Launch offer (W1 S5a): 80% off every paid plan for studios that subscribe before this instant. Phi moved the end
+  # on 24 Dec 2026 (LAUNCH-OFFER-END), with Legal's approval of the new date in the Terms: the last day is 25 January
+  # 2027, so the offer ends at 00:00 Europe/Tirane on 26 Jan 2027. It was 8 Jan, one month after the launch day.
+  # A UTC instant ending in "Z": anything else stops the API at start-up (LaunchOfferStartupCheck). The date is also
+  # in clause 6 of the Terms and in two Help articles: change them together, and only with Phi's and Legal's approval.
+  # LaunchOfferProductionSettingTests checks this value. No value = no offer; a subscription started during the offer
+  # keeps its price after this instant (the price is the POK plan's, not this setting's).
+  LaunchOffer__EndsAtUtc: "2027-01-25T23:00:00Z"
   # First paid month back (HN4, W1 S4d): Terms clause 8A, counsel's signed item 4 (16 Dec 2026). Counsel's condition:
   # on only once the yearly 30-day fix is live (HN4-FIX, #636) and clause 8A is published (RUN16 Phase 3, #676). Both
   # are. Cancelling in the app during the first paid period (yearly: up to 30 days after the first payment) refunds

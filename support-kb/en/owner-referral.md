@@ -23,5 +23,5 @@ Share your link with other studios. A studio that signs up with your code gets 4
 ## Tips
 
 - A studio that signs up with your referral code gets 44 days free instead of 14. Its trial starts when it registers and ends the same way as any other trial.
-- Launch offer: The launch offer ends on 7 January, before your trial does. To get the launch price, choose a plan by then. Choosing a plan ends your trial.
+- Launch offer: The launch offer ends on 25 January, before your trial does. To get the launch price, choose a plan by then. Choosing a plan ends your trial.
 - The code has to be active when the studio registers. If it's been deactivated or is past its expiry date, it's refused with a message.

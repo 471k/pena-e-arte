@@ -47,6 +47,10 @@ describe("offerLastDayShort", () => {
     expect(offerLastDayShort(END)).toBe("15 February");
   });
 
+  it("names 25 January for production's end (LAUNCH-OFFER-END)", () => {
+    expect(offerLastDayShort("2027-01-25T23:00:00Z")).toBe("25 January");
+  });
+
   it("uses Tirana time in summer too (CEST)", () => {
     expect(offerLastDayShort("2027-04-29T22:00:00Z")).toBe("29 April"); // 30 Apr 00:00 CEST
   });

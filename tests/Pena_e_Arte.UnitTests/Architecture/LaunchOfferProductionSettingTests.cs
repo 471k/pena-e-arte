@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
@@ -9,22 +10,27 @@ namespace Pena_e_Arte.UnitTests.Architecture;
 
 /// <summary>
 /// The launch offer's end in production is a hand-written line in the production overlay
-/// (<c>LaunchOffer__EndsAtUtc</c>). The rule for it lives in code: <see cref="LaunchOfferEnd.FromLaunchDay"/>, 00:00
-/// Europe/Tirane one month after the day production started billing through POK. This reads the line from the manifest
-/// and checks it against the rule, so the value cannot be edited to something the rule does not give, and a value the
-/// API would refuse at start-up fails here instead of in a deploy.
+/// (<c>LaunchOffer__EndsAtUtc</c>). It is an approved day, not the one the default rule gives. This reads the line from
+/// the manifest and checks it against that day, so neither the setting nor the Terms can move without the other, and a
+/// value the API would refuse at start-up fails here instead of in a deploy.
 /// </summary>
 public class LaunchOfferProductionSettingTests
 {
-    /// <summary>The day production started billing through POK (PR #531 went live), as a Tirana date.</summary>
-    private static readonly DateOnly LaunchDayTirane = new(2026, 12, 8);
+    /// <summary>The offer's last day in Tirana, approved by Phi and Legal on 24 Dec 2026 (LAUNCH-OFFER-END). It is an
+    /// exception to <see cref="LaunchOfferEnd.FromLaunchDay"/>, which gave 7 January. The Terms name the same day.</summary>
+    private static readonly DateOnly ApprovedLastDayTirane = new(2027, 1, 25);
 
     [Fact]
-    public void The_production_end_is_the_one_the_rule_gives_for_the_launch_day()
+    public void The_production_end_is_midnight_after_the_approved_last_day()
     {
+        TimeZoneInfo tirane = TimeZoneInfo.FindSystemTimeZoneById(LaunchOfferEnd.TiraneTimeZoneId);
+        DateTime midnightAfter = TimeZoneInfo.ConvertTimeToUtc(
+            ApprovedLastDayTirane.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), tirane);
+
         DateTime? end = new LaunchOfferSettings { EndsAtUtc = ReadProductionEnd() }.ParseEndsAtUtc();
 
-        end.Should().Be(LaunchOfferEnd.FromLaunchDay(LaunchDayTirane));
+        end.Should().Be(midnightAfter);
+        end.Should().Be(new DateTime(2027, 1, 25, 23, 0, 0, DateTimeKind.Utc));
         end!.Value.Kind.Should().Be(DateTimeKind.Utc);
     }
 
@@ -33,7 +39,7 @@ public class LaunchOfferProductionSettingTests
     {
         ILaunchOffer offer = new LaunchOffer(Options.Create(new LaunchOfferSettings { EndsAtUtc = ReadProductionEnd() }));
         TimeZoneInfo tirane = TimeZoneInfo.FindSystemTimeZoneById(LaunchOfferEnd.TiraneTimeZoneId);
-        DateOnly lastDay = LaunchDayTirane.AddMonths(1).AddDays(-1);
+        DateOnly lastDay = ApprovedLastDayTirane;
 
         DateTime lastMinute = TimeZoneInfo.ConvertTimeToUtc(
             lastDay.ToDateTime(new TimeOnly(23, 59), DateTimeKind.Unspecified), tirane);
@@ -42,6 +48,15 @@ public class LaunchOfferProductionSettingTests
 
         offer.IsOpen(lastMinute).Should().BeTrue("the page names this day as the offer's last day");
         offer.IsOpen(midnightAfter).Should().BeFalse();
+    }
+
+    [Fact]
+    public void The_terms_name_the_same_last_day_as_the_setting()
+    {
+        string terms = File.ReadAllText(Path.Combine(
+            FindRepoRoot(), "frontend", "src", "features", "public", "legal", "platformTermsContent.ts"));
+
+        terms.Should().Contain($"subscribe by {ApprovedLastDayTirane.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}");
     }
 
     private static string ReadProductionEnd()
