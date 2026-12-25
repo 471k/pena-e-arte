@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/tests/">
     <Project Path="tests/Pena_e_Arte.IntegrationTests/Pena_e_Arte.IntegrationTests.csproj" />
+    <Project Path="tests/Pena_e_Arte.SupportEval/Pena_e_Arte.SupportEval.csproj" />
     <Project Path="tests/Pena_e_Arte.UnitTests/Pena_e_Arte.UnitTests.csproj" />
   </Folder>
   <Project Path="Pena_e_Arte.API/Pena_e_Arte.API.csproj" />
