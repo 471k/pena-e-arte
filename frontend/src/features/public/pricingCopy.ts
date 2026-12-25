@@ -227,7 +227,7 @@ export function offerAfterEnd(lastDay: string): string {
 // read out as the standard price, never as a former ("was") price. Wording confirmed by Marketing (14 Dec 2026).
 export const PRICE_WAS: string = "Standard price";
 
-// RUN8 Phase 10: under each plan's price while the launch offer runs. `lastDay` is offerLastDay() ("7 January 2027",
+// RUN8 Phase 10: under each plan's price while the launch offer runs. `lastDay` is offerLastDay() ("25 January 2027",
 // the server's LaunchOffer:EndsAtUtc); `standardPrice` is the plan's own catalogue price, formatted.
 // Marketing's wording (14 Dec 2026).
 export function offerStandardPriceLine(lastDay: string, standardPrice: string, yearly: boolean): string {

@@ -23,7 +23,7 @@ export function cardOffer(plan: OwnerPlanResponse, cycle: "Monthly" | "Yearly", 
 }
 
 /**
- * The offer's last day in Europe/Tirane as "15 February" (no year: it is always within a month). Same rule as the
+ * The offer's last day in Europe/Tirane as "15 February" (no year: the end is always a few weeks away). Same rule as the
  * public pricing page's offerLastDay: the offer ends at an instant (16 Feb 00:00 Tirane), so its last day is the Tirane
  * date of the instant one millisecond before.
  */

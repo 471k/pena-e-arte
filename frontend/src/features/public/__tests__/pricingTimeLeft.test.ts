@@ -17,6 +17,10 @@ describe("formatTimeLeft", () => {
     expect(formatTimeLeft(after(2 * D), NOW)).toBe("2 days");
   });
 
+  it("more than a month: still days and hours (production's end, LAUNCH-OFFER-END)", () => {
+    expect(formatTimeLeft("2027-01-25T23:00:00Z", new Date("2026-12-24T19:00:00Z"))).toBe("32 days 4 h");
+  });
+
   it("under 48 hours: hours and minutes", () => {
     expect(formatTimeLeft(after(47 * H + 59 * MIN), NOW)).toBe("47 h 59 min");
     expect(formatTimeLeft(after(5 * H), NOW)).toBe("5 h");
@@ -64,6 +68,10 @@ describe("latestOfferEnd", () => {
 describe("offerLastDay (phase 5b: the last day the offer is on, in Europe/Tirane)", () => {
   it("an end at 00:00 Tirane names the day before (winter, CET)", () => {
     expect(offerLastDay("2027-02-15T23:00:00Z")).toBe("15 February 2027"); // 16 Feb 00:00 Tirane
+  });
+
+  it("names 25 January 2027 for production's end (LAUNCH-OFFER-END)", () => {
+    expect(offerLastDay("2027-01-25T23:00:00Z")).toBe("25 January 2027"); // 26 Jan 00:00 Tirane
   });
 
   it("an end during the day keeps that day", () => {
