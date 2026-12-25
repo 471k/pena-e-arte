@@ -12,11 +12,11 @@ suggested: true
 
 ## Summary
 
-Need to move an appointment? Give one of your own upcoming ones a new date, time, or duration, right from My Bookings.
+Need to move an appointment? Give one of your own upcoming ones a new date, time, or duration, right from My bookings.
 
 ## Steps
 
-1. Under "My Bookings", find the appointment and click "Reschedule" (or use "Need to change or cancel?" on the appointment's page).
+1. Under "My bookings", find the appointment and click "Reschedule" (or use "Need to change or cancel?" on the appointment's page).
 2. First, the dialog checks if the appointment can still be moved. If it can't (for example, it's less than the studio's notice window away), it tells you why before you pick a time.
 3. Pick a new duration and a time under "Open times" (or type one under "New date & time"). A live check then shows if the new slot is free. Your appointment's current time never counts against it, so moving it by an hour works even if the times overlap. You can't pick a time outside the studio's or your artist's hours, or on a day they're off.
 4. Click "Confirm reschedule".

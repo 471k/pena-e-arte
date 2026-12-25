@@ -35,4 +35,4 @@ Send a one-off marketing email to your clients who've opted in. It goes to all o
 - We check a campaign again just before it starts sending. If your plan no longer has enough left by then (for example your plan changed), the campaign shows "Failed" with the same message under it, and nothing was sent. Want to send it later? Click "Duplicate" and send the copy.
 - A campaign that was sent can't be sent again. The page says "This campaign has already been sent. Duplicate it to send again." Duplicate it instead, so only the clients in the audience now get the new copy.
 - If sending stops halfway, the rest is sent once and nobody gets the campaign twice. A campaign email is never sent twice. If sending stopped at the exact moment one was going out, it isn't sent again, and the send history shows it as "unknown (not sent again)".
-- Your plan's monthly number is always a number. A plan without one includes no campaign emails.
+- If a plan doesn't name a number of campaign emails, it doesn't include any.

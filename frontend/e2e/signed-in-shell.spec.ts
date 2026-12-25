@@ -96,7 +96,12 @@ async function signIn(page: Page, role: Role, { width = 1440, height = 1400, coo
   await page.route("**/api/v1/studios/me", (r) => r.fulfill(json(STUDIO)));
   for (const [url, body] of Object.entries(EMPTY)) await page.route(`**/api/v1/${url}`, (r) => r.fulfill(json(body)));
   for (const url of LOADING) await page.route(`**/api/v1/${url}`, () => {});
-  if (tour) await page.route("**/api/v1/onboarding/tour-status*", (r) => r.fulfill(json({ hasCompletedTour: false })));
+  if (tour) {
+    await page.route("**/api/v1/onboarding/tour-status*", (r) => r.fulfill(json({ hasCompletedTour: false })));
+    // The owner's tour opens Studio Settings. Usually it has moved on before the page is there; when it isn't faster, the
+    // page needs answers it can show, or it falls over and takes the tour's target with it.
+    await mockStudioSettings(page);
+  }
   await loginAs(page, role.token, role.email, /^(?!.*\/login).+/);
 }
 

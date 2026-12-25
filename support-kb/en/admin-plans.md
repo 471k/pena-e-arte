@@ -31,7 +31,7 @@ This is the catalogue of subscription plans studios can sign up for, plus the PO
 - It's safe to run provisioning again. Plans already recorded here are skipped, and a plan POK already has is linked, not created twice. If it stops part-way, the plans already created are kept. Fix the cause it shows and run it again.
 - If POK's list of plans can't be read, the confirmation says so and nothing can be confirmed. Provisioning would stop at that point too, so try again later.
 - There's no archive button on purpose: archiving a POK plan nobody has subscribed to deletes it.
-- The catalogue holds Solo, Studio and Studio Plus, each monthly and yearly in ALL and EUR, as a standard plan and as a launch-offer plan (badged "Launch offer"). Founding plans created earlier stay listed as retired, and no new ones are made. Card checkout uses them while billing runs on POK. The panel tells you whether it does, or that paid plans can't be bought in this environment.
+- The catalogue holds Solo, Studio and Studio Plus, each monthly and yearly in ALL and EUR, as a standard plan and as a launch-offer plan (badged "Launch offer"). Founding plans created earlier stay listed as retired, and no new ones are made. Card checkout uses the plans of the catalogue while billing runs on POK. The panel tells you whether it does, or that paid plans can't be bought in this environment.
 
 ## Warnings
 

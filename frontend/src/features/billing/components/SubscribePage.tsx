@@ -332,7 +332,7 @@ export function SubscribePage() {
                 come back to choose a plan.
               </p>
               <Link to="/studios/me?section=money" className="font-medium underline underline-offset-4">
-                Open Studio settings, Money
+                Open Studio Settings, Payments and artist pay
               </Link>
             </CardContent>
           </Card>

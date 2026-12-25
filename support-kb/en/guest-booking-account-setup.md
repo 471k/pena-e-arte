@@ -18,7 +18,7 @@ Here's what happens right after you book without an account, and how to set a pa
 
 1. Right after you submit a guest booking, check your email at the address you entered. You'll get two emails. "Booking request received" has the date and length of your request (plus you get a text message if you gave a phone number). "Set your password to manage your booking" has two links: one to set your password, one to confirm your email.
 2. Click the "set your password" link to finish setting up your account, then sign in.
-3. Once signed in, your booking appears under "My Bookings" on this page — from there you can cancel, reschedule, or message the studio like any other client.
+3. Once signed in, your booking is under "My bookings". From there you can cancel, reschedule, or message the studio like any other client.
 4. Didn't get the email, or lost it? Use "Forgot password?" on the sign-in page with the same email address, any time. It works even if you never opened the original email.
 
 ## Tips
