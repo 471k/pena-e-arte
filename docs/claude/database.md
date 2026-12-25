@@ -148,12 +148,16 @@ Migration `ExtendSupportRequests` on `FeedbackReports`. It only adds; an existin
 | `GuestEmail` | Where a visitor's answer goes. Null for everyone with an account |
 | `Category`, `RoutedTo`, `Source` | Text, not numbers. Defaults `Other`, `PlatformAdmin`, `Form` |
 | `AboutStudioOwner` | They ticked "This is about the studio owner" |
-| `AssignedToUserId` | The admin who took it. Nothing writes it before 17.2 |
+| `AssignedToUserId` | The admin who takes care of it (17.2) |
 | `SupportConversationId` | The chat it comes from. No foreign key: a chat is deleted after 7 days, the request stays |
 | `RequesterReadAt` | When the requester last had the thread on their screen. An answer that is newer is a new one |
 
-There is no tenant filter on this table. Read a person's own rows through `SupportRequestReads.Mine`, and check one row with
-`FeedbackReport.IsAccessibleBy`.
+There is no tenant filter on this table. Read a person's own rows through `SupportRequestReads.Mine`, a studio's through
+`StudioSupportRequests.SentToStudio`, and check one row with `FeedbackReport.IsAccessibleBy`.
+
+**Who read a chat (17.2).** `support_admin_access_logs` (migration `AddSupportAdminAccessLog`) has one row each time an admin
+read the text of the chat behind a request: request, admin, reason, time. It goes with the request (cascade). No tenant filter:
+the reason and the admin are read by nobody in the app, and a request's sender and its studio's owner only ever get the times.
 
 ---
 

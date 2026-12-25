@@ -807,6 +807,12 @@ public class IdentityService(
             .ToList();
     }
 
+    public async Task<IReadOnlyList<Guid>> GetUserIdsInRoleAsync(string role, CancellationToken ct)
+    {
+        IList<IdentityUser> users = await userManager.GetUsersInRoleAsync(role);
+        return users.Select(u => Guid.Parse(u.Id)).ToList();
+    }
+
     public async Task<Guid?> GetStudioOwnerUserIdAsync(Guid studioId, CancellationToken ct)
     {
         IList<IdentityUser> members = await userManager.GetUsersForClaimAsync(

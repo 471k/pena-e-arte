@@ -13,6 +13,8 @@ import { RESULTS_DIR, STAGING_BASE_URL } from "./staging";
  *   (c) Invoices to issue: the row is there, Overdue at once (cash), with the plan's amount; Copy for SelfCare copies
  *       the NIPT and the amount
  *   (d) record a NIVF, edit it, and the audit log shows the old and the new one
+ *   (f) the inbox's lists for support requests, on a combination that is always empty (SUPPORT-ASSISTANT 17.2)
+ *   (g) Support figures, with the questions people asked taken out before the page gets them
  *
  * The studio comes from the public owner sign-up (the same two API calls the sign-up page makes), named
  * "QA staging studio <run id>", with fixture values only. A new studio is in its trial, and a cash activation starts
@@ -215,4 +217,35 @@ test("(d) a NIVF is recorded, then edited, and the audit log shows the old and t
   await expect(details).toContainText(NIVF_FIRST);
   await expect(details).toContainText(NIVF_EDITED);
   await shot("d2-audit-old-and-new");
+});
+
+// The results of this run can be downloaded, so nothing a person wrote may be on a page here: not in a screenshot, and not
+// in the text Playwright keeps of a failed page. A visitor's request always goes to the TattooOS team, so this list is empty.
+test("(f) the inbox narrows support requests by reader, source and admin", async () => {
+  const answered = page.waitForResponse((r) => r.url().includes("/platform/feedback?") && r.url().includes("reader=StudioOwner"));
+  await page.goto("/platform/feedback?status=all&reader=StudioOwner&source=Guest");
+  expect((await answered).status()).toBe(200);
+  await expect(page.getByLabel("Read by")).toHaveValue("StudioOwner");
+  await expect(page.getByLabel("Sent with")).toHaveValue("Guest");
+  await expect(page.getByLabel("Assigned to").locator("option", { hasText: /^Me \(/ })).toHaveCount(1);
+  await expect(page.getByText("Nothing matches these filters.")).toBeVisible();
+  await shot("f-inbox-lists");
+});
+
+test("(g) Support figures shows the numbers for each period", async () => {
+  await page.route("**/api/v1/platform/support-figures?**", async (route) => {
+    const response = await route.fetch();
+    const figures = (await response.json()) as { unanswered: unknown[] };
+    expect(Array.isArray(figures.unanswered)).toBe(true);
+    await route.fulfill({ response, json: { ...figures, unanswered: [] } });
+  });
+  await page.getByRole("link", { name: "Support figures", exact: true }).click();
+  await page.waitForURL((url) => url.pathname === "/platform/support-figures");
+  for (const label of ["Chats", "Solved without a person", "Questions without an answer", "Thumbs up", "Cost this month"]) {
+    await expect(page.getByText(label, { exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "90 days" }).click();
+  await expect(page.getByText("In the last 90 days")).toBeVisible();
+  await expect(page.getByText(/pauses at \$30\.00$/)).toBeVisible();
+  await shot("g-support-figures");
 });

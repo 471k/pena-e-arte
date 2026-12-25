@@ -19,6 +19,8 @@ import type {
   AdminStudioSummaryResponse,
   PlanUsageReportResponse,
   HelpSearchInsightsResponse,
+  SupportFigures,
+  SupportFiguresPeriod,
   AuditLogPageResponse,
   AuditLogQueryParams,
   AuditLogVocabularyResponse,
@@ -281,6 +283,10 @@ export const platformApi = createApi({
       query: (args) => `platform/help-search-insights${args?.days ? `?days=${args.days}` : ""}`,
       providesTags: ["PlatformStats"],
     }),
+    getSupportFigures: builder.query<SupportFigures, SupportFiguresPeriod>({
+      query: (days) => `platform/support-figures?days=${days}`,
+      providesTags: ["PlatformStats"],
+    }),
     getAuditLog: builder.query<AuditLogPageResponse, AuditLogQueryParams | void>({
       query: (params) => ({ url: "platform/audit-log", params: params ?? undefined }),
       providesTags: ["AuditLog"],
@@ -366,6 +372,7 @@ export const {
   useResyncPokSubscriptionMutation,
   useGetPlanUsageReportQuery,
   useGetHelpSearchInsightsQuery,
+  useGetSupportFiguresQuery,
   useGetAuditLogQuery,
   useGetAuditLogVocabularyQuery,
   useGetLiveTrafficSnapshotQuery,

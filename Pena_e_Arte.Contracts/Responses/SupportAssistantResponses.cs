@@ -21,6 +21,7 @@ public record SupportSourceResponse(string ArticleId, string Title);
 /// <param name="Reply">The name of the fixed reply, for example "noAnswer" or "error"; null for an answer from the articles.</param>
 /// <param name="Handoff">Offer to pass the question to a person.</param>
 /// <param name="TeamOnly">A request about this goes to the TattooOS team, never to the studio.</param>
+/// <param name="OffersStudio">The reply asks whether to let the studio know, so a request about it starts with the studio picked.</param>
 public record SupportMessageResponse(
     Guid Id,
     string Outcome,
@@ -31,4 +32,5 @@ public record SupportMessageResponse(
     string? SuggestedTarget,
     bool Handoff,
     bool TeamOnly,
+    bool OffersStudio,
     DateTime CreatedAt);

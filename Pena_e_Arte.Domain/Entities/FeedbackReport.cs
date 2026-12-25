@@ -35,6 +35,9 @@ public class FeedbackReport
 
     public ICollection<FeedbackMessage> Messages { get; private set; } = [];
 
+    /// <summary>Each time an admin read the chat it came from.</summary>
+    public ICollection<SupportAdminAccessLog> ChatReads { get; private set; } = [];
+
     /// <summary>Where a visitor gets the answer. Personal: never logged, and only the admin sees it.</summary>
     public string? GuestEmail { get; private set; }
     public SupportCategory Category { get; private set; } = SupportCategory.Other;
@@ -145,6 +148,9 @@ public class FeedbackReport
     {
         if (RequesterReadAt is null || RequesterReadAt < at) RequesterReadAt = at;
     }
+
+    /// <param name="adminUserId">The admin who takes care of it; null for nobody.</param>
+    public void AssignTo(Guid? adminUserId) => AssignedToUserId = adminUserId;
 
     public void UpdateStatus(FeedbackStatus status, string? adminNote)
     {

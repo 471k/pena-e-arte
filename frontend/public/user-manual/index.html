@@ -593,6 +593,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
           <li><a href="#owner-studio-profile" data-nav-link>Edit your studio profile</a></li>
           <li><a href="#owner-studio-currency" data-nav-link>Your studio's currency</a></li>
           <li><a href="#owner-audit-log" data-nav-link>Recent studio activity</a></li>
+          <li><a href="#owner-support-requests" data-nav-link>Support requests for your studio</a></li>
           <li><a href="#owner-conduct-reports" data-nav-link>Review conduct reports</a></li>
         </ul>
       </div>
@@ -679,6 +680,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
           <li><a href="#admin-dashboard" data-nav-link>Read the platform dashboard</a></li>
           <li><a href="#admin-notifications" data-nav-link>Platform alerts</a></li>
           <li><a href="#admin-reports" data-nav-link>Read monthly industry reports</a></li>
+          <li><a href="#admin-support-figures" data-nav-link>Support figures</a></li>
           <li><a href="#admin-help-insights" data-nav-link>Review Help search insights</a></li>
           <li><a href="#admin-health" data-nav-link>Check production health</a></li>
           <li><a href="#admin-live-traffic" data-nav-link>See who's on the site right now</a></li>
@@ -773,11 +775,12 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <section id="talk-to-a-person" data-role="guest">
 <h2><span class="role-badge role-guest">Guest</span> Get an answer from a person</h2>
 <p class="also-for">Also for clients, artists and studio owners.</p>
-<p>Can't find it here? Write to a person. The TattooOS team reads it and answers.</p>
+<p>Can't find it here? Write to a person. Depending on what you pick, your studio or the TattooOS team reads it and answers.</p>
 <h3>Steps</h3>
 <ol class="steps">
 <li>Open Help with the round button at the bottom right and pick &quot;Talk to a person&quot;.</li>
 <li>If you're signed in, pick what it's about. Then say what you need, in your own words.</li>
+<li>Clients and artists also pick who should read it. &quot;My studio&quot; goes to the studio's owner, which is right for a booking, a deposit or a design. &quot;The TattooOS team&quot; is right when the app itself gives you trouble.</li>
 <li>Not signed in? Leave an email address too, so we can answer.</li>
 <li>Send it. If you get a number that starts with SR-, keep it. It names your request.</li>
 <li>When there's an answer, you get an email. If you're signed in, the Help button also gets a dot. Pick it and the answer opens.</li>
@@ -785,6 +788,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 </ol>
 <div class="callout callout-tip"><strong>Good to know</strong>
 <ul>
+<li>Is it about the studio's owner? Pick &quot;My studio&quot; and tick &quot;This is about the studio owner&quot;. Then the TattooOS team reads it, and your studio doesn't see it.</li>
 <li>Say what you were doing and what you saw instead. That saves a round of questions.</li>
 <li>Got something new to ask? Pick &quot;Write a new request&quot;. Your other requests stay right under it.</li>
 <li>A closed request stays there too. Write in it and it opens again.</li>
@@ -794,6 +798,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <ul>
 <li>Don't write passwords or card numbers. Nobody from TattooOS will ask you for them.</li>
 <li>Closed requests are deleted after 24 months.</li>
+<li>If your request came from a chat with the assistant, someone from TattooOS may read that chat to help you. They have to say why, and your request then shows the day they read it.</li>
 </ul></div>
 <div class="crosslinks">See also: <a href="#artist-owner-send-feedback">Send feedback</a></div>
 </section>
@@ -3271,6 +3276,32 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <div class="crosslinks"><a href="/studios/me?section=activity">Open this page</a></div>
 </section>
 
+<section id="owner-support-requests" data-role="owner">
+<h2><span class="role-badge role-owner">Owner</span> Support requests for your studio</h2>
+<p>When a client or one of your artists asks your studio something from Help, it lands here. You read it, answer it and mark it as done.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open Manage studio → Support requests in the menu. The number next to it is how many are still open. While the group is closed, you see the number on the group.</li>
+<li>You also get an email for each new request, with a link to this page.</li>
+<li>Click a request to open it. You see who wrote it, what it's about and the whole conversation. If it's a client, there's a link to their profile.</li>
+<li>Type your answer and send it. They find it in Help, and they get an email that says there's an answer.</li>
+<li>Set it to Reviewing while you look into it, and to Resolved when it's done.</li>
+<li>Looking for an older one? Filter by status or by date at the top. The filters are in the page's address, so a reload keeps them.</li>
+</ol>
+<div class="callout callout-tip"><strong>Good to know</strong>
+<ul>
+<li>If they write back in a resolved request, it opens again.</li>
+<li>Not everything comes to you. People can write to the TattooOS team instead, and those requests aren't shown here.</li>
+<li>Only you see this page. Your artists don't.</li>
+<li>&quot;A TattooOS admin read this chat on&quot; and a date means the request came from a chat with the assistant, and someone from TattooOS read that chat to help. The person who wrote to you sees the same line.</li>
+</ul></div>
+<div class="callout callout-warn"><strong>Careful</strong>
+<ul>
+<li>Closed requests are deleted after 24 months.</li>
+</ul></div>
+<div class="crosslinks"><a href="/support-requests">Open this page</a> · See also: <a href="#talk-to-a-person">Get an answer from a person</a>, <a href="#owner-conduct-reports">Review conduct reports</a></div>
+</section>
+
 <section id="owner-conduct-reports" data-role="owner">
 <h2><span class="role-badge role-owner">Owner</span> Review conduct reports</h2>
 <p>These are the reports clients have filed about your studio or your artists. You review them under Manage studio → Client conduct, and the menu shows how many are open.</p>
@@ -4100,6 +4131,26 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <div class="crosslinks"><a href="/platform/reports">Open this page</a></div>
 </section>
 
+<section id="admin-support-figures" data-role="admin">
+<h2><span class="role-badge role-admin">Admin</span> Support figures</h2>
+<p>How the assistant and the support requests are doing: chats, answers, requests to a person, and what it costs this month.</p>
+<h3>Steps</h3>
+<ol class="steps">
+<li>Open Support figures from the platform nav, and pick 7, 30 or 90 days. Today is included, and days are UTC days.</li>
+<li>&quot;Solved without a person&quot; is the share of chats that didn't lead to a request.</li>
+<li>&quot;Questions without an answer&quot; is the share of real questions the articles couldn't answer. Greetings and serious messages, which get a fixed reply, don't count.</li>
+<li>&quot;Cost this month&quot; is what the model has cost since the 1st. You get an email when it reaches the first amount on the card. At the second one, the assistant pauses until the month ends, and people still get the articles and a person.</li>
+<li>At the bottom are the questions people asked most in the last 7 days without getting an answer. Write or improve an article for the ones at the top.</li>
+</ol>
+<div class="callout callout-tip"><strong>Good to know</strong>
+<ul>
+<li>Email addresses, links, account names and long numbers are taken out of those questions before you see them. Names someone typed as plain words aren't, so treat the list as private.</li>
+<li>&quot;The assistant is switched off&quot; at the top means people only see the articles, and can still write to a person.</li>
+<li>To read a single chat, open its request in the inbox. You'll be asked why.</li>
+</ul></div>
+<div class="crosslinks"><a href="/platform/support-figures">Open this page</a> · See also: <a href="#admin-feedback">Read feedback submitted by owners</a>, <a href="#admin-help-insights">Review Help search insights</a></div>
+</section>
+
 <section id="admin-help-insights" data-role="admin">
 <h2><span class="role-badge role-admin">Admin</span> Review Help search insights</h2>
 <p>See what studio users searched for in Help, including which searches returned no results. Those are the clearest signal of missing or confusing documentation.</p>
@@ -4181,7 +4232,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <li>Entries never store names, emails, or free text, only IDs, roles, and structural values. So this log is safe to reference without exposing personal data. The studio's name and a staff actor's name are looked up when you view the log, so you see the current name. If someone was renamed since, they show up under their new name. A client is never named here, only &quot;Client&quot; and an id. The name is the first name on the person's account, so &quot;No name on file&quot; means the account has none.</li>
 <li>An impersonation session's own actions show as actor role &quot;admin-impersonating&quot;. That sets them apart from a normal admin action, even though the actor id is the same real admin.</li>
 <li>When you run a Data maintenance backfill on the Subscriptions page, it's recorded here too, as a platform-wide entry (target &quot;Platform&quot;) named Platform.BilledAmountsBackfilled or Platform.RevenueLedgerBackfilled. Moving files to private storage is recorded as Platform.FilesMovedToPrivateStorage, with counts only. A Check isn't recorded. Re-running the owners' monthly summaries for a month is recorded the same way, as Platform.OwnerMonthlyReportsRerun, with the month and how many summaries were created or overwritten.</li>
-<li>Changing a feedback report's status or internal note is recorded as Feedback.StatusUpdated under that report's studio. The details say whether the internal note changed, never what it says. A deleted plan's entry keeps the plan's name, since the plan itself is gone.</li>
+<li>Changing a feedback report's status or internal note is recorded as Feedback.StatusUpdated under that report's studio. The details say whether the internal note changed, never what it says. Assigning a request is Feedback.Assigned, and reading the chat behind it is Support.ChatRead, without the reason you gave. A deleted plan's entry keeps the plan's name, since the plan itself is gone.</li>
 </ul></div>
 <div class="crosslinks"><a href="/platform/audit-log">Open this page</a> · See also: <a href="#admin-impersonation">Impersonate a studio for support</a></div>
 </section>
@@ -4194,13 +4245,21 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 <li>&quot;Support triage&quot; (the default) holds support requests and bug reports. It opens on &quot;Needs action&quot; (Open or Reviewing), oldest first, like a support queue. Pick another status to see resolved or dismissed ones.</li>
 <li>&quot;Product feedback&quot; holds feature requests and general feedback, newest first, every status.</li>
 <li>Within a view, narrow the list by type and status. The view and filters are in the page's address, so a reload or a shared link opens the same list.</li>
-<li>Each new support request also sends an email to the support address, and so does a requester's reply (at most one email per request in 10 minutes). The email names the request, for example SR-1A2B3C4D. You see the same name on its card here.</li>
+<li>Support triage has three more lists. &quot;Read by&quot; starts at the TattooOS team, because requests to a studio are the studio's to answer. Pick &quot;The studio's owner&quot; or &quot;Anyone&quot; to see those too. &quot;Sent with&quot; tells apart the form, a chat with the assistant and a visitor. &quot;Assigned to&quot; shows yours, another admin's or nobody's.</li>
+<li>Each new support request for the TattooOS team also sends an email to the support address, and so does a requester's reply (at most one email per request in 10 minutes). The email names the request, for example SR-1A2B3C4D. You see the same name on its card here.</li>
 <li>Click a feedback card to expand it, read the full message and answer. Your answer to a support request shows up in the sender's Help. They also get an email that says a reply is waiting, without repeating it. A visitor who isn't signed in gets the answer itself by email, and can't write back in Help.</li>
+<li>Pick who takes care of a support request under &quot;Assigned to&quot; on its card. Nobody gets an email about it.</li>
+<li>If a request came from a chat with the assistant, its card shows what came of each question, which articles were used, and the tokens and time it took. There's no text in it. To read the text, click &quot;Read the chat&quot; and say why, in at least 10 characters. Your reason, your account and the time are kept. From then on the request says &quot;A TattooOS admin read this chat on&quot; and the date. The sender sees that line, and so does the owner if it went to their studio.</li>
 <li>Add an internal note if you like (it's only visible to you, not the sender).</li>
 <li>Click a status button to mark it Open, Reviewing, Resolved, or Dismissed.</li>
-<li>When you change a report's status, you get a green receipt at the top of the list, with a link to the audit log. The receipt never shows your internal note. If it fails, your note and choice stay as they were, and the message tells you why.</li>
+<li>When you change a report's status or who it's assigned to, you get a green receipt at the top of the list, with a link to the audit log. The receipt never shows your internal note. If it fails, your note and choice stay as they were, and the message tells you why.</li>
 </ol>
-<div class="crosslinks"><a href="/platform/feedback">Open this page</a></div>
+<div class="callout callout-tip"><strong>Good to know</strong>
+<ul>
+<li>Chats are deleted after 7 days, so a chat can be gone when you open an older request. The request itself stays.</li>
+<li>The number next to Feedback in the menu counts open ones for the TattooOS team only.</li>
+</ul></div>
+<div class="crosslinks"><a href="/platform/feedback">Open this page</a> · See also: <a href="#admin-support-figures">Support figures</a></div>
 </section>
 
 <section id="admin-conduct-reports" data-role="admin">
@@ -4371,7 +4430,7 @@ h3[id] { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 </div>
 <div class="faq">
 <h3 id="faq-contact-support">How do I reach TattooOS support?</h3>
-<p>Open Help (the round button at the bottom right), pick &quot;Talk to a person&quot; and write what you need. The TattooOS team answers there. You get an email when a reply is waiting, and the Help button gets a dot. The email names your request (it starts with SR-) but never repeats what was written. This also works when your studio's subscription has ended or needs attention. A closed request stays in the list. Write in it and it opens again.</p>
+<p>Open Help (the round button at the bottom right), pick &quot;Talk to a person&quot; and write what you need. Clients and artists pick who reads it: their studio or the TattooOS team. The answer shows up there. You get an email when a reply is waiting, and the Help button gets a dot. The email names your request (it starts with SR-) but never repeats what was written. This also works when your studio's subscription has ended or needs attention. A closed request stays in the list. Write in it and it opens again.</p>
 <div class="crosslinks">For clients, artists and studio owners</div>
 </div>
 <div class="faq">

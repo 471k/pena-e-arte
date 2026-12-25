@@ -312,6 +312,7 @@ export const routes: RouteObject[] = [
                   { path: "referrals",         ...lazyPage(() => import("@/features/platform/components/PlatformReferralPage"), "PlatformReferralPage") },
                   { path: "reports",           ...lazyPage(() => import("@/features/platform/components/IndustryReportsPage"), "IndustryReportsPage") },
                   { path: "feedback",          ...lazyPage(() => import("@/features/feedback/components/FeedbackInboxPage"), "FeedbackInboxPage") },
+                  { path: "support-figures",   ...lazyPage(() => import("@/features/platform/components/SupportFiguresPage"), "SupportFiguresPage") },
                   { path: "help-insights",     ...lazyPage(() => import("@/features/platform/components/HelpInsightsPage"), "HelpInsightsPage") },
                   { path: "audit-log",         ...lazyPage(() => import("@/features/platform/components/AuditLogPage"), "AuditLogPage") },
                   { path: "conduct-reports",   ...lazyPage(() => import("@/features/conduct-reports/components/ConductReportInboxPage"), "ConductReportInboxPage") },
@@ -581,6 +582,15 @@ export const routes: RouteObject[] = [
                 element: <RoleGuard allowedRoles={[Role.Artist, Role.Owner]} />,
                 children: [
                   { index: true, ...lazyPage(() => import("@/features/conduct-reports/components/ConductReportsPage"), "ConductReportsPage") },
+                ],
+              },
+
+              // ── Owner: support requests sent to the studio (SUPPORT-ASSISTANT 17.2) ──
+              {
+                path: "support-requests",
+                element: <RoleGuard allowedRoles={[Role.Owner]} />,
+                children: [
+                  { index: true, ...lazyPage(() => import("@/features/feedback/components/StudioSupportRequestsPage"), "StudioSupportRequestsPage") },
                 ],
               },
 

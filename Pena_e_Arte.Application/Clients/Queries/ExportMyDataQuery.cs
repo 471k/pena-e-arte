@@ -132,6 +132,7 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
         Guid me = currentUser.UserId;
         List<FeedbackReport> requests = await db.FeedbackReports.AsNoTracking()
             .Include(r => r.Messages)
+            .Include(r => r.ChatReads)
             .Where(r => r.SubmitterUserId == me && r.SubmitterRole == "client" && r.Type == FeedbackType.SupportRequest)
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(ct);
@@ -142,7 +143,8 @@ public class ExportMyDataHandler(IAppDbContext db, ICurrentUser currentUser, IR2
                 r.Messages.OrderBy(m => m.CreatedAt)
                     .Select(m => new ClientDataExportSupportReply(
                         m.CreatedAt, m.AuthorUserId == me ? "you" : m.AuthorRole == "admin" ? Team : "studio", m.Body))
-                    .ToList()))
+                    .ToList(),
+                r.ChatReads.Select(l => l.ReadAt).Order().ToList()))
             .ToList();
     }
 

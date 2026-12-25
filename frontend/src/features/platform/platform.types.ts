@@ -415,6 +415,29 @@ export interface HelpQueryFrequency {
   rolesAsked: string[];
 }
 
+export type SupportFiguresPeriod = 7 | 30 | 90;
+
+/** GET platform/support-figures (SUPPORT-ASSISTANT 17.2). */
+export interface SupportFigures {
+  days:             number;
+  chatsByDay:       { date: string; chats: number }[];
+  chats:            number;
+  /** Chats that led to a request to a person. */
+  chatsWithRequest: number;
+  answered:         number;
+  noAnswer:         number;
+  helpful:          number;
+  notHelpful:       number;
+  requests:         number;
+  modelCalls:       number;
+  failedCalls:      number;
+  costThisMonthUsd: number;
+  costAlertUsd:     number;
+  costCeilingUsd:   number;
+  state:            "On" | "Paused" | "Off";
+  unanswered:       { text: string; count: number }[];
+}
+
 export interface HelpSearchInsightsResponse {
   totalSearches:     number;
   days:              number;

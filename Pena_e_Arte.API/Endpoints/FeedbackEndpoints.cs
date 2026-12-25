@@ -26,7 +26,27 @@ public static class FeedbackEndpoints
 
         group.MapGet("", GetFeedbackReports);
         group.MapPatch("{id:guid}/status", UpdateFeedbackStatus);
+        // SUPPORT-ASSISTANT 17.2. The chat's figures are free to read; its text needs a reason, and leaves a trace.
+        group.MapGet("assignees", GetAssignees);
+        group.MapPatch("{id:guid}/assignee", AssignFeedback);
+        group.MapGet("{id:guid}/chat", GetChatFigures);
+        group.MapPost("{id:guid}/chat/read", ReadChat);
     }
+
+    private static async Task<IResult> GetAssignees(ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetPlatformAdminsQuery(), ct));
+
+    private static async Task<IResult> AssignFeedback(Guid id, AssignFeedbackRequest request, ISender mediator, CancellationToken ct)
+    {
+        await mediator.Send(new AssignFeedbackCommand(id, request.UserId), ct);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetChatFigures(Guid id, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new GetSupportChatFiguresQuery(id), ct));
+
+    private static async Task<IResult> ReadChat(Guid id, ReadSupportChatRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new ReadSupportChatCommand(id, request.Reason), ct));
 
     private static async Task<IResult> SubmitFeedback(
         SubmitFeedbackRequest request,
@@ -41,10 +61,13 @@ public static class FeedbackEndpoints
         ISender mediator,
         CancellationToken ct,
         string? type = null,
-        string? status = null)
+        string? status = null,
+        string? source = null,
+        string? reader = null,
+        string? assignee = null)
     {
         List<FeedbackReportResponse> result =
-            await mediator.Send(new GetFeedbackReportsQuery(type, status), ct);
+            await mediator.Send(new GetFeedbackReportsQuery(type, status, source, reader, assignee), ct);
         return Results.Ok(result);
     }
 

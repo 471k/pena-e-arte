@@ -81,6 +81,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<SupportQuotaUsage> SupportQuotaUsages => Set<SupportQuotaUsage>();
     public DbSet<SupportDailyStat> SupportDailyStats => Set<SupportDailyStat>();
+    public DbSet<SupportAdminAccessLog> SupportAdminAccessLogs => Set<SupportAdminAccessLog>();
     public DbSet<FiscalInvoiceRecord> FiscalInvoiceRecords => Set<FiscalInvoiceRecord>();
     public DbSet<StudioCredentialRef> StudioCredentialRefs => Set<StudioCredentialRef>();
     public DbSet<ConductReport> ConductReports => Set<ConductReport>();
@@ -229,6 +230,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
             .HasMany(r => r.Messages)
             .WithOne()
             .HasForeignKey(m => m.FeedbackReportId);
+        modelBuilder.Entity<FeedbackReport>().HasMany(r => r.ChatReads).WithOne().HasForeignKey(l => l.FeedbackReportId);
 
         modelBuilder.Entity<Appointment>()
             .HasMany(a => a.Attachments)

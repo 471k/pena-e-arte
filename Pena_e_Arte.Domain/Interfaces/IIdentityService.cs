@@ -223,6 +223,9 @@ public interface IIdentityService
     /// </summary>
     Task<IReadOnlyList<string>> GetEmailsInRoleAsync(string role, CancellationToken ct);
 
+    /// <summary>The user ids of every account in the given role. Empty when there is none.</summary>
+    Task<IReadOnlyList<Guid>> GetUserIdsInRoleAsync(string role, CancellationToken ct);
+
     /// <summary>
     /// The user id of an owner of the given studio: a user in the "owner" role who holds a
     /// "tenant_id" claim for it and is not locked out (an erased account can't read a message).

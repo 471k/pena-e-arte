@@ -5,7 +5,7 @@ import {
   CalendarDays, LayoutDashboard, Users, UserSquare, Palette, CreditCard,
   Receipt, Settings, BarChart3, ShieldAlert, MessageCircle,
   ListOrdered, ListChecks, Banknote, Gift, Package as PackageIcon,
-  Megaphone, Tag, DollarSign, FileText,
+  LifeBuoy, Megaphone, Tag, DollarSign, FileText,
 } from "lucide-react";
 import { isInArtistContext } from "@/shared/utils/artistContext";
 import { ReadOnlyBanner } from "@/shared/components/ReadOnlyBanner";
@@ -21,7 +21,7 @@ import { NavDrawer } from "@/shared/components/NavDrawer";
 import { AppSidebar } from "@/shared/components/AppSidebar";
 import { SidebarToggle } from "@/shared/components/SidebarToggle";
 import { useNavShell } from "@/shared/hooks/useNavShell";
-import { withNavBadges } from "@/shared/utils/navSections";
+import { withNavBadges, withoutNavHrefs } from "@/shared/utils/navSections";
 import { QuickSearch } from "@/features/search/components/QuickSearch";
 import { useQuickSearch } from "@/features/search/useQuickSearch";
 import { quickSearchShortcut } from "@/features/search/quickSearchItems";
@@ -38,6 +38,7 @@ import { MoneyStudioContext } from "@/shared/components/moneyStudioContext";
 import { useGetMyArtistQuery } from "@/features/artists/artistsApi";
 import { StudioJoinInviteBell } from "@/features/auth/components/StudioJoinInviteBell";
 import { FeedbackDialog } from "@/features/feedback/components/FeedbackDialog";
+import { useGetStudioSupportRequestsQuery } from "@/features/feedback/feedbackApi";
 import type { OwnerTourFacts } from "@/features/help/tours/ownerTour";
 import { useGetMyJoinInvitesQuery } from "@/features/auth/authApi";
 import { useGetMyStudioConductReportsQuery, useGetMyConductReportsAsArtistQuery } from "@/features/conduct-reports/conductReportsApi";
@@ -63,6 +64,8 @@ const CATALOG_GROUP: NavEntry = {
     { label: "Gift Cards", href: "/gift-cards", icon: <Gift className={ICON} /> },
   ],
 };
+
+const SUPPORT_REQUESTS = "/support-requests";
 
 const buildOwnerSections = (catalog: NavEntry): NavSection[] => [
   {
@@ -135,6 +138,7 @@ const buildOwnerSections = (catalog: NavEntry): NavSection[] => [
           { label: "Studio Settings", href: "/studios/me",      icon: <Settings className={ICON} />,    tourId: "owner-studio-profile-nav" },
           { label: "Billing",         href: "/billing",         icon: <Receipt className={ICON} />,     tourId: "owner-billing-nav" },
           { label: "Client conduct",  href: "/conduct-reports", icon: <ShieldAlert className={ICON} />, tourId: "owner-conduct-reports-nav" },
+          { label: "Support requests", href: SUPPORT_REQUESTS, icon: <LifeBuoy className={ICON} /> },
         ],
       },
     ],
@@ -212,9 +216,13 @@ export function OwnerLayout() {
   // OWNER-DASHBOARD D4: no "My artist profile" group any more. An owner with an artist profile reaches My Portfolio and
   // My Earnings through the Owner/Artist switch (Artist mode lists both, buildArtistSections).
   const { onSale: giftCardsAndPackagesOnSale } = useGiftCardAndPackageSales({ skip: !tenantId });
+  // SUPPORT-ASSISTANT 17.2, D13: what people wrote to the studio isn't part of a TattooOS admin's look at it.
+  const isAdminLooking = useAppSelector((s) => !!s.auth.impersonation);
+  const { data: openSupportRequests } = useGetStudioSupportRequestsQuery({ status: "Open", pageSize: 1 }, { skip: isAdminLooking || !tenantId });
+  const allOwnerSections = giftCardsAndPackagesOnSale ? OWNER_SECTIONS_WITH_CATALOG : OWNER_SECTIONS;
   const ownerSections: NavSection[] = withNavBadges(
-    giftCardsAndPackagesOnSale ? OWNER_SECTIONS_WITH_CATALOG : OWNER_SECTIONS,
-    { "Client conduct": openConductReportCount },
+    isAdminLooking ? withoutNavHrefs(allOwnerSections, [SUPPORT_REQUESTS]) : allOwnerSections,
+    { "Client conduct": openConductReportCount, "Support requests": openSupportRequests?.totalCount ?? 0 },
   );
 
   // Only queried once the owner actually has a linked artist profile — every other owner

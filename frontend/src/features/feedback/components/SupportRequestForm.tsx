@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAppSelector } from "@/app/hooks";
 import { useGetMyStudiosQuery } from "@/features/auth/authApi";
-import { STUDIO_REQUESTS } from "@/features/support/studioRequests";
 import type { RequestDraft } from "@/features/support/requestDraft";
 import { Textarea } from "@/shared/components/ui/textarea";
 import { Role } from "@/shared/types/roles";
@@ -58,7 +57,7 @@ export function SupportRequestForm({ draft, onSent }: SupportRequestFormProps): 
   const [send, { isLoading, isError }] = useSendSupportRequestMutation();
 
   const teamOnly: boolean = draft?.teamOnly ?? false;
-  const mayPickStudio: boolean = STUDIO_REQUESTS && !teamOnly && (role === Role.Client || role === Role.Artist);
+  const mayPickStudio: boolean = !teamOnly && (role === Role.Client || role === Role.Artist);
   const { data: studios = [] } = useGetMyStudiosQuery(undefined, { skip: !mayPickStudio || currentStudioId !== null || role !== Role.Client });
   // An owner would ask themselves, and someone without a studio has none to ask.
   const asksWho: boolean = mayPickStudio && (currentStudioId !== null || studios.length > 0);
@@ -66,10 +65,13 @@ export function SupportRequestForm({ draft, onSent }: SupportRequestFormProps): 
 
   const { register, handleSubmit, control, formState: { errors } } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(asksWho ? schemaThatAsksWho : schema),
-    defaultValues: { studioId: "", text: draft?.text ?? "", aboutStudioOwner: false },
+    defaultValues: { reader: draft?.toStudio ? "StudioOwner" : undefined, studioId: "", text: draft?.text ?? "", aboutStudioOwner: false },
   });
   const [reader, aboutStudioOwner] = useWatch({ control, name: ["reader", "aboutStudioOwner"] });
   const toStudio: boolean = asksWho && reader === "StudioOwner";
+  const readBy: string = teamOnly || (toStudio && aboutStudioOwner) ? TEAM_ONLY
+    : asksWho && !reader ? "" // nobody picked yet, so nothing is promised
+    : READER_WORDS[toStudio ? "StudioOwner" : "PlatformAdmin"];
 
   async function onSubmit(values: FormValues): Promise<void> {
     const request: SendSupportRequest = {
@@ -141,9 +143,7 @@ export function SupportRequestForm({ draft, onSent }: SupportRequestFormProps): 
         </label>
       )}
 
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {teamOnly || (toStudio && aboutStudioOwner) ? TEAM_ONLY : READER_WORDS[toStudio ? "StudioOwner" : "PlatformAdmin"]}
-      </p>
+      <p className="text-sm text-muted-foreground" aria-live="polite">{readBy}</p>
       <SendRow isLoading={isLoading} isError={isError} />
     </form>
   );

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach, afterAll } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -278,6 +278,17 @@ describe("AdminLayout", () => {
     // only the drawer's own Feedback link is queryable by role at this point.
     const drawerFeedbackLink = await screen.findByRole("link", { name: /^feedback/i });
     expect(within(drawerFeedbackLink).getByText("2")).toBeInTheDocument();
+  });
+
+  it("SUPPORT-ASSISTANT 17.2: the badge counts what the TattooOS team has to answer, and Support figures has its link", async () => {
+    let asked: URL | null = null;
+    server.use(http.get("http://localhost/api/v1/platform/feedback", ({ request }) => {
+      asked = new URL(request.url);
+      return HttpResponse.json([]);
+    }));
+    renderLayout();
+    expect(await screen.findByRole("link", { name: "Support figures" })).toHaveAttribute("href", "/platform/support-figures");
+    await waitFor(() => expect(asked?.search).toBe("?status=Open&reader=PlatformAdmin"));
   });
 
   it("RUN17: Billing has Invoices to issue, badged with the items due or overdue", async () => {

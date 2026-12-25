@@ -111,6 +111,9 @@ const server = setupServer(
   http.get("http://localhost/api/v1/artists/me/conduct-reports", () =>
     HttpResponse.json([]),
   ),
+  http.get("http://localhost/api/v1/support/studio-requests", () =>
+    HttpResponse.json({ items: [], totalCount: 0, page: 1, pageSize: 1 }),
+  ),
   http.get("http://localhost/api/v1/conversations/unread-count", () =>
     HttpResponse.json(0),
   ),
@@ -141,6 +144,8 @@ type StoreOverrides = {
   impersonationScopeError?:     string | null;
   impersonationSessionExpired?: boolean;
   emailVerified?: boolean;
+  /** A TattooOS admin looking at the studio. */
+  impersonation?: object;
 };
 
 function makeStore(overrides: StoreOverrides = {}) {
@@ -167,7 +172,7 @@ function makeStore(overrides: StoreOverrides = {}) {
     ),
     preloadedState: {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auth: { user: { id: "u3", email: "owner@ink.test", emailVerified: overrides.emailVerified }, token: "fake", tenantId: "t1", role: "owner", pendingReferralCode: null, impersonation: null } as any,
+      auth: { user: { id: "u3", email: "owner@ink.test", emailVerified: overrides.emailVerified }, token: "fake", tenantId: "t1", role: "owner", pendingReferralCode: null, impersonation: overrides.impersonation ?? null } as any,
       ui:   { readOnlyError: overrides.readOnlyError ?? null, sessionExpired: false, studioSuspended: false, planLimitError: overrides.planLimitError ?? null, impersonationScopeError: overrides.impersonationScopeError ?? null, impersonationSessionExpired: overrides.impersonationSessionExpired ?? false },
     },
   });
@@ -351,6 +356,38 @@ describe("OwnerLayout", () => {
     renderLayout();
     const group = await screen.findByRole("button", { name: /^manage studio/i });
     await waitFor(() => expect(group).toHaveTextContent(/2/));
+  });
+
+  describe("SUPPORT-ASSISTANT 17.2: Support requests in Manage studio", () => {
+    const requests = (totalCount: number) => {
+      const asked: string[] = [];
+      server.use(http.get("http://localhost/api/v1/support/studio-requests", ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json({ items: [], totalCount, page: 1, pageSize: 1 });
+      }));
+      return asked;
+    };
+
+    it("counts the open ones on the closed group and on the link", async () => {
+      const user = userEvent.setup();
+      const asked = requests(4);
+      renderLayout();
+      const group = await screen.findByRole("button", { name: /^manage studio/i });
+      await waitFor(() => expect(group).toHaveTextContent(/4/));
+      expect(asked).toEqual(["?status=Open&pageSize=1"]);
+      await user.click(group);
+      expect(screen.getByRole("link", { name: /^support requests/i })).toHaveAttribute("href", "/support-requests");
+    });
+
+    it("isn't there for a TattooOS admin looking at the studio, and nothing is asked", async () => {
+      const user = userEvent.setup();
+      const asked = requests(4);
+      renderLayout({ impersonation: { studioName: "Ink Soul", expiresAt: "2099-01-01T00:00:00Z" } });
+      await expandGroup(user, /^manage studio/i);
+      expect(screen.getByRole("link", { name: /^client conduct$/i })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /^support requests/i })).not.toBeInTheDocument();
+      expect(asked).toEqual([]);
+    });
   });
 
   it("an owner with an artist profile gets no 'My artist profile' group: the switch leads there", async () => {

@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, Building2, CreditCard, FileText, HeartPulse, HelpCircle, LayoutDashboard, MessageSquare, Receipt, ScrollText, Share2, ShieldAlert, Landmark, TrendingUp } from "lucide-react";
+import { Activity, BarChart3, Bot, Building2, CreditCard, FileText, HeartPulse, HelpCircle, LayoutDashboard, MessageSquare, Receipt, ScrollText, Share2, ShieldAlert, Landmark, TrendingUp } from "lucide-react";
 import { TattooOSLogo } from "@/shared/components/TattooOSLogo";
 import { UserMenu } from "@/shared/components/UserMenu";
 import { HeaderActions } from "@/shared/components/HeaderActions";
@@ -63,6 +63,7 @@ const NAV_SECTIONS: NavSection[] = [
     entries: [
       { label: "Feedback",        href: "/platform/feedback",        icon: <MessageSquare className={ICON} /> },
       { label: "Conduct Reports", href: "/platform/conduct-reports", icon: <ShieldAlert className={ICON} />, tourId: "admin-conduct-reports-nav" },
+      { label: "Support figures", href: "/platform/support-figures", icon: <Bot className={ICON} /> },
       { label: "Help Insights",   href: "/platform/help-insights",   icon: <HelpCircle className={ICON} /> },
     ],
   },
@@ -73,7 +74,8 @@ export function AdminLayout() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { navOpen, setNavOpen, revealTourId, onBeforeTourStep, onTourEnd, navModal } = useNavShell();
-  const { data: openFeedback } = useGetFeedbackReportsQuery({ status: "Open" });
+  // What the TattooOS team has to answer. A request to a studio is the studio's (SUPPORT-ASSISTANT 17.2).
+  const { data: openFeedback } = useGetFeedbackReportsQuery({ status: "Open", reader: "PlatformAdmin" });
   const openCount = openFeedback?.length ?? 0;
   const { data: openConductReports } = useGetPlatformConductReportsQuery({ status: "Open" });
   const openConductReportCount = openConductReports?.length ?? 0;

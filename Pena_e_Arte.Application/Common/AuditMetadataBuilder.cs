@@ -135,6 +135,9 @@ public static class AuditMetadataBuilder
             ["status"] = c.Request.Status,
             ["adminNoteChanged"] = c.AdminNoteChanged,
         },
+        UpdateStudioSupportRequestStatusCommand c => new Dictionary<string, object?> { ["status"] = c.Status },
+        // An account id, never a name. Null: nobody again. (ReadSupportChatCommand has none: its reason is free text.)
+        AssignFeedbackCommand c => new Dictionary<string, object?> { ["assignedTo"] = c.UserId },
         RescheduleAppointmentCommand c => new Dictionary<string, object?>
         {
             // Scheduling facts only, no client/artist names or notes — matches D24's

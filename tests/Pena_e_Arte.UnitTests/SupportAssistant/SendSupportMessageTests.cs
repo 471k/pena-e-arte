@@ -146,6 +146,36 @@ public class SendSupportMessageTests
         await _model.ReceivedWithAnyArgs(owner ? 1 : 0).AskAsync(default!, default!);
     }
 
+    // SUPPORT-ASSISTANT 17.2, Appendix B: the question is asked only where a yes really reaches the studio.
+    [Theory]
+    [InlineData("client", "owner@example.test", null, true)]
+    [InlineData("artist", "owner@example.test", null, false)]  // the offer is a client's
+    [InlineData("client", "", null, false)]                    // nobody to write to
+    [InlineData("client", "owner@example.test", "harassment", false)]
+    public async Task AMedicalQuestion_OffersToTellTheStudio_OnlyWhereThatReachesIt(string role, string ownerEmail, string? saidBefore, bool offered)
+    {
+        _roles = [role];
+        _db.Studios.Add(new Studio { Id = _studio, Name = "Ink Soul", OwnerEmail = ownerEmail });
+        Guid chat = await ChatAsync();
+        if (saidBefore is not null) await SendAsync(chat, PhraseOf(saidBefore));
+
+        SupportMessageResponse response = await SendAsync(chat, PhraseOf("medical"));
+
+        response.Reply.Should().Be("tier1Medical");
+        response.OffersStudio.Should().Be(offered);
+        TextOf(response).Contains(Kb.Replies["studioOffer"]).Should().Be(offered);
+        TextOf(response).Should().NotContain("{").And.NotEndWith(" ");
+    }
+
+    [Fact]
+    public async Task AMedicalQuestion_InNoStudio_OffersNothing()
+    {
+        SupportMessageResponse response = await SendAsync(await ChatAsync(), PhraseOf("medical"));
+        (response.Reply, response.OffersStudio).Should().Be(("tier1Medical", false));
+    }
+
+    private static string PhraseOf(string topic) => Kb.Topics.Single(t => t.Name == topic).Phrases[0];
+
     [Fact]
     public async Task AreYouABot_LetMeTalkToAPerson_GetsBoth()
     {

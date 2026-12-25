@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Loader2, MessageSquareMore } from "lucide-react";
+import { useAppSelector } from "@/app/hooks";
 import { useDocumentMeta } from "@/shared/utils/useDocumentMeta";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
@@ -10,10 +11,14 @@ import { Textarea } from "@/shared/components/ui/textarea";
 import { cn } from "@/shared/utils/cn";
 import {
   useGetFeedbackReportsQuery,
+  useGetPlatformAdminsQuery,
   useUpdateFeedbackStatusMutation,
 } from "../feedbackApi";
 import { FEEDBACK_TYPE, FEEDBACK_STATUS, supportReference } from "../feedback.types";
-import type { FeedbackReportResponse, FeedbackType, FeedbackStatus } from "../feedback.types";
+import type { FeedbackReportResponse, FeedbackType, FeedbackStatus, SupportReader, SupportSource } from "../feedback.types";
+import { READER_LABEL, SOURCE_LABEL, STATUS_BADGE, formatDay } from "../requestLabels";
+import { FilterSelect } from "./FilterField";
+import { SupportRequestAdminPanel } from "./SupportRequestAdminPanel";
 import { SupportTicketThread } from "./SupportTicketThread";
 import { extractErrorMessage } from "@/shared/utils/extractErrorMessage";
 import { ActionReceiptArea } from "@/features/platform/components/ActionReceipt";
@@ -35,20 +40,7 @@ const TYPE_BADGE: Record<FeedbackType, string> = {
   SupportRequest: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
 };
 
-const STATUS_BADGE: Record<FeedbackStatus, string> = {
-  Open:      "bg-blue-500/15 text-info-text",
-  Reviewing: "bg-amber-500/10 text-warning-text",
-  Resolved:  "bg-green-500/10 text-success-text",
-  Dismissed: "bg-muted text-muted-foreground",
-};
-
 const STATUS_BUTTONS = Object.values(FEEDBACK_STATUS);
-
-function fmt(date: string): string {
-  return new Date(date).toLocaleDateString("en-GB", {
-    day: "numeric", month: "short", year: "numeric",
-  });
-}
 
 function FeedbackCardSkeleton() {
   return (
@@ -81,7 +73,8 @@ function FeedbackCard({ report }: FeedbackCardProps) {
     try {
       await updateStatus({ id: report.id, status, adminNote: adminNote.trim() || null }).unwrap();
       // Never the note's text: it is internal, and a receipt is read in more places than the note (#371, #435).
-      reportReceipt(makeReceipt(`Feedback from ${report.studioName} is now ${status}.`, AUDIT_ACTIONS.feedbackStatusUpdated));
+      const which: string = report.type === FEEDBACK_TYPE.SupportRequest ? supportReference(report.id) : `Feedback from ${report.studioName}`;
+      reportReceipt(makeReceipt(`${which} is now ${status}.`, AUDIT_ACTIONS.feedbackStatusUpdated));
     } catch (err) {
       // The status choice and the internal note both stay as typed (D04).
       toast.error(extractErrorMessage(err, "Failed to update."));
@@ -109,13 +102,16 @@ function FeedbackCard({ report }: FeedbackCardProps) {
             <p className="text-sm font-medium truncate">{report.title}</p>
           </div>
           <p className="text-xs text-muted-foreground">
-            {report.studioName} · {report.submitterRole} · {fmt(report.createdAt)}
+            {/* A visitor has no studio; the server stores our own name in its place. */}
+            {report.source !== "Guest" && `${report.studioName} · `}{report.submitterRole} · {formatDay(report.createdAt)}
             {report.type === FEEDBACK_TYPE.SupportRequest && ` · ${supportReference(report.id)}`}
+            {report.routedTo === "StudioOwner" && ` · For ${READER_LABEL.StudioOwner.toLowerCase()}`}
           </p>
         </button>
 
         {expanded && (
           <div className="pt-2 space-y-3 border-t">
+            {report.type === FEEDBACK_TYPE.SupportRequest && <SupportRequestAdminPanel report={report} />}
             <SupportTicketThread report={report} canReply />
 
             <div className="space-y-1.5">
@@ -158,7 +154,8 @@ function FeedbackCard({ report }: FeedbackCardProps) {
 // D06: support work and product-feedback reading are two jobs, so they are two views. Support triage holds what
 // needs an answer (support requests and bug reports), defaulting to what still needs action, oldest first like any
 // support queue. Product feedback holds feature requests and general notes, newest first, to read rather than work.
-// Only enum values go in the URL (?view, ?type, ?status) — never a name, note or search term.
+// Only enum values and an admin's id go in the URL (?view, ?type, ?status, ?source, ?reader, ?assignee) — never a
+// name, note or search term.
 type InboxView = "support" | "feedback";
 const VIEW_TYPES: Record<InboxView, FeedbackType[]> = {
   support:  [FEEDBACK_TYPE.SupportRequest, FEEDBACK_TYPE.BugReport],
@@ -168,6 +165,12 @@ const VIEW_LABEL: Record<InboxView, string> = { support: "Support triage", feedb
 /** Not a server status: Open or Reviewing, the triage default. */
 const NEEDS_ACTION = "needs-action";
 type StatusChoice = (typeof STATUS_FILTERS)[number] | typeof NEEDS_ACTION;
+/** What the three lists below send for "show me all of them". The reader's list starts at the TattooOS team: a request to a
+ *  studio is the studio's to answer, and the admin looks at those on purpose. */
+const ANY = "any";
+const NOBODY = "none";
+const SOURCES = Object.keys(SOURCE_LABEL) as SupportSource[];
+const READERS = Object.keys(READER_LABEL) as SupportReader[];
 
 function parseView(value: string | null): InboxView {
   return value === "feedback" ? "feedback" : "support";
@@ -188,7 +191,14 @@ export function FeedbackInboxPage() {
     ? (rawStatus as StatusChoice)
     : view === "support" ? NEEDS_ACTION : "all";
 
-  function update(next: Partial<Record<"view" | "type" | "status", string | null>>) {
+  const isSupport = view === "support";
+  const source = SOURCES.find((s) => s === params.get("source"));
+  const reader = params.get("reader") === ANY ? undefined : READERS.find((r) => r === params.get("reader")) ?? "PlatformAdmin";
+  const assignee = params.get("assignee");
+  const me = useAppSelector((s) => s.auth.user?.id);
+  const { data: admins = [] } = useGetPlatformAdminsQuery(undefined, { skip: !isSupport });
+
+  function update(next: Partial<Record<"view" | "type" | "status" | "source" | "reader" | "assignee", string | null>>) {
     setParams((current) => {
       const merged = new URLSearchParams(current);
       for (const [key, value] of Object.entries(next)) {
@@ -201,8 +211,11 @@ export function FeedbackInboxPage() {
 
   const serverStatus = statusFilter === "all" || statusFilter === NEEDS_ACTION ? undefined : statusFilter;
   const { data, isLoading, isError, refetch } = useGetFeedbackReportsQuery({
-    type:   typeFilter === "all" ? undefined : typeFilter,
-    status: serverStatus,
+    type:     typeFilter === "all" ? undefined : typeFilter,
+    status:   serverStatus,
+    source:   isSupport ? source : undefined,
+    reader:   isSupport ? reader : undefined,
+    assignee: isSupport ? assignee ?? undefined : undefined,
   });
 
   const reports = useMemo(() => {
@@ -215,14 +228,15 @@ export function FeedbackInboxPage() {
     return [...inView].sort(view === "support" ? byCreated : (a, b) => byCreated(b, a));
   }, [data, viewTypes, statusFilter, view]);
 
-  const emptyText = view === "support"
+  const isNarrowed = isSupport && (source !== undefined || assignee !== null || reader !== "PlatformAdmin");
+  const emptyText = isNarrowed ? "Nothing matches these filters." : view === "support"
     ? statusFilter === NEEDS_ACTION ? "Nothing needs action: no open support requests or bug reports." : "No support requests or bug reports here."
     : "No product feedback here.";
 
   return (
     <div className="min-h-page bg-background">
       <header className="flex items-center gap-2 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
-        <MessageSquareMore className="h-5 w-5" />
+        <MessageSquareMore className="h-5 w-5 shrink-0" aria-hidden="true" />
         <span className="font-semibold tracking-tight">Feedback Inbox</span>
         {reports && (
           <span className="ml-1 text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground font-medium">
@@ -233,14 +247,14 @@ export function FeedbackInboxPage() {
 
       <main className="max-w-3xl mx-auto px-4 py-4 space-y-3">
 
-        <div role="tablist" aria-label="Inbox view" className="flex gap-1 border-b">
+        <div role="tablist" aria-label="Inbox view" className="flex flex-wrap gap-1 border-b">
           {(["support", "feedback"] as const).map((v) => (
             <button
               key={v}
               role="tab"
               type="button"
               aria-selected={view === v}
-              onClick={() => update({ view: v, type: null, status: null })}
+              onClick={() => update({ view: v, type: null, status: null, source: null, reader: null, assignee: null })}
               className={cn(
                 "px-3 py-2 text-sm -mb-px border-b-2 transition-colors",
                 view === v ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground",
@@ -289,6 +303,26 @@ export function FeedbackInboxPage() {
             ))}
           </div>
         </div>
+
+        {isSupport && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <FilterSelect
+              id="inbox-reader" label="Read by" value={reader ?? ANY} onChange={(v) => update({ reader: v })}
+              options={[...READERS.map((r): [string, string] => [r, READER_LABEL[r]]), [ANY, "Anyone"]]}
+            />
+            <FilterSelect
+              id="inbox-source" label="Sent with" value={source ?? ""} onChange={(v) => update({ source: v || null })}
+              options={[["", "Anything"], ...SOURCES.map((s): [string, string] => [s, SOURCE_LABEL[s]])]}
+            />
+            <FilterSelect
+              id="inbox-assignee" label="Assigned to" value={assignee ?? ""} onChange={(v) => update({ assignee: v || null })}
+              options={[
+                ["", "Anyone or nobody"], [NOBODY, "Nobody"],
+                ...admins.map((a): [string, string] => [a.id, a.id === me ? `Me (${a.name})` : a.name]),
+              ]}
+            />
+          </div>
+        )}
 
         {isLoading && (
           <div className="space-y-3">

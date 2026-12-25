@@ -18,6 +18,7 @@ public record ClientDataExportResponse(
     List<ClientDataExportSupportRequest> SupportRequests);
 
 /// <param name="SentTo">"TattooOS team", or the studio's name.</param>
+/// <param name="ChatReadAt">When a TattooOS admin read the chat with the assistant it came from.</param>
 public record ClientDataExportSupportRequest(
     string Reference,
     DateTime SentAt,
@@ -25,7 +26,8 @@ public record ClientDataExportSupportRequest(
     string Status,
     string Text,
     List<string> PictureUrls,
-    List<ClientDataExportSupportReply> Replies);
+    List<ClientDataExportSupportReply> Replies,
+    List<DateTime> ChatReadAt);
 
 /// <param name="From">"you", "TattooOS team" or "studio".</param>
 public record ClientDataExportSupportReply(DateTime SentAt, string From, string Text);

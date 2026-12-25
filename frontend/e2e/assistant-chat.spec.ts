@@ -20,7 +20,7 @@ const STUDIO = {
 };
 const span = (text: string, bold = false, link: string | null = null) => ({ text, bold, link });
 const reply = (more: object = {}) => ({
-  id: "m1", outcome: "answered", reply: null, suggestedRoute: null, suggestedTarget: null, handoff: false, teamOnly: false, sources: [], createdAt: "2026-12-24T12:00:00Z",
+  id: "m1", outcome: "answered", reply: null, suggestedRoute: null, suggestedTarget: null, handoff: false, teamOnly: false, offersStudio: false, sources: [], createdAt: "2026-12-24T12:00:00Z",
   blocks: [], ...more,
 });
 const HOW_TO = reply({

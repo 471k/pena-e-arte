@@ -1,6 +1,5 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Pena_e_Arte.Application.Files;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Requests;
 using Pena_e_Arte.Contracts.Responses;
@@ -47,20 +46,7 @@ public class UpdateFeedbackStatusHandler(IAppDbContext db, IR2Service r2)
         command.AdminNoteChanged = !string.Equals(noteBefore, report.AdminNote, StringComparison.Ordinal);
         await db.SaveChangesAsync(ct);
 
-        return Map(report, r2);
+        // Admin-only endpoint, so the admin's shape (includes AdminNote).
+        return (await FeedbackInbox.ReadAsync(db.FeedbackReports.Where(r => r.Id == report.Id), db, r2, ct)).Single();
     }
-
-    // Admin-only endpoint, so the admin's shape (includes AdminNote).
-    internal static FeedbackReportResponse Map(FeedbackReport r, IR2Service r2) => new(
-        r.Id,
-        r.Type.ToString(),
-        r.Title,
-        r.Body,
-        r.Status.ToString(),
-        r.StudioName,
-        r.SubmitterRole,
-        r.AdminNote,
-        r.CreatedAt,
-        r.ResolvedAt,
-        r2.GetReadUrls(r.AttachmentUrls));
 }
