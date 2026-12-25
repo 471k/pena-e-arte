@@ -877,7 +877,7 @@ success) live in the shared primitives, so use them rather than re-creating them
   the text size. So the page root is a size container (`@container`) and the header says `@max-[<width>rem]:relative`,
   with the width under which its own row no longer fits, measured in Chromium and written in the header's comment:
   `StudioPageHeader` 18rem, `PublicPageHeader` 22rem (signed in 14rem), Discover 20.5rem (12.5rem), a client's page in the
-  app 26.5rem. Without a container above it nothing says so: the header just stays pinned. So
+  app 26.5rem, Subscribe 20rem. Without a container above it nothing says so: the header just stays pinned. So
   `src/app/__tests__/headerContainers.test.ts` finds every page that draws one of these headers and checks its root. A
   header pinned below the shell also needs `@max-[...]:top-0`: `relative` keeps `top`, and would move it down by the
   shell's 56px. `e2e/reflow-200-text.spec.ts` measures what is left of the page.

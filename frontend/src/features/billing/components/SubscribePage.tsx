@@ -14,6 +14,7 @@ import {
   useGetBillingDetailsQuery,
 } from "../billingApi";
 import { BillingDetailsCard } from "./BillingDetailsCard";
+import { PokPlanEndingText } from "./PokPlanEndingText";
 import { priceFor, purchasablePriceFor, type OwnerPlanResponse, type OwnerPlanPriceResponse } from "../billing.types";
 import { yearlySavingLabel, yearlySavingPercentFloor } from "../utils/yearlySavingLabel";
 import { formatCurrency } from "@/shared/utils/formatCurrency";
@@ -91,8 +92,10 @@ function PlanCard({
         (disabled || unavailable) && "opacity-50 cursor-not-allowed",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-0.5">
+      {/* The price stands beside the name while both fit, below it when they don't (a phone at 200% text). Only short
+          amounts go in its column: the offer's sentences have the card's whole width below (SUBSCRIBE-PRICE-TOO-WIDE). */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0 space-y-0.5">
           <p className="font-medium text-sm">{plan.name}</p>
           <p className="text-xs text-muted-foreground">
             {unavailable
@@ -100,7 +103,7 @@ function PlanCard({
               : isYearly ? "Billed yearly" : "Billed monthly"}
           </p>
         </div>
-        <div className="text-right shrink-0">
+        <div className="ml-auto text-right" data-testid="plan-price">
           {unavailable ? null : price.price === 0 ? (
             <p className="font-semibold text-success-text dark:text-green-400">Free</p>
           ) : (
@@ -113,14 +116,6 @@ function PlanCard({
               <p className="font-semibold">{formatCurrency(price.price, shownCurrency)}<span className="text-xs font-normal text-muted-foreground">/{isYearly ? "yr" : "mo"}</span></p>
             </>
           )}
-          {!unavailable && offer && (
-            <>
-              <p className="text-xs font-medium">{launchOfferLine(offerLastDayShort(offer.endsAtUtc))}</p>
-              <p className="text-xs text-muted-foreground" data-testid="offer-standard-price">
-                {offerStandardPriceLine(offerLastDay(offer.endsAtUtc), formatCurrency(offer.standardAmount, shownCurrency), isYearly)}
-              </p>
-            </>
-          )}
           {!unavailable && isYearly && price.price > 0 && (
             <p className="text-xs text-success-text dark:text-green-400">
               {formatCurrency(perMonth, shownCurrency)}/mo{label ? ` · ${label}` : ""}
@@ -128,6 +123,14 @@ function PlanCard({
           )}
         </div>
       </div>
+      {!unavailable && offer && (
+        <div className="mt-2" data-testid="offer-lines">
+          <p className="text-xs font-medium">{launchOfferLine(offerLastDayShort(offer.endsAtUtc))}</p>
+          <p className="text-xs text-muted-foreground" data-testid="offer-standard-price">
+            {offerStandardPriceLine(offerLastDay(offer.endsAtUtc), formatCurrency(offer.standardAmount, shownCurrency), isYearly)}
+          </p>
+        </div>
+      )}
       {selected && (
         <div className="mt-2 flex items-center gap-1 text-xs text-link">
           <CheckCircle className="h-3.5 w-3.5" />
@@ -137,6 +140,15 @@ function PlanCard({
     </button>
   );
 }
+
+/**
+ * The page's own row under the shell's header. It wraps where the title doesn't fit beside "Billing" (under 20rem: the longest
+ * title needs 19.3rem, measured in Chromium), and there it lets go of the top (`top-0`, because `relative` would move it down by
+ * the shell's height). The page root must be a size container (`@container`).
+ */
+const HEADER: string =
+  "flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-background px-6 py-3 sticky top-[var(--shell-top,0px)] z-10 " +
+  "short-viewport:relative @max-[20rem]:relative @max-[20rem]:top-0";
 
 export function SubscribePage() {
   useDocumentMeta({ title: "Subscribe — TattooOS", canonical: "/billing/subscribe" });
@@ -154,21 +166,23 @@ export function SubscribePage() {
   const [submitError,    setSubmitError]    = useState<string | null>(null);
   const [billingCycle,   setBillingCycle]   = useState<"Monthly" | "Yearly">("Monthly");
 
-  // An Active studio that isn't on a POK card plan is settled in cash or by transfer, or is on Free. (A POK card
-  // subscriber never chooses here: pokActive blocks the list below.)
+  // An Active studio that isn't on a POK card plan is settled in cash or by transfer, or is on Free. A POK card
+  // subscriber never chooses here, also not while its plan is set to end: the server refuses a checkout until then.
   const isActive          = sub?.status === "Active";
-  const isCashBilled      = isActive;
+  const pokActive         = sub?.pokSubscriptionState === "active";
+  const pokEnding         = sub?.pokSubscriptionState === "cancelling";
+  const paysByCard        = pokActive || pokEnding;
+  const isCashBilled      = isActive && !paysByCard;
   const busy              = pokCheckingOut || activating;
 
   // W1 S2: card subscriptions go through POK, in the studio's own currency. W9: with Billing:Provider = None the
   // plans are listed at their list prices but can't be bought (the server refuses a checkout with the same sentence).
   const paidUnavailable    = sub?.billingProvider === "None";
   const pokCurrency        = sub?.pokCurrency ?? null;
-  const pokActive          = sub?.pokSubscriptionState === "active";
   const pokPending         = sub?.pokSubscriptionState === "pending";
   const needsCurrency      = sub !== undefined && !paidUnavailable && pokCurrency === null;
   // The plan list and button are hidden while one of these blocks a new choice.
-  const blocked            = pokActive || needsCurrency;
+  const blocked            = paysByCard || needsCurrency;
 
   // Toggle badge (D7) — computed from real prices, never Plan.yearlyDiscountPercent.
   // Only paid tiers with a Yearly price count. All of them agreeing on one
@@ -270,8 +284,8 @@ export function SubscribePage() {
   }
 
   return (
-    <div className="min-h-page bg-background">
-      <header className="flex items-center gap-3 px-6 py-3 border-b bg-background sticky short-viewport:relative top-[var(--shell-top,0px)] z-10">
+    <div className="@container min-h-page bg-background">
+      <header className={HEADER}>
         <Button
           variant="ghost"
           size="sm"
@@ -295,17 +309,19 @@ export function SubscribePage() {
       </header>
 
       <main className="max-w-lg mx-auto px-4 py-8 space-y-6">
-        <p className="text-sm text-muted-foreground">
-          {isFreePlanActive
-            ? "You're on the Free plan. Choose a paid plan to unlock higher limits and additional features."
-            : paidUnavailable
-              ? "Select a plan to unlock full access for your studio."
-              : isCashBilled
-                ? "Switch from cash to automatic card billing once your paid period ends. Pick a plan and pay on POK's secure page."
-                : pokCurrency
-                  ? `Select a plan to unlock full access for your studio. You pay on POK's secure page, in ${pokCurrency}.`
-                  : "Select a plan to unlock full access for your studio."}
-        </p>
+        {!paysByCard && (
+          <p className="text-sm text-muted-foreground">
+            {isFreePlanActive
+              ? "You're on the Free plan. Choose a paid plan to unlock higher limits and additional features."
+              : paidUnavailable
+                ? "Select a plan to unlock full access for your studio."
+                : isCashBilled
+                  ? "Switch from cash to automatic card billing once your paid period ends. Pick a plan and pay on POK's secure page."
+                  : pokCurrency
+                    ? `Select a plan to unlock full access for your studio. You pay on POK's secure page, in ${pokCurrency}.`
+                    : "Select a plan to unlock full access for your studio."}
+          </p>
+        )}
 
         {paidUnavailable && (
           <Card data-testid="paid-plans-unavailable">
@@ -324,7 +340,23 @@ export function SubscribePage() {
           </Card>
         )}
 
-        {needsCurrency && (
+        {sub && pokEnding && (
+          <Card data-testid="pok-plan-ending">
+            <CardContent className="p-5 text-sm text-muted-foreground">
+              {sub.pendingPlanId ? (
+                // TODO(marketing): placeholder. A scheduled plan change ends the current card plan too; Billing explains it.
+                <>
+                  You've already scheduled a plan change.{" "}
+                  <Link to="/billing" className="font-medium text-foreground underline underline-offset-4">See it on Billing</Link>
+                </>
+              ) : (
+                <PokPlanEndingText endsAtIso={sub.currentPeriodEnd} />
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {needsCurrency && !paysByCard && (
           <Card>
             <CardContent className="p-5 space-y-2 text-sm">
               <p className="text-muted-foreground">
@@ -371,7 +403,7 @@ export function SubscribePage() {
             <div
               role="group"
               aria-label="Billing cycle"
-              className="flex items-center rounded-lg border border-input bg-muted p-1 text-sm font-medium"
+              className="flex flex-wrap items-center rounded-lg border border-input bg-muted p-1 text-sm font-medium"
             >
               {(["Monthly", "Yearly"] as const).map((cycle) => (
                 <button
@@ -381,7 +413,7 @@ export function SubscribePage() {
                   onClick={() => handleCycleChange(cycle)}
                   aria-pressed={billingCycle === cycle}
                   className={cn(
-                    "flex flex-1 items-center justify-center gap-1.5 rounded-md px-4 py-1.5 transition-colors",
+                    "flex flex-1 flex-wrap items-center justify-center gap-1.5 rounded-md px-4 py-1.5 transition-colors",
                     billingCycle === cycle
                       ? "bg-background shadow-sm text-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -424,6 +456,7 @@ export function SubscribePage() {
 
         {!blocked && (
           <Button
+            wrapLabel
             className="w-full gap-1.5"
             disabled={!selectedPlanId || busy || loadingPlans || needsBillingDetails}
             onClick={onSubscribe}
