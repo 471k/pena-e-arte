@@ -94,7 +94,8 @@ test("asks, reads, opens the article, is shown the place, votes and reaches a pe
   await expect(page).toHaveURL(/\/clients$/);
   const target = page.locator('[data-support-target="new-client"]');
   await expect(target).toHaveAttribute("data-support-shown", "");
-  expect(await target.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+  // Asked until it holds: an empty list swaps this button for another one once it has loaded, and the outline follows it.
+  await expect(target).toHaveCSS("outline-style", "solid");
   await expect(target).not.toHaveAttribute("data-support-shown", { timeout: 9_000 });
 
   // The window lay over the button it showed, so it stepped aside. The chat is as it was.
