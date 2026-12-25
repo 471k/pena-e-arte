@@ -136,7 +136,8 @@ public class SupportToolsTests
         SupportChatTextResponse text = await ThroughAuditAsync(command, () => ReadAsync(command));
 
         text.Lines.Should().Equal(
-            new SupportChatLine(Now.UtcDateTime, true, ChatText), new SupportChatLine(Now.UtcDateTime, false, "I'm sorry you're dealing with that."));
+            new SupportChatLine(Now.UtcDateTime, true, ChatText, HasPicture: false),
+            new SupportChatLine(Now.UtcDateTime, false, "I'm sorry you're dealing with that.", HasPicture: false));
         SupportAdminAccessLog trace = await _db.SupportAdminAccessLogs.SingleAsync();
         (trace.FeedbackReportId, trace.AdminUserId, trace.Reason, trace.ReadAt).Should().Be((request.Id, _admin, Reason, Now.UtcDateTime));
         AuditLogEntry entry = await _db.AuditLogEntries.SingleAsync();

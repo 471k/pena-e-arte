@@ -76,8 +76,8 @@ data:
   # production (see its overlay). Without the GitHub secret STAGING_VIRTUAL_SUPPORT_API_KEY it stays off here too.
   VirtualSupport__Enabled: "true"
   VirtualSupport__GuestEnabled: "true"
-  # Pictures in chats and requests: off until the step that builds them (run 17.3).
-  VirtualSupport__ScreenshotsEnabled: "false"
+  # Pictures in the Help window (17.3): on, for the assistant and for requests.
+  VirtualSupport__ScreenshotsEnabled: "true"
   # EF Core pool cap per API pod (1 Dec 2026). Overrides the "Maximum Pool Size" in the connection-string secret.
   # Staging shares production's DO cluster (max_connections 151), so this is sized with production's value and the
   # Hangfire cap in code (DatabasePoolCaps); docs/claude/architecture.md, "Every connection pool has a real cap";

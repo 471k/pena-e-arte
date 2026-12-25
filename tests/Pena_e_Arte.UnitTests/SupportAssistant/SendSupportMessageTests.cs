@@ -8,7 +8,9 @@ using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
+using Pena_e_Arte.Domain.Interfaces;
 using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
+using Pena_e_Arte.Tests.Shared;
 using Pena_e_Arte.UnitTests.Helpers;
 using static Pena_e_Arte.UnitTests.SupportAssistant.SupportAssistantTestData;
 
@@ -31,10 +33,14 @@ public class SendSupportMessageTests
     private readonly SupportSection _section = Section(targets: "reschedule-button");
     private readonly SupportQuotaPlace _place = new(null, ["studio:x"], "2026-12");
     private string[] _roles = ["client"];
+    private readonly Dictionary<string, byte[]> _files = [];
+    private readonly IR2Service _storage;
     private SupportSettings _settings = Settings();
 
     public SendSupportMessageTests()
     {
+        _storage = FakeStorage.CreateHolding(_files);
+        _model.TakesPictures.Returns(true);
         _search.SearchAsync(default!, default!, default, default).ReturnsForAnyArgs([_section]);
         _search.ByIdsAsync(default!, default!, default).ReturnsForAnyArgs([]);
         _quota.TakeAsync(default!).ReturnsForAnyArgs(_place);
@@ -52,13 +58,14 @@ public class SendSupportMessageTests
         return chat.Id;
     }
 
-    private Task<SupportMessageResponse> SendAsync(Guid chat, string text, string? route = null, SupportGuest? guest = null)
+    private Task<SupportMessageResponse> SendAsync(Guid chat, string text, string? route = null, SupportGuest? guest = null, Guid? picture = null)
     {
         FixedTimeProvider clock = new(Now);
         return new SendSupportMessageHandler(
                 _db, User(_me, _roles), Tenant(_studio), new SupportAvailability(_settings, _figures, clock), Rules,
-                new SupportRetrieval(_search, Kb, _settings), Kb, _settings, _quota, _model, _figures, clock, _log)
-            .Handle(new SendSupportMessageCommand(chat, text, route, guest), default);
+                new SupportRetrieval(_search, Kb, _settings), Kb, _settings, _quota, _model, _figures,
+                Pictures(_db, clock, _settings, _storage), clock, _log)
+            .Handle(new SendSupportMessageCommand(chat, text, route, guest, picture), default);
     }
 
     private async Task NothingWasCountedOrSentAsync()
@@ -347,6 +354,97 @@ public class SendSupportMessageTests
         Guid full = await ChatAsync();
         for (int i = 0; i < SupportConversation.MaxMessages / 2; i++) await SendAsync(full, "hi");
         await FluentActions.Awaiting(() => SendAsync(full, "hi")).Should().ThrowAsync<BusinessRuleViolationException>();
+    }
+
+    // ── Pictures (17.3) ──────────────────────────────────────────────────────────
+
+    private async Task<SupportScreenshot> PictureAsync(byte[] file, Guid? owner = null)
+    {
+        string key = $"{SupportScreenshots.Folder}/{Guid.NewGuid():N}.webp";
+        _files[key] = file;
+        SupportScreenshot row = SupportScreenshot.Create(owner ?? _me, null, FakeStorage.PrivateRef(key), Now.UtcDateTime);
+        _db.SupportScreenshots.Add(row);
+        await _db.SaveChangesAsync();
+        return row;
+    }
+
+    private (string User, SupportPicture? Picture) AskedOnce()
+    {
+        object?[] asked = _model.ReceivedCalls().Single(c => c.GetMethodInfo().Name == nameof(ISupportModelClient.AskAsync)).GetArguments();
+        return ((string)asked[1]!, (SupportPicture?)asked[2]);
+    }
+
+    [Fact]
+    public async Task APicture_GoesToTheModelAfterTheChecks_AndIsUsedOnce()
+    {
+        byte[] file = TestPictures.WebP(1600, 900);
+        SupportScreenshot row = await PictureAsync(file);
+        Guid chat = await ChatAsync();
+
+        (await SendAsync(chat, Question, picture: row.Id)).Outcome.Should().Be(SupportOutcomes.Answered);
+
+        (string user, SupportPicture? picture) = AskedOnce();
+        picture!.MediaType.Should().Be("image/webp");
+        picture.Bytes.Should().Equal(file);
+        user.Should().Contain("<picture>");
+        List<SupportMessage> stored = await _db.SupportMessages.OrderBy(m => m.Number).ToListAsync();
+        stored.Select(m => m.ScreenshotKey).Should().Equal(row.Id.ToString(), null);
+        row.UsedInChatAt.Should().Be(Now.UtcDateTime);
+        _log.Entries.Should().ContainSingle().Which.Message.Should().Contain("with a picture True").And.Contain("saw it True").And.NotContain("support-screenshots");
+        await FluentActions.Awaiting(() => SendAsync(chat, Question, picture: row.Id)).Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task WithoutAPicture_NothingSaysThereIsOne()
+    {
+        await SendAsync(await ChatAsync(), Question);
+        (string user, SupportPicture? picture) = AskedOnce();
+        picture.Should().BeNull();
+        user.Should().NotContain("<picture>");
+    }
+
+    [Fact]
+    public async Task AFileThatIsNoPicture_OrSomeoneElses_StopsTheMessage_BeforeAnythingIsAskedOrStored()
+    {
+        Guid chat = await ChatAsync();
+        SupportScreenshot bad = await PictureAsync("<html>"u8.ToArray());
+        await FluentActions.Awaiting(() => SendAsync(chat, Question, picture: bad.Id)).Should().ThrowAsync<BusinessRuleViolationException>();
+        SupportScreenshot theirs = await PictureAsync(TestPictures.Png(10, 10), owner: Guid.NewGuid());
+        await FluentActions.Awaiting(() => SendAsync(chat, Question, picture: theirs.Id)).Should().ThrowAsync<NotFoundException>();
+
+        await NothingWasCountedOrSentAsync();
+        _db.SupportMessages.Should().BeEmpty();
+        _files.Should().ContainSingle("the bad file is gone, the other person's stays");
+    }
+
+    [Fact]
+    public async Task AFixedReply_ComesWithAPictureToo_WithoutTheModelSeeingIt()
+    {
+        SupportScreenshot row = await PictureAsync(TestPictures.Png(10, 10));
+        (await SendAsync(await ChatAsync(), "I'm calling a lawyer", picture: row.Id)).Outcome.Should().Be(SupportOutcomes.Escalated);
+        await NothingWasCountedOrSentAsync();
+        row.UsedInChatAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task AModelThatTakesNoPictures_IsAskedWithTheWordsOnly()
+    {
+        _model.TakesPictures.Returns(false);
+        await SendAsync(await ChatAsync(), Question, picture: (await PictureAsync(TestPictures.Png(10, 10))).Id);
+        (string user, SupportPicture? picture) = AskedOnce();
+        picture.Should().BeNull();
+        user.Should().NotContain("<picture>");
+    }
+
+    [Theory]
+    [InlineData(true, true, true, true)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, false, false)]
+    public async Task TheWindowIsTold_WhetherPicturesAreOn(bool pictures, bool guests, bool forPeople, bool forVisitors)
+    {
+        _settings = Settings(enabled: false, guests: guests, key: null, pictures: pictures);
+        (await ConfigAsync(guest: false)).ScreenshotsEnabled.Should().Be(forPeople);
+        (await ConfigAsync(guest: true)).ScreenshotsEnabled.Should().Be(forVisitors);
     }
 
     private Task<SupportConfigResponse> ConfigAsync(bool guest, DateTimeOffset? at = null) =>

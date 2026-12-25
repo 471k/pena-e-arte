@@ -30,7 +30,10 @@ public sealed class ClaudeSupportModelClient(
     private static readonly TimeSpan LongestRetryAfter = TimeSpan.FromSeconds(2);
     private static readonly JsonElement Schema = JsonDocument.Parse(SupportPrompt.AnswerSchema).RootElement.Clone();
 
-    public async Task<SupportModelReply> AskAsync(string system, string user)
+    /// <summary>Every Claude model does; anything else is asked with words only until someone has checked it.</summary>
+    public bool TakesPictures => options.Value.Model.StartsWith("claude-", StringComparison.Ordinal);
+
+    public async Task<SupportModelReply> AskAsync(string system, string user, SupportPicture? picture = null)
     {
         string model = options.Value.Model;
         // Haiku can answer without thinking first; Sonnet 5.6 refuses that setting, so it is left out there.
@@ -41,7 +44,7 @@ public sealed class ClaudeSupportModelClient(
             ["max_tokens"] = canSkipThinking ? MaxAnswerTokens : MaxTokensWithThinking,
             ["system"] = new[] { new { type = "text", text = system, cache_control = new { type = "ephemeral" } } },
             ["output_config"] = new { effort = "low", format = new { type = "json_schema", schema = Schema } },
-            ["messages"] = new[] { new { role = "user", content = user } },
+            ["messages"] = new[] { new { role = "user", content = Content(user, picture) } },
         };
         if (canSkipThinking) body["thinking"] = new { type = "disabled" };
 
@@ -55,6 +58,15 @@ public sealed class ClaudeSupportModelClient(
 
         return reply ?? SupportModelReply.Failed;
     }
+
+    /// <summary>The picture stands before the words, as the provider advises.</summary>
+    private static object Content(string user, SupportPicture? picture) => picture is null
+        ? user
+        : new object[]
+        {
+            new { type = "image", source = new { type = "base64", media_type = picture.MediaType, data = Convert.ToBase64String(picture.Bytes) } },
+            new { type = "text", text = user },
+        };
 
     /// <returns>The reply, or how long to wait before the one retry, or neither when a retry can't help.</returns>
     private async Task<(SupportModelReply? Reply, TimeSpan? RetryIn)> TryAsync(Dictionary<string, object> body)

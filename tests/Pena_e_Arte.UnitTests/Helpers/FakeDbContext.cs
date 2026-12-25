@@ -79,6 +79,7 @@ public sealed class FakeDbContext(DbContextOptions<FakeDbContext> options)
     public DbSet<SupportArticleSection> SupportArticleSections => Set<SupportArticleSection>();
     public DbSet<SupportConversation> SupportConversations => Set<SupportConversation>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+    public DbSet<SupportScreenshot> SupportScreenshots => Set<SupportScreenshot>();
     public DbSet<SupportQuotaUsage> SupportQuotaUsages => Set<SupportQuotaUsage>();
     public DbSet<SupportDailyStat> SupportDailyStats => Set<SupportDailyStat>();
     public DbSet<SupportAdminAccessLog> SupportAdminAccessLogs => Set<SupportAdminAccessLog>();

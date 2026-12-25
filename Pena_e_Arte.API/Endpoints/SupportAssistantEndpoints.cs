@@ -28,6 +28,9 @@ public static class SupportAssistantEndpoints
         signedIn.MapPost("/conversations/{id:guid}/messages", SendMessage).RequireRateLimiting("support-message");
         signedIn.MapPost("/messages/{id:guid}/feedback", RateMessage).RequireRateLimiting("support-message");
 
+        // A picture for a chat or a request: there while pictures are on, whether the assistant is or not (17.3).
+        signedIn.MapPost("/screenshots/presign", PresignScreenshot).RequireRateLimiting("support-picture");
+
         // A person answers these, so they are there whether the assistant is on or off (SUPPORT-ASSISTANT 17.1).
         signedIn.MapPost("/requests", SendRequest).RequireRateLimiting("support-write");
         signedIn.MapPost("/requests/{id:guid}/read", MarkRequestRead);
@@ -45,6 +48,7 @@ public static class SupportAssistantEndpoints
         visitor.MapPost("/conversations", StartGuestConversation).RequireRateLimiting("support-guest");
         visitor.MapPost("/conversations/{id:guid}/messages", SendGuestMessage).RequireRateLimiting("support-guest");
         visitor.MapPost("/messages/{id:guid}/feedback", RateGuestMessage).RequireRateLimiting("support-guest");
+        visitor.MapPost("/screenshots/presign", PresignGuestScreenshot).RequireRateLimiting("support-guest-picture");
         visitor.MapPost("/requests", SendGuestRequest).RequireRateLimiting("support-guest-write");
     }
 
@@ -65,12 +69,20 @@ public static class SupportAssistantEndpoints
 
     private static async Task<IResult> SendRequest(SendSupportRequestRequest request, ISender mediator, CancellationToken ct) =>
         Results.Created((string?)null, await mediator.Send(new SendSupportRequestCommand(
-            request.Text, request.Category, request.Reader, request.AboutStudioOwner, request.StudioId, request.ConversationId), ct));
+            request.Text, request.Category, request.Reader, request.AboutStudioOwner, request.StudioId, request.ConversationId,
+            request.ScreenshotIds), ct));
 
     private static async Task<IResult> SendGuestRequest(
         SendGuestSupportRequestRequest request, HttpContext http, ISender mediator, CancellationToken ct) =>
         Results.Created((string?)null, await mediator.Send(new SendGuestSupportRequestCommand(
-            request.Text, request.Email, request.Consent, request.ConversationId, Visitor(http)), ct));
+            request.Text, request.Email, request.Consent, request.ConversationId, Visitor(http), request.ScreenshotIds), ct));
+
+    private static async Task<IResult> PresignScreenshot(PresignSupportScreenshotRequest request, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new PresignSupportScreenshotCommand(request, null), ct));
+
+    private static async Task<IResult> PresignGuestScreenshot(
+        PresignSupportScreenshotRequest request, HttpContext http, ISender mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new PresignSupportScreenshotCommand(request, Visitor(http)), ct));
 
     private static async Task<IResult> MarkRequestRead(Guid id, ISender mediator, CancellationToken ct)
     {
@@ -99,11 +111,11 @@ public static class SupportAssistantEndpoints
     }
 
     private static async Task<IResult> SendMessage(Guid id, SendSupportMessageRequest request, ISender mediator, CancellationToken ct) =>
-        Results.Ok(await mediator.Send(new SendSupportMessageCommand(id, request.Text, request.Route, null), ct));
+        Results.Ok(await mediator.Send(new SendSupportMessageCommand(id, request.Text, request.Route, null, request.ScreenshotId), ct));
 
     private static async Task<IResult> SendGuestMessage(
         Guid id, SendSupportMessageRequest request, HttpContext http, ISender mediator, CancellationToken ct) =>
-        Results.Ok(await mediator.Send(new SendSupportMessageCommand(id, request.Text, request.Route, Visitor(http)), ct));
+        Results.Ok(await mediator.Send(new SendSupportMessageCommand(id, request.Text, request.Route, Visitor(http), request.ScreenshotId), ct));
 
     private static async Task<IResult> RateMessage(Guid id, RateSupportMessageRequest request, ISender mediator, CancellationToken ct)
     {

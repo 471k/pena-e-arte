@@ -283,6 +283,26 @@ public class R2Service(IAmazonS3 s3, IOptions<R2Options> options) : IR2Service
         }
     }
 
+    public async Task<byte[]?> ReadStartAsync(StorageBucket bucket, string objectKey, int maxBytes, CancellationToken ct)
+    {
+        try
+        {
+            using GetObjectResponse response = await s3.GetObjectAsync(new GetObjectRequest
+            {
+                BucketName = BucketName(bucket),
+                Key = objectKey,
+                ByteRange = new ByteRange(0, maxBytes - 1),
+            }, ct);
+            byte[] bytes = new byte[maxBytes];
+            int read = await response.ResponseStream.ReadAtLeastAsync(bytes, maxBytes, throwOnEndOfStream: false, ct);
+            return bytes[..read];
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Every LastModified leaves here as DateTimeKind.Utc. Callers compare it with a UTC cutoff, and DateTime
     /// comparison ignores Kind, so a Local or Unspecified value would be correct only while the pod's clock

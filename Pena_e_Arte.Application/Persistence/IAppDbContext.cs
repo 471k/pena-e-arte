@@ -133,6 +133,7 @@ public interface IAppDbContext
     DbSet<SupportArticleSection> SupportArticleSections { get; }
     DbSet<SupportConversation> SupportConversations { get; }
     DbSet<SupportMessage> SupportMessages { get; }
+    DbSet<SupportScreenshot> SupportScreenshots { get; }
     DbSet<SupportQuotaUsage> SupportQuotaUsages { get; }
     DbSet<SupportDailyStat> SupportDailyStats { get; }
     DbSet<SupportAdminAccessLog> SupportAdminAccessLogs { get; }

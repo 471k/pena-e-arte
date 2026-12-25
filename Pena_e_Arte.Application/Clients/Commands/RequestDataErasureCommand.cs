@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Common;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Storage;
+using Pena_e_Arte.Application.SupportAssistant;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Exceptions;
@@ -176,8 +177,13 @@ internal static class ClientDataErasure
         // Chats with the assistant go at once too: they live seven days at most and nobody needs one to undo an erasure. No
         // tenant filter on them; a person's chats are theirs in every studio (SUPPORT-ASSISTANT, 24 Dec 2026).
         if (client.UserId is Guid chatOwner)
+        {
             db.SupportConversations.RemoveRange(
                 await db.SupportConversations.Include(c => c.Messages).Where(c => c.UserId == chatOwner).ToListAsync(ct));
+            // And the pictures they added there. One whose file can't be deleted now goes with SupportChatCleanupJob, within the week.
+            await SupportScreenshots.RemoveAsync(
+                db, r2, await db.SupportScreenshots.Where(s => s.UserId == chatOwner).ToListAsync(ct), ct);
+        }
 
         await db.SaveChangesAsync(ct);
 

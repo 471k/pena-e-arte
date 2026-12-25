@@ -399,6 +399,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     tips: [
       "Is it about the studio's owner? Pick \"My studio\" and tick \"This is about the studio owner\". Then the TattooOS team reads it, and your studio doesn't see it.",
       "Say what you were doing and what you saw instead. That saves a round of questions.",
+      "Easier to show than to say? \"Add a screenshot\" puts a picture with your request, once you've covered what's private in it.",
       "Got something new to ask? Pick \"Write a new request\". Your other requests stay right under it.",
       "A closed request stays there too. Write in it and it opens again.",
       "This also works when your studio's subscription has ended or needs attention.",
@@ -408,7 +409,34 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Closed requests are deleted after 24 months.",
       "If your request came from a chat with the assistant, someone from TattooOS may read that chat to help you. They have to say why, and your request then shows the day they read it.",
     ],
-    relatedArticleIds: ["artist-owner-send-feedback"],
+    relatedArticleIds: ["add-a-screenshot", "artist-owner-send-feedback"],
+  },
+  {
+    id: "add-a-screenshot",
+    roles: [Guest, Client, Artist, Owner, Admin],
+    title: "Add a screenshot and cover private details",
+    keywords: ["screenshot", "screen shot", "picture", "photo", "image", "attach", "attachment", "upload", "blur", "black out", "hide names", "cover", "redact", "private", "show you a problem"],
+    summary: "Sometimes a picture says it faster. You can add one when you write to a person, or when you ask the assistant. Before it goes anywhere, you cover what's private.",
+    steps: [
+      "Open Help with the round button at the bottom right and start your message.",
+      "Pick \"Add a screenshot\" and choose a picture. You can also paste one, or drag it onto the window.",
+      "Cover names, phone numbers, faces and anything else that's private. Draw over it with your finger or the mouse, or tap to put a cover there. Drag a cover to move it.",
+      "Rather not draw? \"Add a cover\", \"Bigger\", \"Smaller\" and \"Remove\" are right under the picture. \"Cover everything\" hides all of it.",
+      "Tick \"I've covered names, contact details and anything private\", then pick \"Add picture\".",
+      "Writing to a person? Each picture has a box, \"Send this picture with my request\". Only the ticked ones go, up to 3.",
+      "Write a few words with it and send it.",
+    ],
+    tips: [
+      "With the keyboard: N adds a cover, the arrows move it, Shift and the arrows change its size, Delete removes it, and Tab goes to the next one.",
+      "It can be a JPG, PNG or WebP of up to 25 MB.",
+      "Asking the assistant? One picture goes with each question, and the button is next to the box. If you write to a person later, tick the picture there too. It doesn't go by itself.",
+      "No button? Then a picture can't go with that message. Say in words what you see.",
+    ],
+    warnings: [
+      "The covers become part of the picture on your own device, and the picture without them never leaves it. But nobody checks them for you, so look once more before you tick the box.",
+      "A picture from a chat with the assistant is deleted after 7 days. One you send to a person is kept as long as your request.",
+    ],
+    relatedArticleIds: ["talk-to-a-person"],
   },
   {
     id: "client-book-appointment",

@@ -1,7 +1,7 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQuery } from "@/shared/api/baseQuery";
 import type { SupportRequestSent } from "@/features/feedback/feedback.types";
-import type { SupportAnswer, SupportChatStart, SupportConfig } from "./support.types";
+import type { SupportAnswer, SupportChatStart, SupportConfig, SupportPictureUpload } from "./support.types";
 
 /** Who is asking: a visitor has addresses of their own, and a session token from the start of their first chat. */
 interface Asker {
@@ -27,12 +27,17 @@ export const supportApi = createApi({
     startSupportChat: builder.mutation<SupportChatStart, Asker>({
       query: (asker) => ({ url: `${base(asker)}/conversations`, method: "POST", headers: headers(asker) }),
     }),
-    sendSupportMessage: builder.mutation<SupportAnswer, Asker & { chatId: string; text: string; route: string | null }>({
-      query: ({ chatId, text, route, ...asker }) => ({
-        url: `${base(asker)}/conversations/${chatId}/messages`, method: "POST", headers: headers(asker), body: { text, route },
+    sendSupportMessage: builder.mutation<SupportAnswer, Asker & { chatId: string; text: string; route: string | null; screenshotId?: string }>({
+      query: ({ chatId, text, route, screenshotId, ...asker }) => ({
+        url: `${base(asker)}/conversations/${chatId}/messages`, method: "POST", headers: headers(asker), body: { text, route, screenshotId },
       }),
     }),
-    sendGuestSupportRequest: builder.mutation<SupportRequestSent, { sessionToken: string | null; text: string; email: string; consent: boolean; conversationId: string | null }>({
+    presignSupportPicture: builder.mutation<SupportPictureUpload, Asker & { contentType: string; sizeBytes: number }>({
+      query: ({ contentType, sizeBytes, ...asker }) => ({
+        url: `${base(asker)}/screenshots/presign`, method: "POST", headers: headers(asker), body: { contentType, sizeBytes },
+      }),
+    }),
+    sendGuestSupportRequest: builder.mutation<SupportRequestSent, { sessionToken: string | null; text: string; email: string; consent: boolean; conversationId: string | null; screenshotIds?: string[] }>({
       query: ({ sessionToken, ...body }) => ({
         url: "support/guest/requests", method: "POST", headers: headers({ guest: true, sessionToken }), body,
       }),

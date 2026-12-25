@@ -14,6 +14,14 @@ export interface SupportChatStart {
   greeting: string;
 }
 
+/** Where to upload one picture. */
+export interface SupportPictureUpload {
+  id: string;
+  uploadUrl: string;
+  /** As in SupportChatStart. */
+  sessionToken: string | null;
+}
+
 export interface AnswerSpan {
   text: string;
   bold: boolean;

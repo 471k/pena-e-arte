@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Interfaces;
@@ -62,4 +64,27 @@ public static class SupportChats
         caller.UserId is Guid userId
             ? chats.Where(c => c.UserId == userId && c.ExpiresAt > now)
             : chats.Where(c => c.UserId == null && c.GuestSessionHash != null && c.GuestSessionHash == caller.GuestSessionHash && c.ExpiresAt > now);
+
+    /// <summary>The same for a picture.</summary>
+    public static IQueryable<SupportScreenshot> Of(this IQueryable<SupportScreenshot> pictures, SupportCaller caller, DateTime now) =>
+        caller.UserId is Guid userId
+            ? pictures.Where(s => s.UserId == userId && s.ExpiresAt > now)
+            : pictures.Where(s => s.UserId == null && s.GuestSessionHash != null && s.GuestSessionHash == caller.GuestSessionHash && s.ExpiresAt > now);
+}
+
+/// <summary>A visitor's session.</summary>
+public static class SupportSessions
+{
+    /// <summary>
+    /// The caller, with a new token when a visitor has none that counts. A visitor keeps their token for a second chat, so the
+    /// day's limit stays theirs; one that never came from here (nothing living has it) is replaced, not adopted.
+    /// </summary>
+    public static async Task<(SupportCaller Caller, string? NewToken)> KnownOrNewAsync(
+        IAppDbContext db, SupportCaller caller, DateTime now, CancellationToken ct)
+    {
+        if (!caller.IsGuest || await db.SupportConversations.Of(caller, now).AnyAsync(ct) || await db.SupportScreenshots.Of(caller, now).AnyAsync(ct))
+            return (caller, null);
+        string token = SupportCaller.NewSessionToken();
+        return (SupportCaller.Visitor(new SupportGuest(token, caller.IpAddress)), token);
+    }
 }

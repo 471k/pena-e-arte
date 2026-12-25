@@ -5403,6 +5403,47 @@ namespace Pena_e_Arte.Infrastructure.Migrations
                     b.ToTable("support_quota_usages", (string)null);
                 });
 
+            modelBuilder.Entity("Pena_e_Arte.Domain.Entities.SupportScreenshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("GuestSessionHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<DateTime?>("SentToPersonAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("UsedInChatAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("GuestSessionHash");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("support_screenshots", (string)null);
+                });
+
             modelBuilder.Entity("Pena_e_Arte.Domain.Entities.TattooRecord", b =>
                 {
                     b.Property<Guid>("Id")

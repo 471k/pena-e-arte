@@ -30,6 +30,7 @@ import { reviewsApi } from "@/features/reviews/reviewsApi";
 import { helpApi } from "@/features/help/helpApi";
 import { supportApi } from "@/features/support/supportApi";
 import supportChatReducer from "@/features/support/supportChatSlice";
+import { letGoOfChatPictures } from "@/features/support/letGoOfChatPictures";
 import { searchApi } from "@/features/search/searchApi";
 import { onboardingApi } from "@/features/help/onboardingApi";
 import { reportsApi } from "@/features/reports/reportsApi";
@@ -194,6 +195,7 @@ export const store = configureStore({
       marketingApi.middleware,
       appVersionApi.middleware,
       refetchOnConfirmedEmail,
+      letGoOfChatPictures,
     ),
 });
 

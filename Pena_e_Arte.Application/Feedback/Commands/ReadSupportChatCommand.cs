@@ -49,7 +49,7 @@ public class ReadSupportChatHandler(IAppDbContext db, ICurrentUser user, TimePro
         return new SupportChatTextResponse(await db.SupportMessages.AsNoTracking()
             .Where(m => m.ConversationId == chat.Id)
             .OrderBy(m => m.Number)
-            .Select(m => new SupportChatLine(m.CreatedAt, m.Sender == SupportMessage.FromPerson, m.Text))
+            .Select(m => new SupportChatLine(m.CreatedAt, m.Sender == SupportMessage.FromPerson, m.Text, m.ScreenshotKey != null))
             .ToListAsync(ct));
     }
 }

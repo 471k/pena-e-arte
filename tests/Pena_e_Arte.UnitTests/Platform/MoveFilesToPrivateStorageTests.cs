@@ -106,6 +106,20 @@ public class MoveFilesToPrivateStorageTests
     }
 
     [Fact]
+    public async Task Move_RewritesAPictureFromTheHelpWindow_InItsOwnColumn()
+    {
+        string key = $"support-screenshots/{Guid.NewGuid():N}.webp";
+        SupportScreenshot picture = SupportScreenshot.Create(Guid.NewGuid(), null, FakeStorage.PublicRef(key), DateTime.UtcNow);
+        _db.SupportScreenshots.Add(picture);
+        await _db.SaveChangesAsync();
+        _buckets.Put(StorageBucket.Public, key, "picture");
+
+        await Run(1, StorageMoveMode.Move);
+
+        picture.ImageUrl.Should().Be(FakeStorage.PrivateRef(key));
+    }
+
+    [Fact]
     public async Task DryRun_CountsWhatAMoveWouldDo_AndWritesNothing()
     {
         ConsentForm form = AddConsent(Consent);

@@ -16,6 +16,7 @@ internal enum StoredFileColumn
     DesignRevision,
     FeedbackReport,
     ChatMessagePhoto,
+    SupportScreenshot,
 }
 
 /// <summary>One stored value: the column and row it is in, and the value as stored.</summary>
@@ -25,8 +26,8 @@ internal sealed record StoredFileValue(StoredFileColumn Column, Guid RowId, stri
 /// Reads and rewrites every column that can name a private file, for the private-storage move (RUN10).
 ///
 /// Cross-tenant and soft-deleted rows included (IgnoreQueryFilters usage #63): the move is platform-wide, the admin
-/// has no tenant, and a soft-deleted row can be restored, so it must follow its file too. ConductReport and
-/// FeedbackReport have no query filter.
+/// has no tenant, and a soft-deleted row can be restored, so it must follow its file too. ConductReport,
+/// FeedbackReport and SupportScreenshot have no query filter.
 ///
 /// A new column that can hold a private file belongs here AND in StoredObjectReferenceReader.
 /// </summary>
@@ -51,6 +52,9 @@ internal sealed class StoredFileRows(IAppDbContext db)
         values.AddRange((await db.ChatMessagePhotos.IgnoreQueryFilters()
                 .Select(p => new { p.Id, p.ImageUrl }).ToListAsync(ct))
             .Select(p => new StoredFileValue(StoredFileColumn.ChatMessagePhoto, p.Id, p.ImageUrl)));
+        values.AddRange((await db.SupportScreenshots
+                .Select(s => new { s.Id, s.ImageUrl }).ToListAsync(ct))
+            .Select(s => new StoredFileValue(StoredFileColumn.SupportScreenshot, s.Id, s.ImageUrl)));
         values.AddRange((await db.DesignRevisions.IgnoreQueryFilters()
                 .Select(d => new { d.Id, d.FileUrl }).ToListAsync(ct))
             .Select(d => new StoredFileValue(StoredFileColumn.DesignRevision, d.Id, d.FileUrl)));
@@ -109,6 +113,10 @@ internal sealed class StoredFileRows(IAppDbContext db)
             case StoredFileColumn.ChatMessagePhoto:
                 ChatMessagePhoto? messagePhoto = await db.ChatMessagePhotos.IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == stored.RowId, ct);
                 if (messagePhoto?.ImageUrl == stored.Value) messagePhoto.ImageUrl = reference;
+                break;
+            case StoredFileColumn.SupportScreenshot:
+                SupportScreenshot? screenshot = await db.SupportScreenshots.FirstOrDefaultAsync(s => s.Id == stored.RowId, ct);
+                if (screenshot?.ImageUrl == stored.Value) screenshot.ReplaceImage(reference);
                 break;
             case StoredFileColumn.DesignRevision:
                 DesignRevision? revision = await db.DesignRevisions.IgnoreQueryFilters().FirstOrDefaultAsync(d => d.Id == stored.RowId, ct);

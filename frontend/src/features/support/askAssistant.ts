@@ -1,7 +1,8 @@
 import type { AppDispatch, RootState } from "@/app/store";
 import type { SupportAnswer } from "./support.types";
 import { supportApi } from "./supportApi";
-import { answered, asked, askedAgain, chatOf, chatStarted, failed, VISITOR, type AskFailure } from "./supportChatSlice";
+import { answered, asked, askedAgain, chatOf, chatStarted, failed, pictureLeftOut, VISITOR, type AskFailure, type Exchange } from "./supportChatSlice";
+import { forgetUpload, uploadPicture } from "./supportPictures";
 import { keepSupportSession, readSupportSession } from "./supportSession";
 
 type Thunk<T> = (dispatch: AppDispatch, getState: () => RootState) => Promise<T>;
@@ -30,6 +31,13 @@ export function askAgain(key: string): Thunk<SupportAnswer | null> {
   };
 }
 
+export function askWithoutPicture(key: string): Thunk<SupportAnswer | null> {
+  return async (dispatch) => {
+    dispatch(pictureLeftOut(key));
+    return dispatch(askAgain(key));
+  };
+}
+
 function deliver(key: string): Thunk<SupportAnswer | null> {
   return async (dispatch, getState) => {
     const guest: boolean = getState().auth.role === null;
@@ -41,9 +49,10 @@ function deliver(key: string): Thunk<SupportAnswer | null> {
       dispatch(chatStarted({ key, chatId: chat.id }));
       return chat.id;
     };
-    const send = (chatId: string): Promise<SupportAnswer> => {
-      const { question: text, route } = getState().supportChat.exchanges.find((e) => e.key === key)!;
-      return dispatch(supportApi.endpoints.sendSupportMessage.initiate({ ...asker(), chatId, text, route }, UNTRACKED)).unwrap();
+    const { question: text, route, pictureUrl }: Exchange = getState().supportChat.exchanges.find((e) => e.key === key)!;
+    const send = async (chatId: string): Promise<SupportAnswer> => {
+      const screenshotId = pictureUrl === null ? undefined : await dispatch(uploadPicture(pictureUrl));
+      return dispatch(supportApi.endpoints.sendSupportMessage.initiate({ ...asker(), chatId, text, route, screenshotId }, UNTRACKED)).unwrap();
     };
 
     try {
@@ -52,8 +61,10 @@ function deliver(key: string): Thunk<SupportAnswer | null> {
       try {
         answer = await send(current ?? await begin());
       } catch (error) {
-        // The chat is gone on the server (they are deleted after 7 days): the question goes into a new one.
+        // The chat is gone on the server (they are deleted after 7 days), or the picture was used by a try whose answer got
+        // lost: the question goes into a new chat, and the picture is uploaded again.
         if (current === null || !isNotFound(error)) throw error;
+        if (pictureUrl !== null) forgetUpload(pictureUrl);
         answer = await send(await begin());
       }
       dispatch(answered({ key, answer }));
@@ -61,7 +72,9 @@ function deliver(key: string): Thunk<SupportAnswer | null> {
     } catch (error) {
       // Switched off since the window opened: asking again turns it into the articles.
       if (isNotFound(error)) dispatch(supportApi.util.invalidateTags(["SupportConfig"]));
-      const failure: AskFailure = !navigator.onLine ? "offline" : statusOf(error) === 422 ? "full" : "error";
+      // Refused with a picture: the picture first. If it was the chat that is full, the try without it says so.
+      const refusal: AskFailure = pictureUrl === null ? "full" : "picture";
+      const failure: AskFailure = !navigator.onLine ? "offline" : statusOf(error) === 422 ? refusal : "error";
       dispatch(failed({ key, failure }));
       return null;
     }

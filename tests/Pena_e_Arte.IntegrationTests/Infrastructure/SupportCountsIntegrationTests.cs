@@ -258,7 +258,7 @@ public class SupportCountsIntegrationTests(DatabaseFixture fixture, RedisFixture
         }
 
         ListLogger<SupportChatCleanupJob> log = new();
-        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty)) await new SupportChatCleanupJob(db, _clock, log).RunAsync();
+        await using (AppDbContext db = fixture.CreateDbContext(Guid.Empty)) await new SupportChatCleanupJob(db, FakeStorage.Create(), _clock, log).RunAsync();
 
         await using AppDbContext read = fixture.CreateDbContext(Guid.Empty);
         (await read.SupportConversations.SingleAsync()).Id.Should().Be(young.Id);
@@ -331,7 +331,8 @@ public class SupportCountsIntegrationTests(DatabaseFixture fixture, RedisFixture
         SupportFigures figures = new(db);
         return await new SendSupportMessageHandler(
                 db, user, tenant, new SupportAvailability(settings, figures, _clock), new SupportRules(Kb), new SupportRetrieval(search, Kb, settings),
-                Kb, settings, new SupportQuota(db, redis.Connection, settings, _clock, _log), model, figures, _clock,
+                Kb, settings, new SupportQuota(db, redis.Connection, settings, _clock, _log), model, figures,
+                new SupportScreenshots(db, FakeStorage.Create(), settings, _clock, NullLogger<SupportScreenshots>.Instance), _clock,
                 NullLogger<SendSupportMessageHandler>.Instance)
             .Handle(new SendSupportMessageCommand(chat, "how do i add an artist", null, null), default);
     }

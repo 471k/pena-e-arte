@@ -32,6 +32,7 @@ using Pena_e_Arte.Infrastructure.Persistence;
 using Pena_e_Arte.Infrastructure.Services;
 using Pena_e_Arte.Infrastructure.Services.SupportAssistant;
 using Pena_e_Arte.IntegrationTests.Infrastructure;
+using Pena_e_Arte.Tests.Shared;
 
 namespace Pena_e_Arte.IntegrationTests.Endpoints;
 
@@ -103,6 +104,27 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
         (await owner.PostAsync(read, null)).StatusCode.Should().Be(HttpStatusCode.NotFound, "only the sender's reading counts");
         (await client.PostAsync(read, null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await NewAnswersAsync(client)).Should().Be(0);
+    }
+
+    // SUPPORT-ASSISTANT 17.3: a billing screen says more as a picture.
+    [Fact]
+    public async Task InASuspendedStudio_ARequestCanCarryAPicture()
+    {
+        Guid studioId = Guid.NewGuid();
+        await SeedStudioAsync(studioId);
+        Dictionary<string, byte[]> files = [];
+        using IHost host = await BuildHostAsync(Problem.Suspended, files);
+        using HttpClient owner = Client(host, studioId, "owner");
+
+        JsonElement upload = await JsonOf(await owner.PostAsJsonAsync(
+            "/api/v1/support/screenshots/presign", new PresignSupportScreenshotRequest("image/png", 1000)));
+        files[upload.GetProperty("uploadUrl").GetString()!["https://upload.test/".Length..]] = TestPictures.Png(1200, 800);
+        HttpResponseMessage sent = await owner.PostAsJsonAsync("/api/v1/support/requests", new SendSupportRequestRequest(
+            "We can't get in, please help us.", "Account", "PlatformAdmin", ScreenshotIds: [upload.GetProperty("id").GetGuid()]));
+
+        sent.StatusCode.Should().Be(HttpStatusCode.Created, await sent.Content.ReadAsStringAsync());
+        files.Keys.Should().ContainSingle(key => key.StartsWith("feedback/", StringComparison.Ordinal));
+        (await owner.PostAsync(OtherRoute, null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     // SUPPORT-ASSISTANT 17.2: the page the owner reads them on.
@@ -283,8 +305,11 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
         return subscriptions;
     }
 
-    private async Task<IHost> BuildHostAsync(Problem problem)
+    /// <param name="files">What the storage holds, for the tests that send a picture.</param>
+    private async Task<IHost> BuildHostAsync(Problem problem, Dictionary<string, byte[]>? files = null)
     {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["VirtualSupport:ScreenshotsEnabled"] = "true" }).Build();
         IHostBuilder builder = new HostBuilder()
             .UseDefaultServiceProvider(options =>
             {
@@ -306,9 +331,9 @@ public class SupportAlwaysReachableEndpointTests(DatabaseFixture fixture)
                     services.AddSingleton(Substitute.For<IJobScheduler>());
                     services.AddSingleton(Substitute.For<INotificationService>());
                     services.AddSingleton(Substitute.For<IAppSettings>());
-                    services.AddSingleton(Substitute.For<IR2Service>());
+                    services.AddSingleton(files is null ? Substitute.For<IR2Service>() : FakeStorage.CreateHolding(files));
                     services.AddSingleton(SubscriptionWith(problem));
-                    services.AddSupportAssistant(new ConfigurationBuilder().Build());
+                    services.AddSupportAssistant(configuration);
 
                     services.AddDbContext<AppDbContext>(options => options.UseTestMySql(fixture.ConnectionString));
                     services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());

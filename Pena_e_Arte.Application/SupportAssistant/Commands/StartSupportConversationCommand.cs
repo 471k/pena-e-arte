@@ -1,5 +1,4 @@
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Contracts.Responses;
 using Pena_e_Arte.Domain.Entities;
@@ -21,15 +20,7 @@ public class StartSupportConversationHandler(
         availability.RequireSwitchedOn(isGuest: command.Guest is not null);
         DateTime now = clock.GetUtcNow().UtcDateTime;
 
-        SupportCaller caller = SupportCaller.Of(command.Guest, user, tenant);
-        string? newToken = null;
-        // A visitor keeps their token for a second chat, so the day's limit stays theirs. A token that never came from here
-        // (no living chat has it) is replaced, not adopted.
-        if (caller.IsGuest && !await db.SupportConversations.Of(caller, now).AnyAsync(ct))
-        {
-            newToken = SupportCaller.NewSessionToken();
-            caller = SupportCaller.Visitor(new SupportGuest(newToken, caller.IpAddress));
-        }
+        (SupportCaller caller, string? newToken) = await SupportSessions.KnownOrNewAsync(db, SupportCaller.Of(command.Guest, user, tenant), now, ct);
 
         SupportConversation chat = caller.UserId is Guid userId
             ? SupportConversation.ForUser(userId, caller.StudioId, caller.Audiences, now)

@@ -5,7 +5,7 @@ title: "Using the assistant"
 topic: "Getting around"
 audiences: ["guest", "client", "artist", "owner", "admin"]
 keywords: ["assistant", "ai", "chat", "bot", "chatbot", "ask a question", "robot", "help chat", "show me", "deleted after 7 days"]
-related: ["talk-to-a-person", "navigation-sidebar"]
+related: ["talk-to-a-person", "add-a-screenshot", "navigation-sidebar"]
 status: draft
 ---
 
@@ -25,6 +25,7 @@ The assistant answers questions about using the app, right in the help window. I
 ## Tips
 
 - One question at a time works best. Say what you want to do, like "move an appointment to Friday".
+- Easier to show than to say? The picture button next to the box adds a screenshot, once you've covered what's private in it.
 - "Browse articles" shows all the articles for you, with a search.
 - If the assistant can't answer, it says so and offers to send your question to a person.
 

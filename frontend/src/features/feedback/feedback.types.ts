@@ -35,6 +35,8 @@ export interface SendSupportRequest {
   studioId:         string | null;
   /** The chat it comes from. */
   conversationId:   string | null;
+  /** Pictures they ticked, already uploaded. */
+  screenshotIds?:   string[];
 }
 
 export interface SupportRequestSent {
@@ -109,7 +111,8 @@ export interface SupportChatFigures {
 }
 
 export interface SupportChatText {
-  lines: { at: string; fromPerson: boolean; text: string }[];
+  /** The picture itself isn't there: a person only gets one that was sent with the request. */
+  lines: { at: string; fromPerson: boolean; text: string; hasPicture: boolean }[];
 }
 
 /** A request as the studio's owner sees it (support/studio-requests). */

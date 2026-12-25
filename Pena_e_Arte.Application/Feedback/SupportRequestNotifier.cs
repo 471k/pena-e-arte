@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Pena_e_Arte.Application.Persistence;
+using Pena_e_Arte.Application.SupportAssistant;
 using Pena_e_Arte.Domain.Constants;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
@@ -16,12 +17,20 @@ internal static class SupportRequestNotifier
     /// <param name="ownerEmail">The studio's owner. Used only when the request goes to them.</param>
     public static async Task SaveAndTellReaderAsync(
         IAppDbContext db, INotificationService notifications, IAppSettings appSettings, TimeProvider clock,
-        FeedbackReport report, string? ownerEmail, ILogger logger, CancellationToken ct)
+        FeedbackReport report, string? ownerEmail, ILogger logger, CancellationToken ct, SupportScreenshots? screenshots = null)
     {
         // The time is saved with the request, so a reply written at once doesn't send a second email (SupportReplyEmailJob).
         report.SetSupportEmailedAt(clock.GetUtcNow().UtcDateTime);
         db.FeedbackReports.Add(report);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch when (screenshots is not null)
+        {
+            await screenshots.DeleteCopiesAsync(report.AttachmentUrls);
+            throw;
+        }
 
         if (await TrySendAsync(notifications, appSettings, report, ownerEmail, logger)) return;
 

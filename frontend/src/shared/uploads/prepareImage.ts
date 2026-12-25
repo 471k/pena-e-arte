@@ -2,6 +2,14 @@ import { ACCEPTED_IMAGE_TYPES } from "@/shared/hooks/useCategorizedImageUpload";
 
 export const UNREADABLE_IMAGE_MESSAGE = "We couldn’t read this picture. Try a JPEG, PNG or WebP.";
 
+/** A part of a picture. Each number is a share of its width or height, from 0 to 1. */
+export interface PictureArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface PrepareImageOptions {
   /** The longest side of the result, in pixels. A smaller picture is never enlarged. */
   maxEdge: number;
@@ -14,6 +22,8 @@ export interface PrepareImageOptions {
    * - "never": they turn white; a PNG becomes a JPEG (a cover photo).
    */
   keepTransparency: "always" | "if-any" | "never";
+  /** Painted solid black before the picture is written, so what was under them isn't in the result. */
+  covers?: PictureArea[];
 }
 
 /**
@@ -24,7 +34,7 @@ export interface PrepareImageOptions {
  * Throws an Error with UNREADABLE_IMAGE_MESSAGE when the picture can't be read or written. A caller must never fall
  * back to the file as it was picked.
  */
-export async function prepareImage(file: File, { maxEdge, quality, keepTransparency }: PrepareImageOptions): Promise<File> {
+export async function prepareImage(file: File, { maxEdge, quality, keepTransparency, covers = [] }: PrepareImageOptions): Promise<File> {
   if (!ACCEPTED_IMAGE_TYPES[file.type]) throw new Error(UNREADABLE_IMAGE_MESSAGE);
 
   let bitmap: ImageBitmap;
@@ -47,6 +57,7 @@ export async function prepareImage(file: File, { maxEdge, quality, keepTranspare
     if (!context) throw new Error(UNREADABLE_IMAGE_MESSAGE);
     context.imageSmoothingQuality = "high";
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    cover(context, canvas, covers);
 
     const wanted = wantedType(file.type, keepTransparency, canvas);
     let blob = wanted === "image/jpeg" ? await asJpeg(canvas, context, quality) : await toBlob(canvas, wanted, quality);
@@ -57,6 +68,16 @@ export async function prepareImage(file: File, { maxEdge, quality, keepTranspare
     return new File([blob], `picture.${ACCEPTED_IMAGE_TYPES[blob.type]}`, { type: blob.type });
   } finally {
     bitmap.close();
+  }
+}
+
+/** Rounded outwards to whole pixels, so no edge of what is under a cover shines through. */
+function cover(context: CanvasRenderingContext2D, { width, height }: HTMLCanvasElement, areas: PictureArea[]): void {
+  if (areas.length > 0) context.fillStyle = "#000000";
+  for (const area of areas) {
+    const left = Math.floor(area.x * width);
+    const top = Math.floor(area.y * height);
+    context.fillRect(left, top, Math.ceil((area.x + area.width) * width) - left, Math.ceil((area.y + area.height) * height) - top);
   }
 }
 

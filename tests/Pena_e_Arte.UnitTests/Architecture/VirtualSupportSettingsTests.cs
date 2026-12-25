@@ -11,10 +11,10 @@ public class VirtualSupportSettingsTests
     [Theory]
     [InlineData("production", "Enabled", "false")]
     [InlineData("production", "GuestEnabled", "false")]
-    [InlineData("production", "ScreenshotsEnabled", "false")]
+    [InlineData("production", "ScreenshotsEnabled", "true")]
     [InlineData("staging", "Enabled", "true")]
     [InlineData("staging", "GuestEnabled", "true")]
-    [InlineData("staging", "ScreenshotsEnabled", "false")]
+    [InlineData("staging", "ScreenshotsEnabled", "true")]
     public void EachEnvironment_SaysWhatIsOn(string environment, string setting, string expected)
     {
         string overlay = Read("k8s", "overlays", environment, "api-config-patch.yaml");

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Pena_e_Arte.Application.Persistence;
 using Pena_e_Arte.Application.Platform.Storage;
+using Pena_e_Arte.Application.SupportAssistant;
 using Pena_e_Arte.Domain.Entities;
 using Pena_e_Arte.Domain.Enums;
 using Pena_e_Arte.Domain.Interfaces;
@@ -527,6 +528,9 @@ public class RetentionPurgeJob(
         await db.SupportConversations
             .Where(c => c.UserId != null && userIdsToDelete.Contains(c.UserId.Value))
             .ExecuteDeleteAsync(ct);
+        await SupportScreenshots.RemoveAsync(
+            db, r2, await db.SupportScreenshots.Where(s => s.UserId != null && userIdsToDelete.Contains(s.UserId.Value)).ToListAsync(ct), ct);
+        await db.SaveChangesAsync(ct);
 
         foreach (Guid uid in userIdsToDelete)
             await identity.DeleteUserAsync(uid, ct);

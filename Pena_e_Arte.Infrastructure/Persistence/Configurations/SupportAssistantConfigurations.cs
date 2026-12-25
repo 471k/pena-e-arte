@@ -112,6 +112,21 @@ public class SupportMessageConfiguration : IEntityTypeConfiguration<SupportMessa
     }
 }
 
+public class SupportScreenshotConfiguration : IEntityTypeConfiguration<SupportScreenshot>
+{
+    public void Configure(EntityTypeBuilder<SupportScreenshot> builder)
+    {
+        builder.ToTable("support_screenshots");
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.GuestSessionHash).HasMaxLength(64);
+        builder.Property(s => s.ImageUrl).HasMaxLength(500).IsRequired();
+        // No HasQueryFilter, like the chats above: every read filters by UserId or GuestSessionHash (SupportChats.Of).
+        builder.HasIndex(s => s.UserId);
+        builder.HasIndex(s => s.GuestSessionHash);
+        builder.HasIndex(s => s.ExpiresAt);
+    }
+}
+
 public class SupportQuotaUsageConfiguration : IEntityTypeConfiguration<SupportQuotaUsage>
 {
     public void Configure(EntityTypeBuilder<SupportQuotaUsage> builder)

@@ -260,7 +260,8 @@ makes an account; `auth-provider` for a token a provider signed; `auth-session` 
 signed-in person's own account. "None" only with a reason.
 
 An endpoint anyone signed in can call and that sends an email needs a limit too: `support-write` (10 an hour per person)
-for a new support request. A visitor's has its own, `support-guest-write` (10 an hour per address).
+for a new support request. A visitor's has its own, `support-guest-write` (10 an hour per address). One that hands out an
+address to upload to needs one as well: `support-picture` and `support-guest-picture` (20 an hour per person or address).
 
 ---
 
