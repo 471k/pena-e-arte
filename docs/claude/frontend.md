@@ -715,6 +715,8 @@ fill, 1.82:1 as a line in dark mode. Pinned by `e2e/border-colors.spec.ts` (jsdo
   same height off, so a short page still fits the window. A new public footer gets `help-room` too (`helpLayout.test.ts`).
 - **z-index:** button and window `z-[19]`, under the header (z-20, whose notification panel opens over them), the cookie
   notice and dialogs (z-50) and the tour. Only the sheet is above all that: `z-[1150]`, still under the tour.
+  The public pages' header is at `z-[100]`, over ordinary dialogs. A dialog as tall as the window needs its own layer
+  there, like the picture editor (`z-[1200]`). axe doesn't see an overlap: `isOnTop` in `support-screenshots.spec.ts` does.
 - **`help-sheet:`** is the variant for "over the whole screen": narrower than 40rem or lower than 30rem. The same query is
   `HELP_SHEET_QUERY` for the code (`inert` on `#root`, `aria-modal`, scroll lock); a test keeps the two the same.
 - **Toasts** stand above the button: `--toast-bottom`, in `ui/sonner.tsx`.
