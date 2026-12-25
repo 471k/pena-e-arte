@@ -40,7 +40,9 @@ import { priceFor, toConfirmation, type SubscriptionResponse, type OwnerPlanResp
 import { formatCurrency } from "@/shared/utils/formatCurrency";
 import { BookingCapCallout } from "./BookingCapCallout";
 import { BillingDetailsCard } from "./BillingDetailsCard";
+import { PokPlanEndingText } from "./PokPlanEndingText";
 import { UnpaidCashNotice } from "./UnpaidCashNotice";
+import { formatBillingDate as formatDate } from "../utils/formatBillingDate";
 import { unpaidCashMonth } from "../unpaidCashPlan";
 
 // GetCancellationQuoteQuery's response has no currency field of its own (there's only ever
@@ -50,10 +52,6 @@ const PLATFORM_CURRENCY = "EUR";
 
 function daysUntil(iso: string): number {
   return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 // Owner-facing cancel flow. Shown from both the card-billed (POK) and cash-billed trigger points below.
@@ -885,10 +883,7 @@ export function BillingPage() {
                 Subscription ending
               </p>
               <p className="text-sm text-muted-foreground">
-                Your plan ends on{" "}
-                <span className="font-medium text-foreground">{formatDate(sub.currentPeriodEnd)}</span>; then your
-                studio moves to the Free plan. You keep everything until then. A card plan that's set to end can't be
-                restarted before it ends: after that date, choose a plan again here.
+                <PokPlanEndingText endsAtIso={sub.currentPeriodEnd} />
               </p>
               {sub.billingInterval === "Yearly" && (
                 <YearlyCancelNow currency={sub.pokBilledCurrency} onCancel={() => setCancelDialogOpen(true)} />

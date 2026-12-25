@@ -185,6 +185,44 @@ describe("SubscribePage in Pok mode", () => {
     expect(screen.queryByRole("button", { name: /continue to secure payment/i })).not.toBeInTheDocument();
   });
 
+  // The server refuses a checkout until such a plan has ended (CreatePokSubscriptionCheckoutCommand, point 3).
+  it("a card plan that's set to end: when it ends, no cash words, no plans and no Continue", async () => {
+    withSub({
+      status: "Active", planId: "plan-solo", pokSubscriptionState: "cancelling", pokBilled: true, cancelAtPeriodEnd: true,
+      currentPeriodEnd: "2027-01-20T11:00:00Z",
+    });
+    renderPage();
+
+    expect(await screen.findByTestId("pok-plan-ending")).toHaveTextContent(
+      "Your plan ends on 20 Jan 2027; then your studio moves to the Free plan. You keep everything until then. "
+      + "A card plan that's set to end can't be restarted before it ends: after that date, choose a plan again here.");
+    expect(document.body).not.toHaveTextContent(/cash/i);
+    expect(screen.queryByRole("button", { name: /solo/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /continue/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Billing cycle" })).not.toBeInTheDocument();
+  });
+
+  it("a card plan that ends because a plan change is scheduled points to Billing instead", async () => {
+    withSub({
+      status: "Active", planId: "plan-solo", pokSubscriptionState: "cancelling", pokBilled: true, cancelAtPeriodEnd: true,
+      pendingPlanId: "plan-studio",
+    });
+    renderPage();
+
+    expect(await screen.findByTestId("pok-plan-ending")).toHaveTextContent("You've already scheduled a plan change.");
+    expect(screen.getByRole("link", { name: "See it on Billing" })).toHaveAttribute("href", "/billing");
+    expect(document.body).not.toHaveTextContent(/cash|moves to the Free plan/i);
+    expect(screen.queryByRole("button", { name: /continue/i })).not.toBeInTheDocument();
+  });
+
+  it("a studio that pays by card isn't told to switch from cash", async () => {
+    withSub({ status: "Active", planId: "plan-solo", pokSubscriptionState: "active", pokBilled: true });
+    renderPage();
+
+    expect(await screen.findByText(/already pays by card/i)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/cash|set up card billing/i);
+  });
+
   describe("launch offer (W1 S5a)", () => {
     const END = new Date(Date.now() + 9 * 86_400_000).toISOString();
     const SOLO_OFFER: OwnerPlanResponse = {
@@ -215,6 +253,43 @@ describe("SubscribePage in Pok mode", () => {
         .format(new Date(Date.parse(END) - 1));
       expect(within(solo).getByTestId("offer-standard-price").textContent?.replace(/\u00a0/g, " "))
         .toMatch(new RegExp(`^Launch offer until ${lastDayLong}\\. Standard price after that: ALL 2,000 a month$`));
+    });
+
+    // SUBSCRIBE-PRICE-TOO-WIDE: a sentence in the price's column made the card wider than a phone. The widths are
+    // measured in e2e/subscribe-page.spec.ts; this keeps the sentences out of that column.
+    it.each([["Monthly", /400/, "a month"], ["Yearly", /4,000|4\.000|4 000/, "a year"]] as const)(
+      "%s: the price's column has only amounts, and the offer's two lines stand below it",
+      async (cycle, amount, per) => {
+        withPlans([SOLO_OFFER, STUDIO]);
+        const user = userEvent.setup();
+        renderPage();
+        await screen.findByRole("button", { name: /solo/i });
+        await user.click(screen.getByRole("button", { name: new RegExp(`^${cycle}`) }));
+
+        const solo = screen.getByRole("button", { name: /solo/i });
+        const price = within(solo).getByTestId("plan-price");
+        const lines = within(solo).getByTestId("offer-lines");
+        expect(price).toHaveTextContent(amount);
+        expect(price).not.toHaveTextContent(/launch offer|after that/i);
+        expect(price).not.toContainElement(lines);
+        expect(lines).toHaveTextContent(`Launch offer: last day ${lastDay}`);
+        expect(within(lines).getByTestId("offer-standard-price")).toHaveTextContent(new RegExp(`Standard price after that: .* ${per}$`));
+        // A screen reader hears the offer price first, then the last day, then the standard price.
+        expect(price.compareDocumentPosition(lines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      });
+
+    it("a plan without an offer, Free, and a plan that can't be bought have no offer lines", async () => {
+      const free: OwnerPlanResponse = {
+        ...BASE_PLAN, id: "plan-free", name: "Free", pokPrices: [], pokOffer: null,
+        prices: [{ id: "p-free-m", interval: "Monthly", price: 0, isActive: true, isPurchasable: true }],
+      };
+      withPlans([free, SOLO, STUDIO]);
+      renderPage();
+
+      expect(within(await screen.findByRole("button", { name: /^Free Billed/ })).getByTestId("plan-price")).toHaveTextContent(/^Free$/);
+      expect(within(screen.getByRole("button", { name: /solo/i })).getByTestId("plan-price")).toHaveTextContent(/2,000|2\.000|2 000/);
+      expect(within(screen.getByRole("button", { name: /studio/i })).getByTestId("plan-price")).toBeEmptyDOMElement();
+      expect(screen.queryByTestId("offer-lines")).not.toBeInTheDocument();
     });
 
     it("shows no offer when the server sends none, or once it has ended", async () => {
