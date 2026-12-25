@@ -5,7 +5,7 @@ title: "Recent studio activity"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/studios/me?section=activity"
-keywords: ["recent activity", "audit", "who did what"]
+keywords: ["recent activity", "audit", "who did what", "activity history", "what happened lately", "who changed something", "studio log", "who cancelled", "track staff actions"]
 status: published
 ---
 

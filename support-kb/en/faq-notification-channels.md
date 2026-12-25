@@ -3,6 +3,7 @@ id: faq-notification-channels
 type: faq
 title: "How will I be notified about appointments?"
 audiences: ["client", "artist", "owner"]
+keywords: ["will i get reminder", "text message", "do you send sms", "how they tell me", "alerts for booking", "whatsapp reminder"]
 related: ["owner-notifications"]
 status: published
 ---

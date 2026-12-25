@@ -5,7 +5,7 @@ title: "Reassign a client to a different artist"
 topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
-keywords: ["reassign artist", "change artist", "unassign client"]
+keywords: ["reassign artist", "change artist", "unassign client", "move client", "switch client's tattooer", "give customer to another", "transfer to other artist", "wrong artist on client", "remove artist from client"]
 related: ["owner-clients-erase-data"]
 status: published
 ---

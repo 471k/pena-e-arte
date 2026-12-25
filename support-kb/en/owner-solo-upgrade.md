@@ -5,7 +5,7 @@ title: "Grow beyond one artist"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/billing"
-keywords: ["invite second artist", "quota", "max artists", "upgrade plan", "one artist limit"]
+keywords: ["invite second artist", "quota", "max artists", "upgrade plan", "one artist limit", "add another artist", "can't add artist", "hire a tattooer", "more artist seats", "bigger team", "second worker"]
 related: ["owner-solo-studio", "owner-billing", "owner-artists-add"]
 status: published
 ---

@@ -4,7 +4,7 @@ type: article
 title: "Extend a studio's trial"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
-keywords: ["grant extension", "more trial days"]
+keywords: ["grant extension", "more trial days", "more time", "trial ending", "prolong trial", "extra free week", "give free days", "trial is over", "delay trial end"]
 status: published
 suggested: true
 ---

@@ -5,7 +5,7 @@ title: "Issue the fiscal invoices (Invoices to issue)"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/invoices"
-keywords: ["fiscal invoice", "e-invoice", "tax invoice", "selfcare", "nivf", "nslf", "corrective invoice", "72 hours", "invoices to issue", "nipt", "personal number", "lek", "cash invoice", "bank transfer"]
+keywords: ["fiscal invoice", "e-invoice", "tax invoice", "selfcare", "nivf", "nslf", "corrective invoice", "72 hours", "invoices to issue", "nipt", "personal number", "lek", "cash invoice", "bank transfer", "fatura", "vat invoice", "send bill", "tax office", "fiscalization", "accounting", "invoice deadline"]
 status: published
 ---
 

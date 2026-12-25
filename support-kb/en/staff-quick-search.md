@@ -4,7 +4,7 @@ type: article
 title: "Find a client, appointment or page with quick search"
 topic: "Getting around"
 audiences: ["artist", "owner", "admin"]
-keywords: ["search", "quick search", "find", "ctrl k", "cmd k", "command k", "shortcut", "look up client", "jump to page", "command palette", "see all", "more results", "all matches"]
+keywords: ["search", "quick search", "find", "ctrl k", "cmd k", "command k", "shortcut", "look up client", "jump to page", "command palette", "see all", "more results", "all matches", "search bar", "magnifying glass", "lookup", "find someone fast", "search by phone", "where is customer", "ctrl f"]
 related: ["owner-dashboard", "artist-today"]
 manualIds: ["artist-quick-search", "owner-quick-search", "admin-quick-search"]
 status: published

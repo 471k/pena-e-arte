@@ -3,6 +3,7 @@ id: faq-branding-removal
 type: faq
 title: "Can I remove the \"Powered by TattooOS\" footer?"
 audiences: ["owner"]
+keywords: ["hide tattooos logo", "white label", "remove watermark", "your name on emails", "text at bottom", "only my brand"]
 related: ["owner-branding"]
 status: published
 ---

@@ -3,6 +3,7 @@ id: faq-reconnecting
 type: faq
 title: "What does \"Reconnecting…\" mean?"
 audiences: ["client", "artist", "owner"]
+keywords: ["connection lost", "keeps loading", "no internet message", "offline", "disconnected", "stuck connecting", "weak wifi"]
 status: published
 ---
 

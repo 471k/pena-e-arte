@@ -5,7 +5,7 @@ title: "Browse tattoo photos"
 topic: "Look around"
 audiences: ["guest"]
 route: "/discover"
-keywords: ["photos", "feed", "gallery", "bookmark", "save a photo", "load more", "healed", "fresh"]
+keywords: ["photos", "feed", "gallery", "bookmark", "save a photo", "load more", "healed", "fresh", "tattoo pictures", "inspiration", "see tattoo examples", "like a picture", "scroll through tattoos", "next picture", "healed tattoo examples"]
 related: ["guest-discover", "guest-artist-portfolio"]
 status: published
 ---

@@ -29,9 +29,11 @@ public static class SupportAnswerCheck
     public static SupportCheckedAnswer? Read(string? json, IReadOnlyList<SupportSection> supplied, IReadOnlyList<string> blockedWords)
     {
         Answer? answer = Parse(json);
-        if (answer?.Outcome is not (SupportOutcomes.Answered or SupportOutcomes.NoAnswer or SupportOutcomes.Escalated)) return null;
-        // Both send the person on with a fixed reply: whatever text came with it isn't shown.
-        if (answer.Outcome != SupportOutcomes.Answered) return new SupportCheckedAnswer(answer.Outcome, [], [], null, null);
+        if (answer?.Outcome is not string outcome) return null;
+        // Everything but "answered" is a fixed reply: whatever text came with it isn't shown.
+        if (outcome is SupportOutcomes.NoAnswer or SupportOutcomes.Escalated or SupportPrompt.AsksWhoAnswers || SupportPrompt.Groups.Contains(outcome))
+            return new SupportCheckedAnswer(outcome, [], [], null, null);
+        if (outcome != SupportOutcomes.Answered) return null;
 
         List<SupportSection> cited = [];
         foreach (string? id in answer.CitedSectionIds ?? [])

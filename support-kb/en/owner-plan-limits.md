@@ -5,7 +5,7 @@ title: "What happens when you reach a plan limit"
 topic: "Plan and billing"
 audiences: ["owner"]
 route: "/billing"
-keywords: ["limit", "plan limit", "appointments a month", "storage full", "sms used up", "too many artists", "api paused", "free plan", "past due", "trialing"]
+keywords: ["limit", "plan limit", "appointments a month", "storage full", "sms used up", "too many artists", "api paused", "free plan", "past due", "trialing", "maximum reached", "cant add appointment", "cant upload photos", "no space left", "out of texts", "quota", "usage cap"]
 related: ["owner-billing", "owner-subscribe", "owner-data-export"]
 manualIds: ["ref-subscription-plans"]
 status: published

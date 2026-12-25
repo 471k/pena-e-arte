@@ -5,7 +5,7 @@ title: "Oversee all subscriptions"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/subscriptions"
-keywords: ["billing oversight", "subscription status", "dunning", "past due reminders", "exclude from dunning", "unpaid", "cash", "bank transfer", "record payment", "pok", "billed by", "re-sync", "resync"]
+keywords: ["billing oversight", "subscription status", "dunning", "past due reminders", "exclude from dunning", "unpaid", "cash", "bank transfer", "record payment", "pok", "billed by", "re-sync", "resync", "who hasn't paid", "who owes money", "late payers", "renewal dates", "expiring plans", "paying customers list", "stop nagging emails"]
 status: published
 suggested: true
 ---

@@ -3,6 +3,7 @@ id: faq-app-updated-reload
 type: faq
 title: "What does \"TattooOS has been updated\" mean?"
 audiences: ["client", "artist", "owner", "admin"]
+keywords: ["new version message", "refresh banner", "asks me to refresh", "update popup", "old version", "need to update app"]
 status: published
 ---
 

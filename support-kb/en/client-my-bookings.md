@@ -5,7 +5,7 @@ title: "My bookings: your home page"
 topic: "Booking and appointments"
 audiences: ["client"]
 route: "/my-appointments"
-keywords: ["home", "my bookings", "my appointments", "upcoming", "past bookings", "where are my bookings", "start page", "landing page"]
+keywords: ["home", "my bookings", "my appointments", "upcoming", "past bookings", "where are my bookings", "start page", "landing page", "when is my tattoo", "next appointment", "next session", "my reservation", "my visits", "booking history", "did they confirm"]
 related: ["client-appointment-page", "client-book-appointment", "client-my-studios"]
 status: published
 suggested: true

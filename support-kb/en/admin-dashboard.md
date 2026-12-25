@@ -5,7 +5,7 @@ title: "Read the platform dashboard"
 topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform"
-keywords: ["platform overview", "mrr", "kpi"]
+keywords: ["platform overview", "mrr", "kpi", "stats", "how much we earn", "total income", "key numbers", "admin home", "business overview", "are we growing"]
 status: published
 suggested: true
 ---

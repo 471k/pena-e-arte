@@ -5,7 +5,7 @@ title: "Add a client manually"
 topic: "Clients"
 audiences: ["owner"]
 route: "/clients/new"
-keywords: ["new client", "walk-in client", "assign artist", "preferred artist"]
+keywords: ["new client", "walk-in client", "assign artist", "preferred artist", "add customer", "create client record", "register a customer myself", "client came without booking", "enter client details", "put new person in"]
 manualIds: ["owner-create-client"]
 status: published
 suggested: true

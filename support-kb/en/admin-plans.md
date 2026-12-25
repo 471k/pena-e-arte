@@ -5,7 +5,7 @@ title: "Manage subscription plans"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/plans"
-keywords: ["plan catalogue", "pricing", "pok plans", "provision", "card plans"]
+keywords: ["plan catalogue", "pricing", "pok plans", "provision", "card plans", "list of plans", "delete plan", "tiers", "pok missing", "sync plans with pok", "retired plan", "card checkout setup"]
 status: published
 targets: ["add-plan"]
 ---

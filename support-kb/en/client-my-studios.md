@@ -5,7 +5,7 @@ title: "Switch between studios you're a client at"
 topic: "Your account"
 audiences: ["client"]
 route: "/my-studios"
-keywords: ["multiple studios", "switch studio", "leave studio", "active studio", "notification settings", "reminder emails", "turn off reminders", "stop reminder emails", "unsubscribe", "email preferences", "news and offers", "marketing emails", "preference link"]
+keywords: ["multiple studios", "switch studio", "leave studio", "active studio", "notification settings", "reminder emails", "turn off reminders", "stop reminder emails", "unsubscribe", "email preferences", "news and offers", "marketing emails", "preference link", "too many emails", "spam", "opt out", "change shop", "remove a studio", "mute notifications", "stop newsletter"]
 related: ["client-find-a-studio"]
 status: published
 ---

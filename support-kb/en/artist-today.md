@@ -5,7 +5,7 @@ title: "Start your day with Today"
 topic: "Booking and appointments"
 audiences: ["artist", "owner"]
 route: "/today"
-keywords: ["today", "today's sessions", "prepare", "preparation", "session preparation", "consent", "intake", "reference image", "deposit", "brief", "ready", "now", "in progress", "next session", "now-line"]
+keywords: ["today", "today's sessions", "prepare", "preparation", "session preparation", "consent", "intake", "reference image", "deposit", "brief", "ready", "now", "in progress", "next session", "now-line", "who is next", "my day", "what's on now", "daily view", "is client prepared", "missing forms today", "first screen"]
 related: ["artist-schedule", "artist-appointment-detail", "artist-messaging", "staff-quick-search"]
 status: published
 ---

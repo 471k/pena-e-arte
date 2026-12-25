@@ -5,7 +5,7 @@ title: "Send a manual reminder"
 topic: "Booking and appointments"
 audiences: ["artist", "owner"]
 route: "/schedule"
-keywords: ["reminder", "sms", "text message", "quick reminder", "send reminder", "notify client"]
+keywords: ["reminder", "sms", "text message", "quick reminder", "send reminder", "notify client", "remind customer", "client might forget", "text my client", "remind about tomorrow", "whatsapp reminder", "phone alert to customer"]
 related: ["artist-appointment-detail", "artist-client-detail", "artist-schedule"]
 status: published
 ---

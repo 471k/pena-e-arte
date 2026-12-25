@@ -3,6 +3,7 @@ id: faq-google-sign-up
 type: faq
 title: "Can I sign up with Google?"
 audiences: ["client"]
+keywords: ["gmail", "register with gmail", "continue with google", "login with google account", "google button", "without making password"]
 related: ["guest-booking-account-setup", "client-change-password"]
 status: published
 ---

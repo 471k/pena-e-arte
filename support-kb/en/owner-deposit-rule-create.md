@@ -5,7 +5,7 @@ title: "Create a new deposit rule"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/deposit-rules/new"
-keywords: ["new deposit rule", "percentage deposit", "cancellation policy", "notice window", "late cancellation refund"]
+keywords: ["new deposit rule", "percentage deposit", "cancellation policy", "notice window", "late cancellation refund", "non refundable", "lose deposit", "24 hours before", "add rule", "how late can cancel", "no refund rule", "keep money if cancel"]
 manualIds: ["owner-create-deposit-rule"]
 status: published
 suggested: true

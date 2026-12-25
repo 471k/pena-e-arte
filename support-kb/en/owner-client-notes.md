@@ -5,7 +5,7 @@ title: "Team notes about a client"
 topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
-keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client"]
+keywords: ["team notes", "client notes", "internal note", "private note", "add a note", "staff only", "remember", "comment on a client", "write about client", "memo on customer", "secret note", "client cant see it", "reminder for staff", "client preferences"]
 related: ["owner-messaging", "owner-clients-erase-data"]
 status: published
 ---

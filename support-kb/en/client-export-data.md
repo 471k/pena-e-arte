@@ -5,7 +5,7 @@ title: "Export my data"
 topic: "Your account"
 audiences: ["client"]
 route: "/clients/me"
-keywords: ["export data", "download my data", "data portability", "gdpr", "my records"]
+keywords: ["export data", "download my data", "data portability", "gdpr", "my records", "copy of my info", "download everything", "backup", "save my history", "get all my stuff", "privacy data request"]
 related: ["client-delete-account"]
 status: published
 targets: ["export-my-data"]

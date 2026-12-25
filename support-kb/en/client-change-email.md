@@ -5,7 +5,7 @@ title: "Change your email address"
 topic: "Your account"
 audiences: ["client", "artist", "owner", "admin"]
 route: "/account/change-email"
-keywords: ["email", "change email", "account security", "sign-in email"]
+keywords: ["email", "change email", "account security", "sign-in email", "new gmail", "wrong email", "update my mail", "different email", "lost old email", "typo in email", "switch mail"]
 related: ["client-change-password"]
 status: published
 ---

@@ -3,6 +3,7 @@ id: faq-forgot-password
 type: faq
 title: "I forgot my password — what do I do?"
 audiences: ["client", "artist", "owner", "admin"]
+keywords: ["can't remember my pass", "lost password", "recover account", "reset pw", "locked out", "reset mail not coming", "forgot pass"]
 related: ["client-change-password"]
 status: published
 ---

@@ -5,7 +5,7 @@ title: "See who's on the site right now"
 topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/traffic"
-keywords: ["live traffic", "visitors", "analytics", "site traffic", "geography", "country", "real-time", "map", "ISP", "network"]
+keywords: ["live traffic", "visitors", "analytics", "site traffic", "geography", "country", "real-time", "map", "ISP", "network", "who is online", "online users", "active users now", "how many people now", "visitor count", "where visitors from", "page views"]
 related: ["admin-audit-log"]
 status: published
 ---

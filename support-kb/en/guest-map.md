@@ -5,7 +5,7 @@ title: "See studios on the map"
 topic: "Look around"
 audiences: ["guest"]
 route: "/map"
-keywords: ["map", "pins", "studio map", "directions", "near me"]
+keywords: ["map", "pins", "studio map", "directions", "near me", "where is the studio", "shops around me", "studio location", "how to get there", "address on google maps"]
 related: ["guest-discover", "guest-studio-portfolio"]
 status: published
 suggested: true

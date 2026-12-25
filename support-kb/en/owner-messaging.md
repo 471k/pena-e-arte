@@ -5,7 +5,7 @@ title: "Message any artist or client"
 topic: "Messages and notifications"
 audiences: ["owner"]
 route: "/messages"
-keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"]
+keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message artist", "message client", "inbox", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply", "dm", "msg", "text a client", "write to customer", "talk to my artist", "send pic", "contact customer"]
 related: ["owner-saved-replies", "owner-client-notes"]
 status: published
 ---

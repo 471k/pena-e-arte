@@ -92,6 +92,9 @@ public class SupportAnswerCheckTests
     [Theory]
     [InlineData("no-answer")]
     [InlineData("escalated")]
+    [InlineData("identity")]
+    [InlineData("selfHarm")]
+    [InlineData("policy")]
     public void AnAnswerThatPassesTheQuestionOn_BringsNoTextOfItsOwn(string outcome)
     {
         SupportCheckedAnswer answer = Read(Answer("I'm a person.", outcome, cited: []))!;
@@ -99,6 +102,11 @@ public class SupportAnswerCheckTests
         answer.Outcome.Should().Be(outcome);
         answer.Blocks.Should().BeEmpty();
     }
+
+    [Fact]
+    public void BoldAndLink_MayBeLeftOut() =>
+        Read("{\"citedSectionIds\":[\"S1\"],\"outcome\":\"answered\",\"blocks\":[{\"kind\":\"paragraph\",\"items\":[[{\"text\":\"Tap \"},{\"text\":\"Save\",\"bold\":true}]]}],\"suggestedRoute\":null,\"suggestedTarget\":null}")!
+            .Blocks[0].Items[0].Should().Equal(new SupportSpan("Tap ", false, null), new SupportSpan("Save", true, null));
 
     [Fact]
     public void SeveralItemsInAParagraph_BecomeSeveralParagraphs()

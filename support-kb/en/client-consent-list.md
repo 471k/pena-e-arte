@@ -5,7 +5,7 @@ title: "Find your signed consent forms"
 topic: "Forms"
 audiences: ["client"]
 route: "/forms/consent"
-keywords: ["consent history", "signed", "pending consent"]
+keywords: ["consent history", "signed", "pending consent", "my waivers", "waiver copy", "did i sign", "what did i sign", "signed papers", "old permission forms"]
 related: ["client-consent-sign"]
 manualIds: ["client-consent-detail"]
 status: published

@@ -3,6 +3,7 @@ id: faq-sidebar-menu
 type: faq
 title: "Where did the menu go, or how do I make it smaller?"
 audiences: ["client", "artist", "owner", "admin"]
+keywords: ["navigation disappeared", "hide side panel", "hamburger icon", "collapse sidebar", "more screen space", "left side gone", "expand menu"]
 related: ["navigation-sidebar"]
 status: published
 ---

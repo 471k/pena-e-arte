@@ -3,6 +3,7 @@ id: faq-qr-code-use
 type: faq
 title: "What is the studio QR code for?"
 audiences: ["owner"]
+keywords: ["scan code", "square barcode", "print for window", "poster for shop", "why would i need qr", "flyer", "instagram booking link"]
 related: ["owner-qr-code"]
 status: published
 ---

@@ -4,7 +4,7 @@ type: article
 title: "Send feedback"
 topic: "Messages and notifications"
 audiences: ["artist", "owner"]
-keywords: ["feedback", "bug report", "feature request", "report a bug", "attachment", "screenshot", "photo"]
+keywords: ["feedback", "bug report", "feature request", "report a bug", "attachment", "screenshot", "photo", "suggestion", "glitch", "something is broken", "not working", "missing function", "improve the app", "tell the developers"]
 status: published
 ---
 

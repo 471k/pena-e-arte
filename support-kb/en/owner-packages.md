@@ -5,7 +5,7 @@ title: "Packages"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/packages"
-keywords: ["package", "session package", "prepaid sessions", "multi-session bundle"]
+keywords: ["package", "session package", "prepaid sessions", "multi-session bundle", "bundle deal", "buy several sessions", "pay many sessions together", "session pass", "sell bundles", "packages missing"]
 related: ["client-packages"]
 status: published
 targets: ["add-package"]

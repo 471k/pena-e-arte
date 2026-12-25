@@ -5,7 +5,7 @@ title: "Read monthly industry reports"
 topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/reports"
-keywords: ["analytics", "plan usage report"]
+keywords: ["analytics", "plan usage report", "statistics pdf", "download stats", "monthly numbers", "market trends", "usage per studio", "who hits limits", "trial conversion"]
 status: published
 ---
 

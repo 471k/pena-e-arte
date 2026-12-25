@@ -5,7 +5,7 @@ title: "Manage your clients"
 topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
-keywords: ["client list", "client search", "search by phone", "export csv", "download client list"]
+keywords: ["client list", "client search", "search by phone", "export csv", "download client list", "all my customers", "look up customer", "find by number", "download contacts", "excel of clients", "clients without artist"]
 related: ["owner-clients-archive"]
 manualIds: ["owner-clients", "owner-client-detail"]
 status: published

@@ -4,7 +4,7 @@ type: article
 title: "Get an answer from a person"
 topic: "Getting around"
 audiences: ["guest", "client", "artist", "owner"]
-keywords: ["talk to a person", "support", "contact support", "human", "real person", "help me", "customer service", "write to us", "request", "answer", "reply", "ticket", "email support"]
+keywords: ["talk to a person", "support", "contact support", "human", "real person", "help me", "customer service", "write to us", "request", "answer", "reply", "ticket", "email support", "speak to someone", "live agent", "not a bot", "send a complaint", "nobody answered me", "stuck need somebody", "sr number"]
 related: ["add-a-screenshot", "artist-owner-send-feedback"]
 status: published
 ---

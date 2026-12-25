@@ -5,7 +5,7 @@ title: "Where card deposit money goes (POK fees, refunds, payouts)"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/payments"
-keywords: ["pok fee", "card fee", "commission", "bank commission", "net amount", "frozen balance", "where is my money", "payout", "withdraw", "transfer to bank", "automatic withdrawal", "auto withdraw", "turn off automatic withdrawal", "recurring transfer", "negative balance", "refund cost", "fees", "total received"]
+keywords: ["pok fee", "card fee", "commission", "bank commission", "net amount", "frozen balance", "where is my money", "payout", "withdraw", "transfer to bank", "automatic withdrawal", "auto withdraw", "turn off automatic withdrawal", "recurring transfer", "negative balance", "refund cost", "fees", "total received", "when do i get paid", "money not in bank", "how much pok takes", "cash out", "get money to bank", "got less than deposit", "card charges for studio"]
 related: ["owner-payments", "owner-connect-pok", "owner-reports"]
 status: published
 ---

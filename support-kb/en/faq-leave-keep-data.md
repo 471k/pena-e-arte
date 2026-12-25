@@ -3,6 +3,7 @@ id: faq-leave-keep-data
 type: faq
 title: "Can I leave and keep my data?"
 audiences: ["owner"]
+keywords: ["stop using tattooos", "quit the service", "save my customer list", "download before closing", "excel", "move to another software", "do i lose everything"]
 related: ["owner-data-export", "owner-billing"]
 status: published
 ---

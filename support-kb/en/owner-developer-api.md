@@ -4,7 +4,7 @@ type: article
 title: "Connect your own tools with the API"
 topic: "Reports and tools"
 audiences: ["owner"]
-keywords: ["api", "api key", "developer", "integration", "webhook", "export automatically", "accounting software", "zapier"]
+keywords: ["api", "api key", "developer", "integration", "webhook", "export automatically", "accounting software", "zapier", "connect other software", "sync data", "google sheets", "programmer access", "secret token", "pull bookings automatically", "connect my system"]
 related: ["owner-billing", "owner-developer-webhooks"]
 status: published
 ---

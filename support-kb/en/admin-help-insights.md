@@ -5,7 +5,7 @@ title: "Review Help search insights"
 topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/help-insights"
-keywords: ["help search analytics", "zero-result queries", "missing documentation"]
+keywords: ["help search analytics", "zero-result queries", "missing documentation", "what people search", "most searched", "search statistics", "failed searches", "missing articles", "unanswered questions", "searched words"]
 status: published
 ---
 

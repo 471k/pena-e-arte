@@ -4,7 +4,7 @@ type: article
 title: "Cancel a studio's subscription"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
-keywords: ["cancel subscription", "refund", "yearly refund", "full refund", "no refund", "override", "end subscription"]
+keywords: ["cancel subscription", "refund", "yearly refund", "full refund", "no refund", "override", "end subscription", "stop studio plan", "terminate plan", "unsubscribe a studio", "studio wants to quit", "remove their plan", "close subscription", "stop monthly charge"]
 status: published
 ---
 

@@ -5,7 +5,7 @@ title: "Review and manage all studio designs"
 topic: "Designs"
 audiences: ["owner"]
 route: "/designs"
-keywords: ["all designs", "design tracking"]
+keywords: ["all designs", "design tracking", "drawings", "sketches", "all artwork", "who hasnt approved", "artists drawings", "drawing progress", "team sketches"]
 manualIds: ["owner-design-detail"]
 status: published
 ---

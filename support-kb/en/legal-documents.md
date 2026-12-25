@@ -4,7 +4,7 @@ type: article
 title: "Terms, Privacy Policy and Refund Policy: where to read them"
 topic: "Prices and terms"
 audiences: ["client", "artist", "owner", "admin"]
-keywords: ["terms", "terms of service", "studio terms", "client terms", "privacy", "privacy policy", "refund policy", "legal", "contract", "gdpr", "data protection", "who controls my data", "controller", "processor", "withdrawal", "14 day", "cooling off", "cancellation", "deposit refund", "health data", "data request", "erase my data", "delete my data", "subscription refund", "yearly refund"]
+keywords: ["terms", "terms of service", "studio terms", "client terms", "privacy", "privacy policy", "refund policy", "legal", "contract", "gdpr", "data protection", "who controls my data", "controller", "processor", "withdrawal", "14 day", "cooling off", "cancellation", "deposit refund", "health data", "data request", "erase my data", "delete my data", "subscription refund", "yearly refund", "t&c", "tos", "rules and conditions", "cookies", "small print", "user agreement", "personal information"]
 status: published
 ---
 

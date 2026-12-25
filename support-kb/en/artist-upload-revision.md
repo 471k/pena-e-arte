@@ -5,7 +5,7 @@ title: "Upload a revised design"
 topic: "Designs"
 audiences: ["artist"]
 route: "/designs"
-keywords: ["upload artwork", "revision", "new version"]
+keywords: ["upload artwork", "revision", "new version", "new sketch", "updated drawing", "send corrected design", "replace design picture", "v2", "changed the artwork", "second draft"]
 status: published
 ---
 

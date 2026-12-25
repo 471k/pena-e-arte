@@ -5,7 +5,7 @@ title: "Edit your studio profile"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/studios/me"
-keywords: ["studio settings", "studio name", "address", "street address", "nipt", "tax id", "business id", "timezone", "hours", "opening hours", "studio hours", "booking start times", "slot interval", "time slots", "currency", "country", "lek", "euro", "skipped nipt", "add nipt later", "pin on map", "keyboard map"]
+keywords: ["studio settings", "studio name", "address", "street address", "nipt", "tax id", "business id", "timezone", "hours", "opening hours", "studio hours", "booking start times", "slot interval", "time slots", "currency", "country", "lek", "euro", "skipped nipt", "add nipt later", "pin on map", "keyboard map", "rename studio", "we moved", "change phone number", "wrong time showing", "closing time", "days we are open", "change shop info"]
 related: ["owner-public-page", "owner-branding", "owner-embed", "owner-qr-code", "owner-referral", "owner-social-verification", "owner-connect-pok", "owner-studio-currency"]
 status: published
 ---

@@ -5,7 +5,7 @@ title: "Find a tattoo, an artist or a studio on Discover"
 topic: "Look around"
 audiences: ["guest"]
 route: "/discover"
-keywords: ["discover", "search", "find a studio", "find an artist", "near me", "style", "city", "filter", "map", "photos"]
+keywords: ["discover", "search", "find a studio", "find an artist", "near me", "style", "city", "filter", "map", "photos", "tattoo shop near me", "looking for a tattooist", "tattoo ideas", "search by town", "change my area", "search radius", "who does realism"]
 related: ["guest-studio-portfolio", "guest-artist-portfolio", "guest-map", "guest-portfolio-feed"]
 status: published
 suggested: true

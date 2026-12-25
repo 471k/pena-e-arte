@@ -5,7 +5,7 @@ title: "Your monthly summary"
 topic: "Reports and tools"
 audiences: ["owner"]
 route: "/reports"
-keywords: ["monthly summary", "monthly report", "monthly email", "deposits kept", "no-show", "after hours", "booked while closed", "reminders sent", "value"]
+keywords: ["monthly summary", "monthly report", "monthly email", "deposits kept", "no-show", "after hours", "booked while closed", "reminders sent", "value", "last month stats", "end of month email", "monthly recap", "night bookings", "how much app saved", "missed visits money"]
 related: ["owner-reports", "owner-notifications", "owner-dashboard"]
 status: published
 ---

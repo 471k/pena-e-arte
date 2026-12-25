@@ -5,7 +5,7 @@ title: "Review a client's intake form"
 topic: "Forms"
 audiences: ["artist", "owner"]
 route: "/forms/intake"
-keywords: ["review medical history", "health flags"]
+keywords: ["review medical history", "health flags", "health questionnaire", "diseases", "medication", "pregnant", "diabetes", "is client healthy", "client's answers"]
 manualIds: ["owner-intake-list", "owner-intake-detail"]
 status: published
 ---

@@ -5,7 +5,7 @@ title: "Archive or restore a client"
 topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
-keywords: ["archive client", "delete client", "remove client from list", "restore client", "hide client"]
+keywords: ["archive client", "delete client", "remove client from list", "restore client", "hide client", "remove old customer", "hide without deleting", "inactive clients", "clean up my list", "bring back hidden client", "client disappeared from list"]
 related: ["owner-clients-list", "owner-clients-erase-data"]
 status: published
 ---

@@ -271,6 +271,47 @@ public class SendSupportMessageTests
         (response.Reply, response.Outcome, response.Handoff).Should().Be((SupportReplies.Escalate, SupportOutcomes.Escalated, true));
     }
 
+    [Theory]
+    [InlineData("selfHarm")]
+    [InlineData("emergency")]
+    [InlineData("medical")]
+    [InlineData("harassment")]
+    [InlineData("legal")]
+    [InlineData("policy")]
+    public async Task ASeriousMessageInWordsNobodyListed_GetsItsFixedReply_WhenTheModelNamesTheGroup(string group)
+    {
+        ModelSays(Answer("Don't worry about it.", group, cited: []));
+
+        SupportMessageResponse response = await SendAsync(await ChatAsync(), Question);
+
+        (response.Outcome, response.Reply, response.Handoff).Should().Be(
+            (SupportOutcomes.Escalated, Kb.Topics.Single(t => t.Name == group).Reply, true));
+        TextOf(response).Should().NotContain("Don't worry");
+        (await _db.SupportMessages.SingleAsync(m => m.Number == 2)).SensitiveCategory.Should().Be(group);
+        _log.Entries.Should().ContainSingle().Which.Message.Should().NotContain(group);
+    }
+
+    [Fact]
+    public async Task ARefundQuestionOfAnArtist_ThatTheModelPassesOn_GoesToAPerson_WithoutBeingSensitive()
+    {
+        _roles = ["artist"];
+        ModelSays(Answer(outcome: "policy", cited: []));
+
+        (await SendAsync(await ChatAsync(), Question)).Reply.Should().Be(SupportReplies.Escalate);
+        (await _db.SupportMessages.SingleAsync(m => m.Number == 2)).SensitiveCategory.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task WhoIsAnswering_IsNeverAnsweredInTheModelsWords()
+    {
+        ModelSays(Answer("Yes, somebody from the team reads this.", SupportPrompt.AsksWhoAnswers, cited: []));
+
+        SupportMessageResponse response = await SendAsync(await ChatAsync(), Question);
+
+        (response.Reply, response.Outcome, response.Handoff).Should().Be((SupportReplies.Identity, SupportOutcomes.FixedReply, false));
+        TextOf(response).Should().Be(SupportReplies.Text(Kb, SupportReplies.Identity));
+    }
+
     [Fact]
     public async Task TheModel_GetsTheSections_ThePage_TheRoles_AndTheLastSixMessages()
     {

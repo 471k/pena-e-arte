@@ -5,7 +5,7 @@ title: "Invite an independent artist to join your studio"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/artists/new"
-keywords: ["invite existing account", "already belongs to an existing account", "send a request to join", "recruit solo artist"]
+keywords: ["invite existing account", "already belongs to an existing account", "send a request to join", "recruit solo artist", "email already used", "email already taken", "artist has own account", "cant add artist", "hire freelancer", "artist already registered"]
 related: ["owner-artists-add", "owner-accept-join-invite"]
 status: published
 ---

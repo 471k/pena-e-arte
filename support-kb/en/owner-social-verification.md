@@ -5,7 +5,7 @@ title: "Verify your studio's or artist's social media accounts"
 topic: "Your public page"
 audiences: ["owner", "artist"]
 route: "/studios/me?section=profile"
-keywords: ["instagram", "tiktok", "facebook", "twitter", "x", "youtube", "verified badge", "social media", "verify account"]
+keywords: ["instagram", "tiktok", "facebook", "twitter", "x", "youtube", "verified badge", "social media", "verify account", "insta", "link my ig", "blue tick", "connect fb", "green tick", "sync insta pictures"]
 related: ["owner-studio-profile"]
 status: published
 ---

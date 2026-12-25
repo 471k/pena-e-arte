@@ -5,7 +5,7 @@ title: "My Earnings"
 topic: "Payments and deposits"
 audiences: ["artist", "owner"]
 route: "/earnings"
-keywords: ["earnings", "payout", "commission", "how much did I make", "revenue", "session split", "my cut", "my share", "booth rent", "flat fee", "lek", "euro"]
+keywords: ["earnings", "payout", "commission", "how much did I make", "revenue", "session split", "my cut", "my share", "booth rent", "flat fee", "lek", "euro", "my pay", "my money", "my salary", "wage", "income", "paycheck", "what i earned"]
 related: ["owner-artist-pay-model", "owner-reports", "owner-become-artist"]
 status: published
 ---

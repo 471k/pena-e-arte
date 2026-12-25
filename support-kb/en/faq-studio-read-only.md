@@ -3,6 +3,7 @@ id: faq-studio-read-only
 type: faq
 title: "Why does a banner say changes can't be saved right now?"
 audiences: ["artist", "client"]
+keywords: ["cant save", "read only", "nothing saves", "studio locked", "account frozen", "edits blocked", "warning at top"]
 related: []
 status: published
 ---

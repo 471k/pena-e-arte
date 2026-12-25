@@ -5,7 +5,7 @@ title: "View your tattoo designs"
 topic: "Designs"
 audiences: ["client"]
 route: "/designs"
-keywords: ["design drafts", "artwork", "review design"]
+keywords: ["design drafts", "artwork", "review design", "see my sketch", "where is my drawing", "mockup", "preview my tattoo", "drawings from artist", "tattoo draft picture"]
 related: ["client-design-approve"]
 status: published
 ---

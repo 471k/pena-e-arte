@@ -5,7 +5,7 @@ title: "Come back to a booking request you started"
 topic: "Booking and appointments"
 audiences: ["client"]
 route: "/book"
-keywords: ["draft", "saved booking", "unfinished booking", "resume booking", "continue later", "start over", "lost my booking", "came back", "health", "safety notes", "continue your booking request", "booking attempt", "already have an account", "email link"]
+keywords: ["draft", "saved booking", "unfinished booking", "resume booking", "continue later", "start over", "lost my booking", "came back", "health", "safety notes", "continue your booking request", "booking attempt", "already have an account", "email link", "form disappeared", "closed the tab", "half filled form", "not finished request", "autosave", "closed by mistake", "typed everything again"]
 related: ["client-book-appointment"]
 status: published
 ---

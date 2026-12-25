@@ -67,6 +67,14 @@ public sealed class SupportRules
     public SupportMatch? Policy(string message) =>
         _policy is not null && _policy.Matches(SupportText.Normalize(message)) ? new SupportMatch(_policy.Name, _policy.Reply) : null;
 
+    /// <summary>The group the model named in place of an answer (<see cref="SupportPrompt.Groups"/>). Null when it isn't one, or
+    /// when it is "policy" and doesn't apply to this person.</summary>
+    public SupportMatch? Named(string? group, bool policyApplies)
+    {
+        Topic? topic = group == PolicyTopic ? policyApplies ? _policy : null : _serious.FirstOrDefault(t => t.Name == group);
+        return topic is null ? null : new SupportMatch(topic.Name, topic.Reply);
+    }
+
     public bool AsksWhetherAPerson(string message) => Matches(SupportText.Normalize(message), _identity, _identityWhole);
 
     public bool AsksForAPerson(string message) => Matches(SupportText.Normalize(message), _handoff, _handoffWhole);

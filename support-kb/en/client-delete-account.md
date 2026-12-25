@@ -5,7 +5,7 @@ title: "Delete my account"
 topic: "Your account"
 audiences: ["client"]
 route: "/clients/me"
-keywords: ["delete account", "erase data", "right to erasure", "gdpr", "remove my data"]
+keywords: ["delete account", "erase data", "right to erasure", "gdpr", "remove my data", "close my account", "deactivate", "cancel my account", "wipe my info", "forget me", "get rid of profile"]
 related: ["client-profile", "client-export-data"]
 status: published
 targets: ["delete-my-account"]

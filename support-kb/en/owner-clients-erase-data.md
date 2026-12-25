@@ -5,7 +5,7 @@ title: "Erase a client's data on their behalf"
 topic: "Clients"
 audiences: ["owner"]
 route: "/clients"
-keywords: ["delete client data", "erase data", "right to erasure", "gdpr", "remove client data", "cancel erasure", "undo erasure"]
+keywords: ["delete client data", "erase data", "right to erasure", "gdpr", "remove client data", "cancel erasure", "undo erasure", "client wants data deleted", "permanently delete customer", "wipe client info", "forget this person", "delete everything about client", "customer asks to remove"]
 related: ["owner-clients-list", "owner-clients-reassign-artist", "owner-clients-archive"]
 status: published
 ---

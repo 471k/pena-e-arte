@@ -5,7 +5,7 @@ title: "Assign an artist to a studio-choice booking"
 topic: "Booking and appointments"
 audiences: ["owner"]
 route: "/schedule"
-keywords: ["assign artist", "needs artist", "unassigned booking"]
+keywords: ["assign artist", "needs artist", "unassigned booking", "who will do tattoo", "booking without artist", "any artist request", "choose worker for booking", "cant confirm appointment", "give booking to someone"]
 manualIds: ["owner-appointment-detail"]
 status: published
 ---

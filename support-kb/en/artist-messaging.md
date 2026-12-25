@@ -5,7 +5,7 @@ title: "Message a client or the studio owner"
 topic: "Messages and notifications"
 audiences: ["artist"]
 route: "/messages"
-keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply"]
+keywords: ["messages", "chat", "send a photo", "photos in messages", "picture", "message client", "contact owner", "inbox", "text client", "which appointment", "appointment label", "older messages", "read", "seen", "search contact", "new line", "search messages", "unread", "close conversation", "not sent", "try again", "client details", "next appointment", "saved reply", "dm", "write to customer", "talk to boss", "texting", "archive chat", "message failed", "reply to customer"]
 related: ["artist-saved-replies", "artist-client-notes", "artist-schedule"]
 status: published
 suggested: true

@@ -3,6 +3,7 @@ id: faq-trial-length
 type: faq
 title: "How long is the free trial, and what happens when it ends?"
 audiences: ["owner"]
+keywords: ["how many days free", "after 14 days", "will i be charged", "trial expired", "need a credit card", "test period", "free time finished"]
 related: ["owner-billing", "owner-subscribe"]
 status: published
 ---

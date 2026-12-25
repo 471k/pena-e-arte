@@ -3,6 +3,7 @@ id: faq-not-on-discover
 type: faq
 title: "Why isn't my studio (or my work) on Discover?"
 audiences: ["owner", "artist"]
+keywords: ["studio not showing", "clients cant find me", "not visible in search", "my photos dont appear", "missing from map", "why am i hidden"]
 related: ["owner-discover-listing", "owner-publish-studio", "owner-artists-add"]
 status: published
 ---

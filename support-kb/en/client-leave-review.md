@@ -4,7 +4,7 @@ type: article
 title: "Leave a review"
 topic: "Look around"
 audiences: ["client"]
-keywords: ["review", "rate", "rating", "star rating", "feedback", "leave a review"]
+keywords: ["review", "rate", "rating", "star rating", "feedback", "leave a review", "testimonial", "write a comment", "5 stars", "my opinion", "recommend my artist", "how was my session"]
 related: ["client-book-appointment", "client-studio-page"]
 status: published
 ---

@@ -5,7 +5,7 @@ title: "Manage saved payment methods"
 topic: "Payments and deposits"
 audiences: ["client"]
 route: "/clients/me/payment-methods"
-keywords: ["saved card", "payment method", "card on file", "remove card", "add card"]
+keywords: ["saved card", "payment method", "card on file", "remove card", "add card", "credit card", "debit card", "delete my visa", "mastercard", "bank card stored", "change my card", "forget card info"]
 related: ["client-deposit-pay"]
 status: published
 ---

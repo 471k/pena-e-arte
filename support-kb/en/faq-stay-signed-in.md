@@ -3,6 +3,7 @@ id: faq-stay-signed-in
 type: faq
 title: "How long do I stay signed in?"
 audiences: ["client", "artist", "owner", "admin"]
+keywords: ["keeps logging me out", "remember me", "session expired", "logged out again", "auto logout", "stay logged in", "asks password every time"]
 related: ["client-signed-in-devices"]
 status: published
 ---

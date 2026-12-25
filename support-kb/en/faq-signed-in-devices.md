@@ -3,6 +3,7 @@ id: faq-signed-in-devices
 type: faq
 title: "Where can I see which devices are signed in to my account?"
 audiences: ["client", "artist", "owner", "admin"]
+keywords: ["where am i logged in", "active sessions", "log out everywhere", "someone using my account", "stolen phone", "logout other phones", "login history"]
 related: ["client-signed-in-devices", "client-change-password"]
 status: published
 ---

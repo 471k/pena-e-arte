@@ -5,7 +5,7 @@ title: "Waitlist"
 topic: "Booking and appointments"
 audiences: ["artist", "owner"]
 route: "/waitlist"
-keywords: ["waitlist", "notify me", "slot opened", "auto notify", "waiting list", "24 hours", "claim window"]
+keywords: ["waitlist", "notify me", "slot opened", "auto notify", "waiting list", "24 hours", "claim window", "fully booked", "no free dates", "cancellation spot", "queue", "standby list", "want earlier date", "free spot alert"]
 related: ["client-waitlist"]
 status: published
 ---

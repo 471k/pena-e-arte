@@ -4,7 +4,7 @@ type: article
 title: "Check your notifications"
 topic: "Messages and notifications"
 audiences: ["artist"]
-keywords: ["bell icon", "alerts", "unread"]
+keywords: ["bell icon", "alerts", "unread", "notifs", "red number on top", "missed updates", "what's new", "old alerts", "did i get booked"]
 status: published
 ---
 

@@ -4,7 +4,7 @@ type: article
 title: "Get notified instantly with webhooks"
 topic: "Reports and tools"
 audiences: ["owner"]
-keywords: ["webhook", "webhooks", "real-time", "notification", "integration", "zapier", "push", "event"]
+keywords: ["webhook", "webhooks", "real-time", "notification", "integration", "zapier", "push", "event", "callback url", "send to my server", "automation", "n8n", "sync new bookings", "live updates to system", "http request"]
 related: ["owner-developer-api", "owner-billing"]
 status: published
 ---

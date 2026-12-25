@@ -5,7 +5,7 @@ title: "See the launch offer step-ups"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/launch-offer-step-ups"
-keywords: ["launch offer", "step-up", "standard price", "offer ended", "price change notice"]
+keywords: ["launch offer", "step-up", "standard price", "offer ended", "price change notice", "discount ending", "price goes up", "promo price ends", "intro price over", "moving to higher price", "early bird ending"]
 status: published
 ---
 

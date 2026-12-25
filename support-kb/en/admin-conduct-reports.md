@@ -5,7 +5,7 @@ title: "Resolve conduct reports"
 topic: "Support"
 audiences: ["admin"]
 route: "/platform/conduct-reports"
-keywords: ["conduct reports", "trust and safety", "moderation", "misconduct"]
+keywords: ["conduct reports", "trust and safety", "moderation", "misconduct", "complaints", "bad behaviour", "someone complained", "flagged artist", "reported studios"]
 status: published
 ---
 

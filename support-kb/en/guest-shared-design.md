@@ -4,7 +4,7 @@ type: article
 title: "Open a design someone shared with you"
 topic: "Look around"
 audiences: ["guest"]
-keywords: ["shared design", "design link", "share link", "link expired", "preview"]
+keywords: ["shared design", "design link", "share link", "link expired", "preview", "artist sent me link", "see my sketch", "drawing link", "link not working", "view without login", "tattoo drawing sent"]
 related: ["guest-discover"]
 status: published
 ---

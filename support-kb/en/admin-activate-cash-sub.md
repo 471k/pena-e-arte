@@ -4,7 +4,7 @@ type: article
 title: "Activate a subscription paid in cash or by bank transfer"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
-keywords: ["cash payment", "record payment", "next month", "renewal", "paid until", "bank transfer", "manual activation", "tax invoice", "cash invoice", "invoice details", "nipt", "personal number", "100,000"]
+keywords: ["cash payment", "record payment", "next month", "renewal", "paid until", "bank transfer", "manual activation", "tax invoice", "cash invoice", "invoice details", "nipt", "personal number", "100,000", "studio paid me", "paid in hand", "wire transfer", "add payment manually", "turn on plan", "gave us money", "enable paid plan"]
 status: published
 suggested: true
 ---

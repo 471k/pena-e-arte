@@ -5,7 +5,7 @@ title: "Set up deposit rules"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/deposit-rules"
-keywords: ["deposit percentage", "fixed deposit"]
+keywords: ["deposit percentage", "fixed deposit", "down payment", "advance payment", "prepayment", "booking fee", "reservation money", "change deposit amount", "pay before booking"]
 related: ["owner-deposit-rule-create"]
 manualIds: ["owner-deposit-rule-detail"]
 status: published

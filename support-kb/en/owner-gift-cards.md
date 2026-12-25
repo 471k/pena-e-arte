@@ -5,7 +5,7 @@ title: "Gift cards"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/gift-cards"
-keywords: ["gift card", "gift certificate", "gift card balance", "void gift card"]
+keywords: ["gift card", "gift certificate", "gift card balance", "void gift card", "voucher", "sell vouchers", "gift coupon", "tattoo as present", "present for friend", "gift option missing"]
 related: ["client-gift-cards"]
 status: published
 ---

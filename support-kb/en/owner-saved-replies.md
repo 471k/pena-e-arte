@@ -5,7 +5,7 @@ title: "Saved replies"
 topic: "Messages and notifications"
 audiences: ["owner"]
 route: "/messages"
-keywords: ["saved replies", "quick reply", "template", "canned", "canned response", "snippet", "standard text", "save as reply"]
+keywords: ["saved replies", "quick reply", "template", "canned", "canned response", "snippet", "standard text", "save as reply", "ready made message", "copy paste text", "prewritten answers", "same answer again", "message shortcut", "auto text"]
 related: ["owner-messaging"]
 status: published
 ---

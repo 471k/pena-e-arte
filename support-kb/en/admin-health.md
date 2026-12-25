@@ -5,7 +5,7 @@ title: "Check production health"
 topic: "Watching the platform"
 audiences: ["admin"]
 route: "/platform/health"
-keywords: ["health", "status", "uptime", "outage", "vault", "sealed", "hangfire", "background jobs", "failed jobs", "webhooks", "email failures", "sms failures", "grafana", "is production down"]
+keywords: ["health", "status", "uptime", "outage", "vault", "sealed", "hangfire", "background jobs", "failed jobs", "webhooks", "email failures", "sms failures", "grafana", "is production down", "site down", "server crashed", "system broken", "emails not arriving", "texts not sending", "api errors", "everything stopped working"]
 related: ["admin-dashboard", "admin-live-traffic"]
 status: published
 ---

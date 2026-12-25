@@ -5,7 +5,7 @@ title: "Open a single studio's detail"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/studios"
-keywords: ["studio detail", "owner info"]
+keywords: ["studio detail", "owner info", "look up studio", "check one studio", "who owns it", "studio account info", "how many clients", "single studio profile"]
 status: published
 ---
 

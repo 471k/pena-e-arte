@@ -5,7 +5,7 @@ title: "Manage platform referral codes"
 topic: "Studios and subscriptions"
 audiences: ["admin"]
 route: "/platform/referrals"
-keywords: ["referral code", "generate code"]
+keywords: ["referral code", "generate code", "invite code", "make a code", "disable code", "bonus days code", "recommendation code", "code for studio", "old code stopped"]
 status: published
 ---
 

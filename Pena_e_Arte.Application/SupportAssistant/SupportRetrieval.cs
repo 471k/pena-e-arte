@@ -17,6 +17,10 @@ public sealed class SupportRetrieval(ISupportArticleSearch search, ISupportConte
     public const int PerArticle = 3;
     public const double SamePageFactor = 1.5;
 
+    /// <summary>An admin may read everything, and ten articles about a studio's payments would push out the one about the
+    /// admin's own page. Theirs count for more; the others are still there for "how does a client cancel".</summary>
+    public const double OwnPagesFactor = 1.5;
+
     /// <summary>A message with this many real words or fewer can't be searched on alone.</summary>
     public const int FewWords = 3;
 
@@ -51,12 +55,16 @@ public sealed class SupportRetrieval(ISupportArticleSearch search, ISupportConte
         IReadOnlyList<SupportSubject> subjects = SupportQuestion.Subjects(message, _synonyms, content.Vocabulary);
         if (subjects.Count == 0) return [];
 
+        bool isAdmin = audiences.Contains(SupportAudiences.Admin);
         string words = string.Join(' ', subjects.SelectMany(s => s.All).Distinct(StringComparer.Ordinal));
         IReadOnlyList<SupportSection> candidates = await search.SearchAsync(words, audiences, Candidates, ct);
         return candidates
             .Select(s => (Section: s, Fit: SupportRelevance.Of(s, subjects, content.Vocabulary)))
             .Where(x => x.Fit.Share >= settings.MinRelevance)
-            .Select(x => x.Section with { Score = x.Fit.Score * (IsSamePage(x.Section.Route, route) ? SamePageFactor : 1) })
+            .Select(x => x.Section with
+            {
+                Score = x.Fit.Score * (IsSamePage(x.Section.Route, route) ? SamePageFactor : 1) * (isAdmin && x.Section.IsForAdmin ? OwnPagesFactor : 1),
+            })
             .GroupBy(s => s.ArticleId)
             .SelectMany(article => article.OrderByDescending(s => s.Score).Take(PerArticle).Select((s, i) => s with { Score = s.Score * Again[i] }))
             .OrderByDescending(s => s.Score)

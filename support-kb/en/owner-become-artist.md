@@ -5,7 +5,7 @@ title: "Enable your own artist profile"
 topic: "Your studio and team"
 audiences: ["owner"]
 route: "/artists"
-keywords: ["owner artist", "I also tattoo", "myself as artist", "owner-operator", "dual role", "become an artist", "artist mode", "switch to artist", "phone"]
+keywords: ["owner artist", "I also tattoo", "myself as artist", "owner-operator", "dual role", "become an artist", "artist mode", "switch to artist", "phone", "i am owner and tattooer", "add myself", "i do tattoos too", "clients cant book me", "owner and artist switch", "stop being artist"]
 related: ["owner-artists-list", "owner-solo-studio"]
 status: published
 targets: ["become-artist"]

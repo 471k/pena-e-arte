@@ -5,7 +5,7 @@ title: "Take your studio off Discover (or put it back)"
 topic: "Your public page"
 audiences: ["owner"]
 route: "/studios/me?section=booking"
-keywords: ["discover listing", "unlist", "hide studio", "private studio", "not on discover", "studio map", "search engines", "google", "noindex", "visibility", "direct link only"]
+keywords: ["discover listing", "unlist", "hide studio", "private studio", "not on discover", "studio map", "search engines", "google", "noindex", "visibility", "direct link only", "delist", "go invisible", "remove from map", "hide from strangers", "dont show my studio", "stop public listing", "hide from search"]
 related: ["owner-publish-studio", "owner-embed", "owner-studio-profile"]
 status: published
 targets: ["discover-listing"]

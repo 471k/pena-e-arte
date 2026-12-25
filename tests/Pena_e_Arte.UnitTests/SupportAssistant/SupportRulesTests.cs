@@ -92,6 +92,16 @@ public class SupportRulesTests
         Rules.AsksForAPerson(message).Should().Be(wants);
     }
 
+    [Fact]
+    public void AGroupTheModelNames_HasItsOwnFixedReply()
+    {
+        foreach (string group in SupportPrompt.Groups)
+            Rules.Named(group, policyApplies: true).Should().Be(new SupportMatch(group, Kb.Topics.Single(t => t.Name == group).Reply));
+        Rules.Named(SupportRules.PolicyTopic, policyApplies: false).Should().BeNull("an owner may ask how to give money back");
+        Rules.Named("answered", policyApplies: true).Should().BeNull();
+        Rules.Named(null, policyApplies: true).Should().BeNull();
+    }
+
     [Theory]
     [InlineData("", "")]
     [InlineData("  Don't   —  stop!  ", "dont stop")]

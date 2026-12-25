@@ -3,6 +3,7 @@ id: faq-artists-see-clients
 type: faq
 title: "Can artists see each other's clients?"
 audiences: ["artist", "owner"]
+keywords: ["privacy between artists", "other artist", "colleague access", "who sees my customers", "shared client list", "see medical info", "coworker"]
 related: ["artist-client-detail", "owner-clients-reassign-artist"]
 status: published
 ---

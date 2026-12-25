@@ -5,7 +5,7 @@ title: "Your appointment page"
 topic: "Booking and appointments"
 audiences: ["client"]
 route: "/my-appointments"
-keywords: ["appointment details", "appointment page", "view appointment", "booking details", "checklist", "things to do", "before your appointment", "next step", "preparation", "consent form", "intake form", "studio address", "where is the studio", "directions", "message the studio", "contact the studio", "aftercare", "bookmark appointment", "add reference images", "add photos after booking", "upload reference", "get ready email", "reminder email"]
+keywords: ["appointment details", "appointment page", "view appointment", "booking details", "checklist", "things to do", "before your appointment", "next step", "preparation", "consent form", "intake form", "studio address", "where is the studio", "directions", "message the studio", "contact the studio", "aftercare", "bookmark appointment", "add reference images", "add photos after booking", "upload reference", "get ready email", "reminder email", "when is my tattoo", "what time is it", "location", "how to get there", "google calendar", "my booking info", "where do i go"]
 related: ["client-book-appointment", "client-cancel-booking", "client-reschedule-booking", "client-messaging"]
 status: published
 ---

@@ -5,7 +5,7 @@ title: "Customize your client intake form"
 topic: "Forms"
 audiences: ["owner"]
 route: "/intake-form-builder"
-keywords: ["custom fields", "intake form fields", "medical history form", "form builder"]
+keywords: ["custom fields", "intake form fields", "medical history form", "form builder", "health questions", "add a question", "questionnaire", "allergy question", "change form questions", "what clients must answer"]
 status: published
 ---
 

@@ -5,7 +5,7 @@ title: "Make your studio page ready"
 topic: "Your public page"
 audiences: ["owner"]
 route: "/studios/me?section=public-page"
-keywords: ["public page", "studio page", "booking page", "next open time", "no online booking", "logo", "cover photo", "banner", "header image", "description", "about", "upload logo", "remove logo", "replace photo", "view your page", "portfolio photos", "artist photos", "from price", "closed dates"]
+keywords: ["public page", "studio page", "booking page", "next open time", "no online booking", "logo", "cover photo", "banner", "header image", "description", "about", "upload logo", "remove logo", "replace photo", "view your page", "portfolio photos", "artist photos", "from price", "closed dates", "bio", "about us text", "change studio picture", "background picture", "customize my page", "how my page looks"]
 related: ["owner-studio-setup", "owner-artist-portfolio", "owner-studio-profile"]
 status: published
 ---

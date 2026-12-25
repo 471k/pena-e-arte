@@ -5,7 +5,7 @@ title: "Accept or decline a studio-join invite"
 topic: "Your studio and team"
 audiences: ["owner", "artist"]
 route: "/dashboard"
-keywords: ["join invite", "studio invite", "accept invite", "decline invite", "dissolve solo studio", "join another studio"]
+keywords: ["join invite", "studio invite", "accept invite", "decline invite", "dissolve solo studio", "join another studio", "invitation from another shop", "got invited", "envelope icon", "say yes to invite", "refuse invitation", "invite not showing"]
 related: ["owner-invite-solo-artist", "owner-solo-studio"]
 status: published
 ---

@@ -5,7 +5,7 @@ title: "Create a new service"
 topic: "Payments and deposits"
 audiences: ["owner"]
 route: "/services/new"
-keywords: ["new service", "service duration", "service deposit", "service price"]
+keywords: ["new service", "service duration", "service deposit", "service price", "add tattoo type", "add new offer", "add piercing", "how long it takes", "add to price list", "different deposit per tattoo"]
 status: published
 suggested: true
 ---
